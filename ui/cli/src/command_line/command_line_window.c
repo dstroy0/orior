@@ -19,6 +19,7 @@
 #include "../editor/watch.h"
 #include "../machine/host.h"
 #include "../machine/reach.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../remote/remote_mode.h"
 #include "../runs/qry.h"
@@ -188,7 +189,7 @@ static int window_remote_begun(VerbaLinea *err_msg)
         ssh ? cellul.chr(&(CatenaFinitaCfg){.src = address.name, .cap = sizeof(address.name), .byte = '@'}) : NULL;
     if (ssh && (at == NULL))
     {
-        mmgr_line_put(err_msg, "type the remote folder as user@host:folder");
+        mmgr_line_put(err_msg, cli_message("command-line-window.type-remote-folder-user"));
         return 0;
     }
     char user[CLI_NAME_MAX_LEN];
@@ -212,7 +213,7 @@ static int window_remote_begun(VerbaLinea *err_msg)
         (cellul.copy(&(CatenaFinitaCfg){.dst = s_window.root, .src = address.folder, .cap = sizeof(s_window.root)}) ==
          0u))
     {
-        mmgr_line_put(err_msg, "the remote folder is too long");
+        mmgr_line_put(err_msg, cli_message("command-line-window.remote-folder-too-long"));
         return 0;
     }
     if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = ssh ? at + 1 : address.name, .user = user,

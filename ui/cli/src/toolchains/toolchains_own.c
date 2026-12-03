@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // toolchains_own.c: orior's own folder, and whether it is on the PATH. Also a folder added to the reader's own PATH and
 // taken off it again. Last, a line of the reader's shell profiles, put in and taken out
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
@@ -13,7 +14,7 @@ int cli_toolchains_own(const CliToolchainsErrMsgFolderOnPathCfg *args)
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        mmgr_line_put(args->err_msg, "cannot find the executable file of orior");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-own.cannot-find-executable-file"));
         return 0;
     }
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = program, .full = full,
@@ -28,7 +29,7 @@ int cli_toolchains_own(const CliToolchainsErrMsgFolderOnPathCfg *args)
                             .at = (unsigned long long)(cut - full), .set = "/\\");
     if (cut == full)
     {
-        mmgr_line_put(args->err_msg, "orior's program has no folder");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-own.orior-s-program-no"));
         return 0;
     }
     cut[-1] = '\0';
@@ -95,7 +96,7 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, CliProfile
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "HOME", .value_out = home,
                     .capacity = sizeof(home)))
     {
-        mmgr_line_put(args->err_msg, "HOME is not set");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-own.home-not-set"));
         return 0;
     }
     for (unsigned int at = 0u; at < TOOLCHAINS_PROFILES; at += 1u)
@@ -160,8 +161,11 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, CliProfile
             mmgr_line_ch(&whole, '\n');
             if (!mmgr_line_ok(&whole))
             {
-                mmgr_line_put(args->err_msg, path);
-                mmgr_line_put(args->err_msg, ": it is too large to add a line to");
+                cli_message_put(&(CliMessageCfg){.id = "toolchains-own.too-large-add-line",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"path"},
+                                                 .values = (const char *const[]){path},
+                                                 .count = 1u});
                 return 0;
             }
             text = cell->file;
@@ -170,8 +174,11 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, CliProfile
         if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                         .size = written))
         {
-            mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){path},
+                                             .count = 1u});
             return 0;
         }
     }
@@ -374,8 +381,11 @@ int cli_toolchains_add_to_path(const CliToolchainsErrMsgFolderCfg *args)
                        .length_pointer = NULL);
         if (!found.has_program)
         {
-            mmgr_line_put(args->err_msg, (name != NULL) ? name : args->what);
-            mmgr_line_put(args->err_msg, " is not found: install it or give impero its folder first");
+            cli_message_put(&(CliMessageCfg){.id = "toolchains-own.not-found-install-give",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"what"},
+                                             .values = (const char *const[]){(name != NULL) ? name : args->what},
+                                             .count = 1u});
             EMBED_CALL(cli_toolchains_json_internal.find_release, CliToolchainsJsonCtx, .json = &json);
             return 0;
         }

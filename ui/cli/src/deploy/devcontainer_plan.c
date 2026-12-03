@@ -4,6 +4,7 @@
 // plan's texts that the call stores it in
 #include "../../../../includes/formats/cfg_json/cfg_json.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "devcontainer_internal.h"
@@ -22,8 +23,11 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     if ((raw == NULL) || (size > CLI_DESCRIPTION_BYTES))
     {
         g_platform_guard->persistent_buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return 0;
     }
     // plain JSON is the description with its comments and its commas at the end left out, never longer
@@ -66,8 +70,11 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     if ((args->description->plain == NULL) || (mmgr_line_ok(&plain) && (args->description->tokens == NULL)))
     {
         cli_plan_description_free(args->description);
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, ": not enough memory");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.not-enough-memory",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return 0;
     }
     cli_plan_description_free(args->description);
@@ -75,7 +82,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     mmgr_line_put(args->err_msg, ": ");
     if (!mmgr_line_ok(&plain))
     {
-        mmgr_line_put(args->err_msg, "it is longer than a description is read");
+        mmgr_line_put(args->err_msg, cli_message("devcontainer-plan.longer-than-description-read"));
         return 0;
     }
     mmgr_line_put(args->err_msg, (parse.reason != NULL) ? parse.reason : "it is not JSON");

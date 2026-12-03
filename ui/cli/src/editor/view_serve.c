@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_serve.c: the view's path, its saves and its language server. Also the words and the edits that come from
 // outside the view, and the lines that vim reads and edits.
+#include "../messages/messages.h"
 #include "view_internal.h"
 
 static int cli_view_path_run(const CliViewPathTypeCfg *args)
@@ -281,8 +282,11 @@ static int cli_view_save_run(const CliViewSaveCfg *args)
     const CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view == NULL)
     {
-        mmgr_line_put(args->err_msg, "no view is open under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "view-serve.no-view-open-under",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     // In the remote mode the far imp saves its own view of the file, and it reports a save that it refuses
@@ -302,8 +306,11 @@ static int cli_view_save_run(const CliViewSaveCfg *args)
         EMBED_CALL(cli_view_table.unsaved, CliViewCfg, .key = args->key);
         if (!view->paged)
         {
-            mmgr_line_put(args->err_msg, args->full);
-            mmgr_line_put(args->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "view-serve.cannot-write",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"full"},
+                                             .values = (const char *const[]){args->full},
+                                             .count = 1u});
         }
     }
     return written;
@@ -595,7 +602,7 @@ static int cli_view_edits_apply_run(const CliViewEditsCfg *args)
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view == NULL)
     {
-        mmgr_line_put(args->err_msg, "no view is open under the key");
+        mmgr_line_put(args->err_msg, cli_message("view-frame.no-view-open-under"));
         return 0;
     }
     if (args->count == 0u)

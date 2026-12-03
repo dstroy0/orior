@@ -3,6 +3,7 @@
 // report_file.c: a report filed. That is through the reporter's GitHub CLI where the CLI holds a sign-in, and as
 // nothing where its error is already an open issue. Otherwise it is the new-issue page filled in, opened in the browser
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "net.h"
 #include "report_internal.h"
@@ -105,8 +106,11 @@ int cli_report_open_url(const CliReportErrMsgCfg *args)
     unsigned int id = 0u;
     if (!EMBED_CALL(cli_words_id_internal.started_outside, CliWordsIdCtx, .words = words, .id = &id))
     {
-        mmgr_line_put(args->err_msg, words[0]);
-        mmgr_line_put(args->err_msg, " did not start");
+        cli_message_put(&(CliMessageCfg){.id = "report-file.did-not-start",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"words"},
+                                         .values = (const char *const[]){words[0]},
+                                         .count = 1u});
         return 0;
     }
     return 1;

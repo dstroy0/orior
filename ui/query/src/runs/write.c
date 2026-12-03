@@ -6,6 +6,7 @@
 // The last, `orior_gsm_write`, writes `sm_86.gsm`, each relation that the part answered as the cases that it answered
 // it on. Also the query: the bridge written over two languages' rulesets. Then the code puts its pairs to the part
 // where the caller chooses one
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
 
@@ -182,7 +183,7 @@ int query_write_words(const QueryLoopsErrMsgWordsCfg *args)
     {
         return (args->words[0][0] == 'k') ? QUERY_WRITE_KRS : QUERY_WRITE_GSM;
     }
-    mmgr_line_put(args->err_msg, "write takes bridge [<ruleset>...], krs or gsm");
+    mmgr_line_put(args->err_msg, cli_message("write.write-takes-bridge-ruleset"));
     return -1;
 }
 

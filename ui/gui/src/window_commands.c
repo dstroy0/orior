@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_commands.c: the commands that the window runs. It finds the part of the window that a command is for,
 // and writes where each command got to.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // The commands the parts' menus run with their rows' `words`, `count` of them. A path opens, or a folder of the tree
@@ -616,7 +617,7 @@ int window_command_run(const GuiWindowCtx *args)
         const int found = EMBED_CALL(cli_maven_out_internal.user_settings, CliMavenOutCtx, .out_capacity = path);
         if (!found)
         {
-            mmgr_line_put(&err_msg, "impero cannot find the home folder that Maven's settings are in");
+            mmgr_line_put(&err_msg, cli_message("window-commands.impero-cannot-find-home"));
         }
         if (found && EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = path,
                                 .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg))

@@ -5,6 +5,7 @@
 #include "remote_views.h"
 #include "../command_line/command_line.h"
 #include "../editor/document.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../servers/servers.h"
 #include "remote_internal.h"
@@ -241,7 +242,7 @@ static int views_asked(const char *path, VerbaLinea *err_msg)
     {
         if (at == CLI_REMOTE_VIEWS_MAX)
         {
-            mmgr_line_put(err_msg, "this window waits on too many files of the remote host");
+            mmgr_line_put(err_msg, cli_message("remote-views.window-waits-too-many"));
             return CLI_REMOTE_VIEW_REFUSED;
         }
         embed_u32 free_state = VIEW_NONE;
@@ -280,7 +281,7 @@ static int views_asked(const char *path, VerbaLinea *err_msg)
         views_own_moved(wait, path, VIEW_ASKED, VIEW_TAKING))
     {
         views_wait_freed(wait);
-        mmgr_line_put(err_msg, "the link to the remote host cannot open a file now");
+        mmgr_line_put(err_msg, cli_message("remote-views.link-remote-host-cannot"));
         return CLI_REMOTE_VIEW_REFUSED;
     }
     return CLI_REMOTE_VIEW_WAITS;
@@ -320,7 +321,7 @@ int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context
     views_wait_freed(wait);
     if (copy == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the text of the remote file");
+        mmgr_line_put(err_msg, cli_message("remote-views.not-enough-memory-text"));
         return CLI_REMOTE_VIEW_REFUSED;
     }
     each(context, copy, size);
@@ -379,7 +380,7 @@ int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
     const int sent = (path != NULL) && views_given(VIEWS_SAVE, path, NULL, 0ULL);
     if (!sent)
     {
-        mmgr_line_put(err_msg, "the link to the remote host cannot save a file now");
+        mmgr_line_put(err_msg, cli_message("remote-views.link-remote-host-cannot-2"));
     }
     return sent;
 }
@@ -810,7 +811,7 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
         !EMBED_CALL(cli_root_internal.inside, CliRootCtx, .root = root, .relative = path, .joined = full,
                     .err_msg = &err_msg))
     {
-        mmgr_line_put(&err_msg, "the path is outside the remote folder");
+        mmgr_line_put(&err_msg, cli_message("remote-views.path-outside-remote-folder"));
         views_refused(link, path, &err_msg);
         return;
     }
@@ -822,7 +823,7 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
                                                      .size_pointer = &text_size, .owner = g_cli_remote_owner);
         if (text == NULL)
         {
-            mmgr_line_put(&err_msg, "the far file could not be read");
+            mmgr_line_put(&err_msg, cli_message("remote-views.far-file-could-not"));
         }
         if ((text == NULL) ||
             (cli_view_file_open(root, path, CLI_REMOTE_VIEW_ROWS, CLI_REMOTE_VIEW_COLUMNS, NULL, &err_msg) < 0))

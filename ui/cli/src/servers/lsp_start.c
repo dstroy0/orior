@@ -4,6 +4,7 @@
 // impero can do
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "lsp_internal.h"
 
@@ -178,10 +179,14 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     *args->retained = 0u;
     if (args->count > args->max)
     {
-        mmgr_line_put(args->err_msg, "the server's ");
-        mmgr_line_put(args->err_msg, args->rows);
-        mmgr_line_put(args->err_msg, " are more than the maximum of ");
-        mmgr_line_decimal(args->err_msg, args->max, 1u);
+        cli_message_put(&(CliMessageCfg){.id = "lsp-start.server-s-more-than",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"rows"},
+                                         .values = (const char *const[]){args->rows},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"max"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(args->max)},
+                                         .number_count = 1u});
         return 0;
     }
     const unsigned long long bytes = (unsigned long long)args->width * args->max;
@@ -191,11 +196,15 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
         const char *const name = args->names[at];
         if (cellul.len(&(CatenaFinitaCfg){.src = name, .cap = args->width}) >= args->width)
         {
-            mmgr_line_put(args->err_msg, "one of the server's ");
-            mmgr_line_put(args->err_msg, args->rows);
-            mmgr_line_put(args->err_msg, " is more than the maximum of ");
-            mmgr_line_decimal(args->err_msg, args->width - 1u, 1u);
-            mmgr_line_put(args->err_msg, " bytes");
+            cli_message_put(
+                &(CliMessageCfg){.id = "lsp-start.one-server-s-more",
+                                 .out = args->err_msg,
+                                 .names = (const char *const[]){"rows"},
+                                 .values = (const char *const[]){args->rows},
+                                 .count = 1u,
+                                 .number_names = (const char *const[]){"u"},
+                                 .numbers = (const unsigned long long[]){(unsigned long long)(args->width - 1u)},
+                                 .number_count = 1u});
             return 0;
         }
         (void)cellul.copy(
@@ -209,8 +218,11 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     char *const room = g_platform_guard->temporary_buf_alloc(bytes, g_cli_servers_owner);
     if (room == NULL)
     {
-        mmgr_line_put(args->err_msg, "no room to sort the server's ");
-        mmgr_line_put(args->err_msg, args->rows);
+        cli_message_put(&(CliMessageCfg){.id = "lsp-start.no-room-sort-server",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"rows"},
+                                         .values = (const char *const[]){args->rows},
+                                         .count = 1u});
         return 0;
     }
     (void)memor.sort(&(MemoriaCfg){
@@ -228,7 +240,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     CliLsp *const lsp = lsp_position_alloc();
     if (lsp == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more language servers are run at once");
+        mmgr_line_put(args->err_msg, cli_message("lsp-start.no-more-language-servers"));
         return NULL;
     }
     if (!EMBED_CALL(lsp_table_read, LspTableCtx, .table = &lsp->method[0][0], .width = CLI_LSP_METHOD_LEN,
@@ -301,7 +313,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     const unsigned long long err_from = args->err_msg->at;
     if (!mmgr_line_ok(&params))
     {
-        mmgr_line_put(args->err_msg, "the initialize parameters of the server are too large");
+        mmgr_line_put(args->err_msg, cli_message("lsp-start.initialize-parameters-server-too"));
     }
     const int initialized =
         mmgr_line_ok(&params) && EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = lsp,

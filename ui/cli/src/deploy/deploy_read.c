@@ -3,6 +3,7 @@
 // deploy_read.c: the deployments deploy.json names, read as serde reads them; the places a deployment sends to; and a
 // shell line run at one
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
@@ -73,19 +74,22 @@ EMBED_INLINE const char *read_type(const DeployReadCtx *args)
 // that a value is not the type wanted reported, as serde reports it
 EMBED_INLINE int read_invalid(const DeployReadCtx *args)
 {
-    mmgr_line_put(args->err_msg, "deploy.json: invalid type: ");
-    mmgr_line_put(args->err_msg, read_type(args));
-    mmgr_line_put(args->err_msg, ", expected ");
-    mmgr_line_put(args->err_msg, args->required);
+    cli_message_put(&(CliMessageCfg){.id = "deploy-read.deploy-json-invalid-type",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"read_type", "required"},
+                                     .values = (const char *const[]){read_type(args), args->required},
+                                     .count = 2u});
     return 0;
 }
 
 // the report that a field is not there, as serde reports it
 EMBED_INLINE int read_missing(const DeployReadCtx *args)
 {
-    mmgr_line_put(args->err_msg, "deploy.json: missing field `");
-    mmgr_line_put(args->err_msg, args->field);
-    mmgr_line_ch(args->err_msg, '`');
+    cli_message_put(&(CliMessageCfg){.id = "deploy-read.deploy-json-missing-field",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"field"},
+                                     .values = (const char *const[]){args->field},
+                                     .count = 1u});
     return 0;
 }
 
@@ -134,9 +138,11 @@ static int read_texts(const DeployReadCtx *args)
                    .size = (unsigned long long)items * sizeof(stored[0]));
     if (stored == NULL)
     {
-        mmgr_line_put(args->err_msg, "deploy.json: ");
-        mmgr_line_put(args->err_msg, args->field);
-        mmgr_line_put(args->err_msg, " has more items than impero supports");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-read.deploy-json-more-items",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"field"},
+                                         .values = (const char *const[]){args->field},
+                                         .count = 1u});
         return 0;
     }
     for (unsigned int at = 0u; at < items; at += 1u)
@@ -317,7 +323,7 @@ int cli_deploy_read(const CliDeployRootCtx *args)
                    .pool = &args->tree->pool, .size = (unsigned long long)items * sizeof(read[0]));
     if (read == NULL)
     {
-        mmgr_line_put(args->err_msg, "deploy.json has more deployments than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("deploy-read.deploy-json-more-deployments"));
         return 0;
     }
     for (unsigned int at = 0u; at < items; at += 1u)
@@ -384,8 +390,11 @@ int cli_deploy_position(const CliDeployTextCtx *args)
     EMBED_CALL(cli_path_join_internal.onto, CliPathJoinCtx, .root = args->root, .path = trimmed, .out = &path);
     if (mmgr_line_finish(&path) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, trimmed);
-        mmgr_line_put(args->err_msg, ": its path is too long");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-read.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"trimmed"},
+                                         .values = (const char *const[]){trimmed},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -412,7 +421,7 @@ int cli_deploy_remote_run(const CliDeploySizeCtx *args)
 {
     if (args->place->here)
     {
-        mmgr_line_put(args->err_msg, "a folder on this machine does not accept a shell command");
+        mmgr_line_put(args->err_msg, cli_message("deploy-read.folder-machine-does-not"));
         return 0;
     }
     char why[CLI_ERR_MSG_MAX_LEN];

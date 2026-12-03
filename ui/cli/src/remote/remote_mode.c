@@ -5,6 +5,7 @@
 // connection ends (remote_mode.h)
 #include "remote_mode.h"
 #include "../comms/link.h"
+#include "../messages/messages.h"
 #include "remote_programs.h"
 #include "remote_symbols.h"
 #include "remote_tree.h"
@@ -68,7 +69,7 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
 {
     if (EMBED_ATOMIC_LOAD(&s_mode.running) == 0u)
     {
-        mmgr_line_put(err_msg, "the remote mode does not run");
+        mmgr_line_put(err_msg, cli_message("remote-mode.remote-mode-does-not"));
         return CLI_REMOTE_REFUSED;
     }
     const ModeOutHead head = {channel, size};
@@ -83,7 +84,7 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_cli_remote_owner);
-        mmgr_line_put(err_msg, "not enough memory for a message to the remote host");
+        mmgr_line_put(err_msg, cli_message("remote-mode.not-enough-memory-message"));
         return CLI_REMOTE_REFUSED;
     }
     // the sender waits while the place of its ticket holds the ticket of one lap before
@@ -286,14 +287,14 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
         CliWords *const words = g_platform_guard->temporary_buf_alloc(sizeof(*words), g_cli_remote_owner);
         if (words == NULL)
         {
-            mmgr_line_put(err_msg, "not enough memory to start the way to the remote host");
+            mmgr_line_put(err_msg, cli_message("remote-mode.not-enough-memory-start"));
             return 0;
         }
         CliLinkAddress *const address = g_platform_guard->temporary_buf_alloc(sizeof(*address), g_cli_remote_owner);
         if (address == NULL)
         {
             g_platform_guard->persistent_buf_release(words, g_cli_remote_owner);
-            mmgr_line_put(err_msg, "not enough memory to start the way to the remote host");
+            mmgr_line_put(err_msg, cli_message("remote-mode.not-enough-memory-start"));
             return 0;
         }
         memor.set(&(MemoriaCfg){.dst = address, .val = 0, .bytes = sizeof(*address)});
@@ -327,7 +328,7 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
         const int started = !words->full && platform_program_started(&start, &s_mode.piped);
         if (words->full)
         {
-            mmgr_line_put(err_msg, "the command of the remote host is longer than impero runs");
+            mmgr_line_put(err_msg, cli_message("remote-mode.command-remote-host-longer"));
         }
         g_platform_guard->persistent_buf_release(address, g_cli_remote_owner);
         g_platform_guard->persistent_buf_release(words, g_cli_remote_owner);
@@ -428,7 +429,7 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
 {
     if (EMBED_ATOMIC_LOAD(&s_mode.running) != 0u)
     {
-        mmgr_line_put(args->err_msg, "the remote mode runs already");
+        mmgr_line_put(args->err_msg, cli_message("remote-mode.remote-mode-runs-already"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = &s_mode, .val = 0, .bytes = sizeof(s_mode)});
@@ -452,7 +453,7 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
         !EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = s_mode.key_path,
                     .known_hosts_path_out = s_mode.known_path))
     {
-        mmgr_line_put(args->err_msg, "the system has no home folder for the ssh key of the user");
+        mmgr_line_put(args->err_msg, cli_message("remote-mode.system-no-home-folder"));
         return 0;
     }
     // the link's name: `user@host` over ssh, else the way and the container or the distribution
@@ -497,7 +498,7 @@ int cli_remote_mode_begun(const CliRemoteModeCfg *args)
         EMBED_CALL(cli_remote_programs_linked, CliRemoteProgramsCfg, .link = NULL);
         mode_way_ended();
         EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_mode.link);
-        mmgr_line_put(args->err_msg, "the thread of the remote mode did not start");
+        mmgr_line_put(args->err_msg, cli_message("remote-mode.thread-remote-mode-did"));
         return 0;
     }
     return 1;

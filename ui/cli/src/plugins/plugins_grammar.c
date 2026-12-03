@@ -6,6 +6,7 @@
 // `<id>:<name>` is the language of the plugin `<id>` for the folder `<name>`
 #include "../command_line/pool.h"
 #include "../editor/highlight.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "plugins.h"
 
@@ -87,9 +88,11 @@ static void cli_grammar_each(const CliEachPluginCfg *args)
     const unsigned int root = (json != NULL) ? args->plugin->root : CLI_JSON_NONE;
     if (root == CLI_JSON_NONE)
     {
-        mmgr_line_put(needle->err_msg, "the plugin ");
-        mmgr_line_put(needle->err_msg, needle->id);
-        mmgr_line_put(needle->err_msg, "'s plugin.json is no JSON");
+        cli_message_put(&(CliMessageCfg){.id = "plugins-grammar.plugin-s-plugin-json",
+                                         .out = needle->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){needle->id},
+                                         .count = 1u});
         return;
     }
     const unsigned int grammar = EMBED_CALL(cli_plugins_setting_table.setting, CliPluginsSettingCfg, .json = json,
@@ -98,9 +101,11 @@ static void cli_grammar_each(const CliEachPluginCfg *args)
                                        .node = grammar, .type = CFG_JSON_OBJECT);
     if (!has_grammar)
     {
-        mmgr_line_put(needle->err_msg, "the plugin ");
-        mmgr_line_put(needle->err_msg, needle->id);
-        mmgr_line_put(needle->err_msg, " has no grammar");
+        cli_message_put(&(CliMessageCfg){.id = "plugins-grammar.plugin-no-grammar",
+                                         .out = needle->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){needle->id},
+                                         .count = 1u});
     }
     needle->made = has_grammar &&
                    EMBED_CALL(cli_plugins_err_msg_json.grammar_resolved, CliPluginsErrMsgJsonCfg, .json = json,
@@ -256,7 +261,7 @@ int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)
     name = (*name == ':') ? (name + 1) : name;
     if ((mmgr_line_finish(&named) == 0ULL) || (mmgr_line_finish(&split) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, "a plugin's id is longer than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("plugins-grammar.plugin-s-id-longer"));
         return 0;
     }
     PlatformText whole;
@@ -264,7 +269,7 @@ int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)
                         PLATFORM_TIER_TEMPORARY);
     if (whole.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the grammar of the plugin");
+        mmgr_line_put(args->err_msg, cli_message("plugins-grammar.not-enough-memory-grammar"));
         return 0;
     }
     char tree[CLI_PATH_MAX_LEN];
@@ -290,8 +295,11 @@ int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)
     platform_text_ended(&whole);
     if (!needle.found)
     {
-        mmgr_line_put(args->err_msg, "no plugin is named ");
-        mmgr_line_put(args->err_msg, plugin_id);
+        cli_message_put(&(CliMessageCfg){.id = "plugins-grammar.no-plugin-named",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"plugin_id"},
+                                         .values = (const char *const[]){plugin_id},
+                                         .count = 1u});
     }
     return stored;
 }

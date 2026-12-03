@@ -11,6 +11,7 @@
 // each edit that the pages write
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "document_internal.h"
 #include "pages.h"
@@ -1032,8 +1033,11 @@ static int edit_locked(const CliDocumentErrMsgCfg *args)
     CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     if (one == NULL)
     {
-        mmgr_line_put(args->err_msg, "no text is stored under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "document-store.no-text-stored-under",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     // the text in a work copy with capacity for every edit's units and lines. A unit of an edit's text takes a byte of
@@ -1295,14 +1299,17 @@ static int find_locked(const CliDocumentOutNeedleCfg *args)
     const CliStoredText *const one = EMBED_CALL(stored_full_text_get, DocumentStoreCtx, .key = args->key);
     if (one == NULL)
     {
-        mmgr_line_put(args->err_msg, "no text is stored under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "document-store.no-text-stored-under",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     CliLines work;
     if (!EMBED_CALL(stored_copy_enter, DocumentStoreCtx, .stored_read = &one->lines, .lines = &work))
     {
-        mmgr_line_put(args->err_msg, "not enough memory to search the text");
+        mmgr_line_put(args->err_msg, cli_message("document.not-enough-memory-search"));
         return 0;
     }
     const int found = EMBED_CALL(cli_document_lines_out.find_in, CliDocumentLinesOutCfg, .lines = &work,

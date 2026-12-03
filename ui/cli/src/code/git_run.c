@@ -8,6 +8,7 @@
 #include "embed_types.h"
 #include "git_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
@@ -201,7 +202,7 @@ int cli_git_result(const CliGitResultCtx *args)
     unsigned long long length = args->length;
     if (args->result == &s_refused)
     {
-        mmgr_line_put(args->err_msg, "git: not enough memory to run git");
+        mmgr_line_put(args->err_msg, cli_message("git-run.git-not-enough-memory"));
         return 0;
     }
     CliGitWorkState *const work_state = EMBED_CALL(cli_capacity_get, GitRunCtx, .result = args->result);
@@ -210,7 +211,7 @@ int cli_git_result(const CliGitResultCtx *args)
     platform_text_begun(&work_state->out, CLI_GIT_OUT, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (work_state->out.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "git: not enough memory to run git");
+        mmgr_line_put(args->err_msg, cli_message("git-run.git-not-enough-memory"));
         return 0;
     }
     args->result->out = work_state->out.cell;
@@ -222,7 +223,7 @@ int cli_git_result(const CliGitResultCtx *args)
     args->result->ok = 0;
     if ((args->count + 4u) > CLI_GIT_WORDS)
     {
-        mmgr_line_put(args->err_msg, "git: too many words to start it with");
+        mmgr_line_put(args->err_msg, cli_message("git-run.git-too-many-words"));
         return 0;
     }
     unsigned int words = 0u;
@@ -352,7 +353,7 @@ int cli_git_on_run(const CliGitRootCtx *args)
     VerbaLinea joined = mmgr_line_over(joined_cell, joined_capacity);
     if (joined.out == NULL)
     {
-        mmgr_line_put(args->err_msg, "git: not enough memory for the output of git");
+        mmgr_line_put(args->err_msg, cli_message("git-run.git-not-enough-memory-2"));
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
         return 0;
     }
@@ -445,8 +446,11 @@ int cli_git_adjacent(const CliGitRootErrMsgCtx *args)
     mmgr_line_put(&line, relative);
     if (mmgr_line_finish(&line) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, ": its path is too long");
+        cli_message_put(&(CliMessageCfg){.id = "git-run.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return 0;
     }
     return 1;

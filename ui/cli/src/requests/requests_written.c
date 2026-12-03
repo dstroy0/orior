@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_written.c: a file of requests read and written as serde writes its requests and variables. Also the key that
 // its answers go under
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
@@ -87,7 +88,7 @@ EMBED_INLINE void parse_request_write(const RequestsWrittenCtx *args)
 // the reason why the call did not read a file of requests whole
 void cli_requests_full_err(const CliRequestsTextCtx *args)
 {
-    mmgr_line_put(args->err_msg, "the file of requests is larger than impero supports");
+    mmgr_line_put(args->err_msg, cli_message("requests-written.file-requests-larger-than"));
 }
 
 int cli_requests_on_parse(const CliRequestsTextCfg *args)
@@ -172,7 +173,7 @@ int cli_requests_key_at(const CliRequestsTextCfg *args)
     }
     else if (request == NULL)
     {
-        mmgr_line_put(args->err_msg, "the file contains no request");
+        mmgr_line_put(args->err_msg, cli_message("requests-ready.file-contains-no-request"));
     }
     return request != NULL;
 }

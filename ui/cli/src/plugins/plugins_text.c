@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_text.c: a plugin arranged as its file arranges it, a sample in its language, and the plugin written to a
 // folder of its own
+#include "../messages/messages.h"
 #include "plugins.h"
 
 // the widest line of a plugin's file as the call lays it out
@@ -240,22 +241,25 @@ int cli_plugins_json_write(const CliPluginsJsonWriteCfg *args)
     mmgr_line_put(&named, "/plugin.json");
     if (!folder_fits || (mmgr_line_finish(&named) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, "the path of the plugin folder is too long");
+        mmgr_line_put(args->err_msg, cli_message("plugins-text.path-plugin-folder-too"));
         return 0;
     }
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = file) && !args->replace)
     {
-        mmgr_line_put(args->err_msg, "a plugin ");
-        mmgr_line_put(args->err_msg, id);
-        mmgr_line_put(args->err_msg, " is there already, in ");
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": give another name, or replace it");
+        cli_message_put(&(CliMessageCfg){.id = "plugins-text.plugin-already-give-another",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id", "folder"},
+                                         .values = (const char *const[]){id, folder},
+                                         .count = 2u});
         return 0;
     }
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": cannot make it");
+        cli_message_put(&(CliMessageCfg){.id = "history.cannot-make",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return 0;
     }
     PlatformText text;
@@ -267,8 +271,11 @@ int cli_plugins_json_write(const CliPluginsJsonWriteCfg *args)
     platform_text_ended(&text);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "plugins-text.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){file},
+                                         .count = 1u});
     }
     return written;
 }
@@ -308,8 +315,11 @@ EMBED_INLINE int plugins_write(const PluginsTextCtx *args)
     platform_text_ended(&sample_text);
     if (!sampled)
     {
-        mmgr_line_put(args->err_msg, sample);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "plugins-text.cannot-write-2",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"sample"},
+                                         .values = (const char *const[]){sample},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -340,7 +350,7 @@ int cli_plugins_create(const CliPluginsErrMsgCfg *args)
     char dir[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_plugins, CliFolderCtx, .folder_out = dir))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store plugins");
+        mmgr_line_put(args->err_msg, cli_message("plugins-text.impero-cannot-find-settings"));
         return 0;
     }
     return EMBED_CALL(cli_plugins_err_msg.create_in, CliPluginsErrMsgCfg, .dir = dir, .json = args->json,

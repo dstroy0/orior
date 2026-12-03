@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // devcontainer_read.c: the tree's dev container read from its description into a plan
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "devcontainer_internal.h"
 
@@ -35,8 +36,11 @@ EMBED_INLINE int cli_source_read(const DevcontainerReadCtx *args)
                                             .description = args->description, .name = "service"),
                         .out = text_read))
         {
-            mmgr_line_put(args->err_msg, args->file);
-            mmgr_line_put(args->err_msg, " names dockerComposeFile and no service");
+            cli_message_put(&(CliMessageCfg){.id = "devcontainer-read.names-dockercomposefile-no-service",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"file"},
+                                             .values = (const char *const[]){args->file},
+                                             .count = 1u});
             return 0;
         }
         plan->source = CLI_SOURCE_COMPOSE;
@@ -98,8 +102,11 @@ EMBED_INLINE int cli_source_read(const DevcontainerReadCtx *args)
                                         .description = args->description, .name = "dockerFile"),
                     .out = text_read))
     {
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, " has no image, build.dockerfile or dockerComposeFile");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-read.no-image-build-dockerfile",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return 0;
     }
     plan->source = CLI_SOURCE_BUILD;
@@ -169,8 +176,11 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
     char file[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_devcontainer_table.find, CliDevcontainerCfg, .root = root, .file = file))
     {
-        mmgr_line_put(err_msg, root);
-        mmgr_line_put(err_msg, " has no .devcontainer/devcontainer.json");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-read.no-devcontainer-devcontainer-json",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"root"},
+                                         .values = (const char *const[]){root},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_devcontainer_internal.plan_description_read, CliDevcontainerCtx,
@@ -294,8 +304,11 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
                .plan = plan, .key = "postStartCommand", .commands = plan->on_start, .count = &plan->on_starts);
     if (cli_plan_overflow(args->description))
     {
-        mmgr_line_put(err_msg, file);
-        mmgr_line_put(err_msg, ": it contains more than a plan stores");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-read.contains-more-than-plan",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){file},
+                                         .count = 1u});
         return 0;
     }
     return 1;

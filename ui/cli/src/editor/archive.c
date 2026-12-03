@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive.c: the type of archive a file is, an archive's members read by its type, and a member's bytes
+#include "../messages/messages.h"
 #include "../runs/qry.h"
 #include "../text/text.h"
 #include "archive_internal.h"
@@ -52,7 +53,7 @@ int cli_archive_number(const CliArchiveBytesSizeAtCtx *args)
     unsigned long long *value = args->value;
     if ((args->at > args->size) || (args->width > (args->size - args->at)))
     {
-        mmgr_line_put(args->err_msg, "the archive ends too early");
+        mmgr_line_put(args->err_msg, cli_message("archive.archive-ends-too-early"));
         return 0;
     }
     *value = 0ULL;
@@ -259,8 +260,11 @@ int cli_data_get(const CliArchiveBytesCtx *args)
         EMBED_CALL(cli_qry_out.member_join, CliQryOutCfg, .data = bytes, .size = size, .name = name, .out = &line);
         if (!mmgr_line_ok(&line))
         {
-            mmgr_line_put(args->err_msg, name);
-            mmgr_line_put(args->err_msg, " is larger than impero supports");
+            cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){name},
+                                             .count = 1u});
             return 0;
         }
         *out_size = line.at;
@@ -271,8 +275,11 @@ int cli_data_get(const CliArchiveBytesCtx *args)
     const unsigned long long start = (args->type == CLI_ARCHIVE_GZ) ? 0ULL : (args->member->at + 512ULL);
     if ((start > from_size) || (length > (from_size - start)))
     {
-        mmgr_line_put(args->err_msg, name);
-        mmgr_line_put(args->err_msg, " ends too early");
+        cli_message_put(&(CliMessageCfg){.id = "archive.ends-too-early",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = out->bytes, .src = from + start, .bytes = length});

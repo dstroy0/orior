@@ -3,6 +3,7 @@
 // toolchains_added.c: the toolchains and groups that the reader added, stored in user_toolchains.json in orior's own
 // folder. Also the reads and writes of the files of orior's own folder that hold them
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
@@ -79,8 +80,11 @@ int cli_toolchains_file_save(const CliToolchainsPathCtx *args)
     const int ended = begun && EMBED_CALL(cli_file_internal.file_end, CliFileCtx, .file = &file, .whole = written);
     if (!written || !ended)
     {
-        mmgr_line_put(args->err_msg, args->path_read);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-added.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path_read"},
+                                         .values = (const char *const[]){args->path_read},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -450,7 +454,7 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json", .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store toolchains");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-added.impero-cannot-find-settings"));
         return 0;
     }
     char name[CLI_NAME_MAX_LEN];
@@ -470,13 +474,16 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
     }
     if ((name[0] == '\0') || (args->id_out[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, "a toolchain needs a name");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-added.toolchain-needs-name"));
         return 0;
     }
     if (group[0] == '\0')
     {
-        mmgr_line_put(args->err_msg, name);
-        mmgr_line_put(args->err_msg, " needs a group");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-added.needs-group",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     CliJson bundled;
@@ -561,7 +568,7 @@ EMBED_INLINE int cli_added_read(const ToolchainsAddedCtx *args)
     if (!EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json",
                     .path = args->read->path))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store toolchains");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-added.impero-cannot-find-settings"));
         return 0;
     }
     // the two lists made where the file has none, and a group put, take three nodes and their texts
@@ -627,7 +634,7 @@ static int cli_toolchains_add_group_with(const CliToolchainsErrMsgNameCfg *args,
                .capacity = sizeof(group));
     if (group[0] == '\0')
     {
-        mmgr_line_put(args->err_msg, "a group needs a name");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-added.group-needs-name"));
         return 0;
     }
     int done = EMBED_CALL(cli_added_read, ToolchainsAddedCtx, .read = &cell->read, .err_msg = args->err_msg);
@@ -640,9 +647,11 @@ static int cli_toolchains_add_group_with(const CliToolchainsErrMsgNameCfg *args,
     }
     if (done && found.found)
     {
-        mmgr_line_put(args->err_msg, "there is a group ");
-        mmgr_line_put(args->err_msg, group);
-        mmgr_line_put(args->err_msg, " already");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-added.group-already",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"group"},
+                                         .values = (const char *const[]){group},
+                                         .count = 1u});
         done = 0;
     }
     if (done)
@@ -748,15 +757,21 @@ static int cli_toolchains_remove_group_with(const CliToolchainsErrMsgNameCfg *ar
                  EMBED_CALL(cli_list_contains, ToolchainsAddedCtx, .json_read = &cell->read.json,
                             .list = cell->read.added_tools, .key = "group", .text = args->name)))
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " contains toolchains: remove them first, or it is a built-in group");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-added.contains-toolchains-remove-them",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         done = 0;
     }
     if (done && (EMBED_CALL(cli_alloc_out, ToolchainsAddedCtx, .json = &cell->read.json, .list = cell->read.groups,
                             .key = NULL, .text = args->name) == 0u))
     {
-        mmgr_line_put(args->err_msg, "there is no group ");
-        mmgr_line_put(args->err_msg, args->name);
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-added.no-group",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         done = 0;
     }
     if (done)

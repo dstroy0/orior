@@ -7,6 +7,7 @@
 // The window's own state is what moves on the screen, and the side_menu's displayed tool. Also whether the editor
 // takes the keys, and the settings that it draws with. Last, the rows' scroll offsets, and the marks that the
 // pointer leaves on them
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // The window, which the menus' answers and the walk's threads reach. Then whether the walk colored a line since the
@@ -37,7 +38,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     if (!EMBED_CALL(gui_block_size.init, GuiBlockSizeCfg, .pages = &g_gui_pages, .width = args->display_width,
                     .height = args->display_height))
     {
-        mmgr_line_put(err_msg, "cannot reserve the memory block of the window");
+        mmgr_line_put(err_msg, cli_message("window.cannot-reserve-memory-block"));
         return 0;
     }
     // the themes' cell lasts until the window ends; with none the window refuses the theme commands
@@ -101,7 +102,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
         !EMBED_CALL(gui_background.init, GuiBackgroundCfg, .background_fill = &args->window->dialog_ground,
                     .now_ms = cli_clock_milliseconds()))
     {
-        mmgr_line_put(err_msg, "the lattice has no slot left for the ground");
+        mmgr_line_put(err_msg, cli_message("window.lattice-no-slot-left"));
         return 0;
     }
     // Preferences' lattice and the dialog's are still until their windows show

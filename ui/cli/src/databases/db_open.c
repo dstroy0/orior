@@ -9,6 +9,7 @@
 // the connection opens, and its release gives it back as it closes. A stop goes inside a pass of the connection's
 // turnstiles. A link's stop goes to 0 and the passes drain before the link closes. Thus no stop reaches a closed link
 #include "../command_line/cli_internal.h"
+#include "../messages/messages.h"
 #include "db_internal.h"
 
 // The records of the connections, one for each connection open at once, and the stamp of each place's grant. A record
@@ -311,7 +312,7 @@ int cli_db_stop(const CliDbErrMsgCfg *args)
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &args->open->stop_turnstiles, place);
     if (!has)
     {
-        mmgr_line_put(args->err_msg, "nothing runs");
+        mmgr_line_put(args->err_msg, cli_message("db-open.nothing-runs"));
     }
     return sent;
 }
@@ -329,7 +330,7 @@ int cli_db_stop_read_state(const CliDbErrMsgCfg *args)
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &args->open->stop_turnstiles, place);
     if (!has)
     {
-        mmgr_line_put(args->err_msg, "nothing is read");
+        mmgr_line_put(args->err_msg, cli_message("db-open.nothing-read"));
     }
     return sent;
 }

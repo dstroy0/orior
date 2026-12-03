@@ -9,6 +9,7 @@
 // of the bracket that closes an open bracket in its branch closes it in the slice.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
@@ -745,7 +746,7 @@ int cli_symbols_slice_each(const CliSymbolsPathCfg *args)
     char *const cell = g_platform_guard->temporary_buf_alloc(name_bytes + CLI_SLICE_CARRIED_BYTES, g_cli_code_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the slice");
+        mmgr_line_put(args->err_msg, cli_message("symbols-slice.not-enough-memory-slice"));
         return 0;
     }
     CliSliceCarry carry = {(const char **)(void *)cell,
@@ -806,7 +807,7 @@ int cli_symbols_slice_each(const CliSymbolsPathCfg *args)
     g_platform_guard->persistent_buf_release(cell, g_cli_code_owner);
     if (!cut)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the slice");
+        mmgr_line_put(args->err_msg, cli_message("symbols-slice.not-enough-memory-slice"));
     }
     return cut;
 }
@@ -930,7 +931,7 @@ int cli_symbols_slices_each(const CliSymbolsPathTextSizeContextErrMsgCfg *args)
     EMBED_CALL(cli_symbols_text_length_internal.effect_input_back, CliSymbolsTextLengthCtx, .effect = effect);
     if (refused)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the slices");
+        mmgr_line_put(args->err_msg, cli_message("symbols-slice.not-enough-memory-slices"));
     }
     return !refused;
 }

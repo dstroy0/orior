@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // recording_serve.c: the run a replay steps through: the program run under the shim, its output reported as it comes,
 // the recording read when the run ends and what it contains reported, and the run ended
+#include "../messages/messages.h"
 #include "../tests/test_runs.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -186,7 +187,7 @@ int cli_recording_run(const CliRecordingDapCtx *args)
     }
     else if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(args->err_msg, "cannot find Python: set its folder in File > Toolchains");
+        mmgr_line_put(args->err_msg, cli_message("profile.cannot-find-python-set"));
         return 0;
     }
     cli_recording_run_end();
@@ -232,8 +233,11 @@ int cli_recording_run(const CliRecordingDapCtx *args)
         EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &s_running);
         (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &s_running);
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &s_running);
-        mmgr_line_put(args->err_msg, "cannot give the shim to ");
-        mmgr_line_put(args->err_msg, python);
+        cli_message_put(&(CliMessageCfg){.id = "recording-serve.cannot-give-shim",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"python"},
+                                         .values = (const char *const[]){python},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_dap.ref, CliDapCfg, .dap = dap);

@@ -8,6 +8,7 @@
 
 #include "../command_line/command_line.h"
 #include "../command_line/commands.h"
+#include "../messages/messages.h"
 #include "notebook_cells_internal.h"
 #include "notebook_edit.h"
 
@@ -218,8 +219,11 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
     if ((spec == NULL) || !EMBED_CALL(cli_jupyter_name.spec_by_name, CliJupyterNameCfg, .name = row.name, .spec = spec))
     {
         g_platform_guard->persistent_buf_release(spec, g_cli_notebook_open_owner);
-        mmgr_line_put(args->err_msg, "no kernel's spec reads as ");
-        mmgr_line_put(args->err_msg, row.name);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-kernel.no-kernel-s-spec",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){row.name},
+                                         .count = 1u});
         return 0;
     }
     // the folder: the path up to its last part, the working folder where it has none
@@ -275,8 +279,11 @@ EMBED_INLINE int kernel_ready(const NotebookKernelCtx *args)
     if (found == CLI_NOTEBOOK_NONE)
     {
         const unsigned long long said = args->err_msg->at;
-        mmgr_line_put(args->err_msg, "no kernel on this machine runs ");
-        mmgr_line_put(args->err_msg, model->kernel_language);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-kernel.no-kernel-machine-runs",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"kernel_language"},
+                                         .values = (const char *const[]){model->kernel_language},
+                                         .count = 1u});
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out + said, .at = 1u);
         return 0;
     }
@@ -372,8 +379,11 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     if (model == NULL)
     {
-        mmgr_line_put(args->err_msg, "no notebook is open under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells.no-notebook-open-under",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(kernels_read, NotebookKernelCtx, .model = model);
@@ -389,7 +399,7 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
     }
     if (at >= s_kernels)
     {
-        mmgr_line_put(args->err_msg, "no such kernel is on this machine");
+        mmgr_line_put(args->err_msg, cli_message("notebook-kernel.no-such-kernel-machine"));
         return 0;
     }
     CliNotebookKernelRow chosen = {0};
@@ -400,9 +410,11 @@ int cli_notebook_kernel_choose(const CliNotebookKernelPickCfg *args)
     if (chosen.lacks)
     {
         const unsigned long long said = args->err_msg->at;
-        mmgr_line_put(args->err_msg, chosen.display);
-        mmgr_line_put(args->err_msg, " lacks ipykernel, which this line installs: ");
-        mmgr_line_put(args->err_msg, chosen.install);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-kernel.lacks-ipykernel-which-line",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"display", "install"},
+                                         .values = (const char *const[]){chosen.display, chosen.install},
+                                         .count = 2u});
         EMBED_CALL(notice_posted, NotebookKernelCtx, .name = args->err_msg->out + said, .at = 1u);
         return 0;
     }
@@ -458,8 +470,11 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     if ((model == NULL) || (args->cell >= model->cells))
     {
-        mmgr_line_put(args->err_msg, "no such cell is open under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-edit.no-such-cell-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     CliNotebookCell cell_read = {0};
@@ -491,7 +506,7 @@ int cli_notebook_kernel_execute(const CliNotebookKernelRunCfg *args)
     if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key, .each = kernel_code_sent,
                     .context = &send))
     {
-        mmgr_line_put(args->err_msg, "cannot read the text of the cell");
+        mmgr_line_put(args->err_msg, cli_message("notebook-kernel.cannot-read-text-cell"));
         return 0;
     }
     const int sent = send.sent;
@@ -551,8 +566,11 @@ int cli_notebook_kernel_interrupt(const CliNotebookKernelStopCfg *args)
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     if ((model == NULL) || (model->kernel == NULL))
     {
-        mmgr_line_put(args->err_msg, "no kernel runs for ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-kernel.no-kernel-runs",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     return EMBED_CALL(cli_jupyter_err_msg_kernel_file.interrupt, CliJupyterErrMsgKernelFileCfg, .kernel = model->kernel,
@@ -564,8 +582,11 @@ int cli_notebook_kernel_restart(const CliNotebookKernelStopCfg *args)
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     if (model == NULL)
     {
-        mmgr_line_put(args->err_msg, "no notebook is open under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells.no-notebook-open-under",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     (void)EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model);

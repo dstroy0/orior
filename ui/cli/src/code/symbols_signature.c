@@ -5,6 +5,7 @@
 // name in the tree, and reads its head off its own file's leaves. It checks each against the arguments, the best fit
 // first. This file reads no language but by its plugin's grammar
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
@@ -517,7 +518,7 @@ static int cli_symbols_signature_read_run(const CliSymbolsPathTextSizeOutCfg *ar
         g_platform_guard->temporary_buf_alloc(sizeof(CliSymbolSignature), g_cli_code_owner);
     if (signature == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the signature");
+        mmgr_line_put(args->err_msg, cli_message("symbols-signature.not-enough-memory-signature"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = signature->root, .src = g_cli_tree_root, .bytes = CLI_PATH_MAX_LEN});
@@ -557,7 +558,7 @@ static int cli_symbols_signature_read_run(const CliSymbolsPathTextSizeOutCfg *ar
     g_platform_guard->persistent_buf_release(signature, g_cli_code_owner);
     if (refused)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the syntax tree of the lines");
+        mmgr_line_put(args->err_msg, cli_message("symbols-signature.not-enough-memory-syntax"));
     }
     return written;
 }

@@ -4,6 +4,7 @@
 // bytes, with its mode and the given time. A path longer than a ustar header holds goes in a PAX header before it. Two
 // blocks of zeros come after the last file
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -160,8 +161,11 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
     if (!EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = args->path, .bytes = "", .size = 0ULL,
                     .fresh = 1))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     for (unsigned int index = 0u; index < run->sents; index += 1u)
@@ -182,8 +186,11 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
                                                       .size_pointer = &size, .owner = g_cli_deploy_owner);
         if (bytes == NULL)
         {
-            mmgr_line_put(args->err_msg, full);
-            mmgr_line_put(args->err_msg, ": cannot read it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-read",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"full"},
+                                             .values = (const char *const[]){full},
+                                             .count = 1u});
             return 0;
         }
         unsigned char header[CLI_DEPLOY_BLOCK];
@@ -199,16 +206,22 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
         g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
         if (!written)
         {
-            mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){args->path},
+                                             .count = 1u});
             return 0;
         }
     }
     if (!EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = args->path, .bytes = s_zeros,
                     .size = sizeof(s_zeros), .fresh = 0))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     return 1;

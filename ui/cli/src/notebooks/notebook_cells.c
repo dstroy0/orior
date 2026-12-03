@@ -5,6 +5,7 @@
 // kernel's messages copied by the receiver into the model's ring on the kernel's thread and applied by the step on the
 // view's thread to the cell whose run each answers
 #include "../command_line/command_line.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -1202,8 +1203,11 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
         cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
     if (s_models == CLI_NOTEBOOK_MODELS_MAX)
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": no more notebooks are open at once");
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells.no-more-notebooks-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     // a model holds the ring that its kernel's receiver pushes on, so the models are fixed outside the pool, one place
@@ -1222,8 +1226,11 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
     if ((model == NULL) || (s_model_cell == NULL) || (key_bytes > sizeof(model->key_text)) ||
         (path_bytes > sizeof(model->path_text)))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells.not-enough-memory-notebook",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     *model = (CliNotebookModel){0};
@@ -1251,8 +1258,11 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
     {
         if (model->root != CLI_JSON_NONE)
         {
-            mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
+            cli_message_put(&(CliMessageCfg){.id = "notebook-cells.not-enough-memory-notebook",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){args->path},
+                                             .count = 1u});
         }
         EMBED_CALL(model_released, NotebookCellsCtx, .model = model);
         return 0;
@@ -1427,8 +1437,11 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     if (model == NULL)
     {
-        mmgr_line_put(args->err_msg, "no notebook is open under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells.no-notebook-open-under",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     // the outputs' texts copied out of their cell for the save, and the save's tree sized to the tree read, the sources
@@ -1436,8 +1449,11 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     char *const texts = g_platform_guard->temporary_buf_alloc(model->output_used + 1ULL, g_cli_notebook_open_owner);
     if (texts == NULL)
     {
-        mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells.not-enough-memory-notebook-2",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"full"},
+                                         .values = (const char *const[]){args->full},
+                                         .count = 1u});
         return 0;
     }
     if (model->output_used != 0ULL)
@@ -1483,8 +1499,11 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     {
         g_platform_guard->persistent_buf_release(token, g_cli_notebook_open_owner);
         g_platform_guard->persistent_buf_release(texts, g_cli_notebook_open_owner);
-        mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, ": not enough memory for the notebook");
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells.not-enough-memory-notebook-2",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"full"},
+                                         .values = (const char *const[]){args->full},
+                                         .count = 1u});
         return 0;
     }
     const unsigned int root = EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .node = model->root,
@@ -1529,8 +1548,11 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     g_platform_guard->persistent_buf_release(json.node, g_cli_notebook_open_owner);
     if (!saved)
     {
-        mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "view-serve.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"full"},
+                                         .values = (const char *const[]){args->full},
+                                         .count = 1u});
         return 0;
     }
     model->dirty = 0;

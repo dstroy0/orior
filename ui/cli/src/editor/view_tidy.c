@@ -5,6 +5,7 @@
 #include "view_tidy.h"
 
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/format.h"
 #include "document.h"
@@ -124,7 +125,7 @@ static void view_tidy_read(const CliEachTextLengthCfg *args)
     CliEdit *const edits = g_platform_guard->temporary_buf_alloc((lines + 1ULL) * sizeof(CliEdit), g_cli_view_owner);
     if (edits == NULL)
     {
-        mmgr_line_put(ask->err_msg, "the cells cannot meet the edits that tidy the text");
+        mmgr_line_put(ask->err_msg, cli_message("view-tidy.cells-cannot-meet-edits"));
         tidied->failed = 1;
         return;
     }
@@ -271,7 +272,7 @@ int cli_view_replace(const CliViewReplaceCfg *args)
     if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = view_replace_read,
                     .context = &replaced))
     {
-        mmgr_line_put(args->err_msg, "no text read whole is open under the key");
+        mmgr_line_put(args->err_msg, cli_message("view-tidy.no-text-read-whole"));
         return 0;
     }
     return replaced.same || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = args->key, .edit = &replaced.edit,
@@ -298,7 +299,7 @@ static void view_format_read(const CliEachTextLengthCfg *args)
     formatted->formatted = g_platform_guard->temporary_buf_alloc(capacity, g_cli_view_owner);
     if (formatted->formatted == NULL)
     {
-        mmgr_line_put(ask->err_msg, "the cells cannot meet the formatted text");
+        mmgr_line_put(ask->err_msg, cli_message("view-tidy.cells-cannot-meet-formatted"));
         return;
     }
     VerbaLinea out = {formatted->formatted, capacity, 0ULL};
@@ -315,7 +316,7 @@ int cli_view_format(const CliViewFormatCfg *args)
     if (!EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = args->key, .each = view_format_read,
                     .context = &text))
     {
-        mmgr_line_put(args->err_msg, "no text read whole is open under the key");
+        mmgr_line_put(args->err_msg, cli_message("view-tidy.no-text-read-whole"));
         return 0;
     }
     char *const formatted = text.formatted;
@@ -326,7 +327,7 @@ int cli_view_format(const CliViewFormatCfg *args)
     int replaced = 0;
     if (text.ran && !text.fits)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the formatted text");
+        mmgr_line_put(args->err_msg, cli_message("view-tidy.not-enough-memory-formatted"));
     }
     else if (text.ran)
     {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // plugins_draft.c: the plugin a few answers request: made from nothing, or from a plugin to start from with what the
 // answers name changed
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -452,7 +453,7 @@ unsigned int cli_plugins_draft_tree(const CliPluginsErrMsgJsonSpecCfg *args)
                     .text_max = (2ULL * text) + work_state.text + CLI_DRAFT_TEXT_MORE, .what = "a plugin's draft",
                     .owner = g_cli_plugins_owner))
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the plugin draft");
+        mmgr_line_put(args->err_msg, cli_message("plugins-draft.not-enough-memory-plugin"));
         return CLI_JSON_NONE;
     }
     return EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .to = args->draft, .from = args->json,
@@ -601,9 +602,11 @@ EMBED_INLINE int cli_draft_from_template(const PluginsDraftCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                     .node = template_of.found, .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(args->err_msg, "plugin ");
-        mmgr_line_put(args->err_msg, args->from);
-        mmgr_line_put(args->err_msg, " is not an object");
+        cli_message_put(&(CliMessageCfg){.id = "plugins-draft.plugin-not-object",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_members_merged, PluginsDraftCtx, .json = json, .plugin = args->plugin,
@@ -656,14 +659,14 @@ unsigned int cli_plugins_draft(const CliPluginsErrMsgJsonSpecTypeCfg *args)
                .id_out = id);
     if (id[0] == '\0')
     {
-        mmgr_line_put(args->err_msg, "a plugin needs a name made of characters or digits");
+        mmgr_line_put(args->err_msg, cli_message("plugins-draft.plugin-needs-name-made"));
         return CLI_JSON_NONE;
     }
     const unsigned int extensions =
         EMBED_CALL(cli_extensions_read, PluginsDraftCtx, .json = args->json_out, .spec = args->spec);
     if (args->json_out->node[extensions].count == 0u)
     {
-        mmgr_line_put(args->err_msg, "a plugin needs an extension to open, such as --ext foo");
+        mmgr_line_put(args->err_msg, cli_message("plugins-draft.plugin-needs-extension-open"));
         return CLI_JSON_NONE;
     }
     const unsigned int quotes_node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,

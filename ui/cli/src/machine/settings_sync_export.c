@@ -3,6 +3,7 @@
 // settings_sync_export.c: what travels, written to one file or set out in a folder. Where the folder is a repository,
 // the call commits and pushes it
 #include "../code/git.h"
+#include "../messages/messages.h"
 #include "settings_sync_internal.h"
 
 // The capacity that a send takes: what travels, and the files that the folder contains that travel. The call gives
@@ -46,8 +47,11 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     VerbaLinea file = mmgr_line_over(file_cell, file_capacity);
     if (file.out == NULL)
     {
-        mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": not enough memory to write it");
+        cli_message_put(&(CliMessageCfg){.id = "settings-sync-export.not-enough-memory-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"to"},
+                                         .values = (const char *const[]){args->to},
+                                         .count = 1u});
         return 0;
     }
     mmgr_line_put(&file, "{\n  \"orior\": \"" CLI_SETTINGS_SYNC_MARK "\",\n  \"files\": {");
@@ -71,8 +75,11 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     g_platform_guard->persistent_buf_release(file.out, g_cli_machine_owner);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"to"},
+                                         .values = (const char *const[]){args->to},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -119,8 +126,11 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
              s_send.packed.count) &&
             !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
         {
-            mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": cannot remove it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-remove",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){path},
+                                             .count = 1u});
             return 0;
         }
     }
@@ -141,8 +151,11 @@ EMBED_INLINE int cli_folder_layout(const SettingsSyncExportCtx *args)
                                             CliSettingsSyncTransferredAtCtx, .synced = &s_send.packed, .at = at),
                         .size = s_send.packed.size[at]))
         {
-            mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){path},
+                                             .count = 1u});
             return 0;
         }
     }

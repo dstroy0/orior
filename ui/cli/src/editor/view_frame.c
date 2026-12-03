@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // view_frame.c: the bracket pairs that the view reads, and the frame that the view builds of its rows. Also the
 // view's map of changes, and its input.
+#include "../messages/messages.h"
 #include "view_internal.h"
 
 // A bracket pair read for a view: the text's key, the file's path, and the text's serial and state count. Then the
@@ -605,7 +606,7 @@ static int cli_view_input_run(const CliViewInputCfg *args)
     CliView *const view = EMBED_CALL(view_get, ViewCtx, .key = args->key, .copy = &copy);
     if (view == NULL)
     {
-        mmgr_line_put(args->err_msg, "no view is open under the key");
+        mmgr_line_put(args->err_msg, cli_message("view-frame.no-view-open-under"));
         return 0;
     }
     const int reserved = EMBED_CALL(view_input_taken, ViewCtx, .view = view, .key = args->key, .input = args->input,

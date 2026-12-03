@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_tree.c: a JSON tree read from its text, its nodes made, found, put, taken out, copied and compared
 #include "json_tree.h"
+#include "../messages/messages.h"
 #include "text.h"
 
 // no key: a node that is no object's member
@@ -522,7 +523,7 @@ unsigned int cli_json_read(const CliJsonTreeTextSizeTokensCfg *args)
                                          .tokens = args->tokens, .token = 0u);
     if ((root == CLI_JSON_NONE) || args->json->full)
     {
-        mmgr_line_put(args->err_msg, "it contains more than the tree it is read into fits");
+        mmgr_line_put(args->err_msg, cli_message("json-tree.contains-more-than-tree"));
         return CLI_JSON_NONE;
     }
     return root;

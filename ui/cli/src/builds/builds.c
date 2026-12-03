@@ -4,6 +4,7 @@
 // line that updates every snapshot dependency of its build. Each goes to the reader of its type. One check runs at a
 // time, with its findings in their own capacity
 #include "../command_line/command_line.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -267,7 +268,7 @@ int cli_build_snapshots_words(const CliBuildsPathRootCfg *args)
         EMBED_CALL(builds_wrapper_whole, BuildsCtx, .from = args->folder_out, .out = args->program_out);
         return 1;
     }
-    mmgr_line_put(args->err_msg, "No Maven or Gradle build here: a pom.xml, a build.gradle or a build.gradle.kts");
+    mmgr_line_put(args->err_msg, cli_message("builds.no-maven-gradle-build"));
     return 0;
 }
 
@@ -309,7 +310,7 @@ static void builds_snapshots_job(void *context)
         good = ran && (run_result->code == 0LL);
         if (run_result == NULL)
         {
-            mmgr_line_put(&err_msg, "The pool has no room for the output of the update of the snapshots.");
+            mmgr_line_put(&err_msg, cli_message("builds.pool-no-room-output"));
         }
         else if (ran && !good)
         {
@@ -332,7 +333,7 @@ int cli_build_snapshots_update(const CliBuildsPathRootCfg *args)
 {
     if (EMBED_ATOMIC_LOAD(&s_snapshots.running) != 0u)
     {
-        mmgr_line_put(args->err_msg, "The update of the snapshots runs already.");
+        mmgr_line_put(args->err_msg, cli_message("builds.update-snapshots-runs-already"));
         return 0;
     }
     cli_build_snapshots_waited();

@@ -4,6 +4,7 @@
 // its matches, and the text saved to its file
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "files.h"
 #include "pages_internal.h"
@@ -106,7 +107,7 @@ EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
         0u};
     if (pieces.piece == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the replace");
+        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-replace"));
         return 0;
     }
     const unsigned long long indexed = EMBED_CALL(cli_pages_one_internal.page_index, CliPagesOneCtx, .one = one);
@@ -163,7 +164,7 @@ EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
     if (retained == NULL)
     {
         g_platform_guard->persistent_buf_release(pieces.piece, g_cli_editor_owner);
-        mmgr_line_put(args->err_msg, "not enough memory for the replace");
+        mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-replace"));
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -208,8 +209,11 @@ EMBED_INLINE CliPagePiece cli_write_append(const PagesEditCtx *args)
         // a write cut short leaves the shadow its bytes, and the next lines go after them
         (void)EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = args->one->shadow,
                          .size_pointer = &args->one->shadow_used);
-        mmgr_line_put(args->err_msg, args->one->shadow);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "pages-edit.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"shadow"},
+                                         .values = (const char *const[]){args->one->shadow},
+                                         .count = 1u});
         return (CliPagePiece){1, from, from, 0, 0ULL};
     }
     unsigned long long lines = 0ULL;
@@ -239,13 +243,17 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     }
     if (lines->full)
     {
-        mmgr_line_put(err_msg, "the lines an edit reaches are more than a reading of the text contains");
+        mmgr_line_put(err_msg, cli_message("pages-edit.lines-edit-reaches-more"));
         return 0;
     }
     if ((lines->count == 0ULL) || (lines->count != (reach - args->edit->from.line)))
     {
-        mmgr_line_put(err_msg, "an edit reaches past the text, to line ");
-        mmgr_line_decimal(err_msg, args->edit->to.line, 0u);
+        cli_message_put(
+            &(CliMessageCfg){.id = "pages-edit.edit-reaches-past-text",
+                             .out = err_msg,
+                             .number_names = (const char *const[]){"line"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(args->edit->to.line)},
+                             .number_count = 1u});
         return 0;
     }
     const char *const first = lines->text + lines->start[0];
@@ -261,15 +269,17 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     const unsigned long long size = head + args->edit->length + (last_length - tail) + 2ULL;
     if (size > CLI_PAGE_EDIT)
     {
-        mmgr_line_put(err_msg, "the lines written over ");
-        mmgr_line_put(err_msg, one->key);
-        mmgr_line_put(err_msg, " are more than are retained");
+        cli_message_put(&(CliMessageCfg){.id = "pages-edit.lines-written-over-more",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){one->key},
+                                         .count = 1u});
         return 0;
     }
     char *const text = g_platform_guard->temporary_buf_alloc(size, g_cli_editor_owner);
     if (text == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the edit");
+        mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     VerbaLinea written = {text, size, 0ULL};
@@ -280,7 +290,7 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     if (!mmgr_line_ok(&written))
     {
         g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
-        mmgr_line_put(err_msg, "not enough memory for the edit");
+        mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     const CliPagePiece put =
@@ -493,7 +503,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
         (one != NULL) ? g_platform_guard->temporary_buf_alloc(CLI_PAGE_FOUND, g_cli_editor_owner) : NULL;
     if ((one != NULL) && (found_text == NULL))
     {
-        mmgr_line_put(err_msg, "not enough memory for the find results");
+        mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-find"));
     }
     CliPageLines lines = {0};
     int read = found_text != NULL;
@@ -526,7 +536,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
                 block_max /= 2ULL;
                 continue;
             }
-            mmgr_line_put(err_msg, "not enough memory for the find");
+            mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-find-2"));
             read = 0;
         }
         if (read)
@@ -587,7 +597,7 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
     const int done = EMBED_ATOMIC_LOAD(&one->index.done);
     if (!done)
     {
-        mmgr_line_put(err_msg, "the file is still being read: it saves once it is read whole");
+        mmgr_line_put(err_msg, cli_message("pages-edit.file-still-being-read"));
         return 0;
     }
     CliPageLines lines = {0};
@@ -607,7 +617,7 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
                                                 .bytes = "", .size = 0ULL, .fresh = 1);
     if (stage == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory to save the file");
+        mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-save"));
     }
     VerbaLinea block = mmgr_line_over(stage, CLI_PAGE_SAVE_STAGE);
     const unsigned long long eol_size = cellul.len(&(CatenaFinitaCfg){.src = one->eol, .cap = CLI_POOL_BYTES});
@@ -651,8 +661,11 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = adjacent);
         if (err_msg->at == 0ULL)
         {
-            mmgr_line_put(err_msg, adjacent);
-            mmgr_line_put(err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "archive-write.cannot-write",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"adjacent"},
+                                             .values = (const char *const[]){adjacent},
+                                             .count = 1u});
         }
         return 0;
     }

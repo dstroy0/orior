@@ -5,6 +5,7 @@
 // work states of their own, and the sessions listed. Last, a file's breakpoints set in each session that debugs it, and
 // sessions ended
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "debug_internal.h"
 
 CliDebugWorkState g_cli_debug = {.wake = CLI_WAKE_INIT};
@@ -61,7 +62,7 @@ static CliDebugSession *cli_debug_alloc_run(const CliDebugErrMsgIdCtx *args)
             return session;
         }
     }
-    mmgr_line_put(args->err_msg, "that session has ended");
+    mmgr_line_put(args->err_msg, cli_message("debug-session.session-ended"));
     return NULL;
 }
 
@@ -275,7 +276,7 @@ int cli_debug_request(const CliDebugSessionCommandCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     if (!mmgr_line_ok(&answer->args.line))
     {
-        mmgr_line_put(err_msg, "the arguments of the request are too large");
+        mmgr_line_put(err_msg, cli_message("debug-session.arguments-request-too-large"));
         return 0;
     }
     // the arguments as written, an empty object where none are; and the work state emptied for a request after this one

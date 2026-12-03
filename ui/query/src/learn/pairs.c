@@ -8,6 +8,7 @@
 //
 // Every mode that puts questions runs them through the airlock, and the decoder reads a pair run's log back into the
 // bridge. This file reads the words and gives the settings, and pairs_modes.c runs the modes
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "pairs_internal.h"
@@ -69,8 +70,11 @@ int query_pairs_read(const QueryPairsErrMsgCtx *args)
         {
             if ((at + 1u) >= args->count)
             {
-                mmgr_line_put(args->err_msg, word_text);
-                mmgr_line_put(args->err_msg, " takes a value");
+                cli_message_put(&(CliMessageCfg){.id = "pairs.takes-value",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"word"},
+                                                 .values = (const char *const[]){word_text},
+                                                 .count = 1u});
                 return 0;
             }
             *field = args->words_characters[at + 1u];
@@ -84,8 +88,11 @@ int query_pairs_read(const QueryPairsErrMsgCtx *args)
     }
     if (!cellul.eq(&(CatenaFinitaCfg){.src = mode->to, .other = "sass", .cap = CLI_POOL_BYTES}))
     {
-        mmgr_line_put(args->err_msg, "orior_klq_identity writes forms in sass alone, and --to names ");
-        mmgr_line_put(args->err_msg, mode->to);
+        cli_message_put(&(CliMessageCfg){.id = "pairs.orior-klq-identity-writes",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"to"},
+                                         .values = (const char *const[]){mode->to},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -244,7 +251,7 @@ int query_host_answer(const QueryPairsContextCtx *args)
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                     .name = "host_questions.cpp", .bytes_u8s = &questions, .size_pointer = &size))
     {
-        mmgr_line_put(err_msg, "the run contains no host_questions.cpp");
+        mmgr_line_put(err_msg, cli_message("pairs.run-contains-no-host"));
         return 0;
     }
     char source[QUERY_PATH_MAX_LEN];
@@ -264,8 +271,11 @@ int query_host_answer(const QueryPairsContextCtx *args)
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = source,
                     .bytes = questions, .size = size))
     {
-        mmgr_line_put(err_msg, source);
-        mmgr_line_put(err_msg, " could not be written");
+        cli_message_put(&(CliMessageCfg){.id = "pairs.could-not-written",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"source"},
+                                         .values = (const char *const[]){source},
+                                         .count = 1u});
         return 0;
     }
     static char s_cxx[QUERY_PATH_MAX_LEN];
@@ -289,7 +299,7 @@ int query_host_answer(const QueryPairsContextCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "the host questions did not compile");
+        mmgr_line_put(err_msg, cli_message("pairs.host-questions-did-not"));
         return 0;
     }
     const char *const answer[2] = {program, NULL};
@@ -301,7 +311,7 @@ int query_host_answer(const QueryPairsContextCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "the host questions did not run");
+        mmgr_line_put(err_msg, cli_message("pairs.host-questions-did-not-2"));
         return 0;
     }
     return 1;
@@ -330,8 +340,11 @@ EMBED_INLINE int query_identity_writer(const PairsCtx *args)
         const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->fields[field], .cap = CLI_POOL_BYTES});
         if (length >= s_capacities[field])
         {
-            mmgr_line_put(args->err_msg, args->fields[field]);
-            mmgr_line_put(args->err_msg, " does not fit the writer's capacity");
+            cli_message_put(&(CliMessageCfg){.id = "pairs.does-not-fit-writer",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"fields"},
+                                             .values = (const char *const[]){args->fields[field]},
+                                             .count = 1u});
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = &s_writer_setting[at], .src = args->fields[field], .bytes = length});
@@ -351,7 +364,7 @@ static int query_pairs_mode_run(const PairsCtx *args)
                .under = QUERY_PAIRS_STICK "/measuring_stick_nvcc.sass", .path_out = stick);
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = stick))
     {
-        mmgr_line_put(err_msg, "no stick: run imp protocol stick");
+        mmgr_line_put(err_msg, cli_message("pairs.no-stick-run-imp"));
         return -1;
     }
     static const char *const s_types[3] = {"khw", "ksc", "kqr"};
@@ -369,11 +382,11 @@ static int query_pairs_mode_run(const PairsCtx *args)
                    .path_out = path);
         if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
         {
-            mmgr_line_put(err_msg, "no ");
-            mmgr_line_put(err_msg, mode->part);
-            mmgr_line_ch(err_msg, '.');
-            mmgr_line_put(err_msg, s_types[at]);
-            mmgr_line_put(err_msg, " beside the bridge: --part names no part the tree contains");
+            cli_message_put(&(CliMessageCfg){.id = "pairs.no-beside-bridge-part",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"part", "types"},
+                                             .values = (const char *const[]){mode->part, s_types[at]},
+                                             .count = 2u});
             return -1;
         }
     }
@@ -385,9 +398,11 @@ static int query_pairs_mode_run(const PairsCtx *args)
             cellul.to_ulong_in, TransfiguroCfg, .src = mode->seed, .end = (const char **)(&end), .base = 10);
         if ((end == mode->seed) || (*end != '\0'))
         {
-            mmgr_line_put(err_msg, "the seed ");
-            mmgr_line_put(err_msg, mode->seed);
-            mmgr_line_put(err_msg, " is no number");
+            cli_message_put(&(CliMessageCfg){.id = "pairs.seed-no-number",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"seed"},
+                                             .values = (const char *const[]){mode->seed},
+                                             .count = 1u});
             return -1;
         }
         for (unsigned int at = 0u; at < 8u; at += 1u)
@@ -433,8 +448,11 @@ static int query_pairs_mode_run(const PairsCtx *args)
                .under = QUERY_PAIRS_WORK, .path_out = work);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = work))
     {
-        mmgr_line_put(err_msg, work);
-        mmgr_line_put(err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "learn-steps.could-not-made",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"work"},
+                                         .values = (const char *const[]){work},
+                                         .count = 1u});
         return -1;
     }
     char folder[QUERY_PATH_MAX_LEN];
@@ -479,8 +497,11 @@ int query_pairs_pair(const QueryLoopsContextErrMsgPartCfg *args)
     mode.trace = trace;
     if (!cellul.eq(&(CatenaFinitaCfg){.src = to, .other = "sass", .cap = CLI_POOL_BYTES}))
     {
-        mmgr_line_put(args->err_msg, "orior_klq_identity writes forms in sass alone, and --to names ");
-        mmgr_line_put(args->err_msg, to);
+        cli_message_put(&(CliMessageCfg){.id = "pairs.orior-klq-identity-writes",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"to"},
+                                         .values = (const char *const[]){to},
+                                         .count = 1u});
         return -1;
     }
     return EMBED_CALL(query_pairs_mode_run, PairsCtx, .context = args->context, .mode = &mode,

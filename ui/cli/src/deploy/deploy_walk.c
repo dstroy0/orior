@@ -5,6 +5,7 @@
 // call sorts each list by path
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/digest.h"
 #include "../text/sort.h"
 #include "../text/text.h"
@@ -190,10 +191,11 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
                .joined = args->run->walk_top);
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->run->walk_top))
     {
-        mmgr_line_put(args->err_msg, run->deployment.name);
-        mmgr_line_put(args->err_msg, " names ");
-        mmgr_line_put(args->err_msg, run->deployment.from);
-        mmgr_line_put(args->err_msg, ", which is not a folder of the project");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-walk.names-which-not-folder",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name", "from"},
+                                         .values = (const char *const[]){run->deployment.name, run->deployment.from},
+                                         .count = 2u});
         return 0;
     }
     EMBED_CALL(walk_from, DeployWalkCtx, .work = args->work, .run = args->run, .from = run->deployment.from);
@@ -273,8 +275,11 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
     {
         run->sents = 0u;
         run->outs = 0u;
-        mmgr_line_put(args->err_msg, run->deployment.name);
-        mmgr_line_put(args->err_msg, " sends more files than impero supports");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-walk.sends-more-files-than",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){run->deployment.name},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_sort, CliSortCfg, .base = run->sent, .count = run->sents, .size = sizeof(run->sent[0]),

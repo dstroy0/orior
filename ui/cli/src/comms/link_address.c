@@ -7,6 +7,7 @@
 #include "../text/json_tree.h"
 #include "link.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 void cli_link_quote(const CliLinkTextSizeCfg *args)
@@ -265,7 +266,7 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
                                                   .run_result = run_result, .err_msg = args->err_msg);
     if (words.full)
     {
-        mmgr_line_put(args->err_msg, "the line is longer than impero runs");
+        mmgr_line_put(args->err_msg, cli_message("link-address.line-longer-than-impero"));
     }
     const int done = started && (run_result->code == 0);
     if (started && !done)

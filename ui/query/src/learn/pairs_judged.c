@@ -6,6 +6,7 @@
 // over every case. Each identity's verdict goes to `Lstar.klq`, beside the forms of the given rulesets. Last, the
 // engine's writing of the stick, sifted through what nvcc writes
 #include "../../../cli/src/command_line/callback_cfg.h"
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "pairs_internal.h"
 
@@ -103,8 +104,11 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
                .under = QUERY_PAIRS_STICK "/engine", .path_out = engine);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out))
     {
-        mmgr_line_put(err_msg, out);
-        mmgr_line_put(err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "pairs-judged.could-not-made",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"out"},
+                                         .values = (const char *const[]){out},
+                                         .count = 1u});
         return -1;
     }
     static QueryRun s_run;
@@ -135,7 +139,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
                            .words = s_kernel.word_text, .code = &code, .err_msg = err_msg);
         if (whole && (code != 0LL))
         {
-            mmgr_line_put(err_msg, "the vendor's writer passed the run no kernel");
+            mmgr_line_put(err_msg, cli_message("pairs-judged.vendor-s-writer-passed"));
             whole = 0;
         }
     }
@@ -162,7 +166,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
         !EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_run.writer,
                     .name = "host_answers.txt", .bytes_u8s = &bytes, .size_pointer = &size))
     {
-        mmgr_line_put(err_msg, "no host answers: run imp protocol pairs stick first");
+        mmgr_line_put(err_msg, cli_message("pairs-judged.no-host-answers-run"));
         whole = 0;
     }
     whole = whole && EMBED_CALL(query_pairs_part_context_internal.configs, QueryPairsPartContextCtx, .context = context,
@@ -204,7 +208,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
                            .code = &code, .err_msg = err_msg);
         if (whole && (code != 0LL))
         {
-            mmgr_line_put(err_msg, "the vendor's writer placed no forms");
+            mmgr_line_put(err_msg, cli_message("pairs-judged.vendor-s-writer-placed"));
             whole = 0;
         }
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,

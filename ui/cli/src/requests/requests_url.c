@@ -5,6 +5,7 @@
 #include "embed_types.h"
 #include "requests_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
@@ -93,8 +94,11 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
             memor.chr(&(MemoriaCfg){.src = args->authority, .val = ']', .bytes = (embed_word)size});
         if (close == NULL)
         {
-            mmgr_line_put(args->err_msg, args->url);
-            mmgr_line_put(args->err_msg, " has an address that does not close");
+            cli_message_put(&(CliMessageCfg){.id = "requests-url.address-does-not-close",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"url"},
+                                             .values = (const char *const[]){args->url},
+                                             .count = 1u});
             return 0;
         }
         host = args->authority + 1;
@@ -129,15 +133,18 @@ EMBED_INLINE int url_host(const RequestsUrlCtx *args)
     args->address->port = (unsigned int)number;
     if (host_size == 0u)
     {
-        mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, " has no host");
+        cli_message_put(&(CliMessageCfg){.id = "requests-url.no-host",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"url"},
+                                         .values = (const char *const[]){args->url},
+                                         .count = 1u});
         return 0;
     }
     VerbaLinea host_line = {args->address->host, sizeof(args->address->host), 0ULL};
     mmgr_line_put_n(&host_line, host, host_size);
     if (mmgr_line_finish(&host_line) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the request is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("requests-history.request-larger-than-impero"));
         return 0;
     }
     return 1;
@@ -149,8 +156,11 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
         &(CatenaFinitaCfg){.src = args->url, .cap = CLI_POOL_BYTES, .other = "://", .other_cap = CLI_POOL_BYTES});
     if (scheme_end == NULL)
     {
-        mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, " has no scheme");
+        cli_message_put(&(CliMessageCfg){.id = "requests-url.no-scheme",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"url"},
+                                         .values = (const char *const[]){args->url},
+                                         .count = 1u});
         return 0;
     }
     const unsigned long long scheme = (unsigned long long)(scheme_end - args->url);
@@ -184,7 +194,7 @@ int cli_requests_address(const CliRequestsErrMsgUrlCtx *args)
     mmgr_line_put_n(&target_line, target, target_size);
     if (mmgr_line_finish(&target_line) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the request is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("requests-history.request-larger-than-impero"));
         return 0;
     }
     return EMBED_CALL(url_host, RequestsUrlCtx, .url = args->url, .authority = authority,

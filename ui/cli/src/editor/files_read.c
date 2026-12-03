@@ -4,6 +4,7 @@
 // larger text, read a window of whole lines at a time
 #include "../command_line/command_line.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../remote/remote_views.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -116,8 +117,11 @@ EMBED_INLINE int cli_probe_zero(const FilesReadCtx *args)
 // that the call could not read a file, reported
 EMBED_INLINE void cli_unread(const FilesReadCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->file);
-    mmgr_line_put(args->err_msg, ": cannot read it");
+    cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"file"},
+                                     .values = (const char *const[]){args->file},
+                                     .count = 1u});
 }
 
 // the file at `file` inside the tree mapped whole, its full path into `path`: its bytes, or NULL with why given
@@ -297,8 +301,11 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
     const int stored = retained.stored;
     if (text && !stored)
     {
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, ": not enough memory for its text");
+        cli_message_put(&(CliMessageCfg){.id = "files-read.not-enough-memory-text",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
     }
     if (!text)
     {

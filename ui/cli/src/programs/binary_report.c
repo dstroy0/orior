@@ -3,6 +3,7 @@
 // binary_report.c: what a report on a program reports, line by line, and the libraries it finds through a PATH copied
 // beside the program
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "binary.h"
 
@@ -159,7 +160,7 @@ int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)
                               .at = (unsigned long long)(cut - folder), .set = "/\\");
     if (cut == folder)
     {
-        mmgr_line_put(args->err_msg, "the program has no folder");
+        mmgr_line_put(args->err_msg, cli_message("binary-report.program-no-folder"));
         return 0;
     }
     cut[-1] = '\0';
@@ -178,8 +179,11 @@ int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)
         if ((mmgr_line_finish(&line) == 0ULL) ||
             !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = one->at, .to = to))
         {
-            mmgr_line_put(args->err_msg, one->at);
-            mmgr_line_put(args->err_msg, ": cannot copy it");
+            cli_message_put(&(CliMessageCfg){.id = "binary-report.cannot-copy",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"at"},
+                                             .values = (const char *const[]){one->at},
+                                             .count = 1u});
             return 0;
         }
         EMBED_CALL(args->copied, CliEachNameCfg, .context = args->context, .name = one->name);

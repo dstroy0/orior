@@ -3,6 +3,7 @@
 // jupyter_debug.c: a kernel's next run of a file's code, made ready for the debugger under that file's name. From the
 // first ask, debugpy listens in the kernel's process.
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -149,10 +150,11 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
                                            ? EMBED_CALL(cli_jupyter_spec_internal.kernel_text, CliJupyterSpecCtx,
                                                         .spec = &kernel->spec, .at = kernel->spec.argv[0])
                                            : "python";
-            mmgr_line_put(args->err_msg, displayed);
-            mmgr_line_put(args->err_msg, " has no debugpy: \"");
-            mmgr_line_put(args->err_msg, python);
-            mmgr_line_put(args->err_msg, "\" -m pip install debugpy installs it");
+            cli_message_put(&(CliMessageCfg){.id = "jupyter-debug.no-debugpy-m-pip",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"displayed", "python"},
+                                             .values = (const char *const[]){displayed, python},
+                                             .count = 2u});
             return 0;
         }
         mmgr_line_put(args->err_msg, "debugpy did not listen in ");
@@ -166,7 +168,7 @@ EMBED_INLINE int jupyter_reply_read(const JupyterDebugCtx *args)
     unsigned int listening = 0u;
     if ((plain == NULL) || !EMBED_CALL(jupyter_port_read, JupyterDebugCtx, .text = plain, .port = &listening))
     {
-        mmgr_line_put(args->err_msg, "debugpy did not give its port");
+        mmgr_line_put(args->err_msg, cli_message("jupyter-debug.debugpy-did-not-give"));
         return 0;
     }
     kernel->debug_port = listening;
@@ -200,8 +202,11 @@ EMBED_INLINE int jupyter_debug_request_run(const JupyterDebugCtx *args)
     const unsigned long long length = content_line.at;
     if (!mmgr_line_ok(&code) || !mmgr_line_ok(&content_line))
     {
-        mmgr_line_put(err_msg, args->file);
-        mmgr_line_put(err_msg, " is a path that is too long");
+        cli_message_put(&(CliMessageCfg){.id = "jupyter-debug.path-too-long",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return 0;
     }
     VerbaLinea reply = {kernel->debug_reply, CLI_KERNEL_REPLY_CAPACITY, 0ULL};

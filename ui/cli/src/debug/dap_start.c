@@ -4,6 +4,7 @@
 // connected to. The file dap_within.c begins one that runs in impero
 #include "../command_line/callback_cfg.h"
 #include "../machine/net.h"
+#include "../messages/messages.h"
 #include "dap_internal.h"
 
 // how long an adapter that listens at an address has to take the connection, in milliseconds
@@ -68,7 +69,7 @@ CliDap *cli_dap_start(const CliDapProgramCfg *args)
     CliDap *const dap = cli_dap_position_alloc();
     if (dap == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more debug adapters are open at once");
+        mmgr_line_put(args->err_msg, cli_message("dap-start.no-more-debug-adapters"));
         return NULL;
     }
     dap->type = CLI_DAP_PROGRAM;
@@ -123,7 +124,7 @@ CliDap *cli_dap_connect(const CliDapEndsProgramCfg *args)
     CliDap *const dap = cli_dap_position_alloc();
     if (dap == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more debug adapters are open at once");
+        mmgr_line_put(args->err_msg, cli_message("dap-start.no-more-debug-adapters"));
         return NULL;
     }
     if (!EMBED_CALL(cli_err_msg_internal.socket_connected_within, CliErrMsgCtx, .sock_out = &dap->socket,

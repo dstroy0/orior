@@ -4,6 +4,7 @@
 // it. A shim reads it. The call gives the shim to that Python as its input, with the file, then the line, counted from
 // 1, as its words
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../tests/test_runs.h"
 #include "../text/text.h"
 #include "debug_internal.h"
@@ -57,7 +58,7 @@ EMBED_INLINE void bytecode_fail(const DebugBytecodeCtx *args)
     }
     if (end == start)
     {
-        mmgr_line_put(args->err_msg, "cannot read the bytecode");
+        mmgr_line_put(args->err_msg, cli_message("debug-bytecode.cannot-read-bytecode"));
         return;
     }
     unsigned long long last = end;
@@ -143,7 +144,7 @@ int cli_debug_bytecode(const CliDebugRootOutCfg *args)
     char python[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(args->err_msg, "No Python is found to read the bytecode: File, Toolchains finds one");
+        mmgr_line_put(args->err_msg, cli_message("debug-bytecode.no-python-found-read"));
         return 0;
     }
     char number[32];

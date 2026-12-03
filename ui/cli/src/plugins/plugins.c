@@ -7,6 +7,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -848,8 +849,11 @@ int cli_plugins_code_get(const CliPluginsIdCfg *args)
     int done = 0;
     if (!code.found)
     {
-        mmgr_line_put(args->err_msg, "no plugin is named ");
-        mmgr_line_put(args->err_msg, id);
+        cli_message_put(&(CliMessageCfg){.id = "plugins.no-plugin-named",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){id},
+                                         .count = 1u});
     }
     else if (code.user && (code.text != NULL))
     {

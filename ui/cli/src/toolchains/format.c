@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // format.c: a file's language by the plugins, the toolchain that formats a language, and a text formatted by it
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -374,8 +375,12 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
         !EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = work->found.folder, .names = names,
                     .count = 1u, .path = program))
     {
-        mmgr_line_put(args->err_msg, (tool_name != NULL) ? tool_name : program_name);
-        mmgr_line_put(args->err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
+        cli_message_put(
+            &(CliMessageCfg){.id = "format.not-found-use-file",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"program_name"},
+                             .values = (const char *const[]){(tool_name != NULL) ? tool_name : program_name},
+                             .count = 1u});
         g_platform_guard->persistent_buf_release(work->json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
@@ -460,8 +465,11 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
     }
     else if (run_result->stopped)
     {
-        mmgr_line_put(args->err_msg, program_name);
-        mmgr_line_put(args->err_msg, " took longer than 30 s and was stopped");
+        cli_message_put(&(CliMessageCfg){.id = "format.took-longer-than-30",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"program_name"},
+                                         .values = (const char *const[]){program_name},
+                                         .count = 1u});
     }
     else if (!formatted)
     {
@@ -471,8 +479,11 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
     else if (!EMBED_CALL(cli_format_bytes_internal.utf8, CliFormatBytesCtx, .work = work, .bytes = run_result->out,
                          .size = run_result->out_size))
     {
-        mmgr_line_put(args->err_msg, program_name);
-        mmgr_line_put(args->err_msg, " wrote text that is not UTF-8");
+        cli_message_put(&(CliMessageCfg){.id = "format.wrote-text-not-utf",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"program_name"},
+                                         .values = (const char *const[]){program_name},
+                                         .count = 1u});
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
     }

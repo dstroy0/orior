@@ -4,6 +4,7 @@
 // read and may leave. Every process that a loop starts reaches the run by QRY. A run's .qry contains everything the run
 // did and every file it ran against. It holds each file as the run read it, and as the run left each one that it
 // changed. As a run ends, its folder keeps only the newest QRY_RETAINED runs, 64 where QRY_RETAINED names none.
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
 
@@ -95,8 +96,11 @@ int query_run_joining(const QueryErrMsgRootCtx *args)
     if (!EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &args->run->writer) ||
         !EMBED_CALL(query_err_msg_writer_internal.writer_join, QueryErrMsgWriterCtx, .writer_out = &args->run->writer))
     {
-        mmgr_line_put(args->err_msg, "no writer runs ");
-        mmgr_line_put(args->err_msg, args->qry);
+        cli_message_put(&(CliMessageCfg){.id = "run.no-writer-runs",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"qry"},
+                                         .values = (const char *const[]){args->qry},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(query_parent_get, RunCtx, .path = args->qry, .root = args->root, .folder = args->run->folder);
@@ -132,8 +136,11 @@ int query_run_start(const QueryFolderContextCtx *args)
     }
     if (!query_folder_context_internal.folder_init(args))
     {
-        mmgr_line_put(args->err_msg, args->folder);
-        mmgr_line_put(args->err_msg, " is no folder");
+        cli_message_put(&(CliMessageCfg){.id = "run.no-folder",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){args->folder},
+                                         .count = 1u});
         return 0;
     }
     char name[128];
@@ -163,14 +170,14 @@ int query_run_start(const QueryFolderContextCtx *args)
     }
     if (!EMBED_CALL(query_writer_internal.writer_init, QueryWriterCtx, .writer = &run->writer))
     {
-        mmgr_line_put(args->err_msg, "the run's writer did not start");
+        mmgr_line_put(args->err_msg, cli_message("run.run-s-writer-did"));
         return 0;
     }
     if (!EMBED_CALL(query_err_msg_writer_internal.writer_join, QueryErrMsgWriterCtx, .writer_out = &run->writer))
     {
         EMBED_CALL(query_err_msg_writer_internal.writer_stop, QueryErrMsgWriterCtx, .writer_out = &run->writer,
                    .err_msg = args->err_msg);
-        mmgr_line_put(args->err_msg, "the run's buffer could not be opened");
+        mmgr_line_put(args->err_msg, cli_message("run.run-s-buffer-could"));
         return 0;
     }
     EMBED_CALL(query_run_paths_alloc, RunCtx, .run = run);
@@ -313,8 +320,11 @@ int query_run_files_add(const QueryCountFolderCtx *args)
         const unsigned char *const mapped = qry_member_file_mapped(args->files[file], &size);
         if (mapped == NULL)
         {
-            mmgr_line_put(args->err_msg, args->files[file]);
-            mmgr_line_put(args->err_msg, ": it could not be read");
+            cli_message_put(&(CliMessageCfg){.id = "run.could-not-read",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"files"},
+                                             .values = (const char *const[]){args->files[file]},
+                                             .count = 1u});
             return 0;
         }
         const int appended =
@@ -352,8 +362,11 @@ int query_run_read(const QueryCountErrMsgCtx *args)
             const unsigned char *const mapped = qry_member_file_mapped(args->paths_characters[at], &size);
             if (mapped == NULL)
             {
-                mmgr_line_put(args->err_msg, args->paths_characters[at]);
-                mmgr_line_put(args->err_msg, ": it could not be read");
+                cli_message_put(&(CliMessageCfg){.id = "run.could-not-read-2",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"paths_characters"},
+                                                 .values = (const char *const[]){args->paths_characters[at]},
+                                                 .count = 1u});
                 return 0;
             }
             const int appended = EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx,

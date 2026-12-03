@@ -3,6 +3,7 @@
 // format_width.c: the width a formatter wraps a file's lines to, read from the project's settings for it, and the
 // nearest settings file read
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "format_internal.h"
 
@@ -77,7 +78,7 @@ void cli_format_fail(const CliFormatErrMsgCtx *args)
                                      .span = (CliSpan){args->run_result->err, args->run_result->err_size});
     if (whole.length == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "it printed nothing");
+        mmgr_line_put(args->err_msg, cli_message("format-width.printed-nothing"));
         return;
     }
     unsigned long long at = 0ULL;

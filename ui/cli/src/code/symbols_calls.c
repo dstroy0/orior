@@ -7,6 +7,7 @@
 // file that it is in. It finds its callees from the calls in its body, each grouped under its definition in effect
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
@@ -285,7 +286,7 @@ static int cli_symbols_function_at_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the functions of the file");
+        mmgr_line_put(args->err_msg, cli_message("symbols-calls.not-enough-memory-functions"));
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
@@ -469,7 +470,7 @@ static int cli_symbols_callers_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the callers of the function");
+        mmgr_line_put(args->err_msg, cli_message("symbols-calls.not-enough-memory-callers"));
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;
@@ -601,7 +602,7 @@ static int cli_symbols_callees_run(const CliSymbolsPathContextLineCfg *args)
     }
     if (found < 0)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the callees of the function");
+        mmgr_line_put(args->err_msg, cli_message("symbols-calls.not-enough-memory-callees"));
     }
     EMBED_CALL(calls_file_released, SymbolsCallsCtx, .file_out = &file);
     return found;

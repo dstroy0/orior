@@ -14,6 +14,7 @@
 // parameter, a region's brackets and a statement's end. A head that declares a function gives a function's region.
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
@@ -309,7 +310,7 @@ EMBED_INLINE int usages_walk(const SymbolsUsagesCtx *args)
     }
     if (refused)
     {
-        mmgr_line_put(err_msg, "not enough memory for the usages");
+        mmgr_line_put(err_msg, cli_message("symbols-usages.not-enough-memory-usages"));
     }
     return !refused;
 }
@@ -504,7 +505,7 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
     platform_text_begun(&paths, CLI_USAGES_CAPACITY, platform_place_g_cli_code_owner, PLATFORM_TIER_TEMPORARY);
     if (paths.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the usages");
+        mmgr_line_put(args->err_msg, cli_message("symbols-usages.not-enough-memory-usages"));
         return 0;
     }
     EMBED_CALL(usages_tree_paths, SymbolsUsagesCtx, .path = args->path, .paths = &paths);
@@ -689,7 +690,7 @@ static int usages_request(const SymbolsUsagesCtx *args)
     }
     else if (length != 0ULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the usages");
+        mmgr_line_put(args->err_msg, cli_message("symbols-usages.not-enough-memory-usages"));
         read = -1;
     }
     platform_text_ended(&usages.notes);

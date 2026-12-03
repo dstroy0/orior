@@ -6,6 +6,7 @@
 #include "profile.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
+#include "../messages/messages.h"
 #include "../servers/lsp.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -387,14 +388,17 @@ int cli_profile_start(const CliProfileCfg *args)
         far ? cellul.chr(&(CatenaFinitaCfg){.src = args->remote, .cap = CLI_POOL_BYTES, .byte = ':'}) : NULL;
     if (far && (colon == NULL))
     {
-        mmgr_line_put(args->err_msg, args->remote);
-        mmgr_line_put(args->err_msg, " has no folder: use user@host:folder");
+        cli_message_put(&(CliMessageCfg){.id = "profile.no-folder-use-user",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"remote"},
+                                         .values = (const char *const[]){args->remote},
+                                         .count = 1u});
         return 0;
     }
     char python[CLI_PATH_MAX_LEN];
     if (!far && !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(args->err_msg, "cannot find Python: set its folder in File > Toolchains");
+        mmgr_line_put(args->err_msg, cli_message("profile.cannot-find-python-set"));
         return 0;
     }
     CliProfile *const profile = EMBED_CALL(profile_alloc, ProfileCtx, .sink = args->sink);
@@ -408,7 +412,7 @@ int cli_profile_start(const CliProfileCfg *args)
         g_platform_guard->persistent_buf_release(path, g_cli_profile_owner);
         g_platform_guard->persistent_buf_release(words, g_cli_profile_owner);
         EMBED_CALL(profile_let_go, ProfileCtx, .profile = profile);
-        mmgr_line_put(args->err_msg, "not enough memory to run the profiler");
+        mmgr_line_put(args->err_msg, cli_message("profile.not-enough-memory-run"));
         return 0;
     }
     words->count = 0u;
@@ -469,7 +473,7 @@ int cli_profile_start(const CliProfileCfg *args)
     s_running = profile;
     if (!supplied)
     {
-        mmgr_line_put(args->err_msg, "cannot give the shim to Python");
+        mmgr_line_put(args->err_msg, cli_message("profile.cannot-give-shim-python"));
         cli_profile_stop();
     }
     profile->error_thread = (CliThread){profile_errors_read, profile, PLATFORM_PRIORITY_WORK, {0}, 0u};

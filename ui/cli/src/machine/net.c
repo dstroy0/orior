@@ -6,6 +6,7 @@
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../deploy/devcontainer.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -288,11 +289,11 @@ int cli_net_reach(const CliNetAddressCfg *args)
     }
     if (cli_net_is_disable())
     {
-        mmgr_line_put(args->err_msg, "impero is blocked from the network, and ");
-        mmgr_line_put(args->err_msg, args->purpose);
-        mmgr_line_put(args->err_msg, " did not reach ");
-        mmgr_line_put(args->err_msg, args->address);
-        mmgr_line_put(args->err_msg, ": Preferences or Help, Network, lets it on");
+        cli_message_put(&(CliMessageCfg){.id = "net.impero-blocked-network-did",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"purpose", "address"},
+                                         .values = (const char *const[]){args->purpose, args->address},
+                                         .count = 2u});
         return 0;
     }
     EMBED_CALL(net_log, NetCtx, .address = args->address, .purpose = args->purpose);

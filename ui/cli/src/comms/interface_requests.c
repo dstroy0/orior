@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_requests.c: what a joined process requests of the interface, a frame at a time. It is to listen on a
 // channel, or to send a body on one. The body is in the frame or, where it is long, in the region passed over with it
+#include "../messages/messages.h"
 #include "interface_serve.h"
 
 typedef struct
@@ -24,7 +25,7 @@ EMBED_INLINE int request_send(const InterfaceRequestsCtx *args)
     *args->moved = 0ULL;
     if (args->size == 0ULL)
     {
-        mmgr_line_put(err_msg, "a frame names where its body is");
+        mmgr_line_put(err_msg, cli_message("interface-requests.frame-names-where-body"));
         return 0;
     }
     if (args->rest[0] == CLI_IPC_BODY_TRANSFER)
@@ -116,7 +117,7 @@ void cli_ipc_requests_serve(const CliIpcServeCfg *args)
         }
         else
         {
-            mmgr_line_put(&err_msg, "a frame requests to listen or to send");
+            mmgr_line_put(&err_msg, cli_message("interface-requests.frame-requests-listen-send"));
         }
         const int answered = done ? EMBED_CALL(cli_ipc_serve.ipc_answer, CliIpcServeCfg, .joined = args->joined,
                                                .bytes = out.out, .size = out.at)

@@ -3,6 +3,7 @@
 // decode.c: a run's tables and blobs, read from the command line through the decoder (kdecode.c). `decode` passes its
 // words to the decoder as they are: `--table <table> <run.qry>`, `--blob <name> <run.qry>` and the rest. The decoder is
 // a member of a run of its own. The call reports what the decoder passed that run as `orior_kdecode`
+#include "../../../cli/src/messages/messages.h"
 #include "../query_loops.h"
 
 // the record the decoder passes its text in (KDECODE_DISPLAYED, kdecode_internal.h)
@@ -15,8 +16,7 @@ int query_decode_run(const QueryLoopCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->count == 0u)
     {
-        mmgr_line_put(err_msg, "decode takes the decoder's words: [--raw] [--from <key>] [--to <key>] [--count <rows>] "
-                               "--table <table> <run.qry>, or [--latest] --blob <name> <run.qry>");
+        mmgr_line_put(err_msg, cli_message("decode.decode-takes-decoder-s"));
         return -1;
     }
     static char s_decoder[QUERY_PATH_MAX_LEN];

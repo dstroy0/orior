@@ -9,6 +9,7 @@
 #include "../command_line/rings.h"
 #include "comms_internal.h"
 
+#include "../messages/messages.h"
 #include "container.h"
 
 CliIpcServed g_cli_ipc_served = {0};
@@ -273,9 +274,11 @@ EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
     }
     if (!EMBED_CALL(cli_comms_key_process.process_get, CliCommsKeyProcessCfg, .key = key, .process_pointer = &supplied))
     {
-        mmgr_line_put(&err_msg, "the key of ");
-        mmgr_line_put(&err_msg, args->name);
-        mmgr_line_put(&err_msg, " was given to no process");
+        cli_message_put(&(CliMessageCfg){.id = "interface-serve.key-given-no-process",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = args->joined, .why = err_msg.out,
                          .size = err_msg.at);
         return 0;
@@ -290,9 +293,11 @@ EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
     g_platform_guard->persistent_buf_release(parents, g_cli_ipc_owner);
     if (!under)
     {
-        mmgr_line_put(&err_msg, "the key of ");
-        mmgr_line_put(&err_msg, args->name);
-        mmgr_line_put(&err_msg, " was given to another process");
+        cli_message_put(&(CliMessageCfg){.id = "interface-serve.key-given-another-process",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = args->joined, .why = err_msg.out,
                          .size = err_msg.at);
     }
@@ -470,7 +475,7 @@ static int cli_ipc_open_run(const CliIpcAddressCfg *args)
     g_cli_ipc_served.accepter = (CliThread){serve_accept, NULL};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &g_cli_ipc_served.accepter))
     {
-        mmgr_line_put(args->err_msg, "the interface's thread did not start");
+        mmgr_line_put(args->err_msg, cli_message("interface-serve.interface-s-thread-did"));
         return 0;
     }
     g_cli_ipc_served.open = 1;
@@ -508,7 +513,7 @@ int cli_ipc_listen_request(const CliIpcServeChannelCfg *args)
     unsigned int listener = 0u;
     if (args->joined->listens == CLI_IPC_LISTENS)
     {
-        mmgr_line_put(err_msg, "a process listens on at max 32 channels");
+        mmgr_line_put(err_msg, cli_message("interface-serve.process-listens-max-32"));
         return 0;
     }
     if (!EMBED_CALL(cli_comms_channel.listen, CliCommsChannelCfg, .key = args->joined->key, .channel = channel,

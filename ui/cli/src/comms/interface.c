@@ -3,6 +3,7 @@
 // interface.c: the frames that go through the interface. Each is its bytes' count in four bytes, least first, then its
 // bytes. Also the regions that a frame passes over: what its transfer describes of one, and one taken from what a
 // transfer describes
+#include "../messages/messages.h"
 #include "interface_internal.h"
 
 int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
@@ -12,7 +13,7 @@ int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
     if (!EMBED_CALL(cli_ipc_end_bytes_internal.read, CliIpcEndBytesCtx, .end = args->end, .bytes = head,
                     .size = sizeof(head)))
     {
-        mmgr_line_put(args->err_msg, "the interface's end closed");
+        mmgr_line_put(args->err_msg, cli_message("interface.interface-s-end-closed"));
         return CLI_IPC_FRAME_BROKEN;
     }
     const unsigned long long length = (unsigned long long)head[0] | ((unsigned long long)head[1] << 8u) |
@@ -20,9 +21,11 @@ int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
     *size = length;
     if (length > CLI_IPC_MAX)
     {
-        mmgr_line_put(args->err_msg, "a frame of ");
-        mmgr_line_decimal(args->err_msg, length, 1u);
-        mmgr_line_put(args->err_msg, " bytes is more than the maximum frame size");
+        cli_message_put(&(CliMessageCfg){.id = "interface.frame-bytes-more-than",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"length"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(length)},
+                                         .number_count = 1u});
         return CLI_IPC_FRAME_BROKEN;
     }
     if (length <= args->capacity)
@@ -43,9 +46,11 @@ int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args)
         }
         passed += piece;
     }
-    mmgr_line_put(args->err_msg, "a frame of ");
-    mmgr_line_decimal(args->err_msg, length, 1u);
-    mmgr_line_put(args->err_msg, " bytes is past the capacity of the buffer the interface reads it in");
+    cli_message_put(&(CliMessageCfg){.id = "interface.frame-bytes-past-capacity",
+                                     .out = args->err_msg,
+                                     .number_names = (const char *const[]){"length"},
+                                     .numbers = (const unsigned long long[]){(unsigned long long)(length)},
+                                     .number_count = 1u});
     return CLI_IPC_FRAME_PASSED;
 }
 
@@ -76,7 +81,7 @@ int cli_ipc_transfer(const CliIpcErrMsgSizeCtx *args)
 {
     if (args->size != sizeof(CliIpcTransfer))
     {
-        mmgr_line_put(args->err_msg, "a transfer names its length");
+        mmgr_line_put(args->err_msg, cli_message("interface.transfer-names-length"));
         return 0;
     }
     CliIpcTransfer transfer;

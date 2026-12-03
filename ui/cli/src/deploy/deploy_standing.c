@@ -4,6 +4,7 @@
 // changed there since the call sent them, each shown with its differences where both copies are text. Also the files
 // there that the tree no longer has. Last, the record of the hashes last sent to a place, written after a send
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -351,7 +352,7 @@ int cli_deploy_existing(const CliDeployErrMsgIndexCtx *args)
     {
         run->changed[args->index] = 0u;
         run->deleted[args->index] = 0u;
-        mmgr_line_put(args->err_msg, "it has more files than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("deploy-send.more-files-than-impero"));
         return 0;
     }
     const int releases = !run->deployment.in_position && !run->place[args->index].here;

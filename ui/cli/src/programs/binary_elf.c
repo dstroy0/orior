@@ -5,6 +5,7 @@
 // the file that loads it. Then it looks in the folders that the loader's settings name, then in the system's own
 // library folders. It then reads the libraries that those load in turn
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "binary.h"
@@ -234,12 +235,12 @@ int cli_elf_dynamic(const CliBinaryErrMsgBytesCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->found, .val = 0, .bytes = sizeof(*args->found)});
     if ((args->size < 6u) || (bytes[4] != 2u) || (bytes[5] != 1u))
     {
-        mmgr_line_put(args->err_msg, "impero reads 64-bit little-endian Linux programs");
+        mmgr_line_put(args->err_msg, cli_message("binary-elf.impero-reads-64-bit"));
         return 0;
     }
     if (args->size < 0x28u)
     {
-        mmgr_line_put(args->err_msg, "the file ends inside its headers");
+        mmgr_line_put(args->err_msg, cli_message("binary.file-ends-inside-headers"));
         return 0;
     }
     const unsigned long long phoff = EMBED_CALL(cli_binary_bytes_size.number, CliBinaryBytesSizeCfg, .bytes = bytes,
@@ -299,7 +300,7 @@ int cli_elf_dynamic(const CliBinaryErrMsgBytesCfg *args)
     }
     if (!has_strings)
     {
-        mmgr_line_put(args->err_msg, "the executable has no string table");
+        mmgr_line_put(args->err_msg, cli_message("binary-elf.executable-no-string-table"));
         return 0;
     }
     EMBED_CALL(cli_dynamic_texts, BinaryElfCtx, .bytes = bytes, .size = args->size, .dynamic_start = dynamic_start,
@@ -637,7 +638,7 @@ int cli_binary_elf_read(const CliBinaryPathReportCfg *args)
         dynamics + ((unsigned long long)CLI_BINARY_LINUX_FOLDERS * CLI_PATH_MAX_LEN), g_cli_programs_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory to read the libraries of the program");
+        mmgr_line_put(args->err_msg, cli_message("binary-elf.not-enough-memory-read"));
         return 0;
     }
     CliElfReadState read_state = {(CliDynamic *)(void *)cell, ((CliDynamic *)(void *)cell) + 1,

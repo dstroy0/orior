@@ -6,6 +6,7 @@
 #include "../code/git.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -93,8 +94,11 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
     const unsigned int tos = run->deployment.tos;
     if (tos == 0u)
     {
-        mmgr_line_put(err_msg, run->deployment.name);
-        mmgr_line_put(err_msg, " has no destination");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-run.no-destination",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){run->deployment.name},
+                                         .count = 1u});
         return 0;
     }
     run->place = EMBED_CALL(cli_deploy_pool_internal.place, CliDeployPoolCtx, .work = args->work, .run = args->run,
@@ -117,7 +121,7 @@ EMBED_INLINE int run_positions(const DeployRunCtx *args)
                               .size = ((unsigned long long)run->deployment.excludes + 1u) * sizeof(run->pattern[0]));
     if (run->pool.refused)
     {
-        mmgr_line_put(err_msg, "deploy.json: to has more entries than impero supports");
+        mmgr_line_put(err_msg, cli_message("deploy-run.deploy-json-more-entries"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = run->changed_list, .bytes = tos * sizeof(run->changed_list[0]), .val = 0u});
@@ -306,10 +310,12 @@ EMBED_INLINE int run_fail(const DeployRunCtx *args)
         EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_buf);
     }
     g_platform_guard->persistent_buf_release(print_text, g_cli_deploy_owner);
-    mmgr_line_decimal(err_msg, failed, 1u);
-    mmgr_line_put(err_msg, " of ");
-    mmgr_line_decimal(err_msg, run->positions, 1u);
-    mmgr_line_put(err_msg, " places failed");
+    cli_message_put(&(CliMessageCfg){
+        .id = "deploy-run.places-failed",
+        .out = err_msg,
+        .number_names = (const char *const[]){"failed", "positions"},
+        .numbers = (const unsigned long long[]){(unsigned long long)(failed), (unsigned long long)(run->positions)},
+        .number_count = 2u});
     return 0;
 }
 
@@ -405,7 +411,7 @@ int cli_deploy_run(const CliDeployRootCfg *args)
     CliDeployRun *const run = g_platform_guard->temporary_buf_alloc(sizeof(*run), g_cli_deploy_owner);
     if (run == NULL)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the run's pools");
+        mmgr_line_put(args->err_msg, cli_message("deploy-run.cells-cannot-meet-run"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = run, .val = 0, .bytes = sizeof(*run)});
@@ -424,8 +430,11 @@ int cli_deploy_run(const CliDeployRootCfg *args)
     }
     if (done && (found == count))
     {
-        mmgr_line_put(args->err_msg, "deploy.json has no deployment ");
-        mmgr_line_put(args->err_msg, args->name);
+        cli_message_put(&(CliMessageCfg){.id = "deploy-run.deploy-json-no-deployment",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         done = 0;
     }
     if (done)

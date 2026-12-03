@@ -7,6 +7,7 @@
 // Also a machine's `current` turned to a release, and its old releases let go of. Last, each place turned back to the
 // release before the one that it runs
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/sort.h"
 #include "../text/text.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -114,14 +115,20 @@ EMBED_INLINE int send_here(const DeploySendCtx *args)
             (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = to, .out = parent) &&
              !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = parent)))
         {
-            mmgr_line_put(args->err_msg, to);
-            mmgr_line_put(args->err_msg, ": cannot make its folder");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-make-folder",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"to"},
+                                             .values = (const char *const[]){to},
+                                             .count = 1u});
             return 0;
         }
         if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = full, .to = to))
         {
-            mmgr_line_put(args->err_msg, to);
-            mmgr_line_put(args->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"to"},
+                                             .values = (const char *const[]){to},
+                                             .count = 1u});
             return 0;
         }
     }
@@ -233,8 +240,11 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
                                       .size = size, .out = &none, .err_msg = args->err_msg);
     if (bytes == NULL)
     {
-        mmgr_line_put(args->err_msg, tar);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"tar"},
+                                         .values = (const char *const[]){tar},
+                                         .count = 1u});
     }
     else
     {
@@ -295,7 +305,7 @@ static int send_releases(const DeploySendCtx *args)
         args->work->releases = NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
-        mmgr_line_put(err_msg, "it has more files than impero supports");
+        mmgr_line_put(err_msg, cli_message("deploy-send.more-files-than-impero"));
         return 0;
     }
     static const char s_mark[] = "<current>";
@@ -322,7 +332,7 @@ static int send_releases(const DeploySendCtx *args)
         args->work->releases = NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
-        mmgr_line_put(err_msg, "it has more files than impero supports");
+        mmgr_line_put(err_msg, cli_message("deploy-send.more-files-than-impero"));
         return 0;
     }
     for (char *at = args->work->releases_listing.cell; (*at != '\0') && (args->work->release_count < lines);)
@@ -441,7 +451,7 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
                    .pool = &run->pool, .size = (unsigned long long)run->positions * sizeof(back[0]));
     if (back == NULL)
     {
-        mmgr_line_put(args->err_msg, "no place was rolled back");
+        mmgr_line_put(args->err_msg, cli_message("deploy-send.no-place-rolled-back"));
         return 0;
     }
     for (unsigned int index = 0u; index < run->positions; index += 1u)
@@ -532,7 +542,7 @@ int cli_deploy_roll_back(const CliDeployTextCtx *args)
     CliDeployWork *const work = cli_deploy_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet what a turn back works in");
+        mmgr_line_put(args->err_msg, cli_message("deploy-send.cells-cannot-meet-what"));
         return 0;
     }
     CliDeployTextCtx with = *args;
@@ -564,8 +574,11 @@ int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args)
             if ((mmgr_line_finish(&path_line) == 0ULL) ||
                 !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
             {
-                mmgr_line_put(args->err_msg, deleted[at].path);
-                mmgr_line_put(args->err_msg, ": cannot remove it");
+                cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-remove",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"path"},
+                                                 .values = (const char *const[]){deleted[at].path},
+                                                 .count = 1u});
                 return 0;
             }
         }

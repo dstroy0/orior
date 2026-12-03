@@ -11,6 +11,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/command_line/rings.h"
+#include "../../cli/src/messages/messages.h"
 #include "system.h"
 #include "window.h"
 
@@ -1243,7 +1244,7 @@ int cli_view_begin(const CliViewBeginCfg *args)
     s_view.frame_ms = GUI_VIEW_FRAME_MS;
     if (!view_cell_init())
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the view's rings");
+        mmgr_line_put(args->err_msg, cli_message("thread.not-enough-memory-view"));
         return 0;
     }
     if (!EMBED_CALL(gui_window_woken.begin, GuiWindowWokenCfg, .window = &s_view.window, .err_msg = args->err_msg,
@@ -1260,7 +1261,7 @@ int cli_view_begin(const CliViewBeginCfg *args)
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_view.thread))
     {
         (void)EMBED_ATOMIC_ADD_32(&s_view.running, (embed_u32)-1);
-        mmgr_line_put(args->err_msg, "cannot start the view's thread");
+        mmgr_line_put(args->err_msg, cli_message("thread.cannot-start-view-s"));
         EMBED_CALL(gui_window_table.end, GuiWindowCfg, .window = &s_view.window);
         cli_command_line_tree_end();
         return 0;

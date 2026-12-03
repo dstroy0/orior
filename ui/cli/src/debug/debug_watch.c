@@ -3,6 +3,7 @@
 // debug_watch.c: a stop where the bytes of a name change, as the adapter takes data breakpoints. The call sets each
 // again whole with each one added. Where lldb-dap ends at the report of the stop of one, as on Windows, it goes through
 // lldb's own watchpoints
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
@@ -77,8 +78,11 @@ EMBED_INLINE int watch_by_lldb(const DebugWatchCtx *args)
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = args->data, .cap = CLI_POOL_BYTES, .byte = '/'});
     if (slash == NULL)
     {
-        mmgr_line_put(err_msg, "lldb named the bytes ");
-        mmgr_line_put(err_msg, args->data);
+        cli_message_put(&(CliMessageCfg){.id = "debug-watch.lldb-named-bytes",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"data"},
+                                         .values = (const char *const[]){args->data},
+                                         .count = 1u});
         return 0;
     }
     const char *address = args->data;
@@ -191,7 +195,7 @@ EMBED_INLINE int watch_set(const DebugWatchCtx *args)
     if (!capacity)
     {
         EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
-        mmgr_line_put(err_msg, "the session already watches the maximum number of bytes");
+        mmgr_line_put(err_msg, cli_message("debug-watch.session-already-watches-maximum"));
         return 0;
     }
     const int set = EMBED_CALL(cli_debug_session_command_internal.request, CliDebugSessionCommandCtx,

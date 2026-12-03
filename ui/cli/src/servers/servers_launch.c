@@ -11,6 +11,7 @@
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // how many folders below the top a search for projects goes. Also the bytes that the call writes the projects found and
@@ -212,9 +213,11 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (launching == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the start of ");
-        mmgr_line_put(err_msg, args->spec_read->program);
-        mmgr_line_put(err_msg, "");
+        cli_message_put(&(CliMessageCfg){.id = "servers-launch.not-enough-memory-start",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"program"},
+                                         .values = (const char *const[]){args->spec_read->program},
+                                         .count = 1u});
         return NULL;
     }
     char program[CLI_PATH_MAX_LEN];
@@ -223,10 +226,12 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
         !EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = launching->found.folder, .names = names,
                     .count = 1u, .path = program))
     {
-        mmgr_line_put(err_msg, args->spec_read->program);
-        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to open the install page of ");
-        mmgr_line_put(err_msg, args->spec_read->name);
-        mmgr_line_put(err_msg, " or to set its folder");
+        cli_message_put(
+            &(CliMessageCfg){.id = "servers-launch.not-found-use-file",
+                             .out = err_msg,
+                             .names = (const char *const[]){"program", "name"},
+                             .values = (const char *const[]){args->spec_read->program, args->spec_read->name},
+                             .count = 2u});
         g_platform_guard->persistent_buf_release(launching, g_cli_servers_launch_owner);
         return NULL;
     }
@@ -347,15 +352,20 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
     g_platform_guard->persistent_buf_release(launching, g_cli_servers_launch_owner);
     if (server == NULL)
     {
-        mmgr_line_put(err_msg, args->spec_read->program);
-        mmgr_line_put(err_msg, " did not start");
+        cli_message_put(&(CliMessageCfg){.id = "servers-launch.did-not-start",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"program"},
+                                         .values = (const char *const[]){args->spec_read->program},
+                                         .count = 1u});
         if (args->spec_read->setup[0] != '\0')
         {
             mmgr_line_put(err_msg, " (");
             mmgr_line_put_n(err_msg, why, reason.at);
-            mmgr_line_put(err_msg, "): ");
-            mmgr_line_put(err_msg, args->spec_read->setup);
-            mmgr_line_put(err_msg, " installs it");
+            cli_message_put(&(CliMessageCfg){.id = "servers-launch.installs",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"setup"},
+                                             .values = (const char *const[]){args->spec_read->setup},
+                                             .count = 1u});
         }
         else
         {

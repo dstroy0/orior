@@ -4,6 +4,7 @@
 // the variables of the file over those of the chosen environment. An address with no scheme goes over http. The call
 // reads a body named by `< path` from beside the file
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
@@ -27,7 +28,7 @@ typedef struct
 // the reason a request did not fit what impero supports
 EMBED_INLINE void ready_full_err(const RequestsReadyCtx *args)
 {
-    mmgr_line_put(args->err_msg, "the request is larger than impero supports");
+    mmgr_line_put(args->err_msg, cli_message("requests-history.request-larger-than-impero"));
 }
 
 // a text of the parse filled into `out`, sized for `capacity`, its end closed: 1, or 0 with why given
@@ -67,7 +68,7 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     }
     if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = inside, .out = folder))
     {
-        mmgr_line_put(err_msg, "the file has no folder");
+        mmgr_line_put(err_msg, cli_message("requests-ready.file-no-folder"));
         return 0;
     }
     char adjacent[CLI_PATH_MAX_LEN];
@@ -94,13 +95,19 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
     if (!whole)
     {
-        mmgr_line_put(err_msg, args->name);
-        mmgr_line_put(err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "requests-ready.cannot-read",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
     }
     else if (!fits)
     {
-        mmgr_line_put(err_msg, args->name);
-        mmgr_line_put(err_msg, " is larger than impero supports");
+        cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
     }
     return fits;
 }
@@ -226,7 +233,7 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
     }
     else if (request == NULL)
     {
-        mmgr_line_put(args->err_msg, "the file contains no request");
+        mmgr_line_put(args->err_msg, cli_message("requests-ready.file-contains-no-request"));
     }
     else
     {

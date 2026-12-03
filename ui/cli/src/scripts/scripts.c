@@ -9,6 +9,7 @@
 // each host after a quiet, and the state that the plugin keeps goes into plugin_state/<id>.json first
 #include "../command_line/pool.h"
 #include "../machine/overseer.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../programs/executables.h"
 #include "../servers/lsp.h"
@@ -149,7 +150,7 @@ int cli_scripts_path(const CliScriptsPathCtx *args)
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, "cannot find the orior folder");
+        mmgr_line_put(args->err_msg, cli_message("requests-history.cannot-find-orior-folder"));
         return 0;
     }
     VerbaLinea folder = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
@@ -159,9 +160,11 @@ int cli_scripts_path(const CliScriptsPathCtx *args)
     if ((mmgr_line_finish(&folder) == 0ULL) ||
         !EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = args->path_out))
     {
-        mmgr_line_put(args->err_msg, "cannot make the folder ");
-        mmgr_line_put(args->err_msg, args->leaf);
-        mmgr_line_put(args->err_msg, " in the orior folder");
+        cli_message_put(&(CliMessageCfg){.id = "scripts.cannot-make-folder-orior",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"leaf"},
+                                         .values = (const char *const[]){args->leaf},
+                                         .count = 1u});
         return 0;
     }
     mmgr_line_put(&folder, "/");
@@ -248,7 +251,7 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
     char *const code_text = g_platform_guard->temporary_buf_alloc(CLI_SCRIPTS_CODE_MAX, g_cli_scripts_owner);
     if (code_text == NULL)
     {
-        mmgr_line_put(args->err_msg, "no room for the plugin's code");
+        mmgr_line_put(args->err_msg, cli_message("scripts.no-room-plugin-s"));
         return 0;
     }
     VerbaLinea code = mmgr_line_over(code_text, CLI_SCRIPTS_CODE_MAX);
@@ -285,7 +288,7 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
     g_platform_guard->persistent_buf_release(code_text, g_cli_scripts_owner);
     if (read && !mmgr_line_ok(out))
     {
-        mmgr_line_put(args->err_msg, "the plugin's code and state do not fit the host's options");
+        mmgr_line_put(args->err_msg, cli_message("scripts.plugin-s-code-state"));
     }
     return read && mmgr_line_ok(out);
 }
@@ -335,14 +338,13 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
         (fixed != NULL) && ((minor > fixed->minor) || ((minor == fixed->minor) && (patch >= fixed->patch)));
     if (ready && !newer && !patched)
     {
-        mmgr_line_put(args->err_msg, "Node ");
-        mmgr_line_decimal(args->err_msg, major, 1u);
-        mmgr_line_ch(args->err_msg, '.');
-        mmgr_line_decimal(args->err_msg, minor, 1u);
-        mmgr_line_ch(args->err_msg, '.');
-        mmgr_line_decimal(args->err_msg, patch, 1u);
-        mmgr_line_put(args->err_msg, " is refused: its permission model has escapes that a later release fixes. "
-                                     "Node 22.23.4, 24.22.1 or 26.12.1, or a later release of its line, is taken");
+        cli_message_put(&(CliMessageCfg){.id = "scripts.node-refused-permission-model",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"major", "minor", "patch"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(major),
+                                                                                 (unsigned long long)(minor),
+                                                                                 (unsigned long long)(patch)},
+                                         .number_count = 3u});
         ready = 0;
     }
     // the host's folder is its root and where it starts: host.js's path up to its last separator
@@ -353,7 +355,7 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
     if (ready && !EMBED_CALL(cli_path_bytes_internal.private_file_write, CliPathBytesCtx, .path = host_path,
                              .bytes = g_cli_scripts_host, .size = g_cli_scripts_host_size, .fresh = 1))
     {
-        mmgr_line_put(args->err_msg, "cannot write the host into the orior folder");
+        mmgr_line_put(args->err_msg, cli_message("scripts.cannot-write-host-into"));
         ready = 0;
     }
     ScriptsResources resources = {CLI_SCRIPTS_MEMORY_MIB << 20u, CLI_SCRIPTS_CPU_PERCENT,
@@ -580,7 +582,7 @@ static unsigned int hosts_asked(const CliScriptsCfg *args, CliLsp **lsp_out)
             const int full = (at == CLI_SCRIPTS_HOSTS) && hosts_full();
             if (full)
             {
-                mmgr_line_put(args->err_msg, "no more script plugins run at once");
+                mmgr_line_put(args->err_msg, cli_message("scripts.no-more-script-plugins"));
                 return CLI_SCRIPTS_HOSTS;
             }
             if ((at < CLI_SCRIPTS_HOSTS) &&

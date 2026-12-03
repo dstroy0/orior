@@ -5,6 +5,7 @@
 #include "../command_line/pool.h"
 #include "validate_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 CliValidateWorkState *cli_validate_work_taken(void)
@@ -277,8 +278,11 @@ EMBED_INLINE int validate_checks_run(const ValidateCtx *args)
             !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = args->copy,
                         .bytes = args->work->copy, .size = copied))
         {
-            mmgr_line_put(err_msg, args->copy);
-            mmgr_line_put(err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "validate.cannot-write",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"copy"},
+                                             .values = (const char *const[]){args->copy},
+                                             .count = 1u});
             return 0;
         }
         unsigned int from = 0u;
@@ -362,8 +366,11 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
     }
     if (chain == CLI_JSON_NONE)
     {
-        mmgr_line_put(args->err_msg, "the toolchain manifest has no ");
-        mmgr_line_put(args->err_msg, tool->toolchain);
+        cli_message_put(&(CliMessageCfg){.id = "validate.toolchain-manifest-no",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"toolchain"},
+                                         .values = (const char *const[]){tool->toolchain},
+                                         .count = 1u});
         return 0;
     }
     unsigned int count = 0u;
@@ -378,8 +385,11 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                           .object = chain, .name = "name"),
                        .length_pointer = NULL);
-        mmgr_line_put(args->err_msg, (name != NULL) ? name : tool->toolchain);
-        mmgr_line_put(args->err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
+        cli_message_put(&(CliMessageCfg){.id = "validate.not-found-use-file",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"toolchain"},
+                                         .values = (const char *const[]){(name != NULL) ? name : tool->toolchain},
+                                         .count = 1u});
         return 0;
     }
     char project[CLI_PATH_MAX_LEN];
@@ -388,8 +398,11 @@ EMBED_INLINE int validate_text(const ValidateCtx *args)
     if (!EMBED_CALL(cli_validate_text_internal.code_get, CliValidateTextCtx, .work = args->work, .text = text,
                     .size = size))
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, " is larger than impero supports");
+        cli_message_put(&(CliMessageCfg){.id = "validate.larger-than-impero-supports",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     cli_validate_words_get(args->work);
@@ -447,7 +460,7 @@ int cli_on_validate(const CliValidatePathCfg *args)
     CliValidateWorkState *const work = cli_validate_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory to validate the file");
+        mmgr_line_put(args->err_msg, cli_message("validate.not-enough-memory-validate"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = work->has_grown, .val = 0, .bytes = sizeof(work->has_grown)});
@@ -464,8 +477,11 @@ int cli_on_validate(const CliValidatePathCfg *args)
     int validated = 0;
     if (!EMBED_CALL(cli_validate_id_internal.tool_read, CliValidateIdCtx, .work = work, .id = args->id_read))
     {
-        mmgr_line_put(args->err_msg, "no tool plugin is ");
-        mmgr_line_put(args->err_msg, args->id_read);
+        cli_message_put(&(CliMessageCfg){.id = "validate.no-tool-plugin",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id_read"},
+                                         .values = (const char *const[]){args->id_read},
+                                         .count = 1u});
     }
     else
     {
@@ -475,8 +491,11 @@ int cli_on_validate(const CliValidatePathCfg *args)
         if ((bytes == NULL) ||
             !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
         {
-            mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": cannot read it");
+            cli_message_put(&(CliMessageCfg){.id = "pages.cannot-read",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){args->path},
+                                             .count = 1u});
         }
         else
         {

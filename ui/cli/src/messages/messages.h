@@ -35,7 +35,8 @@ extern const unsigned int g_cli_messages_count;
 // the text. Where no catalog holds the ID, the answer is the ID itself. Thus a text that no catalog has shows its ID
 const char *cli_message(const char *id);
 // The text of the message `id` put on `out`. Each name in braces that `names` holds, `count` of them, takes the value
-// of the same place in `values`. A brace that names nothing in `names` stays as it is
+// of the same place in `values`. Each name that `number_names` holds, `number_count` of them, takes the number of the
+// same place in `numbers` in decimal. A brace that names nothing in either stays as it is
 void cli_message_put(const CliMessageCfg *args);
 // The locale `tag` made the program's, such as de or pt-BR. NULL or "system" takes the locale of the system. A tag that
 // no catalog has takes its language alone, as pt for pt-BR, and English where no catalog has that either. The answer
@@ -51,6 +52,9 @@ struct CliMessageCfg
     const char *const *names;
     const char *const *values;
     unsigned int count;
+    const char *const *number_names;
+    const unsigned long long *numbers;
+    unsigned int number_count;
     const char *tag;
     VerbaLinea *err_msg;
 };

@@ -3,6 +3,7 @@
 // remote_link.c: the session of a link. The ring holds each numbered frame until the other end acknowledges it. The
 // hellos join and resume the session. Each step writes what waits, reads what came and keeps the times (remote.h)
 #include "../machine/overseer.h"
+#include "../messages/messages.h"
 #include "remote_internal.h"
 
 // the bytes of the ring that one write to the transport takes at most
@@ -277,7 +278,7 @@ int cli_remote_begun(const CliRemoteCfg *args)
     link->ring = g_platform_guard->movable_buf_alloc(CLI_REMOTE_RING, g_cli_remote_owner);
     if (link->ring == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the ring of the link");
+        mmgr_line_put(args->err_msg, cli_message("remote-link.not-enough-memory-ring"));
         return 0;
     }
     link->tail_number = 1ULL;
@@ -326,7 +327,7 @@ unsigned int cli_remote_sent(const CliRemoteCfg *args)
     CliRemoteLink *const link = args->link;
     if (link->state == CLI_REMOTE_LOST)
     {
-        mmgr_line_put(args->err_msg, "the session of the link is lost");
+        mmgr_line_put(args->err_msg, cli_message("remote-link.session-link-lost"));
         return CLI_REMOTE_REFUSED;
     }
     // a body waits behind a payload in flight, and so the bodies of a channel come in the order that they went

@@ -9,6 +9,7 @@
 // the one cellblock's, counted to the grammars' own mark, which their report gives.
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "highlight_internal.h"
 
 // The lines passed over: their state, the lines and their count, and whether the last ends the text. Also where they
@@ -390,7 +391,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     const unsigned long long size = EMBED_CALL(cli_layout, HighlightStoreCtx, .grammar = &positioned, .region = NULL);
     if (cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) >= CLI_NAME_MAX_LEN)
     {
-        mmgr_line_put(err_msg, "a grammar's key is longer than impero supports");
+        mmgr_line_put(err_msg, cli_message("highlight-store.grammar-s-key-longer"));
         return 0;
     }
     // the parts arranged in a temporary cell, then written whole into a movable cell sized to them
@@ -400,7 +401,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     if (region == NULL)
     {
         g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, "the stored grammars are larger than impero supports");
+        mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     CliGrammarEntry grammar;
@@ -414,7 +415,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     {
         (void)g_platform_guard->movable_buf_release(region, g_cli_grammars_owner);
         g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, "the stored grammars are larger than impero supports");
+        mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     EMBED_CALL(cli_copy, HighlightStoreCtx, .read = &read, .region = arranged, .copy = &grammar.grammar);
@@ -427,7 +428,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     {
         (void)g_platform_guard->movable_buf_release(grammar.region, g_cli_grammars_owner);
         (void)g_platform_guard->movable_buf_release(grammar.name_table, g_cli_grammars_owner);
-        mmgr_line_put(err_msg, "the stored grammars are larger than impero supports");
+        mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     return 1;
@@ -634,7 +635,7 @@ int cli_highlight_store(const CliHighlightKeyJsonCfg *args)
     g_platform_guard->persistent_buf_release(cell, g_cli_grammars_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "no capacity to read a grammar into");
+        mmgr_line_put(args->err_msg, cli_message("highlight-store.no-capacity-read-grammar"));
     }
     return stored;
 }
@@ -675,13 +676,16 @@ static int cli_color(const HighlightStoreCtx *args)
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
     if (!has_entry)
     {
-        mmgr_line_put(args->err_msg, "no grammar is stored under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "highlight-store.no-grammar-stored-under",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     if (region == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the grammar");
+        mmgr_line_put(args->err_msg, cli_message("highlight-store.not-enough-memory-grammar"));
         return 0;
     }
     CliHighlightWorkState reserved;
@@ -706,7 +710,7 @@ static int cli_color(const HighlightStoreCtx *args)
     g_platform_guard->persistent_buf_release(region, g_cli_grammars_owner);
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the syntax colors");
+        mmgr_line_put(args->err_msg, cli_message("highlight-store.not-enough-memory-syntax"));
         return 0;
     }
     return 1;

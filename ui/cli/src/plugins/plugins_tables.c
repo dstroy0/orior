@@ -6,6 +6,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/pool.h"
 #include "../editor/defs.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "plugins.h"
 
@@ -183,7 +184,7 @@ EMBED_INLINE int cli_tables_pattern_read(const PluginsTablesCtx *args)
     }
     if (args->pattern_out->groups >= CLI_TABLES_GROUPS)
     {
-        mmgr_line_put(err_msg, "a table's pattern with more groups than impero supports");
+        mmgr_line_put(err_msg, cli_message("plugins-tables.table-s-pattern-more"));
         return 0;
     }
     return 1;
@@ -334,7 +335,7 @@ EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
         g_platform_guard->temporary_buf_alloc(CLI_TABLES_PATTERNS * sizeof(RegexpWorkState), g_cli_plugins_owner);
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the patterns of the table");
+        mmgr_line_put(args->err_msg, cli_message("plugins-tables.not-enough-memory-patterns"));
         return 0;
     }
     CliTableList read = {.json = json, .list = list, .rows_by = CLI_DEFS_CELLS, .out = out};
@@ -576,7 +577,7 @@ EMBED_INLINE int cli_tables_rules_write(const PluginsTablesCtx *args)
     mmgr_line_ch(out, '}');
     if (failed)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the pattern of the word list");
+        mmgr_line_put(args->err_msg, cli_message("plugins-tables.not-enough-memory-pattern"));
     }
     return !failed;
 }
@@ -587,7 +588,7 @@ int cli_plugins_grammar_resolved(const CliPluginsErrMsgJsonCfg *args)
     platform_text_begun(&lists, CLI_TABLES_CAPACITY, platform_place_g_cli_plugins_owner, PLATFORM_TIER_TEMPORARY);
     if (lists.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the grammar");
+        mmgr_line_put(args->err_msg, cli_message("highlight-store.not-enough-memory-grammar"));
         return 0;
     }
     int whole = EMBED_CALL(cli_tables_lists_write, PluginsTablesCtx, .json = args->json, .grammar = args->grammar,

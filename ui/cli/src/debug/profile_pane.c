@@ -7,6 +7,7 @@
 #include "profile_pane.h"
 #include "../command_line/cli_internal.h"
 #include "../command_line/commands.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/sort.h"
 
@@ -822,7 +823,7 @@ int cli_profile_pane_start(const CliProfilePaneCfg *args)
     mmgr_line_put(&file, args->path);
     if (mmgr_line_finish(&file) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the file's path is past its bytes");
+        mmgr_line_put(args->err_msg, cli_message("profile-pane.file-s-path-past"));
         return 0;
     }
     // the reports of a run before this one go back unread
@@ -888,7 +889,7 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
 {
     if (args->count == 0u)
     {
-        mmgr_line_put(args->err_msg, "name a function");
+        mmgr_line_put(args->err_msg, cli_message("profile-pane.name-function"));
         return 0;
     }
     const char *const name = args->words[0];
@@ -908,9 +909,11 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
         }
         if ((found != 0u) && (place == NULL))
         {
-            mmgr_line_put(args->err_msg, "two functions are named ");
-            mmgr_line_put(args->err_msg, name);
-            mmgr_line_put(args->err_msg, ": give its file:line too");
+            cli_message_put(&(CliMessageCfg){.id = "profile-pane.two-functions-named-give",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){name},
+                                             .count = 1u});
             return 0;
         }
         found += 1u;
@@ -921,8 +924,11 @@ int cli_profile_pane_function(const CliProfilePaneCfg *args)
     }
     if (found == 0u)
     {
-        mmgr_line_put(args->err_msg, "the profile has no function ");
-        mmgr_line_put(args->err_msg, name);
+        cli_message_put(&(CliMessageCfg){.id = "profile-pane.profile-no-function",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -945,7 +951,7 @@ int cli_profile_pane_zoom(const CliProfilePaneCfg *args)
     }
     if (s_pane.zooms >= CLI_PROFILE_ZOOMS)
     {
-        mmgr_line_put(args->err_msg, "the zoom is at its depth");
+        mmgr_line_put(args->err_msg, cli_message("profile-pane.zoom-depth"));
         return 0;
     }
     VerbaLinea label = {s_pane.zoom[s_pane.zooms], CLI_PROFILE_LABEL, 0ULL};
@@ -960,7 +966,7 @@ int cli_profile_pane_zoom(const CliProfilePaneCfg *args)
     mmgr_line_put(&label, (colon != NULL) ? colon + 1 : "");
     if (mmgr_line_finish(&label) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the function's label is past its bytes");
+        mmgr_line_put(args->err_msg, cli_message("profile-pane.function-s-label-past"));
         return 0;
     }
     s_pane.zooms += 1u;
@@ -972,7 +978,7 @@ int cli_profile_pane_zoom_out(const CliProfilePaneCfg *args)
 {
     if (s_pane.zooms == 0u)
     {
-        mmgr_line_put(args->err_msg, "the table shows the whole run");
+        mmgr_line_put(args->err_msg, cli_message("profile-pane.table-shows-whole-run"));
         return 0;
     }
     s_pane.zooms -= 1u;

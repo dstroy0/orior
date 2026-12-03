@@ -10,6 +10,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../command_line/rings.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "dap_internal.h"
@@ -437,7 +438,7 @@ CliDap *cli_dap_within(const CliDapEmitCfg *args)
     CliDap *const dap = cli_dap_position_alloc();
     if (dap == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more debug adapters are open at once");
+        mmgr_line_put(args->err_msg, cli_message("dap-start.no-more-debug-adapters"));
         return NULL;
     }
     s_within = dap;
@@ -478,7 +479,7 @@ CliDap *cli_dap_within(const CliDapEmitCfg *args)
     {
         EMBED_ATOMIC_STORE(&s_serving, 0u);
         dap->reserved = 0;
-        mmgr_line_put(args->err_msg, "the adapter's thread did not start");
+        mmgr_line_put(args->err_msg, cli_message("dap-within.adapter-s-thread-did"));
         return NULL;
     }
     EMBED_CALL(cli_dap_internal.readers_start, CliDapCtx, .dap = dap, .complaints = 0);

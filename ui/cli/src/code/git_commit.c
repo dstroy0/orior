@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_commit.c: chosen files committed, whole or in part, a commit to each repository that contains some; a file a
 // merge left in conflict marked resolved; and a file put back as the last commit left it
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "git_internal.h"
 
@@ -64,7 +65,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
     const char *message = args->message;
     if (args->count > CLI_GIT_CHOSEN)
     {
-        mmgr_line_put(args->err_msg, "too many files for one commit");
+        mmgr_line_put(args->err_msg, cli_message("git-commit.too-many-files-one"));
         return 0;
     }
     const char *from = message;
@@ -81,7 +82,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
         parts + pointers + marks + (many * CLI_PATH_MAX_LEN) + capacity, g_cli_git_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the commit");
+        mmgr_line_put(args->err_msg, cli_message("git-commit.not-enough-memory-commit"));
         return 0;
     }
     // each list starts on a boundary its type requires: the cell's on MMGR_CARCER_ALIGN, the parts' and the pointers'
@@ -99,7 +100,7 @@ EMBED_INLINE int cli_committing_alloc(const GitCommitCtx *args)
 }
 
 // `message` trimmed into the message stored: 1, or 0 with why given where nothing is left
-EMBED_INLINE int cli_message(const GitCommitCtx *args)
+EMBED_INLINE int git_commit_message_kept(const GitCommitCtx *args)
 {
     const char *from = args->message;
     const char *to = args->message + cellul.len(&(CatenaFinitaCfg){.src = args->message, .cap = CLI_POOL_BYTES});
@@ -140,7 +141,7 @@ EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     if (count == 0u)
     {
-        mmgr_line_put(err_msg, "no file is chosen to commit");
+        mmgr_line_put(err_msg, cli_message("git-commit.no-file-chosen-commit"));
         return 0;
     }
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -156,7 +157,7 @@ EMBED_INLINE int cli_commit_in(const GitCommitCtx *args)
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (run_result.cell == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the commit");
+        mmgr_line_put(err_msg, cli_message("git-commit.not-enough-memory-commit"));
         return 0;
     }
     args->committing->words[0] = "add";
@@ -200,7 +201,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     if ((args->full_files_count == 0u) && (args->part_count == 0u))
     {
-        mmgr_line_put(err_msg, "no file is chosen to commit");
+        mmgr_line_put(err_msg, cli_message("git-commit.no-file-chosen-commit"));
         return 0;
     }
     for (unsigned int at = 0u; at < (args->full_files_count + args->part_count); at += 1u)
@@ -234,7 +235,7 @@ EMBED_INLINE int cli_commit_parts_in(const GitCommitCtx *args)
     platform_text_begun(&run_result, CLI_GIT_OUTPUT_CAPACITY, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (run_result.cell == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the commit");
+        mmgr_line_put(err_msg, cli_message("git-commit.not-enough-memory-commit"));
         return 0;
     }
     static const char *const s_head[2] = {"read-tree", "HEAD"};
@@ -361,8 +362,11 @@ EMBED_INLINE int cli_own(const GitCommitCtx *args)
                        .length = cellul.len(&(CatenaFinitaCfg){.src = args->paths[at], .cap = CLI_POOL_BYTES}));
         if (owner == NULL)
         {
-            mmgr_line_put(args->err_msg, "no repository contains ");
-            mmgr_line_put(args->err_msg, args->paths[at]);
+            cli_message_put(&(CliMessageCfg){.id = "git-commit.no-repository-contains",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"paths"},
+                                             .values = (const char *const[]){args->paths[at]},
+                                             .count = 1u});
             return 0;
         }
         for (unsigned int repo = 0u; repo < args->committing->repositories.count; repo += 1u)
@@ -410,8 +414,8 @@ EMBED_INLINE int cli_repo_committed(const GitCommitCtx *args)
     GitCommitCtx committing = *args;
     committing.folder = folder;
     committing.err_msg = &why;
-    int done = EMBED_CALL(cli_message, GitCommitCtx, .committing = args->committing, .message = args->message,
-                          .err_msg = &why) &&
+    int done = EMBED_CALL(git_commit_message_kept, GitCommitCtx, .committing = args->committing,
+                          .message = args->message, .err_msg = &why) &&
                args->commit(&committing);
     // the repository committed to is pushed where asked, git's words after the commit's line
     if (done && args->push)
@@ -434,7 +438,7 @@ int cli_git_commit(const CliGitRootOutCountCfg *args)
     CliCommitting committing = {0};
     if (args->count == 0u)
     {
-        mmgr_line_put(args->err_msg, "no file is chosen to commit");
+        mmgr_line_put(args->err_msg, cli_message("git-commit.no-file-chosen-commit"));
         return 0;
     }
     int ok = EMBED_CALL(cli_committing_alloc, GitCommitCtx, .committing = &committing, .message = args->message,
@@ -475,7 +479,7 @@ int cli_git_commit_parts(const CliGitRootCfg *args)
     CliCommitting committing = {0};
     if ((args->full_files_count == 0u) && (args->part_count == 0u))
     {
-        mmgr_line_put(args->err_msg, "no file is chosen to commit");
+        mmgr_line_put(args->err_msg, cli_message("git-commit.no-file-chosen-commit"));
         return 0;
     }
     const unsigned int count = args->full_files_count + args->part_count;
@@ -579,8 +583,11 @@ int cli_git_rollback(const CliGitRootErrMsgPathCfg *args)
     EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
     if (!exists)
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " is not in the last commit: delete it from the working tree to take it back");
+        cli_message_put(&(CliMessageCfg){.id = "git-commit.not-last-commit-delete",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     const char *const arguments[6] = {"restore", "--source=HEAD", "--staged", "--worktree", "--", displayed};

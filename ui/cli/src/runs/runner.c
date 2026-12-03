@@ -3,6 +3,7 @@
 // runner.c: the programs that a job's steps run, and a step's command made from its arguments and the given values.
 // Also the line that the window shows for it, and whether values suit a job
 #include "runner.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 
@@ -239,10 +240,11 @@ int cli_runner_build(const CliRunnerNameCfg *args)
     {
         return 1;
     }
-    mmgr_line_put(args->err_msg, "no ");
-    mmgr_line_put(args->err_msg, args->name);
-    mmgr_line_put(args->err_msg, g_cli_system_facts.program_end);
-    mmgr_line_put(args->err_msg, " under build/: run its build job first");
+    cli_message_put(&(CliMessageCfg){.id = "runner.no-under-build-run",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"name", "program_end"},
+                                     .values = (const char *const[]){args->name, g_cli_system_facts.program_end},
+                                     .count = 2u});
     return 0;
 }
 
@@ -308,8 +310,11 @@ static int cli_runner_shell_words_with(const CliRunnerTextCfg *args, CliRunnerSh
     }
     if (quote != '\0')
     {
-        mmgr_line_put(args->err_msg, "a quote is left open in: ");
-        mmgr_line_put(args->err_msg, args->text);
+        cli_message_put(&(CliMessageCfg){.id = "runner.quote-left-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"text"},
+                                         .values = (const char *const[]){args->text},
+                                         .count = 1u});
         return 0;
     }
     if (started)
@@ -443,8 +448,11 @@ int cli_runner_check(const CliRunnerErrMsgCfg *args)
         }
         if (param->required && !supplied)
         {
-            mmgr_line_put(args->err_msg, key);
-            mmgr_line_put(args->err_msg, " needs a value");
+            cli_message_put(&(CliMessageCfg){.id = "runner.needs-value",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"key"},
+                                             .values = (const char *const[]){key},
+                                             .count = 1u});
             return 0;
         }
         if ((!cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = "choice", .cap = CLI_POOL_BYTES})) &&
@@ -467,10 +475,11 @@ int cli_runner_check(const CliRunnerErrMsgCfg *args)
             }
             if (!among)
             {
-                mmgr_line_put(args->err_msg, value);
-                mmgr_line_put(args->err_msg, " is not one of ");
-                mmgr_line_put(args->err_msg, key);
-                mmgr_line_put(args->err_msg, "'s values");
+                cli_message_put(&(CliMessageCfg){.id = "runner.not-one-s-values",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"value", "key"},
+                                                 .values = (const char *const[]){value, key},
+                                                 .count = 2u});
                 return 0;
             }
         }

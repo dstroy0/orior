@@ -4,6 +4,7 @@
 // each central record and its member's name, in UTF-8 or the old DOS page. Also a member's bytes, stored or deflated,
 // and checked. Last, the zip written anew with one changed member
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "archive_internal.h"
 
@@ -66,7 +67,7 @@ static int cli_zip_directory(const ArchiveZipCtx *args)
     const unsigned long long floor = (size > (22ULL + 65535ULL)) ? (size - 22ULL - 65535ULL) : 0ULL;
     if (size < 22ULL)
     {
-        mmgr_line_put(err_msg, "no zip's directory is at its end");
+        mmgr_line_put(err_msg, cli_message("archive-zip.no-zip-s-directory"));
         return 0;
     }
     int found = 0;
@@ -88,7 +89,7 @@ static int cli_zip_directory(const ArchiveZipCtx *args)
     }
     if (!found)
     {
-        mmgr_line_put(err_msg, "no zip's directory is at its end");
+        mmgr_line_put(err_msg, cli_message("archive-zip.no-zip-s-directory"));
         return 0;
     }
     if (!EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes, .size = size,
@@ -143,7 +144,7 @@ static int cli_central(const ArchiveZipCtx *args)
     }
     if (mark != 0x02014b50ULL)
     {
-        mmgr_line_put(err_msg, "a zip's directory record is broken");
+        mmgr_line_put(err_msg, cli_message("archive-zip.zip-s-directory-record"));
         return 0;
     }
     if (!EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes, .size = size,
@@ -169,7 +170,7 @@ static int cli_central(const ArchiveZipCtx *args)
     }
     if ((at + 46ULL + args->central->name_length) > size)
     {
-        mmgr_line_put(err_msg, "a zip entry name ends too early");
+        mmgr_line_put(err_msg, cli_message("archive-zip.zip-entry-name-ends"));
         return 0;
     }
     args->central->name = bytes + at + 46ULL;
@@ -289,8 +290,11 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     }
     if ((record.flags & 1ULL) != 0ULL)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is encrypted");
+        cli_message_put(&(CliMessageCfg){.id = "archive-zip.encrypted",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     unsigned long long mark = 0ULL;
@@ -303,8 +307,11 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     }
     if (mark != 0x04034b50ULL)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, "'s own header is broken");
+        cli_message_put(&(CliMessageCfg){.id = "archive-zip.s-own-header-broken",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_archive_bytes_size_at_internal.number, CliArchiveBytesSizeAtCtx, .bytes = bytes, .size = size,
@@ -317,8 +324,11 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     const unsigned long long start = record.local + 30ULL + name_length + extra_length;
     if ((start > size) || (record.packed > (size - start)))
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " ends too early");
+        cli_message_put(&(CliMessageCfg){.id = "archive.ends-too-early",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     const unsigned char *const packed = bytes + start;
@@ -326,8 +336,11 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     {
         if (record.packed > capacity)
         {
-            mmgr_line_put(err_msg, name);
-            mmgr_line_put(err_msg, " is larger than impero supports");
+            cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){name},
+                                             .count = 1u});
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = out, .src = packed, .bytes = record.packed});
@@ -344,16 +357,23 @@ int cli_zip_data(const CliArchiveBytesSizeErrMsgMembersCtx *args)
     }
     else
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is packed by method ");
-        mmgr_line_decimal(err_msg, record.method, 1u);
-        mmgr_line_put(err_msg, ", which impero does not read");
+        cli_message_put(&(CliMessageCfg){.id = "archive-zip.packed-method-which-impero",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"method"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(record.method)},
+                                         .number_count = 1u});
         return 0;
     }
     if (EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = out, .size = *out_size) != record.crc)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, ": its checksum is not correct");
+        cli_message_put(&(CliMessageCfg){.id = "archive-zip.checksum-not-correct",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -393,7 +413,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         g_platform_guard->temporary_buf_alloc(directory_capacity + deflated_capacity + 1ULL, g_cli_editor_owner);
     if (writing == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory to write the zip");
+        mmgr_line_put(args->err_msg, cli_message("archive-zip.not-enough-memory-write"));
         return 0;
     }
     unsigned char *const written_directory = writing;
@@ -411,7 +431,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
                           .err_msg = args->err_msg);
         if (done && ((record.packed > 0xffffffffULL) || (record.size > 0xffffffffULL) || (used > 0xffffffffULL)))
         {
-            mmgr_line_put(args->err_msg, "the zip is too large for impero to write back");
+            mmgr_line_put(args->err_msg, cli_message("archive-zip.zip-too-large-impero"));
             done = 0;
         }
         unsigned long long name_length = 0ULL;
@@ -426,7 +446,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         const unsigned long long head_length = 30ULL + name_length + extra_length;
         if (done && ((record.local + head_length) > size))
         {
-            mmgr_line_put(args->err_msg, "a zip header ends too early");
+            mmgr_line_put(args->err_msg, cli_message("archive-zip.zip-header-ends-too"));
             done = 0;
         }
         if (!done)
@@ -458,7 +478,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
             const unsigned long long from = record.local + head_length;
             if ((from > size) || (record.packed > (size - from)))
             {
-                mmgr_line_put(args->err_msg, "the zip data ends too early");
+                mmgr_line_put(args->err_msg, cli_message("archive-zip.zip-data-ends-too"));
                 done = 0;
                 going = 0;
                 continue;
@@ -468,7 +488,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         // the local header as it was, its sizes and check set here, and no record after the data
         if ((used + head_length + packed) > capacity)
         {
-            mmgr_line_put(args->err_msg, "the zip is larger than impero supports");
+            mmgr_line_put(args->err_msg, cli_message("archive-zip.zip-larger-than-impero"));
             done = 0;
             going = 0;
             continue;
@@ -491,7 +511,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         used += packed;
         if ((directory + record.length) > directory_capacity)
         {
-            mmgr_line_put(args->err_msg, "the zip's directory is larger than impero supports");
+            mmgr_line_put(args->err_msg, cli_message("archive-zip.zip-s-directory-larger"));
             done = 0;
             going = 0;
             continue;
@@ -520,7 +540,7 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
     const unsigned long long tail = size - end;
     if (done && ((used + directory + tail) > capacity))
     {
-        mmgr_line_put(args->err_msg, "the zip is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("archive-zip.zip-larger-than-impero"));
         done = 0;
     }
     if (done)

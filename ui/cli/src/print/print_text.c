@@ -5,6 +5,7 @@
 #include "../command_line/cli_internal.h"
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "ipp.h"
 #include "print.h"
 
@@ -103,7 +104,7 @@ static void print_laid_job(void *context)
         laying->printed = mmgr_line_ok(laying->pdf_line) && (laying->pdf_line->at != 0ULL);
         if (!laying->printed)
         {
-            mmgr_line_put(laying->err_msg, "not enough memory for the PDF");
+            mmgr_line_put(laying->err_msg, cli_message("print-text.not-enough-memory-pdf"));
         }
     }
     cli_print_release();
@@ -120,7 +121,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     if (pdf == NULL)
     {
         g_platform_guard->persistent_buf_release(json_text, g_cli_print_owner);
-        mmgr_line_put(args->err_msg, "not enough memory for the print");
+        mmgr_line_put(args->err_msg, cli_message("print-text.not-enough-memory-print"));
         return 0;
     }
     VerbaLinea json_line = {json_text, json_bytes, 0ULL};
@@ -161,8 +162,11 @@ int cli_print_document(const CliPrintTextOutCfg *args)
                              .bytes = pdf, .size = pdf_line.at);
         if (!printed)
         {
-            mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){args->path},
+                                             .count = 1u});
         }
     }
     if (args->pages_out != NULL)

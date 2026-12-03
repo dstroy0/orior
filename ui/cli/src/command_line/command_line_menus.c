@@ -3,6 +3,7 @@
 // command_line_menus.c: a menu at the command line. That is its commands, each marked where it acts in the window. Also
 // the jobs of a menu of jobs, or their subjects where it splits them. Then a job of a menu of jobs, named after its
 // subject where the menu splits them. It shows as the window shows it when the reader chooses it
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "command_line_internal.h"
 #include "commands.h"
@@ -248,12 +249,11 @@ static int cli_menu_job_with(const CliCommandLineWordsCountMenuCtx *args, CliMen
             EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = args->menu,
                        .word_out = word_text);
             err_msg.at = 0ULL;
-            mmgr_line_put(&err_msg, title);
-            mmgr_line_put(&err_msg, " has no ");
-            mmgr_line_put(&err_msg, name);
-            mmgr_line_put(&err_msg, ": imp ");
-            mmgr_line_put(&err_msg, word_text);
-            mmgr_line_put(&err_msg, " names what it has");
+            cli_message_put(&(CliMessageCfg){.id = "command-line-menus.no-imp-names-what",
+                                             .out = &err_msg,
+                                             .names = (const char *const[]){"title", "name", "word"},
+                                             .values = (const char *const[]){title, name, word_text},
+                                             .count = 3u});
             EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = why,
                        .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
             return CLI_NO_CODE;

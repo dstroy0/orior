@@ -4,6 +4,7 @@
 // the line that the window shows for it, each setting before it as a shell writes it
 #include "../code/git.h"
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../programs/executables.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -524,7 +525,7 @@ EMBED_INLINE int cli_step_program(const RunnerCommandCtx *args)
         if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = args->out,
                         .capacity_bytes = CLI_PATH_MAX_LEN))
         {
-            mmgr_line_put(args->err_msg, "cannot find the executable file of impero");
+            mmgr_line_put(args->err_msg, cli_message("runner-command.cannot-find-executable-file"));
             return 0;
         }
         return 1;
@@ -710,7 +711,7 @@ static int cli_runner_command_with(const CliRunnerCommandCfg *args, CliRunnerCom
     }
     if (args->command->words.full || cell->args.full)
     {
-        mmgr_line_put(args->err_msg, "the step's command is longer than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("runner-command.step-s-command-longer"));
         return 0;
     }
     return 1;
@@ -741,7 +742,7 @@ int cli_runner_show(const CliRunnerErrMsgRootCfg *args)
         g_platform_guard->temporary_buf_alloc(sizeof(*command) + CLI_COMMAND_TEXT, g_cli_runs_owner);
     if (command == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the command of the step");
+        mmgr_line_put(err_msg, cli_message("runner-command.not-enough-memory-command"));
         return 0;
     }
     char *const displayed_text = (char *)(void *)(command + 1);

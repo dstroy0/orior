@@ -8,6 +8,7 @@
 // An action of a plugin's server carries the plugin's id. Thus that server carries it out (servers_act.c). A server
 // that gets the file as a slice gets the ask about the slice's lines, with the diagnostics on them.
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "servers_internal.h"
 
 typedef struct
@@ -68,7 +69,7 @@ EMBED_INLINE int actions_line_in(const ServersActionsCtx *args)
     {
         return 1;
     }
-    mmgr_line_put(args->err_msg, "the line is outside the part of the file that its language server reads");
+    mmgr_line_put(args->err_msg, cli_message("servers-actions.line-outside-part-file"));
     return 0;
 }
 
@@ -77,9 +78,11 @@ int cli_servers_actions(const CliServersActionsCfg *args)
     CliLsp *const server = EMBED_CALL(actions_server, ServersActionsCtx, .path = args->path);
     if (server == NULL)
     {
-        mmgr_line_put(args->err_msg, "no language server has ");
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " open");
+        cli_message_put(&(CliMessageCfg){.id = "servers-actions.no-language-server-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return -1;
     }
     // the span's lines as the server reads them: the slice's, where it gets the file as a slice
@@ -194,7 +197,7 @@ EMBED_INLINE int actions_node_sent(const ServersActionsCtx *args)
     CliLsp *const server = EMBED_CALL(actions_server, ServersActionsCtx, .path = s_actions_path);
     if (server == NULL)
     {
-        mmgr_line_put(args->err_msg, "the language server of the file is gone");
+        mmgr_line_put(args->err_msg, cli_message("servers-actions.language-server-file-gone"));
         return 0;
     }
     PlatformText params;
@@ -225,7 +228,7 @@ int cli_servers_act(const CliServersActionsCfg *args)
     if ((s_actions.cell == NULL) || !EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .json = &json,
                                                 .stored_read = &s_actions, .owner = g_cli_servers_owner))
     {
-        mmgr_line_put(args->err_msg, "no quick fixes were asked for");
+        mmgr_line_put(args->err_msg, cli_message("servers-actions.no-quick-fixes-asked"));
         return 0;
     }
     // the action of the last ask that has the title
@@ -249,8 +252,11 @@ int cli_servers_act(const CliServersActionsCfg *args)
     int done = 0;
     if (item == CLI_JSON_NONE)
     {
-        mmgr_line_put(args->err_msg, "no quick fix is titled ");
-        mmgr_line_put(args->err_msg, args->title);
+        cli_message_put(&(CliMessageCfg){.id = "servers-actions.no-quick-fix-titled",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"title"},
+                                         .values = (const char *const[]){args->title},
+                                         .count = 1u});
     }
     else
     {
@@ -291,7 +297,7 @@ int cli_servers_act(const CliServersActionsCfg *args)
         }
         else
         {
-            mmgr_line_put(args->err_msg, "the quick fix has no edit and no command");
+            mmgr_line_put(args->err_msg, cli_message("servers-actions.quick-fix-no-edit"));
         }
         g_platform_guard->persistent_buf_release(resolved.json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), resolved.json.node));

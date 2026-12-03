@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // ipp_jobs.c: what a print requests of a printer by IPP. That is its attributes, a printed job, a job's state, and a
 // canceled job. Also the printers that a CUPS server shares
+#include "../messages/messages.h"
 #include "ipp.h"
 
 // The request of one call and the answer to it, which the call holds
@@ -27,7 +28,7 @@ int cli_ipp_status(const CliIppCodeCfg *args)
 {
     if (args->code <= 0x00ffu)
     {
-        mmgr_line_put(args->err_msg, "done");
+        mmgr_line_put(args->err_msg, cli_message("ipp-jobs.done"));
         return 1;
     }
     static const unsigned int s_codes[15] = {0x0400u, 0x0401u, 0x0402u, 0x0403u, 0x0404u, 0x0406u, 0x0407u, 0x040au,
@@ -57,7 +58,7 @@ int cli_ipp_status(const CliIppCodeCfg *args)
         }
     }
     static const char s_hex[17] = "0123456789ABCDEF";
-    mmgr_line_put(args->err_msg, "the printer answered status 0x");
+    mmgr_line_put(args->err_msg, cli_message("ipp-jobs.printer-answered-status-0x"));
     for (unsigned int shift = 16u; shift > 0u; shift -= 4u)
     {
         mmgr_line_ch(args->err_msg, s_hex[(args->code >> (shift - 4u)) & 0x0fu]);
@@ -212,7 +213,7 @@ int cli_ipp_print(const CliIppSizeErrMsgCfg *args)
     cli_jobs_let_go(exchange);
     if (answered && !found)
     {
-        mmgr_line_put(args->err_msg, "the printer accepted the job and did not give it an ID");
+        mmgr_line_put(args->err_msg, cli_message("ipp-jobs.printer-accepted-job-did"));
     }
     return found;
 }

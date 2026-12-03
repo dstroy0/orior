@@ -5,6 +5,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -246,8 +247,11 @@ EMBED_INLINE int cli_snapshot_save(const HistoryCtx *args)
     if (!EMBED_CALL(cli_folder_get, HistoryCtx, .home = home, .root = args->root, .path = path, .folder_out = folder) ||
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": cannot make it");
+        cli_message_put(&(CliMessageCfg){.id = "history.cannot-make",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return 0;
     }
     HistoryStamps stamps = {NULL, 0u, 0u};
@@ -279,8 +283,11 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
             !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = snapshot,
                         .bytes = args->before, .size = args->before_size))
         {
-            mmgr_line_put(args->err_msg, snapshot);
-            mmgr_line_put(args->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "history.cannot-write",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"snapshot"},
+                                             .values = (const char *const[]){snapshot},
+                                             .count = 1u});
             return 0;
         }
         stamp_count += EMBED_CALL(history_stamp_add, HistoryCtx, .stamps = stamps, .stamp = at) ? 1u : 0u;
@@ -305,8 +312,11 @@ EMBED_INLINE int cli_snapshot_write(const HistoryCtx *args)
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = snapshot,
                     .bytes = args->text, .size = size))
     {
-        mmgr_line_put(args->err_msg, snapshot);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "history.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"snapshot"},
+                                         .values = (const char *const[]){snapshot},
+                                         .count = 1u});
         return 0;
     }
     // the written snapshot counts among the stamps, and the oldest past the kept count go
@@ -379,10 +389,14 @@ int cli_history_read(const CliHistoryCfg *args)
               : QRY_MEMBER_UNREAD;
     if (size == QRY_MEMBER_UNREAD)
     {
-        mmgr_line_put(args->err_msg, "no snapshot of ");
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " at ");
-        mmgr_line_decimal(args->err_msg, at, 1u);
+        cli_message_put(&(CliMessageCfg){.id = "history.no-snapshot",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"at"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(at)},
+                                         .number_count = 1u});
         return 0;
     }
     args->out->at += size;

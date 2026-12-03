@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // document_branch_reads.c: the reads of what the walk colored. That is the folds, the runs and the roles of
 // a line, the map, the words and the lines of a text. Also the walk's start and its threads.
+#include "../messages/messages.h"
 #include "document_branch_internal.h"
 
 // the mark of a fold that shows on its first line the line it closes on, after what it hides
@@ -1369,8 +1370,11 @@ static int file_put_locked(const CliDocumentOutCfg *args)
     const CliStoredText *const one = EMBED_CALL(cli_document_key_internal.store, CliDocumentKeyCtx, .key = args->key);
     if ((one == NULL) || one->paged)
     {
-        mmgr_line_put(args->err_msg, "no text read whole is stored under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "document-branch-reads.no-text-read-whole",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     const CliStoredLines *const lines = &one->lines;

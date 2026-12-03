@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // learn_steps.c: each part pass run: the clock queried from the bus, a live pass, rounds, the dry pass and the
 // enumeration
+#include "../../../cli/src/messages/messages.h"
 #include "learn_internal.h"
 
 typedef struct
@@ -139,7 +140,7 @@ EMBED_INLINE int query_learn_pass(const LearnStepsCtx *args)
                        .err_msg = err_msg);
         if (whole && (seeded != 0LL))
         {
-            mmgr_line_put(err_msg, "the seeds were not passed");
+            mmgr_line_put(err_msg, cli_message("learn-steps.seeds-not-passed"));
             whole = 0;
         }
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
@@ -215,8 +216,11 @@ EMBED_INLINE int query_offline_files(const LearnStepsCtx *args)
     {
         if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from[at], .to = to[at]))
         {
-            mmgr_line_put(args->err_msg, from[at]);
-            mmgr_line_put(args->err_msg, " could not be copied under the working folder");
+            cli_message_put(&(CliMessageCfg){.id = "learn-steps.could-not-copied-under",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"from"},
+                                             .values = (const char *const[]){from[at]},
+                                             .count = 1u});
             return 0;
         }
     }
@@ -306,7 +310,7 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
                            .code = &transferred_code, .err_msg = args->err_msg);
     if (whole && (transferred_code != 0LL))
     {
-        mmgr_line_put(args->err_msg, "the carrier did not read the list");
+        mmgr_line_put(args->err_msg, cli_message("cross.carrier-did-not-read"));
         whole = 0;
     }
     if (whole)
@@ -464,8 +468,11 @@ int query_learn_run(const QueryLoopCfg *args)
     }
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = work))
     {
-        mmgr_line_put(err_msg, work);
-        mmgr_line_put(err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "learn-steps.could-not-made",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"work"},
+                                         .values = (const char *const[]){work},
+                                         .count = 1u});
         return -1;
     }
     if (step.type == QUERY_LEARN_CLOCK)

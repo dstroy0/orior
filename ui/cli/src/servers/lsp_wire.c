@@ -5,6 +5,7 @@
 // the other
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -131,7 +132,7 @@ static int wire_parts_sent(const CliLspWriterLockCfg *args)
     }
     if (failed)
     {
-        mmgr_line_put(args->err_msg, "the server stopped: cannot write to its input");
+        mmgr_line_put(args->err_msg, cli_message("lsp-wire.server-stopped-cannot-write"));
         return 0;
     }
     return 1;
@@ -189,9 +190,12 @@ EMBED_INLINE int wire_head_line(const LspWireCtx *args)
         const unsigned long long taken = (newline != NULL) ? (unsigned long long)(newline - buffered) : count;
         if ((used + taken) > CLI_LSP_HEAD_LINE)
         {
-            mmgr_line_put(args->err_msg, "the server sent a line of a message's head past ");
-            mmgr_line_decimal(args->err_msg, CLI_LSP_HEAD_LINE, 1u);
-            mmgr_line_put(args->err_msg, " bytes, and it is refused");
+            cli_message_put(
+                &(CliMessageCfg){.id = "lsp-wire.server-sent-line-message",
+                                 .out = args->err_msg,
+                                 .number_names = (const char *const[]){"cli_lsp_head_line"},
+                                 .numbers = (const unsigned long long[]){(unsigned long long)(CLI_LSP_HEAD_LINE)},
+                                 .number_count = 1u});
             return -1;
         }
         memor.cpy(&(MemoriaCfg){.dst = args->into + used, .src = buffered, .bytes = (embed_word)taken});
@@ -259,19 +263,20 @@ static int wire_head_read(const LspWireCtx *args)
         }
         if ((used == 0ULL) && !has_length)
         {
-            mmgr_line_put(args->err_msg,
-                          "the server sent a message whose head names no Content-Length, and it is refused");
+            mmgr_line_put(args->err_msg, cli_message("lsp-wire.server-sent-message-whose"));
             return -1;
         }
         if (used == 0ULL)
         {
             if (*length > CLI_LSP_MESSAGE_MAX)
             {
-                mmgr_line_put(args->err_msg, "the server asked to send a message of ");
-                mmgr_line_decimal(args->err_msg, *length, 1u);
-                mmgr_line_put(args->err_msg, " bytes, past the bound of ");
-                mmgr_line_decimal(args->err_msg, CLI_LSP_MESSAGE_MAX, 1u);
-                mmgr_line_put(args->err_msg, ", and it is refused");
+                cli_message_put(
+                    &(CliMessageCfg){.id = "lsp-wire.server-asked-send-message",
+                                     .out = args->err_msg,
+                                     .number_names = (const char *const[]){"length", "cli_lsp_message_max"},
+                                     .numbers = (const unsigned long long[]){(unsigned long long)(*length),
+                                                                             (unsigned long long)(CLI_LSP_MESSAGE_MAX)},
+                                     .number_count = 2u});
                 return -1;
             }
             return 1;
@@ -316,9 +321,11 @@ EMBED_INLINE int wire_body_valid(const LspWireCtx *args)
 // the refusal of a body whose bytes are not JSON whole, or whose characters are not UTF-8 whole
 EMBED_INLINE void wire_body_refused(const LspWireCtx *args)
 {
-    mmgr_line_put(args->err_msg, "the server sent a message of ");
-    mmgr_line_decimal(args->err_msg, args->length_value, 1u);
-    mmgr_line_put(args->err_msg, " bytes that is not JSON whole, and it is refused");
+    cli_message_put(&(CliMessageCfg){.id = "lsp-wire.server-sent-message-bytes",
+                                     .out = args->err_msg,
+                                     .number_names = (const char *const[]){"length"},
+                                     .numbers = (const unsigned long long[]){(unsigned long long)(args->length_value)},
+                                     .number_count = 1u});
 }
 
 char *cli_lsp_message_alloc(const CliLspReaderSizeCfg *args)
@@ -333,9 +340,11 @@ char *cli_lsp_message_alloc(const CliLspReaderSizeCfg *args)
     char *const body = g_platform_guard->temporary_buf_alloc(length + 1ULL, args->owner);
     if (body == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for a server message of ");
-        mmgr_line_decimal(args->err_msg, length + 1ULL, 1u);
-        mmgr_line_put(args->err_msg, " bytes, and impero refuses it");
+        cli_message_put(&(CliMessageCfg){.id = "lsp-wire.not-enough-memory-server",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"ull"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(length + 1ULL)},
+                                         .number_count = 1u});
         return NULL;
     }
     if (!EMBED_CALL(wire_bytes, LspWireCtx, .reader = args->reader, .into = body, .size = length))
@@ -365,11 +374,12 @@ int cli_lsp_read_message(const CliLspReaderCfg *args)
     }
     if (length > args->capacity)
     {
-        mmgr_line_put(args->err_msg, "the server asked to send a message of ");
-        mmgr_line_decimal(args->err_msg, length, 1u);
-        mmgr_line_put(args->err_msg, " bytes, more than the maximum of ");
-        mmgr_line_decimal(args->err_msg, args->capacity, 1u);
-        mmgr_line_put(args->err_msg, ", and it is refused");
+        cli_message_put(&(CliMessageCfg){
+            .id = "lsp-wire.server-asked-send-message-2",
+            .out = args->err_msg,
+            .number_names = (const char *const[]){"length", "capacity"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(length), (unsigned long long)(args->capacity)},
+            .number_count = 2u});
         return 0;
     }
     if (!EMBED_CALL(wire_bytes, LspWireCtx, .reader = args->reader, .into = args->body_out, .size = length))

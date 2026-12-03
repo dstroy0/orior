@@ -7,6 +7,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../includes/font/font.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "font_families.h"
 
 // the max bytes of a page's pixels, the max glyphs cached drawn, and the max coverage they cover
@@ -84,7 +85,7 @@ int cli_print_faces(const CliPrintJsonCfg *args)
     s_typefaces = g_platform_guard->temporary_buf_alloc(sizeof(*s_typefaces), g_cli_print_owner);
     if (s_typefaces == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the fonts");
+        mmgr_line_put(args->err_msg, cli_message("raster.not-enough-memory-fonts"));
         return 0;
     }
     // the cover cache lives for the program: a persistent cell, not a stack's
@@ -128,9 +129,7 @@ int cli_print_faces(const CliPrintJsonCfg *args)
     s_typefaces->cover_used = 0ULL;
     if (!s_typefaces->has[0])
     {
-        mmgr_line_put(args->err_msg,
-                      "the system has no monospace font impero reads: Consolas, Cascadia Mono, DejaVu Sans Mono, "
-                      "Liberation Mono, Menlo or Courier New");
+        mmgr_line_put(args->err_msg, cli_message("raster.system-no-monospace-font"));
         return 0;
     }
     return 1;

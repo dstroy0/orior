@@ -11,6 +11,7 @@
 //
 // A reader who declines the prompt leaves the file as it was.
 #include "raised.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // whether `err_text`, what a failed write reported, tells that the system refuses it the rights
@@ -40,8 +41,11 @@ int cli_raised_copy_over(const CliRaisedFromCfg *args)
 {
     if (!EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = args->from, .to = args->to))
     {
-        mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"to"},
+                                         .values = (const char *const[]){args->to},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -69,8 +73,11 @@ int cli_raised_write(const CliRaisedErrMsgCfg *args)
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = staged,
                     .bytes = args->text, .size = args->size))
     {
-        mmgr_line_put(args->err_msg, staged);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "raised.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"staged"},
+                                         .values = (const char *const[]){staged},
+                                         .count = 1u});
         return 0;
     }
     const int done = EMBED_CALL(cli_err_msg_from_internal.raised_platform, CliErrMsgFromCtx, .from_text = staged,

@@ -4,6 +4,7 @@
 // a hover as Markdown, a completion as the editor's item, a diagnostic and a location. No request about a place reaches
 // a server that gets the tree's slices. Thus a place goes and comes back on the file's own lines
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/measured.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -49,7 +50,7 @@ int cli_servers_request(const CliServersErrMsgCtx *args)
     *answer = (CliLspAnswer){NULL, NULL, 0ULL};
     if (!mmgr_line_ok(params))
     {
-        mmgr_line_put(err_msg, "the parameters of the request are too large");
+        mmgr_line_put(err_msg, cli_message("servers-shapes.parameters-request-too-large"));
         return 0;
     }
     // the call waits on a server that gets the tree's slices until it answers

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook.c: a notebook read from its JSON or its percent script, and written back as the call read it
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "notebook_internal.h"
 
@@ -506,8 +507,11 @@ unsigned int cli_notebook_read(const CliNotebookPathCfg *args)
                                              .text = args->text, .size = args->size);
         if (book == CLI_JSON_NONE)
         {
-            mmgr_line_put(args->err_msg, args->path);
-            mmgr_line_put(args->err_msg, ": it contains more than a notebook is read into");
+            cli_message_put(&(CliMessageCfg){.id = "notebook.contains-more-than-notebook",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){args->path},
+                                             .count = 1u});
         }
         return book;
     }
@@ -519,9 +523,11 @@ unsigned int cli_notebook_read(const CliNotebookPathCfg *args)
     mmgr_line_finish(&reason);
     if (book == CLI_JSON_NONE)
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": ");
-        mmgr_line_put(args->err_msg, why);
+        cli_message_put(&(CliMessageCfg){.id = "notebook.message",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path", "why"},
+                                         .values = (const char *const[]){args->path, why},
+                                         .count = 2u});
         return book;
     }
     const unsigned int cells = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
@@ -529,8 +535,11 @@ unsigned int cli_notebook_read(const CliNotebookPathCfg *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = cells,
                     .type = CFG_JSON_ARRAY))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " contains no cells");
+        cli_message_put(&(CliMessageCfg){.id = "notebook.contains-no-cells",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return CLI_JSON_NONE;
     }
     for (unsigned int cell = args->json->node[cells].first; cell != CLI_JSON_NONE; cell = args->json->node[cell].next)

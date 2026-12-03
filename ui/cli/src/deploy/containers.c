@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // containers.c: docker and kubectl run, and docker's list, logs and acts, and what docker writes read
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../runs/runner.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -130,8 +131,11 @@ int cli_containers_act(const CliContainersCfg *args)
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "stop", .cap = CLI_POOL_BYTES})) &&
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "restart", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, args->act);
-        mmgr_line_put(args->err_msg, " is not something a container is");
+        cli_message_put(&(CliMessageCfg){.id = "containers.not-something-container",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"act"},
+                                         .values = (const char *const[]){args->act},
+                                         .count = 1u});
         return 0;
     }
     const char *const arguments[2] = {args->act, args->name};
@@ -162,7 +166,7 @@ int cli_containers_logs(const CliContainersOutLineCfg *args)
         // the first line of what it wrote and then printed, an empty one where it starts with a newline
         if ((run_result->out_size == 0ULL) && (run_result->err_size == 0ULL))
         {
-            mmgr_line_put(args->err_msg, "docker logs failed");
+            mmgr_line_put(args->err_msg, cli_message("containers.docker-logs-failed"));
             EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
             return 0;
         }

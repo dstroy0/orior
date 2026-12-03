@@ -7,6 +7,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/editor/document.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/print/print.h"
 
 // the rows: the fields path and uri, the paper's choice, the boxes landscape and gray, the fields pages and copies,
@@ -241,7 +242,7 @@ int gui_printform_print(const GuiPrintformCfg *args)
     PrintformRun run = {args, 0};
     if ((s_fields[0].length == 0ULL) && (s_fields[1].length == 0ULL))
     {
-        mmgr_line_put(args->err_msg, "path and uri are empty");
+        mmgr_line_put(args->err_msg, cli_message("printform.path-uri-empty"));
         return 0;
     }
     (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = s_key, .each = printform_text_printed,

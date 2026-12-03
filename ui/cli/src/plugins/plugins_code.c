@@ -5,6 +5,7 @@
 // own folder. The build reads the code of a script plugin that comes with orior the same way, and builds it into the
 // program
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "plugins.h"
@@ -120,8 +121,11 @@ EMBED_INLINE int code_file_read(const PluginsCodeCtx *args)
               : QRY_MEMBER_UNREAD;
     if (size == QRY_MEMBER_UNREAD)
     {
-        mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){file},
+                                         .count = 1u});
         return 0;
     }
     args->out->at += size;
@@ -141,18 +145,22 @@ static int cli_plugins_code_in_with(const CliPluginsIdCfg *args, CliPluginsCodeI
         EMBED_CALL(code_mains_read, PluginsCodeCtx, .text = args->text, .size = args->size, .mains = &cell->mains);
     if (!done)
     {
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, ": its plugin.json does not read");
+        cli_message_put(&(CliMessageCfg){.id = "plugins-code.plugin-json-does-not",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
     }
     for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)
     {
         done = EMBED_CALL(code_own, PluginsCodeCtx, .name = cell->mains.main[at]);
         if (!done)
         {
-            mmgr_line_put(args->err_msg, args->id);
-            mmgr_line_put(args->err_msg, " names ");
-            mmgr_line_put(args->err_msg, cell->mains.main[at]);
-            mmgr_line_put(args->err_msg, ", which is not a file of its own folder");
+            cli_message_put(&(CliMessageCfg){.id = "plugins-code.names-which-not-file",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"id", "main"},
+                                             .values = (const char *const[]){args->id, cell->mains.main[at]},
+                                             .count = 2u});
         }
     }
     for (unsigned int at = 0u; done && (at < cell->mains.mains); at += 1u)

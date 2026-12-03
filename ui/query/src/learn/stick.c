@@ -11,6 +11,7 @@
 // (measuring_stick_read.c). Nothing goes to a device. The listing and each kernel's read go to the run's writer under
 // their paths, the files that a run writes.
 #include "../../../cli/src/command_line/callback_cfg.h"
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
 
@@ -97,8 +98,11 @@ EMBED_INLINE int query_blob_file(const StickCtx *args)
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &args->run->writer,
                     .name = name, .bytes_u8s = &bytes, .size_pointer = &size))
     {
-        mmgr_line_put(err_msg, "the run contains no ");
-        mmgr_line_put(err_msg, name);
+        cli_message_put(&(CliMessageCfg){.id = "stick.run-contains-no",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     return EMBED_CALL(query_path_bytes_size_internal.writer_file, QueryPathBytesSizeCtx, .writer = &args->run->writer,
@@ -116,8 +120,11 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     EMBED_CALL(query_loops_context.stick_paths, QueryLoopsContextCfg, .context_read = context, .paths = &s_paths);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_paths.out))
     {
-        mmgr_line_put(err_msg, s_paths.out);
-        mmgr_line_put(err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "pairs-judged.could-not-made",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"out"},
+                                         .values = (const char *const[]){s_paths.out},
+                                         .count = 1u});
         return 0;
     }
     static char s_python[QUERY_PATH_MAX_LEN];
@@ -141,7 +148,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "the stick was not written");
+        mmgr_line_put(err_msg, cli_message("stick.stick-not-written"));
         return 0;
     }
     if (!EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_paths.cu, .fresh = s_paths.cu_new,
@@ -154,8 +161,11 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (!EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = s_paths.cu_new, .to = s_paths.cu))
     {
-        mmgr_line_put(err_msg, s_paths.cu);
-        mmgr_line_put(err_msg, ": the new text could not be put in its place");
+        cli_message_put(&(CliMessageCfg){.id = "stick.new-text-could-not",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"cu"},
+                                         .values = (const char *const[]){s_paths.cu},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_paths.cubin);
@@ -189,7 +199,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "nvcc did not compile the stick");
+        mmgr_line_put(err_msg, cli_message("stick.nvcc-did-not-compile"));
         return 0;
     }
     const char *const listing[4] = {s_cuobjdump, "-sass", s_paths.cubin, NULL};
@@ -201,7 +211,7 @@ EMBED_INLINE int query_vendor_read(const StickCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "cuobjdump did not read the stick");
+        mmgr_line_put(err_msg, cli_message("stick.cuobjdump-did-not-read"));
         return 0;
     }
     return EMBED_CALL(query_blob_file, StickCtx, .run = run, .name = "measuring_stick_nvcc.sass",
@@ -253,7 +263,7 @@ EMBED_INLINE int query_codes_dispatch(const StickCtx *args)
     char *const text = g_platform_guard->persistent_buf_alloc(size + 1ULL, g_query_owner);
     if (text == NULL)
     {
-        mmgr_line_put(err_msg, "the codes the vendor reads could not be stored");
+        mmgr_line_put(err_msg, cli_message("stick.codes-vendor-reads-could"));
         return 0;
     }
     VerbaLinea list = {text, size + 1ULL, 0ULL};
@@ -297,7 +307,7 @@ EMBED_INLINE int query_codes_list(const StickCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(err_msg, "the vendor did not read the codes");
+        mmgr_line_put(err_msg, cli_message("stick.vendor-did-not-read"));
         return 0;
     }
     for (unsigned int at = 0u; at < args->codes->count; at += 1u)
@@ -430,8 +440,11 @@ EMBED_INLINE int query_stick_engine(const StickCtx *args)
     EMBED_CALL(query_in, StickCtx, .folder = s_paths.out, .name = "engine", .path = out);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out))
     {
-        mmgr_line_put(err_msg, out);
-        mmgr_line_put(err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "pairs-judged.could-not-made",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"out"},
+                                         .values = (const char *const[]){out},
+                                         .count = 1u});
         return -1;
     }
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = out, .each = query_engine_clear,
@@ -558,7 +571,7 @@ int query_stick_words(const QueryLoopsErrMsgWordsCfg *args)
     {
         return QUERY_STICK_READ;
     }
-    mmgr_line_put(args->err_msg, "stick takes nothing, vendor, engine, or read <words>");
+    mmgr_line_put(args->err_msg, cli_message("stick.stick-takes-nothing-vendor"));
     return -1;
 }
 

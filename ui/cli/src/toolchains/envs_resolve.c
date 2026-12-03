@@ -3,6 +3,7 @@
 // envs_resolve.c: an environment of the tree made ready to use, Pipenv and Nix queried where theirs are, and the
 // packages its Python has not installed
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "envs.h"
@@ -48,8 +49,11 @@ EMBED_INLINE int cli_venv_at(const EnvsResolveCtx *args)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = bin, .relative = named, .joined = python);
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = python))
     {
-        mmgr_line_put(args->err_msg, args->folder);
-        mmgr_line_put(args->err_msg, " contains no Python");
+        cli_message_put(&(CliMessageCfg){.id = "envs-resolve.contains-no-python",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){args->folder},
+                                         .count = 1u});
         return 0;
     }
     args->environment->bins = 1u;
@@ -85,8 +89,11 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, id);
-        mmgr_line_put(err_msg, " is not in the manifest");
+        cli_message_put(&(CliMessageCfg){.id = "checkers.not-manifest",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){id},
+                                         .count = 1u});
         return 0;
     }
     const char *const displayed =
@@ -107,8 +114,11 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!s_work_state->found.has_program)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
+        cli_message_put(&(CliMessageCfg){.id = "checkers.not-found-use-file",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     const char *words[16] = {s_work_state->found.program};
@@ -153,7 +163,7 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         }
         else
         {
-            mmgr_line_put(err_msg, "it failed");
+            mmgr_line_put(err_msg, cli_message("envs-resolve.failed"));
         }
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
@@ -164,8 +174,11 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     {
         s_work_state->output_size = 0ULL;
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, ": cannot store its answer");
+        cli_message_put(&(CliMessageCfg){.id = "envs-resolve.cannot-store-answer",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     s_work_state->output_size = run_result->out_size;
@@ -269,7 +282,7 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     s_work_state = g_platform_guard->temporary_buf_alloc(sizeof(*s_work_state), g_cli_toolchains_owner);
     if (s_work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory to resolve the environment");
+        mmgr_line_put(args->err_msg, cli_message("envs-resolve.not-enough-memory-resolve"));
         return 0;
     }
     s_work_state->output = NULL;
@@ -308,8 +321,11 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     }
     else
     {
-        mmgr_line_put(args->err_msg, args->type);
-        mmgr_line_put(args->err_msg, " is not an environment type");
+        cli_message_put(&(CliMessageCfg){.id = "envs-resolve.not-environment-type",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"type"},
+                                         .values = (const char *const[]){args->type},
+                                         .count = 1u});
     }
     if (made)
     {

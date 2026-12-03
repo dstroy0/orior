@@ -4,6 +4,7 @@
 // tree, the programs, the sink and the `--leave` choice. The context starts its run, builds its tools and runs its
 // programs
 #include "../../cli/src/command_line/callback_cfg.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/text/text.h"
 #include "query_internal.h"
 #include "query_loops.h"
@@ -120,8 +121,11 @@ int query_context_run(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = words,
                     .folder = args->context->root, .output = QUERY_OUTPUT_OWN))
     {
-        mmgr_line_put(args->err_msg, words[0]);
-        mmgr_line_put(args->err_msg, ": it could not be started");
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"words"},
+                                         .values = (const char *const[]){words[0]},
+                                         .count = 1u});
         return 0;
     }
     *code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &process);
@@ -146,8 +150,11 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = words,
                     .folder = args->context->root, .output = QUERY_OUTPUT_PIPED))
     {
-        mmgr_line_put(err_msg, words[0]);
-        mmgr_line_put(err_msg, ": it could not be started");
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"words"},
+                                         .values = (const char *const[]){words[0]},
+                                         .count = 1u});
         return 0;
     }
     // the output read to its end into a cell of the max that it holds. The call reads past that and lets it go, for the
@@ -176,8 +183,11 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     if (!whole)
     {
         g_platform_guard->persistent_buf_release(output, g_query_owner);
-        mmgr_line_put(err_msg, words[0]);
-        mmgr_line_put(err_msg, ": its output could not be stored");
+        cli_message_put(&(CliMessageCfg){.id = "commands.output-could-not-stored",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"words"},
+                                         .values = (const char *const[]){words[0]},
+                                         .count = 1u});
         return 0;
     }
     const int appended =
@@ -211,7 +221,7 @@ int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args)
         }
         if ((at + 1u) >= *count)
         {
-            mmgr_line_put(args->err_msg, "--leave takes all, none or prompt");
+            mmgr_line_put(args->err_msg, cli_message("commands.leave-takes-all-none"));
             return 0;
         }
         const char *const word_text = args->words_read[at + 1u];
@@ -229,8 +239,11 @@ int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args)
         }
         else
         {
-            mmgr_line_put(args->err_msg, "--leave takes all, none or prompt, not ");
-            mmgr_line_put(args->err_msg, word_text);
+            cli_message_put(&(CliMessageCfg){.id = "commands.leave-takes-all-none-2",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"word"},
+                                             .values = (const char *const[]){word_text},
+                                             .count = 1u});
             return 0;
         }
         memor.move_down(&(MemoriaCfg){.dst = &args->words_read[at],

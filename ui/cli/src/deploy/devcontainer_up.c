@@ -3,6 +3,7 @@
 // devcontainer_up.c: the words of each docker command a plan needs, docker run with them, and the tree's dev container
 // brought up
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "devcontainer.h"
 
@@ -250,7 +251,7 @@ EMBED_INLINE int cli_docker_line(const DevcontainerUpCtx *args)
 {
     if (args->words->full)
     {
-        mmgr_line_put(args->err_msg, "a docker command contains more words than a plan stores");
+        mmgr_line_put(args->err_msg, cli_message("devcontainer-up.docker-command-contains-more"));
         return 0;
     }
     args->line[0] = "docker";
@@ -287,7 +288,7 @@ static int cli_docker(const DevcontainerUpCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &process, .words = line,
                     .folder = NULL, .output = QUERY_OUTPUT_OWN))
     {
-        mmgr_line_put(args->err_msg, "docker: cannot start it");
+        mmgr_line_put(args->err_msg, cli_message("devcontainer-up.docker-cannot-start"));
         return 0;
     }
     const long long code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &process);
@@ -300,7 +301,7 @@ static int cli_docker(const DevcontainerUpCtx *args)
     mmgr_line_put(args->err_msg, " ended with ");
     if (code < 0LL)
     {
-        mmgr_line_put(args->err_msg, "a signal");
+        mmgr_line_put(args->err_msg, cli_message("devcontainer-up.signal"));
         return 0;
     }
     mmgr_line_put(args->err_msg, "exit code ");
@@ -432,8 +433,11 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
                .word_text = service);
     if (!EMBED_CALL(cli_docker_read, DevcontainerUpCtx, .words = &words_read, .out = output) || (output[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, "docker compose started no ");
-        mmgr_line_put(args->err_msg, service);
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-up.docker-compose-started-no",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"service"},
+                                         .values = (const char *const[]){service},
+                                         .count = 1u});
         return 0;
     }
     // the first line of what docker wrote, its end left off
@@ -523,7 +527,7 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
         if (!EMBED_CALL(cli_devcontainer_plan_words.plan_build_words, CliDevcontainerPlanWordsCfg, .plan = plan,
                         .words = &words_read, .image = image))
         {
-            mmgr_line_put(args->err_msg, "the description has no image");
+            mmgr_line_put(args->err_msg, cli_message("devcontainer-up.description-no-image"));
             return 0;
         }
         if (!EMBED_CALL(cli_docker, DevcontainerUpCtx, .words = &words_read, .sink = args->sink,

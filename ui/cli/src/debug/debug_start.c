@@ -4,6 +4,7 @@
 // and the program built where its language builds. Also the request, launch or attach, with its arguments, its name,
 // and the session that started it
 #include "debug_start.h"
+#include "../messages/messages.h"
 #include "../tests/cargo_tests.h"
 #include "../tests/test_runs.h"
 
@@ -38,9 +39,11 @@ EMBED_INLINE int start_field(const DebugStartCtx *args)
                    .length_pointer = NULL);
     if (text == NULL)
     {
-        mmgr_line_put(args->err_msg, "missing field `");
-        mmgr_line_put(args->err_msg, name);
-        mmgr_line_ch(args->err_msg, '`');
+        cli_message_put(&(CliMessageCfg){.id = "debug-start.missing-field",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out,
@@ -136,12 +139,12 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
                                            .object = args->start, .name = "parent"),
                         .value_u64s = &parent))
         {
-            mmgr_line_put(err_msg, "missing field `parent`");
+            mmgr_line_put(err_msg, cli_message("debug-start.missing-field-parent"));
             return 0;
         }
         if (!EMBED_CALL(start_parent_language, DebugStartCtx, .parent = parent, .language = args->plan->language))
         {
-            mmgr_line_put(err_msg, "that session has ended");
+            mmgr_line_put(err_msg, cli_message("debug-session.session-ended"));
             return 0;
         }
     }
@@ -154,9 +157,11 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
     }
     else
     {
-        mmgr_line_put(err_msg, "unknown variant `");
-        mmgr_line_put(err_msg, args->plan->type);
-        mmgr_line_put(err_msg, "`, expected one of `file`, `test`, `process`, `address`, `child`, `record`");
+        cli_message_put(&(CliMessageCfg){.id = "debug-start.unknown-variant-expected-one",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"type"},
+                                         .values = (const char *const[]){args->plan->type},
+                                         .count = 1u});
         return 0;
     }
     args->plan->recording =
@@ -364,7 +369,7 @@ EMBED_INLINE int start_process(const DebugStartCtx *args)
                     .value_u64s = &pid) ||
         (pid > 0xffffffffULL))
     {
-        mmgr_line_put(args->err_msg, "missing field `pid`");
+        mmgr_line_put(args->err_msg, cli_message("debug-start.missing-field-pid"));
         return 0;
     }
     args->plan->has_parent =
@@ -485,7 +490,7 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
                     .value_u64s = &port) ||
         (port > 0xffffULL))
     {
-        mmgr_line_put(args->err_msg, "missing field `port`");
+        mmgr_line_put(args->err_msg, cli_message("debug-start.missing-field-port"));
         return 0;
     }
     args->plan->port = (unsigned int)port;
@@ -650,7 +655,7 @@ static int plan_made(const CliDebugStartCfg *args, CliJson *const to)
     }
     if (to->full)
     {
-        mmgr_line_put(args->err_msg, "the session's start does not fit the buffer it is built in");
+        mmgr_line_put(args->err_msg, cli_message("debug-start.session-s-start-does"));
         return 0;
     }
     return 1;
@@ -664,7 +669,7 @@ int cli_debug_plan(const CliDebugStartCfg *args)
                     .nodes_max = CLI_DEBUG_START_NODES, .text_max = CLI_DEBUG_START_TEXT,
                     .what = "the tree a debug session starts with", .owner = g_cli_debug_owner))
     {
-        mmgr_line_put(args->err_msg, "not enough memory to start the debug session");
+        mmgr_line_put(args->err_msg, cli_message("debug-start.not-enough-memory-start"));
         return 0;
     }
     const int planned =

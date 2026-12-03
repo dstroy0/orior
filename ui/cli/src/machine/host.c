@@ -9,6 +9,7 @@
 // A job, a tool, a language server, git and the terminal's shell all reach the machine's own that way. Outside a
 // sandbox nothing changes
 #include "host.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // the programs that stay running inside the sandbox: the one that reaches the machine, and orior
@@ -83,8 +84,11 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
 {
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->into))
     {
-        mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, ": cannot make it");
+        cli_message_put(&(CliMessageCfg){.id = "host.cannot-make",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"into"},
+                                         .values = (const char *const[]){args->into},
+                                         .count = 1u});
         return -1LL;
     }
     long long count = 0LL;
@@ -125,8 +129,11 @@ long long cli_are_ins_write(const CliHostIntoCfg *args)
                             .bytes = text_text, .size = text.at) ||
                 !EMBED_CALL(cli_path_file_internal.file_runnable, CliPathFileCtx, .path = path))
             {
-                mmgr_line_put(args->err_msg, path);
-                mmgr_line_put(args->err_msg, ": cannot write it");
+                cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"path"},
+                                                 .values = (const char *const[]){path},
+                                                 .count = 1u});
                 return -1LL;
             }
             count += 1LL;
@@ -158,7 +165,7 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &list_entries, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED))
     {
-        mmgr_line_put(args->err_msg, "flatpak-spawn: cannot start it");
+        mmgr_line_put(args->err_msg, cli_message("host.flatpak-spawn-cannot-start"));
         return -1LL;
     }
     unsigned long long length = 0ULL;
@@ -176,13 +183,13 @@ static long long cli_host_prepare_with(const CliHostIntoCfg *args, CliHostPrepar
     cell->names[length] = '\0';
     if (EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &list_entries) != 0LL)
     {
-        mmgr_line_put(args->err_msg, "flatpak-spawn --host: it did not list the machine's programs");
+        mmgr_line_put(args->err_msg, cli_message("host.flatpak-spawn-host-did"));
         return -1LL;
     }
     char into[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_host_folder, HostCtx, .folder = into))
     {
-        mmgr_line_put(args->err_msg, "the stand-ins have no folder");
+        mmgr_line_put(args->err_msg, cli_message("host.stand-ins-no-folder"));
         return -1LL;
     }
     const long long made = EMBED_CALL(cli_host_into.are_ins_write, CliHostIntoCfg, .into = into, .names = cell->names,

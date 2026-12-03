@@ -11,6 +11,7 @@
 //
 // This file reads the list and its menus and items. The file commands_menus.c holds the menus open in the
 // window.
+#include "../messages/messages.h"
 #include "commands_internal.h"
 
 // the list as the program holds it, with a zero after it, read where it lies. Also its tokens, a cell of their count
@@ -48,17 +49,21 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
                                   (unsigned long long)tokens * sizeof(*g_commands_tokens), g_cli_command_line_owner);
     if (g_commands_tokens == NULL)
     {
-        mmgr_line_put(args->err_msg, "commands.json: not enough memory for its tokens");
+        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-not-enough"));
         return 0;
     }
     CfgJsonParse parse;
     // a list far below what a embed_word counts
     if (!cfg_json_parse_metadata(g_commands_text, (embed_word)g_commands_size, g_commands_tokens, tokens, &parse))
     {
-        mmgr_line_put(args->err_msg, "commands.json: ");
-        mmgr_line_put(args->err_msg, parse.reason);
-        mmgr_line_put(args->err_msg, " at line ");
-        mmgr_line_decimal(args->err_msg, parse.line, 0u);
+        cli_message_put(&(CliMessageCfg){.id = "commands.commands-json-line",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"reason"},
+                                         .values = (const char *const[]){parse.reason},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"line"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(parse.line)},
+                                         .number_count = 1u});
         return 0;
     }
     g_commands_count = parse.tokens;
@@ -67,7 +72,7 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
         g_cli_command_line_owner);
     if (g_commands_string == NULL)
     {
-        mmgr_line_put(args->err_msg, "commands.json: not enough memory for its texts");
+        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-not-enough-2"));
         g_commands_count = 0u;
         return 0;
     }
@@ -89,7 +94,7 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
     const unsigned int menus = cfg_json_member(g_commands_text, g_commands_tokens, 0u, "menus");
     if ((menus == 0u) || (g_commands_tokens[menus].type != CFG_JSON_ARRAY))
     {
-        mmgr_line_put(args->err_msg, "commands.json contains no menus");
+        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-contains-no"));
         g_commands_count = 0u;
         return 0;
     }
@@ -102,7 +107,7 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
             : g_commands_menu;
     if ((g_commands_menu == NULL) && (g_commands_tokens[menus].count != 0u))
     {
-        mmgr_line_put(args->err_msg, "commands.json: not enough memory for its menus");
+        mmgr_line_put(args->err_msg, cli_message("commands.commands-json-not-enough-3"));
         g_commands_count = 0u;
         return 0;
     }

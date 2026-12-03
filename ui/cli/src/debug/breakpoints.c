@@ -5,6 +5,7 @@
 #include "breakpoints.h"
 
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "debug_internal.h"
 
@@ -53,9 +54,12 @@ EMBED_INLINE int breakpoints_copied(const BreakpointsCtx *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = args->capacity});
     if (length >= args->capacity)
     {
-        mmgr_line_put(args->err_msg, "a breakpoint's text is longer than ");
-        mmgr_line_decimal(args->err_msg, args->capacity - 1ULL, 1u);
-        mmgr_line_put(args->err_msg, " bytes");
+        cli_message_put(
+            &(CliMessageCfg){.id = "breakpoints.breakpoint-s-text-longer",
+                             .out = args->err_msg,
+                             .number_names = (const char *const[]){"ull"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(args->capacity - 1ULL)},
+                             .number_count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = text, .bytes = length});
@@ -166,7 +170,7 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = args->node,
                     .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(args->err_msg, "the breakpoints are not a JSON object of files");
+        mmgr_line_put(args->err_msg, cli_message("breakpoints.breakpoints-not-json-object"));
         return 0;
     }
     static const char *const s_names[3] = {"condition", "hits", "log"};
@@ -180,7 +184,7 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
         {
             if (*args->count >= CLI_BREAKPOINTS_MAX)
             {
-                mmgr_line_put(args->err_msg, "there are more breakpoints than the table holds");
+                mmgr_line_put(args->err_msg, cli_message("breakpoints.more-breakpoints-than-table"));
                 return 0;
             }
             const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -301,7 +305,7 @@ int cli_breakpoints_set(const CliBreakpointsCfg *args)
     unsigned int at = EMBED_CALL(breakpoints_at, BreakpointsCtx, .path = args->path, .line = args->line);
     if ((at == s_count) && (s_count == CLI_BREAKPOINTS_MAX))
     {
-        mmgr_line_put(args->err_msg, "the project has the maximum number of breakpoints");
+        mmgr_line_put(args->err_msg, cli_message("breakpoints.project-maximum-number-breakpoints"));
         return 0;
     }
     // the breakpoint staged first, and the table takes it only where every text fits

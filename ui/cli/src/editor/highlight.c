@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // highlight.c: a grammar read from its JSON into a work state, its patterns, tokens, states and words
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "highlight_internal.h"
 
@@ -279,7 +280,7 @@ static int cli_token_get(const HighlightCtx *args)
     if (!grouped && !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                 .node = cases, .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(args->err_msg, "a token that is neither a name, a list nor cases");
+        mmgr_line_put(args->err_msg, cli_message("highlight.token-neither-name-list"));
         return 0;
     }
     const unsigned int list = grouped ? args->value : cases;
@@ -343,7 +344,7 @@ static int cli_pattern_get(const HighlightCtx *args)
                             .length_pointer = NULL);
         if (source == NULL)
         {
-            mmgr_line_put(err_msg, "a pattern with no source");
+            mmgr_line_put(err_msg, cli_message("highlight.pattern-no-source"));
             return 0;
         }
         const char *const supplied =
@@ -355,7 +356,7 @@ static int cli_pattern_get(const HighlightCtx *args)
     }
     else if (source == NULL)
     {
-        mmgr_line_put(err_msg, "a pattern that is neither text nor a source and flags");
+        mmgr_line_put(err_msg, cli_message("highlight.pattern-neither-text-nor"));
         return 0;
     }
     Regexp read;
@@ -446,14 +447,14 @@ EMBED_INLINE int cli_rule_read(const HighlightCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = args->value,
                     .type = CFG_JSON_ARRAY))
     {
-        mmgr_line_put(args->err_msg, "a rule that is not a list");
+        mmgr_line_put(args->err_msg, cli_message("highlight.rule-not-list"));
         return 0;
     }
     const unsigned int pattern = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                             .json_read = json, .array = args->value, .index = 0u);
     if (pattern == CLI_JSON_NONE)
     {
-        mmgr_line_put(args->err_msg, "a rule with no pattern");
+        mmgr_line_put(args->err_msg, cli_message("highlight.rule-no-pattern"));
         return 0;
     }
     if (args->grammar->rules >= args->reading->read->rules_max)
@@ -706,7 +707,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = args->def,
                     .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(args->err_msg, "a grammar that is not an object");
+        mmgr_line_put(args->err_msg, cli_message("highlight.grammar-not-object"));
         return 0;
     }
     CliGrammarReading record = {args->grammar_work_state_pointer, 0, 0u, ""};
@@ -761,7 +762,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = tokenizer,
                     .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(args->err_msg, "a grammar with no tokenizer");
+        mmgr_line_put(args->err_msg, cli_message("highlight.grammar-no-tokenizer"));
         return 0;
     }
     args->grammar_out->name[0] = EMBED_CALL(cli_text, HighlightCtx, .reading = reading, .grammar = args->grammar_out,
@@ -774,7 +775,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
         if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = state,
                         .type = CFG_JSON_ARRAY))
         {
-            mmgr_line_put(args->err_msg, "a state that is not a list");
+            mmgr_line_put(args->err_msg, cli_message("highlight.state-not-list"));
             return 0;
         }
         if (args->grammar_out->states >= reading->read->states_max)
@@ -872,7 +873,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
     }
     if (reading->full)
     {
-        mmgr_line_put(args->err_msg, "a grammar that contains more than a grammar is read into");
+        mmgr_line_put(args->err_msg, cli_message("highlight.grammar-contains-more-than"));
         return 0;
     }
     return 1;

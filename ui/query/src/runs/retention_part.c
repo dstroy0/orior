@@ -6,6 +6,7 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "retention_internal.h"
 
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 
 typedef struct
@@ -96,7 +97,7 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
                     .context = args->context->programs->context, .role = QUERY_ROLE_NVIDIA_SMI, .path = s_smi,
                     .capacity = sizeof(s_smi), .err_msg = &ignored))
     {
-        mmgr_line_put(args->err_msg, "no nvidia-smi: the part is not read");
+        mmgr_line_put(args->err_msg, cli_message("retention-part.no-nvidia-smi-part"));
         return 0;
     }
     static char s_output[65536];
@@ -104,13 +105,13 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
     if (!EMBED_CALL(query_output_get, RetentionPartCtx, .words = apps, .output = s_output,
                     .capacity = sizeof(s_output)))
     {
-        mmgr_line_put(args->err_msg, "nvidia-smi did not answer");
+        mmgr_line_put(args->err_msg, cli_message("retention-part.nvidia-smi-did-not"));
         return 0;
     }
     if (EMBED_CALL(query_retention_root_internal.on_the_part, QueryRetentionRootCtx, .apps = s_output,
                    .root = args->context->root))
     {
-        mmgr_line_put(args->err_msg, "a process of the tree is on the part");
+        mmgr_line_put(args->err_msg, cli_message("retention-part.process-tree-part"));
         return 0;
     }
     // the part's allowed use in percent, as QRY_PART_USED gives it, 10 where the environment does not set it or it is
@@ -133,14 +134,17 @@ int query_part_free(const QueryRetentionContextErrMsgCtx *args)
                 : -1LL;
         if ((end == NULL) || (end == s_output))
         {
-            mmgr_line_put(args->err_msg, "the part's use was not read");
+            mmgr_line_put(args->err_msg, cli_message("retention-part.part-s-use-not"));
             return 0;
         }
         if (percent > max)
         {
-            mmgr_line_put(args->err_msg, "the part is used ");
-            mmgr_line_decimal(args->err_msg, (unsigned long long)percent, 0u);
-            mmgr_line_put(args->err_msg, " percent");
+            cli_message_put(&(CliMessageCfg){
+                .id = "retention-part.part-used-percent",
+                .out = args->err_msg,
+                .number_names = (const char *const[]){"percent"},
+                .numbers = (const unsigned long long[]){(unsigned long long)((unsigned long long)percent)},
+                .number_count = 1u});
             return 0;
         }
         if (read_state < 4u)

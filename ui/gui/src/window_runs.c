@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_runs.c: the View menu's switches and tool views, the breakpoints and the debugger, the marks and the print.
 // Also the line history, the workspace's folders, the clone of a repository, the trust and the jobs.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // The View menu's switches and tool views. A switch takes `on` or `off` as its word, and turns from where it is
@@ -214,8 +215,11 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
         g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
         if (!written)
         {
-            mmgr_line_put(&err_msg, args->name);
-            mmgr_line_put(&err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "window-runs.cannot-write",
+                                             .out = &err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){args->name},
+                                             .count = 1u});
             (void)mmgr_line_finish(&err_msg);
         }
         return written;
@@ -228,8 +232,11 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
                                                   .err_msg = &err_msg);
     if ((text == NULL) && (err_msg.at == 0ULL))
     {
-        mmgr_line_put(&err_msg, args->name);
-        mmgr_line_put(&err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "requests-ready.cannot-read",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
     }
     (void)mmgr_line_finish(&err_msg);
     g_platform_guard->persistent_buf_release(text, g_cli_view_owner);

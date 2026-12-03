@@ -5,6 +5,7 @@
 // off that line alone. No call reads the text past that line or walks the file again
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "symbols_internal.h"
 #include "symbols_tree.h"
@@ -162,7 +163,7 @@ static int cli_symbols_complete_run(const CliSymbolsPathTextSizeCfg *args)
     }
     if (!done)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the completions");
+        mmgr_line_put(args->err_msg, cli_message("symbols-complete.not-enough-memory-completions"));
     }
     if (leaved)
     {

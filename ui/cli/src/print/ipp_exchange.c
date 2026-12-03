@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // ipp_exchange.c: an ipp:// address read, and a message exchanged with a printer over HTTP/1.1. The call reads its
 // answer whole as the printer sends it: by its length, in chunks, or to the end
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -87,17 +88,21 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     const char *rest = EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipp://");
     if ((rest == NULL) && (EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "ipps://") != NULL))
     {
-        mmgr_line_put(args->err_msg, args->uri);
-        mmgr_line_put(args->err_msg,
-                      " takes only encrypted IPP, which impero does not support; the printer's ipp:// address, "
-                      "where it has one, reaches it");
+        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.takes-only-encrypted-ipp",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"uri"},
+                                         .values = (const char *const[]){args->uri},
+                                         .count = 1u});
         return 0;
     }
     rest = (rest != NULL) ? rest : EMBED_CALL(cli_after, IppExchangeCtx, .text = args->uri, .prefix = "http://");
     if (rest == NULL)
     {
-        mmgr_line_put(args->err_msg, args->uri);
-        mmgr_line_put(args->err_msg, " is not an ipp:// address");
+        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.not-ipp-address",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"uri"},
+                                         .values = (const char *const[]){args->uri},
+                                         .count = 1u});
         return 0;
     }
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '/'});
@@ -113,8 +118,11 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
                             .size = (unsigned long long)(end - close), .set = "]");
         if (close == end)
         {
-            mmgr_line_put(args->err_msg, args->uri);
-            mmgr_line_put(args->err_msg, " has an address that does not close");
+            cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.address-does-not-close",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"uri"},
+                                             .values = (const char *const[]){args->uri},
+                                             .count = 1u});
             return 0;
         }
         mmgr_line_put_n(&named, rest + 1, (unsigned long long)(close - rest - 1));
@@ -135,8 +143,11 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     mmgr_line_finish(&named);
     if ((colon != NULL) && !EMBED_CALL(cli_port, IppExchangeCtx, .from = colon + 1, .to = end, .port = port))
     {
-        mmgr_line_put(args->err_msg, args->uri);
-        mmgr_line_put(args->err_msg, " has no port");
+        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.no-port",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"uri"},
+                                         .values = (const char *const[]){args->uri},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -257,7 +268,7 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         const unsigned long long reserved = args->has_length ? args->length : (args->read - at);
         if ((at + reserved) > args->read)
         {
-            mmgr_line_put(args->err_msg, "the printer response ends too early");
+            mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-ends-too"));
             return 0;
         }
         *size = reserved;
@@ -274,8 +285,11 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         if (!EMBED_CALL(cli_chunk_size, IppExchangeCtx, .from_bytes = args->answer_bytes + at,
                         .to_bytes = args->answer_bytes + stop, .size_pointer = &chunk))
         {
-            mmgr_line_put(args->err_msg, args->host);
-            mmgr_line_put(args->err_msg, " sent a chunk impero cannot read");
+            cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.sent-chunk-impero-cannot",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"host"},
+                                             .values = (const char *const[]){args->host},
+                                             .count = 1u});
             return 0;
         }
         if (chunk == 0ULL)
@@ -284,7 +298,7 @@ EMBED_INLINE int cli_body(const IppExchangeCtx *args)
         }
         if ((next + chunk) > args->read)
         {
-            mmgr_line_put(args->err_msg, "the printer response ends too early");
+            mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-ends-too"));
             return 0;
         }
         // a chunk's bytes follow its size's line: where they go is at or below where they are
@@ -322,8 +336,11 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
                     .request = args->request, .document = args->document, .size = size))
     {
         EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
-        mmgr_line_put(err_msg, host);
-        mmgr_line_put(err_msg, ": the job did not go");
+        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.job-did-not-go",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"host"},
+                                         .values = (const char *const[]){host},
+                                         .count = 1u});
         return 0;
     }
     unsigned long long read = 0ULL;
@@ -343,7 +360,7 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     *args->answer_out = answer;
     if (answer == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the response of the printer");
+        mmgr_line_put(err_msg, cli_message("ipp-exchange.not-enough-memory-response"));
         return 0;
     }
     unsigned long long stop = 0ULL;
@@ -414,15 +431,23 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     }
     if (code == 401ULL)
     {
-        mmgr_line_put(err_msg, host);
-        mmgr_line_put(err_msg, " requires a user name: it accepts jobs only from known users");
+        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.requires-user-name-accepts",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"host"},
+                                         .values = (const char *const[]){host},
+                                         .count = 1u});
         return 0;
     }
     if (code != 200ULL)
     {
-        mmgr_line_put(err_msg, host);
-        mmgr_line_put(err_msg, " answered HTTP ");
-        mmgr_line_decimal(err_msg, code, 1u);
+        cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.answered-http",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"host"},
+                                         .values = (const char *const[]){host},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(code)},
+                                         .number_count = 1u});
         return 0;
     }
     unsigned long long body = 0ULL;

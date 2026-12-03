@@ -8,6 +8,7 @@
 // The stamp of the objects is `compiled.stamp` in their folder. It holds the compilers and every word of the compile
 // and the link of the last build that linked. A tool whose stamp differs from the words of now is stale, and every object of it
 // compiles again. The times of the files cannot tell that the words changed.
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "tools_internal.h"
 
@@ -130,7 +131,7 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
         (embed_word)args->count * (embed_word)sizeof(PlatformProgram), g_query_owner);
     if (running == NULL)
     {
-        mmgr_line_put(args->err_msg, "build failed: no memory for the compiles");
+        mmgr_line_put(args->err_msg, cli_message("tools-build.build-failed-no-memory"));
         return 0;
     }
     int whole = 1;
@@ -140,8 +141,11 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
         if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &running[started],
                         .words = args->compiles[started].words, .folder = NULL, .output = QUERY_OUTPUT_PIPED))
         {
-            mmgr_line_put(args->err_msg, args->compiles[started].words[0]);
-            mmgr_line_put(args->err_msg, ": it could not be started");
+            cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"words"},
+                                             .values = (const char *const[]){args->compiles[started].words[0]},
+                                             .count = 1u});
             whole = 0;
             break;
         }
@@ -210,8 +214,11 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     const QueryTool *const tool = EMBED_CALL(query_tools_internal.tool_by_name, QueryToolsCtx, .name = args->name);
     if (tool == NULL)
     {
-        mmgr_line_put(args->err_msg, "no tool ");
-        mmgr_line_put(args->err_msg, args->name);
+        cli_message_put(&(CliMessageCfg){.id = "tools-build.no-tool",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     char base[QUERY_PATH_MAX_LEN];
@@ -321,8 +328,11 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     if ((mmgr_line_finish(&objects_line) == 0ULL) ||
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = objects))
     {
-        mmgr_line_put(args->err_msg, objects);
-        mmgr_line_put(args->err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "tools-build.could-not-made",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"objects"},
+                                         .values = (const char *const[]){objects},
+                                         .count = 1u});
         return 0;
     }
     // MMgr's include folders first, then the tool's own
@@ -358,9 +368,11 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &g_query_objects,
                     .count = c + cxx + tools))
     {
-        mmgr_line_put(args->err_msg, "the objects of ");
-        mmgr_line_put(args->err_msg, name);
-        mmgr_line_put(args->err_msg, " could not be given a cell");
+        cli_message_put(&(CliMessageCfg){.id = "tools-build.objects-could-not-given",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     // a compile for each source, and the link's words: the compiler, its output, each object, the tool's own words, and
@@ -381,9 +393,11 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         compile_bytes + ((c + cxx + tools + link_words + 4ULL) * sizeof(const char *)), g_query_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "the compiles of ");
-        mmgr_line_put(args->err_msg, name);
-        mmgr_line_put(args->err_msg, " could not be given a cell");
+        cli_message_put(&(CliMessageCfg){.id = "tools-build.compiles-could-not-given",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     // the compiles on the cell's boundary, the link's words after them
@@ -449,8 +463,11 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
                            .folder = NULL, .output = QUERY_OUTPUT_PIPED);
     if (!built)
     {
-        mmgr_line_put(args->err_msg, link[0]);
-        mmgr_line_put(args->err_msg, ": it could not be started");
+        cli_message_put(&(CliMessageCfg){.id = "tools-build.could-not-started",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"link"},
+                                         .values = (const char *const[]){link[0]},
+                                         .count = 1u});
     }
     VerbaLinea output;
     if (built && (EMBED_CALL(query_build_read, ToolsBuildCtx, .process = &linked, .output = &output) != 0LL))

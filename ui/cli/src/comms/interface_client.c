@@ -5,6 +5,7 @@
 // it requests a frame at a time, and passes the region of a long body over with its frame
 #include "../command_line/cli_internal.h"
 #include "../command_line/rings.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "interface_internal.h"
 
@@ -204,7 +205,7 @@ static int client_request(const InterfaceClientCtx *args)
     if (!EMBED_CALL(cli_ipc_end_internal.frame_write, CliIpcEndCtx, .end = &args->client->end, .bytes = args->request,
                     .size = size, .region = region))
     {
-        mmgr_line_put(args->err_msg, "the interface's end closed");
+        mmgr_line_put(args->err_msg, cli_message("interface.interface-s-end-closed"));
         return 0;
     }
     const unsigned long long wait = 10000ULL + (2000ULL * ((region != NULL) ? (region->length >> 20u) : 0ULL));
@@ -224,7 +225,7 @@ static int client_request(const InterfaceClientCtx *args)
     const int answered = EMBED_ATOMIC_LOAD(&args->client->answered) != 0u;
     if (!answered)
     {
-        mmgr_line_put(args->err_msg, "the container did not answer");
+        mmgr_line_put(args->err_msg, cli_message("interface-client.container-did-not-answer"));
         return 0;
     }
     if ((args->client->answer_size != 0ULL) && (args->client->answer[0] == CLI_IPC_TYPE_REFUSED))
@@ -252,7 +253,7 @@ CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
     }
     if (client == NULL)
     {
-        mmgr_line_put(args->err_msg, "this process has the maximum number of interface ends");
+        mmgr_line_put(args->err_msg, cli_message("interface-client.process-maximum-number-interface"));
         return NULL;
     }
     // an end's answer, frame and queued bodies are the buffers of the reader's thread. Thus they stay fixed outside the

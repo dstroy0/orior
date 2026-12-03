@@ -8,6 +8,7 @@
 // each run but the newest as its crystal. The folder keeps only its newest QRY_RETAINED runs. The file retention_part.c
 // tells whether the part is free, and gives the crystal's program.
 #include "../../../cli/src/command_line/callback_cfg.h"
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -401,7 +402,7 @@ int query_retention_run(const QueryLoopCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->count != 0u)
     {
-        mmgr_line_put(err_msg, "retention takes no words");
+        mmgr_line_put(err_msg, cli_message("retention.retention-takes-no-words"));
         return -1;
     }
     EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "QRY", .value = "");

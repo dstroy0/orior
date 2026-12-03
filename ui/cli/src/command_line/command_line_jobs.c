@@ -7,6 +7,7 @@
 // Where a terminal of the window's started this, the call reports the run to the window, on a channel of its own under
 // runs. Also the tree's tests listed, a Python test as pytest names it, each with its line, or as JSON
 #include "../comms/interface.h"
+#include "../messages/messages.h"
 #include "../runs/runner.h"
 #include "../tests/testing.h"
 #include "../text/json_tree.h"
@@ -299,7 +300,7 @@ void cli_job_show(const CliCommandLineRootCtx *args)
     CliValues *const values = g_platform_guard->temporary_buf_alloc(sizeof(*values), g_cli_command_line_owner);
     if (values == NULL)
     {
-        mmgr_line_put(&err_msg, "the cells cannot meet the values a job is displayed with");
+        mmgr_line_put(&err_msg, cli_message("command-line-jobs.cells-cannot-meet-values"));
     }
     const int displayed =
         (values != NULL) &&

@@ -3,6 +3,7 @@
 // archive_write.c: a file within an archive saved. The call writes each archive that the path runs through anew, with
 // the changed file that its path names. The outermost goes beside the old one, and then into its place
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "archive_internal.h"
 
 typedef struct
@@ -38,14 +39,20 @@ static int cli_replace(const ArchiveWriteCtx *args)
     CliLevels *const levels = args->levels;
     if (type == CLI_ARCHIVE_QRY)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is a run's record of what it did, and is not written back");
+        cli_message_put(&(CliMessageCfg){.id = "archive-write.run-s-record-what",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     if (args->depth >= CLI_ARCHIVE_DEPTH)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is too deep in archives for impero to write back");
+        cli_message_put(&(CliMessageCfg){.id = "archive-write.too-deep-archives-impero",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     char inner[CLI_NAME_MAX_LEN];
@@ -75,14 +82,20 @@ static int cli_replace(const ArchiveWriteCtx *args)
             const unsigned int nested = EMBED_CALL(cli_archive.type_get, CliArchiveCfg, .name = path);
             if (nested == CLI_ARCHIVE_NONE)
             {
-                mmgr_line_put(err_msg, path);
-                mmgr_line_put(err_msg, " is a file, and contains nothing");
+                cli_message_put(&(CliMessageCfg){.id = "archive-write.file-contains-nothing",
+                                                 .out = err_msg,
+                                                 .names = (const char *const[]){"path"},
+                                                 .values = (const char *const[]){path},
+                                                 .count = 1u});
                 return 0;
             }
             if (args->depth >= (CLI_ARCHIVE_DEPTH - 1u))
             {
-                mmgr_line_put(err_msg, path);
-                mmgr_line_put(err_msg, " is too deep in archives for impero to write back");
+                cli_message_put(&(CliMessageCfg){.id = "archive-write.too-deep-archives-impero-2",
+                                                 .out = err_msg,
+                                                 .names = (const char *const[]){"path"},
+                                                 .values = (const char *const[]){path},
+                                                 .count = 1u});
                 return 0;
             }
             unsigned long long nested_size = 0ULL;
@@ -146,8 +159,11 @@ static int cli_replace(const ArchiveWriteCtx *args)
                                  .out = written->bytes, .capacity = written->capacity);
         if (*size == 0ULL)
         {
-            mmgr_line_put(err_msg, name);
-            mmgr_line_put(err_msg, " is larger than impero supports");
+            cli_message_put(&(CliMessageCfg){.id = "archive.larger-than-impero-supports",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){name},
+                                             .count = 1u});
             return 0;
         }
         return 1;
@@ -155,9 +171,11 @@ static int cli_replace(const ArchiveWriteCtx *args)
     char required[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_archive_out_internal.join, CliArchiveOutCtx, .parts_read = parts, .from = from, .to = parts->count,
                .out_capacity = required);
-    mmgr_line_put(err_msg, name);
-    mmgr_line_put(err_msg, " contains no ");
-    mmgr_line_put(err_msg, required);
+    cli_message_put(&(CliMessageCfg){.id = "archive-path.contains-no",
+                                     .out = err_msg,
+                                     .names = (const char *const[]){"name", "required"},
+                                     .values = (const char *const[]){name, required},
+                                     .count = 2u});
     return 0;
 }
 
@@ -199,15 +217,21 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
                  !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = adjacent,
                              .bytes = levels->written[0].bytes, .size = written)))
     {
-        mmgr_line_put(args->err_msg, adjacent);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "archive-write.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"adjacent"},
+                                         .values = (const char *const[]){adjacent},
+                                         .count = 1u});
         done = 0;
     }
     if (done && !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = adjacent, .to = file))
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = adjacent);
-        mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": cannot replace it");
+        cli_message_put(&(CliMessageCfg){.id = "archive-write.cannot-replace",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){file},
+                                         .count = 1u});
         done = 0;
     }
     cli_archive_release(levels);

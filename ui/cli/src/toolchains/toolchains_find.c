@@ -4,6 +4,7 @@
 // tool written as the window reads it, a tool's version queried, and its install line and page
 #include "../command_line/callback_cfg.h"
 #include "../machine/report.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -333,14 +334,20 @@ static int cli_version_get(const ToolchainsFindCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = version,
                     .type = CFG_JSON_ARRAY))
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, ": impero does not ask for its version, because it opens a window or takes a long time");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-find.impero-does-not-ask",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     if (!args->found_read->has_program)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is not found");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-find.not-found",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     const char *words[32];
@@ -373,8 +380,11 @@ static int cli_version_get(const ToolchainsFindCtx *args)
         EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = spawned.id);
         EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
         EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " did not report its version in 6 s");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-find.did-not-report-version",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
@@ -385,8 +395,11 @@ static int cli_version_get(const ToolchainsFindCtx *args)
         EMBED_CALL(cli_version_line_pick, ToolchainsFindCtx, .text = output, .length_out = &length);
     if (line == NULL)
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " printed nothing");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-find.printed-nothing",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     mmgr_line_put_n(args->out, line, EMBED_CALL(cli_version_cut, ToolchainsFindCtx, .text = line, .length = length));
@@ -475,11 +488,12 @@ int cli_toolchains_where(const CliToolchainsIdProgramCfg *args)
         }
         else
         {
-            mmgr_line_put(args->err_msg, "no ");
-            mmgr_line_put(args->err_msg, (args->program != NULL) ? args->program : args->id);
-            mmgr_line_put(args->err_msg, " is found: give its folder with imp file toolchains use ");
-            mmgr_line_put(args->err_msg, args->id);
-            mmgr_line_put(args->err_msg, " <folder>");
+            cli_message_put(&(CliMessageCfg){
+                .id = "toolchains-find.no-found-give-folder",
+                .out = args->err_msg,
+                .names = (const char *const[]){"id", "id2"},
+                .values = (const char *const[]){(args->program != NULL) ? args->program : args->id, args->id},
+                .count = 2u});
         }
     }
     EMBED_CALL(cli_toolchains_json_internal.find_release, CliToolchainsJsonCtx, .json = &json);
@@ -717,11 +731,12 @@ int cli_toolchains_setup_line(const CliToolchainsIdErrMsgCfg *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
                                           .object = tool, .name = "name"),
                        .length_pointer = NULL);
-        mmgr_line_put(args->err_msg, "impero has no way to install ");
-        mmgr_line_put(args->err_msg, (name != NULL) ? name : args->id);
-        mmgr_line_put(args->err_msg, " on ");
-        mmgr_line_put(args->err_msg, cli_toolchains_system());
-        mmgr_line_put(args->err_msg, ": its install page has the steps");
+        cli_message_put(
+            &(CliMessageCfg){.id = "toolchains-find.impero-no-way-install",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"id", "toolchains_system"},
+                             .values = (const char *const[]){(name != NULL) ? name : args->id, cli_toolchains_system()},
+                             .count = 2u});
     }
     if (line != NULL)
     {
@@ -755,9 +770,12 @@ int cli_toolchains_open_install(const CliToolchainsIdErrMsgCfg *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
                                           .object = tool, .name = "name"),
                        .length_pointer = NULL);
-        mmgr_line_put(args->err_msg, (name != NULL) ? name : args->id);
-        mmgr_line_put(args->err_msg, " has no install page for ");
-        mmgr_line_put(args->err_msg, cli_toolchains_system());
+        cli_message_put(
+            &(CliMessageCfg){.id = "toolchains-find.no-install-page",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"id", "toolchains_system"},
+                             .values = (const char *const[]){(name != NULL) ? name : args->id, cli_toolchains_system()},
+                             .count = 2u});
     }
     EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = url, .text = page, .otherwise = "");
     EMBED_CALL(cli_toolchains_json_internal.find_release, CliToolchainsJsonCtx, .json = &json);
@@ -767,8 +785,11 @@ int cli_toolchains_open_install(const CliToolchainsIdErrMsgCfg *args)
     }
     if (!cellul.starts(&(CatenaFinitaCfg){.src = url, .other = "https://", .cap = CLI_POOL_BYTES}))
     {
-        mmgr_line_put(args->err_msg, url);
-        mmgr_line_put(args->err_msg, " is not an https page");
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-find.not-https-page",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"url"},
+                                         .values = (const char *const[]){url},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_report_err_msg.open_url, CliReportErrMsgCfg, .url = url, .err_msg = args->err_msg))

@@ -3,6 +3,7 @@
 // trust.c: the reader's answers stored by folder, in trust.json in orior's home
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "trust_internal.h"
@@ -257,7 +258,7 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
     }
     else if (!EMBED_CALL(cli_trust_file, TrustCtx, .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder");
+        mmgr_line_put(args->err_msg, cli_message("at-terminal.impero-cannot-find-settings"));
         return 0;
     }
     char key[CLI_PATH_MAX_LEN];
@@ -273,7 +274,7 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
     if (cell == NULL)
     {
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-        mmgr_line_put(args->err_msg, "not enough memory for the answers");
+        mmgr_line_put(args->err_msg, cli_message("trust.not-enough-memory-answers"));
         return 0;
     }
     VerbaLinea out = mmgr_line_over(cell, capacity);
@@ -290,8 +291,11 @@ static int cli_trust_answer_set_run(const CliTrustFolderCfg *args)
                                          .bytes = out.out, .size = out.at);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, "cannot write the answers to ");
-        mmgr_line_put(args->err_msg, path);
+        cli_message_put(&(CliMessageCfg){.id = "trust.cannot-write-answers",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
     }
     g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
     return written;

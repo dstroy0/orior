@@ -3,6 +3,7 @@
 // run_file.c: the shell line that runs one file with its language's toolchain, its names filled in
 #include "run_file.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -180,7 +181,7 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
         if ((mmgr_line_finish(&folder) == 0ULL) ||
             !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = made))
         {
-            mmgr_line_put(args->err_msg, "build/run: cannot make it");
+            mmgr_line_put(args->err_msg, cli_message("run-file.build-run-cannot-make"));
             return 0;
         }
         char out[CLI_PATH_MAX_LEN];
@@ -203,11 +204,12 @@ EMBED_INLINE int cli_on_fill(const RunFileCtx *args)
         if (!EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = args->filling->folder,
                         .names = names, .count = 1u, .path = other))
         {
-            mmgr_line_put(args->err_msg, args->filling->tool_name);
-            mmgr_line_put(args->err_msg, " has no ");
-            mmgr_line_put(args->err_msg, key);
-            mmgr_line_put(args->err_msg, " in ");
-            mmgr_line_put(args->err_msg, args->filling->folder);
+            cli_message_put(
+                &(CliMessageCfg){.id = "run-file.no",
+                                 .out = args->err_msg,
+                                 .names = (const char *const[]){"tool_name", "key", "folder"},
+                                 .values = (const char *const[]){args->filling->tool_name, key, args->filling->folder},
+                                 .count = 3u});
             return 0;
         }
         EMBED_CALL(cli_run_file.quote, CliRunFileCfg, .out = args->line, .path = other);
@@ -227,10 +229,12 @@ EMBED_INLINE int cli_template_fill(const RunFileCtx *args)
         const char *const close = cellul.chr(&(CatenaFinitaCfg){.src = open, .cap = CLI_POOL_BYTES, .byte = '}'});
         if (close == NULL)
         {
-            mmgr_line_put(args->err_msg, args->filling->tool_name);
-            mmgr_line_put(args->err_msg, "'s line for ");
-            mmgr_line_put(args->err_msg, args->filling->language);
-            mmgr_line_put(args->err_msg, " has an open {");
+            cli_message_put(
+                &(CliMessageCfg){.id = "run-file.s-line-open",
+                                 .out = args->err_msg,
+                                 .names = (const char *const[]){"tool_name", "language"},
+                                 .values = (const char *const[]){args->filling->tool_name, args->filling->language},
+                                 .count = 2u});
             return 0;
         }
         // the close brace lies past the open one
@@ -333,9 +337,11 @@ int cli_run_file_line(const CliRunFileCfg *args)
     int done = 0;
     if (named == 0u)
     {
-        mmgr_line_put(args->err_msg, "impero has no way to run a ");
-        mmgr_line_put(args->err_msg, args->language);
-        mmgr_line_put(args->err_msg, " file");
+        cli_message_put(&(CliMessageCfg){.id = "run-file.impero-no-way-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"language"},
+                                         .values = (const char *const[]){args->language},
+                                         .count = 1u});
     }
     else
     {

@@ -8,6 +8,7 @@
 //
 // After the region comes the region with its head, the statement before its opening bracket. Last comes the whole text.
 // The call passes a span only where it holds the one before it and is more than it
+#include "../messages/messages.h"
 #include "../text/edits.h"
 #include "../text/text.h"
 #include "symbols.h"
@@ -420,7 +421,7 @@ int cli_symbols_spans(const CliSymbolsPathTextSizeContextErrMsgFromSymbolPositio
     read.capacity = 0u;
     if (refused)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the syntax tree of the text");
+        mmgr_line_put(args->err_msg, cli_message("symbols-spans.not-enough-memory-syntax"));
     }
     return !refused;
 }

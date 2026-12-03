@@ -5,6 +5,7 @@
 // whole
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "executables.h"
 #include "sea.h"
@@ -127,7 +128,7 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
         mmgr_line_put(err_msg, " ended with exit code: ");
         if (code < 0LL)
         {
-            mmgr_line_ch(err_msg, '-');
+            mmgr_line_put(err_msg, cli_message("sea-build.message"));
         }
         // the code's size, its sign written apart
         mmgr_line_decimal(err_msg, (unsigned long long)((code < 0LL) ? -code : code), 1u);
@@ -224,11 +225,12 @@ static int cli_sea_build_with(const CliSeaNodeCfg *args, CliSeaBuildCell *cell)
     const int builds_itself = (major > 25ULL) || ((major == 25ULL) && (minor >= 5ULL));
     if (!builds_itself && (major < 20ULL))
     {
-        mmgr_line_put(args->err_msg, "Node ");
-        mmgr_line_decimal(args->err_msg, major, 1u);
-        mmgr_line_ch(args->err_msg, '.');
-        mmgr_line_decimal(args->err_msg, minor, 1u);
-        mmgr_line_put(args->err_msg, " makes no single executable: Node 20 is the first that does");
+        cli_message_put(&(CliMessageCfg){
+            .id = "sea-build.node-makes-no-single",
+            .out = args->err_msg,
+            .number_names = (const char *const[]){"major", "minor"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(major), (unsigned long long)(minor)},
+            .number_count = 2u});
         return 0;
     }
     if (!builds_itself && !EMBED_CALL(cli_sea_system.older_node, CliSeaSystemCfg, .major = major, .minor = minor,

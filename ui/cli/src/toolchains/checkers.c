@@ -3,6 +3,7 @@
 // checkers.c: the checkers the manifest knows, found and run over a file or a tree, and their findings written by file
 #include "../command_line/pool.h"
 #include "../machine/trust.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "checkers_internal.h"
@@ -292,8 +293,11 @@ static int cli_on_check(const CheckersCtx *args)
         EMBED_CALL(cli_string_or, CheckersCtx, .work = args->work, .node = spec, .key = "reads", .otherwise = "");
     if (EMBED_CALL(cli_trust_tree_words.block, CliTrustTreeWordsCfg, .tree = root))
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " does not run in a project that you do not trust");
+        cli_message_put(&(CliMessageCfg){.id = "checkers.does-not-run-project",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     unsigned int folders = 0u;
@@ -307,8 +311,11 @@ static int cli_on_check(const CheckersCtx *args)
         !EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = args->work->found.folder, .names = names,
                     .count = 1u, .path = program))
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, ": not found. Use File > Toolchains to install it or to set its folder");
+        cli_message_put(&(CliMessageCfg){.id = "checkers.not-found-use-file",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     const char *words[CLI_WORDS_MAX + 2u] = {program};
@@ -414,15 +421,18 @@ int cli_checkers_check_file(const CliCheckersOutCfg *args)
     CliCheckWorkState *const work = checkers_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the check");
+        mmgr_line_put(args->err_msg, cli_message("checkers.not-enough-memory-check"));
         return 0;
     }
     const unsigned int tool =
         EMBED_CALL(cli_checker_get, CheckersCtx, .work = work, .manifest = cli_manifest(work), .id = args->id);
     if (tool == CLI_JSON_NONE)
     {
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is not in the manifest");
+        cli_message_put(&(CliMessageCfg){.id = "checkers.not-manifest",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         g_platform_guard->persistent_buf_release(work->json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
@@ -485,7 +495,7 @@ int cli_checkers_check_tree(const CliCheckersOutCfg *args)
     CliCheckWorkState *const work = checkers_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the check");
+        mmgr_line_put(args->err_msg, cli_message("checkers.not-enough-memory-check"));
         return 0;
     }
     const unsigned int tool =

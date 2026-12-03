@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // cargo_binary.c: the program that runs a Rust test, built as cargo test builds it, for a debugger to start it. The
 // call reads it from Cargo's own words of the artifacts it made
+#include "../messages/messages.h"
 #include "../programs/executables.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -218,8 +219,11 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
         }
         else
         {
-            mmgr_line_put(err_msg, "cargo test built no program for ");
-            mmgr_line_put(err_msg, args->one->test.id);
+            cli_message_put(&(CliMessageCfg){.id = "cargo-binary.cargo-test-built-no",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"id"},
+                                             .values = (const char *const[]){args->one->test.id},
+                                             .count = 1u});
         }
     }
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
@@ -263,8 +267,11 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
     int built = 0;
     if (one == NULL)
     {
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is not a Rust test of this project");
+        cli_message_put(&(CliMessageCfg){.id = "cargo-binary.not-rust-test-project",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
     }
     else
     {

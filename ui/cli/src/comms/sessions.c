@@ -8,6 +8,7 @@
 #include "../machine/install.h"
 #include "../machine/overseer.h"
 #include "../machine/reach.h"
+#include "../messages/messages.h"
 #include "embed_atomic.h"
 #include "link.h"
 
@@ -287,18 +288,21 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
 {
     if (s_sessions.pending)
     {
-        mmgr_line_put(args->err_msg, "an answer is still gathered");
+        mmgr_line_put(args->err_msg, cli_message("sessions.answer-still-gathered"));
         return 0;
     }
     if (args->address == NULL)
     {
-        mmgr_line_put(args->err_msg, "type the address of a host");
+        mmgr_line_put(args->err_msg, cli_message("sessions.type-address-host"));
         return 0;
     }
     if (EMBED_CALL(session_find, CliSessionsCfg, .address = args->address) < s_sessions.count)
     {
-        mmgr_line_put(args->err_msg, "a session is open on ");
-        mmgr_line_put(args->err_msg, args->address);
+        cli_message_put(&(CliMessageCfg){.id = "sessions.session-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"address"},
+                                         .values = (const char *const[]){args->address},
+                                         .count = 1u});
         return 0;
     }
     CliSession session;
@@ -307,7 +311,7 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
     mmgr_line_put(&address, args->address);
     if (mmgr_line_finish(&address) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the address does not fit a session's");
+        mmgr_line_put(args->err_msg, cli_message("sessions.address-does-not-fit"));
         return 0;
     }
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .role = CLI_OVERSEER_REMOTE,
@@ -344,7 +348,7 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
     }
     if (grown == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for another session");
+        mmgr_line_put(args->err_msg, cli_message("sessions.not-enough-memory-another"));
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session.address, .event = CLI_OVERSEER_STOPPED);
         return 0;
     }
@@ -401,7 +405,7 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
 {
     if (args->address == NULL)
     {
-        mmgr_line_put(args->err_msg, "type the address of a host");
+        mmgr_line_put(args->err_msg, cli_message("sessions.type-address-host"));
         return 0;
     }
     CliLinkAddress address;
@@ -419,19 +423,22 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         }
         else
         {
-            mmgr_line_put(args->err_msg, "a session does not accept ");
-            mmgr_line_put(args->err_msg, args->request[at]);
+            cli_message_put(&(CliMessageCfg){.id = "sessions.session-does-not-accept",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"request"},
+                                             .values = (const char *const[]){args->request[at]},
+                                             .count = 1u});
             return 0;
         }
     }
     if (git && (address.folder[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, "the address has no folder for the project");
+        mmgr_line_put(args->err_msg, cli_message("sessions.address-no-folder-project"));
         return 0;
     }
     if (git && (args->root == NULL))
     {
-        mmgr_line_put(args->err_msg, "no project is open here to serve");
+        mmgr_line_put(args->err_msg, cli_message("sessions.no-project-open-here"));
         return 0;
     }
     // the far end's line on the host. It gets the tree that the far window is open on, where the address names one. It
@@ -469,7 +476,7 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
     }
     if (mmgr_line_finish(&relay) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the address does not fit the relay's line");
+        mmgr_line_put(args->err_msg, cli_message("sessions.address-does-not-fit-2"));
         return 0;
     }
     if (address.way == CLI_LINK_LOCAL)
@@ -484,7 +491,7 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         }
         if (place == SESSIONS_LOCAL_MAX)
         {
-            mmgr_line_put(args->err_msg, "this machine has no room for another session");
+            mmgr_line_put(args->err_msg, cli_message("sessions.machine-no-room-another"));
             return 0;
         }
         SessionsLocal *const local = &s_local[place];
@@ -521,7 +528,7 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
     }
     if (cell->words.full)
     {
-        mmgr_line_put(args->err_msg, "the link's words do not fit");
+        mmgr_line_put(args->err_msg, cli_message("sessions.link-s-words-do"));
         return 0;
     }
     return EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = args->address, .words = cell->words.word_text,
@@ -566,19 +573,22 @@ static int cli_sessions_leave_run(const CliSessionsCfg *args)
 {
     if (s_sessions.pending)
     {
-        mmgr_line_put(args->err_msg, "an answer is still gathered");
+        mmgr_line_put(args->err_msg, cli_message("sessions.answer-still-gathered"));
         return 0;
     }
     if (args->address == NULL)
     {
-        mmgr_line_put(args->err_msg, "type the address of a host");
+        mmgr_line_put(args->err_msg, cli_message("sessions.type-address-host"));
         return 0;
     }
     const unsigned int found = EMBED_CALL(session_find, CliSessionsCfg, .address = args->address);
     if (found == s_sessions.count)
     {
-        mmgr_line_put(args->err_msg, "no session is open on ");
-        mmgr_line_put(args->err_msg, args->address);
+        cli_message_put(&(CliMessageCfg){.id = "sessions.no-session-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"address"},
+                                         .values = (const char *const[]){args->address},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(session_end, SessionsOpCtx, .at = found);
@@ -682,17 +692,17 @@ static int cli_sessions_send_with(const CliSessionsCfg *args, CliSessionsSendCel
 {
     if (s_sessions.pending)
     {
-        mmgr_line_put(args->err_msg, "an answer is still gathered");
+        mmgr_line_put(args->err_msg, cli_message("sessions.answer-still-gathered"));
         return 0;
     }
     if (s_sessions.count == 0u)
     {
-        mmgr_line_put(args->err_msg, "no session is open");
+        mmgr_line_put(args->err_msg, cli_message("sessions.no-session-open-2"));
         return 0;
     }
     if ((args->menu == NULL) || (args->command == NULL))
     {
-        mmgr_line_put(args->err_msg, "a menu and a command are needed");
+        mmgr_line_put(args->err_msg, cli_message("sessions.menu-command-needed"));
         return 0;
     }
     VerbaLinea body = {cell->body, sizeof(cell->body), 0ULL};
@@ -710,7 +720,7 @@ static int cli_sessions_send_with(const CliSessionsCfg *args, CliSessionsSendCel
     }
     if (!mmgr_line_ok(&body))
     {
-        mmgr_line_put(args->err_msg, "the command does not fit a frame");
+        mmgr_line_put(args->err_msg, cli_message("sessions.command-does-not-fit"));
         return 0;
     }
     EMBED_CALL(sessions_answer_begin, SessionsOpCtx, .done = 1);
@@ -985,7 +995,7 @@ EMBED_INLINE int sessions_run(const SessionsOpCtx *args)
     CliRunResult *const run_result = cli_run_result_alloc();
     if (run_result == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the output of git");
+        mmgr_line_put(args->err_msg, cli_message("sessions.not-enough-memory-output"));
         return 0;
     }
     const int ran = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = args->words, .folder = args->root,
@@ -1031,9 +1041,11 @@ static int cli_sessions_served_run(const CliSessionsCfg *args)
     }
     if (s_sessions.port != 0u && !up)
     {
-        mmgr_line_put(args->err_msg, "this window serves ");
-        mmgr_line_put(args->err_msg, s_sessions.served);
-        mmgr_line_put(args->err_msg, " already");
+        cli_message_put(&(CliMessageCfg){.id = "sessions.window-serves-already",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"served"},
+                                         .values = (const char *const[]){s_sessions.served},
+                                         .count = 1u});
         return 0;
     }
     char base[CLI_PATH_MAX_LEN];

@@ -8,6 +8,7 @@
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // the bytes that the call takes a values' pool with, and that it writes a value as JSON in
@@ -92,8 +93,11 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
         !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)bytes, .size = size))
     {
         g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
-        mmgr_line_put(err_msg, args->file);
-        mmgr_line_put(err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return CLI_JSON_NONE;
     }
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -117,8 +121,11 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->environments->json,
                     .node = object, .type = CFG_JSON_OBJECT))
     {
-        mmgr_line_put(err_msg, args->file);
-        mmgr_line_put(err_msg, " contains no object of environments");
+        cli_message_put(&(CliMessageCfg){.id = "requests-values.contains-no-object-environments",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return CLI_JSON_NONE;
     }
     return object;
@@ -185,7 +192,7 @@ const CliRequestsText *cli_requests_value(const CliRequestsSizeNameCtx *args)
 // the reason the values of an environment did not fit
 EMBED_INLINE void values_full_err(const RequestsValuesCtx *args)
 {
-    mmgr_line_put(args->err_msg, "the values of the environment are larger than impero supports");
+    mmgr_line_put(args->err_msg, cli_message("requests-values.values-environment-larger-than"));
 }
 
 // the names of the environments of the file at `path`, put in the names of the call. Also the tree's paths of
@@ -514,7 +521,7 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     }
     if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = inside, .out = folder))
     {
-        mmgr_line_put(args->err_msg, "the file has no folder");
+        mmgr_line_put(args->err_msg, cli_message("requests-ready.file-no-folder"));
         return 0;
     }
     VerbaLinea made = {file, sizeof(file), 0ULL};
@@ -526,8 +533,11 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     mmgr_line_put(&ignore_line, "/.gitignore");
     if ((mmgr_line_finish(&made) == 0ULL) || (mmgr_line_finish(&ignore_line) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": its path is too long");
+        cli_message_put(&(CliMessageCfg){.id = "requests-values.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     int has[2] = {0, 0};
@@ -563,8 +573,11 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (failed != NULL)
     {
-        mmgr_line_put(args->err_msg, failed);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "requests-values.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"failed"},
+                                         .values = (const char *const[]){failed},
+                                         .count = 1u});
     }
     if (done)
     {

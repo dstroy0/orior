@@ -5,6 +5,7 @@
 // name, and the names that the other end holds (remote.h)
 #include "../../../../includes/codecs/blake3/blake3.h"
 #include "../../../../includes/codecs/zstd/zstd.h"
+#include "../messages/messages.h"
 #include "remote_internal.h"
 
 // the payloads that each store of a link holds at most
@@ -91,7 +92,7 @@ unsigned int remote_payload_sent(CliRemoteLink *link, unsigned int channel, cons
 {
     if (size > CLI_REMOTE_PAYLOAD_MAX)
     {
-        mmgr_line_put(err_msg, "a payload of the link holds 64 MiB at most");
+        mmgr_line_put(err_msg, cli_message("remote-payload.payload-link-holds-64"));
         return CLI_REMOTE_REFUSED;
     }
     unsigned char name[CLI_REMOTE_NAME];
@@ -119,7 +120,7 @@ unsigned int remote_payload_sent(CliRemoteLink *link, unsigned int channel, cons
     g_platform_guard->persistent_buf_release(packed, g_cli_remote_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the payload");
+        mmgr_line_put(err_msg, cli_message("remote-payload.not-enough-memory-payload"));
         return CLI_REMOTE_REFUSED;
     }
     // a count that zstd_encode gave, above 0

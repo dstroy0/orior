@@ -3,6 +3,7 @@
 // settings_sync_import.c: what the sync holds here, compared with orior's own folder. The call takes it in as the
 // reader chooses, and saves each file that it writes over. Also an import undone
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "settings_sync_internal.h"
 
@@ -285,8 +286,11 @@ EMBED_INLINE int cli_write_on_to(const SettingsSyncImportCtx *args)
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = args->to,
                     .bytes = args->text, .size = size))
     {
-        mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"to"},
+                                         .values = (const char *const[]){args->to},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -359,7 +363,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
                         PLATFORM_TIER_TEMPORARY);
     if (settings.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the settings");
+        mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-settings"));
         return 0;
     }
     char path[CLI_PATH_MAX_LEN];
@@ -378,7 +382,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
                        .there = args->there, .keys = args->keys, .key_count = args->key_count, .out = &settings.line);
         if (!reserved)
         {
-            mmgr_line_put(args->err_msg, "not enough memory for the settings");
+            mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-settings"));
         }
         text = settings.cell;
         size = platform_text_size(&settings);
@@ -427,7 +431,7 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
                         PLATFORM_TIER_TEMPORARY);
     if (written.cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the import");
+        mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-import"));
         return 0;
     }
     EMBED_CALL(cli_settings_sync_capacity_object_internal.capacity_begin, CliSettingsSyncWorkStateObjectCtx,
@@ -436,7 +440,7 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
     allocating->place = g_platform_guard->temporary_buf_alloc(CLI_ALLOCATING_BYTES, g_cli_machine_owner);
     if (allocating->place == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the import");
+        mmgr_line_put(args->err_msg, cli_message("settings-sync-import.not-enough-memory-import"));
         platform_text_ended(&written);
         return 0;
     }

@@ -5,6 +5,7 @@
 // `menus.json`, the reader's menus and toolbar. It is `orior` in the system's folder for settings, %APPDATA% on Windows
 // and $XDG_CONFIG_HOME or ~/.config elsewhere, or the folder ORIOR_HOME names
 #include "../command_line/cli_internal.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // what menus.json contains when impero makes it: a note on what each part is for, and nothing arranged
@@ -110,16 +111,22 @@ int cli_home_file_ensure(const CliPathTextErrMsgCtx *args)
         *slash = '\0';
         if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
         {
-            mmgr_line_put(args->err_msg, folder);
-            mmgr_line_put(args->err_msg, ": cannot make it");
+            cli_message_put(&(CliMessageCfg){.id = "history.cannot-make",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"folder"},
+                                             .values = (const char *const[]){folder},
+                                             .count = 1u});
             return 0;
         }
     }
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                     .size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -129,7 +136,7 @@ int cli_home_ensure_menus(const CliPathErrMsgTypeCtx *args)
 {
     if (!cli_path_err_msg_type_internal.home_menus(args))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store menus");
+        mmgr_line_put(args->err_msg, cli_message("home.impero-cannot-find-settings"));
         return 0;
     }
     return EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = args->path_out,
@@ -146,7 +153,7 @@ int cli_home_ensure_user_css(const CliPathErrMsgTypeCtx *args)
 {
     if (!cli_path_err_msg_type_internal.home_user_css(args))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store a stylesheet");
+        mmgr_line_put(args->err_msg, cli_message("home.impero-cannot-find-settings-2"));
         return 0;
     }
     return EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = args->path_out,
@@ -160,8 +167,11 @@ int cli_home_reveal(const CliPathErrMsgNameCtx *args)
     unsigned int id = 0u;
     if (!EMBED_CALL(cli_words_id_internal.started_outside, CliWordsIdCtx, .words = words, .id = &id))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": cannot open it");
+        cli_message_put(&(CliMessageCfg){.id = "home.cannot-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     return 1;

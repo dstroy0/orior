@@ -6,6 +6,7 @@
 // SUB to its PUB, and a REQ to its REP. A SUB subscribes as ZMTP 3.0 has it, by a message whose first byte is 1. A peer
 // that uses 3.1 takes that from a 3.0 peer as well
 #include "zmtp.h"
+#include "../messages/messages.h"
 
 #define CLI_ZMTP_MORE 0x01u
 
@@ -137,12 +138,12 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
         !EMBED_CALL(cli_size_bytes_internal.socket_read, CliSizeBytesCtx, .sock = args->socket, .bytes_out = theirs,
                     .size = sizeof(theirs)))
     {
-        mmgr_line_put(args->err_msg, "the kernel's greeting was not read");
+        mmgr_line_put(args->err_msg, cli_message("zmtp.kernel-s-greeting-not"));
         return 0;
     }
     if ((theirs[0] != 0xffu) || (theirs[9] != 0x7fu) || (theirs[10] < 3u))
     {
-        mmgr_line_put(args->err_msg, "the peer uses no ZMTP 3");
+        mmgr_line_put(args->err_msg, cli_message("zmtp.peer-uses-no-zmtp"));
         return 0;
     }
     if (memor.cmp(&(MemoriaCfg){.src = &theirs[12], .other = "NULL", .bytes = 4u}) != 0)
@@ -182,7 +183,7 @@ EMBED_INLINE int cli_zmtp_greet(const ZmtpCtx *args)
         ((flags & CLI_ZMTP_COMMAND) == 0u) || (size < 6ULL) ||
         (memor.cmp(&(MemoriaCfg){.src = answer, .other = "\x05READY", .bytes = 6u}) != 0))
     {
-        mmgr_line_put(args->err_msg, "the peer answered the greeting with no READY");
+        mmgr_line_put(args->err_msg, cli_message("zmtp.peer-answered-greeting-no"));
         return 0;
     }
     return 1;

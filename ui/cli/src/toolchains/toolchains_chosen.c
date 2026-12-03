@@ -5,6 +5,7 @@
 // the search reads has changed
 #include "../command_line/callback_cfg.h"
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "toolchains_internal.h"
 
@@ -330,7 +331,7 @@ int cli_toolchains_choose(const CliToolchainsIdCfg *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if ((path[0] == '\0') && !saved)
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store toolchains");
+        mmgr_line_put(args->err_msg, cli_message("toolchains-added.impero-cannot-find-settings"));
     }
     return saved;
 }

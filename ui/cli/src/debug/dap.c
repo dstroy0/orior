@@ -4,6 +4,7 @@
 // to the request that waits on it. It receives each event, and refuses each request of the adapter's own. Also requests
 // sent and waited on, and the adapter ended
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "dap_internal.h"
@@ -410,7 +411,7 @@ int cli_dap_on_send(const CliDapErrMsgCommandCfg *args)
     }
     if (waiter == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more requests wait on the adapter at once");
+        mmgr_line_put(args->err_msg, cli_message("dap.no-more-requests-wait"));
         return 0;
     }
     char number[24];
@@ -475,10 +476,15 @@ int cli_dap_wait(const CliDapErrMsgCommandSeqCfg *args)
     }
     if (!answered)
     {
-        mmgr_line_put(args->err_msg, args->command);
-        mmgr_line_put(args->err_msg, " did not answer in ");
-        mmgr_line_decimal(args->err_msg, args->wait / 1000ULL, 1u);
-        mmgr_line_put(args->err_msg, " s");
+        cli_message_put(
+            &(CliMessageCfg){.id = "dap.did-not-answer-s",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"command"},
+                             .values = (const char *const[]){args->command},
+                             .count = 1u,
+                             .number_names = (const char *const[]){"ull"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(args->wait / 1000ULL)},
+                             .number_count = 1u});
     }
     return answered && !failed;
 }

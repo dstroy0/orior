@@ -5,6 +5,7 @@
 // own. Once the pipe ends, it joins the pieces in one cell the size of what came, and gives the pieces back
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 
 // the bytes that the code reads one piece of what a run gives into
 #define CLI_RUN_RESULT_PIECE (64u << 10u)
@@ -235,7 +236,7 @@ int cli_run_result_within(const CliWordsCtx *args)
     unsigned long long length = args->length;
     if (args->run_result == &s_refused)
     {
-        mmgr_line_put(args->err_msg, "not enough memory to run the program");
+        mmgr_line_put(args->err_msg, cli_message("ran.not-enough-memory-run"));
         return 0;
     }
     CliRunResultWorkState *const work_state = EMBED_CALL(cli_capacity_get, RanCtx, .run_result = args->run_result);

@@ -4,6 +4,7 @@
 // one in place of one of the same name or renamed. It takes one out with the password that the keychain stored for it.
 // It writes each as the window reads it, with whether it is open
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_internal.h"
@@ -98,7 +99,7 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
                                        .object = args->node, .name = "type"),
                     .length_pointer = NULL) == NULL))
     {
-        mmgr_line_put(args->err_msg, "a connection has no name or no type");
+        mmgr_line_put(args->err_msg, cli_message("db-config.connection-no-name-no"));
         return 0;
     }
     const unsigned int port = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
@@ -141,7 +142,7 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
          !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = matters,
                      .type = CFG_JSON_FALSE)))
     {
-        mmgr_line_put(args->err_msg, "a connection has a setting of the wrong type");
+        mmgr_line_put(args->err_msg, cli_message("db-config.connection-setting-wrong-type"));
         return 0;
     }
     args->connection_out->port = (unsigned int)value;
@@ -188,7 +189,7 @@ static int config_read(const DbConfigCtx *args)
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "databases.json: not enough memory for its connections");
+        mmgr_line_put(err_msg, cli_message("db-config.databases-json-not-enough"));
         return -1;
     }
     if (bytes == NULL)
@@ -226,7 +227,7 @@ static int config_read(const DbConfigCtx *args)
         mmgr_line_put_n(err_msg, read_err_msg.out, read_err_msg.at);
         if (read_err_msg.at == 0ULL)
         {
-            mmgr_line_put(err_msg, "it is not an object of connections");
+            mmgr_line_put(err_msg, cli_message("db-config.not-object-connections"));
         }
         return -1;
     }
@@ -319,7 +320,7 @@ EMBED_INLINE int config_write(const DbConfigCtx *args)
     platform_text_ended(&out_grown);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, "databases.json: cannot write it");
+        mmgr_line_put(args->err_msg, cli_message("db-config.databases-json-cannot-write"));
         return 0;
     }
     return 1;
@@ -343,8 +344,11 @@ int cli_db_by_name(const CliDbRootNameCfg *args)
     g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
     if (count >= 0)
     {
-        mmgr_line_put(args->err_msg, "databases.json has no connection ");
-        mmgr_line_put(args->err_msg, args->name);
+        cli_message_put(&(CliMessageCfg){.id = "db-config.databases-json-no-connection",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
     }
     return 0;
 }
@@ -362,15 +366,18 @@ int cli_db_save(const CliDbConnectionCfg *args)
     }
     if (start == end)
     {
-        mmgr_line_put(args->err_msg, "a connection needs a name");
+        mmgr_line_put(args->err_msg, cli_message("db-config.connection-needs-name"));
         return 0;
     }
     if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->connection->type, .other = "postgres", .cap = CLI_POOL_BYTES})) &&
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->connection->type, .other = "mysql", .cap = CLI_POOL_BYTES})) &&
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->connection->type, .other = "sqlite", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, args->connection->type);
-        mmgr_line_put(args->err_msg, " is not a supported database type: use postgres, mysql or sqlite");
+        cli_message_put(&(CliMessageCfg){.id = "db-config.not-supported-database-type",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"type"},
+                                         .values = (const char *const[]){args->connection->type},
+                                         .count = 1u});
         return 0;
     }
     const int count =
@@ -389,9 +396,11 @@ int cli_db_save(const CliDbConnectionCfg *args)
                 .src = connections[at].name, .other = args->connection->name, .cap = CLI_POOL_BYTES})))
         {
             g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
-            mmgr_line_put(args->err_msg, "the project has a connection ");
-            mmgr_line_put(args->err_msg, args->connection->name);
-            mmgr_line_put(args->err_msg, " already");
+            cli_message_put(&(CliMessageCfg){.id = "db-config.project-connection-already",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){args->connection->name},
+                                             .count = 1u});
             return 0;
         }
         found = ((found < 0) &&
@@ -402,7 +411,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
     if ((found < 0) && (count == (int)CLI_DB_CONNECTIONS))
     {
         g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
-        mmgr_line_put(args->err_msg, "databases.json has the maximum number of connections");
+        mmgr_line_put(args->err_msg, cli_message("db-config.databases-json-maximum-number"));
         return 0;
     }
     connections[(found >= 0) ? found : count] = *args->connection;

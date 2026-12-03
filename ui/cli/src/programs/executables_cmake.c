@@ -3,6 +3,7 @@
 // executables_cmake.c: the file that a CMake build made, as the reply of CMake's file API names it. Also the file that
 // a Meson build made, as `meson introspect` names it. The call walks each reply by key off its bytes
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/reply.h"
 #include "../text/text.h"
 #include "executables_internal.h"
@@ -68,8 +69,11 @@ EMBED_INLINE int cli_reply_file(const ExecutablesCmakeCtx *args)
     {
         return 1;
     }
-    mmgr_line_put(args->err_msg, path);
-    mmgr_line_put(args->err_msg, ": cannot read it");
+    cli_message_put(&(CliMessageCfg){.id = "pages.cannot-read",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = (const char *const[]){path},
+                                     .count = 1u});
     return 0;
 }
 
@@ -176,14 +180,20 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
     if (!EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = reply_folder,
                     .each = cli_index_each, .context_bytess = &index))
     {
-        mmgr_line_put(args->err_msg, reply_folder);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "executables-cmake.cannot-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"reply_folder"},
+                                         .values = (const char *const[]){reply_folder},
+                                         .count = 1u});
         return 0;
     }
     if (!index.has)
     {
-        mmgr_line_put(args->err_msg, "CMake wrote no reply in ");
-        mmgr_line_put(args->err_msg, reply_folder);
+        cli_message_put(&(CliMessageCfg){.id = "executables-cmake.cmake-wrote-no-reply",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"reply_folder"},
+                                         .values = (const char *const[]){reply_folder},
+                                         .count = 1u});
         return 0;
     }
     char path[CLI_PATH_MAX_LEN];
@@ -202,7 +212,7 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
     EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &reply);
     if (!modelled)
     {
-        mmgr_line_put(args->err_msg, "CMake's reply contains no code model");
+        mmgr_line_put(args->err_msg, cli_message("executables-cmake.cmake-s-reply-contains"));
         return 0;
     }
     EMBED_CALL(cli_in, ExecutablesCmakeCtx, .folder = reply_folder, .name = file, .out = path);
@@ -216,7 +226,7 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
     int targeted = 0;
     if (chosen == CLI_REPLY_NONE)
     {
-        mmgr_line_put(args->err_msg, "CMake's code model contains no configuration");
+        mmgr_line_put(args->err_msg, cli_message("executables-cmake.cmake-s-code-model"));
     }
     else
     {
@@ -226,8 +236,11 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
                               .match = "name", .required = args->name, .key = "jsonFile", .out = file);
         if (!targeted)
         {
-            mmgr_line_put(args->err_msg, "CMake's code model contains no target ");
-            mmgr_line_put(args->err_msg, args->name);
+            cli_message_put(&(CliMessageCfg){.id = "executables-cmake.cmake-s-code-model-2",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){args->name},
+                                             .count = 1u});
         }
     }
     EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &model);
@@ -246,8 +259,11 @@ int cli_cmake_artifact(const CliExecutablesNameOutCtx *args)
     EMBED_CALL(cli_reply_path.let_go, CliReplyPathCfg, .reply_out = &target);
     if (!found)
     {
-        mmgr_line_put(args->err_msg, "CMake has no file for ");
-        mmgr_line_put(args->err_msg, args->name);
+        cli_message_put(&(CliMessageCfg){.id = "executables-cmake.cmake-no-file",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     const int absolute = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = artifact) != 0ULL;
@@ -308,8 +324,11 @@ int cli_meson_artifact(const CliExecutablesNameOutCtx *args)
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     if (found != 1)
     {
-        mmgr_line_put(args->err_msg, "Meson has no executable ");
-        mmgr_line_put(args->err_msg, args->name);
+        cli_message_put(&(CliMessageCfg){.id = "executables-cmake.meson-no-executable",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     return 1;

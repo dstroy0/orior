@@ -9,6 +9,7 @@
 #include "view.h"
 
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "files.h"
@@ -147,7 +148,7 @@ int cli_view_file_open(const char *root, const char *path, unsigned int rows, un
     mmgr_line_put(&copied, path);
     if (mmgr_line_finish(&copied) == 0ULL)
     {
-        mmgr_line_put(err_msg, "the path is longer than a path is read");
+        mmgr_line_put(err_msg, cli_message("view-files.path-longer-than-path"));
         return -1;
     }
     const unsigned long long whole = cellul.len(&(CatenaFinitaCfg){.src = path_read, .cap = sizeof(path_read)});
@@ -190,8 +191,11 @@ int cli_view_file_open(const char *root, const char *path, unsigned int rows, un
         if (!EMBED_CALL(cli_view_table.open, CliViewCfg, .key = key, .path = relative))
         {
             EMBED_CALL(cli_document.release, CliDocumentCfg, .key = key);
-            mmgr_line_put(err_msg, relative);
-            mmgr_line_put(err_msg, ": no view could be opened on it");
+            cli_message_put(&(CliMessageCfg){.id = "view-files.no-view-could-opened",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"relative"},
+                                             .values = (const char *const[]){relative},
+                                             .count = 1u});
             return -1;
         }
         const CliViewInput sized = {.type = CLI_VIEW_SIZE, .rows = rows, .columns = columns};

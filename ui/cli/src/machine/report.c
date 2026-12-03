@@ -9,6 +9,7 @@
 
 #include "../command_line/pool.h"
 #include "../command_line/rings.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -252,15 +253,18 @@ static int cli_report_set_auto_run(const CliReportOnCfg *args)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_settings_path, ReportCtx, .path = path))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store settings");
+        mmgr_line_put(args->err_msg, cli_message("report.impero-cannot-find-settings"));
         return 0;
     }
     char folder[CLI_PATH_MAX_LEN];
     if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder) &&
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": cannot make it");
+        cli_message_put(&(CliMessageCfg){.id = "history.cannot-make",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return 0;
     }
     CliJson json;
@@ -299,8 +303,11 @@ static int cli_report_set_auto_run(const CliReportOnCfg *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
     }
     return written;
 }

@@ -9,6 +9,7 @@
 // for the writer and files_host.js for the window, from the fastest
 #include "../../../../includes/file_defs/qry/writer/qry_writer_internal.h"
 #include "../../../cli/src/command_line/callback_cfg.h"
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "retention_internal.h"
 
@@ -290,7 +291,7 @@ int query_sweep_run(const QueryLoopCfg *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->count != 0u)
     {
-        mmgr_line_put(err_msg, "sweep takes no words");
+        mmgr_line_put(err_msg, cli_message("sweep.sweep-takes-no-words"));
         return -1;
     }
     EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "QRY", .value = "");
@@ -334,7 +335,7 @@ int query_sweep_run(const QueryLoopCfg *args)
     }
     if (!timed)
     {
-        mmgr_line_put(err_msg, "the sweep's bytes could not be taken");
+        mmgr_line_put(err_msg, cli_message("sweep.sweep-s-bytes-could"));
         return -1;
     }
     return EMBED_CALL(sweep_pick, SweepCtx, .context = context, .own = &own);

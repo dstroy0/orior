@@ -7,6 +7,7 @@
 // program that ends with a code other than 0, with its errors' first bytes
 #include "../command_line/command_line_internal.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../runs/runner.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -104,9 +105,11 @@ int cli_disasm_adjacent(const CliDisasmVerifyPathCfg *args)
     {
         return 1;
     }
-    mmgr_line_put(args->err_msg, names[0]);
-    mmgr_line_put(args->err_msg, " is not beside ");
-    mmgr_line_put(args->err_msg, args->compiler);
+    cli_message_put(&(CliMessageCfg){.id = "disasm-verify-steps.not-beside",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"names", "compiler"},
+                                     .values = (const char *const[]){names[0], args->compiler},
+                                     .count = 2u});
     return 0;
 }
 
@@ -176,8 +179,11 @@ int cli_disasm_lifted(const CliDisasmVerifyIrCfg *args)
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     if (!written)
     {
-        mmgr_line_put(err_msg, args->ir);
-        mmgr_line_put(err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "disasm-verify-steps.cannot-write",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"ir"},
+                                         .values = (const char *const[]){args->ir},
+                                         .count = 1u});
     }
     return written;
 }
@@ -215,8 +221,11 @@ unsigned int cli_disasm_functions(const CliDisasmVerifyIrCfg *args)
                                                  .size_pointer = &size, .owner = g_cli_programs_owner);
     if (text == NULL)
     {
-        mmgr_line_put(err_msg, args->ir);
-        mmgr_line_put(err_msg, " was not written by the lifter");
+        cli_message_put(&(CliMessageCfg){.id = "disasm-verify-steps.not-written-lifter",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"ir"},
+                                         .values = (const char *const[]){args->ir},
+                                         .count = 1u});
         return 0u;
     }
     const unsigned int count =
@@ -228,7 +237,7 @@ unsigned int cli_disasm_functions(const CliDisasmVerifyIrCfg *args)
     g_platform_guard->persistent_buf_release((void *)(embed_word)text, g_cli_programs_owner);
     if (count == 0u)
     {
-        mmgr_line_put(err_msg, "the module defines no function");
+        mmgr_line_put(err_msg, cli_message("disasm-verify-steps.module-defines-no-function"));
     }
     return count;
 }
@@ -279,7 +288,7 @@ CliRunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
     char *const symbol_list = g_platform_guard->temporary_buf_alloc(list_bytes, g_cli_programs_owner);
     if (symbol_list == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the symbol list");
+        mmgr_line_put(err_msg, cli_message("disasm-verify-steps.not-enough-memory-symbol"));
         return NULL;
     }
     VerbaLinea list_entries = {symbol_list, list_bytes, 0ULL};
@@ -296,7 +305,7 @@ CliRunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
     }
     if (!mmgr_line_finish(&list_entries))
     {
-        mmgr_line_put(err_msg, "the symbols do not fit one disassembler command");
+        mmgr_line_put(err_msg, cli_message("disasm-verify-steps.symbols-do-not-fit"));
         g_platform_guard->persistent_buf_release(symbol_list, g_cli_programs_owner);
         return NULL;
     }
@@ -348,7 +357,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = project,
                     .parts = (const char *const[]){folder, "/ghidra_project", NULL}))
     {
-        mmgr_line_put(err_msg, "the loop's paths do not fit");
+        mmgr_line_put(err_msg, cli_message("disasm-verify-steps.loop-s-paths-do"));
         return NULL;
     }
     unsigned long long script_size = 0ULL;
@@ -356,8 +365,11 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
                                                         .size_pointer = &script_size, .owner = g_cli_programs_owner);
     if (script_text == NULL)
     {
-        mmgr_line_put(err_msg, source);
-        mmgr_line_put(err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.cannot-read",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"source"},
+                                         .values = (const char *const[]){source},
+                                         .count = 1u});
         return NULL;
     }
     const int made = EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = scripts) &&
@@ -370,7 +382,7 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     char *const names_text = g_platform_guard->temporary_buf_alloc(names_bytes, g_cli_programs_owner);
     if (names_text == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the name list");
+        mmgr_line_put(err_msg, cli_message("disasm-verify-steps.not-enough-memory-name"));
         return NULL;
     }
     VerbaLinea list_entries = {names_text, names_bytes, 0ULL};
@@ -388,8 +400,11 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     g_platform_guard->persistent_buf_release(names_text, g_cli_programs_owner);
     if (!listed)
     {
-        mmgr_line_put(err_msg, "cannot write the script and the names under ");
-        mmgr_line_put(err_msg, folder);
+        cli_message_put(&(CliMessageCfg){.id = "disasm-verify-steps.cannot-write-script-names",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return NULL;
     }
     verify_words_begin();
@@ -443,9 +458,11 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
     if ((text == NULL) || (*size == 0ULL))
     {
         g_platform_guard->persistent_buf_release((void *)(embed_word)text, g_cli_programs_owner);
-        mmgr_line_put(err_msg, "Ghidra's script wrote nothing to ");
-        mmgr_line_put(err_msg, args->into);
-        mmgr_line_put(err_msg, ": the analyzer's log in the run's errors explains why");
+        cli_message_put(&(CliMessageCfg){.id = "disasm-verify-steps.ghidra-s-script-wrote",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"into"},
+                                         .values = (const char *const[]){args->into},
+                                         .count = 1u});
         return NULL;
     }
     return text;

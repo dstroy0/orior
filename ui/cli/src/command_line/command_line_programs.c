@@ -8,6 +8,7 @@
 #include "../deploy/deploy.h"
 #include "../machine/raised.h"
 #include "../machine/tessera_service.h"
+#include "../messages/messages.h"
 #include "../programs/binary.h"
 #include "../programs/executables.h"
 #include "../programs/sea.h"
@@ -87,7 +88,7 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
     {
         if (named == NULL)
         {
-            mmgr_line_put(&err_msg, "impero finds no folder to run in");
+            mmgr_line_put(&err_msg, cli_message("command-line-programs.impero-finds-no-folder"));
         }
         return EMBED_CALL(programs_fail, CommandLineProgramsCtx, .err_msg = &err_msg, .code = CLI_NO_CODE);
     }

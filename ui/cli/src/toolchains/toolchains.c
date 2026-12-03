@@ -5,6 +5,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -154,9 +155,11 @@ unsigned int cli_toolchains_tool(const CliToolchainsJsonManifestCfg *args)
             return tool;
         }
     }
-    mmgr_line_put(args->err_msg, "impero does not know the toolchain ");
-    mmgr_line_put(args->err_msg, args->id);
-    mmgr_line_put(args->err_msg, ": imp file toolchains lists them");
+    cli_message_put(&(CliMessageCfg){.id = "toolchains.impero-does-not-know",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"id"},
+                                     .values = (const char *const[]){args->id},
+                                     .count = 1u});
     return CLI_JSON_NONE;
 }
 

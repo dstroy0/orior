@@ -4,6 +4,7 @@
 // file's path names a folder for the file, and the SHA-256 of its key names a file for the request. The last answer
 // goes first, ten of them, each body cut to 1 MiB. Also the stored answers, read back
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/digest.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -93,7 +94,7 @@ EMBED_INLINE int history_folder(const RequestsHistoryCtx *args)
     }
     if (!known || (mmgr_line_finish(&line) == 0ULL))
     {
-        mmgr_line_put(err_msg, "cannot find the orior folder");
+        mmgr_line_put(err_msg, cli_message("requests-history.cannot-find-orior-folder"));
         return 0;
     }
     return 1;
@@ -189,8 +190,11 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
     if (!EMBED_CALL(history_file, RequestsHistoryCtx, .folder_read = folder, .key = args->key_text,
                     .key_size = args->key_size, .file = file, .writing = writing))
     {
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": its path is too long");
+        cli_message_put(&(CliMessageCfg){.id = "requests-history.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return 0;
     }
     const int made = EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
@@ -222,8 +226,11 @@ int cli_requests_history_save(const CliRequestsErrMsgCtx *args)
            EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .from_text = writing, .to = file);
     if (!done)
     {
-        mmgr_line_put(args->err_msg, made ? file : folder);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "requests-history.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){made ? file : folder},
+                                         .count = 1u});
     }
     return done;
 }
@@ -245,7 +252,7 @@ int cli_requests_answers(const CliRequestsTextCfg *args)
     if (!mmgr_line_ok(&key_line) || !EMBED_CALL(history_file, RequestsHistoryCtx, .folder_read = folder, .key = key,
                                                 .key_size = key_line.at, .file = file, .writing = writing))
     {
-        mmgr_line_put(args->err_msg, "the request is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("requests-history.request-larger-than-impero"));
         return 0;
     }
     mmgr_line_put(args->out, "{\"key\":");

@@ -7,6 +7,7 @@
 #include "macro.h"
 #include "../command_line/commands.h"
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "sessions.h"
 
 // A macro: whether its record is in use, its name, and the steps and where each starts in the bytes. Also the bytes in
@@ -180,26 +181,26 @@ static int cli_door_macro_record_run(const CliDoorMacroCfg *args)
 {
     if (s_macros.recording)
     {
-        mmgr_line_put(args->err_msg, "the window already records a macro");
+        mmgr_line_put(args->err_msg, cli_message("macro.window-already-records-macro"));
         return 0;
     }
     if ((args->name == NULL) || (args->name[0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, "type a name");
+        mmgr_line_put(args->err_msg, cli_message("macro.type-name"));
         return 0;
     }
     DoorMacro macro;
     unsigned int at = 0u;
     if (!EMBED_CALL(macro_named, DoorMacroOpCtx, .name = args->name, .macro = &macro, .at_out = &at, .make = 1))
     {
-        mmgr_line_put(args->err_msg, "no record is free for another macro");
+        mmgr_line_put(args->err_msg, cli_message("macro.no-record-free-another"));
         return 0;
     }
     VerbaLinea name = {macro.name, sizeof(macro.name), 0ULL};
     mmgr_line_put(&name, args->name);
     if (mmgr_line_finish(&name) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the name does not fit");
+        mmgr_line_put(args->err_msg, cli_message("macro.name-does-not-fit"));
         return 0;
     }
     macro.used = 1;
@@ -235,7 +236,7 @@ static int cli_door_macro_stop_run(const CliDoorMacroCfg *args)
 {
     if (!s_macros.recording)
     {
-        mmgr_line_put(args->err_msg, "no macro records");
+        mmgr_line_put(args->err_msg, cli_message("macro.no-macro-records"));
         return 0;
     }
     s_macros.recording = 0;
@@ -501,7 +502,7 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
 {
     if (s_macros.sending || s_macros.pending)
     {
-        mmgr_line_put(args->err_msg, "a macro is sent already");
+        mmgr_line_put(args->err_msg, cli_message("macro.macro-sent-already"));
         return 0;
     }
     DoorMacro macro;
@@ -515,12 +516,12 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     }
     if (macro.steps == 0u)
     {
-        mmgr_line_put(args->err_msg, "the macro has no steps");
+        mmgr_line_put(args->err_msg, cli_message("macro.macro-no-steps"));
         return 0;
     }
     if (s_macros.recording && (s_macros.recorded == at))
     {
-        mmgr_line_put(args->err_msg, "the macro recording did not stop");
+        mmgr_line_put(args->err_msg, cli_message("macro.macro-recording-did-not"));
         return 0;
     }
     VerbaLinea sender = {s_macros.sender, sizeof(s_macros.sender), 0ULL};
@@ -534,7 +535,7 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     }
     if (mmgr_line_finish(&sender) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the sender's name passes the bytes that a sender's name holds");
+        mmgr_line_put(args->err_msg, cli_message("macro.sender-s-name-passes"));
         return 0;
     }
     EMBED_CALL(macro_answer_begin, DoorMacroOpCtx, .done = 1);
@@ -548,7 +549,7 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     {
         s_macros.sending = 0;
         s_macros.pending = 0;
-        mmgr_line_put(args->err_msg, "the sessions took no request");
+        mmgr_line_put(args->err_msg, cli_message("macro.sessions-took-no-request"));
         return 0;
     }
     return 1;

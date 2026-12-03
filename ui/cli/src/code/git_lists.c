@@ -3,6 +3,7 @@
 // git_lists.c: the commits of other branches not applied here, and the commits that touched a file. Also a file's text
 // as a commit left it, who made a commit, and the files that a commit changed
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "git_internal.h"
 
@@ -299,16 +300,21 @@ int cli_git_text_at(const CliGitRootFileCfg *args)
     }
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is not a commit");
+        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(cli_show, GitListsCtx, .folder = folder, .what = args->id, .displayed = displayed,
                     .out_verba_linea_pointer = args->out))
     {
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, " is not in ");
-        mmgr_line_put(args->err_msg, args->id);
+        cli_message_put(&(CliMessageCfg){.id = "git-lists.not",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file", "id"},
+                                         .values = (const char *const[]){args->file, args->id},
+                                         .count = 2u});
         return 0;
     }
     return 1;
@@ -375,8 +381,11 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
     EMBED_CALL(cli_git_text.text_begin, CliGitTextCfg, .text = &args->found_touched_list_pointer->text);
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is not a commit");
+        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         return 0;
     }
     char parent[CLI_NAME_MAX_LEN];
@@ -395,8 +404,11 @@ int cli_git_touch(const CliGitRootErrMsgCfg *args)
                     .count = 9u, .result = result))
     {
         EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is not a commit");
+        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         return 0;
     }
     // the fields of what git wrote, the empty ones passed

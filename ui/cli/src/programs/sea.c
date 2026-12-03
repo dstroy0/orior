@@ -3,6 +3,7 @@
 // sea.c: the modules that a script requires from outside Node, and the fuse that tells Node that a blob is in the
 // program. Also a Windows program's signature, and the note that a Linux program's blob goes in
 #include "sea.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // the fuse that tells Node that a blob is in the program, as Node's documentation gives it. Also the name that the blob
@@ -137,7 +138,7 @@ int cli_sea_fuse_at(const CliSeaErrMsgProgramSizeCfg *args)
             return 1;
         }
     }
-    mmgr_line_put(args->err_msg, "node contains no single executable's fuse, or contains it turned already");
+    mmgr_line_put(args->err_msg, cli_message("sea.node-contains-no-single"));
     return 0;
 }
 
@@ -185,7 +186,7 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     unsigned long long pe = 0ULL;
     if ((args->size < 2ULL) || (args->program[0] != 'M') || (args->program[1] != 'Z'))
     {
-        mmgr_line_put(args->err_msg, "node is not a Windows executable");
+        mmgr_line_put(args->err_msg, cli_message("sea.node-not-windows-executable"));
         return -1;
     }
     if (!EMBED_CALL(cli_number, SeaCtx, .bytes = args->program, .size = args->size, .at = 0x3cULL, .width = 4u,
@@ -197,7 +198,7 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     if (((pe + 4ULL) > args->size) ||
         (memor.cmp(&(MemoriaCfg){.src = args->program + pe, .other = "PE\0\0", .bytes = 4u}) != 0))
     {
-        mmgr_line_put(args->err_msg, "node is not a Windows executable");
+        mmgr_line_put(args->err_msg, cli_message("sea.node-not-windows-executable"));
         return -1;
     }
     const unsigned long long optional = pe + 24ULL;
@@ -210,7 +211,7 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
     }
     if ((magic != 0x20bULL) && (magic != 0x10bULL))
     {
-        mmgr_line_put(args->err_msg, "node's optional header is of the unknown type 0x");
+        mmgr_line_put(args->err_msg, cli_message("sea.node-s-optional-header"));
         mmgr_line_hex(args->err_msg, magic, 1u);
         return -1;
     }
@@ -246,7 +247,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
                                  .bytes = 4u}) != 0) ||
         (args->program[4] != 2u) || (args->program[5] != 1u))
     {
-        mmgr_line_put(args->err_msg, "node is not a 64-bit little-endian Linux executable");
+        mmgr_line_put(args->err_msg, cli_message("sea.node-not-64-bit"));
         return 0;
     }
     unsigned long long phoff = 0ULL;
@@ -264,14 +265,16 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
     }
     if (entsize != 56ULL)
     {
-        mmgr_line_put(args->err_msg, "node's program headers are ");
-        mmgr_line_decimal(args->err_msg, entsize, 1u);
-        mmgr_line_put(args->err_msg, " bytes each, not 56");
+        cli_message_put(&(CliMessageCfg){.id = "sea.node-s-program-headers",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"entsize"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(entsize)},
+                                         .number_count = 1u});
         return 0;
     }
     if (((phoff + (count * 56ULL)) > args->size) || (count > CLI_SEA_HEADERS))
     {
-        mmgr_line_put(args->err_msg, "node ends inside its program headers");
+        mmgr_line_put(args->err_msg, cli_message("sea.node-ends-inside-program"));
         return 0;
     }
     unsigned long long loaded_end = 0ULL;
@@ -303,7 +306,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
     }
     if (!has_load)
     {
-        mmgr_line_put(args->err_msg, "node loads no segment");
+        mmgr_line_put(args->err_msg, cli_message("sea.node-loads-no-segment"));
         return 0;
     }
     loaded_end -= bias;
@@ -315,7 +318,7 @@ int cli_sea_note(const CliSeaErrMsgCfg *args)
     const unsigned long long name_size = sizeof(s_resource);
     if (args->data_size > 0xffffffffULL)
     {
-        mmgr_line_put(args->err_msg, "the blob is past 4 GB");
+        mmgr_line_put(args->err_msg, cli_message("sea.blob-past-4-gb"));
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = args->note->head, .val = 0, .bytes = sizeof(args->note->head)});

@@ -4,6 +4,7 @@
 // window marked. Its usage goes in a left column, and what it does wraps beside it. Also the keys of every command that
 // has some, by menu. Then the words that can follow a menu: its commands and its jobs or their subjects. Last, the
 // completion script for bash, zsh, fish or PowerShell, which queries impero itself for the words after the first
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "callback_cfg.h"
 #include "command_line_internal.h"
@@ -517,8 +518,10 @@ int cli_completions(const CliCommandLineOutErrMsgShellCtx *args)
                       "}\n");
         return 1;
     }
-    mmgr_line_put(args->err_msg, "impero has no completions for ");
-    mmgr_line_put(args->err_msg, args->shell);
-    mmgr_line_put(args->err_msg, ": bash, zsh, fish or powershell");
+    cli_message_put(&(CliMessageCfg){.id = "command-line-help.impero-no-completions-bash",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"shell"},
+                                     .values = (const char *const[]){args->shell},
+                                     .count = 1u});
     return 0;
 }

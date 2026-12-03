@@ -3,6 +3,7 @@
 // git_branches.c: the branches and what the call does to them, and the stashes and what it does to them. Also the
 // commits of other branches and one applied here, and the branch pushed and pulled
 #include "../machine/net.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -114,8 +115,11 @@ int cli_git_branch_act(const CliGitRootOutCfg *args)
 {
     if ((args->name_read[0] == '\0') || (args->name_read[0] == '-') || (args->to[0] == '-'))
     {
-        mmgr_line_put(args->err_msg, args->name_read);
-        mmgr_line_put(args->err_msg, " is not a branch name");
+        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-branch-name",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name_read"},
+                                         .values = (const char *const[]){args->name_read},
+                                         .count = 1u});
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "create", .cap = CLI_POOL_BYTES}))
@@ -169,8 +173,11 @@ int cli_git_branch_act(const CliGitRootOutCfg *args)
                               .err_msg = args->err_msg);
         }
     }
-    mmgr_line_put(args->err_msg, args->act);
-    mmgr_line_put(args->err_msg, " is nothing a branch is requested to do");
+    cli_message_put(&(CliMessageCfg){.id = "git-branches.nothing-branch-requested-do",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"act"},
+                                     .values = (const char *const[]){args->act},
+                                     .count = 1u});
     return 0;
 }
 
@@ -234,8 +241,11 @@ int cli_git_stash_act(const CliGitRootOutMessageCfg *args)
     }
     if ((!cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "push", .cap = CLI_POOL_BYTES})) && !named)
     {
-        mmgr_line_put(args->err_msg, args->name_read);
-        mmgr_line_put(args->err_msg, " is not a stash name");
+        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-stash-name",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name_read"},
+                                         .values = (const char *const[]){args->name_read},
+                                         .count = 1u});
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->act, .other = "push", .cap = CLI_POOL_BYTES}))
@@ -260,8 +270,11 @@ int cli_git_stash_act(const CliGitRootOutMessageCfg *args)
         return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->root,
                           .request = arguments, .count = 3u, .out = args->out, .err_msg = args->err_msg);
     }
-    mmgr_line_put(args->err_msg, args->act);
-    mmgr_line_put(args->err_msg, " is nothing a stash is requested to do");
+    cli_message_put(&(CliMessageCfg){.id = "git-branches.nothing-stash-requested-do",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"act"},
+                                     .values = (const char *const[]){args->act},
+                                     .count = 1u});
     return 0;
 }
 
@@ -269,8 +282,11 @@ int cli_git_cherry_pick(const CliGitRootFileCfg *args)
 {
     if (!EMBED_CALL(cli_git_internal.is_id, CliGitCtx, .id = args->id))
     {
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is not a commit");
+        cli_message_put(&(CliMessageCfg){.id = "git-branches.not-commit",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         return 0;
     }
     const char *const arguments[2] = {"cherry-pick", args->id};

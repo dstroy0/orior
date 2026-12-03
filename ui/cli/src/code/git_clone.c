@@ -4,6 +4,7 @@
 // progress reported as it comes
 #include "../command_line/callback_cfg.h"
 #include "../machine/net.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "git_internal.h"
@@ -55,8 +56,11 @@ int cli_git_init(const CliGitOutCfg *args)
         (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = git) ||
          EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = git)))
     {
-        mmgr_line_put(args->err_msg, args->folder_read);
-        mmgr_line_put(args->err_msg, " is a repository already");
+        cli_message_put(&(CliMessageCfg){.id = "git-clone.repository-already",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder_read"},
+                                         .values = (const char *const[]){args->folder_read},
+                                         .count = 1u});
         return 0;
     }
     return EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = args->folder_read,
@@ -81,8 +85,11 @@ int cli_git_clone_folder(const CliGitErrMsgFolderCfg *args)
     if ((length == 0ULL) || ((length == 1ULL) && (name[0] == '.')) ||
         ((length == 2ULL) && (name[0] == '.') && (name[1] == '.')))
     {
-        mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, " is not a repository");
+        cli_message_put(&(CliMessageCfg){.id = "git-clone.not-repository",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"url"},
+                                         .values = (const char *const[]){args->url},
+                                         .count = 1u});
         return 0;
     }
     VerbaLinea line = {args->folder, CLI_PATH_MAX_LEN, 0ULL};
@@ -91,8 +98,11 @@ int cli_git_clone_folder(const CliGitErrMsgFolderCfg *args)
     mmgr_line_put_n(&line, name, length);
     if (mmgr_line_finish(&line) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, args->url);
-        mmgr_line_put(args->err_msg, ": the folder's path is too long");
+        cli_message_put(&(CliMessageCfg){.id = "git-clone.folder-s-path-too",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"url"},
+                                         .values = (const char *const[]){args->url},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -187,8 +197,11 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
                    .each = cli_folder_entry_count, .context_bytess = &has_entries) &&
         has_entries)
     {
-        mmgr_line_put(err_msg, args->target);
-        mmgr_line_put(err_msg, " is already there and contains files");
+        cli_message_put(&(CliMessageCfg){.id = "git-clone.already-contains-files",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"target"},
+                                         .values = (const char *const[]){args->target},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->run_path,
@@ -197,8 +210,7 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
     if (!EMBED_CALL(cli_toolchains_id_path.chosen_program, CliToolchainsIdPathCfg, .id = "git", .path = program) &&
         !EMBED_CALL(cli_git_on, GitCloneCtx, .path = cell->run_path, .program = program))
     {
-        mmgr_line_put(err_msg, "git is not installed, or not on the PATH: File, Toolchains, or imp file toolchains "
-                               "install git, opens its install page");
+        mmgr_line_put(err_msg, cli_message("git-clone.git-not-installed-not"));
         return 0;
     }
     const char *const words[7] = {program, "clone", "--progress", "--", args->url, args->target, NULL};
@@ -264,9 +276,11 @@ static int cli_git_clone_with(const CliGitErrMsgCfg *args, CliGitCloneCell *cell
         }
         else
         {
-            mmgr_line_put(err_msg, "git clone ");
-            mmgr_line_put(err_msg, args->url);
-            mmgr_line_put(err_msg, " failed");
+            cli_message_put(&(CliMessageCfg){.id = "git-clone.git-clone-failed",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"url"},
+                                             .values = (const char *const[]){args->url},
+                                             .count = 1u});
         }
     }
     return code == 0LL;

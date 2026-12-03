@@ -4,6 +4,7 @@
 // looked up, and the exception raised at a step. Also a move and the stop it ends at. Last, orior's own two: a name's
 // history through the run, and a step gone to
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "recording_internal.h"
 
@@ -223,7 +224,7 @@ EMBED_INLINE int answer_exception(const RecordingAnswerCtx *args)
             return 1;
         }
     }
-    mmgr_line_put(args->err_msg, "no exception was raised at this step");
+    mmgr_line_put(args->err_msg, cli_message("recording-answer.no-exception-raised-step"));
     return 0;
 }
 
@@ -333,7 +334,7 @@ int cli_replay_answer(const CliRecordingDapCtx *args)
     }
     if (!ready)
     {
-        mmgr_line_put(args->err_msg, "the run is still being recorded");
+        mmgr_line_put(args->err_msg, cli_message("recording-answer.run-still-being-recorded"));
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "stackTrace", .cap = CLI_POOL_BYTES}))
@@ -389,7 +390,7 @@ int cli_replay_answer(const CliRecordingDapCtx *args)
                         .value = &step) ||
             (step >= g_cli_replay->recording.step_count))
         {
-            mmgr_line_put(args->err_msg, "no such step");
+            mmgr_line_put(args->err_msg, cli_message("recording-answer.no-such-step"));
             return 0;
         }
         g_cli_replay->at = (unsigned int)step;
@@ -398,7 +399,10 @@ int cli_replay_answer(const CliRecordingDapCtx *args)
         mmgr_line_put(args->body, "null");
         return 1;
     }
-    mmgr_line_put(args->err_msg, "a recorded run does not take ");
-    mmgr_line_put(args->err_msg, args->command);
+    cli_message_put(&(CliMessageCfg){.id = "recording-answer.recorded-run-does-not",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"command"},
+                                     .values = (const char *const[]){args->command},
+                                     .count = 1u});
     return 0;
 }

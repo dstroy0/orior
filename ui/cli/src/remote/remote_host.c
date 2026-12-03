@@ -3,6 +3,7 @@
 // remote_host.c: the far end of the remote mode. The host holds the sessions and takes each connection to the session
 // that its hello names. The serve passes the standard streams of what ssh runs through to the host (remote.h)
 #include "../../../../includes/codecs/blake3/blake3.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../scripts/scripts.h"
 #include "../toolchains/toolchains.h"
@@ -114,7 +115,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, "cannot find the orior folder for the remote mode host");
+        mmgr_line_put(args->err_msg, cli_message("remote-host.cannot-find-orior-folder"));
         return 0;
     }
     VerbaLinea path = {args->path_out, CLI_PATH_MAX_LEN, 0ULL};
@@ -151,7 +152,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     mmgr_line_put(&path, ".sock");
     if (mmgr_line_finish(&path) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the socket path of the host is too long");
+        mmgr_line_put(args->err_msg, cli_message("remote-host.socket-path-host-too"));
         return 0;
     }
     // the folder that only the reader can open, made where it is not there
@@ -160,7 +161,7 @@ int cli_remote_host_path(const CliRemoteCfg *args)
     args->path_out[folder] = '/';
     if (!made)
     {
-        mmgr_line_put(args->err_msg, "cannot make the folder of the socket of the host");
+        mmgr_line_put(args->err_msg, cli_message("remote-host.cannot-make-folder-socket"));
     }
     return made;
 }
@@ -170,8 +171,11 @@ int cli_remote_host_begun(const CliRemoteCfg *args)
     memor.set(&(MemoriaCfg){.dst = &s_host, .val = 0, .bytes = sizeof(s_host)});
     if (!platform_local_listened(args->path, &s_host.listener))
     {
-        mmgr_line_put(args->err_msg, "the host cannot listen at ");
-        mmgr_line_put(args->err_msg, args->path);
+        cli_message_put(&(CliMessageCfg){.id = "remote-host.host-cannot-listen",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     s_host.listening = 1;
@@ -396,7 +400,7 @@ static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
     if ((tree != NULL) &&
         (cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = tree, .cap = sizeof(s_host.tree)}) == 0u))
     {
-        mmgr_line_put(err_msg, "the folder of the host is too long");
+        mmgr_line_put(err_msg, cli_message("remote-host.folder-host-too-long"));
         cli_remote_host_ended();
         return 0;
     }
@@ -468,7 +472,7 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     if (!joined && host_held(path, args->tree, &held_err) && !platform_worker_started(&worker, host_run, NULL))
     {
         cli_remote_host_ended();
-        mmgr_line_put(args->err_msg, "the thread of the host of the remote mode did not start");
+        mmgr_line_put(args->err_msg, cli_message("remote-host.thread-host-remote-mode"));
         return 0;
     }
     const unsigned long long until = cli_clock_milliseconds() + REMOTE_SERVE_START_MS;
@@ -479,7 +483,7 @@ static int cli_remote_serve_with(const CliRemoteCfg *args, CliRemoteServeCell *c
     }
     if (!joined)
     {
-        mmgr_line_put(args->err_msg, "the host of the remote mode did not listen");
+        mmgr_line_put(args->err_msg, cli_message("remote-host.host-remote-mode-did"));
         (void)mmgr_line_finish(&held_err);
         if (held_err.at != 0ULL)
         {

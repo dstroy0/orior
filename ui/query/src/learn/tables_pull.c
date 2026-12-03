@@ -3,6 +3,7 @@
 // tables_pull.c: the tables pulled through the harness's image for every wanted architecture that lacks them. Also the
 // two readings of a pulled table, `read <arch> [--bank <size>] <low> <high>...` and `fields <arch>`. Each is a run of
 // the `orior_tables_read` tool over the architecture's instruction set
+#include "../../../cli/src/messages/messages.h"
 #include "tables_internal.h"
 
 typedef struct
@@ -235,15 +236,17 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
     }
     if (args->count < 2u)
     {
-        mmgr_line_put(args->err_msg, "tables ");
-        mmgr_line_put(args->err_msg, args->words[0]);
-        mmgr_line_put(args->err_msg, " takes the architecture, sm_86, first");
+        cli_message_put(&(CliMessageCfg){.id = "tables-pull.tables-takes-architecture-sm",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"words"},
+                                         .values = (const char *const[]){args->words[0]},
+                                         .count = 1u});
         return -1;
     }
     const unsigned int tail = args->count - 2u;
     if ((cellul.eq(&(CatenaFinitaCfg){.src = *mode, .other = "spans", .cap = CLI_POOL_BYTES})) && (tail != 0u))
     {
-        mmgr_line_put(args->err_msg, "tables fields takes the architecture alone");
+        mmgr_line_put(args->err_msg, cli_message("tables-pull.tables-fields-takes-architecture"));
         return -1;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = *mode, .other = "class", .cap = CLI_POOL_BYTES}))
@@ -266,9 +269,7 @@ int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args)
         }
         if ((banked && (tail < 2u)) || (encodings < 2u) || ((encodings % 2u) != 0u))
         {
-            mmgr_line_put(args->err_msg,
-                          "tables read takes the architecture, --bank <size> where the bank's size is known, "
-                          "then each encoding's two words");
+            mmgr_line_put(args->err_msg, cli_message("tables-pull.tables-read-takes-architecture"));
             return -1;
         }
     }

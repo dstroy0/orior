@@ -3,6 +3,7 @@
 // mysql_rsa.c: RSA encryption with a public key, as RFC 8017 sets it out, with OAEP padding by SHA-1. It is how
 // caching_sha2_password sends the password over a connection with no encryption. The numbers are 32-bit words, least
 // first, in capacities of a fixed size. That is enough for a key of 8192 bits and the products that a power of it takes
+#include "../messages/messages.h"
 #include "../text/base64.h"
 #include "../text/digest.h"
 #include "../text/text.h"
@@ -465,13 +466,13 @@ static int cli_mysql_rsa_seal_with(const CliMysqlSizeCtx *args, CliMysqlRsaSealC
     if (!EMBED_CALL(rsa_public_key, MysqlRsaCtx, .pem = args->pem, .size = args->pem_size, .modulus = &cell->modulus,
                     .exponent = &cell->exponent, .length = &length))
     {
-        mmgr_line_put(args->err_msg, "cannot read the RSA key of the server");
+        mmgr_line_put(args->err_msg, cli_message("mysql-rsa.cannot-read-rsa-key"));
         return 0;
     }
     if ((args->size + 42u > length) ||
         !EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = seed, .size = sizeof(seed)))
     {
-        mmgr_line_put(args->err_msg, "the password is too long for the server's RSA key");
+        mmgr_line_put(args->err_msg, cli_message("mysql-rsa.password-too-long-server"));
         return 0;
     }
     EMBED_CALL(cli_mysql_size_length_internal.oaep, CliMysqlSizeLengthCtx, .message = args->message, .size = args->size,
@@ -489,7 +490,7 @@ static int cli_mysql_rsa_seal_with(const CliMysqlSizeCtx *args, CliMysqlRsaSealC
     }
     if (!sealed)
     {
-        mmgr_line_put(args->err_msg, "the RSA key of the server is too long");
+        mmgr_line_put(args->err_msg, cli_message("mysql-rsa.rsa-key-server-too"));
     }
     return sealed;
 }

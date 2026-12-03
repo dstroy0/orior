@@ -10,6 +10,7 @@
 #include "../code/git.h"
 #include "../machine/settings_sync.h"
 #include "../machine/state.h"
+#include "../messages/messages.h"
 #include "../tests/testing.h"
 #include "../text/text.h"
 #include "commands.h"
@@ -50,9 +51,11 @@ EMBED_INLINE const char *at_terminal_by_name(const AtTerminalCtx *args)
 {
     if ((args->count == 0u) || (args->request[0][0] == '\0'))
     {
-        mmgr_line_put(args->err_msg, args->command);
-        mmgr_line_put(args->err_msg, " takes ");
-        mmgr_line_put(args->err_msg, args->what);
+        cli_message_put(&(CliMessageCfg){.id = "at-terminal.takes",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"command", "what"},
+                                         .values = (const char *const[]){args->command, args->what},
+                                         .count = 2u});
         return NULL;
     }
     return args->request[0];
@@ -63,7 +66,7 @@ EMBED_INLINE int at_terminal_home(const AtTerminalCtx *args)
 {
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = args->home))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder");
+        mmgr_line_put(args->err_msg, cli_message("at-terminal.impero-cannot-find-settings"));
         return 0;
     }
     return 1;
@@ -195,10 +198,11 @@ EMBED_INLINE int at_terminal_branch_delete(const AtTerminalCtx *args)
     if (EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = why, .length_value = refused.at,
                    .required = "not fully merged", .size = 16ULL, .at_pointer = &at))
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " has commits no other branch contains: branch-delete ");
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " --force deletes it and them");
+        cli_message_put(&(CliMessageCfg){.id = "at-terminal.commits-no-other-branch",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     mmgr_line_put_n(err_msg, why, mmgr_line_ok(&refused) ? refused.at : 0ULL);
@@ -241,7 +245,7 @@ EMBED_INLINE int at_terminal_files_run(const AtTerminalCtx *args)
             : NULL;
     if (files == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the test files");
+        mmgr_line_put(err_msg, cli_message("at-terminal.not-enough-memory-test"));
         return 0;
     }
     unsigned long long at = 0ULL;
@@ -338,7 +342,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
                           .count = count, .what = "a branch", .err_msg = err_msg);
         if ((name != NULL) && (count < 2u))
         {
-            mmgr_line_put(err_msg, "branch-rename needs a branch and its new name");
+            mmgr_line_put(err_msg, cli_message("at-terminal.branch-rename-needs-branch"));
             return 0;
         }
         return (name != NULL) &&
@@ -410,8 +414,11 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     {
         if (count == 0u)
         {
-            mmgr_line_put(err_msg, args->command);
-            mmgr_line_put(err_msg, " needs the tests or the test files to run");
+            cli_message_put(&(CliMessageCfg){.id = "at-terminal.needs-tests-test-files",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"command"},
+                                             .values = (const char *const[]){args->command},
+                                             .count = 1u});
             return 0;
         }
         return EMBED_CALL(cli_at_terminal_root.tests, CliAtTerminalRootCfg, .root = root, .supplied = args->request,

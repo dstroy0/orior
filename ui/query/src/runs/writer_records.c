@@ -3,6 +3,7 @@
 // writer_records.c: the run's records read. That is the latest of a name in the run while this process is a member, and
 // from the .qry after. Also every record of a name joined, and the file at a path as the run stores it. Last, the
 // latest record of names carried from a finished .qry into this run
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_internal.h"
 
@@ -205,15 +206,18 @@ int query_writer_records_import(const QueryCountNameCtx *args)
 {
     if (!query_count_name_internal.writer_is_member(args))
     {
-        mmgr_line_put(args->err_msg, "records import: this process is a member of no run");
+        mmgr_line_put(args->err_msg, cli_message("writer-records.records-import-process-member"));
         return 0;
     }
     unsigned long long mapped_size = 0ULL;
     const unsigned char *const mapped = qry_member_file_mapped(args->from, &mapped_size);
     if (mapped == NULL)
     {
-        mmgr_line_put(args->err_msg, args->from);
-        mmgr_line_put(args->err_msg, " could not be read whole");
+        cli_message_put(&(CliMessageCfg){.id = "writer-records.could-not-read-whole",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
         return 0;
     }
     // the carried records counted, then the latest record of each carried name, where it is in the mapped .qry. They go
@@ -270,13 +274,21 @@ int query_writer_records_import(const QueryCountNameCtx *args)
     qry_member_file_unmapped(mapped, mapped_size);
     if (!whole)
     {
-        mmgr_line_put(args->err_msg, args->from);
-        mmgr_line_put(args->err_msg, " could not be read whole");
+        cli_message_put(&(CliMessageCfg){.id = "writer-records.could-not-read-whole",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
         return 0;
     }
-    mmgr_line_decimal(args->err_msg, carried, 0u);
-    mmgr_line_put(args->err_msg, " records carried from ");
-    mmgr_line_put(args->err_msg, args->from);
+    cli_message_put(&(CliMessageCfg){.id = "writer-records.records-carried",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"from"},
+                                     .values = (const char *const[]){args->from},
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"carried"},
+                                     .numbers = (const unsigned long long[]){(unsigned long long)(carried)},
+                                     .number_count = 1u});
     return 1;
 }
 
@@ -300,7 +312,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
     if (named == NULL)
     {
         g_platform_guard->persistent_buf_release(names, g_query_owner);
-        mmgr_line_put(args->err_msg, "the names carried could not be stored");
+        mmgr_line_put(args->err_msg, cli_message("writer-records.names-carried-could-not"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = names, .src = args->list_entries, .bytes = size + 1u});
@@ -329,8 +341,11 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
                                                     .count = count, .err_msg = args->err_msg);
     if (count == 0u)
     {
-        mmgr_line_put(args->err_msg, "no records carried from ");
-        mmgr_line_put(args->err_msg, args->from);
+        cli_message_put(&(CliMessageCfg){.id = "writer-records.no-records-carried",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
     }
     g_platform_guard->persistent_buf_release((void *)named, g_query_owner);
     g_platform_guard->persistent_buf_release(names, g_query_owner);

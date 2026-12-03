@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // ipp.c: an IPP message made, encoded and decoded, and its groups and attributes read
 #include "ipp.h"
+#include "../messages/messages.h"
 
 void cli_ipp_begin(const CliIppMessageCodeCfg *args)
 {
@@ -255,7 +256,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
         EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 4ULL);
     if ((code == NULL) || (request == NULL))
     {
-        mmgr_line_put(args->err_msg, "the printer response ends too early");
+        mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-ends-too"));
         return 0;
     }
     // a status is 16 bits and an id 32
@@ -268,7 +269,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
             EMBED_CALL(cli_alloc, IppCtx, .bytes_bytes = bytes, .size = args->size, .at = &at, .count_u64 = 1ULL);
         if (tag == NULL)
         {
-            mmgr_line_put(args->err_msg, "the printer response ends too early");
+            mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-ends-too"));
             return 0;
         }
         if (tag[0] == CLI_IPP_END)
@@ -298,12 +299,12 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
                                              : NULL;
         if (raw == NULL)
         {
-            mmgr_line_put(args->err_msg, "the printer response ends too early");
+            mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-ends-too"));
             return 0;
         }
         if (args->message->groups == 0u)
         {
-            mmgr_line_put(args->err_msg, "the printer's answer has an attribute in no group");
+            mmgr_line_put(args->err_msg, cli_message("ipp.printer-s-answer-attribute"));
             return 0;
         }
         // a value with no name is one more of the attribute before it, and passed over where its group has none
@@ -349,7 +350,7 @@ int cli_ipp_decode(const CliIppMessageCfg *args)
     args->message->data_length = args->size - at;
     if (args->message->full)
     {
-        mmgr_line_put(args->err_msg, "the printer response is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("ipp.printer-response-larger-than"));
         return 0;
     }
     return 1;

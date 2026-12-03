@@ -5,6 +5,7 @@
 // record goes through the run that this process is a member of (qry_member.h). An append is one write into this
 // process's ring, and a read is the record where the writer put it. A program's output goes to the run as it comes,
 // each piece a record of `<name>.console`, and to this process's own output
+#include "../../../cli/src/messages/messages.h"
 #include "../query_internal.h"
 
 typedef struct
@@ -32,8 +33,11 @@ int query_writer_start(const QueryWriterCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &started, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_NONE))
     {
-        mmgr_line_put(args->err_msg, "the run's writer did not start: ");
-        mmgr_line_put(args->err_msg, args->writer->binary);
+        cli_message_put(&(CliMessageCfg){.id = "writer.run-s-writer-did",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"binary"},
+                                         .values = (const char *const[]){args->writer->binary},
+                                         .count = 1u});
         return 0;
     }
     *process = started.process;
@@ -110,8 +114,11 @@ int query_writer_stop(const QueryErrMsgWriterCtx *args)
     }
     if (qry_member_joined(args->writer_out->qry) == NULL)
     {
-        mmgr_line_put(args->err_msg, "no writer runs ");
-        mmgr_line_put(args->err_msg, args->writer_out->qry);
+        cli_message_put(&(CliMessageCfg){.id = "run.no-writer-runs",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"qry"},
+                                         .values = (const char *const[]){args->writer_out->qry},
+                                         .count = 1u});
         return 0;
     }
     qry_member_stopped();
@@ -126,8 +133,11 @@ EMBED_INLINE int query_writer_member(const WriterCtx *args)
     const int is_member = EMBED_CALL(query_count_name_internal.writer_is_member, QueryCountNameCtx, .writer = writer);
     if (!is_member)
     {
-        mmgr_line_put(args->err_msg, args->what);
-        mmgr_line_put(args->err_msg, ": this process is a member of no run");
+        cli_message_put(&(CliMessageCfg){.id = "writer.process-member-no-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"what"},
+                                         .values = (const char *const[]){args->what},
+                                         .count = 1u});
     }
     return is_member;
 }
@@ -141,8 +151,11 @@ int query_writer_append(const QueryNameBytesCtx *args)
     }
     if (qry_member_append(args->name, args->bytes, args->size, args->priority) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " was not appended to the run");
+        cli_message_put(&(CliMessageCfg){.id = "writer.not-appended-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     // taken by the writer before this returns. Thus what the call appends is there for the next read and the next
@@ -160,8 +173,11 @@ int query_writer_file(const QueryPathBytesSizeCtx *args)
     }
     if (qry_member_filed(args->path, args->bytes, args->size) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " was not written through the run's writer");
+        cli_message_put(&(CliMessageCfg){.id = "writer.not-written-through-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     qry_member_settled();
@@ -174,8 +190,11 @@ int query_writer_leave(const QueryPathBytesSizeCtx *args)
     const unsigned char *const bytes = qry_member_file_mapped(args->path, &size);
     if (bytes == NULL)
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it could not be read");
+        cli_message_put(&(CliMessageCfg){.id = "writer.could-not-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     const int filed =
@@ -202,8 +221,11 @@ int query_writer_tee(const QueryWordsNameCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = args->words,
                     .folder = args->context->root, .output = QUERY_OUTPUT_PIPED))
     {
-        mmgr_line_put(args->err_msg, args->words[0]);
-        mmgr_line_put(args->err_msg, ": it could not be started");
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"words"},
+                                         .values = (const char *const[]){args->words[0]},
+                                         .count = 1u});
         return 0;
     }
     static char s_piece[65536];

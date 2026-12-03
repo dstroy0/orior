@@ -14,6 +14,7 @@
 #include "../machine/reach.h"
 #include "../machine/report.h"
 #include "../machine/tessera_service.h"
+#include "../messages/messages.h"
 #include "../programs/disasm_verify.h"
 #include "../remote/remote.h"
 #include "../runs/protocol.h"
@@ -523,7 +524,7 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
         }
         else if ((served != NULL) && (tree == NULL))
         {
-            mmgr_line_put(&err_msg, "the served project needs a folder to go to");
+            mmgr_line_put(&err_msg, cli_message("command-line-console.served-project-needs-folder"));
             EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
             *code = CLI_WRONG;
         }
@@ -551,7 +552,7 @@ EMBED_INLINE int console_treeless(const CommandLineConsoleCtx *args)
         {
             if (err_msg.at == 0ULL)
             {
-                mmgr_line_put(&err_msg, "no project is here to pull into");
+                mmgr_line_put(&err_msg, cli_message("command-line-console.no-project-here-pull"));
             }
             EMBED_CALL(console_err_print, CommandLineConsoleCtx, .err_msg = &err_msg);
             *code = CLI_WRONG;
@@ -885,9 +886,11 @@ int cli_file_word(const CliCommandLineOutCtx *args)
     if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = full, .other_pointer = root_text, .size = root) ||
         (!separated && (full[root] != '/') && (full[root] != '\\') && (full[root] != '\0')))
     {
-        mmgr_line_put(err_msg, full);
-        mmgr_line_put(err_msg, " is not in the project ");
-        mmgr_line_put(err_msg, root_text);
+        cli_message_put(&(CliMessageCfg){.id = "command-line-console.not-project",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"full", "root"},
+                                         .values = (const char *const[]){full, root_text},
+                                         .count = 2u});
         return 0;
     }
     const char *inner = full + root;

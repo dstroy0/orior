@@ -4,6 +4,7 @@
 // `$'...'`. A backslash takes the character after it, and a backslash at the end of a line joins it to the next. A line
 // copied for cmd reads as bash reads it. Each caret takes the character after it as it is, and a caret at the end of a
 // line joins it to the next.
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
@@ -247,11 +248,11 @@ int cli_requests_words(const CliRequestsSizeCtx *args)
                                     : read;
     if (read == -1)
     {
-        mmgr_line_put(args->err_msg, "a quote does not close");
+        mmgr_line_put(args->err_msg, cli_message("requests-words.quote-does-not-close"));
     }
     else if (read == 0)
     {
-        mmgr_line_put(args->err_msg, "the curl command is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("requests-curl.curl-command-larger-than"));
     }
     return read == 1;
 }

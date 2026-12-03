@@ -4,6 +4,7 @@
 // and accepted, and the programs and the license texts copied. Also imp and tab put on the PATH where neither name is
 // in use, the defaults written, and the record kept that the uninstall reads. Each system's part is in its platform
 // file, windows_install.c and posix_install.c
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "../toolchains/toolchains_internal.h"
@@ -158,15 +159,17 @@ int cli_install_options(const CliInstallCfg *args)
             }
             if (mmgr_line_finish(&host) == 0ULL)
             {
-                mmgr_line_put(args->err_msg, "--checks-host needs a host after it, as user@host");
+                mmgr_line_put(args->err_msg, cli_message("install.checks-host-needs-host"));
                 return 0;
             }
         }
         else if ((given[0] == '-') || (options->folder[0] != '\0'))
         {
-            mmgr_line_put(args->err_msg, given);
-            mmgr_line_put(args->err_msg, " is not an install option: [folder] [--accept] [--yes] [--no-imp] "
-                                         "[--no-tab] [--aliases] [--checks-host user@host] [--files]");
+            cli_message_put(&(CliMessageCfg){.id = "install.not-install-option-folder",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"given"},
+                                             .values = (const char *const[]){given},
+                                             .count = 1u});
             return 0;
         }
         else
@@ -175,7 +178,7 @@ int cli_install_options(const CliInstallCfg *args)
             mmgr_line_put(&folder, given);
             if (mmgr_line_finish(&folder) == 0ULL)
             {
-                mmgr_line_put(args->err_msg, "the folder's path is too long");
+                mmgr_line_put(args->err_msg, cli_message("install.folder-s-path-too"));
                 return 0;
             }
         }
@@ -249,7 +252,7 @@ EMBED_INLINE int install_license(const InstallCtx *args)
     }
     if (!args->cfg->asked(args->cfg->context, "Do you accept the license? [y/N]"))
     {
-        mmgr_line_put(args->cfg->err_msg, "the license was not accepted; --accept accepts it on the command line");
+        mmgr_line_put(args->cfg->err_msg, cli_message("install.license-not-accepted-accept"));
         return 0;
     }
     return 1;
@@ -279,8 +282,11 @@ EMBED_INLINE int install_copied(InstallCtx *args)
     const int same = EMBED_CALL(install_same_folder, InstallCtx, .folder = args->folder, .other = args->into);
     if (!same && !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = args->into))
     {
-        mmgr_line_put(args->cfg->err_msg, args->into);
-        mmgr_line_put(args->cfg->err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "install.could-not-made",
+                                         .out = args->cfg->err_msg,
+                                         .names = (const char *const[]){"into"},
+                                         .values = (const char *const[]){args->into},
+                                         .count = 1u});
         return 0;
     }
     for (unsigned int at = 0u; at < CLI_INSTALL_PROGRAMS; at += 1u)
@@ -299,8 +305,11 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         {
             if (at == 0u)
             {
-                mmgr_line_put(args->cfg->err_msg, from);
-                mmgr_line_put(args->cfg->err_msg, " is not there: the install runs from the folder impero is in");
+                cli_message_put(&(CliMessageCfg){.id = "install.not-install-runs-folder",
+                                                 .out = args->cfg->err_msg,
+                                                 .names = (const char *const[]){"from"},
+                                                 .values = (const char *const[]){from},
+                                                 .count = 1u});
                 return 0;
             }
             EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg,
@@ -309,15 +318,21 @@ EMBED_INLINE int install_copied(InstallCtx *args)
         }
         if (!same && !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to))
         {
-            mmgr_line_put(args->cfg->err_msg, to);
-            mmgr_line_put(args->cfg->err_msg, ": cannot write it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",
+                                             .out = args->cfg->err_msg,
+                                             .names = (const char *const[]){"to"},
+                                             .values = (const char *const[]){to},
+                                             .count = 1u});
             return 0;
         }
         // the copy carries the bytes alone: the system makes the program runnable by its owner
         if (!same && !EMBED_CALL(cli_install_system.runnable, InstallCtx, .path = to))
         {
-            mmgr_line_put(args->cfg->err_msg, to);
-            mmgr_line_put(args->cfg->err_msg, " could not be made to run");
+            cli_message_put(&(CliMessageCfg){.id = "install.could-not-made-run",
+                                             .out = args->cfg->err_msg,
+                                             .names = (const char *const[]){"to"},
+                                             .values = (const char *const[]){to},
+                                             .count = 1u});
             return 0;
         }
     }
@@ -413,13 +428,16 @@ EMBED_INLINE int install_defaults(const InstallCtx *args)
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->cfg->err_msg, "orior's folder could not be found");
+        mmgr_line_put(args->cfg->err_msg, cli_message("install.orior-s-folder-could"));
         return 0;
     }
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = home))
     {
-        mmgr_line_put(args->cfg->err_msg, home);
-        mmgr_line_put(args->cfg->err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "install.could-not-made-2",
+                                         .out = args->cfg->err_msg,
+                                         .names = (const char *const[]){"home"},
+                                         .values = (const char *const[]){home},
+                                         .count = 1u});
         return 0;
     }
     if (args->cfg->options->checks_host[0] != '\0')
@@ -459,7 +477,7 @@ int cli_install_run(const CliInstallCfg *args)
     }
     else if (!EMBED_CALL(cli_install_system.default_found, CliInstallCfg, .folder_out = into))
     {
-        mmgr_line_put(args->err_msg, "no default install folder: give the folder to install into");
+        mmgr_line_put(args->err_msg, cli_message("install.no-default-install-folder"));
         return 0;
     }
     char home[CLI_PATH_MAX_LEN];
@@ -491,8 +509,11 @@ int cli_install_run(const CliInstallCfg *args)
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = s_record,
                     .size = size))
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "done: imp file uninstall removes it");
@@ -534,7 +555,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
     }
     if (size == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "no install record is found beside the program or in the default folder");
+        mmgr_line_put(args->err_msg, cli_message("install.no-install-record-found"));
         return 0;
     }
     into[0] = '\0';
@@ -586,7 +607,7 @@ int cli_uninstall_run(const CliInstallCfg *args)
     }
     if (into[0] == '\0')
     {
-        mmgr_line_put(args->err_msg, "the install record has no folder");
+        mmgr_line_put(args->err_msg, cli_message("install.install-record-no-folder"));
         return 0;
     }
     char question[CLI_PATH_MAX_LEN + 64u];
@@ -608,8 +629,11 @@ int cli_uninstall_run(const CliInstallCfg *args)
         {
             if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = into))
             {
-                mmgr_line_put(args->err_msg, into);
-                mmgr_line_put(args->err_msg, ": cannot remove all of it");
+                cli_message_put(&(CliMessageCfg){.id = "install.cannot-remove-all",
+                                                 .out = args->err_msg,
+                                                 .names = (const char *const[]){"into"},
+                                                 .values = (const char *const[]){into},
+                                                 .count = 1u});
                 return 0;
             }
             EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = into, .other = " is removed");
@@ -633,8 +657,11 @@ int cli_uninstall_run(const CliInstallCfg *args)
     {
         if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = files))
         {
-            mmgr_line_put(args->err_msg, files);
-            mmgr_line_put(args->err_msg, ": cannot remove all of it");
+            cli_message_put(&(CliMessageCfg){.id = "install.cannot-remove-all-2",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"files"},
+                                             .values = (const char *const[]){files},
+                                             .count = 1u});
             return 0;
         }
         EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = files, .other = " is removed");

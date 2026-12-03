@@ -3,6 +3,7 @@
 // jupyter_requests.c: what impero requests of a running kernel. That is requests sent and their replies waited for, and
 // code run. Also what it runs, interrupted, and whether it still runs. Last, the kernel stopped, with its process ended
 // where it does not stop
+#include "../messages/messages.h"
 #include "jupyter_internal.h"
 
 void cli_kernel_end(const CliJupyterAtCtx *args)
@@ -51,7 +52,7 @@ int cli_jupyter_send(const CliJupyterErrMsgKernelCfg *args)
                     .socket = socket, .id_read = args->id, .msg_type = args->msg_type, .content = args->content,
                     .length = args->length))
     {
-        mmgr_line_put(args->err_msg, "cannot write to the socket of the kernel");
+        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.cannot-write-socket-kernel"));
         return 0;
     }
     return 1;
@@ -104,7 +105,7 @@ int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
     CliKernelWaiter *const waiter = waiting.waiter;
     if (waiter == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more requests wait on the kernel at once");
+        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.no-more-requests-wait"));
         return 0;
     }
     const CliSocket *const socket =
@@ -130,13 +131,16 @@ int cli_jupyter_request(const CliJupyterErrMsgCfg *args)
     const int answered = (int)EMBED_ATOMIC_LOAD(&waiter->answered);
     if (!sent)
     {
-        mmgr_line_put(args->err_msg, "cannot write to the socket of the kernel");
+        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.cannot-write-socket-kernel"));
         return 0;
     }
     if (!answered)
     {
-        mmgr_line_put(args->err_msg, "the kernel did not answer ");
-        mmgr_line_put(args->err_msg, args->msg_type);
+        cli_message_put(&(CliMessageCfg){.id = "jupyter-requests.kernel-did-not-answer",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"msg_type"},
+                                         .values = (const char *const[]){args->msg_type},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -153,7 +157,7 @@ int cli_jupyter_execute(const CliJupyterErrMsgKernelLengthCfg *args)
     int sent = 0;
     if (!mmgr_line_ok(&content))
     {
-        mmgr_line_put(args->err_msg, "the code is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("jupyter-requests.code-larger-than-impero"));
     }
     else
     {

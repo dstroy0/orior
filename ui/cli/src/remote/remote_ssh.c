@@ -7,6 +7,7 @@
 #include "../../../../includes/codecs/chacha20/chacha20.h"
 #include "../../../../includes/codecs/ed25519/ed25519.h"
 #include "../../../../includes/codecs/ed25519/x25519.h"
+#include "../messages/messages.h"
 #include "../text/base64.h"
 #include "../text/digest.h"
 
@@ -870,8 +871,11 @@ static int ssh_key_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_msg
     unsigned long long size = 0ULL;
     if (!platform_file_read(path, text_text, sizeof(text_text) - 1u, &size))
     {
-        mmgr_line_put(err_msg, "cannot read the key of the remote mode: ");
-        mmgr_line_put(err_msg, path);
+        cli_message_put(&(CliMessageCfg){.id = "remote-ssh.cannot-read-key-remote",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     text_text[size] = '\0';
@@ -1055,8 +1059,11 @@ static int ssh_known_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_m
     g_platform_guard->persistent_buf_release(text, g_cli_remote_owner);
     if (!matched)
     {
-        mmgr_line_put(err_msg, "known_hosts has no ssh-ed25519 key for ");
-        mmgr_line_put(err_msg, name);
+        cli_message_put(&(CliMessageCfg){.id = "remote-ssh.known-hosts-no-ssh",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
     }
     return matched;
 }
@@ -1091,9 +1098,11 @@ int cli_remote_ssh_begun(const CliRemoteSshCfg *args)
     }
     if (!platform_tcp_begun(ssh->host, ssh->port, &ssh->stream))
     {
-        mmgr_line_put(args->err_msg, "no connection to ");
-        mmgr_line_put(args->err_msg, ssh->host);
-        mmgr_line_put(args->err_msg, " could begin");
+        cli_message_put(&(CliMessageCfg){.id = "remote-ssh.no-connection-could-begin",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"host"},
+                                         .values = (const char *const[]){ssh->host},
+                                         .count = 1u});
         return 0;
     }
     ssh->streamed = 1;

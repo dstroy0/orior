@@ -16,6 +16,7 @@
 #include "../editor/files.h"
 #include "../editor/history.h"
 #include "../editor/view.h"
+#include "../messages/messages.h"
 #include "diff_view_internal.h"
 #include "git.h"
 
@@ -622,8 +623,11 @@ EMBED_INLINE int lines_positioned(const DiffViewCtx *args)
     EMBED_CALL(sides_released, DiffViewCtx, .side = sides);
     if (read && !fits)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the two texts of ");
-        mmgr_line_put(args->err_msg, g_cli_diff_view.path);
+        cli_message_put(&(CliMessageCfg){.id = "diff-view-open.not-enough-memory-two",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){g_cli_diff_view.path},
+                                         .count = 1u});
     }
     g_cli_diff_view.left.lines = args->lines[0].lines;
     g_cli_diff_view.left.used = args->lines[0].used;
@@ -869,7 +873,7 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(DIFF_VIEW_SENTENCE_MAX, g_cli_diff_view_owner);
     if (scratch == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the sentences of the view");
+        mmgr_line_put(args->err_msg, cli_message("diff-view-open.not-enough-memory-sentences"));
         return 0;
     }
     VerbaLinea sentences = {scratch, DIFF_VIEW_SENTENCE_MAX, 0ULL};
@@ -892,8 +896,11 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
     {
         if (copied && (args->err_msg->at == 0ULL))
         {
-            mmgr_line_put(args->err_msg, "not enough memory for the changes of ");
-            mmgr_line_put(args->err_msg, g_cli_diff_view.path);
+            cli_message_put(&(CliMessageCfg){.id = "diff-view-open.not-enough-memory-changes",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){g_cli_diff_view.path},
+                                             .count = 1u});
         }
         EMBED_CALL(view_released, DiffViewCtx, .on = 0);
         return 0;

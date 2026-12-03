@@ -3,6 +3,7 @@
 // learn_files.c: what the part passes share with the cross, the pairs and the writers. That is a program's list of
 // words, the part's files in the tree, and the vendor's tables. Also the carrier's words for a live pass, the base
 // source through the vendor's compiler, and nvdisasm beside nvcc
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
 
@@ -214,8 +215,7 @@ int query_nvdisasm(const QueryLoopsErrMsgCfg *args)
                     .context = args->context_read->programs->context, .role = QUERY_ROLE_NVDISASM, .path = args->path,
                     .capacity = QUERY_PATH_MAX_LEN, .err_msg = &ignored))
     {
-        mmgr_line_put(args->err_msg,
-                      "no nvdisasm beside nvcc: the airlock has no reader, and nothing goes to the part");
+        mmgr_line_put(args->err_msg, cli_message("learn-files.no-nvdisasm-beside-nvcc"));
         return 0;
     }
     return 1;

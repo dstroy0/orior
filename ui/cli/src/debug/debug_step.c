@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // debug_step.c: a session's steps, and the step from the tree's Python into its own C and back out. Also lldb's own
 // commands and orior's script in lldb, and a stop where the bytes of a name change
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "debug_internal.h"
@@ -83,8 +84,11 @@ int cli_debug_lldb_script(const CliDebugSessionErrMsgCtx *args)
                     .bytes = g_cli_debug_lldb_script,
                     .size = cellul.len(&(CatenaFinitaCfg){.src = g_cli_debug_lldb_script, .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, "cannot write the lldb script of orior at ");
-        mmgr_line_put(args->err_msg, script);
+        cli_message_put(&(CliMessageCfg){.id = "debug-step.cannot-write-lldb-script",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"script"},
+                                         .values = (const char *const[]){script},
+                                         .count = 1u});
         return 0;
     }
     char command[CLI_PATH_MAX_LEN + 64u];
@@ -189,8 +193,11 @@ int cli_debug_step(const CliDebugOutErrMsgIdThreadHowCfg *args)
     }
     if (!known)
     {
-        mmgr_line_put(args->err_msg, args->how);
-        mmgr_line_put(args->err_msg, " is not a step");
+        cli_message_put(&(CliMessageCfg){.id = "debug-step.not-step",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"how"},
+                                         .values = (const char *const[]){args->how},
+                                         .count = 1u});
         return 0;
     }
     CliDebugSession *const session =

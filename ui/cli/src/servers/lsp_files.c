@@ -6,6 +6,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "lsp_internal.h"
 
 // the max files every server has open at once, the places the table of them is taken with, and the longest URI of one
@@ -213,8 +214,11 @@ EMBED_INLINE int files_text_save(const LspFilesCtx *args)
     }
     if (!written)
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -309,7 +313,7 @@ int cli_lsp_open(const CliLspErrMsgTextCfg *args)
     const int saved = stored.saved;
     if (place == CLI_LSP_FILES)
     {
-        mmgr_line_put(args->err_msg, "no more files can be open at once");
+        mmgr_line_put(args->err_msg, cli_message("lsp-files.no-more-files-can"));
         return 0;
     }
     if (!saved)
@@ -347,7 +351,7 @@ int cli_lsp_change(const CliLspErrMsgTextCfg *args)
     const int saved = stored.saved;
     if (place == CLI_LSP_FILES)
     {
-        mmgr_line_put(args->err_msg, "no more files can be open at once");
+        mmgr_line_put(args->err_msg, cli_message("lsp-files.no-more-files-can"));
         return 0;
     }
     if (!saved)

@@ -488,6 +488,30 @@ const char *cli_message(const char *id)
     return (column != NULL) ? column[found] : s_messages.entry[found].english;
 }
 
+// A name in braces, `size` bytes at `name`, and the names that a call gives, `count` of them
+typedef struct
+{
+    const char *name;
+    unsigned long long size;
+    const char *const *names;
+    unsigned int count;
+} MessagesNameCtx;
+
+// the place of the name in `names`, `count` where `names` does not hold it
+EMBED_INLINE unsigned int messages_named(const MessagesNameCtx *args)
+{
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        if ((cellul.len(&(CatenaFinitaCfg){.src = args->names[at], .cap = args->size + 1ULL}) == args->size) &&
+            EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->name, .size = args->size,
+                       .other_pointer = args->names[at]))
+        {
+            return at;
+        }
+    }
+    return args->count;
+}
+
 void cli_message_put(const CliMessageCfg *args)
 {
     const char *text = cli_message(args->id);
@@ -504,19 +528,22 @@ void cli_message_put(const CliMessageCfg *args)
         const char *const name = brace + 1;
         const unsigned long long name_size =
             cellul.span_not(&(CatenaFinitaCfg){.src = name, .other = "{}", .cap = CLI_POOL_BYTES});
-        unsigned int named = args->count;
-        for (unsigned int at = 0u; (name[name_size] == '}') && (at < args->count) && (named == args->count); at += 1u)
-        {
-            if ((cellul.len(&(CatenaFinitaCfg){.src = args->names[at], .cap = name_size + 1ULL}) == name_size) &&
-                EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = name, .size = name_size,
-                           .other_pointer = args->names[at]))
-            {
-                named = at;
-            }
-        }
+        const int closed = (name[name_size] == '}');
+        const unsigned int named = closed ? EMBED_CALL(messages_named, MessagesNameCtx, .name = name, .size = name_size,
+                                                       .names = args->names, .count = args->count)
+                                          : args->count;
+        const unsigned int numbered = (closed && (named == args->count))
+                                          ? EMBED_CALL(messages_named, MessagesNameCtx, .name = name, .size = name_size,
+                                                       .names = args->number_names, .count = args->number_count)
+                                          : args->number_count;
         if (named != args->count)
         {
             mmgr_line_put(args->out, args->values[named]);
+            text = name + name_size + 1;
+        }
+        else if (numbered != args->number_count)
+        {
+            mmgr_line_decimal(args->out, args->numbers[numbered], 1u);
             text = name + name_size + 1;
         }
         else

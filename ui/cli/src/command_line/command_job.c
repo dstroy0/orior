@@ -5,6 +5,7 @@
 // The job sets this line as the sink of its own thread's writes to the terminal, and so both go into it. Each flush
 // of the line prints what it holds on the command's printed tab
 #include "command_job.h"
+#include "../messages/messages.h"
 #include "../terminal/terminal_tabs.h"
 #include "at_terminal.h"
 #include "command_line_internal.h"
@@ -107,16 +108,20 @@ int cli_command_job_start(const CliCommandJobCfg *args)
 {
     if (EMBED_ATOMIC_LOAD(&s_command_job.running) != 0u)
     {
-        mmgr_line_put(args->err_msg, "The command ");
-        mmgr_line_put(args->err_msg, s_command_job.command);
-        mmgr_line_put(args->err_msg, " runs already.");
+        cli_message_put(&(CliMessageCfg){.id = "command-job.command-runs-already",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"command"},
+                                         .values = (const char *const[]){s_command_job.command},
+                                         .count = 1u});
         return 0;
     }
     if (command_job_served(args->name))
     {
-        mmgr_line_put(args->err_msg, "The command ");
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " serves another process on its standard streams, and runs only from a shell.");
+        cli_message_put(&(CliMessageCfg){.id = "command-job.command-serves-another-process",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     cli_command_job_waited();
@@ -136,9 +141,11 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         (root_length >= sizeof(s_command_job.root)) || (args->count > CLI_COMMAND_JOB_WORDS) ||
         (bytes > CLI_COMMAND_JOB_BYTES))
     {
-        mmgr_line_put(args->err_msg, "The command ");
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " has no room for its words.");
+        cli_message_put(&(CliMessageCfg){.id = "command-job.command-no-room-words",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = s_command_job.command, .src = args->name, .bytes = name_length + 1ULL});
@@ -158,7 +165,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     s_command_job.terminal = item.terminal;
     if (!cli_terminal_tabs_printed(&(CliTerminalTabsCfg){.name = args->name, .number_out = &s_command_job.number}))
     {
-        mmgr_line_put(args->err_msg, "The terminal has no room for the command.");
+        mmgr_line_put(args->err_msg, cli_message("command-job.terminal-no-room-command"));
         return 0;
     }
     EMBED_ATOMIC_STORE(&s_command_job.running, 1u);
@@ -171,7 +178,7 @@ int cli_command_job_start(const CliCommandJobCfg *args)
         s_command_job.started = 0;
         EMBED_ATOMIC_STORE(&s_command_job.running, 0u);
         cli_terminal_tabs_print(&(CliTerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = CLI_NO_CODE});
-        mmgr_line_put(args->err_msg, "No thread is free for the command.");
+        mmgr_line_put(args->err_msg, cli_message("command-job.no-thread-free-command"));
         return 0;
     }
     return 1;

@@ -10,6 +10,7 @@
 #include "../programs/executables.h"
 #include "test_runs_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 embed_atomic_u32 g_cli_test_stopped;
@@ -430,7 +431,7 @@ EMBED_INLINE int test_check(const TestRunsCtx *args)
     VerbaLinea *err_msg = args->err_msg;
     if (args->cover && (args->rust_count > 0u))
     {
-        mmgr_line_put(err_msg, "Coverage is recorded for Python's tests alone: run Rust's without it");
+        mmgr_line_put(err_msg, cli_message("test-runs.coverage-recorded-python-s"));
         return 0;
     }
     char cargo[CLI_PATH_MAX_LEN];
@@ -442,16 +443,14 @@ EMBED_INLINE int test_check(const TestRunsCtx *args)
     python[0] = '\0';
     if ((args->python_count > 0u) && !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
-        mmgr_line_put(err_msg, "No Python is found to run the tests: File, Toolchains finds one");
+        mmgr_line_put(err_msg, cli_message("test-runs.no-python-found-run"));
         return 0;
     }
     *pytest = (python[0] != '\0') && EMBED_CALL(cli_test_runs_python_internal.test_has_pytest, CliTestRunsPythonCtx,
                                                 .python = python, .root = root);
     if (args->cover && !*pytest)
     {
-        mmgr_line_put(err_msg,
-                      "Coverage is recorded by a run of pytest, which the project's Python does not have: python -m pip "
-                      "install pytest");
+        mmgr_line_put(err_msg, cli_message("test-runs.coverage-recorded-run-pytest"));
         return 0;
     }
     return 1;
@@ -469,7 +468,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     cli_test_runs_stop();
     if (count == 0u)
     {
-        mmgr_line_put(args->err_msg, "No test is given to run");
+        mmgr_line_put(args->err_msg, cli_message("test-runs.no-test-given-run"));
         return 0;
     }
     unsigned int rust_count = 0u;
@@ -499,7 +498,7 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     CliTestRun *const run = test_run_alloc();
     if (run == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory to run the tests");
+        mmgr_line_put(args->err_msg, cli_message("test-runs.not-enough-memory-run"));
         return 0;
     }
     run->sink = sink;
@@ -548,8 +547,11 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     int going = EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = run->scratch);
     if (!going)
     {
-        mmgr_line_put(args->err_msg, run->scratch);
-        mmgr_line_put(args->err_msg, ": cannot make it");
+        cli_message_put(&(CliMessageCfg){.id = "test-runs.cannot-make",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"scratch"},
+                                         .values = (const char *const[]){run->scratch},
+                                         .count = 1u});
         run->scratch[0] = '\0';
     }
     going = going && ((rust_count == 0u) ||

@@ -4,6 +4,7 @@
 // terminal's width. Also a text cut to it and broken into lines at it, and a word quoted for the runner's shell words.
 // Then the tree's jobs read, and a job found by the word that names it. Last, the values that a run's words give a job,
 // and a stage job's subject
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -263,9 +264,11 @@ static unsigned int cli_job_by_name_with(const CliCommandLineCatalogAmongCtx *ar
     }
     if (count == 0u)
     {
-        mmgr_line_put(args->err_msg, "no job ");
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, ": imp list names them");
+        cli_message_put(&(CliMessageCfg){.id = "command-line.no-job-imp-list",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return CLI_CATALOG_NONE;
     }
     mmgr_line_put(args->err_msg, args->name);
@@ -369,16 +372,22 @@ int cli_job_values(const CliCommandLineCatalogCtx *args)
             cellul.chr(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_POOL_BYTES, .byte = '='});
         if (equals == NULL)
         {
-            mmgr_line_put(args->err_msg, args->words[at]);
-            mmgr_line_put(args->err_msg, " is not key=value; words for the job go after --");
+            cli_message_put(&(CliMessageCfg){.id = "command-line.not-key-value-words",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"words"},
+                                             .values = (const char *const[]){args->words[at]},
+                                             .count = 1u});
             return 0;
         }
         char key[CLI_NAME_MAX_LEN];
         const embed_word size = (embed_word)(equals - args->words[at]);
         if (size >= sizeof(key))
         {
-            mmgr_line_put(args->err_msg, args->words[at]);
-            mmgr_line_put(args->err_msg, " is not key=value; words for the job go after --");
+            cli_message_put(&(CliMessageCfg){.id = "command-line.not-key-value-words",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"words"},
+                                             .values = (const char *const[]){args->words[at]},
+                                             .count = 1u});
             return 0;
         }
         memor.cpy(&(MemoriaCfg){.dst = key, .src = args->words[at], .bytes = size});
@@ -436,7 +445,7 @@ int cli_command_line_tree(const CliCommandLineNamedCfg *args)
                                             : EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = root);
     if (!found && (args->named == NULL))
     {
-        mmgr_line_put(err_msg, "no orior project here: run from inside one, or name one with --root");
+        mmgr_line_put(err_msg, cli_message("command-line.no-orior-project-here"));
     }
     if (found)
     {

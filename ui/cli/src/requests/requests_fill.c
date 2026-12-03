@@ -3,6 +3,7 @@
 // requests_fill.c: a text of a request with each `{{name}}` in it given its value. That is a variable's value, or a
 // value that names others, given theirs in turn eight deep. Or it is one of the values that JetBrains' HTTP Client
 // makes as it sends
+#include "../messages/messages.h"
 #include "requests_internal.h"
 
 // how deep a value that names others gets theirs
@@ -86,7 +87,7 @@ EMBED_INLINE int fill_dynamic(const RequestsFillCtx *args)
     if ((uuid || number) &&
         !EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = bytes, .size = sizeof(bytes)))
     {
-        mmgr_line_put(args->err_msg, "the system did not give random data");
+        mmgr_line_put(args->err_msg, cli_message("requests-fill.system-did-not-give"));
         return -1;
     }
     if (uuid)
@@ -168,7 +169,7 @@ static int fill_go(const RequestsFillCtx *args)
             {
                 mmgr_line_put(args->err_msg, "{{");
                 mmgr_line_put_n(args->err_msg, text + start, end - start);
-                mmgr_line_put(args->err_msg, "}} is set by no variable of the file or of the environment chosen");
+                mmgr_line_put(args->err_msg, cli_message("requests-fill.set-no-variable-file"));
             }
             if (made != 1)
             {

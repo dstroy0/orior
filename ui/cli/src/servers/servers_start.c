@@ -17,6 +17,7 @@
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 CliServersState g_cli_servers = {0};
@@ -720,12 +721,16 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
             char why[CLI_LSP_COMPLAINT];
             VerbaLinea complaint = {why, sizeof(why), 0ULL};
             EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = server, .out = &complaint);
-            mmgr_line_put(err_msg, spec->program);
-            mmgr_line_put(err_msg, " ended ");
-            mmgr_line_decimal(err_msg, CLI_SERVERS_RESTARTS + 1u, 1u);
-            mmgr_line_put(err_msg, " times within ");
-            mmgr_line_decimal(err_msg, CLI_SERVERS_RESTARTS_WITHIN / 1000u, 1u);
-            mmgr_line_put(err_msg, " s and is left stopped");
+            cli_message_put(&(CliMessageCfg){
+                .id = "servers-start.ended-times-within-s",
+                .out = err_msg,
+                .names = (const char *const[]){"program"},
+                .values = (const char *const[]){spec->program},
+                .count = 1u,
+                .number_names = (const char *const[]){"u", "u2"},
+                .numbers = (const unsigned long long[]){(unsigned long long)(CLI_SERVERS_RESTARTS + 1u),
+                                                        (unsigned long long)(CLI_SERVERS_RESTARTS_WITHIN / 1000u)},
+                .number_count = 2u});
             if (complaint.at > 0u)
             {
                 mmgr_line_put(err_msg, ": ");

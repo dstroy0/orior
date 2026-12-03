@@ -3,6 +3,7 @@
 // archive_path.c: where a path of the tree runs into an archive, and on into one inside it. Also what a folder within
 // an archive contains, and a file within one, read
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "archive_internal.h"
 
@@ -47,7 +48,7 @@ CliLevels *cli_archive_levels_taken(VerbaLinea *err_msg)
     CliLevels *const levels = g_platform_guard->temporary_buf_alloc(sizeof(*levels), g_cli_editor_owner);
     if (levels == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the archives in the path");
+        mmgr_line_put(err_msg, cli_message("archive-path.not-enough-memory-archives"));
         return NULL;
     }
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
@@ -77,15 +78,21 @@ int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
     }
     if (args->need > CLI_ARCHIVE_MAX)
     {
-        mmgr_line_put(args->err_msg, args->what);
-        mmgr_line_put(args->err_msg, " is larger than impero supports");
+        cli_message_put(&(CliMessageCfg){.id = "archive-path.larger-than-impero-supports",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"what"},
+                                         .values = (const char *const[]){args->what},
+                                         .count = 1u});
         return 0;
     }
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(args->need, g_cli_editor_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, args->what);
-        mmgr_line_put(args->err_msg, ": not enough memory");
+        cli_message_put(&(CliMessageCfg){.id = "archive-path.not-enough-memory",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"what"},
+                                         .values = (const char *const[]){args->what},
+                                         .count = 1u});
         return 0;
     }
     g_platform_guard->persistent_buf_release(buffer->bytes, g_cli_editor_owner);
@@ -447,8 +454,11 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
                                       .size_pointer = &args->descent->size, .owner = g_cli_editor_owner);
     if (args->descent->bytes == NULL)
     {
-        mmgr_line_put(args->err_msg, file);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){file},
+                                         .count = 1u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->descent->name,
@@ -534,9 +544,11 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
                                          : NULL;
     if (done && (member == NULL))
     {
-        mmgr_line_put(args->err_msg, descent.name);
-        mmgr_line_put(args->err_msg, " contains no ");
-        mmgr_line_put(args->err_msg, required);
+        cli_message_put(&(CliMessageCfg){.id = "archive-path.contains-no",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name", "required"},
+                                         .values = (const char *const[]){descent.name, required},
+                                         .count = 2u});
         done = 0;
     }
     unsigned long long data_size = 0ULL;
@@ -558,7 +570,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
             &(CarcerMovableCfg){.cell = cell, .offset = data_size, .src = &s_end, .bytes = sizeof(s_end)});
     if (done && !written)
     {
-        mmgr_line_put(args->err_msg, "cannot store the file from the archive");
+        mmgr_line_put(args->err_msg, cli_message("archive-path.cannot-store-file-archive"));
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
     cli_archive_release(levels);

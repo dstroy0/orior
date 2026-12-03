@@ -3,6 +3,7 @@
 // settings_sync_undo.c: the imports saved, read back and written, and an import undone
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/sort.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -296,7 +297,7 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
     CliAllocations *const allocations = &record;
     if (!undo_lock(allocations))
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the saved imports");
+        mmgr_line_put(args->err_msg, cli_message("settings-sync-undo.not-enough-memory-saved"));
         return 0;
     }
     char synced[CLI_PATH_MAX_LEN];
@@ -312,9 +313,11 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
     }
     if (!found)
     {
-        mmgr_line_put(args->err_msg, "no import ");
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is saved");
+        cli_message_put(&(CliMessageCfg){.id = "settings-sync-undo.no-import-saved",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         g_platform_guard->persistent_buf_release(
             allocations->work_state.json.node,
             mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
@@ -362,8 +365,11 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
         else if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path) &&
                  !EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path))
         {
-            mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": cannot remove it");
+            cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-remove",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){path},
+                                             .count = 1u});
             g_platform_guard->persistent_buf_release(
                 allocations->work_state.json.node,
                 mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));
@@ -377,8 +383,11 @@ int cli_settings_sync_undo(const CliSettingsSyncHomeOutCfg *args)
     }
     if (!EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = backup_dir))
     {
-        mmgr_line_put(args->err_msg, backup_dir);
-        mmgr_line_put(args->err_msg, ": cannot remove it");
+        cli_message_put(&(CliMessageCfg){.id = "settings-sync-undo.cannot-remove",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"backup_dir"},
+                                         .values = (const char *const[]){backup_dir},
+                                         .count = 1u});
         g_platform_guard->persistent_buf_release(
             allocations->work_state.json.node,
             mmgr_owner_of_buf(platform_pool_series(), allocations->work_state.json.node));

@@ -14,6 +14,7 @@
 #include "disasm_verify.h"
 #include "../command_line/command_line_internal.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../runs/runner.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -243,8 +244,11 @@ EMBED_INLINE const CliDisasmToolchain *verify_toolchain(const DisasmVerifyCtx *a
             return &s_toolchains[each];
         }
     }
-    mmgr_line_put(args->err_msg, "disasm-verify reads through llvm, gcc or apple, not ");
-    mmgr_line_put(args->err_msg, args->id);
+    cli_message_put(&(CliMessageCfg){.id = "disasm-verify.disasm-verify-reads-through",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"id"},
+                                     .values = (const char *const[]){args->id},
+                                     .count = 1u});
     return NULL;
 }
 

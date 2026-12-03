@@ -6,6 +6,7 @@
 #include "document_changes.h"
 
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 
 // A reader of one pass. It holds the line it looks for and whether it looks for a line, and the place it looks for.
 // Then the change found and its place, how many changes passed, the last change passed, and the run of lines marked
@@ -240,7 +241,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
     char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_editor_owner);
     if (text == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the revert");
+        mmgr_line_put(args->err_msg, cli_message("document-changes.not-enough-memory-revert"));
         return 0;
     }
     // The older lines, each with a line end after it, replace the newer lines from their first line's start to the
@@ -300,7 +301,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
     if (cell == NULL)
     {
         g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
-        mmgr_line_put(args->err_msg, "not enough memory for the revert");
+        mmgr_line_put(args->err_msg, cli_message("document-changes.not-enough-memory-revert"));
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(

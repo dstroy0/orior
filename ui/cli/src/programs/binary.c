@@ -5,6 +5,7 @@
 // beside the program
 #include "binary.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 
@@ -209,14 +210,14 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
     unsigned int capacity = args->capacity_u32;
     if (size < 0x40ULL)
     {
-        mmgr_line_put(args->err_msg, "the file ends inside its headers");
+        mmgr_line_put(args->err_msg, cli_message("binary.file-ends-inside-headers"));
         return -1;
     }
     const unsigned long long pe = EMBED_CALL(cli_binary_bytes_size.number, CliBinaryBytesSizeCfg, .bytes = bytes,
                                              .size = size, .at = 0x3cu, .width = 4u);
     if (((pe + 4ULL) > size) || (memor.cmp(&(MemoriaCfg){.src = bytes + pe, .other = "PE\0\0", .bytes = 4u}) != 0))
     {
-        mmgr_line_put(args->err_msg, "the file is not a Windows executable");
+        mmgr_line_put(args->err_msg, cli_message("binary.file-not-windows-executable"));
         return -1;
     }
     // a machine and a count of sections are 16 bits
@@ -231,7 +232,7 @@ int cli_pe_imports(const CliBinaryErrMsgCfg *args)
                                                 .size = size, .at = optional, .width = 2u);
     if ((magic != 0x20bu) && (magic != 0x10bu))
     {
-        mmgr_line_put(args->err_msg, "impero does not support the type of the optional header");
+        mmgr_line_put(args->err_msg, cli_message("binary.impero-does-not-support"));
         return -1;
     }
     const unsigned long long directories = optional + ((magic == 0x20bu) ? 112ULL : 96ULL);
@@ -551,8 +552,11 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
                                                   .size_pointer = &size, .owner = g_cli_programs_owner);
     if (bytes == NULL)
     {
-        mmgr_line_put(err_msg, path);
-        mmgr_line_put(err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "pages.cannot-read",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     int read = 0;
@@ -572,14 +576,15 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     else if ((size >= 4u) && ((memor.cmp(&(MemoriaCfg){.src = bytes, .other = "\xcf\xfa\xed\xfe", .bytes = 4u}) == 0) ||
                               (memor.cmp(&(MemoriaCfg){.src = bytes, .other = "\xca\xfe\xba\xbe", .bytes = 4u}) == 0)))
     {
-        mmgr_line_put(err_msg,
-                      "impero reads the libraries of Windows and Linux programs; a macOS program's are read with "
-                      "otool -L");
+        mmgr_line_put(err_msg, cli_message("binary.impero-reads-libraries-windows"));
     }
     else
     {
-        mmgr_line_put(err_msg, path);
-        mmgr_line_put(err_msg, " is not an executable that impero supports");
+        cli_message_put(&(CliMessageCfg){.id = "binary.not-executable-impero-supports",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_programs_owner);
     return read;

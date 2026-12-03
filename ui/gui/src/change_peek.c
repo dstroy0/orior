@@ -13,6 +13,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/editor/view_edits.h"
+#include "../../cli/src/messages/messages.h"
 
 // The peek as last positioned: its box, empty for none, and each control's square, revert first
 typedef struct
@@ -346,7 +347,7 @@ static void peek_revert_applied(const CliChangeRevertCfg *each)
     char *const text = g_platform_guard->temporary_buf_alloc(each->length + 1ULL, g_cli_view_owner);
     if (text == NULL)
     {
-        mmgr_line_put(revert->err_msg, "the revert's text could not be read");
+        mmgr_line_put(revert->err_msg, cli_message("change-peek.revert-s-text-could"));
         return;
     }
     (void)g_platform_guard->movable_buf_read(
@@ -363,7 +364,7 @@ int gui_change_peek_revert(const GuiChangePeekCfg *args)
     unsigned int count = 0u;
     if (!EMBED_CALL(peek_change, ChangePeekCtx, .change_out = &change, .count_out = &count))
     {
-        mmgr_line_put(args->err_msg, "no change is displayed");
+        mmgr_line_put(args->err_msg, cli_message("change-peek.no-change-displayed"));
         return 0;
     }
     PeekRevertCtx revert = {args->key, args->err_msg, 0};

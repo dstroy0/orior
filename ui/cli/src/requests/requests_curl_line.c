@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // requests_curl_line.c: the curl line that sends the request at a line of a file, for bash and the shells that read
 // quotes as it does. Each part is on a line of its own, and the call writes the whole as a JSON string
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "requests_internal.h"
 
@@ -99,7 +100,7 @@ int cli_requests_curl(const CliRequestsTextCfg *args)
     CliRequestsWorkState *const work_state = cli_requests_work_state_alloc();
     if (work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the request");
+        mmgr_line_put(args->err_msg, cli_message("requests-curl-line.not-enough-memory-request"));
         return 0;
     }
     const int ready =

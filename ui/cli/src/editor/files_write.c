@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // files_write.c: files and folders made in the tree, and a file's text written beside it and moved over it. Thus a
 // failed write leaves the file as it was
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "archive.h"
 #include "files.h"
@@ -15,15 +16,21 @@ typedef struct
 // that the path is there already, reported
 EMBED_INLINE void cli_there_already(const FilesWriteCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, " is there already");
+    cli_message_put(&(CliMessageCfg){.id = "files-write.already",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = (const char *const[]){args->path},
+                                     .count = 1u});
 }
 
 // a report that the call could not write the path
 EMBED_INLINE void cli_unwritten(const FilesWriteCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, ": cannot write it");
+    cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = (const char *const[]){args->path},
+                                     .count = 1u});
 }
 
 int cli_files_create_file(const CliFilesRootErrMsgTextCfg *args)
@@ -115,8 +122,11 @@ int cli_files_saving_adjacent(const CliFilesPathErrMsgCfg *args)
     char parent[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = args->path, .out = parent))
     {
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, " has no folder");
+        cli_message_put(&(CliMessageCfg){.id = "files-write.no-folder",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return 0;
     }
     const char *name = args->path + cellul.len(&(CatenaFinitaCfg){.src = parent, .cap = CLI_POOL_BYTES});
@@ -124,8 +134,11 @@ int cli_files_saving_adjacent(const CliFilesPathErrMsgCfg *args)
                        .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .set = "/\\");
     if (name[0] == '\0')
     {
-        mmgr_line_put(args->err_msg, args->file);
-        mmgr_line_put(args->err_msg, " has no name");
+        cli_message_put(&(CliMessageCfg){.id = "files-write.no-name",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
         return 0;
     }
     VerbaLinea line = {args->adjacent, CLI_PATH_MAX_LEN, 0ULL};

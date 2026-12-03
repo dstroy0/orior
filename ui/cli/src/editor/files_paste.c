@@ -5,6 +5,7 @@
 #include "../code/symbols.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "files_internal.h"
@@ -188,8 +189,11 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
     if (!EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->source,
                     .each = cli_pending_name, .context_bytess = args->pending))
     {
-        mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.cannot-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"source"},
+                                         .values = (const char *const[]){args->source},
+                                         .count = 1u});
         return 0;
     }
     for (unsigned int index = args->pending->name_count; !args->pending->full && (index > 0u); index -= 1u)
@@ -211,8 +215,11 @@ EMBED_INLINE int cli_pending_entries(const FilesPasteCtx *args)
     }
     if (args->pending->full)
     {
-        mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": it is too large to paste");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.too-large-paste",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"source"},
+                                         .values = (const char *const[]){args->source},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -224,7 +231,7 @@ int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
     CliPending *const pending = g_platform_guard->temporary_buf_alloc(sizeof(*pending), g_cli_editor_owner);
     if (pending == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the paste");
+        mmgr_line_put(args->err_msg, cli_message("files-paste.not-enough-memory-paste"));
         return 0;
     }
     pending->count = 0u;
@@ -268,8 +275,11 @@ typedef struct
 // that the call could not move a path, reported
 EMBED_INLINE int cli_unmoved(const FilesPasteCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, ": cannot move it");
+    cli_message_put(&(CliMessageCfg){.id = "files-paste.cannot-move",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = (const char *const[]){args->path},
+                                     .count = 1u});
     return 0;
 }
 
@@ -282,8 +292,11 @@ int cli_paste_begin(const CliFilesRootOutCtx *args)
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->folder_out))
     {
-        mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, " is not a folder");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.not-folder",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"into"},
+                                         .values = (const char *const[]){args->into},
+                                         .count = 1u});
         return 0;
     }
     mmgr_line_ch(args->out, '[');
@@ -295,8 +308,11 @@ int cli_paste_by_name(const CliFilesErrMsgCtx *args)
     if (!EMBED_CALL(cli_files_path_name_internal.paste_name, CliFilesPathNameCtx, .path = args->source,
                     .name = args->name))
     {
-        mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, " has no name");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.no-name",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"source"},
+                                         .values = (const char *const[]){args->source},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -311,8 +327,11 @@ static int cli_paste_copied(const CliPasteEachCfg *args)
             : EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = args->source, .to = args->target);
     if (!made)
     {
-        mmgr_line_put(args->err_msg, args->source);
-        mmgr_line_put(args->err_msg, ": cannot copy it");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.cannot-copy",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"source"},
+                                         .values = (const char *const[]){args->source},
+                                         .count = 1u});
     }
     return made;
 }
@@ -351,15 +370,21 @@ int cli_files_paste(const CliFilesPasteCfg *args)
         }
         if (!EMBED_CALL(cli_there, FilesPasteCtx, .path = source))
         {
-            mmgr_line_put(args->err_msg, args->from[at]);
-            mmgr_line_put(args->err_msg, " is not there");
+            cli_message_put(&(CliMessageCfg){.id = "files-paste.not",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"from"},
+                                             .values = (const char *const[]){args->from[at]},
+                                             .count = 1u});
             return 0;
         }
         // a folder goes into no folder inside itself
         if (EMBED_CALL(cli_paste_under, CliFilesPathFolderCtx, .path = folder, .folder = source))
         {
-            mmgr_line_put(args->err_msg, args->from[at]);
-            mmgr_line_put(args->err_msg, " cannot go inside itself");
+            cli_message_put(&(CliMessageCfg){.id = "files-paste.cannot-go-inside-itself",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"from"},
+                                             .values = (const char *const[]){args->from[at]},
+                                             .count = 1u});
             return 0;
         }
         EMBED_CALL(cli_files_folder_internal.paste_free, CliFilesFolderCtx, .folder = folder, .name_read = name,
@@ -393,8 +418,11 @@ int cli_files_free_in(const CliFilesRootErrMsgCfg *args)
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = folder))
     {
-        mmgr_line_put(args->err_msg, args->into);
-        mmgr_line_put(args->err_msg, " is not a folder");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.not-folder",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"into"},
+                                         .values = (const char *const[]){args->into},
+                                         .count = 1u});
         return 0;
     }
     char free_path[CLI_PATH_MAX_LEN];
@@ -419,8 +447,11 @@ int cli_files_write_part(const CliFilesRootPathCfg *args)
     if (!EMBED_CALL(cli_files_path_name_internal.paste_name, CliFilesPathNameCtx, .path = target, .name = name) ||
         !EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = target, .out = parent))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, " has no name");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.no-name-2",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     // the parts go to a file beside the target, begun afresh by the part at 0
@@ -435,25 +466,34 @@ int cli_files_write_part(const CliFilesRootPathCfg *args)
         ((args->at != 0ULL) &&
          !EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = part, .size_pointer = &has)))
     {
-        mmgr_line_put(args->err_msg, part);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.cannot-read-2",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"part"},
+                                         .values = (const char *const[]){part},
+                                         .count = 1u});
         return 0;
     }
     if (has != args->at)
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": a part at ");
-        mmgr_line_decimal(args->err_msg, args->at, 0u);
-        mmgr_line_put(args->err_msg, " came after ");
-        mmgr_line_decimal(args->err_msg, has, 0u);
-        mmgr_line_put(args->err_msg, " bytes");
+        cli_message_put(&(CliMessageCfg){
+            .id = "files-paste.part-came-after-bytes",
+            .out = args->err_msg,
+            .names = (const char *const[]){"path"},
+            .values = (const char *const[]){args->path},
+            .count = 1u,
+            .number_names = (const char *const[]){"at", "has"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(args->at), (unsigned long long)(has)},
+            .number_count = 2u});
         return 0;
     }
     if (!EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = part, .bytes = args->data,
                     .size = args->size, .fresh = args->at == 0ULL))
     {
-        mmgr_line_put(args->err_msg, part);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "files-paste.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"part"},
+                                         .values = (const char *const[]){part},
+                                         .count = 1u});
         return 0;
     }
     if (args->last)

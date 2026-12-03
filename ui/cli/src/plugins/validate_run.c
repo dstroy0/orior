@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_run.c: one check of the copy. That is the words that run the prover on it, and the limits' settings just
 // before the file. Also the check run within the tool's patience, with its errors after its output
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "validate_internal.h"
 
@@ -88,11 +89,11 @@ static int cli_validate_command_for_with(const CliValidateProgramCtx *args, CliV
              !EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = folder, .names = &first,
                          .count = 1u, .path = runs))
     {
-        mmgr_line_put(args->err_msg, tool->name);
-        mmgr_line_put(args->err_msg, " has no ");
-        mmgr_line_put(args->err_msg, first);
-        mmgr_line_put(args->err_msg, " beside ");
-        mmgr_line_put(args->err_msg, args->program);
+        cli_message_put(&(CliMessageCfg){.id = "validate-run.no-beside",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name", "first", "program"},
+                                         .values = (const char *const[]){tool->name, first, args->program},
+                                         .count = 3u});
         return 0;
     }
     unsigned int at = 1u;
@@ -192,7 +193,7 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
     if (args->work->output == NULL)
     {
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-        mmgr_line_put(args->err_msg, "cannot store the output of the check");
+        mmgr_line_put(args->err_msg, cli_message("validate-run.cannot-store-output-check"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->work->output, .src = run_result->out, .bytes = out});

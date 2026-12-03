@@ -4,6 +4,7 @@
 // a thread of its own. The code reads the harness's report: each result as the harness prints it, and each failure's
 // message and place. Also the first error of a build that failed
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../programs/executables.h"
 #include "cargo_report.h"
 #include "test_runs_internal.h"
@@ -371,7 +372,7 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
     VerbaLinea *err_msg = args->err_msg;
     if (run->worker_count == CLI_TEST_WORKERS)
     {
-        mmgr_line_put(err_msg, "no more processes are run at once");
+        mmgr_line_put(err_msg, cli_message("cargo-run.no-more-processes-run"));
         return 0;
     }
     CliTestWorker *const worker = &run->workers[run->worker_count];

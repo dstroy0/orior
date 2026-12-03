@@ -5,6 +5,7 @@
 // runs the job itself. Else orior's own program runs again as `imp tessera-raised`, and writes its account to a file.
 // This process prints that account once the raised one ends
 #include "tessera_service.h"
+#include "../messages/messages.h"
 #include "../programs/executables.h"
 
 // the jobs, as the reader names them
@@ -54,8 +55,11 @@ int cli_tessera_service_path(const CliTesseraServicePathCfg *args)
     mmgr_line_put(&line, args->part);
     if (mmgr_line_finish(&line) == 0ULL)
     {
-        mmgr_line_put(args->job->err_msg, args->job->root);
-        mmgr_line_put(args->job->err_msg, ": the path of orior's tree is too long");
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.path-orior-s-tree",
+                                         .out = args->job->err_msg,
+                                         .names = (const char *const[]){"root"},
+                                         .values = (const char *const[]){args->job->root},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -91,8 +95,11 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = args->words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED))
     {
-        mmgr_line_put(args->job->err_msg, args->words[0]);
-        mmgr_line_put(args->job->err_msg, ": it could not be started");
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.could-not-started",
+                                         .out = args->job->err_msg,
+                                         .names = (const char *const[]){"words"},
+                                         .values = (const char *const[]){args->words[0]},
+                                         .count = 1u});
         return -1LL;
     }
     // A program's lines, each said as it ends, or its output kept whole. The account hears a line past the room in
@@ -160,7 +167,7 @@ static int tessera_service_built(const CliTesseraServiceCfg *args)
     const char *const words[3] = {bash, script, NULL};
     if (EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words) != 0LL)
     {
-        mmgr_line_put(args->err_msg, "the daemon's build failed, and nothing was installed");
+        mmgr_line_put(args->err_msg, cli_message("tessera-service.daemon-s-build-failed"));
         return 0;
     }
     return 1;
@@ -213,7 +220,7 @@ static int tessera_service_raised_run(const CliTesseraServiceCfg *args)
         !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = account, .bytes = "",
                     .size = 0ULL))
     {
-        mmgr_line_put(args->err_msg, "the file of the raised job's account could not be made");
+        mmgr_line_put(args->err_msg, cli_message("tessera-service.file-raised-job-s"));
         return 0;
     }
     args->say(args->context, "tessera: the system asks for its rights");
@@ -232,9 +239,11 @@ static int tessera_service_raised_run(const CliTesseraServiceCfg *args)
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = account);
     if (ran && (code != 0LL))
     {
-        mmgr_line_put(args->err_msg, "tessera ");
-        mmgr_line_put(args->err_msg, args->job);
-        mmgr_line_put(args->err_msg, " failed");
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-failed",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"job"},
+                                         .values = (const char *const[]){args->job},
+                                         .count = 1u});
     }
     return ran && (code == 0LL);
 }
@@ -254,8 +263,11 @@ int cli_tessera_service_asked(const CliTesseraServiceCfg *args)
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = files))
     {
-        mmgr_line_put(args->err_msg, args->root);
-        mmgr_line_put(args->err_msg, " is not orior's tree: run imp in orior's tree, or name it with --root");
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.not-orior-s-tree",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"root"},
+                                         .values = (const char *const[]){args->root},
+                                         .count = 1u});
         return 0;
     }
     // A process that holds the rights builds nothing, since its build would leave files that the reader cannot change.

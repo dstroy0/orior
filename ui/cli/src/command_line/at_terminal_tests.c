@@ -5,6 +5,7 @@
 // Also the settings that a file or a folder syncs, taken in: each named file and setting, or every one that differs.
 // Last, an import undone
 #include "../machine/settings_sync.h"
+#include "../messages/messages.h"
 #include "../tests/test_runs.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -363,7 +364,7 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
         g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "not enough memory for the list of places and settings");
+        mmgr_line_put(err_msg, cli_message("at-terminal-tests.not-enough-memory-list"));
         return 0;
     }
     const char **const chosen_keys = chosen_positions + capacity;
@@ -492,7 +493,7 @@ int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
     CliTransferred *const there = g_platform_guard->temporary_buf_alloc(sizeof(*there), g_cli_command_line_owner);
     if (there == NULL)
     {
-        mmgr_line_put(args->err_msg, "the cell the settings of an import are read into could not be taken");
+        mmgr_line_put(args->err_msg, cli_message("at-terminal-tests.cell-settings-import-read"));
         return 0;
     }
     // the read of the settings takes an empty record, each place and value NULL

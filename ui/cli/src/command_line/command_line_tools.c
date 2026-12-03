@@ -4,6 +4,7 @@
 // extensions it opens. It marks a plugin of the reader's that stands in for one that comes with impero.
 // `imp file new-plugin` writes a language plugin to the reader's plugins folder. `imp file toolchains add` adds the
 // toolchain that it describes, with its name, then each flag and its value
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -471,12 +472,12 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
     if ((args->count == 0u) ||
         (cellul.starts(&(CatenaFinitaCfg){.src = args->words[0], .other = "--", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(args->err_msg, "add needs the toolchain name first");
+        mmgr_line_put(args->err_msg, cli_message("command-line-tools.add-needs-toolchain-name"));
         return CLI_JSON_NONE;
     }
     if (!tools_tree_reserve(args))
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the words of the toolchain");
+        mmgr_line_put(args->err_msg, cli_message("command-line-tools.not-enough-memory-words"));
         return CLI_JSON_NONE;
     }
     const unsigned int tool = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = &args->scratch->json,
@@ -496,8 +497,11 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
     {
         if (at + 1u >= args->count)
         {
-            mmgr_line_put(args->err_msg, args->words[at]);
-            mmgr_line_put(args->err_msg, " needs a value");
+            cli_message_put(&(CliMessageCfg){.id = "command-line-tools.needs-value",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"words"},
+                                             .values = (const char *const[]){args->words[at]},
+                                             .count = 1u});
             return CLI_JSON_NONE;
         }
         const char *const flag = args->words[at];
@@ -537,8 +541,11 @@ EMBED_INLINE unsigned int tools_describe(const CommandLineToolsCtx *args)
         }
         else
         {
-            mmgr_line_put(args->err_msg, "add does not know ");
-            mmgr_line_put(args->err_msg, flag);
+            cli_message_put(&(CliMessageCfg){.id = "command-line-tools.add-does-not-know",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"flag"},
+                                             .values = (const char *const[]){flag},
+                                             .count = 1u});
             return CLI_JSON_NONE;
         }
     }
@@ -575,7 +582,7 @@ int cli_toolchain_add(const CliCommandLineOutErrMsgCtx *args)
     CliToolsScratch *const scratch = g_platform_guard->temporary_buf_alloc(sizeof(*scratch), g_cli_command_line_owner);
     if (scratch == NULL)
     {
-        mmgr_line_put(args->err_msg, "the cells cannot meet the addition of a toolchain");
+        mmgr_line_put(args->err_msg, cli_message("command-line-tools.cells-cannot-meet-addition"));
         return 0;
     }
     // the cell starts zero, as the statics did

@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // git_lines.c: the commit that last changed each line of a file as the editor has it, read from git blame's porcelain
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -332,8 +333,11 @@ int cli_git_line_history(const CliGitLengthCfg *args)
     EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
     if (!blamed)
     {
-        mmgr_line_put(args->err_msg, "git has no history of ");
-        mmgr_line_put(args->err_msg, args->file);
+        cli_message_put(&(CliMessageCfg){.id = "git-lines.git-no-history",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){args->file},
+                                         .count = 1u});
     }
     return blamed;
 }

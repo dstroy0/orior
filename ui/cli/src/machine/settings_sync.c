@@ -7,6 +7,7 @@
 #include "../command_line/commands.h"
 #include "../command_line/pool.h"
 #include "../deploy/devcontainer.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "settings_sync_internal.h"
 
@@ -409,8 +410,11 @@ static int cli_settings_sync_pack_with(const CliSettingsSyncCfg *args, CliSettin
         if (EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &size) &&
             (size > CLI_SETTINGS_SYNC_LARGEST))
         {
-            mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, " is over 16 MB, the max a file that travels syncs");
+            cli_message_put(&(CliMessageCfg){.id = "settings-sync.over-16-mb-max",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){path},
+                                             .count = 1u});
             EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &cell->paths, .work_state = &cell->work_state);
             return 0;
         }
@@ -539,8 +543,11 @@ static int cli_settings_sync_read_with(const CliSettingsSyncFromCfg *args, CliSe
                                                   .size_pointer = &size, .owner = g_cli_machine_owner);
     if (bytes == NULL)
     {
-        mmgr_line_put(args->err_msg, args->from);
-        mmgr_line_put(args->err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "settings-sync.cannot-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
         EMBED_CALL(settings_sync_release, SettingsSyncCtx, .paths = &cell->paths, .work_state = &cell->work_state);
         return 0;
     }

@@ -5,6 +5,7 @@
 #include "qry.h"
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 
 // the code reads what a record contains for at max so many of its bytes, and in whole where it is at max so many. The
@@ -193,8 +194,11 @@ static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
     g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
     if ((bytes == NULL) || (at != size))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": cannot read all of the run");
+        cli_message_put(&(CliMessageCfg){.id = "qry.cannot-read-all-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -280,8 +284,11 @@ static int cli_qry_append_run(const CliQryPathCfg *args)
     const void *bytes = args->bytes;
     if (args->priority > QRY_ORDINARY)
     {
-        mmgr_line_decimal(args->err_msg, args->priority, 1u);
-        mmgr_line_put(args->err_msg, " is not a priority: 0 a panic, 1 critical, 2 ordinary");
+        cli_message_put(&(CliMessageCfg){.id = "qry.not-priority-0-panic",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"priority"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(args->priority)},
+                                         .number_count = 1u});
         return 0;
     }
     if (!s_membered || (!cellul.eq(&(CatenaFinitaCfg){.src = s_member, .other = args->path, .cap = CLI_POOL_BYTES})))
@@ -294,8 +301,11 @@ static int cli_qry_append_run(const CliQryPathCfg *args)
         if ((cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) >= CLI_PATH_MAX_LEN) ||
             (qry_member_joined(args->path) == NULL))
         {
-            mmgr_line_put(args->err_msg, "no writer runs for this run: ");
-            mmgr_line_put(args->err_msg, args->path);
+            cli_message_put(&(CliMessageCfg){.id = "qry.no-writer-runs-run",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){args->path},
+                                             .count = 1u});
             return 0;
         }
         memor.cpy(
@@ -307,8 +317,11 @@ static int cli_qry_append_run(const CliQryPathCfg *args)
     const int appended = qry_member_append(args->name, bytes, args->size, args->priority) != 0ULL;
     if (!appended)
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is not a record type of the run, or is larger than half its ring");
+        cli_message_put(&(CliMessageCfg){.id = "qry.not-record-type-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
     }
     return appended;
 }
@@ -359,8 +372,11 @@ static int cli_qry_stop_run(const CliQryPathOutCfg *args)
     }
     if (qry_member_joined(args->path) == NULL)
     {
-        mmgr_line_put(args->err_msg, "no writer runs for this run: ");
-        mmgr_line_put(args->err_msg, args->path);
+        cli_message_put(&(CliMessageCfg){.id = "qry.no-writer-runs-run",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     qry_member_stopped();

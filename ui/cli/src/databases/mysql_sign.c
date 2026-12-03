@@ -6,6 +6,7 @@
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 #include "../machine/net.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "mysql_internal.h"
 
@@ -60,10 +61,14 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
     {
         char why[CLI_NAME_MAX_LEN + 64u];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        mmgr_line_put(&err_msg, args->host);
-        mmgr_line_ch(&err_msg, ':');
-        mmgr_line_decimal(&err_msg, args->port, 1u);
-        mmgr_line_put(&err_msg, " does not support MySQL's protocol 10");
+        cli_message_put(&(CliMessageCfg){.id = "mysql-sign.does-not-support-mysql",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"host"},
+                                         .values = (const char *const[]){args->host},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"port"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(args->port)},
+                                         .number_count = 1u});
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         return 0;

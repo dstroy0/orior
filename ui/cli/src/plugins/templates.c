@@ -6,6 +6,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
 #include "../editor/files.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 
@@ -97,8 +98,11 @@ EMBED_INLINE int cli_copy(const TemplatesCtx *args);
 // the report that the copy of a path failed
 EMBED_INLINE int cli_uncopied(const TemplatesCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, ": cannot copy it");
+    cli_message_put(&(CliMessageCfg){.id = "templates.cannot-copy",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = (const char *const[]){args->path},
+                                     .count = 1u});
     return 0;
 }
 
@@ -209,13 +213,16 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_templates_table.folder, CliTemplatesCfg, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store templates");
+        mmgr_line_put(args->err_msg, cli_message("templates.impero-cannot-find-settings"));
         return 0;
     }
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is not a valid folder name");
+        cli_message_put(&(CliMessageCfg){.id = "templates.not-valid-folder-name",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     char source[CLI_PATH_MAX_LEN];
@@ -223,17 +230,22 @@ int cli_templates_create(const CliTemplatesTemplateNameCfg *args)
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->template_name) ||
         !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = source))
     {
-        mmgr_line_put(args->err_msg, args->template_name);
-        mmgr_line_put(args->err_msg, " is not one of your templates. Your templates are the folders in ");
-        mmgr_line_put(args->err_msg, folder);
+        cli_message_put(&(CliMessageCfg){.id = "templates.not-one-your-templates",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"template_name", "folder"},
+                                         .values = (const char *const[]){args->template_name, folder},
+                                         .count = 2u});
         return 0;
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->parent, .relative = args->name, .joined = args->made);
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->made) ||
         EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->made))
     {
-        mmgr_line_put(args->err_msg, args->made);
-        mmgr_line_put(args->err_msg, " is there already");
+        cli_message_put(&(CliMessageCfg){.id = "templates.already",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"made"},
+                                         .values = (const char *const[]){args->made},
+                                         .count = 1u});
         return 0;
     }
     const int copied = EMBED_CALL(cli_copy, TemplatesCtx, .from = source, .to = args->made, .name = args->name,
@@ -288,22 +300,28 @@ int cli_templates_save(const CliTemplatesNameCfg *args)
 {
     if (!EMBED_CALL(cli_plain, TemplatesCtx, .name = args->name))
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is not a valid template name");
+        cli_message_put(&(CliMessageCfg){.id = "templates.not-valid-template-name",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_templates_table.folder, CliTemplatesCfg, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, "impero cannot find its settings folder to store templates");
+        mmgr_line_put(args->err_msg, cli_message("templates.impero-cannot-find-settings"));
         return 0;
     }
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = args->name, .joined = args->made);
     if (EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->made) ||
         EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->made))
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " is a template already");
+        cli_message_put(&(CliMessageCfg){.id = "templates.template-already",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->name},
+                                         .count = 1u});
         return 0;
     }
     TemplatesCopied copy = {args, 1};

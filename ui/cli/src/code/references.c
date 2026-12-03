@@ -10,6 +10,7 @@
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../editor/view.h"
+#include "../messages/messages.h"
 #include "../servers/servers.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -313,7 +314,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     int found = 0;
     if (!read.whole)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the references");
+        mmgr_line_put(args->err_msg, cli_message("references.not-enough-memory-references"));
         found = -1;
     }
     else if (args->callers)
@@ -331,7 +332,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
     s_references.callers = args->callers;
     if ((found == 1) && !read.whole)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the references");
+        mmgr_line_put(args->err_msg, cli_message("references.not-enough-memory-references"));
         found = -1;
     }
     if (found == 1)
@@ -342,7 +343,7 @@ EMBED_INLINE int references_collect(const ReferencesCtx *args)
         s_references.cell = g_platform_guard->movable_buf_alloc(files_bytes + ones_bytes + bytes, g_cli_servers_owner);
         if (s_references.cell == NULL)
         {
-            mmgr_line_put(args->err_msg, "not enough memory for the references");
+            mmgr_line_put(args->err_msg, cli_message("references.not-enough-memory-references"));
             found = -1;
         }
         else
@@ -492,9 +493,11 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
     char key[CLI_NAME_MAX_LEN];
     if (!cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}))
     {
-        mmgr_line_put(args->err_msg, "the view of ");
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, " is gone");
+        cli_message_put(&(CliMessageCfg){.id = "references.view-gone",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return -1;
     }
     int written = 0;
@@ -537,7 +540,7 @@ static int cli_references_rename_run(const CliReferencesPlaceCfg *args)
     const unsigned long long name_length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN});
     if (!EMBED_CALL(references_is_name, ReferencesCtx, .name = args->name, .name_length = name_length))
     {
-        mmgr_line_put(args->err_msg, "the new name is not valid");
+        mmgr_line_put(args->err_msg, cli_message("references.new-name-not-valid"));
         return 0;
     }
     const int found = EMBED_CALL(references_collect, ReferencesCtx, .path = args->path, .line = args->line,

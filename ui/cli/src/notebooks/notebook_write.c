@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // notebook_write.c: a notebook written back as the file that it came from, and a notebook's JSON written without its
 // outputs
+#include "../messages/messages.h"
 #include "notebook_internal.h"
 
 typedef struct
@@ -242,7 +243,7 @@ int cli_notebook_without_outputs(const CliNotebookTextCfg *args)
                .book = book, .out = args->out);
     if (args->json->full)
     {
-        mmgr_line_put(args->err_msg, "the notebook contains more than the tree it is read into fits");
+        mmgr_line_put(args->err_msg, cli_message("notebook-write.notebook-contains-more-than"));
         return 0;
     }
     return 1;

@@ -6,6 +6,7 @@
 // it opens and given back as it closes. Its place here is empty while none is open in it
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
+#include "../messages/messages.h"
 #include "../servers/lsp.h"
 #include "../tests/test_runs.h"
 #include "../text/text.h"
@@ -320,7 +321,7 @@ int cli_db_lite_interrupt(const CliDbErrMsgCtx *args)
                    .bytes = s_interrupt, .size = sizeof(s_interrupt) - 1u);
     if (!written)
     {
-        mmgr_line_put(args->err_msg, "the SQLite process does not accept more requests");
+        mmgr_line_put(args->err_msg, cli_message("db-lite.sqlite-process-does-not"));
     }
     return written;
 }

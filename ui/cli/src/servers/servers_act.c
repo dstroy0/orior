@@ -8,6 +8,7 @@
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../editor/view_edits.h"
+#include "../messages/messages.h"
 #include "servers_internal.h"
 
 typedef struct
@@ -85,7 +86,7 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
     }
     if ((named == NULL) || (mmgr_line_finish(&path_line) == 0ULL))
     {
-        mmgr_line_put(cfg->err_msg, "an edit names no file of the tree");
+        mmgr_line_put(cfg->err_msg, cli_message("servers-act.edit-names-no-file"));
         return -1;
     }
     const unsigned int edits = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
@@ -99,8 +100,11 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
         g_platform_guard->temporary_buf_alloc((unsigned long long)count * sizeof(CliEdit), g_cli_servers_owner);
     if (edit == NULL)
     {
-        mmgr_line_put(cfg->err_msg, "not enough memory for the edits of ");
-        mmgr_line_put(cfg->err_msg, path);
+        cli_message_put(&(CliMessageCfg){.id = "servers-act.not-enough-memory-edits",
+                                         .out = cfg->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return -1;
     }
     for (unsigned int at = 0u; at < count; at += 1u)

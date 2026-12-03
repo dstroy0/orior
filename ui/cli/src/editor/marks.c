@@ -5,6 +5,7 @@
 #include "marks.h"
 
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 
 // the key of the tree's marks in orior's folder, the tree's path after it
@@ -139,14 +140,14 @@ int cli_marks_toggle(const CliMarksCfg *args)
     }
     if (s_count == CLI_MARKS_MAX)
     {
-        mmgr_line_put(args->err_msg, "the project has the maximum number of marked files");
+        mmgr_line_put(args->err_msg, cli_message("marks.project-maximum-number-marked"));
         return -1;
     }
     VerbaLinea retained = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
     mmgr_line_put(&retained, args->path);
     if (mmgr_line_finish(&retained) == 0ULL)
     {
-        mmgr_line_put(args->err_msg, "the path is longer than a mark holds");
+        mmgr_line_put(args->err_msg, cli_message("marks.path-longer-than-mark"));
         return -1;
     }
     s_count += 1u;

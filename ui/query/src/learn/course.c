@@ -5,6 +5,7 @@
 // one writer. The course reports its steps before the first, each step as it begins, where it stops, and that it ended.
 // These go through its own buffer into the run, which the window's panel reads to draw the line and walk the fire along
 // it
+#include "../../../cli/src/messages/messages.h"
 #include "../query_loops.h"
 
 // the folder that holds the course's runs, a path from the top of the tree
@@ -58,7 +59,7 @@ int query_course_from(const QueryLoopsErrMsgWordsCountCfg *args)
         }
         if ((at + 1u) >= args->count)
         {
-            mmgr_line_put(args->err_msg, "--from takes the name of a step");
+            mmgr_line_put(args->err_msg, cli_message("course.takes-name-step"));
             return 0;
         }
         for (unsigned int step = 0u; step < g_query_course_steps; step += 1u)

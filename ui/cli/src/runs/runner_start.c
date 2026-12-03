@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // runner_start.c: a run started on a thread of its own, waited on, and stopped with all it started
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "runner_internal.h"
 
 // a free place of the runs taken for a new run, given the next number, and marked used and not stopped. The call runs
@@ -133,7 +134,7 @@ int cli_run_cells_alloc(const CliRunnerRunCtx *args)
                .extent = &extent);
     if ((extent.steps > CLI_RUN_STEPS) || (extent.text >= 0xffffffffULL))
     {
-        mmgr_line_put(args->err_msg, "the job contains more than a run stores");
+        mmgr_line_put(args->err_msg, cli_message("runner-start.job-contains-more-than"));
         return 0;
     }
     const unsigned long long bytes =
@@ -144,7 +145,7 @@ int cli_run_cells_alloc(const CliRunnerRunCtx *args)
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, g_cli_runs_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the run");
+        mmgr_line_put(args->err_msg, cli_message("runner-start.not-enough-memory-run"));
         return 0;
     }
     // the run's lines are rings over the run place's span of the rings block, where they punch no hole in the
@@ -205,7 +206,7 @@ int cli_run_cells_alloc(const CliRunnerRunCtx *args)
     args->run->lines = lines;
     if (stored == NULL)
     {
-        mmgr_line_put(args->err_msg, "the job contains more than a run stores");
+        mmgr_line_put(args->err_msg, cli_message("runner-start.job-contains-more-than"));
         return 0;
     }
     return 1;
@@ -277,7 +278,7 @@ static int cli_runs_start_with(const CliRunnerErrMsgCfg *args, CliRunsStartCell 
     cli_runs_run(runs_taken_job, &run);
     if (run == NULL)
     {
-        mmgr_line_put(args->err_msg, "too many runs at the same time");
+        mmgr_line_put(args->err_msg, cli_message("runner-start.too-many-runs-same"));
         return 0;
     }
     if (!EMBED_CALL(cli_runner_run_internal.run_cells_alloc, CliRunnerRunCtx, .run = run, .catalog = args->catalog,

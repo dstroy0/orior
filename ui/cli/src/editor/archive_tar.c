@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_tar.c: a tar read and written, its long names by GNU's and by pax's, and a gzip read and written
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "archive_internal.h"
@@ -198,7 +199,7 @@ int cli_tar_with(const CliArchiveBytesSizeCtx *args)
     const unsigned long long rest = (after < args->size) ? (args->size - after) : 0ULL;
     if (((args->target->at + 512ULL) > args->size) || ((args->target->at + 512ULL + padded + rest) > args->capacity))
     {
-        mmgr_line_put(args->err_msg, "the tar is larger than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("archive-tar.tar-larger-than-impero"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->out, .src = bytes, .bytes = args->target->at});
@@ -249,12 +250,12 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     const unsigned char *bytes = args->bytes;
     if ((args->size < 3ULL) || (bytes[0] != 0x1fu) || (bytes[1] != 0x8bu) || (bytes[2] != 8u))
     {
-        mmgr_line_put(args->err_msg, "not a gzip");
+        mmgr_line_put(args->err_msg, cli_message("archive-tar.not-gzip"));
         return 0;
     }
     if (args->size < 10ULL)
     {
-        mmgr_line_put(args->err_msg, "the archive ends too early");
+        mmgr_line_put(args->err_msg, cli_message("archive.archive-ends-too-early"));
         return 0;
     }
     const unsigned char flags = bytes[3];
@@ -279,7 +280,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
         at = (zero != NULL) ? (unsigned long long)(zero - bytes) : args->size;
         if (at >= args->size)
         {
-            mmgr_line_put(args->err_msg, "the gzip header ends too early");
+            mmgr_line_put(args->err_msg, cli_message("archive-tar.gzip-header-ends-too"));
             return 0;
         }
         at += 1ULL;
@@ -287,7 +288,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     at += ((flags & 2u) != 0u) ? 2ULL : 0ULL;
     if (at > args->size)
     {
-        mmgr_line_put(args->err_msg, "the gzip ends too early");
+        mmgr_line_put(args->err_msg, cli_message("archive-tar.gzip-ends-too-early"));
         return 0;
     }
     unsigned long long used = 0ULL;
@@ -306,7 +307,7 @@ int cli_gunzip(const CliArchiveBytesCfg *args)
     if (check !=
         EMBED_CALL(cli_archive_bytes_size.crc32, CliArchiveBytesSizeCfg, .bytes = args->out, .size = *args->out_size))
     {
-        mmgr_line_put(args->err_msg, "the gzip checksum is not correct");
+        mmgr_line_put(args->err_msg, cli_message("archive-tar.gzip-checksum-not-correct"));
         return 0;
     }
     return 1;

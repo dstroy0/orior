@@ -3,6 +3,7 @@
 // cross.c: the cross alone (measuring_stick_query.c). The call carries the latest listed questions into a run of their
 // own from the latest run that contains them. The carrier pops each question's container with the part taken out. Then
 // the cross reads over them against the vendor's disassembler. It reaches no part
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
 
@@ -21,7 +22,7 @@ int query_base_get(const QueryLoopsErrMsgWordsCfg *args)
         *base = args->words[1];
         return 1;
     }
-    mmgr_line_put(args->err_msg, "cross takes [--base <cu>]");
+    mmgr_line_put(args->err_msg, cli_message("cross.cross-takes-base-cu"));
     return 0;
 }
 
@@ -101,8 +102,11 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_other,
                     .name = "questions.txt", .bytes_u8s = &list, .size_pointer = &size))
     {
-        mmgr_line_put(args->err_msg, args->latest);
-        mmgr_line_put(args->err_msg, " contains no questions.txt");
+        cli_message_put(&(CliMessageCfg){.id = "cross.contains-no-questions-txt",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"latest"},
+                                         .values = (const char *const[]){args->latest},
+                                         .count = 1u});
         return 0;
     }
     // the names that a list writes, two of each line's words with a line ended after each, take less than the line.
@@ -170,7 +174,7 @@ EMBED_INLINE int query_cross_steps(const CrossCtx *args)
                            .code = args->code, .err_msg = args->err_msg);
     if (whole && (*args->code != 0LL))
     {
-        mmgr_line_put(args->err_msg, "the carrier did not read the list");
+        mmgr_line_put(args->err_msg, cli_message("cross.carrier-did-not-read"));
         whole = 0;
     }
     if (whole && (args->base != NULL))
@@ -243,9 +247,11 @@ int query_cross_run(const QueryLoopCfg *args)
                         .own = s_here.writer.qry, .writer = &s_here.writer, .crystal = has_crystal ? crystal : NULL,
                         .found = latest, .capacity = sizeof(latest)))
         {
-            mmgr_line_put(err_msg, "no run in ");
-            mmgr_line_put(err_msg, folder);
-            mmgr_line_put(err_msg, " contains a questions.txt to read");
+            cli_message_put(&(CliMessageCfg){.id = "cross.no-run-contains-questions",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"folder"},
+                                             .values = (const char *const[]){folder},
+                                             .count = 1u});
             whole = 0;
         }
         whole =
@@ -258,7 +264,7 @@ int query_cross_run(const QueryLoopCfg *args)
     if (whole && !EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_here.writer,
                              .name = "questions.txt", .bytes_u8s = &questions_blob, .size_pointer = &questions_size))
     {
-        mmgr_line_put(err_msg, "the run contains no questions.txt");
+        mmgr_line_put(err_msg, cli_message("cross.run-contains-no-questions"));
         whole = 0;
     }
     const char *const read[3] = {s_files.machine, s_files.layout, base};

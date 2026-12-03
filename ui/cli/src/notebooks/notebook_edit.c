@@ -6,6 +6,7 @@
 #include "notebook_edit.h"
 
 #include "../command_line/commands.h"
+#include "../messages/messages.h"
 #include "notebook_cells_internal.h"
 #include "notebook_kernel.h"
 
@@ -60,8 +61,11 @@ int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args)
     CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     if ((model == NULL) || (args->cell >= model->cells))
     {
-        mmgr_line_put(args->err_msg, "no such cell is open under ");
-        mmgr_line_put(args->err_msg, args->key);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-edit.no-such-cell-open",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){args->key},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_notebook_edit_focus.blur, CliNotebookEditFocusCfg, .key = args->key, .err_msg = args->err_msg);
@@ -70,7 +74,7 @@ int cli_notebook_cell_focus(const CliNotebookEditFocusCfg *args)
                .output = CLI_NOTEBOOK_NONE, .out = key);
     if (!EMBED_CALL(cli_view_table.open, CliViewCfg, .key = key, .path = ""))
     {
-        mmgr_line_put(args->err_msg, "no view can open on the cell");
+        mmgr_line_put(args->err_msg, cli_message("notebook-edit.no-view-can-open"));
         return 0;
     }
     model->focused = args->cell;

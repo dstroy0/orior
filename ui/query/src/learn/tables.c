@@ -8,6 +8,7 @@
 //
 // The funnel reads the two tables off that capture (orior_tables_funnel). The call keeps an architecture whose two
 // tables stand already as it is
+#include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "tables_internal.h"
 
@@ -160,14 +161,14 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
     if (!EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &run->writer,
                     .name = "nvcc_architectures.txt", .bytes_u8s = &bytes, .size_pointer = &size))
     {
-        mmgr_line_put(err_msg, "the run contains no nvcc_architectures.txt");
+        mmgr_line_put(err_msg, cli_message("tables.run-contains-no-nvcc"));
         return 0u;
     }
     const unsigned int found = EMBED_CALL(query_tables_internal.architectures_get, QueryTablesCtx, .output = bytes,
                                           .size = size, .arches = args->arches);
     if (found == 0u)
     {
-        mmgr_line_put(err_msg, "nvcc lists no architecture");
+        mmgr_line_put(err_msg, cli_message("tables.nvcc-lists-no-architecture"));
     }
     return found;
 }
@@ -197,7 +198,7 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
         !EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx, .output = bytes, .size = size,
                     .version = version, .capacity = sizeof(version)))
     {
-        mmgr_line_put(err_msg, "nvcc --version names no version");
+        mmgr_line_put(err_msg, cli_message("tables.nvcc-version-names-no"));
         return 0;
     }
     char archive[128];
@@ -218,8 +219,11 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
     }
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = download))
     {
-        mmgr_line_put(err_msg, download);
-        mmgr_line_put(err_msg, " could not be made");
+        cli_message_put(&(CliMessageCfg){.id = "tables.could-not-made",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"download"},
+                                         .values = (const char *const[]){download},
+                                         .count = 1u});
         return 0;
     }
     char tar_name[160];
@@ -258,8 +262,11 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
                     .err_msg = err_msg) ||
         (code != 0LL))
     {
-        mmgr_line_put(err_msg, "the vendor's archive could not be fetched: ");
-        mmgr_line_put(err_msg, url);
+        cli_message_put(&(CliMessageCfg){.id = "tables.vendor-s-archive-could",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"url"},
+                                         .values = (const char *const[]){url},
+                                         .count = 1u});
         return 0;
     }
     const char *const unpack[6] = {s_tar, "-xf", tar, "-C", download, NULL};
@@ -268,14 +275,20 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
                     .err_msg = err_msg) ||
         (code != 0LL))
     {
-        mmgr_line_put(err_msg, tar);
-        mmgr_line_put(err_msg, " could not be unpacked");
+        cli_message_put(&(CliMessageCfg){.id = "tables.could-not-unpacked",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"tar"},
+                                         .values = (const char *const[]){tar},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->program))
     {
-        mmgr_line_put(err_msg, tar);
-        mmgr_line_put(err_msg, " contains no nvdisasm");
+        cli_message_put(&(CliMessageCfg){.id = "tables.contains-no-nvdisasm",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"tar"},
+                                         .values = (const char *const[]){tar},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -297,8 +310,11 @@ int query_key_cubin(const QueryTablesOutArchCtx *args)
          !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = key,
                      .bytes = QUERY_TABLES_KEY, .size = sizeof(QUERY_TABLES_KEY) - 1u)))
     {
-        mmgr_line_put(err_msg, key);
-        mmgr_line_put(err_msg, " could not be written");
+        cli_message_put(&(CliMessageCfg){.id = "tables.could-not-written",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"key"},
+                                         .values = (const char *const[]){key},
+                                         .count = 1u});
         return 0;
     }
     char name[32];
@@ -327,8 +343,11 @@ int query_key_cubin(const QueryTablesOutArchCtx *args)
                     .err_msg = err_msg) ||
         (code != 0LL))
     {
-        mmgr_line_put(err_msg, "nvcc did not compile the key for ");
-        mmgr_line_put(err_msg, args->arch);
+        cli_message_put(&(CliMessageCfg){.id = "tables.nvcc-did-not-compile",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"arch"},
+                                         .values = (const char *const[]){args->arch},
+                                         .count = 1u});
         return 0;
     }
     return 1;

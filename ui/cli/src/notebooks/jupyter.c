@@ -7,6 +7,7 @@
 #include "../command_line/pool.h"
 #include "jupyter_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/reply.h"
 #include "../text/text.h"
 
@@ -361,8 +362,11 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
     if (!mmgr_line_ok(&line) || !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                             .path = kernel->connection, .bytes = info, .size = line.at))
     {
-        mmgr_line_put(err_msg, kernel->connection);
-        mmgr_line_put(err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "jupyter.cannot-write",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"connection"},
+                                         .values = (const char *const[]){kernel->connection},
+                                         .count = 1u});
         kernel->connection[0] = '\0';
         return 0;
     }
@@ -392,7 +396,7 @@ EMBED_INLINE int jupyter_process_start_with(const JupyterCtx *args, CliJupyterPr
     }
     if (kernel->words.count == 0u)
     {
-        mmgr_line_put(err_msg, "the kernel spec has no program");
+        mmgr_line_put(err_msg, cli_message("jupyter.kernel-spec-no-program"));
         return 0;
     }
     unsigned int count = 0u;
@@ -476,13 +480,13 @@ EMBED_INLINE int jupyter_ports_read(const JupyterCtx *args)
         // a process id is below 2^32, which an unsigned int stores
         if (!EMBED_CALL(cli_pid_internal.process_running, CliPidCtx, .pid = (unsigned int)args->kernel->spawned.id))
         {
-            mmgr_line_put(args->err_msg, "the kernel ended before it wrote the ports it bound");
+            mmgr_line_put(args->err_msg, cli_message("jupyter.kernel-ended-before-wrote"));
             return 0;
         }
         // the pause is the system's wait on the kernel, and its end ends the pause at once
         (void)platform_program_ended_within(&args->kernel->spawned, CLI_KERNEL_PORTS_EVERY * 1000ULL);
     }
-    mmgr_line_put(args->err_msg, "the kernel wrote no ports it bound to its connection file in time");
+    mmgr_line_put(args->err_msg, cli_message("jupyter.kernel-wrote-no-ports"));
     return 0;
 }
 
@@ -545,7 +549,7 @@ CliKernel *cli_jupyter_start(const CliJupyterSpecCfg *args)
     CliKernel *const kernel = jupyter_position_alloc();
     if (kernel == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more kernels are run at once");
+        mmgr_line_put(args->err_msg, cli_message("jupyter.no-more-kernels-run"));
         return NULL;
     }
     memor.cpy(&(MemoriaCfg){.dst = &kernel->spec, .src = args->spec_read, .bytes = sizeof(kernel->spec)});
@@ -579,7 +583,7 @@ CliKernel *cli_jupyter_start(const CliJupyterSpecCfg *args)
     }
     if (ready && !requested)
     {
-        mmgr_line_put(args->err_msg, "the kernel did not answer that it is ready");
+        mmgr_line_put(args->err_msg, cli_message("jupyter.kernel-did-not-answer"));
         ready = 0;
     }
     if (!ready)

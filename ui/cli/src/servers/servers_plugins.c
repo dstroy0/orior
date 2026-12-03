@@ -15,6 +15,7 @@
 #include "../command_line/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../machine/overseer.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
@@ -228,7 +229,7 @@ static int plugins_methods_read(const CliJson *json, unsigned int server, const 
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = methods,
                     .type = CFG_JSON_ARRAY))
     {
-        mmgr_line_put(err_msg, "the methods of the plugin server are not an array");
+        mmgr_line_put(err_msg, cli_message("servers-plugins.methods-plugin-server-not"));
         return 0;
     }
     for (unsigned int item = json->node[methods].first; item != CLI_JSON_NONE; item = json->node[item].next)
@@ -237,13 +238,17 @@ static int plugins_methods_read(const CliJson *json, unsigned int server, const 
                                             .json_read = json, .node = item, .length_pointer = NULL);
         if (name == NULL)
         {
-            mmgr_line_put(err_msg, "a method of the plugin server is not a string");
+            mmgr_line_put(err_msg, cli_message("servers-plugins.method-plugin-server-not"));
             return 0;
         }
         if (*count == CLI_LSP_METHODS)
         {
-            mmgr_line_put(err_msg, "the methods of the plugin server are more than the maximum of ");
-            mmgr_line_decimal(err_msg, CLI_LSP_METHODS, 1u);
+            cli_message_put(
+                &(CliMessageCfg){.id = "servers-plugins.methods-plugin-server-more",
+                                 .out = err_msg,
+                                 .number_names = (const char *const[]){"cli_lsp_methods"},
+                                 .numbers = (const unsigned long long[]){(unsigned long long)(CLI_LSP_METHODS)},
+                                 .number_count = 1u});
             return 0;
         }
         names[*count] = name;
@@ -266,7 +271,7 @@ static void plugins_started(const CliEachPluginCfg *args)
     char folder[CLI_PATH_MAX_LEN];
     if (server == CLI_JSON_NONE)
     {
-        mmgr_line_put(start->err_msg, "the plugin's plugin.json names no server");
+        mmgr_line_put(start->err_msg, cli_message("servers-plugins.plugin-s-plugin-json"));
         return;
     }
     if (!EMBED_CALL(cli_servers_err_msg_json_internal.plugin_program, CliServersErrMsgJsonCtx,
@@ -280,7 +285,7 @@ static void plugins_started(const CliEachPluginCfg *args)
     char *const options = g_platform_guard->temporary_buf_alloc(capacity, g_cli_servers_owner);
     if ((words == NULL) || (options == NULL))
     {
-        mmgr_line_put(start->err_msg, "no room to start the plugin's server");
+        mmgr_line_put(start->err_msg, cli_message("servers-plugins.no-room-start-plugin"));
         g_platform_guard->persistent_buf_release(words, g_cli_servers_owner);
         g_platform_guard->persistent_buf_release(options, g_cli_servers_owner);
         return;
@@ -369,7 +374,7 @@ int cli_servers_plugin_start(const CliServersRootSinkCfg *args)
     }
     if (look.at == CLI_SERVERS_PLUGINS)
     {
-        mmgr_line_put(args->err_msg, "the servers of too many plugins run");
+        mmgr_line_put(args->err_msg, cli_message("servers-plugins.servers-too-many-plugins"));
         return 0;
     }
     PluginsStarting starting = {args, look.at, 0, NULL};
@@ -443,9 +448,11 @@ CliLsp *cli_servers_plugin_get(const CliServersErrMsgServerCtx *args)
     CliLsp *const lsp = look.lsp;
     if (lsp == NULL)
     {
-        mmgr_line_put(args->err_msg, "no server of the plugin ");
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " runs");
+        cli_message_put(&(CliMessageCfg){.id = "servers-plugins.no-server-plugin-runs",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
     }
     return lsp;
 }

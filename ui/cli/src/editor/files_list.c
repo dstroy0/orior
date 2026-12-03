@@ -7,6 +7,7 @@
 #include "../command_line/command_line.h"
 #include "../command_line/commands.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../remote/remote_tree.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
@@ -308,7 +309,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
     CliListing *const listing = g_platform_guard->temporary_buf_alloc(sizeof(*listing), g_cli_editor_owner);
     if (listing == NULL)
     {
-        mmgr_line_put(err_msg, "not enough memory for the folder list");
+        mmgr_line_put(err_msg, cli_message("files-list.not-enough-memory-folder"));
         return NULL;
     }
     const unsigned long long item_bytes = (unsigned long long)CLI_LIST_MAX * sizeof(*listing->item);
@@ -338,7 +339,7 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
         }
         else
         {
-            mmgr_line_put(err_msg, "the file list of the remote host did not arrive yet");
+            mmgr_line_put(err_msg, cli_message("files-list.file-list-remote-host"));
         }
         list_release(listing);
         return entries;
@@ -386,8 +387,11 @@ CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
                                 .each = cli_listing_each, .context_bytess = &list_entries);
     if (!read)
     {
-        mmgr_line_put(err_msg, args->dir);
-        mmgr_line_put(err_msg, ": cannot read it");
+        cli_message_put(&(CliMessageCfg){.id = "files-list.cannot-read",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"dir"},
+                                         .values = (const char *const[]){args->dir},
+                                         .count = 1u});
         list_release(listing);
         return NULL;
     }
@@ -440,7 +444,7 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
     if ((entries->count != 0u) && (cell == NULL))
     {
         g_platform_guard->persistent_buf_release(entries, g_cli_editor_owner);
-        mmgr_line_put(args->err_msg, "not enough memory for the folder entries");
+        mmgr_line_put(args->err_msg, cli_message("files-list.not-enough-memory-folder-2"));
         return 0;
     }
     unsigned long long used = 0ULL;

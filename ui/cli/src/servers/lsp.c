@@ -5,6 +5,7 @@
 // errors. Also requests and notifications sent, and the server ended
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -457,7 +458,7 @@ int cli_lsp_request(const CliLspErrMsgLengthCfg *args)
     }
     if (waiter == NULL)
     {
-        mmgr_line_put(args->err_msg, "no more requests wait on the server at once");
+        mmgr_line_put(args->err_msg, cli_message("lsp.no-more-requests-wait"));
         return 0;
     }
     char number[24];
@@ -505,10 +506,15 @@ int cli_lsp_request(const CliLspErrMsgLengthCfg *args)
         VerbaLinea unsent = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = args->lsp,
                          .method = "$/cancelRequest", .params = cancel, .length = cancel_line.at, .err_msg = &unsent);
-        mmgr_line_put(args->err_msg, args->method);
-        mmgr_line_put(args->err_msg, " did not answer in ");
-        mmgr_line_decimal(args->err_msg, args->wait / 1000ULL, 1u);
-        mmgr_line_put(args->err_msg, " s");
+        cli_message_put(
+            &(CliMessageCfg){.id = "lsp.did-not-answer-s",
+                             .out = args->err_msg,
+                             .names = (const char *const[]){"method"},
+                             .values = (const char *const[]){args->method},
+                             .count = 1u,
+                             .number_names = (const char *const[]){"ull"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(args->wait / 1000ULL)},
+                             .number_count = 1u});
         return 0;
     }
     if (error[0] != '\0')

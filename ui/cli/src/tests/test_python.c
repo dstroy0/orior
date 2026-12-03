@@ -5,6 +5,7 @@
 #include "../command_line/pool.h"
 #include "test_runs_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // What one call of cli_test_python works in, a cell of the temporary tier that the call takes and gives back
@@ -499,7 +500,7 @@ static int cli_python_workers_start_with(const CliTestRunsRunCtx *args, CliPytho
     {
         if (run->worker_count == CLI_TEST_WORKERS)
         {
-            mmgr_line_put(args->err_msg, "no more processes are run at once");
+            mmgr_line_put(args->err_msg, cli_message("cargo-run.no-more-processes-run"));
             return 0;
         }
         CliTestWorker *const worker = &run->workers[run->worker_count];

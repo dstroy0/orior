@@ -8,6 +8,7 @@
 #include "../toolchains/toolchains.h"
 #include "debug_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // the max toolchains one search names, and the max lines of a failed build reported
@@ -161,8 +162,11 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
     if (count == 0u)
     {
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
-        mmgr_line_put(args->err_msg, "impero has no debugger for ");
-        mmgr_line_put(args->err_msg, args->language);
+        cli_message_put(&(CliMessageCfg){.id = "debug-find.impero-no-debugger",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"language"},
+                                         .values = (const char *const[]){args->language},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(find_ahead_first, DebugFindCtx, .json = &manifest_json, .named_out = named, .words = specs,
@@ -309,9 +313,11 @@ int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
         // what the build wrote to its output, then to its errors, as one text, a cell of their size
         char *const both = g_platform_guard->temporary_buf_alloc(run_result->out_size + run_result->err_size + 1ULL,
                                                                  g_cli_debug_owner);
-        mmgr_line_put(args->err_msg, "The build of ");
-        mmgr_line_put(args->err_msg, args->made->target);
-        mmgr_line_put(args->err_msg, " failed");
+        cli_message_put(&(CliMessageCfg){.id = "debug-find.build-failed",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"target"},
+                                         .values = (const char *const[]){args->made->target},
+                                         .count = 1u});
         if (both != NULL)
         {
             memor.cpy(&(MemoriaCfg){.dst = both, .src = run_result->out, .bytes = run_result->out_size});
@@ -525,7 +531,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out_folder))
     {
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
-        mmgr_line_put(args->err_msg, "build/debug: cannot make the folder");
+        mmgr_line_put(args->err_msg, cli_message("debug-find.build-debug-cannot-make"));
         return 0;
     }
     char out[CLI_PATH_MAX_LEN];
@@ -550,7 +556,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     if (build_words == NULL)
     {
         EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
-        mmgr_line_put(args->err_msg, "the cell the words of the build are read into could not be taken");
+        mmgr_line_put(args->err_msg, cli_message("debug-find.cell-words-build-read"));
         return 0;
     }
     build_words->count = 0u;
@@ -562,7 +568,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &json);
     if (filled && (build_words->count == 0u))
     {
-        mmgr_line_put(args->err_msg, "the build has no program");
+        mmgr_line_put(args->err_msg, cli_message("debug-find.build-no-program"));
     }
     if (!filled || (build_words->count == 0u))
     {
@@ -588,7 +594,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     }
     if (run_result_well && run_result->stopped)
     {
-        mmgr_line_put(args->err_msg, "the build took longer than 300 s");
+        mmgr_line_put(args->err_msg, cli_message("debug-find.build-took-longer-than"));
     }
     else if (run_result_well && (run_result->code != 0LL))
     {

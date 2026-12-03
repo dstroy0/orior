@@ -5,6 +5,7 @@
 // A path that starts `@name/` is under that folder, or `@name` is that file. The rule that confines a path to the tree
 // confines one under a mount inside the mount
 #include "../command_line/cli_internal.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // the file whose presence marks the top of the engine's tree. The command line finds it by a walk up, where the caller
@@ -35,14 +36,20 @@ int cli_tree_at(const CliPathErrMsgFullCtx *args)
     if (!EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = args->path,
                     .full = args->full, .capacity = CLI_PATH_MAX_LEN))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": cannot make a full path of it");
+        cli_message_put(&(CliMessageCfg){.id = "root.cannot-make-full-path",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->full))
     {
-        mmgr_line_put(args->err_msg, args->full);
-        mmgr_line_put(args->err_msg, " is not a folder");
+        cli_message_put(&(CliMessageCfg){.id = "root.not-folder",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"full"},
+                                         .values = (const char *const[]){args->full},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -171,8 +178,11 @@ int cli_mount(const CliPathErrMsgNameCtx *args)
         (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = full) &&
          !EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full)))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it is not there");
+        cli_message_put(&(CliMessageCfg){.id = "root.not",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     CliMount mount;
@@ -193,7 +203,7 @@ int cli_mount(const CliPathErrMsgNameCtx *args)
     }
     if (!EMBED_CALL(cli_mounts_grown, RootCtx, .needed = ((unsigned long long)s_mounts + 1ULL) * sizeof(CliMount)))
     {
-        mmgr_line_put(args->err_msg, "the window has no room for another mount");
+        mmgr_line_put(args->err_msg, cli_message("root.window-no-room-another"));
         return 0;
     }
     // the last part of the path, each separator in it made `_`
@@ -314,8 +324,11 @@ int cli_inside(const CliRootCtx *args)
         }
         if (!found)
         {
-            mmgr_line_put(args->err_msg, args->relative);
-            mmgr_line_put(args->err_msg, " is in no folder of this window");
+            cli_message_put(&(CliMessageCfg){.id = "root.no-folder-window",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"relative"},
+                                             .values = (const char *const[]){args->relative},
+                                             .count = 1u});
             return 0;
         }
         rest = (slash != NULL) ? (slash + 1) : "";
@@ -351,8 +364,11 @@ int cli_inside(const CliRootCtx *args)
     }
     if (rooted || (*part != '\0'))
     {
-        mmgr_line_put(args->err_msg, args->relative);
-        mmgr_line_put(args->err_msg, " is outside the project");
+        cli_message_put(&(CliMessageCfg){.id = "root.outside-project",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"relative"},
+                                         .values = (const char *const[]){args->relative},
+                                         .count = 1u});
         return 0;
     }
     return mmgr_line_finish(&line) != 0ULL;

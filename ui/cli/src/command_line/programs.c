@@ -4,6 +4,7 @@
 // one platform call (platform.h), and so no call of this file holds a system's code. The folders of the PATH split
 // and join at the system's list separator
 #include "../comms/container.h"
+#include "../messages/messages.h"
 #include "cli_internal.h"
 #include "job_ring.h"
 
@@ -42,13 +43,13 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
     const PlatformBox *const added = (more != NULL) ? more : &none;
     if ((added->read_count > CLI_BOX_MORE) || (added->write_count > CLI_BOX_MORE) || (added->run_count > CLI_BOX_MORE))
     {
-        mmgr_line_put(err_msg, "the plugin process sandbox has more folders than it can hold");
+        mmgr_line_put(err_msg, cli_message("programs.plugin-process-sandbox-more"));
         return 0;
     }
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(err_msg, "cannot find the orior folder for the plugin process cache");
+        mmgr_line_put(err_msg, cli_message("programs.cannot-find-orior-folder"));
         return 0;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = box_out->tree, .src = root, .cap = CLI_PATH_MAX_LEN});
@@ -77,7 +78,7 @@ int cli_box_made(const char *root, const char *program, const char *name, const 
     mmgr_line_put(&cache, name);
     if ((mmgr_line_finish(&built) == 0ULL) || !cached || (mmgr_line_finish(&cache) == 0ULL))
     {
-        mmgr_line_put(err_msg, "a path of the plugin process sandbox is too long");
+        mmgr_line_put(err_msg, cli_message("programs.path-plugin-process-sandbox"));
         return 0;
     }
     // The kernel grants a folder only where it is there, and so the call makes both folders that the box writes

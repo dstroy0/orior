@@ -8,6 +8,7 @@
 #include "../builds/compile_db.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/sift.h"
 #include "../text/text.h"
@@ -1594,7 +1595,7 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
     if (cell == NULL)
     {
         g_platform_guard->persistent_buf_release(effect, g_cli_code_owner);
-        mmgr_line_put(args->err_msg, "not enough memory for the analysis");
+        mmgr_line_put(args->err_msg, cli_message("symbols-effect.not-enough-memory-analysis"));
         return NULL;
     }
     effect->scale = scale;

@@ -4,6 +4,7 @@
 // its key in its file, and each theme in a file of its own. Also each change not saved, in a file named by its key's
 // hash. The code writes each file beside itself and moves it over, which leaves it whole where the write fails
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "state_internal.h"
 
@@ -47,8 +48,11 @@ EMBED_INLINE int cli_atomic_write(const StateSaveCtx *args)
     if (EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder) &&
         !EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": cannot make it");
+        cli_message_put(&(CliMessageCfg){.id = "history.cannot-make",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return 0;
     }
     // the file's path with its extension put as `saving`
@@ -74,8 +78,11 @@ EMBED_INLINE int cli_atomic_write(const StateSaveCtx *args)
                     .size = size) ||
         !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = adjacent, .to = path))
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": cannot write it");
+        cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -97,8 +104,11 @@ EMBED_INLINE int cli_map_write(const StateSaveCtx *args)
     if (!mmgr_line_ok(&out))
     {
         g_platform_guard->persistent_buf_release(written, g_cli_state_owner);
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": it is too large, or there is not enough memory for it");
+        cli_message_put(&(CliMessageCfg){.id = "state-save.too-large-not-enough",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     const int whole = EMBED_CALL(cli_atomic_write, StateSaveCtx, .path = args->path, .text = out.out, .size = out.at,
@@ -341,15 +351,21 @@ EMBED_INLINE int cli_map_changed(const StateSaveCtx *args)
             EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = path, .size_pointer = &stored) &&
             (stored > 3ULL))
         {
-            mmgr_line_put(args->err_msg, path);
-            mmgr_line_put(args->err_msg, ": cannot read all its entries, and a save would lose them");
+            cli_message_put(&(CliMessageCfg){.id = "state-save.cannot-read-all-entries",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){path},
+                                             .count = 1u});
             return 0;
         }
     }
     if (*map == CLI_JSON_NONE)
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": not enough memory to read it");
+        cli_message_put(&(CliMessageCfg){.id = "state-save.not-enough-memory-read",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     if (args->text != NULL)
@@ -389,8 +405,11 @@ EMBED_INLINE int cli_backup_saved(const StateSaveCtx *args)
                     .text_max = key_length + args->length + 16ULL, .what = "a change not saved",
                     .owner = g_cli_state_owner))
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, ": not enough memory to write it");
+        cli_message_put(&(CliMessageCfg){.id = "state-save.not-enough-memory-write",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     const unsigned int object =

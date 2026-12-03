@@ -10,6 +10,7 @@
 
 #include "../command_line/rings.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // The parts, the listeners and the traffic. Only a job of the comms reads and writes them, but `stamp`, an atomic
@@ -191,12 +192,12 @@ static int cli_comms_register_run(const CliCommsNameCfg *args)
     unsigned char secret[32];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(args->err_msg, "the system did not give a secret");
+        mmgr_line_put(args->err_msg, cli_message("comms.system-did-not-give"));
         return 0;
     }
     if ((listens > CLI_COMMS_GRANTS) || (send_grants > CLI_COMMS_GRANTS))
     {
-        mmgr_line_put(args->err_msg, "a part has at max 16 grants to listen and 16 to send");
+        mmgr_line_put(args->err_msg, cli_message("comms.part-max-16-grants"));
         return 0;
     }
     VerbaLinea written = {args->key_out, CLI_COMMS_KEY, 0ULL};
@@ -226,7 +227,7 @@ static int cli_comms_register_run(const CliCommsNameCfg *args)
             : NULL;
     if ((place == CLI_COMMS_PARTS) || ((grants != 0u) && (granted == NULL)))
     {
-        mmgr_line_put(args->err_msg, "the comms layer has the maximum number of parts");
+        mmgr_line_put(args->err_msg, cli_message("comms.comms-layer-maximum-number"));
         return 0;
     }
     CliCommsPart part;
@@ -354,7 +355,7 @@ static int cli_comms_register_under_run(const CliCommsNameCfg *args)
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->parent);
     if (at == CLI_COMMS_PARTS)
     {
-        mmgr_line_put(args->err_msg, "no part has that key");
+        mmgr_line_put(args->err_msg, cli_message("comms.no-part-key"));
         return 0;
     }
     CliCommsPart granter = {0};
@@ -371,10 +372,11 @@ static int cli_comms_register_under_run(const CliCommsNameCfg *args)
                               .part = &granter, .from = granter.listens, .granted_count = granter.send_grants);
     if (beyond != NULL)
     {
-        mmgr_line_put(args->err_msg, granter.name);
-        mmgr_line_put(args->err_msg, " cannot grant ");
-        mmgr_line_put(args->err_msg, beyond);
-        mmgr_line_put(args->err_msg, ", which is not its own");
+        cli_message_put(&(CliMessageCfg){.id = "comms.cannot-grant-which-not",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name", "beyond"},
+                                         .values = (const char *const[]){granter.name, beyond},
+                                         .count = 2u});
         return 0;
     }
     return cli_comms_name.comms_register(args);
@@ -630,7 +632,7 @@ static int cli_comms_listen_run(const CliCommsChannelCfg *args)
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     if (at == CLI_COMMS_PARTS)
     {
-        mmgr_line_put(args->err_msg, "no part has that key");
+        mmgr_line_put(args->err_msg, cli_message("comms.no-part-key"));
         return 0;
     }
     CliCommsPart part = {0};
@@ -642,9 +644,11 @@ static int cli_comms_listen_run(const CliCommsChannelCfg *args)
     if (!EMBED_CALL(comms_granted, CommsCtx, .part = &part, .from = 0u, .granted_count = part.listens,
                     .channel = args->channel))
     {
-        mmgr_line_put(args->err_msg, part.name);
-        mmgr_line_put(args->err_msg, " cannot listen on ");
-        mmgr_line_put(args->err_msg, args->channel);
+        cli_message_put(&(CliMessageCfg){.id = "comms.cannot-listen",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name", "channel"},
+                                         .values = (const char *const[]){part.name, args->channel},
+                                         .count = 2u});
         return 0;
     }
     comms_tables_init();
@@ -677,7 +681,7 @@ static int cli_comms_listen_run(const CliCommsChannelCfg *args)
         (void)EMBED_ATOMIC_ADD_32(&g_cli_comms.stamp, 1u);
         return 1;
     }
-    mmgr_line_put(args->err_msg, "the comms layer has the maximum number of listeners");
+    mmgr_line_put(args->err_msg, cli_message("comms.comms-layer-maximum-number-2"));
     return 0;
 }
 
@@ -884,7 +888,7 @@ static void comms_send_job(void *context)
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     if (at == CLI_COMMS_PARTS)
     {
-        mmgr_line_put(args->err_msg, "no part has that key");
+        mmgr_line_put(args->err_msg, cli_message("comms.no-part-key"));
         return;
     }
     CliCommsPart part = {0};
@@ -908,9 +912,11 @@ static void comms_send_job(void *context)
                                 .src = &part,
                                 .bytes = sizeof(CliCommsPart)});
         EMBED_CALL(comms_traffic_counted, CommsCtx, .traffic_at = traffic_at, .refused = 1);
-        mmgr_line_put(args->err_msg, sending->name);
-        mmgr_line_put(args->err_msg, " cannot send on ");
-        mmgr_line_put(args->err_msg, args->channel);
+        cli_message_put(&(CliMessageCfg){.id = "comms.cannot-send",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name", "channel"},
+                                         .values = (const char *const[]){sending->name, args->channel},
+                                         .count = 2u});
         (void)EMBED_ATOMIC_ADD_32(&g_cli_comms.stamp, 1u);
         return;
     }

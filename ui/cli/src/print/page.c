@@ -6,6 +6,7 @@
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -114,7 +115,7 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
     CliPrintListing **listing = args->listing_pointer;
     if (s_work_state == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory to read the listing");
+        mmgr_line_put(args->err_msg, cli_message("page.not-enough-memory-read"));
         return 0;
     }
     CliPrintListing *const listing_at = &s_work_state->listing;
@@ -220,7 +221,7 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
     full = full || ((longest + 1u) > s_work_state->characters_capacity);
     if (full)
     {
-        mmgr_line_put(args->err_msg, "the listing contains more than impero prints");
+        mmgr_line_put(args->err_msg, cli_message("page.listing-contains-more-than"));
         return 0;
     }
     *listing = listing_at;

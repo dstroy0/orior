@@ -4,6 +4,7 @@
 // own folder has them
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/digest.h"
 #include "../text/sort.h"
 #include "../text/text.h"
@@ -344,7 +345,7 @@ int cli_deploy_hashes(const CliDeployErrMsgIndexCtx *args)
     if (args->work->walk_full || args->work->pool.refused)
     {
         cli_deploy_there_free(args->work);
-        mmgr_line_put(args->err_msg, "it has more files than impero supports");
+        mmgr_line_put(args->err_msg, cli_message("deploy-send.more-files-than-impero"));
         return 0;
     }
     for (unsigned int at = args->work->there_count; (there != NULL) && (args->work->pairs != NULL);

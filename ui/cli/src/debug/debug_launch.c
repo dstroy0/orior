@@ -3,6 +3,7 @@
 // debug_launch.c: a session started as its plan specifies. The call starts the adapter, connects to it, or runs it in
 // orior, and tells it who requests. It launches the program or attaches to it. Once the adapter reports that it is
 // ready, the call sets the breakpoints and the exceptions to stop on. Last, it lists the session
+#include "../messages/messages.h"
 #include "../toolchains/toolchains.h"
 #include "debug_start.h"
 #include "recording.h"
@@ -37,7 +38,7 @@ EMBED_INLINE CliDap *launch_adapter_from(const DebugLaunchCtx *args)
         void *const replay = EMBED_CALL(cli_recording.begin, CliRecordingCfg, .root = root);
         if (replay == NULL)
         {
-            mmgr_line_put(err_msg, "not enough memory to replay the recording");
+            mmgr_line_put(err_msg, cli_message("debug-launch.not-enough-memory-replay"));
             return NULL;
         }
         return EMBED_CALL(cli_dap_emit.within, CliDapEmitCfg, .serve = cli_recording_serve, .serve_context = replay,
@@ -113,7 +114,7 @@ EMBED_INLINE CliDap *launch_adapter(const DebugLaunchCtx *args)
     if (!EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .stored_read = &args->place->start,
                     .json = &start))
     {
-        mmgr_line_put(args->err_msg, "cannot read the start of the session");
+        mmgr_line_put(args->err_msg, cli_message("debug-launch.cannot-read-start-session"));
         return NULL;
     }
     CliDap *const adapter = EMBED_CALL(launch_adapter_from, DebugLaunchCtx, .place = args->place, .root = args->root,
@@ -394,7 +395,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
     CliDebugSession *const place = cli_debug_position();
     if (place == NULL)
     {
-        mmgr_line_put(err_msg, "four debug sessions run already; end one to start another");
+        mmgr_line_put(err_msg, cli_message("debug-launch.four-debug-sessions-run"));
         return 0;
     }
     CliDebugPlan plan;
@@ -421,7 +422,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
     if (!EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .stored_read = &place->start,
                     .json = &start))
     {
-        mmgr_line_put(err_msg, "cannot read the start of the session");
+        mmgr_line_put(err_msg, cli_message("debug-launch.cannot-read-start-session"));
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }
     CliDebugAnswer *const answer = cli_debug_answer_alloc();
@@ -455,8 +456,11 @@ int cli_debug_start(const CliDebugRootCfg *args)
             // an adapter that already listens answers at once. One that took the connection and stays silent serves
             // another client
             err_msg->at = before;
-            mmgr_line_put(err_msg, plan.name);
-            mmgr_line_put(err_msg, " accepted the connection and did not answer. Another debugger can have it");
+            cli_message_put(&(CliMessageCfg){.id = "debug-launch.accepted-connection-did-not",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){plan.name},
+                                             .count = 1u});
         }
         g_platform_guard->persistent_buf_release(start.node, g_cli_debug_owner);
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
@@ -498,8 +502,11 @@ int cli_debug_start(const CliDebugRootCfg *args)
             if (EMBED_CALL(cli_dap_err_msg_command_seq.answer, CliDapErrMsgCommandSeqCfg, .dap = place->dap, .seq = seq,
                            .err_msg = err_msg) != 0)
             {
-                mmgr_line_put(err_msg, adapter_id);
-                mmgr_line_put(err_msg, " did not report it was ready");
+                cli_message_put(&(CliMessageCfg){.id = "debug-launch.did-not-report-ready",
+                                                 .out = err_msg,
+                                                 .names = (const char *const[]){"adapter_id"},
+                                                 .values = (const char *const[]){adapter_id},
+                                                 .count = 1u});
             }
             return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
         }

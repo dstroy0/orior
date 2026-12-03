@@ -10,6 +10,7 @@
 #include "../comms/comms.h"
 #include "../comms/interface.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // how long a command line waits for the window's answer in milliseconds
@@ -132,8 +133,11 @@ int cli_reach_store_in(const CliReachCfg *args)
     EMBED_CALL(reach_folder, ReachCtx, .home = args->home, .folder = folder);
     if (!EMBED_CALL(cli_words_err_msg_internal.private_folder_init, CliWordsErrMsgCtx, .folder = folder))
     {
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": cannot make the folder private to you");
+        cli_message_put(&(CliMessageCfg){.id = "reach.cannot-make-folder-private",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(reach_file, ReachCtx, .folder_read = folder, .before = "", .process = args->process, .path = path);
@@ -152,8 +156,11 @@ int cli_reach_store_in(const CliReachCfg *args)
                     .size = out.at) ||
         !EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .from_text = adjacent, .to = path))
     {
-        mmgr_line_put(args->err_msg, folder);
-        mmgr_line_put(args->err_msg, ": cannot write the file of the window");
+        cli_message_put(&(CliMessageCfg){.id = "reach.cannot-write-file-window",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return 0;
     }
     return 1;
@@ -164,7 +171,7 @@ int cli_reach_store(const CliReachCfg *args)
     char home[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, "impero has no home folder");
+        mmgr_line_put(args->err_msg, cli_message("reach.impero-no-home-folder"));
         return 0;
     }
     return EMBED_CALL(cli_reach.store_in, CliReachCfg, .home = home, .process = cli_process_own(), .root = args->root,
@@ -266,7 +273,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     char channel[64];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(err_msg, "the system did not give a secret");
+        mmgr_line_put(err_msg, cli_message("comms.system-did-not-give"));
         return 0;
     }
     VerbaLinea id_line = {id, sizeof(id), 0ULL};
@@ -298,7 +305,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     }
     if (!mmgr_line_ok(&request_line))
     {
-        mmgr_line_put(err_msg, "the command does not fit what is sent");
+        mmgr_line_put(err_msg, cli_message("reach.command-does-not-fit"));
         return 0;
     }
     unsigned long long delivered = 0ULL;
@@ -315,8 +322,11 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
     if (!EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = CLI_REACH_WAIT,
                     .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
     {
-        mmgr_line_put(err_msg, "the window did not answer, received by ");
-        mmgr_line_decimal(err_msg, delivered, 1u);
+        cli_message_put(&(CliMessageCfg){.id = "reach.window-did-not-answer",
+                                         .out = err_msg,
+                                         .number_names = (const char *const[]){"delivered"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(delivered)},
+                                         .number_count = 1u});
         return 0;
     }
     // a held command's answer comes when a person answers in the window. Thus the wait has no short bound
@@ -326,7 +336,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
         if (!EMBED_CALL(cli_ipc_client.next, CliIpcClientCfg, .client = client, .wait = CLI_REACH_HELD_WAIT,
                         .channel_out = reply_channel, .from = from, .body_verba_linea_pointer = &body))
         {
-            mmgr_line_put(err_msg, "the window accepted the command and did not answer");
+            mmgr_line_put(err_msg, cli_message("reach.window-accepted-command-did"));
             return 0;
         }
     }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // servers_plugins_program.c: what a plugin's server starts as. That is the program that its toolchain finds, and the
 // arguments and options that it starts with. In each, `{folder}` is the folder that holds the program
+#include "../messages/messages.h"
 #include "../toolchains/toolchains.h"
 #include "servers_internal.h"
 
@@ -24,7 +25,7 @@ int cli_servers_plugin_program(const CliServersErrMsgJsonCtx *args)
     args->folder_out[0] = '\0';
     if (name == NULL)
     {
-        mmgr_line_put(err_msg, "the plugin server has no program");
+        mmgr_line_put(err_msg, cli_message("servers-plugins-program.plugin-server-no-program"));
         return 0;
     }
     if (toolchain == NULL)
@@ -57,10 +58,11 @@ int cli_servers_plugin_program(const CliServersErrMsgJsonCtx *args)
         !EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = found.folder, .names = names,
                     .count = 1u, .path = args->program))
     {
-        mmgr_line_put(err_msg, name);
-        mmgr_line_put(err_msg, " is not found: File, Toolchains opens ");
-        mmgr_line_put(err_msg, toolchain);
-        mmgr_line_put(err_msg, "'s install page or takes its folder");
+        cli_message_put(&(CliMessageCfg){.id = "servers-plugins-program.not-found-file-toolchains",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"name", "toolchain"},
+                                         .values = (const char *const[]){name, toolchain},
+                                         .count = 2u});
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = args->folder_out, .src = found.folder, .bytes = CLI_PATH_MAX_LEN});

@@ -4,6 +4,7 @@
 // Also the request that stops the statement it runs, sent on a connection of its own. Last, a string written as
 // PostgreSQL reads it back
 #include "../machine/net.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "pg_internal.h"
 
@@ -77,7 +78,7 @@ int cli_pg_cancel_send(const CliPgCfg *args)
                     .size = length))
     {
         EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
-        mmgr_line_put(args->err_msg, "cannot send the cancel request");
+        mmgr_line_put(args->err_msg, cli_message("pg-cancel.cannot-send-cancel-request"));
         return 0;
     }
     // the server closes the connection once it has the request

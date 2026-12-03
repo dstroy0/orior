@@ -3,6 +3,7 @@
 // pages_lines.c: the lines a reading of a paged text gives, in one cell sized to the lines requested and the bytes
 // read
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "pages_internal.h"
 
 typedef struct
@@ -54,7 +55,7 @@ int cli_page_lines_reserve(const CliPagesLinesLinesFirstCtx *args)
         EMBED_CALL(lines_heads, PagesLinesCtx, .lines_max = lines_max) + text_max, g_cli_editor_owner);
     if (cell == NULL)
     {
-        mmgr_line_put(args->err_msg, "not enough memory for the lines");
+        mmgr_line_put(args->err_msg, cli_message("pages-lines.not-enough-memory-lines"));
         return 0;
     }
     EMBED_CALL(lines_layout, PagesLinesCtx, .lines = args->lines, .cell = cell, .lines_max = lines_max,
@@ -111,9 +112,12 @@ int cli_page_block_read(const CliPagesLinesCtx *args)
         }
         if (*block_max == 1ULL)
         {
-            mmgr_line_put(args->err_msg, "line ");
-            mmgr_line_decimal(args->err_msg, args->from + 1ULL, 1u);
-            mmgr_line_put(args->err_msg, " is longer than a reading of the text contains");
+            cli_message_put(
+                &(CliMessageCfg){.id = "pages-lines.line-longer-than-reading",
+                                 .out = args->err_msg,
+                                 .number_names = (const char *const[]){"ull"},
+                                 .numbers = (const unsigned long long[]){(unsigned long long)(args->from + 1ULL)},
+                                 .number_count = 1u});
             return 0;
         }
         *block_max /= 2ULL;

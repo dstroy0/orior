@@ -4,6 +4,7 @@
 // a tool's output read. Last, the file that a job's build made, read back from its id and the lines that its build
 // printed
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -30,8 +31,11 @@ int cli_executables_program(const CliExecutablesToolCfg *args)
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "no toolchain ");
-        mmgr_line_put(err_msg, args->tool);
+        cli_message_put(&(CliMessageCfg){.id = "executables.no-toolchain",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"tool"},
+                                         .values = (const char *const[]){args->tool},
+                                         .count = 1u});
         return 0;
     }
     unsigned int count = 0u;
@@ -53,9 +57,11 @@ int cli_executables_program(const CliExecutablesToolCfg *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
                                           .object = one, .name = "name"),
                        .length_pointer = NULL);
-        mmgr_line_put(err_msg, (displayed != NULL) ? displayed : args->tool);
-        mmgr_line_put(err_msg,
-                      " builds it, and is not found: File, Toolchains opens its install page or takes its folder");
+        cli_message_put(&(CliMessageCfg){.id = "executables.builds-not-found-file",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"tool"},
+                                         .values = (const char *const[]){(displayed != NULL) ? displayed : args->tool},
+                                         .count = 1u});
     }
     g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
@@ -242,7 +248,7 @@ EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
         g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        mmgr_line_put(err_msg, "cargo metadata has no target_directory");
+        mmgr_line_put(err_msg, cli_message("executables.cargo-metadata-no-target"));
         return 0;
     }
     memor.cpy(&(MemoriaCfg){
@@ -327,8 +333,11 @@ int cli_dotnet_artifact(const CliExecutablesNameOutErrMsgCtx *args)
         return 1;
     }
     g_platform_guard->persistent_buf_release(read, g_cli_executables_owner);
-    mmgr_line_put(args->err_msg, "dotnet named no file for ");
-    mmgr_line_put(args->err_msg, args->name);
+    cli_message_put(&(CliMessageCfg){.id = "executables.dotnet-named-no-file",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
     return 0;
 }
 
@@ -352,8 +361,11 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
     if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->id, .other = "executable/", .cap = CLI_POOL_BYTES})) ||
         (colon == NULL) || (colon < (args->id + 11)))
     {
-        mmgr_line_put(args->err_msg, args->id);
-        mmgr_line_put(args->err_msg, " is not an executable job");
+        cli_message_put(&(CliMessageCfg){.id = "executables.not-executable-job",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         return 0;
     }
     char script[CLI_PATH_MAX_LEN];
@@ -381,8 +393,11 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
         EMBED_CALL(cli_executables_name_out_folder_internal.type_get, CliExecutablesNameOutFolderCtx, .name = base);
     if (type == CLI_TYPE_NONE)
     {
-        mmgr_line_put(args->err_msg, script);
-        mmgr_line_put(args->err_msg, " is not a build script");
+        cli_message_put(&(CliMessageCfg){.id = "executables.not-build-script",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"script"},
+                                         .values = (const char *const[]){script},
+                                         .count = 1u});
         return 0;
     }
     char file[CLI_NAME_MAX_LEN];
@@ -491,8 +506,11 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
         char *const spec = EMBED_CALL(cli_executables_walk_internal.text_alloc, CliExecutablesWalkCtx, .path = full);
         if (spec == NULL)
         {
-            mmgr_line_put(args->err_msg, script);
-            mmgr_line_put(args->err_msg, ": cannot read it");
+            cli_message_put(&(CliMessageCfg){.id = "executables.cannot-read",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"script"},
+                                             .values = (const char *const[]){script},
+                                             .count = 1u});
             return 0;
         }
         found = EMBED_CALL(cli_executables_text_exe_internal.spec_init, CliExecutablesTextExeCtx, .text = spec,
@@ -500,8 +518,11 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
         g_platform_guard->persistent_buf_release(spec, g_cli_executables_owner);
         if (!found)
         {
-            mmgr_line_put(args->err_msg, script);
-            mmgr_line_put(args->err_msg, " is not a PyInstaller spec");
+            cli_message_put(&(CliMessageCfg){.id = "executables.not-pyinstaller-spec",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"script"},
+                                             .values = (const char *const[]){script},
+                                             .count = 1u});
             return 0;
         }
         const char *const parts[2] = {folder, under};
@@ -509,8 +530,11 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
     }
     if (found && !EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->path))
     {
-        mmgr_line_put(args->err_msg, "the build made no ");
-        mmgr_line_put(args->err_msg, args->path);
+        cli_message_put(&(CliMessageCfg){.id = "executables.build-made-no",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
         return 0;
     }
     return found;

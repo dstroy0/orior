@@ -8,6 +8,7 @@
 // under it, and a key `*` names every key. A program name is whole, with no pattern. The reader answers once for each
 // right of each plugin, and plugin_state/<id>.rights.json keeps the answers
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../plugins/plugins.h"
 #include "../text/json_tree.h"
 #include "../text/patterns.h"
@@ -225,7 +226,7 @@ int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args)
 {
     if ((args->right >= CLI_SCRIPTS_RIGHTS) || (args->answer > CLI_SCRIPTS_ALLOWED) || (args->id == NULL))
     {
-        mmgr_line_put(args->err_msg, "no such right or answer");
+        mmgr_line_put(args->err_msg, cli_message("scripts-rights.no-such-right-answer"));
         return 0;
     }
     unsigned int answers[CLI_SCRIPTS_RIGHTS];
@@ -260,7 +261,7 @@ int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args)
     if (!EMBED_CALL(cli_path_bytes_internal.private_file_write, CliPathBytesCtx, .path = path,
                     .bytes = (const unsigned char *)text, .size = store.at, .fresh = 1))
     {
-        mmgr_line_put(args->err_msg, "cannot write the answer into the orior folder");
+        mmgr_line_put(args->err_msg, cli_message("scripts-rights.cannot-write-answer-into"));
         return 0;
     }
     return 1;
