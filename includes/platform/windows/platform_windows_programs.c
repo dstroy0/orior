@@ -1,12 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_windows_programs.c: a program started and held on Windows. Its environment block comes from this process's
-// and the start's settings, and its output and errors are piped back apart. A detached program starts with no console
-// inside a job of its own through the job list attribute, and so the end of the job ends every process that it
-// starts. A terminal's shell starts in a pseudo-console of its own, its output read and its keys written through the
+// and the start's settings. Its output and its errors come back on pipes of their own. A detached program starts with
+// no console inside a job of its own, through the job list attribute. Thus the end of the job ends every process that
+// it starts.
+//
+// A terminal's shell starts in a pseudo-console of its own. Its output comes back and its keys go in through the
 // console's pipes. Each start works in a cell of its own, and its child inherits only the handles that the start lists.
-// A job holds the processor mask of a program and counts its processor time, and a suspended program waits on its
-// first thread until it is resumed
+// A job holds the processor mask of a program and counts its processor time. A suspended program waits on its first
+// thread until platform_program_resumed lets it run
 #include "../platform_internal.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -635,8 +637,13 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
     }
     // A confined program with no box has no console at all. The host of a console is a process of the job, past its
     // one. Its standard handles are its pipes. A program with a box keeps a console with no window. A child of it then
-    // opens no window of its own
-    const int windowless = start->detached || start->windowless;
+    // opens no window of its own.
+    //
+    // A process with no console window, as the editor's window, can start a program whose ends are pipes, the null
+    // device or a file. A console window of that program shows none of its output. The program then gets a console
+    // with no window
+    const int ends_away = (start->output != PLATFORM_OUTPUT_OWN) && !start->input_own;
+    const int windowless = start->detached || start->windowless || (ends_away && (GetConsoleWindow() == NULL));
     const DWORD console =
         (start->confined && (start->box == NULL)) ? DETACHED_PROCESS : (windowless ? CREATE_NO_WINDOW : 0u);
     const DWORD flags = CREATE_UNICODE_ENVIRONMENT | platform_start_class(start->priority) | console |

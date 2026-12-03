@@ -524,7 +524,7 @@ includes/platform/posix/posix_registry.c	2
 includes/platform/posix/posix_sea.c	1
 includes/platform/posix/posix_system.c	1
 includes/platform/posix/posix_transfer.c	2
-includes/platform/windows/platform_windows_programs.c	5
+includes/platform/windows/platform_windows_programs.c	1
 includes/platform/windows/windows_clipboard.c	4
 includes/platform/windows/windows_connect.c	2
 includes/platform/windows/windows_container.c	1

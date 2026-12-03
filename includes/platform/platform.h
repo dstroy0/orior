@@ -680,6 +680,9 @@ typedef struct
 // its own that counts its processor time. Where the caller gives `refusal` and `suspended` is 0, a program that the
 // system cannot run is a failed start on every system.
 //
+// On Windows a process with no console window can start a program whose output and input are not its own. That program
+// gets a console with no window, as a `windowless` start does.
+//
 // Where `confined`, the kernel refuses each child process that the program starts, and the program has no right past
 // those of this process. On Windows its job holds one process at most and lets nothing break away, and the program has
 // no console. On Linux a seccomp filter refuses each fork and each clone of a process, and on macOS the sandbox denies
