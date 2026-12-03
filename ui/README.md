@@ -47,7 +47,7 @@ Checks: the app's harness holding that the line's nodes are reached from a recor
 4. `python utils/test/harness.py window check` runs the window's checks, and `python utils/test/harness.py window test` sweeps every command and option of the command line over a window of its own.
 5. The feature is committed and pushed once all of it passes.
 
-Every program the tree builds is named orior_<thing>, and `bin_names.tsv` at the top of the tree is the one place the names are retained: a row an id, its name, what it is, where its sources are and where it is built to. A build script, the harness and the window's scripts read a name from there by its id and write none of their own.
+Every program the tree builds is named orior_<thing>, and `bin_names.tsv` at the top of the tree alone keeps the names: a row an id, its name, what it is, where its sources are and where it is built to. A build script, the harness and the window's scripts read a name from there by its id and write none of their own.
 
 ## Testing it
 
