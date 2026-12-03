@@ -109,19 +109,17 @@ long long cli_tessera_service_ran(const CliTesseraServiceRunCfg *args)
         {
             break;
         }
-        // The whole output takes what fits beside its terminator. The loop reads the rest of the program's output and
-        // drops it: the program never waits on a full pipe
-        if (args->out != NULL)
-        {
-            for (unsigned long long at = 0ULL; (at < got) && ((written + 1ULL) < args->capacity); at += 1ULL)
-            {
-                args->out[written] = piece[at];
-                written += 1ULL;
-            }
-            continue;
-        }
         for (unsigned long long at = 0ULL; at < got; at += 1ULL)
         {
+            if (args->out != NULL)
+            {
+                if ((written + 1ULL) < args->capacity)
+                {
+                    args->out[written] = piece[at];
+                    written += 1ULL;
+                }
+                continue;
+            }
             if ((piece[at] == '\n') || (held == (sizeof(line) - 1u)))
             {
                 tessera_service_printed(args->job, line, held);
