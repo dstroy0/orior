@@ -29,11 +29,11 @@ static const char s_code[] =
     "return 'written'; }));\n"
     "orior.commands.on('files', async () => (await orior.tree.files()).sort());\n"
     "orior.commands.on('relative', (path) => orior.tree.relative(path));\n"
-    "orior.commands.on('keep', (value) => tried(async () => { await orior.secrets.write('token', value); "
+    "orior.commands.on('store', (value) => tried(async () => { await orior.secrets.write('token', value); "
     "return orior.secrets.read('token'); }));\n"
     "orior.commands.on('forget', () => tried(async () => { await orior.secrets.write('token', null); "
     "return orior.secrets.read('token'); }));\n"
-    "orior.commands.on('keepUnlisted', () => tried(() => orior.secrets.write('other', 'kept')));\n"
+    "orior.commands.on('storeUnlisted', () => tried(() => orior.secrets.write('other', 'kept')));\n"
     "orior.commands.on('grow', () => { const all = []; for (;;) { all.push(new Array(1 << 20).fill(all.length)); } "
     "});\n"
     "orior.commands.on('spawn', (program) => new Promise((resolve) => {\n"
@@ -54,7 +54,7 @@ static const char s_code[] =
     "  child.on('close', (code) => resolve(out + ':' + code));\n"
     "  child.stdin.end();\n"
     "}));\n"
-    "orior.keep(() => ({ count }));\n";
+    "orior.saveState(() => ({ count }));\n";
 static const char s_manifest[] =
     "{\"id\": \"counter\", \"name\": \"Counter\", \"version\": \"1.0.0\", \"type\": \"script\", "
     "\"api\": 5, \"main\": \"plugin.js\", \"resources\": {\"memoryMiB\": 64}, \"reads\": [\"a.txt\"], "
@@ -100,7 +100,7 @@ static void counter_written(void)
     cli_unity_folder("scripts_tree", s_tree);
     file_written(s_tree, "a.txt", "hello");
     file_written(s_tree, "b.txt", "unlisted");
-    file_written(s_tree, "out/keep.txt", "");
+    file_written(s_tree, "out/store.txt", "");
     EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = s_tree);
     s_written = 1;
 }
@@ -167,7 +167,7 @@ void test_an_ask_starts_the_host_and_answers(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts.running, CliScriptsCfg, .id = "counter"));
 }
 
-void test_the_kept_state_comes_back_after_a_stop(void)
+void test_the_stored_state_comes_back_after_a_stop(void)
 {
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("count", "1"), s_why);
     EMBED_CALL(cli_scripts.stop, CliScriptsCfg, .id = "counter");
@@ -248,14 +248,14 @@ void test_a_whole_path_in_the_tree_gives_its_path_from_the_top(void)
 {
     counter_written();
     char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "out/keep.txt", .joined = path);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tree, .relative = "out/store.txt", .joined = path);
     char value[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea quoted = {value, sizeof(value), 0ULL};
     EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &quoted,
                .text_bytes = (const unsigned char *)path, .length = CLI_UNITY_LENGTH(path));
     (void)mmgr_line_finish(&quoted);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("relative", value), s_why);
-    TEST_ASSERT_EQUAL_STRING("\"out/keep.txt\"", s_answer);
+    TEST_ASSERT_EQUAL_STRING("\"out/store.txt\"", s_answer);
 }
 
 void test_a_path_outside_the_tree_gives_null(void)
@@ -278,11 +278,11 @@ static void keychain_required(void)
                      .account = "probe", .err_msg = &err_msg);
 }
 
-void test_a_secret_that_the_plugin_keeps_reads_back(void)
+void test_a_secret_that_the_plugin_stores_reads_back(void)
 {
     keychain_required();
     counter_answered(CLI_SCRIPTS_SECRETS, CLI_SCRIPTS_ALLOWED);
-    TEST_ASSERT_TRUE_MESSAGE(counter_asked("keep", "\"kept token\""), s_why);
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("store", "\"kept token\""), s_why);
     TEST_ASSERT_EQUAL_STRING("\"kept token\"", s_answer);
 }
 
@@ -290,7 +290,7 @@ void test_a_secret_that_the_plugin_forgets_reads_null(void)
 {
     keychain_required();
     counter_answered(CLI_SCRIPTS_SECRETS, CLI_SCRIPTS_ALLOWED);
-    TEST_ASSERT_TRUE_MESSAGE(counter_asked("keep", "\"kept token\""), s_why);
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("store", "\"kept token\""), s_why);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("forget", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("null", s_answer);
 }
@@ -298,7 +298,7 @@ void test_a_secret_that_the_plugin_forgets_reads_null(void)
 void test_a_secret_of_a_key_that_secrets_does_not_list_is_refused(void)
 {
     counter_answered(CLI_SCRIPTS_SECRETS, CLI_SCRIPTS_ALLOWED);
-    TEST_ASSERT_TRUE_MESSAGE(counter_asked("keepUnlisted", "null"), s_why);
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("storeUnlisted", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("\"refused\"", s_answer);
 }
 

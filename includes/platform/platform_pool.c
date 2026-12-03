@@ -844,31 +844,31 @@ void platform_text_reset(PlatformText *text)
 void platform_text_cut(PlatformText *text, unsigned long long size)
 {
     const unsigned long long held = platform_text_size(text);
-    const unsigned long long kept = (size < held) ? size : held;
+    const unsigned long long retained = (size < held) ? size : held;
     const unsigned long long flushed = (unsigned long long)text->line.flushed;
-    if ((text->tier == PLATFORM_TIER_MOVABLE) && (kept >= flushed))
+    if ((text->tier == PLATFORM_TIER_MOVABLE) && (retained >= flushed))
     {
         // the cut is inside the stage, and the bytes before it stay where they are
         platform_text_unviewed(text);
-        text->line.at = (size_t)(kept - flushed);
+        text->line.at = (size_t)(retained - flushed);
         return;
     }
     platform_text_reset(text);
     if (text->tier != PLATFORM_TIER_MOVABLE)
     {
         // the cell holds every byte of the text, and the cut is at or below its size
-        text->line.at = (size_t)kept;
+        text->line.at = (size_t)retained;
         return;
     }
     // the last part of a stage before the cut goes back into the stage, and the cell keeps the bytes before it
-    const unsigned long long base = kept - (kept % PLATFORM_TEXT_STAGE_BYTES);
+    const unsigned long long base = retained - (retained % PLATFORM_TEXT_STAGE_BYTES);
     const int read =
-        (kept == base) || g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
+        (retained == base) || g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
                                                                                  .offset = (size_t)base,
                                                                                  .dst = text->stage,
-                                                                                 .bytes = (size_t)(kept - base)});
+                                                                                 .bytes = (size_t)(retained - base)});
     text->line.flushed = (size_t)((read != 0) ? base : 0ULL);
-    text->line.at = (size_t)((read != 0) ? (kept - base) : 0ULL);
+    text->line.at = (size_t)((read != 0) ? (retained - base) : 0ULL);
 }
 
 void platform_text_ended(PlatformText *text)

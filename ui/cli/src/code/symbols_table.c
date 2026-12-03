@@ -88,18 +88,18 @@ EMBED_INLINE void cli_run_merged_with(const SymbolsTableCtx *args, CliRunMergedC
                                    .bytes = sizeof(CliBranchRecord),
                                    .order = cli_record_order});
     // the records kept from the order, moved down over the empty ones, then the merge from the end of both
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < s_ordered; at += 1u)
     {
         if (s_order[at].place != CLI_BRANCHES_MAX)
         {
-            s_order[kept] = s_order[at];
-            kept += 1u;
+            s_order[retained] = s_order[at];
+            retained += 1u;
         }
     }
-    unsigned int from_order = kept;
+    unsigned int from_order = retained;
     unsigned int from_run = s_run_count;
-    unsigned int to = kept + s_run_count;
+    unsigned int to = retained + s_run_count;
     while (from_run != 0u)
     {
         const int order_first = (from_order != 0u) && (s_order[from_order - 1u].hash > s_run[from_run - 1u].hash);
@@ -115,7 +115,7 @@ EMBED_INLINE void cli_run_merged_with(const SymbolsTableCtx *args, CliRunMergedC
             s_order[to] = s_run[from_run];
         }
     }
-    s_ordered = kept + s_run_count;
+    s_ordered = retained + s_run_count;
     s_emptied = 0u;
     s_run_count = 0u;
 }

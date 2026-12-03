@@ -42,8 +42,8 @@ static void query_log_said(unsigned long long queries, const char *word)
 static void record_stored(const char *key, const char *answer, unsigned int word, const char *refusal)
 {
     const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    QueryRecorded *kept = query_recorded(&s_identity_record, key, length);
-    if (kept == NULL)
+    QueryRecorded *retained = query_recorded(&s_identity_record, key, length);
+    if (retained == NULL)
     {
         QueryRecorded added;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &added, .bytes = sizeof(added), .val = 0);
@@ -52,11 +52,11 @@ static void record_stored(const char *key, const char *answer, unsigned int word
         {
             return;
         }
-        kept = (QueryRecorded *)platform_array_at(&s_identity_record.records, s_identity_record.records.count - 1ULL);
+        retained = (QueryRecorded *)platform_array_at(&s_identity_record.records, s_identity_record.records.count - 1ULL);
     }
-    (void)identity_name_set(kept->answer, sizeof(kept->answer), answer, PLATFORM_TEXT_TO_TERMINATOR);
-    kept->word = word;
-    (void)identity_name_set(kept->refusal, sizeof(kept->refusal), refusal, PLATFORM_TEXT_TO_TERMINATOR);
+    (void)identity_name_set(retained->answer, sizeof(retained->answer), answer, PLATFORM_TEXT_TO_TERMINATOR);
+    retained->word = word;
+    (void)identity_name_set(retained->refusal, sizeof(retained->refusal), refusal, PLATFORM_TEXT_TO_TERMINATOR);
 }
 
 int question_alike(const IdentityCode *code, const HostCases *host, const unsigned int *places, RunQuestion *question,
@@ -359,15 +359,15 @@ int host_answers_read(const char *answers, int whole, HostAnswers *host)
         host_answers_ended(host);
         return 0;
     }
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < host->count; at += 1ULL)
     {
         HostCases *const later = &host->chain[at];
-        HostCases *const earlier = (kept != 0ULL) ? &host->chain[kept - 1ULL] : NULL;
+        HostCases *const earlier = (retained != 0ULL) ? &host->chain[retained - 1ULL] : NULL;
         if ((earlier == NULL) || !identity_same(earlier->number.text, later->number.text))
         {
-            host->chain[kept] = *later;
-            kept += 1ULL;
+            host->chain[retained] = *later;
+            retained += 1ULL;
             continue;
         }
         if (whole)
@@ -381,7 +381,7 @@ int host_answers_read(const char *answers, int whole, HostAnswers *host)
             earlier->count += 1u;
         }
     }
-    host->count = kept;
+    host->count = retained;
     return 1;
 }
 

@@ -449,14 +449,14 @@ unsigned int krs_frame_written(char *out, size_t cap, size_t *at, const KrsFrame
         if (before != NULL)
         {
             // Keep the line as the ruleset gave it. Each fixed register it names by its number gets its placeholder.
-            char kept[KRS_FRAME_LINE];
+            char retained[KRS_FRAME_LINE];
             {
-                VerbaLinea buffer_line = mmgr_line_over(kept, sizeof(kept));
+                VerbaLinea buffer_line = mmgr_line_over(retained, sizeof(retained));
                 mmgr_line_put(&buffer_line, before);
                 (void)mmgr_line_finish(&buffer_line);
             }
-            (void)krs_fixed_placed(kept, sizeof(kept));
-            *at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = cap, .at = *at, .text = kept});
+            (void)krs_fixed_placed(retained, sizeof(retained));
+            *at = verba_textus.put(&(VerbaTextusCfg){.out = out, .cap = cap, .at = *at, .text = retained});
             *at = verba_littera.ch(&(VerbaLitteraCfg){.out = out, .cap = cap, .at = *at, .ch = '\n'});
             written += 1u;
             {

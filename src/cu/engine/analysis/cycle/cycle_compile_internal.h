@@ -93,7 +93,7 @@ void cycle_image_ended(CycleImage *image);
 
 // `count` bytes of `from` that the process keeps, in a movable cell of their own with a byte 0 after them. The
 // handle, or NULL where the pool cannot meet the cell
-const void *cycle_kept(const void *from, unsigned long long count);
+const void *cycle_source_cell(const void *from, unsigned long long count);
 
 int cycle_environment_set(const char *name);
 

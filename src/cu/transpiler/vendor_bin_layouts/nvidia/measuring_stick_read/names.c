@@ -333,16 +333,16 @@ void stick_names_made(void)
         names_gathered(&s_engine[engine].operations, s_name, &count);
     }
     stick_sorted(s_name, count, sizeof(StickName), names_order);
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if ((kept == 0u) || (stick_text_order(s_name[kept - 1u].text, s_name[at].text) != 0))
+        if ((retained == 0u) || (stick_text_order(s_name[retained - 1u].text, s_name[at].text) != 0))
         {
-            s_name[kept] = s_name[at];
-            kept += 1u;
+            s_name[retained] = s_name[at];
+            retained += 1u;
         }
     }
-    s_names = kept;
+    s_names = retained;
     names_numbered(&s_listed);
     names_numbered(&s_ruleset);
     for (unsigned int engine = 0u; engine < s_engines; engine += 1u)

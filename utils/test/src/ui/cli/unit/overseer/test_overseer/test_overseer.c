@@ -64,7 +64,7 @@ void test_each_event_gives_its_state(void)
     }
 }
 
-void test_an_ask_keeps_the_state(void)
+void test_an_ask_leaves_the_state(void)
 {
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = "plugin", .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_READY);

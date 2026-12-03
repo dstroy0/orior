@@ -92,16 +92,16 @@ def main():
           % (scored[0][0] / se_train, format(given.masks, ",")))
     print()
 
-    keep = [scored[rank][1] for rank in range(min(12, len(scored)))]
+    retain = [scored[rank][1] for rank in range(min(12, len(scored)))]
     print("  measuring those same masks on nonces %s to %s, which they have never seen..."
           % (format(given.train, ","), format(given.train + given.test, ",")))
-    tested = bias_over([masks[index] for index in keep], given.train, given.test)
+    tested = bias_over([masks[index] for index in retain], given.train, given.test)
 
     se_test = math.sqrt(given.test)
     print()
     print("    rank   alpha        beta (bit)   train sd   TEST sd")
     survived = 0
-    for rank, index in enumerate(keep):
+    for rank, index in enumerate(retain):
         alpha, beta = masks[index]
         train_sd = scored[rank][2] / se_train
         test_dev = (2 * tested[rank]) - given.test

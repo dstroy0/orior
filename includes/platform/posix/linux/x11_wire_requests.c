@@ -312,8 +312,8 @@ int x11_get_property(X11Wire *wire, X11Id window, X11Id property, X11Id type, X1
     property_out->type = x11_u32(head + 8);
     property_out->after = x11_u32(head + 12);
     const unsigned long long value = (unsigned long long)x11_u32(head + 16) * (property_out->format / 8u);
-    const unsigned long long kept = (value < property_out->capacity) ? value : property_out->capacity;
-    property_out->bytes = x11_reply_take(wire, property_out->out, kept);
+    const unsigned long long retained = (value < property_out->capacity) ? value : property_out->capacity;
+    property_out->bytes = x11_reply_take(wire, property_out->out, retained);
     if (property_out->format == 16u)
     {
         // each unit of 16 bits from the order of the wire into the order of the host

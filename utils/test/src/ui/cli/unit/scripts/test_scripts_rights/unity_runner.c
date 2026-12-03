@@ -14,7 +14,7 @@ extern void test_writes_names_only_the_files_its_pattern_names(void);
 extern void test_a_path_outside_the_tree_is_never_named(void);
 extern void test_reaches_names_a_host_and_the_hosts_under_a_star(void);
 extern void test_a_plugin_that_lists_nothing_names_nothing(void);
-extern void test_the_store_keeps_one_answer_for_each_right(void);
+extern void test_the_store_holds_one_answer_for_each_right(void);
 
 
 /*=======Mock Management=====*/
@@ -94,7 +94,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_plugin_that_lists_nothing_names_nothing");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_store_keeps_one_answer_for_each_right");
+      UnityPrint("  test_the_store_holds_one_answer_for_each_right");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -107,7 +107,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_path_outside_the_tree_is_never_named, "test_a_path_outside_the_tree_is_never_named", 85);
   run_test(test_reaches_names_a_host_and_the_hosts_under_a_star, "test_reaches_names_a_host_and_the_hosts_under_a_star", 96);
   run_test(test_a_plugin_that_lists_nothing_names_nothing, "test_a_plugin_that_lists_nothing_names_nothing", 106);
-  run_test(test_the_store_keeps_one_answer_for_each_right, "test_the_store_keeps_one_answer_for_each_right", 113);
+  run_test(test_the_store_holds_one_answer_for_each_right, "test_the_store_holds_one_answer_for_each_right", 113);
 
   return UNITY_END();
 }

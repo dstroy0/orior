@@ -369,7 +369,7 @@ PLATFORM_DEVICE_KERNEL(platform_device_flags_kernel, const unsigned char *in, un
 
 // The scatter of a selection. Each thread writes each byte that is not 0 at its place, the exclusive prefix of the
 // flags (`place`). No two kept bytes share a place, and the places keep the order of the input (`place_order`)
-PLATFORM_DEVICE_KERNEL(platform_device_kept_kernel, const unsigned char *in, const unsigned int *places,
+PLATFORM_DEVICE_KERNEL(platform_device_selected_kernel, const unsigned char *in, const unsigned int *places,
                        unsigned char *out, unsigned long long count)
 #if defined(__CUDACC__)
 {
@@ -790,7 +790,7 @@ static int platform_device_epoch_waited(unsigned long long epoch)
 // The driver opened, and four calls through it. They read and set the stack of each thread, take the memory of the
 // pool, and map the staging region. The table of the driver below defines them
 static int platform_device_driver_opened(void);
-static int platform_device_status_kept(int status);
+static int platform_device_status_recorded(int status);
 static int platform_device_stack_read(unsigned long long *bytes);
 static int platform_device_stack_set(unsigned long long bytes);
 static int platform_device_memory_taken(unsigned long long bytes, void **memory);
@@ -1115,9 +1115,9 @@ static unsigned int platform_device_walk_blocks(unsigned long long count)
 }
 
 extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned char *out, unsigned long long count,
-                                              unsigned long long *kept)
+                                              unsigned long long *retained)
 {
-    *kept = 0ULL;
+    *retained = 0ULL;
     if (count == 0ULL)
     {
         return 1;
@@ -1141,12 +1141,12 @@ extern "C" int platform_device_bytes_selected(const unsigned char *in, unsigned 
              platform_device_scanned_u32(place_words, place_words, count, 0);
     if (ok)
     {
-        PLATFORM_DEVICE_LAUNCH(platform_device_kept_kernel, platform_device_walk_blocks(count),
+        PLATFORM_DEVICE_LAUNCH(platform_device_selected_kernel, platform_device_walk_blocks(count),
                                PLATFORM_DEVICE_SPAN_THREADS, 0u, in, place_words, out, count);
         ok = platform_device_crossed_out(&last_place, &place_words[count - 1ULL], sizeof(last_place));
     }
     platform_device_given(places, platform_place_g_program_owner);
-    *kept = (ok != 0) ? ((unsigned long long)last_place + last_flag) : 0ULL;
+    *retained = (ok != 0) ? ((unsigned long long)last_place + last_flag) : 0ULL;
     return ok;
 }
 
@@ -1455,7 +1455,7 @@ static int platform_device_program_loaded(void)
         {
             (void)platform_file_close(file);
         }
-        const int loaded = read && platform_device_status_kept(s_driver.module_load(&s_program_module, image));
+        const int loaded = read && platform_device_status_recorded(s_driver.module_load(&s_program_module, image));
         platform_cell_released(image, platform_place_g_program_owner);
         if (!loaded)
         {
@@ -1476,13 +1476,13 @@ extern "C" int platform_device_kernel_launched(PlatformDeviceKernelHandle *handl
         return 0;
     }
     if ((handle->kernel == NULL) &&
-        !platform_device_status_kept(s_driver.function_get(&handle->kernel, s_program_module, handle->name)))
+        !platform_device_status_recorded(s_driver.function_get(&handle->kernel, s_program_module, handle->name)))
     {
         handle->kernel = NULL;
         s_launch_refused = 1;
         return 0;
     }
-    const int launched = platform_device_status_kept(s_driver.launch(
+    const int launched = platform_device_status_recorded(s_driver.launch(
         handle->kernel, blocks.x, blocks.y, blocks.z, threads.x, threads.y, threads.z, shared_bytes, NULL, args, NULL));
     s_launch_refused = s_launch_refused || !launched;
     return launched;
@@ -1660,7 +1660,7 @@ extern "C" const PlatformDeviceLinker *platform_device_linker_opened(void)
 }
 
 // 1 where the driver gave the call the status 0. Else the status stays for platform_device_failure_named, and 0
-static int platform_device_status_kept(int status)
+static int platform_device_status_recorded(int status)
 {
     s_driver_status = (status != 0) ? status : s_driver_status;
     return status == 0;
@@ -1691,7 +1691,7 @@ extern "C" int platform_device_bounded_launched(void *kernel, unsigned int block
     const PlatformDeviceArrival first = platform_device_arrival_next(1u);
     PLATFORM_DEVICE_LAUNCH(platform_device_stamp_kernel, 1, 1, 0u, &stamps[0], first);
     bounded->status = s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL);
-    if (!platform_device_status_kept(bounded->status))
+    if (!platform_device_status_recorded(bounded->status))
     {
         return 0;
     }
@@ -1754,14 +1754,14 @@ extern "C" int platform_device_failure_named(const char **name)
 extern "C" int platform_device_library_loaded(const void *image, void **library)
 {
     *library = NULL;
-    return platform_device_driver() && platform_device_status_kept(s_driver.module_load(library, image));
+    return platform_device_driver() && platform_device_status_recorded(s_driver.module_load(library, image));
 }
 
 extern "C" int platform_device_library_kernel(void *library, const char *name, void **kernel)
 {
     *kernel = NULL;
     return platform_device_driver() && (library != NULL) &&
-           platform_device_status_kept(s_driver.function_get(kernel, library, name));
+           platform_device_status_recorded(s_driver.function_get(kernel, library, name));
 }
 
 extern "C" void platform_device_library_unloaded(void *library)
@@ -1777,7 +1777,7 @@ extern "C" int platform_device_library_launched(void *kernel, unsigned int block
 {
     // the stream 0 of the driver is the stream of every launch of the runtime. H3 thus orders the two alike
     return platform_device_driver() && (kernel != NULL) &&
-           platform_device_status_kept(
+           platform_device_status_recorded(
                s_driver.launch(kernel, blocks, 1u, 1u, threads, 1u, 1u, shared_bytes, NULL, args, NULL));
 }
 
@@ -1869,7 +1869,7 @@ extern "C" int platform_device_chosen(int *count, char **words, int *on_host)
 {
     // the last of --host and --device that the words give is the choice, and each goes out of the words
     *on_host = 0;
-    int kept = (*count > 0) ? 1 : 0;
+    int retained = (*count > 0) ? 1 : 0;
     for (int at = 1; at < *count; at += 1)
     {
         const int host = EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[at], .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -1881,10 +1881,10 @@ extern "C" int platform_device_chosen(int *count, char **words, int *on_host)
             *on_host = host;
             continue;
         }
-        words[kept] = words[at];
-        kept += 1;
+        words[retained] = words[at];
+        retained += 1;
     }
-    *count = kept;
+    *count = retained;
     if (!*on_host && !platform_device_driver())
     {
         static const char s_none[] = "no device on this machine: run with --host to run the job on the host\n";

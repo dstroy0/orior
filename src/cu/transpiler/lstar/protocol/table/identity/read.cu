@@ -286,16 +286,16 @@ static unsigned long long context_entries(CarrierPiece context, CarrierPiece *en
     identity_sorted_in_place(entries, count, [](const CarrierPiece &one, const CarrierPiece &other) {
         return identity_piece_order(one, other) < 0;
     });
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
-        if ((kept == 0ULL) || !identity_piece_same(entries[kept - 1ULL], entries[at]))
+        if ((retained == 0ULL) || !identity_piece_same(entries[retained - 1ULL], entries[at]))
         {
-            entries[kept] = entries[at];
-            kept += 1ULL;
+            entries[retained] = entries[at];
+            retained += 1ULL;
         }
     }
-    return kept;
+    return retained;
 }
 
 // 1 where the `count` sorted entries at `entries` hold `entry`

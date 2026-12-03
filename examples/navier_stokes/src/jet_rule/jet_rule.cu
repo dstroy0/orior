@@ -319,7 +319,7 @@ static void jet_rule_settled(JetRule *made, JetRule *out)
         }
         platform_cell_released(room, platform_place_g_program_owner);
     }
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     unsigned int first = 0u;
     while (first < made->count)
     {
@@ -333,16 +333,16 @@ static void jet_rule_settled(JetRule *made, JetRule *out)
         }
         if (sim_rational_sign(value) != 0)
         {
-            if (kept != first)
+            if (retained != first)
             {
-                made->term[kept].monomial = made->term[first].monomial;
+                made->term[retained].monomial = made->term[first].monomial;
             }
-            made->term[kept].value = value;
-            kept += 1u;
+            made->term[retained].value = value;
+            retained += 1u;
         }
         first = next;
     }
-    made->count = kept;
+    made->count = retained;
     jet_rule_released(out);
     *out = *made;
     *made = JetRule JET_RULE_NONE;

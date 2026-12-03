@@ -131,18 +131,18 @@ typedef struct
 {
     const char *text;
     int read;
-} ToolchainsShellKept;
+} ToolchainsShellRead;
 
 // the job that keeps what the shell's thread read, and ends the read
-static void cli_shell_kept(void *context)
+static void cli_shell_read_stored(void *context)
 {
     // Explicit cast reads the context as the record that the shell's thread pushed with the job
-    const ToolchainsShellKept *const kept = (const ToolchainsShellKept *)context;
-    if (kept->read)
+    const ToolchainsShellRead *const retained = (const ToolchainsShellRead *)context;
+    if (retained->read)
     {
         memor.cpy(&(MemoriaCfg){.dst = s_shell_path,
-                                .src = kept->text,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = kept->text, .cap = CLI_POOL_BYTES}) + 1u});
+                                .src = retained->text,
+                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = retained->text, .cap = CLI_POOL_BYTES}) + 1u});
         s_shell_read = 1;
     }
     s_shell_ended = 1;
@@ -161,8 +161,8 @@ static void cli_shell_read_state(void *context)
     char *const text = g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_toolchains_owner);
     const int read = (text != NULL) && EMBED_CALL(cli_toolchains_shell_internal.path_of_shell, CliToolchainsShellCtx,
                                                   .shell = shell, .path = text, .size = CLI_PATH_TEXT);
-    ToolchainsShellKept kept = {text, read};
-    cli_job_ring_run(&s_shell_jobs, cli_shell_kept, &kept);
+    ToolchainsShellRead retained = {text, read};
+    cli_job_ring_run(&s_shell_jobs, cli_shell_read_stored, &retained);
     g_platform_guard->persistent_buf_release(text, g_cli_toolchains_owner);
     platform_pool_pass_left(&pass);
 }

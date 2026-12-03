@@ -53,7 +53,7 @@ static const CliViewFrame *editor_frame(void)
     const int displayed = cli_view_displayed();
     s_window.editor.frame =
         ((displayed >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = key}))
-            ? cli_check_frame_kept(key)
+            ? cli_check_frame_last(key)
             : NULL;
     return s_window.editor.frame;
 }

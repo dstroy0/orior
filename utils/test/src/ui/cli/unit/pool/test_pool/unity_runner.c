@@ -26,7 +26,7 @@ extern void test_a_walk_finds_the_folders_files(void);
 extern void test_a_walks_paths_stay_out_of_the_persistent_tier(void);
 extern void test_a_walks_paths_are_in_the_temporary_tier(void);
 extern void test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier(void);
-extern void test_the_languages_are_read_in_the_temporary_tier_and_kept_in_one_cell_sized_to_them(void);
+extern void test_the_languages_are_read_in_the_temporary_tier_and_stored_in_one_cell_sized_to_them(void);
 extern void test_a_grammar_a_call_reads_takes_no_persistent_cell(void);
 extern void test_the_walks_and_the_lists_cells_are_released(void);
 extern void test_a_take_is_counted_to_its_owner(void);
@@ -38,7 +38,7 @@ extern void test_a_file_of_one_page_ends_where_the_file_ends(void);
 extern void test_a_file_of_two_pages_ends_where_the_file_ends(void);
 extern void test_a_grown_line_holds_a_long_text_whole(void);
 extern void test_a_grown_line_fills_at_the_max_it_is_given(void);
-extern void test_a_grown_line_begun_over_again_keeps_its_cell_at_the_size_it_grew_to(void);
+extern void test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to(void);
 extern void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run(void);
 extern void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void);
 
@@ -132,7 +132,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_languages_are_read_in_the_temporary_tier_and_kept_in_one_cell_sized_to_them");
+      UnityPrint("  test_the_languages_are_read_in_the_temporary_tier_and_stored_in_one_cell_sized_to_them");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_grammar_a_call_reads_takes_no_persistent_cell");
       UNITY_PRINT_EOL();
@@ -156,7 +156,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_grown_line_fills_at_the_max_it_is_given");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_grown_line_begun_over_again_keeps_its_cell_at_the_size_it_grew_to");
+      UnityPrint("  test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to");
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run");
       UNITY_PRINT_EOL();
@@ -179,7 +179,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_walks_paths_stay_out_of_the_persistent_tier, "test_a_walks_paths_stay_out_of_the_persistent_tier", 140);
   run_test(test_a_walks_paths_are_in_the_temporary_tier, "test_a_walks_paths_are_in_the_temporary_tier", 150);
   run_test(test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier, "test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier", 160);
-  run_test(test_the_languages_are_read_in_the_temporary_tier_and_kept_in_one_cell_sized_to_them, "test_the_languages_are_read_in_the_temporary_tier_and_kept_in_one_cell_sized_to_them", 181);
+  run_test(test_the_languages_are_read_in_the_temporary_tier_and_stored_in_one_cell_sized_to_them, "test_the_languages_are_read_in_the_temporary_tier_and_stored_in_one_cell_sized_to_them", 181);
   run_test(test_a_grammar_a_call_reads_takes_no_persistent_cell, "test_a_grammar_a_call_reads_takes_no_persistent_cell", 192);
   run_test(test_the_walks_and_the_lists_cells_are_released, "test_the_walks_and_the_lists_cells_are_released", 210);
   run_test(test_a_take_is_counted_to_its_owner, "test_a_take_is_counted_to_its_owner", 218);
@@ -191,7 +191,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_file_of_two_pages_ends_where_the_file_ends, "test_a_file_of_two_pages_ends_where_the_file_ends", 284);
   run_test(test_a_grown_line_holds_a_long_text_whole, "test_a_grown_line_holds_a_long_text_whole", 289);
   run_test(test_a_grown_line_fills_at_the_max_it_is_given, "test_a_grown_line_fills_at_the_max_it_is_given", 320);
-  run_test(test_a_grown_line_begun_over_again_keeps_its_cell_at_the_size_it_grew_to, "test_a_grown_line_begun_over_again_keeps_its_cell_at_the_size_it_grew_to", 340);
+  run_test(test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to, "test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to", 340);
   run_test(test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run, "test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports_run_outside_a_run", 356);
   run_test(test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes, "test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes", 381);
 

@@ -178,7 +178,7 @@ void test_a_list_is_sorted_and_its_reserve_list_stays_out_of_the_persistent_tier
     TEST_ASSERT_EQUAL_UINT64(list_entries, s_persistent);
 }
 
-void test_the_languages_are_read_in_the_temporary_tier_and_kept_in_one_cell_sized_to_them(void)
+void test_the_languages_are_read_in_the_temporary_tier_and_stored_in_one_cell_sized_to_them(void)
 {
     pool_created_anew();
     char id[CLI_NAME_MAX_LEN];
@@ -337,7 +337,7 @@ void test_a_grown_line_fills_at_the_max_it_is_given(void)
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
-void test_a_grown_line_begun_over_again_keeps_its_cell_at_the_size_it_grew_to(void)
+void test_a_grown_line_begun_over_again_holds_its_cell_at_the_size_it_grew_to(void)
 {
     PlatformText grown;
     platform_text_begun(&grown, 1ULL << 20u, platform_place_g_checks_owner, PLATFORM_TIER_TEMPORARY);

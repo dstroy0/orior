@@ -141,7 +141,7 @@ int cycle_image_taken(CycleImage *image, const void *from, unsigned long long co
     return (image->bytes != NULL) ? 1 : 0;
 }
 
-const void *cycle_kept(const void *from, unsigned long long count)
+const void *cycle_source_cell(const void *from, unsigned long long count)
 {
     const unsigned char zero = 0u;
     const void *const cell = platform_movable_taken(count + 1ULL, platform_place_g_program_owner);

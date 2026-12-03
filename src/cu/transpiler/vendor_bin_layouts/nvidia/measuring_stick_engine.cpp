@@ -1332,7 +1332,7 @@ static unsigned int s_node_count = 0u;
 static int s_nodes_full = 0;
 
 // the `count` readings at `children` put into s_nodes as the children of `reading`: 1, or 0 where they find no room
-static int stick_children_kept(StickReading *reading, const StickReading *children, unsigned int count)
+static int stick_children_add(StickReading *reading, const StickReading *children, unsigned int count)
 {
     if ((s_node_count + count) > STICK_NODES_MAX)
     {
@@ -2359,21 +2359,21 @@ struct StickKernel
     }
 
     // what the listing of nvcc must show of `form`, of `type`, kept for the round
-    void asked_kept(StickAskedType type, unsigned int form, unsigned int place, unsigned int number, const char *word)
+    void asked_record(StickAskedType type, unsigned int form, unsigned int place, unsigned int number, const char *word)
     {
         if (asked_count >= written_room)
         {
             s_stick_room = 1;
             return;
         }
-        StickAsked *const kept = &asked[asked_count];
+        StickAsked *const stored = &asked[asked_count];
         asked_count += 1u;
-        kept->form = form;
-        kept->parameter = place;
-        kept->number = number;
-        STICK_SET(kept->word, word);
+        stored->form = form;
+        stored->parameter = place;
+        stored->number = number;
+        STICK_SET(stored->word, word);
         // the type sits in the parameter's high bits, and a parameter's place is far below 2^24
-        kept->parameter |= (unsigned int)type << 24u;
+        stored->parameter |= (unsigned int)type << 24u;
     }
 
     // the parameter of the kernel named `name` [BORROWS], NULL where it has none
@@ -3463,7 +3463,7 @@ struct StickKernel
             if (expression == 0)
             {
                 if (assembles(form, outputs, output_count, children, span_count) &&
-                    stick_children_kept(&reading, children, span_count))
+                    stick_children_add(&reading, children, span_count))
                 {
                     *best = reading;
                     chosen = 1;
@@ -3476,7 +3476,7 @@ struct StickKernel
             STICK_SET(flag, "P0");
             if (assembles(form, &to, 1u, children, span_count))
             {
-                if (stick_children_kept(&reading, children, span_count))
+                if (stick_children_add(&reading, children, span_count))
                 {
                     *best = reading;
                     chosen = 1;
@@ -3486,7 +3486,7 @@ struct StickKernel
             else if (assembles(form, &flag, 1u, children, span_count))
             {
                 reading.bits = STICK_PREDICATE_BITS;
-                if (stick_children_kept(&reading, children, span_count))
+                if (stick_children_add(&reading, children, span_count))
                 {
                     *best = reading;
                     chosen = 1;
@@ -3568,12 +3568,12 @@ struct StickKernel
             s_trace_depth -= 1u;
             if ((s_exchanging_count == 0u) && (s_cached_count < STICK_CACHED_MAX))
             {
-                StickCached *const kept = &s_cached[s_cached_count];
+                StickCached *const stored = &s_cached[s_cached_count];
                 s_cached_count += 1u;
-                STICK_SET(kept->key, bare);
-                kept->in_place = in_place;
-                kept->read_given = read_given;
-                kept->reading = *best;
+                STICK_SET(stored->key, bare);
+                stored->in_place = in_place;
+                stored->read_given = read_given;
+                stored->reading = *best;
             }
         }
         VerbaLinea *const line = stick_trace_begun();
@@ -3660,7 +3660,7 @@ struct StickKernel
                                   (test.leaf == STICK_FORM) && (opposite.leaf == STICK_FORM);
                 if (tests)
                 {
-                    asked_kept(STICK_COMPLEMENTED, test.form, 0u, opposite.form, "");
+                    asked_record(STICK_COMPLEMENTED, test.form, 0u, opposite.form, "");
                 }
                 if (tests && folded(test.form, "complement", 0u))
                 {
@@ -3730,7 +3730,7 @@ struct StickKernel
             const unsigned int load = stick_form((given->bits == 64u) ? "parameter_load_wide" : "parameter_load_word");
             *best = stick_reading(STICK_PARAMETER, load, bare, 0u, 1u, given->bits);
             const StickReading offset = stick_reading(STICK_NUMBER, 0u, "", given->offset, 0u, 32u);
-            (void)stick_children_kept(best, &offset, 1u);
+            (void)stick_children_add(best, &offset, 1u);
             fold(best, in_place);
             return 1;
         }
@@ -3842,20 +3842,20 @@ struct StickKernel
             if (((child.leaf == STICK_NUMBER) || (child.leaf == STICK_NUMBER_SET)) && (log2 != 0u) &&
                 (stick_shift_of(reading.form) != OPCODE_COUNT))
             {
-                asked_kept(STICK_MULTIPLIED, reading.form, at + 1u, log2, "");
+                asked_record(STICK_MULTIPLIED, reading.form, at + 1u, log2, "");
             }
         }
         const StickWord word = moves(reading.form, operands, count);
         if (word.text[0] != '\0')
         {
-            asked_kept(STICK_MOVED, reading.form, 0u, 0u, word.text);
+            asked_record(STICK_MOVED, reading.form, 0u, 0u, word.text);
         }
         // A wide made of a word whose move the system folds is the pair that the word begins. The code stores a word
         // moved into another, for assign() to read how often the code uses the moved word (assign())
         const int copying = (count == 1u) && copied(reading.form) && stick_begins(operands[0].text, "%r");
         if (copying && (reading.bits == 64u))
         {
-            asked_kept(STICK_COPIED, reading.form, 0u, 0u, "");
+            asked_record(STICK_COPIED, reading.form, 0u, 0u, "");
         }
         const StickValue value = fresh(reading.bits);
         int tied = 0;
@@ -3880,7 +3880,7 @@ struct StickKernel
         {
             if (copy_count < written_room)
             {
-                copies_kept(reading.form, value.name, operands[0]);
+                copies_add(reading.form, value.name, operands[0]);
             }
             else
             {
@@ -3900,7 +3900,7 @@ struct StickKernel
     }
 
     // a word moved into another kept for assign()
-    void copies_kept(unsigned int form, const StickWord &into, const StickWord &moved)
+    void copies_add(unsigned int form, const StickWord &into, const StickWord &moved)
     {
         StickCopy *const copy = &copies[copy_count];
         copy_count += 1u;
@@ -4063,7 +4063,7 @@ struct StickKernel
             {
                 continue;
             }
-            asked_kept(STICK_COPIED_ONCE, copy.form, 0u, 0u, "");
+            asked_record(STICK_COPIED_ONCE, copy.form, 0u, 0u, "");
             if (!folded(copy.form, "word_used_once", 1u))
             {
                 continue;
@@ -4265,18 +4265,18 @@ struct StickKernel
         }
         table_walk_ended(&walk);
         (void)stick_sorted(pins, pin_count, sizeof(StickPin), stick_pin_order);
-        unsigned int kept = 0u;
+        unsigned int stored = 0u;
         for (unsigned int at = 0u; at < pin_count; at += 1u)
         {
-            if ((kept != 0u) && (pins[kept - 1u].number == pins[at].number))
+            if ((stored != 0u) && (pins[stored - 1u].number == pins[at].number))
             {
-                pins[kept - 1u].pair |= pins[at].pair;
+                pins[stored - 1u].pair |= pins[at].pair;
                 continue;
             }
-            pins[kept] = pins[at];
-            kept += 1u;
+            pins[stored] = pins[at];
+            stored += 1u;
         }
-        for (unsigned int at = 0u; at < kept; at += 1u)
+        for (unsigned int at = 0u; at < stored; at += 1u)
         {
             *high_water += (pins[at].pair && ((*high_water % 2u) != 0u)) ? 1u : 0u;
             pins[at].to = *high_water;
@@ -4294,7 +4294,7 @@ struct StickKernel
             // a register's number is far below 2^32
             const unsigned int number = (unsigned int)EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = digits.text,
                                                                  .end = NULL, .base = 10);
-            const StickPin *const pin = stick_pin_of(pins, kept, number);
+            const StickPin *const pin = stick_pin_of(pins, stored, number);
             // a match lies within the text, whose bytes a size_t counts
             (void)mmgr_line_put_n(&out.line, &bytes[last], (size_t)whole.from - last);
             if (pin != NULL)
@@ -4353,7 +4353,7 @@ struct StickKernel
         platform_text_begun(&out, STICK_KERNEL_TEXT_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
         size_t length = 0u;
         const char *const bytes = text_bytes(&length);
-        unsigned int kept = 0u;
+        unsigned int stored = 0u;
         unsigned int line = 0u;
         for (size_t at = 0u; at < length;)
         {
@@ -4368,11 +4368,11 @@ struct StickKernel
             {
                 (void)mmgr_line_put_n(&out.line, &bytes[at], end - at);
                 mmgr_line_ch(&out.line, '\n');
-                kept += 1u;
+                stored += 1u;
             }
             if (line < line_count)
             {
-                retained_at[line] = itself ? 0u : kept;
+                retained_at[line] = itself ? 0u : stored;
             }
             line += 1u;
             at = end + 1u;
@@ -4741,13 +4741,13 @@ static void stick_sources_made(int filling, unsigned int *sources, unsigned int 
             {
                 if (filling)
                 {
-                    StickRange *const kept = &s_statements[*statements];
-                    kept->at = *statement_bytes;
-                    s_stick_cut |= stick_squeezed(&text[statement], walk - statement, &s_statement_text[kept->at],
+                    StickRange *const stored = &s_statements[*statements];
+                    stored->at = *statement_bytes;
+                    s_stick_cut |= stick_squeezed(&text[statement], walk - statement, &s_statement_text[stored->at],
                                                   (walk - statement) + 1u)
                                        ? 0
                                        : 1;
-                    kept->length = stick_length(&s_statement_text[kept->at]);
+                    stored->length = stick_length(&s_statement_text[stored->at]);
                     source->statement_count += 1u;
                 }
                 *statements += 1u;
@@ -5190,7 +5190,7 @@ static int stick_operand_read(const StickSource *source, unsigned int at, StickK
         }
         else if (elements != 0u)
         {
-            kernel->asked_kept(STICK_OFFSETS, load, 0u, 8u * elements, "");
+            kernel->asked_record(STICK_OFFSETS, load, 0u, 8u * elements, "");
         }
     }
     const unsigned int element_offset = stick_same(index.text, index_bare.text) ? 0u : (8u * elements);
@@ -5514,21 +5514,21 @@ static int stick_fold_line_order(const void *left, const void *right)
 static void stick_fold_lines_settled(StickFoldLines *lines)
 {
     s_stick_room |= stick_sorted(lines->line, lines->count, sizeof(StickExpr), stick_fold_line_order) ? 0 : 1;
-    unsigned int kept = 0u;
+    unsigned int stored = 0u;
     for (unsigned int at = 0u; at < lines->count; at += 1u)
     {
-        if ((kept == 0u) || !stick_same(lines->line[kept - 1u].text, lines->line[at].text))
+        if ((stored == 0u) || !stick_same(lines->line[stored - 1u].text, lines->line[at].text))
         {
-            lines->line[kept] = lines->line[at];
-            kept += 1u;
+            lines->line[stored] = lines->line[at];
+            stored += 1u;
         }
     }
-    lines->count = kept;
+    lines->count = stored;
 }
 
 // The line `line` put at the end of `lines`. Where they are full, the code settles them first. Where they are full
 // after that, the line has no room, and the round puts that it passes the room of the engine
-static void stick_fold_line_kept(StickFoldLines *lines, const StickExpr &line)
+static void stick_fold_line_append(StickFoldLines *lines, const StickExpr &line)
 {
     if (lines->count == STICK_FOLD_LINES_MAX)
     {
@@ -5585,53 +5585,53 @@ static void stick_round(const Ruleset *cu, const Ruleset *sass, const SassMachin
             const unsigned int form = asked->form;
             if (type == STICK_MOVED)
             {
-                stick_fold_line_kept(&s_openings, stick_fold_line(form, "register", 0u, 1));
+                stick_fold_line_append(&s_openings, stick_fold_line(form, "register", 0u, 1));
                 if (stick_listing_contains(nvcc, "", stick_constant(asked->word.text).text, 0))
                 {
-                    stick_fold_line_kept(&s_found, stick_fold_line(form, "register", 0u, 0));
+                    stick_fold_line_append(&s_found, stick_fold_line(form, "register", 0u, 0));
                 }
             }
             else if (type == STICK_MULTIPLIED)
             {
-                stick_fold_line_kept(&s_openings, stick_fold_line(form, "pow2", parameter, 1));
+                stick_fold_line_append(&s_openings, stick_fold_line(form, "pow2", parameter, 1));
                 // a multiply whose schema has no shift of its stem has no shift to find, OPCODE_COUNT
                 const unsigned int shift = stick_shift_of(form);
                 if ((shift < OPCODE_COUNT) && stick_listing_contains(nvcc, stick_operation_of(sass, shift).text,
                                                                      stick_hex(asked->number).text, 0))
                 {
-                    stick_fold_line_kept(&s_found, stick_fold_line(form, "pow2", parameter, 0));
+                    stick_fold_line_append(&s_found, stick_fold_line(form, "pow2", parameter, 0));
                 }
             }
             else if ((type == STICK_COPIED) || (type == STICK_COPIED_ONCE))
             {
                 const char *const fold_name = (type == STICK_COPIED) ? "register" : "word_used_once";
-                stick_fold_line_kept(&s_openings, stick_fold_line(form, fold_name, 1u, 1));
+                stick_fold_line_append(&s_openings, stick_fold_line(form, fold_name, 1u, 1));
                 if (moves == 0)
                 {
-                    stick_fold_line_kept(&s_found, stick_fold_line(form, fold_name, 1u, 0));
+                    stick_fold_line_append(&s_found, stick_fold_line(form, fold_name, 1u, 0));
                 }
             }
             else if (type == STICK_COMPLEMENTED)
             {
                 // the system tests a select's test as its complement where its listing writes the complement's
                 // operation and not the test's
-                stick_fold_line_kept(&s_openings, stick_fold_line(form, "complement", 0u, 1));
+                stick_fold_line_append(&s_openings, stick_fold_line(form, "complement", 0u, 1));
                 if (stick_listing_writes(nvcc, stick_operation_of(sass, asked->number).text) &&
                     !stick_listing_writes(nvcc, stick_operation_of(sass, form).text))
                 {
-                    stick_fold_line_kept(&s_found, stick_fold_line(form, "complement", 0u, 0));
+                    stick_fold_line_append(&s_found, stick_fold_line(form, "complement", 0u, 0));
                 }
             }
             else if (type == STICK_OFFSETS)
             {
-                stick_fold_line_kept(&s_openings, stick_fold_line(form, "offset", 1u, 1));
+                stick_fold_line_append(&s_openings, stick_fold_line(form, "offset", 1u, 1));
                 StickWord offset;
                 STICK_SET(offset, "+");
                 STICK_ADD(offset, stick_hex(asked->number).text);
                 STICK_ADD(offset, "]");
                 if (stick_listing_contains(nvcc, stick_operation_of(sass, form).text, offset.text, 1))
                 {
-                    stick_fold_line_kept(&s_found, stick_fold_line(form, "offset", 1u, 0));
+                    stick_fold_line_append(&s_found, stick_fold_line(form, "offset", 1u, 0));
                 }
             }
         }
@@ -5698,16 +5698,16 @@ static int stick_count_order(const void *left, const void *right)
 static unsigned int stick_counts_settled(unsigned int *counts, unsigned int count)
 {
     (void)stick_sorted(counts, count, sizeof(unsigned int), stick_count_order);
-    unsigned int kept = 0u;
+    unsigned int stored = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        if ((kept == 0u) || (counts[kept - 1u] != counts[at]))
+        if ((stored == 0u) || (counts[stored - 1u] != counts[at]))
         {
-            counts[kept] = counts[at];
-            kept += 1u;
+            counts[stored] = counts[at];
+            stored += 1u;
         }
     }
-    return kept;
+    return stored;
 }
 
 // The lane that the system moves each operation in, for each operation that it writes on either pipe. The code reads
@@ -5756,13 +5756,13 @@ static void stick_pipes_write(void)
             {
                 continue;
             }
-            StickPipeSeen *const kept = &seen[seen_count];
+            StickPipeSeen *const stored = &seen[seen_count];
             seen_count += 1u;
-            kept->operation = operation;
-            STICK_SET_N(kept->written_on, writing.text,
+            stored->operation = operation;
+            STICK_SET_N(stored->written_on, writing.text,
                         stick_place_of(writing.text, ' ', 0u, stick_length(writing.text)));
-            kept->on_fma = stick_begins(instruction, "IMAD") ? 1 : 0;
-            kept->lane = lane;
+            stored->on_fma = stick_begins(instruction, "IMAD") ? 1 : 0;
+            stored->lane = lane;
         }
     }
     // each count past a lane's, one past it

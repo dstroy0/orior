@@ -1947,15 +1947,15 @@ typedef struct
     char *key;                /**< The text of the key [OWNS]. */
     OriorExactInteger first;  /**< S, or the value of Euler-Maclaurin. */
     OriorExactInteger second; /**< R. */
-} KeptPair;
+} CachedPair;
 
 /** @brief A table of values by key. */
 typedef struct
 {
-    KeptPair *entries;   /**< The open table [OWNS]. */
+    CachedPair *entries;   /**< The open table [OWNS]. */
     size_t bucket_count; /**< How many buckets, a power of two. */
     size_t count;        /**< How many entries. */
-} KeptTable;
+} CacheTable;
 
 /**
  * @brief The text of a key: nu, the pair, and the digits.
@@ -1989,13 +1989,13 @@ static void key_text(const CellKey *key, char *text, size_t capacity)
  * @param[in]     create 1 to add an entry where none exists.
  * @return               The entry [BORROWS].
  */
-static KeptPair *kept_at(KeptTable *table, const CellKey *key, int create)
+static CachedPair *cache_entry_at(CacheTable *table, const CellKey *key, int create)
 {
     if (create && ((table->count * 2u) >= table->bucket_count))
     {
         const size_t grown = (table->bucket_count == 0u) ? 1024u : (table->bucket_count * 2u);
-        KeptPair *const entries = (KeptPair *)siegel_memory(
-            platform_cell_cleared(grown, sizeof(KeptPair), platform_place_g_program_owner, 0));
+        CachedPair *const entries = (CachedPair *)siegel_memory(
+            platform_cell_cleared(grown, sizeof(CachedPair), platform_place_g_program_owner, 0));
         for (size_t at = 0u; at < table->bucket_count; at += 1u)
         {
             if (table->entries[at].key == NULL)
@@ -2054,7 +2054,7 @@ static KeptPair *kept_at(KeptTable *table, const CellKey *key, int create)
  *       point at once. A point whose two routes read alike with the guard dropped ends its work, and the rest double
  *       N.
  */
-static int em_on_device(DeviceTail *tail, const CellKey *keys, size_t count, KeptTable *em)
+static int em_on_device(DeviceTail *tail, const CellKey *keys, size_t count, CacheTable *em)
 {
     const embed_i32 digits = keys[0].digits;
     const embed_i32 work = digits + ZETA_GUARD;
@@ -2149,7 +2149,7 @@ static int em_on_device(DeviceTail *tail, const CellKey *keys, size_t count, Kep
                 z_mul(&turns[i][1], &reads[1][1], &second);
                 z_sub(&first, &second, &first);
                 z_floor_div(&first, &scale, &first);
-                KeptPair *const entry = kept_at(em, &keys[i], 1);
+                CachedPair *const entry = cache_entry_at(em, &keys[i], 1);
                 rs_toward_zero(&first, &entry->first);
                 continue;
             }
@@ -2322,8 +2322,8 @@ typedef struct
 {
     DeviceTail *tail;         /**< The device [BORROWS]. */
     embed_i64 cut;            /**< The cut, or -1 for the c_5 of MathWorld. */
-    KeptTable *em;            /**< Euler-Maclaurin, shared by the cuts [BORROWS]. */
-    KeptTable rs;             /**< S and R. */
+    CacheTable *em;            /**< Euler-Maclaurin, shared by the cuts [BORROWS]. */
+    CacheTable rs;             /**< S and R. */
     int same;                 /**< Whether the device equaled the host at every sweep. */
     embed_i64 crossed_nu;     /**< The cell of the crossings kept. */
     embed_i32 crossed_digits; /**< Their digits. */
@@ -2338,9 +2338,9 @@ typedef struct
  * @param[in]     key      The key [BORROWS].
  * @return                 The entry [BORROWS].
  */
-static const KeptPair *triangle_rs(Triangle *triangle, const CellKey *key)
+static const CachedPair *triangle_rs(Triangle *triangle, const CellKey *key)
 {
-    KeptPair *const entry = kept_at(&triangle->rs, key, 1);
+    CachedPair *const entry = cache_entry_at(&triangle->rs, key, 1);
     if ((entry->first.sign == 0) && (entry->second.sign == 0))
     {
         if (triangle->cut < 0)
@@ -2367,16 +2367,16 @@ static void triangle_fill(Triangle *triangle, const CellKey *keys, size_t count)
     CellKey *const fresh = (CellKey *)siegel_memory(
         platform_cell_taken((count + 1u) * sizeof(CellKey), platform_place_g_program_owner, 0));
     size_t fresh_count = 0u;
-    KeptTable seen;
+    CacheTable seen;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &seen, .bytes = sizeof(seen), .val = 0);
     for (size_t at = 0u; at < count; at += 1u)
     {
-        if (kept_at(&seen, &keys[at], 0) != NULL)
+        if (cache_entry_at(&seen, &keys[at], 0) != NULL)
         {
             continue;
         }
-        (void)kept_at(&seen, &keys[at], 1);
-        if (kept_at(triangle->em, &keys[at], 0) == NULL)
+        (void)cache_entry_at(&seen, &keys[at], 1);
+        if (cache_entry_at(triangle->em, &keys[at], 0) == NULL)
         {
             fresh[fresh_count] = keys[at];
             fresh_count += 1u;
@@ -2435,7 +2435,7 @@ static void triangle_e(Triangle *triangle, embed_i64 nu, const OriorExactInteger
 {
     CellKey key;
     dyadic_key(nu, j, bits, digits, &key);
-    const KeptPair *const entry = triangle_rs(triangle, &key);
+    const CachedPair *const entry = triangle_rs(triangle, &key);
     z_sub(&entry->first, &entry->second, result);
 }
 
@@ -2539,8 +2539,8 @@ static void triangle_crossings(Triangle *triangle, embed_i64 nu, embed_i32 digit
     triangle_fill(triangle, keys, count);
     for (size_t at = 0u; at < count; at += 1u)
     {
-        const KeptPair *const pair = triangle_rs(triangle, &keys[at]);
-        const KeptPair *const em = kept_at(triangle->em, &keys[at], 0);
+        const CachedPair *const pair = triangle_rs(triangle, &keys[at]);
+        const CachedPair *const em = cache_entry_at(triangle->em, &keys[at], 0);
         z_add(&pair->first, &pair->second, &triangle->crossings[at].d0);
         z_sub(&triangle->crossings[at].d0, &em->first, &triangle->crossings[at].d0);
     }
@@ -2598,8 +2598,8 @@ static void triangle_sides(Triangle *triangle, embed_i64 nu, embed_i32 digits, e
     z_two_to(SPIKE_BITS, &spike_unit);
     for (embed_i64 j = 0; j <= steps; j += 1)
     {
-        const KeptPair *const pair = triangle_rs(triangle, &keys[j]);
-        const KeptPair *const em = kept_at(triangle->em, &keys[j], 0);
+        const CachedPair *const pair = triangle_rs(triangle, &keys[j]);
+        const CachedPair *const em = cache_entry_at(triangle->em, &keys[j], 0);
         z_add(&pair->first, &pair->second, &ds[j]);
         z_sub(&ds[j], &em->first, &ds[j]);
         z_sub(&pair->first, &pair->second, &es[j]);
@@ -2831,7 +2831,7 @@ static int triangle_main(embed_i64 first, embed_i64 last, const embed_i64 *cuts,
         mmgr_line_put(platform_file_line(out), "\n");
     }
     platform_file_flush(out);
-    KeptTable em;
+    CacheTable em;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &em, .bytes = sizeof(em), .val = 0);
     int same = 1;
     for (size_t which = 0u; which < count; which += 1u)

@@ -129,9 +129,9 @@ PLATFORM_DEVICE_KERNEL(device_test_read, DeviceTestRecord *record)
     platform_device_movable_released(movable, DEVICE_TEST_PLACE);
 
     const unsigned long long left = platform_device_available();
-    void *const kept = platform_device_cell_taken(4096ULL, DEVICE_TEST_PLACE, 0);
-    platform_device_cell_released(kept, DEVICE_TEST_PLACE);
-    record->persistent_back = (unsigned int)((kept != NULL) && (platform_device_available() == left));
+    void *const retained = platform_device_cell_taken(4096ULL, DEVICE_TEST_PLACE, 0);
+    platform_device_cell_released(retained, DEVICE_TEST_PLACE);
+    record->persistent_back = (unsigned int)((retained != NULL) && (platform_device_available() == left));
     // a take of one MiB past the bytes that the pool can still give, which no size of the pool meets
     record->refused = (unsigned int)(platform_device_cell_taken(platform_device_available() + (1ULL << 20u),
                                                                 DEVICE_TEST_PLACE, 0) == NULL);

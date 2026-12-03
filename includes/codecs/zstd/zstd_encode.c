@@ -394,9 +394,9 @@ static void zstd_block_put(ZstdWriter *writer, ZstdMatcher *matcher, ZstdEncodeW
     const unsigned long long packed = body.written - (head + ZSTD_ENCODE_BLOCK_HEAD);
     const int compressed = !body.overflow && (packed < size);
     writer->written = head;
-    const unsigned long long kept = compressed ? packed : size;
+    const unsigned long long retained = compressed ? packed : size;
     // the block's header: its last flag, its type, raw 0 or compressed 2, and the size of what follows
-    zstd_bytes_put(writer, (last ? 1ULL : 0ULL) | ((compressed ? 2ULL : 0ULL) << 1u) | (kept << 3u), 3u);
+    zstd_bytes_put(writer, (last ? 1ULL : 0ULL) | ((compressed ? 2ULL : 0ULL) << 1u) | (retained << 3u), 3u);
     if (compressed)
     {
         writer->written += packed;

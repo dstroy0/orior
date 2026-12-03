@@ -63,7 +63,7 @@ void core_radius_released(CoreRadiusWeights *weights)
     weights->room = 0u;
 }
 
-void core_radius_kept(const CoreRadiusWeights *from, CoreRadiusWeights *to)
+void core_radius_copy(const CoreRadiusWeights *from, CoreRadiusWeights *to)
 {
     core_radius_taken(to, from->count, 0);
     for (unsigned int m = 0u; m < to->room; m += 1u)
@@ -847,10 +847,10 @@ void core_radius_device_sums(CoreRadiusDevice *device, unsigned int k, const Ori
     platform_cell_released(digits, platform_place_g_program_owner);
 }
 
-// `weights` given a copy on the persistent tier in `kept`, its own cell given back
-static void core_radius_kept_from(CoreRadiusWeights *weights, CoreRadiusWeights *kept)
+// `weights` given a copy on the persistent tier in `retained`, its own cell given back
+static void core_radius_persistent_from(CoreRadiusWeights *weights, CoreRadiusWeights *retained)
 {
-    core_radius_kept(weights, kept);
+    core_radius_copy(weights, retained);
     core_radius_released(weights);
 }
 
@@ -936,7 +936,7 @@ void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned in
         core_radius_turned_weights(&g[k], along_c, k, scale, s, &along_turned[k]);
         CoreRadiusWeights inflow_made;
         core_radius_scaled(&along_turned[k], core_radius_times(s, sim_rational_reciprocal(next)), &inflow_made);
-        core_radius_kept_from(&inflow_made, &inflow[k]);
+        core_radius_persistent_from(&inflow_made, &inflow[k]);
         orders->inflow_count = k + 1u;
         core_radius_turned_weights(&f[k], angular_c, k, scale, s, &angular_turned[k]);
         if (unit != NULL)
@@ -994,16 +994,16 @@ void core_radius_extend(const CoreRadiusScale *scale, SimRational s, unsigned in
             &spin,
             sim_rational_reciprocal(core_radius_times(core_radius_times(two, next), core_radius_plus(next, one))),
             &made);
-        core_radius_kept_from(&made, &f[at]);
+        core_radius_persistent_from(&made, &f[at]);
         core_radius_scaled(&along, sim_rational_reciprocal(core_radius_times(two, core_radius_times(next, next))),
                            &made);
-        core_radius_kept_from(&made, &g[at]);
+        core_radius_persistent_from(&made, &g[at]);
         CoreRadiusWeights square_l;
         CoreRadiusWeights square_ll;
         core_radius_l(&square, scale, s, &square_l);
         core_radius_l(&square_l, scale, s, &square_ll);
         core_radius_scaled(&square_ll, sim_rational_reciprocal(next), &made);
-        core_radius_kept_from(&made, &q[at]);
+        core_radius_persistent_from(&made, &q[at]);
         core_radius_released(&square_l);
         core_radius_released(&square_ll);
         orders->count = at + 1u;
@@ -1060,13 +1060,13 @@ SimRational core_radius_value(const CoreRadiusWeights *weights, SimRational xi)
     return sim_rational_difference(core_radius_plus(first, core_radius_times(xi, after)), later);
 }
 
-// the magnitudes of `weights`, or the weights themselves where `exact` is 1, as a copy on the persistent tier in `kept`
-static void core_radius_kept_signed(const CoreRadiusWeights *weights, int exact, CoreRadiusWeights *kept)
+// the magnitudes of `weights`, or the weights themselves where `exact` is 1, as a copy on the persistent tier in `retained`
+static void core_radius_persistent_signed(const CoreRadiusWeights *weights, int exact, CoreRadiusWeights *retained)
 {
-    core_radius_taken(kept, weights->count, 0);
-    for (unsigned int m = 0u; m < kept->room; m += 1u)
+    core_radius_taken(retained, weights->count, 0);
+    for (unsigned int m = 0u; m < retained->room; m += 1u)
     {
-        core_radius_pushed(kept, exact ? weights->value[m] : sim_rational_absolute(weights->value[m]));
+        core_radius_pushed(retained, exact ? weights->value[m] : sim_rational_absolute(weights->value[m]));
     }
 }
 
@@ -1081,7 +1081,7 @@ void core_radius_weights(const CoreRadiusScale *scale, const CoreRadiusWeights *
     {
         CoreRadiusWeights data;
         core_radius_cut_weights(given[field], scale->cut, &data);
-        core_radius_kept_signed(&data, exact, &fields[field][0]);
+        core_radius_persistent_signed(&data, exact, &fields[field][0]);
         core_radius_released(&data);
     }
     orders->count = (orders->room != 0u) ? 1u : 0u;
@@ -1097,9 +1097,9 @@ void core_radius_continued(const CoreRadiusScale *scale, const CoreRadiusOrders 
     s_core_radius_unmet |= given ? 0 : 1;
     for (unsigned int k = 0u; given && (k <= order); k += 1u)
     {
-        core_radius_kept_signed(&exact->f[k], 0, &continued->f[k]);
-        core_radius_kept_signed(&exact->g[k], 0, &continued->g[k]);
-        core_radius_kept_signed(&exact->q[k], 0, &continued->q[k]);
+        core_radius_persistent_signed(&exact->f[k], 0, &continued->f[k]);
+        core_radius_persistent_signed(&exact->g[k], 0, &continued->g[k]);
+        core_radius_persistent_signed(&exact->q[k], 0, &continued->q[k]);
         // the exact orders' magnitudes rounded up as they enter the carry, every weight it reads a multiple of 1 / unit
         core_radius_round_up(&continued->f[k], unit);
         core_radius_round_up(&continued->g[k], unit);

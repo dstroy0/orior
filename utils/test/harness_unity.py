@@ -289,9 +289,9 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     if built.returncode != 0:
         return None, "  %s did not compile:\n%s" % (name, "\n".join((built.stdout + built.stderr).splitlines()[-24:]))
     if key:
-        kept = name + "-" + key
+        retained = name + "-" + key
         for entry in os.listdir(run):
-            if entry.startswith(name + "-") and not entry.startswith(kept):
+            if entry.startswith(name + "-") and not entry.startswith(retained):
                 os.remove(os.path.join(run, entry))
     return program, None
 

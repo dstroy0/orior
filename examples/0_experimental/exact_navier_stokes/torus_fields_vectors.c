@@ -239,17 +239,17 @@ void modes_of(const TorusVector *vector, ModeList *list)
             platform_cell_released(sort_scratch, platform_place_g_program_owner);
         }
     }
-    size_t kept = 0u;
+    size_t retained = 0u;
     for (size_t at = 0u; at < made; at += 1u)
     {
-        if ((kept == 0u) || (mode_compare(list->modes[kept - 1u], list->modes[at]) != 0))
+        if ((retained == 0u) || (mode_compare(list->modes[retained - 1u], list->modes[at]) != 0))
         {
-            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = list->modes[kept], .src = list->modes[at],
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = list->modes[retained], .src = list->modes[at],
                        .bytes = sizeof(embed_i32) * TORUS_AXES);
-            kept += 1u;
+            retained += 1u;
         }
     }
-    list->count = kept;
+    list->count = retained;
 }
 
 /** @brief The three components of a field over one common denominator, before any normal form. */
@@ -392,16 +392,16 @@ void leray(const TorusVector *vector, TorusVector *result)
         big_div_exact(&multiple, &norm_value, &share);
         for (unsigned axis = 0u; axis < TORUS_AXES; axis += 1u)
         {
-            PiPoly kept;
-            poly_scale_big(parts[axis], &multiple, &kept);
+            PiPoly retained;
+            poly_scale_big(parts[axis], &multiple, &retained);
             OriorExactInteger factor;
             big_mul_small(&share, mode[axis], &factor);
             PiPoly removed;
             poly_scale_big(&along, &factor, &removed);
             poly_negate(&removed);
             PiPoly poly;
-            poly_add(&kept, &removed, &poly);
-            poly_free(&kept);
+            poly_add(&retained, &removed, &poly);
+            poly_free(&retained);
             poly_free(&removed);
             scalar_push(&result->axis[axis], mode, &poly);
         }
@@ -913,7 +913,7 @@ static embed_i64 box_size(const embed_i32 mode[TORUS_AXES])
  * @param[in] other  Unused [BORROWS].
  * @return           1 where the mode lies in the box.
  */
-static int keep_box(const embed_i32 mode[TORUS_AXES], embed_i64 radius, const embed_i32 *other)
+static int mode_in_box(const embed_i32 mode[TORUS_AXES], embed_i64 radius, const embed_i32 *other)
 {
     (void)other;
     return box_size(mode) <= radius;
@@ -921,7 +921,7 @@ static int keep_box(const embed_i32 mode[TORUS_AXES], embed_i64 radius, const em
 
 void scalar_within_box(const TorusScalar *scalar, embed_i64 radius, TorusScalar *result)
 {
-    scalar_filter(scalar, keep_box, radius, NULL, result);
+    scalar_filter(scalar, mode_in_box, radius, NULL, result);
 }
 
 embed_i64 vec_mode_radius(const TorusVector *vector)

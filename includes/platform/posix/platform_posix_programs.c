@@ -141,15 +141,15 @@ static void platform_ends_closed(const int *ends, unsigned int count)
 
 // a descriptor as the integer of a record, one past it so that 0 is for none. A descriptor that the system gives is
 // not negative
-static unsigned long long platform_end_kept(int descriptor)
+static unsigned long long platform_end_word(int descriptor)
 {
     return (unsigned long long)descriptor + 1ULL;
 }
 
-static int platform_end_of(unsigned long long kept)
+static int platform_end_of(unsigned long long retained)
 {
     // Explicit cast reads the integer of the record back as the descriptor that the system gave
-    return (int)(kept - 1ULL);
+    return (int)(retained - 1ULL);
 }
 
 // the stage and the code of a failed start put in the refusal of `start`, where it gives one
@@ -358,10 +358,10 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
     // a process number that fork gives the parent is positive
     program->process = (unsigned long long)child;
     program->id = (unsigned long long)child;
-    program->out = (ends.out[0] >= 0) ? platform_end_kept(ends.out[0]) : 0ULL;
-    program->err = (ends.err[0] >= 0) ? platform_end_kept(ends.err[0]) : 0ULL;
-    program->in = (ends.in[1] >= 0) ? platform_end_kept(ends.in[1]) : 0ULL;
-    program->held = (ends.go[1] >= 0) ? platform_end_kept(ends.go[1]) : 0ULL;
+    program->out = (ends.out[0] >= 0) ? platform_end_word(ends.out[0]) : 0ULL;
+    program->err = (ends.err[0] >= 0) ? platform_end_word(ends.err[0]) : 0ULL;
+    program->in = (ends.in[1] >= 0) ? platform_end_word(ends.in[1]) : 0ULL;
+    program->held = (ends.go[1] >= 0) ? platform_end_word(ends.go[1]) : 0ULL;
     return 1;
 }
 
@@ -442,8 +442,8 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
     // a process number that fork gives the parent is positive
     program->process = (unsigned long long)child;
     program->id = (unsigned long long)child;
-    program->out = platform_end_kept(leader);
-    program->in = platform_end_kept(written);
+    program->out = platform_end_word(leader);
+    program->in = platform_end_word(written);
     return 1;
 }
 

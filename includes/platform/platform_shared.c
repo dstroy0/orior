@@ -66,10 +66,10 @@ int platform_folders_made(const char *path, unsigned int mode)
         const int drive = (run != 0u) && (g_platform_drive_mark != '\0') && (prefix[at - 1u] == g_platform_drive_mark);
         if ((run != 0u) && !drive)
         {
-            const char kept = prefix[at];
+            const char retained = prefix[at];
             prefix[at] = '\0';
             (void)platform_folder_made_as(prefix, mode);
-            prefix[at] = kept;
+            prefix[at] = retained;
         }
         at += 1u;
     }

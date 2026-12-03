@@ -20,7 +20,7 @@ extern void test_a_closing_tag_is_offered(void);
 extern void test_a_property_completes_after_its_dot(void);
 extern void test_a_scope_completes(void);
 extern void test_a_compiler_property_completes_inside_the_properties(void);
-extern void test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are(void);
+extern void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are(void);
 extern void test_every_xml_files_memory_is_released(void);
 extern void test_every_models_memory_is_released(void);
 
@@ -116,7 +116,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_compiler_property_completes_inside_the_properties");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are");
+      UnityPrint("  test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are");
       UNITY_PRINT_EOL();
       UnityPrint("  test_every_xml_files_memory_is_released");
       UNITY_PRINT_EOL();
@@ -140,7 +140,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_property_completes_after_its_dot, "test_a_property_completes_after_its_dot", 161);
   run_test(test_a_scope_completes, "test_a_scope_completes", 168);
   run_test(test_a_compiler_property_completes_inside_the_properties, "test_a_compiler_property_completes_inside_the_properties", 173);
-  run_test(test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are, "test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are", 192);
+  run_test(test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are, "test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are", 192);
   run_test(test_every_xml_files_memory_is_released, "test_every_xml_files_memory_is_released", 229);
   run_test(test_every_models_memory_is_released, "test_every_models_memory_is_released", 236);
 

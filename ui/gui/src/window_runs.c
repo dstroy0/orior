@@ -564,9 +564,9 @@ void window_margin_step(const GuiWindowCtx *args)
     {
         return;
     }
-    VerbaLinea kept = {s_margin_path, sizeof(s_margin_path), 0ULL};
-    mmgr_line_put(&kept, path);
-    (void)mmgr_line_finish(&kept);
+    VerbaLinea retained = {s_margin_path, sizeof(s_margin_path), 0ULL};
+    mmgr_line_put(&retained, path);
+    (void)mmgr_line_finish(&retained);
     editor->margin = 0u;
     const char *const root = cli_command_line_root();
     if ((path[0] == '\0') || (root == NULL))
@@ -597,9 +597,9 @@ void window_line_history_step(const GuiWindowCtx *args)
         window->editor.history = (key == NULL) ? NULL : window->editor.history;
         return;
     }
-    VerbaLinea kept = {g_window_line_history_key, sizeof(g_window_line_history_key), 0ULL};
-    mmgr_line_put(&kept, key);
-    (void)mmgr_line_finish(&kept);
+    VerbaLinea retained = {g_window_line_history_key, sizeof(g_window_line_history_key), 0ULL};
+    mmgr_line_put(&retained, key);
+    (void)mmgr_line_finish(&retained);
     window->editor.history = NULL;
     window->pending = 1;
     char path[CLI_PATH_MAX_LEN];
@@ -1198,7 +1198,7 @@ int window_jobs_run(const GuiWindowCtx *args)
     const int copy_path = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-copy-path");
     char path[CLI_PATH_MAX_LEN];
     path[0] = '\0';
-    if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path, .keep_chosen = copy_path))
+    if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path, .chosen_stays = copy_path))
     {
         cli_notice_post(&(CliNoticesCfg){.text = "No job has this ID.", .failed = 1});
         return 0;

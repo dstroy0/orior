@@ -591,7 +591,7 @@ static unsigned long long stall_marks_written(const StallQuery *queries, unsigne
 
 // Every pair the .ksc answers that this round did not put, among the `count` keys at `answered` in their order, keeps
 // its answer: its row goes onto `rows`
-static void stall_rows_kept(const char *ksc, const StallPair *answered, unsigned long long count, PlatformArray *rows)
+static void stall_rows_answered(const char *ksc, const StallPair *answered, unsigned long long count, PlatformArray *rows)
 {
     KscFile entry = {};
     static KscRow s_row;
@@ -851,7 +851,7 @@ int identity_stall(const char *engine, const char *answers, const char *ksc, con
     (void)stall_marks_written(query, stall_queries.count, marks, longest, &table, &rows, &answered);
     platform_cell_released(marks, platform_place_g_program_owner);
     platform_array_ended(&stall_queries);
-    stall_rows_kept(ksc, (const StallPair *)answered.cell, answered.count, &rows);
+    stall_rows_answered(ksc, (const StallPair *)answered.cell, answered.count, &rows);
     platform_array_ended(&answered);
     // the rows in the order of their text from ` stall ` on
     (void)identity_sorted((StallRow *)rows.cell, rows.count, [](const StallRow &left, const StallRow &right) {

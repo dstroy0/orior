@@ -338,7 +338,7 @@ void test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_block
     (void)zstd_round_trip(131073ULL);
 }
 
-void test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound(void)
+void test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound(void)
 {
     // the bytes of a linear congruential generator, its high byte each time, which no match shortens
     unsigned int state = 12345u;
@@ -379,11 +379,11 @@ static void zstd_reference_reads(const char *root, const char *name, unsigned lo
                      ((size == 0ULL) ||
                       (memor.cmp(&(MemoriaCfg){.src = run_result->out, .other = s_zstd_input, .bytes = size}) == 0));
     char failure[512];
-    VerbaLinea told = {failure, sizeof(failure), 0ULL};
-    mmgr_line_put(&told, name);
-    mmgr_line_put(&told, ": ");
-    mmgr_line_put_n(&told, run_result->err, (run_result->err_size < 300ULL) ? run_result->err_size : 300ULL);
-    (void)mmgr_line_finish(&told);
+    VerbaLinea failure_line = {failure, sizeof(failure), 0ULL};
+    mmgr_line_put(&failure_line, name);
+    mmgr_line_put(&failure_line, ": ");
+    mmgr_line_put_n(&failure_line, run_result->err, (run_result->err_size < 300ULL) ? run_result->err_size : 300ULL);
+    (void)mmgr_line_finish(&failure_line);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     TEST_ASSERT_TRUE_MESSAGE(ran, why);
     TEST_ASSERT_EQUAL_INT64_MESSAGE(0LL, code, failure);

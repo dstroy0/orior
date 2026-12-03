@@ -37,7 +37,7 @@ void test_a_file_turns_marked_and_let_go(void)
     TEST_ASSERT_EQUAL_UINT(0u, cli_marks_count());
 }
 
-void test_marks_keep_their_order_and_move_up(void)
+void test_marks_hold_their_order_and_move_up(void)
 {
     (void)EMBED_CALL(cli_marks.toggle, CliMarksCfg, .path = "a.c", .err_msg = &s_err_msg);
     (void)EMBED_CALL(cli_marks.toggle, CliMarksCfg, .path = "b.c", .err_msg = &s_err_msg);

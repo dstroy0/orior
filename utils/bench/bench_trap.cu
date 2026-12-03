@@ -106,7 +106,7 @@ __device__ __forceinline__ embed_u32 small_one(embed_u32 value)
 PLATFORM_DEVICE_KERNEL(look_for_the_trap, const embed_u32 *midstate, const embed_u32 *tail, embed_u32 nonces,
                        unsigned watch, unsigned long long *ones_all, unsigned long long *ones_win,
                        unsigned long long *winners, unsigned long long *walked, embed_u32 *winner_photos,
-                       embed_u32 *control_photos, unsigned *kept_winners, unsigned *kept_control, unsigned keep_limit)
+                       embed_u32 *control_photos, unsigned *winner_count_out, unsigned *control_count_out, unsigned photo_limit)
 #if defined(__CUDACC__)
 {
     __shared__ unsigned long long tally_all[256];
@@ -219,8 +219,8 @@ PLATFORM_DEVICE_KERNEL(look_for_the_trap, const embed_u32 *midstate, const embed
         // states back, and the host scores every pair. The kernel does not guess at them here.
         if (is_winner != 0)
         {
-            const unsigned slot = atomicAdd(kept_winners, 1u);
-            if (slot < keep_limit)
+            const unsigned slot = atomicAdd(winner_count_out, 1u);
+            if (slot < photo_limit)
             {
                 for (unsigned word = 0u; word < 8u; word += 1u)
                 {
@@ -232,8 +232,8 @@ PLATFORM_DEVICE_KERNEL(look_for_the_trap, const embed_u32 *midstate, const embed
         {
             // A control drawn on a fixed stride, and not at random. Thus it is reproducible, and
             // independent of anything that the digest did.
-            const unsigned slot = atomicAdd(kept_control, 1u);
-            if (slot < keep_limit)
+            const unsigned slot = atomicAdd(control_count_out, 1u);
+            if (slot < photo_limit)
             {
                 for (unsigned word = 0u; word < 8u; word += 1u)
                 {
@@ -424,23 +424,23 @@ int program_main(int argc, char **argv)
     // Room for the photographs themselves. Thus the host can score pairs. A counter update per pair
     // on the device would be thirty-two thousand atomics per winner. The states cost a few megabytes
     // to carry back, and the host scores every pair exactly once.
-    const unsigned KEEP_LIMIT = 40000u;
+    const unsigned PHOTO_LIMIT = 40000u;
     embed_u32 *device_winner_photos = nullptr;
     embed_u32 *device_control_photos = nullptr;
-    unsigned *device_kept_winners = nullptr;
-    unsigned *device_kept_control = nullptr;
-    (void)platform_device_room_taken((size_t)KEEP_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+    unsigned *device_winner_count = nullptr;
+    unsigned *device_control_count = nullptr;
+    (void)platform_device_room_taken((size_t)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
                                      (void **)&device_winner_photos);
-    (void)platform_device_room_taken((size_t)KEEP_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
+    (void)platform_device_room_taken((size_t)PHOTO_LIMIT * 8u * sizeof(embed_u32), platform_place_g_program_owner, 1,
                                      (void **)&device_control_photos);
     (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
-                                     (void **)&device_kept_winners);
+                                     (void **)&device_winner_count);
     (void)platform_device_room_taken(sizeof(unsigned), platform_place_g_program_owner, 1,
-                                     (void **)&device_kept_control);
+                                     (void **)&device_control_count);
 
-    // the photographs that come back, static for their size: KEEP_LIMIT a kind, eight words each
-    static embed_u32 winner_photos[(size_t)KEEP_LIMIT * 8u];
-    static embed_u32 control_photos[(size_t)KEEP_LIMIT * 8u];
+    // the photographs that come back, static for their size: PHOTO_LIMIT a kind, eight words each
+    static embed_u32 winner_photos[(size_t)PHOTO_LIMIT * 8u];
+    static embed_u32 control_photos[(size_t)PHOTO_LIMIT * 8u];
     (void)platform_device_crossed_into(device_midstate, midstate, sizeof(midstate));
     (void)platform_device_crossed_into(device_tail, tail, sizeof(tail));
 
@@ -477,12 +477,12 @@ int program_main(int argc, char **argv)
         (void)platform_device_filled(device_winners, (unsigned char)(0), sizeof(unsigned long long));
         (void)platform_device_filled(device_walked, (unsigned char)(0), sizeof(unsigned long long));
 
-        (void)platform_device_filled(device_kept_winners, (unsigned char)(0), sizeof(unsigned));
-        (void)platform_device_filled(device_kept_control, (unsigned char)(0), sizeof(unsigned));
+        (void)platform_device_filled(device_winner_count, (unsigned char)(0), sizeof(unsigned));
+        (void)platform_device_filled(device_control_count, (unsigned char)(0), sizeof(unsigned));
 
         PLATFORM_DEVICE_LAUNCH(look_for_the_trap, 2048, 128, 0u, device_midstate, device_tail, nonces, watch_at[which],
                                device_all, device_win, device_winners, device_walked, device_winner_photos,
-                               device_control_photos, device_kept_winners, device_kept_control, KEEP_LIMIT);
+                               device_control_photos, device_winner_count, device_control_count, PHOTO_LIMIT);
         (void)platform_device_waited();
 
         unsigned long long ones_all[256];
@@ -540,19 +540,19 @@ int program_main(int argc, char **argv)
         // Pairs. Contamination would show there if it crossed a boundary, and did not sit on one
         // bit. Two positions that separately look ordinary can carry the outcome jointly. A per-bit
         // test is blind to exactly that.
-        unsigned kept_win = 0u;
-        unsigned kept_con = 0u;
-        (void)platform_device_crossed_out(&kept_win, device_kept_winners, sizeof(kept_win));
-        (void)platform_device_crossed_out(&kept_con, device_kept_control, sizeof(kept_con));
-        kept_win = (kept_win < KEEP_LIMIT) ? kept_win : KEEP_LIMIT;
-        kept_con = (kept_con < KEEP_LIMIT) ? kept_con : KEEP_LIMIT;
+        unsigned winners_found = 0u;
+        unsigned control_found = 0u;
+        (void)platform_device_crossed_out(&winners_found, device_winner_count, sizeof(winners_found));
+        (void)platform_device_crossed_out(&control_found, device_control_count, sizeof(control_found));
+        winners_found = (winners_found < PHOTO_LIMIT) ? winners_found : PHOTO_LIMIT;
+        control_found = (control_found < PHOTO_LIMIT) ? control_found : PHOTO_LIMIT;
 
-        if ((kept_win > 200u) && (kept_con > 200u))
+        if ((winners_found > 200u) && (control_found > 200u))
         {
             (void)platform_device_crossed_out(winner_photos, device_winner_photos,
-                                              (size_t)kept_win * 8u * sizeof(embed_u32));
+                                              (size_t)winners_found * 8u * sizeof(embed_u32));
             (void)platform_device_crossed_out(control_photos, device_control_photos,
-                                              (size_t)kept_con * 8u * sizeof(embed_u32));
+                                              (size_t)control_found * 8u * sizeof(embed_u32));
 
             double loudest_pair = 0.0;
             unsigned loud_left = 0u;
@@ -563,7 +563,7 @@ int program_main(int argc, char **argv)
                 for (unsigned right = left + 1u; right < 256u; right += 1u)
                 {
                     unsigned won_ones = 0u;
-                    for (unsigned at = 0u; at < kept_win; at += 1u)
+                    for (unsigned at = 0u; at < winners_found; at += 1u)
                     {
                         const embed_u32 *photo = &winner_photos[(size_t)at * 8u];
                         const unsigned one = (photo[left / 32u] >> (left % 32u)) & 1u;
@@ -571,7 +571,7 @@ int program_main(int argc, char **argv)
                         won_ones += (one ^ two);
                     }
                     unsigned con_ones = 0u;
-                    for (unsigned at = 0u; at < kept_con; at += 1u)
+                    for (unsigned at = 0u; at < control_found; at += 1u)
                     {
                         const embed_u32 *photo = &control_photos[(size_t)at * 8u];
                         const unsigned one = (photo[left / 32u] >> (left % 32u)) & 1u;
@@ -579,9 +579,9 @@ int program_main(int argc, char **argv)
                         con_ones += (one ^ two);
                     }
 
-                    const double won_rate = (double)won_ones / (double)kept_win;
-                    const double con_rate = (double)con_ones / (double)kept_con;
-                    const double spread = arith_root((0.25 / (double)kept_win) + (0.25 / (double)kept_con));
+                    const double won_rate = (double)won_ones / (double)winners_found;
+                    const double con_rate = (double)con_ones / (double)control_found;
+                    const double spread = arith_root((0.25 / (double)winners_found) + (0.25 / (double)control_found));
                     if (spread <= 0.0)
                     {
                         continue;
@@ -604,12 +604,12 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "  ");
             mmgr_line_put_right(platform_line_out(), "  pairs", 8u);
             mmgr_line_put(platform_line_out(), " ");
-            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(kept_win), 5u);
+            mmgr_line_decimal_columns(platform_line_out(), (embed_u64)(unsigned)(winners_found), 5u);
             mmgr_line_put(platform_line_out(), "/");
             {
                 char piece_1[64];
                 VerbaLinea piece_1_line = mmgr_line_over(piece_1, sizeof(piece_1));
-                mmgr_line_decimal(&piece_1_line, (embed_u64)(unsigned)(kept_con), 1u);
+                mmgr_line_decimal(&piece_1_line, (embed_u64)(unsigned)(control_found), 1u);
                 (void)mmgr_line_finish(&piece_1_line);
                 mmgr_line_put_columns(platform_line_out(), piece_1, 6u);
             }

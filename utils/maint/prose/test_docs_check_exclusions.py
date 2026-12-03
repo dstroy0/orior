@@ -256,8 +256,8 @@ class LegalBlocksAreBlankedPerBlockAndNotPerLine(unittest.TestCase):
             with unittest.mock.patch("docs_check.prose.legal_blank", lambda said, path=None, ledger=None: said):
                 raw = dc.prose_only(path, lines)
             # the lines that legal_blank itself takes out. Thus this test measures a change to its rule
-            kept = dc.legal_blank(raw, path)
-            blanked = {at + 1 for at, (one, two) in enumerate(zip(raw, kept)) if one and not two}
+            stored = dc.legal_blank(raw, path)
+            blanked = {at + 1 for at, (one, two) in enumerate(zip(raw, stored)) if one and not two}
             if not blanked:
                 continue
             quotations = path.endswith(".md")

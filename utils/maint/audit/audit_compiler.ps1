@@ -145,8 +145,8 @@ foreach ($bench in $benches)
         $out = Join-Path (Join-Path $work $arm.Name) ($bench.BaseName + ".out")
         if (Test-Path $out)
         {
-            $kept = @(Get-Content -Path $out | Where-Object { $_ -notmatch $clockLine }) -join "`n"
-            $digest = $hasher.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($kept))
+            $stable = @(Get-Content -Path $out | Where-Object { $_ -notmatch $clockLine }) -join "`n"
+            $digest = $hasher.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($stable))
             $hashes[$arm.Name] = [System.Convert]::ToHexString($digest)
         }
         else

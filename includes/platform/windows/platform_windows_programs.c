@@ -330,16 +330,16 @@ static DWORD platform_start_class(unsigned int priority)
 }
 
 // a handle as the integer of a record, and back. A handle is a pointer's width, which an unsigned long long holds
-static unsigned long long platform_handle_kept(HANDLE handle)
+static unsigned long long platform_handle_word(HANDLE handle)
 {
     // Explicit cast carries the handle as the integer that the record holds
     return (unsigned long long)(uintptr_t)handle;
 }
 
-static HANDLE platform_handle_of(unsigned long long kept)
+static HANDLE platform_handle_of(unsigned long long retained)
 {
     // Explicit cast reads the integer of the record back as the handle
-    return (HANDLE)(uintptr_t)kept;
+    return (HANDLE)(uintptr_t)retained;
 }
 
 // every handle of `handles` that is a handle closed
@@ -365,9 +365,9 @@ static HANDLE platform_nothing_opened(int written)
     return (nothing != INVALID_HANDLE_VALUE) ? nothing : NULL;
 }
 
-// A pipe made with its end `kept` for this process and its end `given` for a child to inherit: 1, or 0 with neither
-// end made. Where `kept_reads`, this process reads the pipe
-static int platform_pipe_made(HANDLE *kept, HANDLE *given, int kept_reads)
+// A pipe made with its end `retained` for this process and its end `given` for a child to inherit: 1, or 0 with neither
+// end made. Where `own_end_reads`, this process reads the pipe
+static int platform_pipe_made(HANDLE *retained, HANDLE *given, int own_end_reads)
 {
     SECURITY_ATTRIBUTES inherited = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
     HANDLE read_end = NULL;
@@ -376,10 +376,10 @@ static int platform_pipe_made(HANDLE *kept, HANDLE *given, int kept_reads)
     {
         return 0;
     }
-    *kept = kept_reads ? read_end : write_end;
-    *given = kept_reads ? write_end : read_end;
+    *retained = own_end_reads ? read_end : write_end;
+    *given = own_end_reads ? write_end : read_end;
     // the child does not take the end that this process keeps
-    SetHandleInformation(*kept, HANDLE_FLAG_INHERIT, 0u);
+    SetHandleInformation(*retained, HANDLE_FLAG_INHERIT, 0u);
     return 1;
 }
 
@@ -393,13 +393,13 @@ static HANDLE platform_own_given(DWORD which)
     return usable ? own : NULL;
 }
 
-// The ends that a start makes. `given` holds the input, the output and the errors of the child. `kept` holds the
+// The ends that a start makes. `given` holds the input, the output and the errors of the child. `retained` holds the
 // input, the output and the errors that this process keeps, each NULL for none. `made` is 1 where a given end is
 // this process's to close after the start
 typedef struct
 {
     HANDLE given[3];
-    HANDLE kept[3];
+    HANDLE retained[3];
     int made[3];
 } PlatformEnds;
 
@@ -425,7 +425,7 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends)
     int whole = 1;
     if (start->input_piped)
     {
-        whole = platform_pipe_made(&ends->kept[0], &ends->given[0], 0);
+        whole = platform_pipe_made(&ends->retained[0], &ends->given[0], 0);
         ends->made[0] = whole;
     }
     else if (start->input_own)
@@ -460,7 +460,7 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends)
         ends->made[2] = whole;
         return whole;
     }
-    whole = whole && platform_pipe_made(&ends->kept[1], &ends->given[1], 1);
+    whole = whole && platform_pipe_made(&ends->retained[1], &ends->given[1], 1);
     ends->made[1] = whole;
     if (output == PLATFORM_OUTPUT_JOINED)
     {
@@ -469,7 +469,7 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends)
         return whole;
     }
     whole = whole && ((output == PLATFORM_OUTPUT_ALONE) ? ((ends->given[2] = platform_nothing_opened(1)) != NULL)
-                                                        : platform_pipe_made(&ends->kept[2], &ends->given[2], 1));
+                                                        : platform_pipe_made(&ends->retained[2], &ends->given[2], 1));
     ends->made[2] = whole;
     return whole;
 }
@@ -508,9 +508,9 @@ static void platform_ends_closed(const PlatformEnds *ends, int failed)
         {
             CloseHandle(ends->given[at]);
         }
-        if (failed && (ends->kept[at] != NULL))
+        if (failed && (ends->retained[at] != NULL))
         {
-            CloseHandle(ends->kept[at]);
+            CloseHandle(ends->retained[at]);
         }
     }
 }
@@ -693,18 +693,18 @@ int platform_program_started(const PlatformStart *start, PlatformProgram *progra
     }
     if (start->suspended)
     {
-        program->held = platform_handle_kept(process.hThread);
+        program->held = platform_handle_word(process.hThread);
     }
     else
     {
         CloseHandle(process.hThread);
     }
-    program->group = platform_handle_kept(job);
-    program->process = platform_handle_kept(process.hProcess);
+    program->group = platform_handle_word(job);
+    program->process = platform_handle_word(process.hProcess);
     program->id = process.dwProcessId;
-    program->in = platform_handle_kept(ends.kept[0]);
-    program->out = platform_handle_kept(ends.kept[1]);
-    program->err = platform_handle_kept(ends.kept[2]);
+    program->in = platform_handle_word(ends.retained[0]);
+    program->out = platform_handle_word(ends.retained[1]);
+    program->err = platform_handle_word(ends.retained[2]);
     return 1;
 }
 
@@ -882,10 +882,10 @@ int platform_program_terminal(const PlatformStart *start, unsigned int cols, uns
         return 0;
     }
     CloseHandle(process.hThread);
-    program->process = platform_handle_kept(process.hProcess);
+    program->process = platform_handle_word(process.hProcess);
     program->id = process.dwProcessId;
-    program->out = platform_handle_kept(out_read);
-    program->in = platform_handle_kept(in_write);
+    program->out = platform_handle_word(out_read);
+    program->in = platform_handle_word(in_write);
     // Explicit cast carries the pseudo-console's handle as the integer of the record
     program->group = (unsigned long long)(uintptr_t)console;
     return 1;

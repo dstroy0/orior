@@ -16,7 +16,7 @@ extern void test_a_comment_opened_colors_and_its_state_transfers(void);
 extern void test_a_comments_state_transfers_to_the_next_line_until_it_closes(void);
 extern void test_columns_count_as_the_page_counts_them(void);
 extern void test_a_grammars_names_are_passed_each_with_its_place_the_empty_name_first(void);
-extern void test_the_store_keeps_a_grammars_names_table_read_by_place_and_by_name(void);
+extern void test_the_store_holds_a_grammars_names_table_read_by_place_and_by_name(void);
 extern void test_a_grammar_stored_again_takes_a_new_names_table_at_a_new_serial(void);
 extern void test_a_lines_runs_are_written_as_columns_and_names(void);
 extern void test_a_rule_reads_its_groups_and_a_grammar_its_includes(void);
@@ -132,7 +132,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_grammars_names_are_passed_each_with_its_place_the_empty_name_first");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_store_keeps_a_grammars_names_table_read_by_place_and_by_name");
+      UnityPrint("  test_the_store_holds_a_grammars_names_table_read_by_place_and_by_name");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_grammar_stored_again_takes_a_new_names_table_at_a_new_serial");
       UNITY_PRINT_EOL();
@@ -211,7 +211,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_comments_state_transfers_to_the_next_line_until_it_closes, "test_a_comments_state_transfers_to_the_next_line_until_it_closes", 319);
   run_test(test_columns_count_as_the_page_counts_them, "test_columns_count_as_the_page_counts_them", 325);
   run_test(test_a_grammars_names_are_passed_each_with_its_place_the_empty_name_first, "test_a_grammars_names_are_passed_each_with_its_place_the_empty_name_first", 343);
-  run_test(test_the_store_keeps_a_grammars_names_table_read_by_place_and_by_name, "test_the_store_keeps_a_grammars_names_table_read_by_place_and_by_name", 358);
+  run_test(test_the_store_holds_a_grammars_names_table_read_by_place_and_by_name, "test_the_store_holds_a_grammars_names_table_read_by_place_and_by_name", 358);
   run_test(test_a_grammar_stored_again_takes_a_new_names_table_at_a_new_serial, "test_a_grammar_stored_again_takes_a_new_names_table_at_a_new_serial", 382);
   run_test(test_a_lines_runs_are_written_as_columns_and_names, "test_a_lines_runs_are_written_as_columns_and_names", 402);
   run_test(test_a_rule_reads_its_groups_and_a_grammar_its_includes, "test_a_rule_reads_its_groups_and_a_grammar_its_includes", 427);

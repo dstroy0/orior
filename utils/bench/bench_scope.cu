@@ -278,9 +278,9 @@ PLATFORM_DEVICE_KERNEL(scope_reversed, ScopeComplex *spectrum, size_t length, un
         const size_t reversed = (size_t)(__brevll((unsigned long long)at) >> (64u - bits));
         if (reversed > at)
         {
-            const ScopeComplex kept = spectrum[at];
+            const ScopeComplex retained = spectrum[at];
             spectrum[at] = spectrum[reversed];
-            spectrum[reversed] = kept;
+            spectrum[reversed] = retained;
         }
     }
 }

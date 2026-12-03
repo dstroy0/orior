@@ -103,17 +103,17 @@ static unsigned int manifest_read(const char *path, StickManifest **manifest)
         count += 1u;
     }
     stick_sorted(read, count, sizeof(StickManifest), manifest_order);
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (((at + 1u) == count) || (manifest_order(&read[at], &read[at + 1u]) != 0))
         {
-            read[kept] = read[at];
-            kept += 1u;
+            read[retained] = read[at];
+            retained += 1u;
         }
     }
     *manifest = read;
-    return kept;
+    return retained;
 }
 
 // the manifest's line of the kernel named `name` among the `count` at `manifest`, or NULL where it has none

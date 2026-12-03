@@ -42,7 +42,7 @@ typedef struct
     const char *uri;
     CliIppMessage *answer;
     unsigned char *answer_bytes;
-    unsigned char **answer_kept;
+    unsigned char **answer_out;
 } IppExchangeCtx;
 // the text `prefix` begins `text` with, where it does: what follows it, else NULL
 EMBED_INLINE const char *cli_after(const IppExchangeCtx *args)
@@ -340,7 +340,7 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &socket);
     // Explicit cast reads the read answer as bytes. The entry holds the cell and gives it back
     unsigned char *const answer = (unsigned char *)answer_cell;
-    *args->answer_kept = answer;
+    *args->answer_out = answer;
     if (answer == NULL)
     {
         mmgr_line_put(err_msg, "not enough memory for the response of the printer");
@@ -439,7 +439,7 @@ int cli_ipp_exchange(const CliIppSizeCfg *args)
     unsigned char *answer = NULL;
     const int done =
         EMBED_CALL(cli_exchange, IppExchangeCtx, .uri = args->uri, .request = args->request, .document = args->document,
-                   .size = args->size, .answer = args->answer, .err_msg = args->err_msg, .answer_kept = &answer);
+                   .size = args->size, .answer = args->answer, .err_msg = args->err_msg, .answer_out = &answer);
     // the answer's own texts are in its bytes, and a document after them goes in the read answer, which the call gives
     // back
     args->answer->data = NULL;

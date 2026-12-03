@@ -13,7 +13,7 @@ extern void tearDown(void);
 extern void test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces(void);
 extern void test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back(void);
 extern void test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks(void);
-extern void test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound(void);
+extern void test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound(void);
 extern void test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in(void);
 extern void test_a_link_joins_and_its_bodies_come_in_order_on_their_channels(void);
 extern void test_a_link_whose_transport_ends_goes_on_over_a_new_one_with_each_body_once_in_order(void);
@@ -100,7 +100,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound");
+      UnityPrint("  test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in");
       UNITY_PRINT_EOL();
@@ -133,7 +133,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces, "test_blake3_gives_the_digest_of_each_published_vector_in_one_call_and_in_pieces", 264);
   run_test(test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back, "test_zstd_packs_nothing_and_a_few_bytes_into_frames_that_read_back", 317);
   run_test(test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks, "test_zstd_packs_lines_that_repeat_to_a_fraction_of_their_bytes_across_blocks", 329);
-  run_test(test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound, "test_zstd_keeps_bytes_with_no_pattern_raw_within_its_bound", 341);
+  run_test(test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound, "test_zstd_stores_bytes_with_no_pattern_raw_within_its_bound", 341);
   run_test(test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in, "test_the_reference_zstd_reads_each_frame_back_as_the_bytes_that_went_in", 393);
   run_test(test_a_link_joins_and_its_bodies_come_in_order_on_their_channels, "test_a_link_joins_and_its_bodies_come_in_order_on_their_channels", 411);
   run_test(test_a_link_whose_transport_ends_goes_on_over_a_new_one_with_each_body_once_in_order, "test_a_link_whose_transport_ends_goes_on_over_a_new_one_with_each_body_once_in_order", 428);

@@ -76,7 +76,7 @@ static void series_rule_polynomial_settled(SeriesRulePolynomial *made, SeriesRul
         }
         platform_cell_released(room, platform_place_g_program_owner);
     }
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     unsigned int first = 0u;
     while (first < made->count)
     {
@@ -90,13 +90,13 @@ static void series_rule_polynomial_settled(SeriesRulePolynomial *made, SeriesRul
         }
         if (sim_rational_sign(value) != 0)
         {
-            made->term[kept].power = made->term[first].power;
-            made->term[kept].value = value;
-            kept += 1u;
+            made->term[retained].power = made->term[first].power;
+            made->term[retained].value = value;
+            retained += 1u;
         }
         first = next;
     }
-    made->count = kept;
+    made->count = retained;
     series_rule_polynomial_released(out);
     *out = *made;
     *made = SeriesRulePolynomial SERIES_RULE_NONE;
@@ -398,7 +398,7 @@ static void series_rule_settled(SeriesRule *made, SeriesRule *out)
         }
         platform_cell_released(room, platform_place_g_program_owner);
     }
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     unsigned int first = 0u;
     while (first < made->count)
     {
@@ -441,12 +441,12 @@ static void series_rule_settled(SeriesRule *made, SeriesRule *out)
         }
         if (standing)
         {
-            made->part[kept] = current;
-            kept += 1u;
+            made->part[retained] = current;
+            retained += 1u;
         }
         first = next;
     }
-    made->count = kept;
+    made->count = retained;
     series_rule_released(out);
     *out = *made;
     *made = SeriesRule SERIES_RULE_NONE;

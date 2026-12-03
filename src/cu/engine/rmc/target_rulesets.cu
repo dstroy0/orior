@@ -365,15 +365,15 @@ void Target::operator delete(void *cell)
     platform_cell_released(cell, platform_place_g_program_owner);
 }
 
-void *target_kept(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
+void *target_language_once(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
                   void (*given)(void *made))
 {
     // Explicit cast reads the word as the address of the language that it holds
-    void *const kept =
+    void *const retained =
         (void *)(uintptr_t)EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = word);
-    if (kept != NULL)
+    if (retained != NULL)
     {
-        return kept;
+        return retained;
     }
     void *const cell = platform_cell_cleared(1ULL, bytes, platform_place_g_program_owner, 0);
     void *const made = (cell != NULL) ? made_in(cell) : NULL;

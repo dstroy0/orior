@@ -252,18 +252,18 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
         }
     }
     // Each wave keeps u, r, q (two parts each) and m^(-1/2) at the work scale.
-    OriorExactInteger(*const kept)[7] = (OriorExactInteger(*)[7])arrival_memory(
+    OriorExactInteger(*const retained)[7] = (OriorExactInteger(*)[7])arrival_memory(
         platform_cell_taken(((size_t)top + 1u) * sizeof(OriorExactInteger[7]), platform_place_g_program_owner, 0));
     OriorExactInteger one;
     z_two_to(WORK_BITS, &one);
     for (unsigned part = 0u; part < 7u; part += 1u)
     {
-        orior_exact_zero(&kept[1][part]);
+        orior_exact_zero(&retained[1][part]);
     }
-    kept[1][0] = one;
-    kept[1][2] = one;
-    kept[1][4] = one;
-    kept[1][6] = one;
+    retained[1][0] = one;
+    retained[1][2] = one;
+    retained[1][4] = one;
+    retained[1][6] = one;
     OriorExactInteger n0_square;
     OriorExactInteger n0_odd;
     OriorExactInteger two;
@@ -277,26 +277,26 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
         {
             OriorExactInteger turns;
             phase_turns(&n0_square, p, digits, &turns);
-            unit_at(&turns, digits, WORK_BITS, &kept[m][0]);
+            unit_at(&turns, digits, WORK_BITS, &retained[m][0]);
             phase_turns(&n0_odd, p, digits, &turns);
-            unit_at(&turns, digits, WORK_BITS, &kept[m][2]);
+            unit_at(&turns, digits, WORK_BITS, &retained[m][2]);
             phase_turns(&two, p, digits, &turns);
-            unit_at(&turns, digits, WORK_BITS, &kept[m][4]);
+            unit_at(&turns, digits, WORK_BITS, &retained[m][4]);
             OriorExactInteger square;
             z_mul(&one, &one, &square);
             OriorExactInteger prime;
             z_set(&prime, p);
             z_floor_div(&square, &prime, &square);
-            z_isqrt(&square, &kept[m][6]);
+            z_isqrt(&square, &retained[m][6]);
         }
         else
         {
             const embed_i64 rest = m / p;
-            times(&kept[p][0], &kept[rest][0], WORK_BITS, &kept[m][0]);
-            times(&kept[p][2], &kept[rest][2], WORK_BITS, &kept[m][2]);
-            times(&kept[p][4], &kept[rest][4], WORK_BITS, &kept[m][4]);
-            z_mul(&kept[p][6], &kept[rest][6], &kept[m][6]);
-            shift_right(&kept[m][6], WORK_BITS, &kept[m][6]);
+            times(&retained[p][0], &retained[rest][0], WORK_BITS, &retained[m][0]);
+            times(&retained[p][2], &retained[rest][2], WORK_BITS, &retained[m][2]);
+            times(&retained[p][4], &retained[rest][4], WORK_BITS, &retained[m][4]);
+            z_mul(&retained[p][6], &retained[rest][6], &retained[m][6]);
+            shift_right(&retained[m][6], WORK_BITS, &retained[m][6]);
         }
     }
     embed_i64 *const rows = (embed_i64 *)arrival_memory(
@@ -306,11 +306,11 @@ static embed_i64 *seeds(embed_i64 n0, embed_i64 top)
         for (unsigned part = 0u; part < 7u; part += 1u)
         {
             OriorExactInteger value;
-            shift_right(&kept[m][part], WORK_BITS - SCALE_BITS, &value);
+            shift_right(&retained[m][part], WORK_BITS - SCALE_BITS, &value);
             rows[((size_t)(m - 1) * 7u) + part] = z_small(&value);
         }
     }
-    platform_cell_released(kept, platform_place_g_program_owner);
+    platform_cell_released(retained, platform_place_g_program_owner);
     platform_cell_released(least, platform_place_g_program_owner);
     return rows;
 }

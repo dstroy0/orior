@@ -131,7 +131,7 @@ void test_an_older_text_of_one_empty_line_is_one_change_putting_every_new_line_i
     hunk_is(0u, 0u, 2u, 0u, 0u);
 }
 
-void test_lines_that_hash_alike_and_differ_are_told_apart(void)
+void test_lines_that_hash_alike_and_differ_compare_as_different(void)
 {
     static const char s_then_text[] = "costarring\nliquid\n";
     static const char s_now_text[] = "liquid\nliquid\n";

@@ -155,7 +155,7 @@ static void folder_calls_waited(unsigned int calls, unsigned long long milliseco
     }
 }
 
-void test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped(void)
+void test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped(void)
 {
     tree_written("watch_folder");
     cli_unity_file(s_root, "src/plugin.json", "{}");
@@ -173,7 +173,7 @@ void test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stop
     TEST_ASSERT_EQUAL_UINT(before, s_folder_calls);
 }
 
-void test_a_burst_of_writes_under_a_folder_kept_open_calls_once(void)
+void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void)
 {
     tree_written("watch_burst");
     s_folder_calls = 0u;

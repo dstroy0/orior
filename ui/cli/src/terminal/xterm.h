@@ -21,7 +21,7 @@
 #include "embed_dispatch_layout.h"
 
 typedef struct CliTerminalXtermSizeCfg CliTerminalXtermSizeCfg;
-typedef struct CliTerminalXtermKeepCfg CliTerminalXtermKeepCfg;
+typedef struct CliTerminalXtermRetainCfg CliTerminalXtermRetainCfg;
 typedef struct CliTerminalXtermLineCfg CliTerminalXtermLineCfg;
 typedef struct CliTerminalXtermCfg CliTerminalXtermCfg;
 typedef struct CliTerminalXtermBytesCfg CliTerminalXtermBytesCfg;
@@ -120,7 +120,7 @@ int cli_terminal_xterm_init(const CliTerminalXtermSizeCfg *args);
 int cli_terminal_xterm_resize(const CliTerminalXtermSizeCfg *args);
 // the history's lines beyond its last `retain` taken out of the text from its first line, with the screen kept where it
 // was among the rest. The call returns how many it took out
-unsigned long long cli_terminal_xterm_trim(const CliTerminalXtermKeepCfg *args);
+unsigned long long cli_terminal_xterm_trim(const CliTerminalXtermRetainCfg *args);
 // the units of the text's line `line`, read through the pages for a paged text. They are in a cell of the temporary
 // tier that the caller gives back with persistent_buf_release, and their count goes into `count`. The cell, or NULL
 // with the count 0 where the line has no units or the cells cannot meet them
@@ -183,7 +183,7 @@ struct CliTerminalXtermSizeCfg
     unsigned long long folder_size;
 };
 
-struct CliTerminalXtermKeepCfg
+struct CliTerminalXtermRetainCfg
 {
     CliTerminalXterm *xterm;
     unsigned long long retain;
@@ -230,10 +230,10 @@ EMBED_TABLE_STORAGE CliTerminalXtermLineNs cli_terminal_xterm_line EMBED_UNUSED 
 
 typedef struct
 {
-    unsigned long long (*trim)(const CliTerminalXtermKeepCfg *args);
-} CliTerminalXtermKeepNs;
-EMBED_TABLE_LAYOUT(CliTerminalXtermKeepNs, trim);
-EMBED_TABLE_STORAGE CliTerminalXtermKeepNs cli_terminal_xterm_retain EMBED_UNUSED = {
+    unsigned long long (*trim)(const CliTerminalXtermRetainCfg *args);
+} CliTerminalXtermRetainNs;
+EMBED_TABLE_LAYOUT(CliTerminalXtermRetainNs, trim);
+EMBED_TABLE_STORAGE CliTerminalXtermRetainNs cli_terminal_xterm_retain EMBED_UNUSED = {
     .trim = cli_terminal_xterm_trim,
 };
 

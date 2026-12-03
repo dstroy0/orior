@@ -416,12 +416,12 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
 
 // the state that the host's plugin keeps asked for and stored, then the host stopped. The caller took its place out of
 // the table before, and the server is the caller's to give back
-EMBED_INLINE void scripts_kept_stop(const ScriptsCtx *args)
+EMBED_INLINE void scripts_state_stop(const ScriptsCtx *args)
 {
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     CliLspAnswer answer = {NULL, NULL, 0ULL};
-    if (EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = args->lsp, .method = "orior/keep",
+    if (EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = args->lsp, .method = "orior/saveState",
                    .params = "null", .length = 4ULL, .wait = CLI_SCRIPTS_ASK_SECONDS * 1000ULL, .answer = &answer,
                    .err_msg = &err_msg) &&
         (answer.size > 0ULL) && !cellul.eq(&(CatenaFinitaCfg){.src = answer.text, .other = "null", .cap = answer.size}))
@@ -672,7 +672,7 @@ void cli_scripts_stop(const CliScriptsCfg *args)
     if (taken)
     {
         hosts_freed(at);
-        EMBED_CALL(scripts_kept_stop, ScriptsCtx, .id = args->id, .lsp = lsp);
+        EMBED_CALL(scripts_state_stop, ScriptsCtx, .id = args->id, .lsp = lsp);
     }
 }
 

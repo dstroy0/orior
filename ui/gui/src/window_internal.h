@@ -186,8 +186,8 @@ extern int g_window_column_mode;
 extern CliLineHistory *g_window_line_history;
 extern char g_window_line_history_key[CLI_NAME_MAX_LEN];
 extern GuiStatusLayout g_window_status_layout;
-extern char g_window_files_kept[CLI_PATH_MAX_LEN];
-extern int g_window_files_kept_moves;
+extern char g_window_files_clipboard[CLI_PATH_MAX_LEN];
+extern int g_window_files_clipboard_moves;
 extern char g_window_files_compared[CLI_PATH_MAX_LEN];
 
 // The calls that one file makes into another. The file that defines each one describes it

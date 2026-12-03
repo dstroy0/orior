@@ -691,11 +691,11 @@ int program_main(int argc, char **argv)
         for (unsigned trial = 0u; trial < 20000u; trial += 1u)
         {
             embed_u32 state[8];
-            embed_u32 kept[8];
+            embed_u32 retained[8];
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
                 state[slot] = table_draw_next(&generator);
-                kept[slot] = state[slot];
+                retained[slot] = state[slot];
             }
             const embed_u32 word = table_draw_next(&generator);
             const unsigned round = table_draw_next(&generator) % 64u;
@@ -706,7 +706,7 @@ int program_main(int argc, char **argv)
             round_trips += 1u;
             for (unsigned slot = 0u; slot < 8u; slot += 1u)
             {
-                if (state[slot] != kept[slot])
+                if (state[slot] != retained[slot])
                 {
                     round_trip_failures += 1u;
                     break;

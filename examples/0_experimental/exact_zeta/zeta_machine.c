@@ -339,7 +339,7 @@ static embed_i64 newton_error(embed_i64 v)
 static void unit_errors(ZetaRational *e_ln, ZetaRational *e_cos)
 {
     static int known = 0;
-    static ZetaRational kept[2];
+    static ZetaRational retained[2];
     if (!known)
     {
         const ZetaRational y = qn(1, 3);
@@ -360,17 +360,17 @@ static void unit_errors(ZetaRational *e_ln, ZetaRational *e_cos)
             e_acc = qadd(qadd(qmul(e_acc, qadd(y_square, tiny)), qmul(held, e_y2)), qn(3, 1));
         }
         const ZetaRational e_half = qadd(qadd(qmul(e_acc, y), held), qn(1, 1));
-        kept[0] = qadd(qadd(qk(e_half, 2), qk(qadd(tail, qn(1, 1)), 2)), qn(FOLDS + 1, 1));
+        retained[0] = qadd(qadd(qk(e_half, 2), qk(qadd(tail, qn(1, 1)), 2)), qn(FOLDS + 1, 1));
         ZetaRational cosine = qn(2, 1);
         for (int at = 0; at < (COS_TERMS - 1); at += 1)
         {
             cosine = qadd(qadd(cosine, qn(1160, 100)), qn(3, 1));
         }
-        kept[1] = qadd(cosine, qn(1, 1));
+        retained[1] = qadd(cosine, qn(1, 1));
         known = 1;
     }
-    *e_ln = kept[0];
-    *e_cos = kept[1];
+    *e_ln = retained[0];
+    *e_cos = retained[1];
 }
 
 /**
@@ -934,14 +934,14 @@ static ZetaRational root_upper_inverse(embed_i64 n)
  */
 static ZetaRational fourth_bound(embed_i64 nu)
 {
-    static embed_i64 kept_nu[256];
-    static ZetaRational kept[256];
-    static size_t kept_count = 0u;
-    for (size_t at = 0u; at < kept_count; at += 1u)
+    static embed_i64 cached_nu[256];
+    static ZetaRational retained[256];
+    static size_t unique_count = 0u;
+    for (size_t at = 0u; at < unique_count; at += 1u)
     {
-        if (kept_nu[at] == nu)
+        if (cached_nu[at] == nu)
         {
-            return kept[at];
+            return retained[at];
         }
     }
     const ZetaRational t_low = qk(pi_low(), 2 * nu * nu);
@@ -969,11 +969,11 @@ static ZetaRational fourth_bound(embed_i64 nu)
     z_mul_small(&units, 2, &units);
     ZetaRational result;
     rational_make(&units, &grid, &result);
-    if (kept_count < 256u)
+    if (unique_count < 256u)
     {
-        kept_nu[kept_count] = nu;
-        kept[kept_count] = result;
-        kept_count += 1u;
+        cached_nu[unique_count] = nu;
+        retained[unique_count] = result;
+        unique_count += 1u;
     }
     return result;
 }

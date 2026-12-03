@@ -40,7 +40,7 @@ typedef struct CliRemoteCfg CliRemoteCfg;
 // session with no transport
 #define CLI_REMOTE_TOKEN 32u
 #define CLI_REMOTE_NAME 32u
-#define CLI_REMOTE_KEEP_MS 5000ULL
+#define CLI_REMOTE_HEARTBEAT_MS 5000ULL
 #define CLI_REMOTE_QUIET_MS 20000ULL
 #define CLI_REMOTE_GRACE_MS 600000ULL
 

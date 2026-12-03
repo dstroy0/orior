@@ -207,8 +207,8 @@ int compression_encode_stage_agreed(const CompressionEncodeJobRequest *request, 
     int ok = COMPRESSION_CHECK(tessera_job_crossed_out(&answer, stage->answer, sizeof(answer)), request, error,
                                ENGINE_ERROR_RESOURCE);
     // the cells that the kernel took and left go back before the crossings, the stream first
-    ok = ok && COMPRESSION_CHECK(tessera_job_cells_kept(cells, answer.offsets) &&
-                                     tessera_job_cells_kept(cells, answer.stream),
+    ok = ok && COMPRESSION_CHECK(tessera_job_cells_listed(cells, answer.offsets) &&
+                                     tessera_job_cells_listed(cells, answer.stream),
                                  request, error, ENGINE_ERROR_RESOURCE);
     ok = ok && COMPRESSION_CHECK(answer.refused == 0u, request, error, ENGINE_ERROR_RESOURCE);
     const unsigned long long limbs = (answer.bits + 31ULL) / 32ULL;

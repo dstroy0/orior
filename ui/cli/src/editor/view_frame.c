@@ -648,7 +648,7 @@ int cli_view_input(const CliViewInputCfg *args)
 // The frame `frame_read` of `bytes` bytes, built in a cell of this call, kept in the movable cell of the view `view`.
 // The view reuses its cell where the frame fits, and takes one of the frame's size where it does not. The places of
 // the frame's lists go into the view's layout. Returns 1, or 0 where no cell is there to take
-EMBED_INLINE int view_frame_kept(const ViewCtx *args)
+EMBED_INLINE int view_frame_cell_written(const ViewCtx *args)
 {
     CliView *const view = args->view;
     const CliViewFrame *const frame = args->frame_read;
@@ -847,10 +847,10 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
         &(MemoriaCfg){.dst = frame->key,
                       .src = view->key,
                       .bytes = cellul.len(&(CatenaFinitaCfg){.src = view->key, .cap = CLI_NAME_MAX_LEN - 1u}) + 1u});
-    const int kept =
-        walked && EMBED_CALL(view_frame_kept, ViewCtx, .view = view, .frame_read = frame, .bytes = frame_bytes);
+    const int retained =
+        walked && EMBED_CALL(view_frame_cell_written, ViewCtx, .view = view, .frame_read = frame, .bytes = frame_bytes);
     g_platform_guard->persistent_buf_release(frame, g_cli_views_owner);
-    if (!kept)
+    if (!retained)
     {
         return 0ULL;
     }

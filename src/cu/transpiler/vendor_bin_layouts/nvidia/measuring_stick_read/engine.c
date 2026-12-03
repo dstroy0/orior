@@ -77,17 +77,17 @@ void stick_nvcc_read(const char *path)
     s_listed.operation = stick_operations_taken(operations);
     engine_listing_made(&text, 1, &s_kernels, &s_listed.count);
     stick_sorted(s_kernel, s_kernels, sizeof(StickKernel), stick_kernel_order);
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < s_kernels; at += 1u)
     {
         const int last = ((at + 1u) == s_kernels) || (stick_kernel_order(&s_kernel[at], &s_kernel[at + 1u]) != 0);
         if (last)
         {
-            s_kernel[kept] = s_kernel[at];
-            kept += 1u;
+            s_kernel[retained] = s_kernel[at];
+            retained += 1u;
         }
     }
-    s_kernels = kept;
+    s_kernels = retained;
 }
 
 // The operations of the `text` of a listing nvdisasm wrote, in order, NOP left out: their count. They go at
@@ -257,17 +257,17 @@ void stick_engine_read(const char *table, const char *directory)
         s_engines += engine_line_read(line, directory, &s_engine[s_engines]) ? 1u : 0u;
     }
     stick_sorted(s_engine, s_engines, sizeof(StickEngine), engine_order);
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < s_engines; at += 1u)
     {
         const int last = ((at + 1u) == s_engines) || (engine_order(&s_engine[at], &s_engine[at + 1u]) != 0);
         if (last)
         {
-            s_engine[kept] = s_engine[at];
-            kept += 1u;
+            s_engine[retained] = s_engine[at];
+            retained += 1u;
         }
     }
-    s_engines = kept;
+    s_engines = retained;
 }
 
 // The operation that one instruction of a form's text writes, the `length` bytes at `text`, into `word`: 1, or 0

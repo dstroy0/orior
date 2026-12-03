@@ -503,8 +503,8 @@ POINTER_PLACE = os.path.join(ROOT, "build", "harness", "pointer_place.txt")
 def pointer_place_read():
     """Where the harness last put the window's own pointer, as x, y; None where it put it nowhere yet."""
     try:
-        with open(POINTER_PLACE, encoding="utf-8") as kept:
-            x, y = kept.read().split()
+        with open(POINTER_PLACE, encoding="utf-8") as held:
+            x, y = held.read().split()
         return int(x), int(y)
     except (OSError, ValueError):
         return None
@@ -513,8 +513,8 @@ def pointer_place_read():
 def pointer_place_write(x, y):
     """The place the harness put the window's own pointer at, kept for the next human move's start."""
     os.makedirs(os.path.dirname(POINTER_PLACE), exist_ok=True)
-    with open(POINTER_PLACE, "w", encoding="utf-8") as kept:
-        kept.write("%d %d\n" % (x, y))
+    with open(POINTER_PLACE, "w", encoding="utf-8") as held:
+        held.write("%d %d\n" % (x, y))
 
 
 class WindowPipe:
@@ -966,9 +966,9 @@ def cmd_debug(a):
             process.kill()
             windows_ended()
             print("no fault within %d s" % a.seconds)
-    telling = re.compile(r"Access violation|orior|Call Site|^[0-9a-f]{2} ")
+    decisive = re.compile(r"Access violation|orior|Call Site|^[0-9a-f]{2} ")
     with open(log, encoding="utf-8", errors="replace") as retained:
-        lines = [line.rstrip("\n") for line in retained if telling.search(line)]
+        lines = [line.rstrip("\n") for line in retained if decisive.search(line)]
     print("\n".join(lines[:40]))
     return 0
 

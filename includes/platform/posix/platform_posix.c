@@ -550,8 +550,8 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     // writes to it
     const int output_file = kernel_open(output, flags, 0644u);
     const int errors_file = (errors != NULL) ? kernel_open(errors, flags, 0644u) : output_file;
-    int told[2] = {-1, -1};
-    if ((output_file < 0) || (errors_file < 0) || (kernel_pipe2(told, KERNEL_O_CLOEXEC) != 0))
+    int exec_failure_pipe[2] = {-1, -1};
+    if ((output_file < 0) || (errors_file < 0) || (kernel_pipe2(exec_failure_pipe, KERNEL_O_CLOEXEC) != 0))
     {
         if (output_file >= 0)
         {
@@ -577,10 +577,10 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
             (void)kernel_execvp(arguments[0], (char *const *)(uintptr_t)arguments);
             failed = kernel_error_last();
         }
-        (void)kernel_write(told[1], &failed, sizeof(failed));
+        (void)kernel_write(exec_failure_pipe[1], &failed, sizeof(failed));
         kernel_exit(127);
     }
-    (void)kernel_close(told[1]);
+    (void)kernel_close(exec_failure_pipe[1]);
     (void)kernel_close(output_file);
     if (errors_file != output_file)
     {
@@ -588,8 +588,8 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     }
     // the pipe ends empty where the exec took the child, and holds the error where it failed
     int failed = 0;
-    const kernel_ssize heard = (child > 0) ? kernel_read(told[0], &failed, sizeof(failed)) : 0;
-    (void)kernel_close(told[0]);
+    const kernel_ssize heard = (child > 0) ? kernel_read(exec_failure_pipe[0], &failed, sizeof(failed)) : 0;
+    (void)kernel_close(exec_failure_pipe[0]);
     if (child < 0)
     {
         return -1L;

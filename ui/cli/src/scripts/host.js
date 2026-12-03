@@ -6,7 +6,7 @@
 //
 // The host and the window speak over the standard input and output, each message framed as the Language Server
 // Protocol frames it. The window sends `initialize` with the plugin's id, its code and its stored state. Then it sends
-// `orior/ask` for each ask, and `orior/keep` for the state to store before `shutdown`. The host sends `orior/call` for
+// `orior/ask` for each ask, and `orior/saveState` for the state to store before `shutdown`. The host sends `orior/call` for
 // each `orior.*` call that the plugin makes. A call that the window refuses answers `{oriorError}`. The window sends
 // `orior/process` for each piece of a program's output and for its end (scripts.c, scripts_calls.c,
 // scripts_processes.c)
@@ -21,7 +21,7 @@ let next = 1;
 // the handlers that the plugin registers: commands by id, events by name, its server's messages by method
 const handlers = { command: new Map(), event: new Map(), server: new Map() };
 // the function that gives the state to keep, and the state that the last stop stored
-let keeper = null;
+let stateSaver = null;
 let stored = null;
 
 // one message written to the window, framed
@@ -169,8 +169,8 @@ function oriorMade() {
   orior.commands = { on: (id, fn) => registered("command", id, fn) };
   orior.server.on = (method, fn) => registered("server", method, fn);
   orior.process = Object.freeze({ spawn: spawned });
-  orior.keep = (fn) => {
-    keeper = typeof fn === "function" ? fn : null;
+  orior.saveState = (fn) => {
+    stateSaver = typeof fn === "function" ? fn : null;
   };
   Object.defineProperty(orior, "state", { get: () => stored, enumerable: true });
   return Object.freeze(orior);
@@ -245,8 +245,8 @@ async function answered(method, params) {
   if (method === "orior/ask") {
     return asked(params);
   }
-  if (method === "orior/keep") {
-    return keeper === null ? null : ((await keeper()) ?? null);
+  if (method === "orior/saveState") {
+    return stateSaver === null ? null : ((await stateSaver()) ?? null);
   }
   if (method === "shutdown") {
     return null;

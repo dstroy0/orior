@@ -139,14 +139,14 @@ static void ask_body_begun(ProbeAsking *asking)
 static void ask_query(ProbeAsking *asking, const char *name, unsigned int outputs, ProbeRule rule)
 {
     const size_t length = mmgr_line_finish(&asking->body);
-    const int kept = mmgr_line_ok(&asking->body) && (s_probe_question_count < PROBE_QUESTIONS_MAX);
-    if (kept != 0)
+    const int retained = mmgr_line_ok(&asking->body) && (s_probe_question_count < PROBE_QUESTIONS_MAX);
+    if (retained != 0)
     {
         s_probe_questions[s_probe_question_count] = {name, &s_probe_bodies[asking->used], outputs, rule};
         s_probe_question_count += 1u;
         asking->used += length + 1u;
     }
-    asking->writer->broken = asking->writer->broken || (kept == 0);
+    asking->writer->broken = asking->writer->broken || (retained == 0);
     ask_body_begun(asking);
 }
 

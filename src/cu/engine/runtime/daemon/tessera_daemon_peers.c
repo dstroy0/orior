@@ -193,16 +193,16 @@ static int daemon_peer_frame_pushed(TesseraPeer *peer, const TesseraFrame *frame
     {
         return 0;
     }
-    TesseraFrame *const kept = &peer->out_frames[ticket & (TESSERA_PEER_OUT_SLOTS - 1u)];
-    *kept = *frame;
+    TesseraFrame *const retained = &peer->out_frames[ticket & (TESSERA_PEER_OUT_SLOTS - 1u)];
+    *retained = *frame;
     const embed_word stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, daemon_ticket_epoch(), ticket);
     // Explicit cast carries the address of the record as the place that the passes enter at
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)kept;
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)retained;
     embed_word found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &peer->out_turnstiles, address,
                      &peer->out, stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &peer->out_turnstiles, address,
-                     &peer->out, stamp, kept, &found);
+                     &peer->out, stamp, retained, &found);
     peer->out_ticket = ticket + 1u;
     return 1;
 }

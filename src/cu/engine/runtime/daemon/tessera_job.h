@@ -76,7 +76,7 @@ extern "C"
 
     // A cell that the job kernel took and left for the host, kept in the list for its give back. 1, or 0 where the
     // list is full. A NULL cell is not kept, and the call gives 1
-    int tessera_job_cells_kept(TesseraJobCells *cells, void *cell);
+    int tessera_job_cells_listed(TesseraJobCells *cells, void *cell);
 
     // every cell of the list given back, the newest first, and the list empty
     void tessera_job_cells_given(TesseraJobCells *cells);

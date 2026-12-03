@@ -78,11 +78,11 @@ shared_objects_compiled()
     local depend=-MMD
     [ "$(basename "$1")" = nvcc ] && depend=-MD
     if "$@" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$object.log" 2>&1 &&
-        grep -F "$SHARED_OBJECTS_WRITTEN_TOP" "$part.d" > "$part.kept" && mv -f "$part.kept" "$object.d" &&
+        grep -F "$SHARED_OBJECTS_WRITTEN_TOP" "$part.d" > "$part.filtered" && mv -f "$part.filtered" "$object.d" &&
         mv -f "$part" "$object"; then
         rm -f "$object.log" "$part.d"
     else
-        rm -f "$part" "$part.d" "$part.kept"
+        rm -f "$part" "$part.d" "$part.filtered"
         echo "$source $object.log" >> "$SHARED_OBJECTS_FAILED"
     fi
 }

@@ -8,7 +8,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_file_turns_marked_and_let_go(void);
-extern void test_marks_keep_their_order_and_move_up(void);
+extern void test_marks_hold_their_order_and_move_up(void);
 
 
 /*=======Mock Management=====*/
@@ -80,7 +80,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_turns_marked_and_let_go");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_marks_keep_their_order_and_move_up");
+      UnityPrint("  test_marks_hold_their_order_and_move_up");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -89,7 +89,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/marks/test_marks/test_marks.c");
   run_test(test_a_file_turns_marked_and_let_go, "test_a_file_turns_marked_and_let_go", 31);
-  run_test(test_marks_keep_their_order_and_move_up, "test_marks_keep_their_order_and_move_up", 40);
+  run_test(test_marks_hold_their_order_and_move_up, "test_marks_hold_their_order_and_move_up", 40);
 
   return UNITY_END();
 }

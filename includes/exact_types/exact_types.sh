@@ -181,7 +181,7 @@ exact_types_split_device_added()
     shift
     local flags=("${EXACT_TYPES_SPLIT_FLAGS[@]+"${EXACT_TYPES_SPLIT_FLAGS[@]}"}")
     local host=("${HOST_FLAGS[@]+"${HOST_FLAGS[@]}"}")
-    local kept=("${SHARED_OBJECTS[@]+"${SHARED_OBJECTS[@]}"}")
+    local saved_objects=("${SHARED_OBJECTS[@]+"${SHARED_OBJECTS[@]}"}")
     exact_types_split_arches
     local arch
     local index
@@ -192,7 +192,7 @@ exact_types_split_device_added()
             EXACT_TYPES_SPLIT_DEVICE_OF["$arch|${objects[$index]}"]="${SHARED_OBJECTS[$index]}"
         done
     done
-    SHARED_OBJECTS=("${kept[@]+"${kept[@]}"}")
+    SHARED_OBJECTS=("${saved_objects[@]+"${saved_objects[@]}"}")
     return 0
 }
 

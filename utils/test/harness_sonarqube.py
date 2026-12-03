@@ -176,8 +176,8 @@ def cmd_scan(a):
     if ran.returncode != 0:
         print("".join(lines[-30:]), end="")
         return 1
-    telling = [line.rstrip("\n") for line in lines if re.search(r"EXECUTION|ANALYSIS SUCCESSFUL|duplicat|files indexed|ERROR", line)]
-    print("\n".join(telling[-12:]))
+    decisive = [line.rstrip("\n") for line in lines if re.search(r"EXECUTION|ANALYSIS SUCCESSFUL|duplicat|files indexed|ERROR", line)]
+    print("\n".join(decisive[-12:]))
     return 0 if processed() else 1
 
 

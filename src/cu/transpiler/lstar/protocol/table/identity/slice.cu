@@ -341,8 +341,8 @@ static int chains_write(const Questions *questions, const char *folder)
     run_written_begun(&file, identity_path_joined(folder, "/chains.txt").text, 0);
     PlatformText primitives;
     PlatformText chains;
-    identity_kept_begun(&primitives);
-    identity_kept_begun(&chains);
+    identity_movable_begun(&primitives);
+    identity_movable_begun(&chains);
     unsigned int primitive_count = 0u;
     unsigned int constituent_count = 0u;
     unsigned int reaffirmed = 0u;

@@ -4751,7 +4751,7 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
             // each curve to its last coefficient that does not hold 0. The curves are one after another in a cell of
             // the persistent tier, which the constants hold for the run
             unsigned int lasts[SCALED_TOP + 1u];
-            unsigned int kept = 0u;
+            unsigned int retained = 0u;
             for (unsigned int n = 0u; n <= top; n += 1u)
             {
                 unsigned int last = 0u;
@@ -4761,10 +4761,10 @@ static int scaled_curves(SimResults *job, unsigned int top, unsigned int big_e, 
                     last = ((ends[at].sign > 0) || (ends[at + 1ULL].sign < 0)) ? i : last;
                 }
                 lasts[n] = last;
-                kept += last + 1u;
+                retained += last + 1u;
             }
             scaled_released(out->gammas);
-            out->gammas = scaled_wides(kept, 0);
+            out->gammas = scaled_wides(retained, 0);
             out->curves = top + 1u;
             out->spread_count = top + 1u;
             unsigned int place = 0u;

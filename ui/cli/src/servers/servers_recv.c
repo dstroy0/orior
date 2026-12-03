@@ -112,20 +112,20 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
 EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
 {
     // what the call receives, read into a tree of this call
-    CliServersReadState read_state_kept_record;
-    memor.set(&(MemoriaCfg){.dst = &read_state_kept_record, .val = 0, .bytes = sizeof(read_state_kept_record)});
-    CliServersReadState *const read_state_kept = &read_state_kept_record;
+    CliServersReadState read_state_record;
+    memor.set(&(MemoriaCfg){.dst = &read_state_record, .val = 0, .bytes = sizeof(read_state_record)});
+    CliServersReadState *const read_state_read = &read_state_record;
     unsigned long long size = args->size;
     EMBED_CALL(cli_servers_read_state_answer_internal.read_state_begin, CliServersReadStateAnswerCtx,
-               .read_state = read_state_kept);
+               .read_state = read_state_read);
     const unsigned int root = EMBED_CALL(cli_servers_read_state_internal.read, CliServersReadStateCtx,
-                                         .read_state = read_state_kept, .text = args->params, .size = size);
+                                         .read_state = read_state_read, .text = args->params, .size = size);
     PlatformText edits;
     platform_text_begun(&edits, CLI_SERVERS_ANSWER, platform_place_g_cli_servers_owner, PLATFORM_TIER_TEMPORARY);
     EMBED_CALL(cli_servers_json_tree_out_internal.workspace_edit_get, CliServersJsonTreeOutCtx,
-               .json = &read_state_kept->json,
+               .json = &read_state_read->json,
                .edit = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                  .json_read = &read_state_kept->json, .object = root, .name = "edit"),
+                                  .json_read = &read_state_read->json, .object = root, .name = "edit"),
                .tree = args->sink->tree, .out = &edits.line);
     if (mmgr_line_ok(&edits.line) && (args->sink->emit != NULL))
     {
@@ -133,9 +133,9 @@ EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
                    .json = edits.cell, .size = platform_text_size(&edits));
     }
     platform_text_ended(&edits);
-    g_platform_guard->persistent_buf_release(read_state_kept->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read_state_kept->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_kept->json),
+    g_platform_guard->persistent_buf_release(read_state_read->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 
@@ -183,17 +183,17 @@ EMBED_INLINE void recv_analysis(const ServersRecvCtx *args)
 EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
 {
     // what the call receives, read into a tree of this call
-    CliServersReadState read_state_kept_record;
-    memor.set(&(MemoriaCfg){.dst = &read_state_kept_record, .val = 0, .bytes = sizeof(read_state_kept_record)});
-    CliServersReadState *const read_state_kept = &read_state_kept_record;
+    CliServersReadState read_state_record;
+    memor.set(&(MemoriaCfg){.dst = &read_state_record, .val = 0, .bytes = sizeof(read_state_record)});
+    CliServersReadState *const read_state_read = &read_state_record;
     unsigned long long size = args->size;
     EMBED_CALL(cli_servers_read_state_answer_internal.read_state_begin, CliServersReadStateAnswerCtx,
-               .read_state = read_state_kept);
-    const CliJson *const json = &read_state_kept->json;
+               .read_state = read_state_read);
+    const CliJson *const json = &read_state_read->json;
     const unsigned int items =
         EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                    .object = EMBED_CALL(cli_servers_read_state_internal.read, CliServersReadStateCtx,
-                                        .read_state = read_state_kept, .text = args->params, .size = size),
+                                        .read_state = read_state_read, .text = args->params, .size = size),
                    .name = "items");
     CliTreeEnvironment environment_read;
     const int python =
@@ -246,9 +246,9 @@ EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
         }
     }
     mmgr_line_ch(args->answer, ']');
-    g_platform_guard->persistent_buf_release(read_state_kept->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read_state_kept->json.node));
-    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_kept->json),
+    g_platform_guard->persistent_buf_release(read_state_read->json.node,
+                                             mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 

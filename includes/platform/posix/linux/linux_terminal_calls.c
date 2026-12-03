@@ -185,12 +185,12 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
             }
         }
         // the part of a line that the read cut goes to the start, for the next read to finish it
-        const size_t kept = (at < held) ? (held - at) : 0u;
-        if ((kept > 0u) && (at > 0u))
+        const size_t retained = (at < held) ? (held - at) : 0u;
+        if ((retained > 0u) && (at > 0u))
         {
-            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = bytes, .src = bytes + at, .bytes = kept);
+            EMBED_CALL(memor.move_down, MemoriaCfg, .dst = bytes, .src = bytes + at, .bytes = retained);
         }
-        held = (kept < LINUX_MAPS_LINE_BYTES) ? kept : 0u;
+        held = (retained < LINUX_MAPS_LINE_BYTES) ? retained : 0u;
     }
     (void)kernel_close(descriptor);
     return found;

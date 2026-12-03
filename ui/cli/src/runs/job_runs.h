@@ -122,7 +122,7 @@ int cli_job_runs_row_press(const CliJobRunsRowCfg *args);
 // row has a menu
 int cli_job_runs_menu(const CliJobRunsRowCfg *args);
 // The job with the id `id` chosen, and its newest run displayed. Its file's path relative to the tree goes into
-// `path_out`, sized for CLI_PATH_MAX_LEN, where the caller passes one. Where `keep_chosen` is 1, the chosen job stays as
+// `path_out`, sized for CLI_PATH_MAX_LEN, where the caller passes one. Where `chosen_stays` is 1, the chosen job stays as
 // it is. 1, or 0 where the listed catalog has no such job
 int cli_job_runs_choose(const CliJobRunsRowCfg *args);
 // `length` bytes of `bytes` typed into the field that has the keys: the filter, or the focused param
@@ -177,7 +177,7 @@ struct CliJobRunsRowCfg
     CliJobRunLine *line_out;
     const char *id;
     char *path_out;
-    int keep_chosen;
+    int chosen_stays;
 };
 
 struct CliJobRunsFieldCfg

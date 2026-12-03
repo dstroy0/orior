@@ -12,16 +12,16 @@
 
 // a handle of the system as the integer of the record, and back. A handle is a pointer's width, which an unsigned long
 // long holds
-static unsigned long long folder_watch_kept(HANDLE handle)
+static unsigned long long folder_watch_handle_word(HANDLE handle)
 {
     // Explicit cast carries the handle as the integer that the record holds
     return (unsigned long long)(uintptr_t)handle;
 }
 
-static HANDLE folder_watch_handle(unsigned long long kept)
+static HANDLE folder_watch_handle(unsigned long long retained)
 {
     // Explicit cast reads the integer of the record back as the handle
-    return (HANDLE)(uintptr_t)kept;
+    return (HANDLE)(uintptr_t)retained;
 }
 
 void folder_watch_folder_put(CliFolderWatch *watch, const char *path)
@@ -75,8 +75,8 @@ int folder_watch_opened(CliFolderWatch *watch)
         FindCloseChangeNotification(notified);
         return 0;
     }
-    watch->notified = folder_watch_kept(notified);
-    watch->stopped = folder_watch_kept(stopped);
+    watch->notified = folder_watch_handle_word(notified);
+    watch->stopped = folder_watch_handle_word(stopped);
     return 1;
 }
 

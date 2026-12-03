@@ -47,7 +47,7 @@ struct JobTestCode
 };
 
 // the answer copied out of the host cells of compression, which its next encode writes over
-static int job_test_kept(const unsigned long long *offsets, const unsigned int *stream, JobTestCode *code)
+static int job_test_copy(const unsigned long long *offsets, const unsigned int *stream, JobTestCode *code)
 {
     const unsigned long long limbs = (code->bits + 31ULL) / 32ULL;
     if ((code->chunks > JOB_TEST_OFFSETS_MAX) || (limbs > JOB_TEST_LIMBS_MAX))
@@ -88,7 +88,7 @@ static long job_test_encoded(const int *values, unsigned long long count, JobTes
         encode.stream = &stream;
         encode.error = &error;
         answer = compression_encode(&encode);
-        if ((answer == 0L) && (job_test_kept(offsets, stream, code) == 0))
+        if ((answer == 0L) && (job_test_copy(offsets, stream, code) == 0))
         {
             answer = -1L;
         }
@@ -115,7 +115,7 @@ static long job_test_encoded_job(const int *values, unsigned long long count, Jo
     encode.stream = &stream;
     encode.error = &error;
     long answer = compression_encode_job(&encode);
-    if ((answer == 0L) && (job_test_kept(offsets, stream, code) == 0))
+    if ((answer == 0L) && (job_test_copy(offsets, stream, code) == 0))
     {
         answer = -1L;
     }

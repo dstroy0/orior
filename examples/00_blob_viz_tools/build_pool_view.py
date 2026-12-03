@@ -328,7 +328,7 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
         chain_cells = [absent("chain context", "the block corpus was not found")]
 
     # --- win rate ----------------------------------------------------------------------------
-    # TWO SCALES, KEPT APART ON THE PAGE. A share and a block are both wins, and they are eleven orders of magnitude
+    # TWO SCALES, CACHE_ENTRIES APART ON THE PAGE. A share and a block are both wins, and they are eleven orders of magnitude
     # apart. They get separate groups, and not one interleaved grid. The reader then never has to check a label to know
     # which world a figure lives in.
     share_win = []

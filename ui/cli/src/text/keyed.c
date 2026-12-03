@@ -245,7 +245,7 @@ EMBED_INLINE void keyed_compact(const KeyedCtx *args)
 
 // The cell of the key's entry before, where that cell holds `needed` bytes. The entry's place goes empty and the cell
 // stays for the new entry. Else the entry before goes, and its cell goes back. Returns the cell kept, or NULL for none
-EMBED_INLINE const CarcerMovableEntry *keyed_cell_kept(const KeyedCtx *args)
+EMBED_INLINE const CarcerMovableEntry *keyed_cell_reused(const KeyedCtx *args)
 {
     CliKeyed *const keyed = args->keyed_out;
     const unsigned int at = EMBED_CALL(keyed_find, KeyedCtx, .keyed = keyed, .key = args->key, .hash = args->hash);
@@ -263,7 +263,7 @@ EMBED_INLINE const CarcerMovableEntry *keyed_cell_kept(const KeyedCtx *args)
         EMBED_CALL(cli_keyed_table.remove_at, CliKeyedCfg, .keyed_out = keyed, .at = at);
         return NULL;
     }
-    const CarcerMovableEntry *const kept = one.cell;
+    const CarcerMovableEntry *const retained = one.cell;
     one.used = 0;
     one.cell = NULL;
     (void)g_platform_guard->movable_buf_write(
@@ -272,7 +272,7 @@ EMBED_INLINE const CarcerMovableEntry *keyed_cell_kept(const KeyedCtx *args)
                             .src = &one,
                             .bytes = sizeof(CliKeyedEntry)});
     *args->capacity_out = one.size;
-    return kept;
+    return retained;
 }
 
 int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
@@ -284,8 +284,8 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
     // a key put again keeps its cell where the cell holds the new texts. A new cell has half its bytes again as room,
     // and a text that grows a little goes into the same cell
     unsigned long long capacity = needed + (needed / 2ULL);
-    const CarcerMovableEntry *const kept =
-        EMBED_CALL(keyed_cell_kept, KeyedCtx, .keyed_out = args->keyed_out, .key = args->key,
+    const CarcerMovableEntry *const retained =
+        EMBED_CALL(keyed_cell_reused, KeyedCtx, .keyed_out = args->keyed_out, .key = args->key,
                    .hash = cli_keyed_key_adjacent.hash(args), .needed = needed, .capacity_out = &capacity);
     if (args->keyed_out->entries == args->keyed_out->entries_max)
     {
@@ -299,13 +299,13 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
     }
     if ((args->keyed_out->entries == args->keyed_out->entries_max) || (args->keyed_out->page[page] == NULL))
     {
-        (void)g_platform_guard->movable_buf_release(kept, g_cli_text_owner);
+        (void)g_platform_guard->movable_buf_release(retained, g_cli_text_owner);
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key, .why = "every entry is taken");
         EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
         return 0;
     }
     const CarcerMovableEntry *const place =
-        (kept != NULL) ? kept : g_platform_guard->movable_buf_alloc(capacity, g_cli_text_owner);
+        (retained != NULL) ? retained : g_platform_guard->movable_buf_alloc(capacity, g_cli_text_owner);
     if (place == NULL)
     {
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,

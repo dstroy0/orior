@@ -175,12 +175,12 @@ void poly1305(const unsigned char key[CHACHA20_KEY_BYTES], const unsigned char *
     const unsigned long long g4 = h4 + (g3 >> 26);
     g3 &= POLY1305_LIMB;
     // g4 reaches 2^26 where h is p or past it, and then g is h - p
-    const unsigned long long keep_g = ((g4 >> 26) != 0ULL) ? ~0ULL : 0ULL;
-    h0 = (h0 & ~keep_g) | (g0 & keep_g);
-    h1 = (h1 & ~keep_g) | (g1 & keep_g);
-    h2 = (h2 & ~keep_g) | (g2 & keep_g);
-    h3 = (h3 & ~keep_g) | (g3 & keep_g);
-    h4 = (h4 & ~keep_g) | (g4 & POLY1305_LIMB & keep_g);
+    const unsigned long long g_mask = ((g4 >> 26) != 0ULL) ? ~0ULL : 0ULL;
+    h0 = (h0 & ~g_mask) | (g0 & g_mask);
+    h1 = (h1 & ~g_mask) | (g1 & g_mask);
+    h2 = (h2 & ~g_mask) | (g2 & g_mask);
+    h3 = (h3 & ~g_mask) | (g3 & g_mask);
+    h4 = (h4 & ~g_mask) | (g4 & POLY1305_LIMB & g_mask);
     // h as four words of 32 bits, then the second half of the key added, mod 2^128
     const unsigned long long w0 = (h0 | (h1 << 26)) & 0xFFFFFFFFULL;
     const unsigned long long w1 = ((h1 >> 6) | (h2 << 20)) & 0xFFFFFFFFULL;

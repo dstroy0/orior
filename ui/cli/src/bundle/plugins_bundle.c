@@ -256,11 +256,11 @@ EMBED_INLINE int cli_code_bundle(const PluginsBundleCtx *args)
 // Each folder under the plugins' folder taken and recorded after the others, the cell grown to hold it
 static void cli_folder_each(const CliEachNameIsFolderCfg *args)
 {
-    CliBundleFound *const kept = args->context;
+    CliBundleFound *const retained = args->context;
     if (!args->is_folder ||
         (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) >= CLI_NAME_MAX_LEN) ||
-        !EMBED_CALL(cli_cell_grown, PluginsBundleCtx, .found = kept,
-                    .needed = ((unsigned long long)kept->count + 1ULL) * sizeof(CliBundlePlugin)))
+        !EMBED_CALL(cli_cell_grown, PluginsBundleCtx, .found = retained,
+                    .needed = ((unsigned long long)retained->count + 1ULL) * sizeof(CliBundlePlugin)))
     {
         return;
     }
@@ -269,11 +269,11 @@ static void cli_folder_each(const CliEachNameIsFolderCfg *args)
     mmgr_line_put(&id, args->name);
     (void)mmgr_line_finish(&id);
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = kept->cell,
-                            .offset = (embed_word)kept->count * sizeof(CliBundlePlugin),
+        &(CarcerMovableCfg){.cell = retained->cell,
+                            .offset = (embed_word)retained->count * sizeof(CliBundlePlugin),
                             .src = &found,
                             .bytes = sizeof(CliBundlePlugin)});
-    kept->count += 1u;
+    retained->count += 1u;
 }
 
 // two plugins in the order of their ids

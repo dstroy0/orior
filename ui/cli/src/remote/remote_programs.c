@@ -490,11 +490,11 @@ void cli_remote_programs_taken(const unsigned char *bytes, unsigned long long si
         const unsigned int stream = (bytes[PROGRAMS_HEAD] == 2u) ? 1u : 0u;
         const unsigned long long count = size - PROGRAMS_HEAD - 1ULL;
         const unsigned long long room = CLI_REMOTE_HELD_OUTPUT - program->held_size[stream];
-        const unsigned long long kept = (count < room) ? count : room;
+        const unsigned long long retained = (count < room) ? count : room;
         memor.cpy(&(MemoriaCfg){.dst = &program->held[(stream * CLI_REMOTE_HELD_OUTPUT) + program->held_size[stream]],
                                 .src = &bytes[PROGRAMS_HEAD + 1u],
-                                .bytes = kept});
-        program->held_size[stream] += kept;
+                                .bytes = retained});
+        program->held_size[stream] += retained;
         program->taken_since_credit += near_held_given(program, stream);
     }
     else if ((kind == PROGRAMS_ENDED) && (size >= (PROGRAMS_HEAD + 9ULL)))
@@ -872,10 +872,10 @@ void cli_remote_far_taken(CliRemoteFarPrograms *far, CliRemoteLink *link, const 
     {
         const unsigned long long count = size - PROGRAMS_HEAD - 1ULL;
         const unsigned long long room = CLI_REMOTE_INPUT_HELD - program->input_size;
-        const unsigned long long kept = (count < room) ? count : room;
+        const unsigned long long retained = (count < room) ? count : room;
         memor.cpy(&(MemoriaCfg){
-            .dst = &program->input[program->input_size], .src = &bytes[PROGRAMS_HEAD + 1u], .bytes = kept});
-        program->input_size += kept;
+            .dst = &program->input[program->input_size], .src = &bytes[PROGRAMS_HEAD + 1u], .bytes = retained});
+        program->input_size += retained;
     }
     else if (kind == PROGRAMS_INPUT_END)
     {

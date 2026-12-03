@@ -50,6 +50,6 @@ int cli_on_check(void);
 // The frame of the view under `key`, built and read into the checks' own buffer, NULL for none. The next read
 // replaces it. The kept read reads the frame the view built last, and builds none
 const CliViewFrame *cli_check_frame(const char *key);
-const CliViewFrame *cli_check_frame_kept(const char *key);
+const CliViewFrame *cli_check_frame_last(const char *key);
 
 #endif

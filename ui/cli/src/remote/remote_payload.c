@@ -32,7 +32,7 @@ static void remote_cell_released(const CarcerMovableEntry *cell)
 }
 
 // the name `key` put in the store `keyed`, with the `size` bytes of `bytes` as its text: 1, or 0 where it does not fit
-static int remote_kept(CliKeyed *keyed, const char *key, const unsigned char *bytes, unsigned long long size)
+static int remote_keyed_put(CliKeyed *keyed, const char *key, const unsigned char *bytes, unsigned long long size)
 {
     return EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = keyed, .key = key,
                       .adjacent_value = "", .text = (const char *)bytes, .size_value = size);
@@ -125,7 +125,7 @@ unsigned int remote_payload_sent(CliRemoteLink *link, unsigned int channel, cons
     // a count that zstd_encode gave, above 0
     link->outgoing = (CliRemoteOutgoing){cell, (unsigned long long)count, 0ULL, size, {0}, channel};
     memor.cpy(&(MemoriaCfg){.dst = link->outgoing.name, .src = name, .bytes = CLI_REMOTE_NAME});
-    (void)remote_kept(&link->held, key, bytes, size);
+    (void)remote_keyed_put(&link->held, key, bytes, size);
     return CLI_REMOTE_QUEUED;
 }
 
@@ -163,7 +163,7 @@ int remote_payload_step(CliRemoteLink *link)
     {
         char key[(2u * CLI_REMOTE_NAME) + 1u];
         remote_name_key(out->name, key);
-        (void)remote_kept(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
+        (void)remote_keyed_put(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
         remote_cell_released(out->cell);
         memor.set(&(MemoriaCfg){.dst = out, .val = 0, .bytes = sizeof(*out)});
         put = 1;
@@ -194,8 +194,8 @@ static void remote_incoming_whole(CliRemoteLink *link)
         {
             char key[(2u * CLI_REMOTE_NAME) + 1u];
             remote_name_key(name, key);
-            (void)remote_kept(&link->held, key, bytes, in->size);
-            (void)remote_kept(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
+            (void)remote_keyed_put(&link->held, key, bytes, in->size);
+            (void)remote_keyed_put(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
         }
     }
     g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
@@ -251,7 +251,7 @@ void remote_named_taken(CliRemoteLink *link, const unsigned char *body, unsigned
     {
         return;
     }
-    (void)remote_kept(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
+    (void)remote_keyed_put(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
     CliKeyedEntry one = {0};
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = link->held.page[place / CLI_KEYED_PAGE],
                                                                  .offset = (place % CLI_KEYED_PAGE) * sizeof(one),

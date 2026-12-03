@@ -34,7 +34,7 @@ int cli_transfer_memory_opened(VerbaLinea *err_msg)
     return fd;
 }
 
-void *cli_transfer_region_kept(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg)
+void *cli_transfer_region_sealed(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg)
 {
     // the call seals a region against a write only once no view of it can write
     kernel_munmap(view, (embed_word)capacity);

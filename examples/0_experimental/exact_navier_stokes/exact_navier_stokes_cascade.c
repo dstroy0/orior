@@ -185,19 +185,19 @@ static size_t carrying_shells(const TorusVector *vector, embed_i64 occupied[SHEL
 {
     embed_i64 shells[SHELL_LIMIT];
     const size_t count = energy_shells(vector, shells);
-    size_t kept = 0u;
+    size_t retained = 0u;
     for (size_t at = 0u; at < count; at += 1u)
     {
         RingRatio energy;
         energy_in_shell(vector, shells[at], &energy);
         if (!ratio_is_zero(&energy))
         {
-            occupied[kept] = shells[at];
-            kept += 1u;
+            occupied[retained] = shells[at];
+            retained += 1u;
         }
         ratio_free(&energy);
     }
-    return kept;
+    return retained;
 }
 
 /**

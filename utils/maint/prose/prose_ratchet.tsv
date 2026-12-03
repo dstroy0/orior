@@ -625,7 +625,6 @@ src/cu/transpiler/lstar/protocol/khw_learn/khw_learn.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/standing.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/turning.c	1
 src/cu/transpiler/lstar/protocol/qry_run.sh	4
-src/cu/transpiler/lstar/protocol/table/identity/known.cu	1
 src/cu/transpiler/lstar/protocol/table/pcie.krs	5
 src/cu/transpiler/lstar/protocol/table/sm_86.kdm	1
 src/cu/transpiler/lstar/protocol/table/vhdl.krs	1
@@ -833,7 +832,7 @@ utils/maint/check/check_word_collapse.py	8
 utils/maint/check/check_word_pairs.py	7
 utils/maint/check/language_of_nature.py	19
 utils/maint/citations/prior_works.py	48
-utils/maint/claims/claim_check.py	29
+utils/maint/claims/claim_check.py	28
 utils/maint/data/fetch/chicago_probe.py	7
 utils/maint/data/fetch/estonian_probe.py	4
 utils/maint/data/fetch/fetch_african.py	7
@@ -1033,7 +1032,7 @@ utils/maint/prose/docs_check/markdown.py	23
 utils/maint/prose/docs_check/oracle.py	29
 utils/maint/prose/docs_check/plain.py	20
 utils/maint/prose/docs_check/printed.py	21
-utils/maint/prose/docs_check/prose.py	39
+utils/maint/prose/docs_check/prose.py	38
 utils/maint/prose/docs_check/punctuation.py	49
 utils/maint/prose/docs_check/quoting.py	44
 utils/maint/prose/docs_check/ratchet.py	17

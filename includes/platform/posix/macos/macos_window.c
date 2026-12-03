@@ -1495,10 +1495,10 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
     if (pictured)
     {
         // the picture's pixels, each its color multiplied by its alpha, kept for the layer
-        GuiColor *const kept = s_pointer_pixels[args->at];
+        GuiColor *const retained = s_pointer_pixels[args->at];
         const size_t row_bytes = (size_t)args->width * sizeof(GuiColor);
-        memor.cpy(&(MemoriaCfg){.dst = kept, .src = args->picture, .bytes = row_bytes * args->height});
-        const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, kept, row_bytes * args->height, NULL);
+        memor.cpy(&(MemoriaCfg){.dst = retained, .src = args->picture, .bytes = row_bytes * args->height});
+        const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, retained, row_bytes * args->height, NULL);
         const CGImageRef image =
             CGImageCreate(args->width, args->height, 8u, 32u, row_bytes, s_color_space,
                           kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaPremultipliedFirst, provider, NULL,

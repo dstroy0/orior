@@ -198,9 +198,9 @@ int program_main(int word_count, char **words)
     s_pointer.sheet.pixels[GUI_POINTER_ARROW][hot] = mark;
     (void)EMBED_CALL(gui_pointer_raster.draw, GuiPointerRasterCfg, .pointer = &s_pointer, .raster = &first,
                      .palette = palette, .scale = 100);
-    const GuiColor kept = pixel(&first, 10, 10);
+    const GuiColor retained = pixel(&first, 10, 10);
     ground_fill(&first, POINTER_GROUND);
-    cli_check((kept == mark) && (s_pointer.sheet.bakes == bakes),
+    cli_check((retained == mark) && (s_pointer.sheet.bakes == bakes),
               "a draw at the same scale in the same colors bakes nothing, the sheet's picture put down");
     s_changed = *palette;
     s_changed.pointer_line = GUI_RGB(0xc0u, 0x10u, 0x20u);

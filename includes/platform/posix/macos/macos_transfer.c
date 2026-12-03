@@ -47,7 +47,7 @@ int cli_transfer_memory_opened(VerbaLinea *err_msg)
     return fd;
 }
 
-void *cli_transfer_region_kept(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg)
+void *cli_transfer_region_sealed(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg)
 {
     // macOS has no seal, and the reader copies the region whole as it comes
     (void)fd;

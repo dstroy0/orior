@@ -8,10 +8,10 @@
 #include "../posix_kernel.h"
 
 // a descriptor of the record, which the record holds as it is: a descriptor that the system gives is not negative
-static int folder_watch_descriptor(unsigned long long kept)
+static int folder_watch_descriptor(unsigned long long retained)
 {
     // Explicit cast reads the integer of the record back as the descriptor that the system gave
-    return (int)kept;
+    return (int)retained;
 }
 
 void folder_watch_folder_put(CliFolderWatch *watch, const char *path)

@@ -32,5 +32,5 @@ static void vhdl_target_given(void *made)
 VhdlTarget *vhdl_target(void)
 {
     // Explicit cast reads the kept cell as the VHDL code generator
-    return (VhdlTarget *)target_kept(&s_vhdl_target, sizeof(VhdlTarget), vhdl_target_made, vhdl_target_given);
+    return (VhdlTarget *)target_language_once(&s_vhdl_target, sizeof(VhdlTarget), vhdl_target_made, vhdl_target_given);
 }

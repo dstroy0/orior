@@ -80,7 +80,7 @@ static const char *const s_fixed_names[PHYSREG_COUNT] = {PHYSREGS(FIXED_NAME)};
 
 // the bytes of a text that one call builds and gives back, and of a text that grows over the run, each at max
 #define FORMS_TEXT_MAX (1ULL << 24u)
-#define FORMS_KEPT_MAX (1ULL << 26u)
+#define FORMS_MOVABLE_MAX (1ULL << 26u)
 
 // the parameters of one form at max
 #define FORMS_PARAMETERS_MAX 32u
@@ -364,9 +364,9 @@ static void forms_text_begun(PlatformText *text)
 }
 
 // a text of the movable tier, begun empty, for a text that grows large and lasts past the call that begins it
-static void forms_kept_begun(PlatformText *text)
+static void forms_movable_begun(PlatformText *text)
 {
-    platform_text_begun(text, FORMS_KEPT_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(text, FORMS_MOVABLE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
 }
 
 // the bytes of `text`, terminated [BORROWS], and their count into `size`. A text past its max ends the run
@@ -679,7 +679,7 @@ static void krs_lines_made(const unsigned char *bytes, unsigned long long size, 
 
 // A table of `count` records of `size` bytes at `built` written into one movable cell, whose id the answer is. The
 // cell has room for one record where `count` is 0 [RETURNS OWNERSHIP]
-static const void *krs_kept(const void *built, unsigned long long count, unsigned long long size)
+static const void *krs_table_cell(const void *built, unsigned long long count, unsigned long long size)
 {
     const unsigned long long bytes = ((count != 0ULL) ? count : 1ULL) * size;
     // a movable cell is a handle that the pool reads, and the call refuses its absence as forms_allocated does
@@ -733,24 +733,24 @@ static int krs_read(const char *path, Krs *krs)
                              .count = count, .order = krs_entry_order);
             platform_cell_released(spare, platform_place_g_program_owner);
         }
-        unsigned int kept = 0u;
+        unsigned int retained = 0u;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             if (((at + 1u) == count) || !forms_same(entries[at].name, entries[at + 1u].name))
             {
-                entries[kept] = entries[at];
-                kept += 1u;
+                entries[retained] = entries[at];
+                retained += 1u;
             }
         }
-        built.counts[type] = kept;
+        built.counts[type] = retained;
     }
-    krs->text = krs_kept(built.text, text_bytes + 1u, 1ULL);
+    krs->text = krs_table_cell(built.text, text_bytes + 1u, 1ULL);
     for (unsigned int type = 0u; type < KRS_TYPES; type += 1u)
     {
-        krs->entries[type] = krs_kept(built.entries[type], built.counts[type], sizeof(KrsEntry));
+        krs->entries[type] = krs_table_cell(built.entries[type], built.counts[type], sizeof(KrsEntry));
         krs->counts[type] = built.counts[type];
     }
-    krs->parameters = krs_kept(built.parameters, built.parameter_count, sizeof(FormsWord));
+    krs->parameters = krs_table_cell(built.parameters, built.parameter_count, sizeof(FormsWord));
     krs->parameter_count = built.parameter_count;
     // the temporary cells go back in the reverse order of their takes
     platform_cell_released(built.parameters, platform_place_g_program_owner);
@@ -816,18 +816,18 @@ static unsigned int forms_declared_settled(FormsDeclared *declared, unsigned int
                          .count = count, .order = forms_declared_order);
         platform_cell_released(spare, platform_place_g_program_owner);
     }
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         const int opens = (at == 0u) || !forms_same(declared[at - 1u].name, declared[at].name);
         const int closes = ((at + 1u) == count) || !forms_same(declared[at].name, declared[at + 1u].name);
         if (first ? opens : closes)
         {
-            declared[kept] = declared[at];
-            kept += 1u;
+            declared[retained] = declared[at];
+            retained += 1u;
         }
     }
-    return kept;
+    return retained;
 }
 
 // The type that `types` declares `name` of, into `type`. The answer is 1, or 0 and `type` empty where it declares none
@@ -888,15 +888,15 @@ static unsigned int c_declared_made(const Krs *c, FormsDeclared *declared)
                 continue;
             }
             // the declaration, its spaces before and its `;` cut
-            const char *const kept = &line[first];
-            const size_t kept_length = length - first - 1u;
-            const size_t space = forms_chr_n(kept, kept_length, ' ', 0u);
-            if (space == kept_length)
+            const char *const retained = &line[first];
+            const size_t declaration_length = length - first - 1u;
+            const size_t space = forms_chr_n(retained, declaration_length, ' ', 0u);
+            if (space == declaration_length)
             {
                 continue;
             }
-            const char *const names = &kept[space + 1u];
-            const size_t names_length = kept_length - space - 1u;
+            const char *const names = &retained[space + 1u];
+            const size_t names_length = declaration_length - space - 1u;
             for (size_t from = 0u; from < names_length;)
             {
                 const size_t until = forms_chr_n(names, names_length, ',', from);
@@ -906,7 +906,7 @@ static unsigned int c_declared_made(const Krs *c, FormsDeclared *declared)
                 {
                     forms_set_n(declared[count].name, sizeof(declared[count].name), &names[from + name_first],
                                 name_length);
-                    forms_set_n(declared[count].type, sizeof(declared[count].type), kept, space);
+                    forms_set_n(declared[count].type, sizeof(declared[count].type), retained, space);
                 }
                 count += (name_length != 0u) ? 1u : 0u;
                 from = until + 1u;
@@ -919,11 +919,11 @@ static unsigned int c_declared_made(const Krs *c, FormsDeclared *declared)
 // The declarations at `built`, `count` of them, settled and kept in one movable cell. The cell at `built` is the
 // caller's, of the temporary tier, and goes back here. The first of a name stays where `first` is 1, and the last
 // where it is 0
-static FormsTypes forms_types_kept(FormsDeclared *built, unsigned int count, int first)
+static FormsTypes forms_types_settled(FormsDeclared *built, unsigned int count, int first)
 {
     FormsTypes types;
     types.count = forms_declared_settled(built, count, first);
-    types.declared = krs_kept(built, types.count, sizeof(FormsDeclared));
+    types.declared = krs_table_cell(built, types.count, sizeof(FormsDeclared));
     platform_cell_released(built, platform_place_g_program_owner);
     return types;
 }
@@ -935,7 +935,7 @@ static FormsTypes c_declared(const Krs *c)
     const unsigned int count = c_declared_made(c, NULL);
     FormsDeclared *const built = (FormsDeclared *)forms_allocated(platform_cell_cleared(
         (count != 0u) ? count : 1u, sizeof(FormsDeclared), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    return forms_types_kept(built, c_declared_made(c, built), 1);
+    return forms_types_settled(built, c_declared_made(c, built), 1);
 }
 
 // the C type that a bank's registers contain: the type that its text casts to, or the type that declares its name as an
@@ -1342,9 +1342,9 @@ static Instruction instruction_read_n(const char *text, size_t length)
         const size_t space = forms_chr_n(rest, size, ' ', 0u);
         FORMS_SET_N(instruction.guard, &rest[1], (space > 1u) ? (space - 1u) : 0u);
         size_t after = 0u;
-        const size_t kept = (space < size) ? forms_trimmed(&rest[space], size - space, " \t", &after) : 0u;
+        const size_t retained = (space < size) ? forms_trimmed(&rest[space], size - space, " \t", &after) : 0u;
         rest = (space < size) ? &rest[space + after] : &rest[size];
-        size = kept;
+        size = retained;
     }
     const size_t space = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = rest, .cap = size, .other = " \t");
     FORMS_SET_N(instruction.operation, rest, space);
@@ -1789,7 +1789,7 @@ static FormsTypes ptx_declared(const Krs *ptx)
     const unsigned int count = ptx_declared_made(ptx, NULL);
     FormsDeclared *const built = (FormsDeclared *)forms_allocated(platform_cell_cleared(
         (count != 0u) ? count : 1u, sizeof(FormsDeclared), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY));
-    return forms_types_kept(built, ptx_declared_made(ptx, built), 0);
+    return forms_types_settled(built, ptx_declared_made(ptx, built), 0);
 }
 
 // the PTX type a register of `bank` stores, through the prefix ptx.krs names the bank's registers with
@@ -2390,8 +2390,8 @@ static int forms_write(const char *c_path, const char *ptx_path, const char *mon
     writer->ptx_tag = 0u;
     writer->in_words = 0u;
     writer->out_words = 0u;
-    forms_kept_begun(&writer->body);
-    forms_kept_begun(&writer->rows);
+    forms_movable_begun(&writer->body);
+    forms_movable_begun(&writer->rows);
     // the helpers the lane's opening defines for the carry chains, everything it contains before the lane itself
     if (!krs_find(&s_c, KRS_FORM, "lane_open", &writer->helpers))
     {
@@ -2682,7 +2682,7 @@ static const void *questions_read(const char *path, unsigned int *count)
         *count += question_read(&file[at], length, &built[*count]) ? 1u : 0u;
         at = end + 1u;
     }
-    const void *const questions = krs_kept(built, *count, sizeof(Question));
+    const void *const questions = krs_table_cell(built, *count, sizeof(Question));
     platform_cell_released(built, platform_place_g_program_owner);
     platform_cell_released(file, platform_place_g_program_owner);
     return questions;
@@ -2720,7 +2720,7 @@ static int block_line_order(const void *left, const void *right)
 
 // The `count` lines at `built` put in the order of their tags, stable, and kept in one movable cell. The cell at
 // `built` is the caller's, of the temporary tier, and goes back here
-static Blocks blocks_kept(BlockLine *built, unsigned int count)
+static Blocks blocks_sorted_cell(BlockLine *built, unsigned int count)
 {
     if (count >= 2u)
     {
@@ -2730,7 +2730,7 @@ static Blocks blocks_kept(BlockLine *built, unsigned int count)
                          .count = count, .order = block_line_order);
         platform_cell_released(spare, platform_place_g_program_owner);
     }
-    const Blocks blocks = {krs_kept(built, count, sizeof(BlockLine)), count};
+    const Blocks blocks = {krs_table_cell(built, count, sizeof(BlockLine)), count};
     platform_cell_released(built, platform_place_g_program_owner);
     return blocks;
 }
@@ -2781,18 +2781,18 @@ static unsigned int blocks_of(const Blocks *blocks, unsigned int tag, unsigned i
 // `text` with every `.reuse` of it left out, in place
 static void sass_reuse_dropped(FormsLine *text)
 {
-    FormsLine kept;
-    kept.text[0] = '\0';
+    FormsLine retained;
+    retained.text[0] = '\0';
     const size_t length = forms_length(text->text);
     size_t at = 0u;
     for (size_t found = forms_find_n(text->text, length, ".reuse", 0u); found < length;
          found = forms_find_n(text->text, length, ".reuse", at))
     {
-        FORMS_ADD_N(kept, &text->text[at], found - at);
+        FORMS_ADD_N(retained, &text->text[at], found - at);
         at = found + 6u;
     }
-    FORMS_ADD_N(kept, &text->text[at], length - at);
-    *text = kept;
+    FORMS_ADD_N(retained, &text->text[at], length - at);
+    *text = retained;
 }
 
 // The instruction of one line of the SASS listing, the `length` bytes at `line`, into `instruction`: 1, or 0 where the
@@ -2855,7 +2855,7 @@ static Blocks sass_blocks(const char *path)
         built[count].text = instruction;
         count += 1u;
     }
-    const Blocks blocks = blocks_kept(built, count);
+    const Blocks blocks = blocks_sorted_cell(built, count);
     platform_cell_released(file, platform_place_g_program_owner);
     return blocks;
 }
@@ -2909,7 +2909,7 @@ static Blocks ptx_blocks(const char *path)
         built[count].text = forms_trim(text.text);
         count += 1u;
     }
-    const Blocks blocks = blocks_kept(built, count);
+    const Blocks blocks = blocks_sorted_cell(built, count);
     platform_cell_released(file, platform_place_g_program_owner);
     return blocks;
 }

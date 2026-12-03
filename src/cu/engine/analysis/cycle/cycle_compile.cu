@@ -240,7 +240,7 @@ static void cycle_host_library_close(void *library)
 }
 
 // the host program added to the table: 1, or 0 where the table holds CYCLE_HOST_PROGRAMS_MAX already
-static int cycle_host_program_kept(const CycleHostProgram *program)
+static int cycle_host_program_add(const CycleHostProgram *program)
 {
     if (s_cycle_host_program_count == CYCLE_HOST_PROGRAMS_MAX)
     {
@@ -376,10 +376,10 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
         *(void **)&program.grid = platform_library_symbol(program.library, "cycle_host_grid");
     }
     // the source the process keeps to find the program by, in a movable cell
-    program.source = cycle_kept(bytes, length);
+    program.source = cycle_source_cell(bytes, length);
     program.length = length;
     const int loaded = (program.entry != NULL) && (program.grid != NULL) && (program.source != NULL) &&
-                       cycle_host_file_same(named_source, bytes, length) && cycle_host_program_kept(&program);
+                       cycle_host_file_same(named_source, bytes, length) && cycle_host_program_add(&program);
     if (loaded == 0)
     {
         platform_movable_released(program.source, platform_place_g_program_owner);

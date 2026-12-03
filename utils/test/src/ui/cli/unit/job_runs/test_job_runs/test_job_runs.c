@@ -199,7 +199,7 @@ void test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_fo
     TEST_ASSERT_FALSE(EMBED_CALL(cli_job_runs_row.row, CliJobRunsRowCfg, .row_at = rows(), .row_out = &past));
 }
 
-void test_a_job_chosen_by_its_id_gives_its_file_and_a_kept_choice_stays(void)
+void test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays(void)
 {
     store_read();
     (void)pressed(0u);
@@ -211,7 +211,7 @@ void test_a_job_chosen_by_its_id_gives_its_file_and_a_kept_choice_stays(void)
     // a second choice of the same job keeps it chosen, where a press lets it go
     TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/beta", .path_out = NULL));
     TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_CHOSEN, row(2u).flags & CLI_JOB_RUN_CHOSEN);
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/alpha", .path_out = path, .keep_chosen = 1));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/alpha", .path_out = path, .chosen_stays = 1));
     TEST_ASSERT_EQUAL_STRING("src/alpha.sh", path);
     TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_CHOSEN, row(2u).flags & CLI_JOB_RUN_CHOSEN);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = "build/none", .path_out = path));

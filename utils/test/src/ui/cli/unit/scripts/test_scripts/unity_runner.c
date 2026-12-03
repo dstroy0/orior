@@ -11,7 +11,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_an_ask_starts_the_host_and_answers(void);
-extern void test_the_kept_state_comes_back_after_a_stop(void);
+extern void test_the_stored_state_comes_back_after_a_stop(void);
 extern void test_a_read_of_a_file_that_reads_does_not_list_is_refused(void);
 extern void test_a_read_that_the_reader_refused_is_refused(void);
 extern void test_a_read_that_the_reader_allowed_reads_the_file(void);
@@ -23,7 +23,7 @@ extern void test_the_files_of_the_tree_are_those_that_reads_names_from_its_top(v
 extern void test_the_files_of_the_tree_that_the_reader_refused_are_refused(void);
 extern void test_a_whole_path_in_the_tree_gives_its_path_from_the_top(void);
 extern void test_a_path_outside_the_tree_gives_null(void);
-extern void test_a_secret_that_the_plugin_keeps_reads_back(void);
+extern void test_a_secret_that_the_plugin_stores_reads_back(void);
 extern void test_a_secret_that_the_plugin_forgets_reads_null(void);
 extern void test_a_secret_of_a_key_that_secrets_does_not_list_is_refused(void);
 extern void test_a_write_that_the_reader_allowed_writes_the_file(void);
@@ -101,7 +101,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_ask_starts_the_host_and_answers");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_kept_state_comes_back_after_a_stop");
+      UnityPrint("  test_the_stored_state_comes_back_after_a_stop");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_read_of_a_file_that_reads_does_not_list_is_refused");
       UNITY_PRINT_EOL();
@@ -125,7 +125,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_outside_the_tree_gives_null");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_secret_that_the_plugin_keeps_reads_back");
+      UnityPrint("  test_a_secret_that_the_plugin_stores_reads_back");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_secret_that_the_plugin_forgets_reads_null");
       UNITY_PRINT_EOL();
@@ -146,7 +146,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/scripts/test_scripts/test_scripts.c");
   run_test(test_an_ask_starts_the_host_and_answers, "test_an_ask_starts_the_host_and_answers", 163);
-  run_test(test_the_kept_state_comes_back_after_a_stop, "test_the_kept_state_comes_back_after_a_stop", 170);
+  run_test(test_the_stored_state_comes_back_after_a_stop, "test_the_stored_state_comes_back_after_a_stop", 170);
   run_test(test_a_read_of_a_file_that_reads_does_not_list_is_refused, "test_a_read_of_a_file_that_reads_does_not_list_is_refused", 179);
   run_test(test_a_read_that_the_reader_refused_is_refused, "test_a_read_that_the_reader_refused_is_refused", 186);
   run_test(test_a_read_that_the_reader_allowed_reads_the_file, "test_a_read_that_the_reader_allowed_reads_the_file", 193);
@@ -158,7 +158,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_files_of_the_tree_that_the_reader_refused_are_refused, "test_the_files_of_the_tree_that_the_reader_refused_are_refused", 241);
   run_test(test_a_whole_path_in_the_tree_gives_its_path_from_the_top, "test_a_whole_path_in_the_tree_gives_its_path_from_the_top", 247);
   run_test(test_a_path_outside_the_tree_gives_null, "test_a_path_outside_the_tree_gives_null", 261);
-  run_test(test_a_secret_that_the_plugin_keeps_reads_back, "test_a_secret_that_the_plugin_keeps_reads_back", 281);
+  run_test(test_a_secret_that_the_plugin_stores_reads_back, "test_a_secret_that_the_plugin_stores_reads_back", 281);
   run_test(test_a_secret_that_the_plugin_forgets_reads_null, "test_a_secret_that_the_plugin_forgets_reads_null", 289);
   run_test(test_a_secret_of_a_key_that_secrets_does_not_list_is_refused, "test_a_secret_of_a_key_that_secrets_does_not_list_is_refused", 298);
   run_test(test_a_write_that_the_reader_allowed_writes_the_file, "test_a_write_that_the_reader_allowed_writes_the_file", 305);

@@ -607,7 +607,7 @@ static EmitUnread s_unread[EMIT_UNREAD_MAX];
 static unsigned int s_unread_count;
 
 // a field the part does not read kept, where the room holds it
-static void emit_unread_kept(const SassForm *form, unsigned int first, unsigned int last)
+static void emit_unread_field(const SassForm *form, unsigned int first, unsigned int last)
 {
     if (s_unread_count < EMIT_UNREAD_MAX)
     {
@@ -717,7 +717,7 @@ static void emit_unread_read(const char *path, const SassMachine *machine)
         const SassForm *const form = (question->instruction[0] == '\0') ? nullptr : sass_machine_form(machine, &parts);
         if (question->printed && (form != nullptr))
         {
-            emit_unread_kept(form, question->first, question->last);
+            emit_unread_field(form, question->first, question->last);
         }
     }
 }
@@ -791,7 +791,7 @@ static void emit_unread_forms_read(const char *path, const SassMachine *machine)
         const SassForm *const form = sass_machine_form(machine, &parts);
         if (form != nullptr)
         {
-            emit_unread_kept(form, first, last);
+            emit_unread_field(form, first, last);
         }
     }
     platform_cell_released(file, platform_place_g_program_owner);

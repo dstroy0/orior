@@ -531,7 +531,7 @@ int cli_job_runs_choose(const CliJobRunsRowCfg *args)
                                           .text_u32 = catalog->job[job].id);
         if (cellul.eq(&(CatenaFinitaCfg){.src = id, .other = args->id, .cap = CLI_PATH_MAX_LEN}))
         {
-            if (!args->keep_chosen)
+            if (!args->chosen_stays)
             {
                 EMBED_CALL(job_choose, RowsCtx, .job = job, .write = 0);
                 EMBED_CALL(cli_job_runs_internal.sections_settle, CliJobRunsCtx, .values = NULL);

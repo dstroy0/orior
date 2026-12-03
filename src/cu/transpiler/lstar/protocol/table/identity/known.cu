@@ -375,27 +375,27 @@ static int categories_read(const Questions *questions, Categories *categories)
         categories_ended(categories);
         return 0;
     }
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
-        if ((kept == 0u) || !identity_same(categories->types[kept - 1u].type, categories->types[at].type))
+        if ((retained == 0u) || !identity_same(categories->types[retained - 1u].type, categories->types[at].type))
         {
-            categories->types[kept] = categories->types[at];
-            kept += 1u;
+            categories->types[retained] = categories->types[at];
+            retained += 1u;
         }
     }
-    categories->type_count = kept;
-    categories->parent = (unsigned int *)permute_cell(kept, sizeof(unsigned int));
-    categories->members = (CategoryMember *)permute_cell(kept, sizeof(CategoryMember));
-    categories->categories = (Category *)permute_cell(kept, sizeof(Category));
-    categories->category_of_root = (unsigned int *)permute_cell(kept, sizeof(unsigned int));
+    categories->type_count = retained;
+    categories->parent = (unsigned int *)permute_cell(retained, sizeof(unsigned int));
+    categories->members = (CategoryMember *)permute_cell(retained, sizeof(CategoryMember));
+    categories->categories = (Category *)permute_cell(retained, sizeof(Category));
+    categories->category_of_root = (unsigned int *)permute_cell(retained, sizeof(unsigned int));
     if ((categories->parent == NULL) || (categories->members == NULL) || (categories->categories == NULL) ||
         (categories->category_of_root == NULL))
     {
         categories_ended(categories);
         return 0;
     }
-    for (unsigned int at = 0u; at < kept; at += 1u)
+    for (unsigned int at = 0u; at < retained; at += 1u)
     {
         categories->parent[at] = at;
         categories->category_of_root[at] = CATEGORY_NONE;
@@ -415,33 +415,33 @@ static int categories_read(const Questions *questions, Categories *categories)
         }
     }
     // each type in the order of its first occurrence, then grouped by its category's root in that order
-    for (unsigned int at = 0u; at < kept; at += 1u)
+    for (unsigned int at = 0u; at < retained; at += 1u)
     {
         const CategoryMember member = {0u, 0u, at};
         categories->members[at] = member;
     }
     const TypeFirst *const types = categories->types;
     identity_sorted_in_place(
-        categories->members, kept, [types](const CategoryMember &one, const CategoryMember &other) {
+        categories->members, retained, [types](const CategoryMember &one, const CategoryMember &other) {
             const TypeFirst &left = types[one.type];
             const TypeFirst &right = types[other.type];
             return (left.question != right.question) ? (left.question < right.question) : (left.link < right.link);
         });
-    for (unsigned int at = 0u; at < kept; at += 1u)
+    for (unsigned int at = 0u; at < retained; at += 1u)
     {
         categories->members[at].order = at;
         categories->members[at].root = category_root(categories, categories->members[at].type);
     }
-    if (!identity_sorted(categories->members, kept,
+    if (!identity_sorted(categories->members, retained,
                          [](const CategoryMember &one, const CategoryMember &other) { return one.root < other.root; }))
     {
         categories_ended(categories);
         return 0;
     }
-    for (unsigned int at = 0u; at < kept;)
+    for (unsigned int at = 0u; at < retained;)
     {
         unsigned int end = at;
-        while ((end < kept) && (categories->members[end].root == categories->members[at].root))
+        while ((end < retained) && (categories->members[end].root == categories->members[at].root))
         {
             end += 1u;
         }

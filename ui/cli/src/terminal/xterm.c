@@ -1702,7 +1702,7 @@ int cli_terminal_xterm_init(const CliTerminalXtermSizeCfg *args)
     return 1;
 }
 
-unsigned long long cli_terminal_xterm_trim(const CliTerminalXtermKeepCfg *args)
+unsigned long long cli_terminal_xterm_trim(const CliTerminalXtermRetainCfg *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
     const unsigned long long dropped = (xterm->history > args->retain) ? (xterm->history - args->retain) : 0ULL;

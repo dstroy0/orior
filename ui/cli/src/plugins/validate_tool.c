@@ -364,15 +364,15 @@ static void tool_look(const CliEachPluginCfg *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     // the copy comes from the tree the plugins module keeps for the plugin, and the call does not read the text again
-    const CliJson *const kept = args->plugin->json;
-    const int readable = (kept != NULL) && (args->plugin->root != CLI_JSON_NONE) &&
+    const CliJson *const retained = args->plugin->json;
+    const int readable = (retained != NULL) && (args->plugin->root != CLI_JSON_NONE) &&
                          EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = args->plugin->text,
                                     .size = args->plugin->size);
     const unsigned int root = (readable && EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg,
-                                                      .json = json, .nodes_max = kept->nodes, .text_max = kept->used,
+                                                      .json = json, .nodes_max = retained->nodes, .text_max = retained->used,
                                                       .what = "a tool's plugin", .owner = g_cli_plugins_owner))
                                   ? EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg,
-                                               .node = args->plugin->root, .to = json, .from = kept)
+                                               .node = args->plugin->root, .to = json, .from = retained)
                                   : CLI_JSON_NONE;
     GuiTool *const tool = &work->tool;
     if ((root == CLI_JSON_NONE) ||

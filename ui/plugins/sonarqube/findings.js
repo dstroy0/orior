@@ -121,8 +121,8 @@ let listed = [];
 async function drawFindings() {
   const active = await orior.editor.active().catch(() => null);
   const every = everyFinding();
-  const kept = await Promise.all(every.map((one) => filtered(one, active)));
-  const all = every.filter((one, at) => kept[at]);
+  const passed = await Promise.all(every.map((one) => filtered(one, active)));
+  const all = every.filter((one, at) => passed[at]);
   listed = all;
   const section = async (title, part) =>
     part.length

@@ -427,7 +427,7 @@ EMBED_INLINE void terminal_written_through(const TerminalCtx *args)
         return;
     }
     const int follows = EMBED_CALL(terminal_follows, TerminalCtx, .tab = tab);
-    const unsigned long long dropped = EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermKeepCfg,
+    const unsigned long long dropped = EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermRetainCfg,
                                                   .xterm = &tab->xterm, .retain = tab->retain);
     if ((dropped != 0ULL) && follows)
     {

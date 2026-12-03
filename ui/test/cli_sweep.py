@@ -106,9 +106,9 @@ BLOCKED = {
 
 def usages():
     """Each usage of the help: its words, the words that fill in after them, and whether it acts in the window."""
-    told = subprocess.run([str(CLI), "help"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    notified = subprocess.run([str(CLI), "help"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     joined = []
-    for line in told.splitlines():
+    for line in notified.splitlines():
         if line.startswith("  imp ") or line.startswith("  orior "):
             joined.append(line.strip())
         elif line.startswith("    ") and joined and not line.strip().startswith("*") and not re.match(r"^\s{20,}", line):
@@ -321,8 +321,8 @@ class CliSweeper:
             words = line.split()
             if len(words) >= 3 and words[0] == "imp" and words[2] in BLOCKED and "* " in line:
                 blocked.add(line.split("* ", 1)[1].strip())
-        told = subprocess.run([str(CLI), "help", "keys"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
-        for line in told.splitlines():
+        notified = subprocess.run([str(CLI), "help", "keys"], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        for line in notified.splitlines():
             parts = re.split(r"\s{2,}", line.strip())
             if not line.startswith("  ") or len(parts) != 2 or parts[0] in blocked:
                 continue

@@ -279,9 +279,9 @@ def gamma_sweeney(digits, power=None, cancellation=None):
 
     # Drop to a working width before the logarithm enters. The route then needs ln 2 only to the width that survives the
     # cancellation, and never to the full guard.
-    keep = digits + GUARD
-    reduced = total // (10 ** (places - keep))
-    return (reduced - power * log_two_atanh(keep)) // 10 ** GUARD
+    retain = digits + GUARD
+    reduced = total // (10 ** (places - retain))
+    return (reduced - power * log_two_atanh(retain)) // 10 ** GUARD
 
 
 def catalan_ramanujan(digits):

@@ -292,7 +292,7 @@ static inline int concept_rows_settled(ConceptProduct *product, unsigned long lo
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &rows[sorted], .src = from,
                    .bytes = (size_t)(added * sizeof(ConceptRow)));
     }
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     unsigned long long one = 0ULL;
     unsigned long long other = sorted;
     while ((one < sorted) || (other < count))
@@ -300,22 +300,22 @@ static inline int concept_rows_settled(ConceptProduct *product, unsigned long lo
         const int take_other =
             (other < count) && ((one >= sorted) || (concept_key_order(rows[other].key, rows[one].key) < 0));
         const ConceptRow *const next = take_other ? &rows[other] : &rows[one];
-        if ((kept != 0ULL) && (concept_key_order(merged[kept - 1ULL].key, next->key) == 0))
+        if ((retained != 0ULL) && (concept_key_order(merged[retained - 1ULL].key, next->key) == 0))
         {
-            merged[kept - 1ULL].value |= next->value;
+            merged[retained - 1ULL].value |= next->value;
         }
         else
         {
-            merged[kept] = *next;
-            kept += 1ULL;
+            merged[retained] = *next;
+            retained += 1ULL;
         }
         other += take_other ? 1ULL : 0ULL;
         one += take_other ? 0ULL : 1ULL;
     }
     // the elements are at max the pool's bytes, which a size_t counts
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = merged, .bytes = (size_t)(kept * sizeof(ConceptRow)));
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = rows, .src = merged, .bytes = (size_t)(retained * sizeof(ConceptRow)));
     platform_cell_released(merged, platform_place_g_program_owner);
-    return platform_array_counted(&product->rows, kept);
+    return platform_array_counted(&product->rows, retained);
 }
 
 // A put's product, recorded into `product`. What came back of each case, the `count` values of `writes_from` and of

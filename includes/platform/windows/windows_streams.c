@@ -84,8 +84,8 @@ long long platform_stream_written(unsigned long long stream, const void *bytes, 
 int platform_streams_waited(PlatformWait *waits, unsigned int count, unsigned long long milliseconds)
 {
     WSAPOLLFD polled[PLATFORM_WAITS_MAX];
-    const unsigned int kept = (count < PLATFORM_WAITS_MAX) ? count : PLATFORM_WAITS_MAX;
-    for (unsigned int at = 0u; at < kept; at += 1u)
+    const unsigned int retained = (count < PLATFORM_WAITS_MAX) ? count : PLATFORM_WAITS_MAX;
+    for (unsigned int at = 0u; at < retained; at += 1u)
     {
         // the stream was a socket when the call stored it
         polled[at].fd = (SOCKET)waits[at].stream;
@@ -95,8 +95,8 @@ int platform_streams_waited(PlatformWait *waits, unsigned int count, unsigned lo
     }
     // a wait of at most a day, far below what an int counts
     const int wait = (int)((milliseconds < 86400000ULL) ? milliseconds : 86400000ULL);
-    const int ready = (kept == 0u) ? 0 : WSAPoll(polled, kept, wait);
-    for (unsigned int at = 0u; (ready > 0) && (at < kept); at += 1u)
+    const int ready = (retained == 0u) ? 0 : WSAPoll(polled, retained, wait);
+    for (unsigned int at = 0u; (ready > 0) && (at < retained); at += 1u)
     {
         waits[at].ready = (polled[at].revents != 0) ? 1 : 0;
     }
@@ -166,8 +166,8 @@ int platform_pipe_pair(unsigned long long *read_end, unsigned long long *write_e
     HANDLE reader = NULL;
     HANDLE writer = NULL;
     // no end of the pipe goes to a program that this process starts
-    SECURITY_ATTRIBUTES kept = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
-    if (!CreatePipe(&reader, &writer, &kept, PLATFORM_PIPE_BYTES))
+    SECURITY_ATTRIBUTES retained = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
+    if (!CreatePipe(&reader, &writer, &retained, PLATFORM_PIPE_BYTES))
     {
         return 0;
     }

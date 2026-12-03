@@ -83,9 +83,9 @@ EMBED_INLINE void marks_read(const MarksCtx *args)
             .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &json,
                                .array = root, .index = at),
             .length_pointer = NULL);
-        VerbaLinea kept = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
-        mmgr_line_put(&kept, (path != NULL) ? path : "");
-        s_count += ((path != NULL) && (mmgr_line_finish(&kept) != 0ULL)) ? 1u : 0u;
+        VerbaLinea retained = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
+        mmgr_line_put(&retained, (path != NULL) ? path : "");
+        s_count += ((path != NULL) && (mmgr_line_finish(&retained) != 0ULL)) ? 1u : 0u;
     }
     g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
 }
@@ -142,9 +142,9 @@ int cli_marks_toggle(const CliMarksCfg *args)
         mmgr_line_put(args->err_msg, "the project has the maximum number of marked files");
         return -1;
     }
-    VerbaLinea kept = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
-    mmgr_line_put(&kept, args->path);
-    if (mmgr_line_finish(&kept) == 0ULL)
+    VerbaLinea retained = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&retained, args->path);
+    if (mmgr_line_finish(&retained) == 0ULL)
     {
         mmgr_line_put(args->err_msg, "the path is longer than a mark holds");
         return -1;

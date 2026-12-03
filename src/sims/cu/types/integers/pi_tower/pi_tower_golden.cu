@@ -17,7 +17,7 @@ void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const PiTower
     // the bracket of each residue's size, a floor each, in two cells of the temporary tier at the count of the floors
     PiWide *const low = (PiWide *)pi_tower_taken(floors_count, sizeof(PiWide), 1);
     PiWide *const high = (PiWide *)pi_tower_taken(floors_count, sizeof(PiWide), 1);
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     PiWide numerator_before = pi_tower_unsigned(1ULL);
     PiWide numerator = pi_tower_unsigned(0ULL);
     PiWide fibonacci_before = pi_tower_unsigned(0ULL);
@@ -40,15 +40,15 @@ void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const PiTower
         PiWide size = residue;
         size.sign = (residue.sign == 0) ? 0 : 1;
         // the real residue's size: (size, size + q) where it is positive, (size - q, size) where negative
-        low[kept] = (residue.sign > 0) ? size : pi_tower_difference(size, denominators[at]);
-        high[kept] = (residue.sign > 0) ? pi_tower_sum(size, denominators[at]) : size;
-        kept += 1u;
+        low[retained] = (residue.sign > 0) ? size : pi_tower_difference(size, denominators[at]);
+        high[retained] = (residue.sign > 0) ? pi_tower_sum(size, denominators[at]) : size;
+        retained += 1u;
         alternates = alternates && (residue.sign == (((at & 1u) == 0u) ? 1 : -1));
         // under the next floor: |delta_j| < 1 / q_(j+1), and so under the golden 1 / F_(j+2)
         if ((at + 1u) < floors_count)
         {
             under_next = under_next &&
-                         (pi_tower_compare(pi_tower_product(high[kept - 1u], denominators[at + 1u]), turn.modulus) < 0);
+                         (pi_tower_compare(pi_tower_product(high[retained - 1u], denominators[at + 1u]), turn.modulus) < 0);
         }
         const PiWide next_fibonacci = pi_tower_sum(fibonacci, fibonacci_before);
         fibonacci_before = fibonacci;
@@ -63,7 +63,7 @@ void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const PiTower
     unsigned int banded = 0u;
     // |delta_(j-1)| = a_(j+1) |delta_j| + |delta_(j+1)| (Euclid). The shrink lies in (1 / (a_(j+1) + 1), 1 /
     // a_(j+1))
-    for (unsigned int at = 1u; (at < kept) && ((at + 1u) < floors_count); at += 1u)
+    for (unsigned int at = 1u; (at < retained) && ((at + 1u) < floors_count); at += 1u)
     {
         // shrink below 1/phi exactly where (2 x + y)^2 < 5 y^2, x = |delta_j|, y = |delta_(j-1)|: that falls as x
         // rises and rises with y. The two corners of the bracket decide it
@@ -98,7 +98,7 @@ void pi_tower_golden(SimResults *results, const PiTowerTurn &turn, const PiTower
     pi_tower_given(high);
     pi_tower_given(low);
     // the mean growth a floor, q_J^(1 / J), to 6 places: the largest r with r^J <= q_J 10^(6 J)
-    const size_t last = kept - 1u;
+    const size_t last = retained - 1u;
     PiWide scaled = denominators[last];
     for (size_t place = 0u; place < (6u * last); place += 1u)
     {

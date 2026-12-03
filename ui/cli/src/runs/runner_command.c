@@ -356,7 +356,7 @@ EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
     }
     const char *const names[1] = {args->name};
     VerbaLinea joined = {path, CLI_PATH_TEXT, 0ULL};
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < folders.count; at += 1u)
     {
         char folder[CLI_PATH_MAX_LEN];
@@ -368,12 +368,12 @@ EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
         if (!EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = folder, .names = names, .count = 1u,
                         .path = found))
         {
-            if (kept != 0u)
+            if (retained != 0u)
             {
                 mmgr_line_ch(&joined, g_cli_system_facts.list_separator);
             }
             mmgr_line_put(&joined, folder);
-            kept += 1u;
+            retained += 1u;
         }
     }
     (void)mmgr_line_finish(&joined);

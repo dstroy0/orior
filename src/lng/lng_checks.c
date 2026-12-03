@@ -785,9 +785,9 @@ void lng_target_of(const char *path, char *target, size_t capacity)
     const size_t length =
         (dot != NULL) ? (size_t)(dot - name)
                       : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    const size_t kept = (length < capacity) ? length : (capacity - 1u);
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = name, .bytes = kept);
-    target[kept] = '\0';
+    const size_t retained = (length < capacity) ? length : (capacity - 1u);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = target, .src = name, .bytes = retained);
+    target[retained] = '\0';
 }
 
 void lng_used_check(const LngTable *table, const char *path, const LngMap *used, LngList *defects)

@@ -190,8 +190,8 @@ EMBED_INLINE unsigned int overseer_state_after(unsigned int state, unsigned int 
         CLI_OVERSEER_STOPPING, CLI_OVERSEER_ERROR,    CLI_OVERSEER_CRITICAL, CLI_OVERSEER_CRITICAL,
         CLI_OVERSEER_NONE,     CLI_OVERSEER_NONE,     CLI_OVERSEER_NONE,
     };
-    const int keeps = (event == CLI_OVERSEER_ASKED) || (event == CLI_OVERSEER_ANSWERED);
-    return keeps ? state : s_states[event];
+    const int stays = (event == CLI_OVERSEER_ASKED) || (event == CLI_OVERSEER_ANSWERED);
+    return stays ? state : s_states[event];
 }
 
 // the event of the call written into its record, on a copy of the records
@@ -544,7 +544,7 @@ typedef struct
 {
     const char *folder;
     const char *path;
-    const char *kept;
+    const char *retained;
     const char *text;
     unsigned long long size;
 } OverseerLogLine;
@@ -562,7 +562,7 @@ static void overseer_log_appended_job(void *context)
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea unmoved = {why, sizeof(why), 0ULL};
         (void)EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .err_msg = &unmoved, .from_text = log->path,
-                         .to = log->kept);
+                         .to = log->retained);
     }
     // the open in `ab` makes a log that is not there, and writes after the end of one that is, in one call
     PlatformFile *const file = platform_file_open(log->path, "ab");
@@ -577,7 +577,7 @@ void cli_overseer_logged(const CliOverseerCfg *args)
 {
     char folder[CLI_PATH_MAX_LEN];
     char path[CLI_PATH_MAX_LEN];
-    char kept[CLI_PATH_MAX_LEN];
+    char retained[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
     {
         return;
@@ -585,7 +585,7 @@ void cli_overseer_logged(const CliOverseerCfg *args)
     VerbaLinea named = {path, sizeof(path), 0ULL};
     mmgr_line_put(&named, folder);
     mmgr_line_put(&named, "/confinement.jsonl");
-    VerbaLinea copy = {kept, sizeof(kept), 0ULL};
+    VerbaLinea copy = {retained, sizeof(retained), 0ULL};
     mmgr_line_put(&copy, folder);
     mmgr_line_put(&copy, "/confinement.jsonl.1");
     if ((mmgr_line_finish(&named) == 0ULL) || (mmgr_line_finish(&copy) == 0ULL))
@@ -613,7 +613,7 @@ void cli_overseer_logged(const CliOverseerCfg *args)
     {
         return;
     }
-    OverseerLogLine log = {folder, path, kept, text, line.at};
+    OverseerLogLine log = {folder, path, retained, text, line.at};
     cli_job_ring_run(&s_log_jobs, overseer_log_appended_job, &log);
 }
 

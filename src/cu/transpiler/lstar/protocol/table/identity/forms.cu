@@ -282,7 +282,7 @@ static unsigned char marker_key(CarrierPiece marker)
 }
 
 // `value` bound to the marker `key` in `binding`, where it binds none yet
-static void binding_kept(FormBinding *binding, unsigned char key, CarrierPiece value)
+static void binding_bind(FormBinding *binding, unsigned char key, CarrierPiece value)
 {
     if (binding->held[key] == 0u)
     {
@@ -327,7 +327,7 @@ int form_unified(const Ruleset *sass, const char *to_text, const char *from_text
                 unified = 0;
                 continue;
             }
-            binding_kept(bound, key, located);
+            binding_bind(bound, key, located);
             continue;
         }
         if (from_marker)
@@ -339,7 +339,7 @@ int form_unified(const Ruleset *sass, const char *to_text, const char *from_text
                 unified = 0;
                 continue;
             }
-            binding_kept(fixed, key, to_token);
+            binding_bind(fixed, key, to_token);
             continue;
         }
         unified = pieces_same(to_token, from_token);

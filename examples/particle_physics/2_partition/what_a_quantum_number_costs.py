@@ -87,7 +87,7 @@ def summarize(out):
     out.write("    %-12s %-22s %9s %9s %8s\n"
               % ("partition", "tells apart", "distinct", "capacity", "exact"))
     total_electrons = sum(number for number in range(1, element.ELEMENT_COUNT + 1))
-    for retain, name, tells in LEVELS:
+    for retain, name, marks in LEVELS:
         distinct_total = 0
         capacity = 0
         retained_whole = 0
@@ -99,7 +99,7 @@ def summarize(out):
             if distinct == len(electrons):
                 retained_whole += 1
         out.write("    %-12s %-22s %9d %9d %5d/%d\n"
-                  % (name, tells, distinct_total, capacity, retained_whole, element.ELEMENT_COUNT))
+                  % (name, marks, distinct_total, capacity, retained_whole, element.ELEMENT_COUNT))
     out.write("\n  distinct is the states retained summed over the table; the accumulation is %d electrons.\n"
               % total_electrons)
     out.write("  capacity is the fullest one cell ever gets, and it is the Pauli number at that level:\n")

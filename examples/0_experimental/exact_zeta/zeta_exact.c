@@ -329,8 +329,8 @@ void pair_make(const OriorExactInteger *numerator, embed_i32 places, DecimalPair
     OriorExactInteger value = *numerator;
     OriorExactInteger ten;
     z_set(&ten, 10);
-    embed_i32 kept = places;
-    while (kept > 0)
+    embed_i32 retained = places;
+    while (retained > 0)
     {
         OriorExactInteger quotient;
         OriorExactInteger remainder;
@@ -340,10 +340,10 @@ void pair_make(const OriorExactInteger *numerator, embed_i32 places, DecimalPair
             break;
         }
         value = quotient;
-        kept -= 1;
+        retained -= 1;
     }
     pair->numerator = value;
-    pair->places = kept;
+    pair->places = retained;
 }
 
 void pair_small(embed_i64 numerator, embed_i32 places, DecimalPair *pair)

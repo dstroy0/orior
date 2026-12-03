@@ -68,7 +68,7 @@ static const unsigned long long s_values[] = {0x0ULL,
 
 // the bytes a text of the temporary tier grows to at max, and a text of the movable tier
 #define IDENTITY_TEXT_MAX (1ULL << 26u)
-#define IDENTITY_KEPT_MAX (1ULL << 30u)
+#define IDENTITY_MOVABLE_MAX (1ULL << 30u)
 
 // ---- names ----
 
@@ -241,16 +241,16 @@ static inline unsigned long long identity_names_settled(IdentityName *names, uns
     identity_sorted_in_place(names, count, [](const IdentityName &one, const IdentityName &other) {
         return identity_order_text(one.text, other.text) < 0;
     });
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
-        if ((kept == 0ULL) || !identity_same(names[kept - 1ULL].text, names[at].text))
+        if ((retained == 0ULL) || !identity_same(names[retained - 1ULL].text, names[at].text))
         {
-            names[kept] = names[at];
-            kept += 1ULL;
+            names[retained] = names[at];
+            retained += 1ULL;
         }
     }
-    return kept;
+    return retained;
 }
 
 // the `count` numbers at `numbers` sorted in place, each once, as a std::set holds them. The answer is the count kept
@@ -258,16 +258,16 @@ static inline unsigned long long identity_numbers_settled(unsigned long long *nu
 {
     identity_sorted_in_place(numbers, count,
                              [](unsigned long long one, unsigned long long other) { return one < other; });
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
-        if ((kept == 0ULL) || (numbers[kept - 1ULL] != numbers[at]))
+        if ((retained == 0ULL) || (numbers[retained - 1ULL] != numbers[at]))
         {
-            numbers[kept] = numbers[at];
-            kept += 1ULL;
+            numbers[retained] = numbers[at];
+            retained += 1ULL;
         }
     }
-    return kept;
+    return retained;
 }
 
 // The first place among the `count` sorted elements at `elements` where `below` is 0. `below` is 1 where an element
@@ -301,9 +301,9 @@ static inline void identity_text_begun(PlatformText *text)
 }
 
 // a text of the movable tier, begun empty, for a text that grows large and lasts past the call that begins it
-static inline void identity_kept_begun(PlatformText *text)
+static inline void identity_movable_begun(PlatformText *text)
 {
-    platform_text_begun(text, IDENTITY_KEPT_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(text, IDENTITY_MOVABLE_MAX, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
 }
 
 // the bytes of `from` put after the bytes of `to`
@@ -319,18 +319,18 @@ static inline void identity_text_put(PlatformText *to, PlatformText *from)
 
 // The bytes of `text` as the whole of `to` of `room` bytes, terminated, and the text given back. 1, or 0 where they
 // do not fit or the pool cannot meet the read, and `to` is then empty
-static inline int identity_text_kept(PlatformText *text, char *to, size_t room)
+static inline int identity_text_copy_out(PlatformText *text, char *to, size_t room)
 {
     const unsigned long long size = platform_text_size(text);
     const char *const bytes = platform_text_bytes(text);
     // a text that fits a record's name is far below what a size_t counts
-    const int kept = (bytes != NULL) && identity_name_set(to, room, bytes, (size_t)size);
-    to[0] = kept ? to[0] : '\0';
+    const int retained = (bytes != NULL) && identity_name_set(to, room, bytes, (size_t)size);
+    to[0] = retained ? to[0] : '\0';
     platform_text_ended(text);
-    return kept;
+    return retained;
 }
 
-#define IDENTITY_KEPT(text_, to_) identity_text_kept((text_), (to_).text, sizeof((to_).text))
+#define IDENTITY_TEXT_COPY_OUT(text_, to_) identity_text_copy_out((text_), (to_).text, sizeof((to_).text))
 
 // `text` with each match of `pattern` replaced by `replacement`, in place
 static inline void identity_replaced(PlatformText *text, const TablePattern *pattern, const char *replacement)
@@ -423,18 +423,18 @@ static inline int identity_line_next(CarrierPiece text, size_t *at, CarrierPiece
 static inline void identity_text_mode(char *text, size_t *size)
 {
 #if defined(_WIN32)
-    size_t kept = 0u;
+    size_t retained = 0u;
     for (size_t at = 0u; at < *size; at += 1u)
     {
         const int dropped = (text[at] == '\r') && ((at + 1u) < *size) && (text[at + 1u] == '\n');
         if (!dropped)
         {
-            text[kept] = text[at];
-            kept += 1u;
+            text[retained] = text[at];
+            retained += 1u;
         }
     }
-    text[kept] = '\0';
-    *size = kept;
+    text[retained] = '\0';
+    *size = retained;
 #else
     (void)text;
     (void)size;
@@ -514,7 +514,7 @@ static inline void run_written_begun(RunWritten *written, const char *path, int 
 {
     (void)IDENTITY_SET_TEXT(written->path, path);
     written->filed = filed;
-    identity_kept_begun(&written->text);
+    identity_movable_begun(&written->text);
 }
 
 static inline void run_written_ended(RunWritten *written)
@@ -869,7 +869,7 @@ static inline VerbaLinea *query_log_line(QueryLog *log)
 {
     if (log->begun == 0)
     {
-        identity_kept_begun(&log->bytes);
+        identity_movable_begun(&log->bytes);
         log->begun = 1;
     }
     return &log->bytes.line;

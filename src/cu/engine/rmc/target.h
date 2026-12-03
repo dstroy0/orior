@@ -116,7 +116,7 @@ class Target
 // The language that `word` holds, for a language that a process keeps one of. At the first call `made_in` makes it
 // in a cell of the pool of `bytes`. Two first calls each make one: the first to publish its language in the word wins,
 // and the other gives its own back through `given`. NULL where the pool holds no cell
-void *target_kept(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
+void *target_language_once(embed_atomic_word *word, unsigned long long bytes, void *(*made_in)(void *cell),
                   void (*given)(void *made));
 
 // A ruleset read from outside the code generator, by the names that its .krs file gives. It is for a probe that

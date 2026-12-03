@@ -53,7 +53,7 @@ extern "C" void tessera_job_cells_begun(TesseraJobCells *cells, unsigned int pla
     cells->place = place;
 }
 
-extern "C" int tessera_job_cells_kept(TesseraJobCells *cells, void *cell)
+extern "C" int tessera_job_cells_listed(TesseraJobCells *cells, void *cell)
 {
     if (cell == NULL)
     {
@@ -72,14 +72,14 @@ extern "C" int tessera_job_cells_in(TesseraJobCells *cells, const void *bytes, u
 {
     *cell = NULL;
     return (cells->count < TESSERA_JOB_CELLS_MAX) && tessera_job_crossed_in(bytes, count, cells->place, cell) &&
-           tessera_job_cells_kept(cells, *cell);
+           tessera_job_cells_listed(cells, *cell);
 }
 
 extern "C" int tessera_job_cells_room(TesseraJobCells *cells, unsigned long long count, void **cell)
 {
     *cell = NULL;
     return (cells->count < TESSERA_JOB_CELLS_MAX) && tessera_job_cell_taken(count, cells->place, cell) &&
-           tessera_job_cells_kept(cells, *cell);
+           tessera_job_cells_listed(cells, *cell);
 }
 
 extern "C" void tessera_job_cells_given(TesseraJobCells *cells)

@@ -162,18 +162,18 @@ static int group_meanings_settled(GroupInput *input, GroupLanguage *language)
     EMBED_CALL(memor.sort, MemoriaCfg, .dst = meanings, .bytes = sizeof(GroupMeaning), .scratch = room,
                .count = language->count, .order = group_meaning_order);
     stage_cell_released(room);
-    unsigned long long kept = 0ULL;
+    unsigned long long stored = 0ULL;
     for (unsigned long long at = 0ULL; at < language->count; at += 1ULL)
     {
         const int last =
             ((at + 1ULL) == language->count) || !stage_same(meanings[at].meaning, meanings[at + 1ULL].meaning);
         if (last)
         {
-            meanings[kept] = meanings[at];
-            kept += 1ULL;
+            meanings[stored] = meanings[at];
+            stored += 1ULL;
         }
     }
-    language->count = kept;
+    language->count = stored;
     return 1;
 }
 

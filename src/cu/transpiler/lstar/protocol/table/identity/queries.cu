@@ -279,9 +279,9 @@ static int query_round_taken(unsigned long long count, QueryRound *round)
         {
             continue;
         }
-        QueryCensored *const kept = &round->censored[round->censored_count];
-        kept->identity = s_sample.identity;
-        (void)identity_name_set(kept->refusal, sizeof(kept->refusal), s_sample.refusal, PLATFORM_TEXT_TO_TERMINATOR);
+        QueryCensored *const retained = &round->censored[round->censored_count];
+        retained->identity = s_sample.identity;
+        (void)identity_name_set(retained->refusal, sizeof(retained->refusal), s_sample.refusal, PLATFORM_TEXT_TO_TERMINATOR);
         round->censored_count += 1ULL;
     }
     // an identity the record gives twice keeps its last refusal
@@ -289,19 +289,19 @@ static int query_round_taken(unsigned long long count, QueryRound *round)
                           [](const QueryCensored &one, const QueryCensored &other) {
                               return identity_order(one.identity, other.identity) < 0;
                           });
-    unsigned long long kept_count = 0ULL;
+    unsigned long long unique_count = 0ULL;
     for (unsigned long long at = 0ULL; at < round->censored_count; at += 1ULL)
     {
-        if ((kept_count != 0ULL) &&
-            (identity_order(round->censored[kept_count - 1ULL].identity, round->censored[at].identity) == 0))
+        if ((unique_count != 0ULL) &&
+            (identity_order(round->censored[unique_count - 1ULL].identity, round->censored[at].identity) == 0))
         {
-            round->censored[kept_count - 1ULL] = round->censored[at];
+            round->censored[unique_count - 1ULL] = round->censored[at];
             continue;
         }
-        round->censored[kept_count] = round->censored[at];
-        kept_count += 1ULL;
+        round->censored[unique_count] = round->censored[at];
+        unique_count += 1ULL;
     }
-    round->censored_count = kept_count;
+    round->censored_count = unique_count;
     return 1;
 }
 

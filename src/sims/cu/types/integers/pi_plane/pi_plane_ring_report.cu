@@ -286,13 +286,13 @@ const char *plane_directory(int count, char **arguments)
     {
         return ".";
     }
-    const size_t kept = (size_t)(last - program);
-    if (kept >= sizeof(s_directory))
+    const size_t retained = (size_t)(last - program);
+    if (retained >= sizeof(s_directory))
     {
         plane_refused("the program's directory passes its room");
     }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_directory, .src = program, .bytes = kept);
-    s_directory[kept] = '\0';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_directory, .src = program, .bytes = retained);
+    s_directory[retained] = '\0';
     return s_directory;
 }
 

@@ -11,7 +11,7 @@ extern void test_the_same_text_has_no_change(void);
 extern void test_a_line_changed_is_one_change_of_one_line_for_one(void);
 extern void test_a_line_put_in_and_one_taken_out_are_two_changes(void);
 extern void test_an_older_text_of_one_empty_line_is_one_change_putting_every_new_line_in(void);
-extern void test_lines_that_hash_alike_and_differ_are_told_apart(void);
+extern void test_lines_that_hash_alike_and_differ_compare_as_different(void);
 extern void test_texts_too_far_apart_are_refused(void);
 extern void test_an_edit_run_inside_another_leaves_the_first_its_own_changes(void);
 
@@ -91,7 +91,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_older_text_of_one_empty_line_is_one_change_putting_every_new_line_in");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_lines_that_hash_alike_and_differ_are_told_apart");
+      UnityPrint("  test_lines_that_hash_alike_and_differ_compare_as_different");
       UNITY_PRINT_EOL();
       UnityPrint("  test_texts_too_far_apart_are_refused");
       UNITY_PRINT_EOL();
@@ -107,7 +107,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_line_changed_is_one_change_of_one_line_for_one, "test_a_line_changed_is_one_change_of_one_line_for_one", 107);
   run_test(test_a_line_put_in_and_one_taken_out_are_two_changes, "test_a_line_put_in_and_one_taken_out_are_two_changes", 116);
   run_test(test_an_older_text_of_one_empty_line_is_one_change_putting_every_new_line_in, "test_an_older_text_of_one_empty_line_is_one_change_putting_every_new_line_in", 126);
-  run_test(test_lines_that_hash_alike_and_differ_are_told_apart, "test_lines_that_hash_alike_and_differ_are_told_apart", 134);
+  run_test(test_lines_that_hash_alike_and_differ_compare_as_different, "test_lines_that_hash_alike_and_differ_compare_as_different", 134);
   run_test(test_texts_too_far_apart_are_refused, "test_texts_too_far_apart_are_refused", 150);
   run_test(test_an_edit_run_inside_another_leaves_the_first_its_own_changes, "test_an_edit_run_inside_another_leaves_the_first_its_own_changes", 166);
 

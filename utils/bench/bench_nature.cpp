@@ -503,9 +503,9 @@ int program_main(int argc, char **argv)
                 {
                     state = (state * 1103515245u) + 12345u;
                     const size_t swap = (size_t)((state >> 8) % (embed_u32)(at + 1u));
-                    const unsigned char keep = mixed[at];
+                    const unsigned char retain = mixed[at];
                     mixed[at] = mixed[swap];
-                    mixed[swap] = keep;
+                    mixed[swap] = retain;
                 }
 
                 embed_u64 xor_counts[256];
@@ -717,9 +717,9 @@ int program_main(int argc, char **argv)
         {
             state = (state * 1103515245u) + 12345u;
             const size_t swap = (size_t)((state >> 8) % (embed_u32)(at + 1u));
-            const unsigned char keep = mixed[at];
+            const unsigned char retain = mixed[at];
             mixed[at] = mixed[swap];
-            mixed[swap] = keep;
+            mixed[swap] = retain;
         }
         const Reading shuffled = sweep(mixed, mixed_size, workers);
         mmgr_line_put(platform_line_out(), "  ");
@@ -763,8 +763,8 @@ int program_main(int argc, char **argv)
         label = (folder != nullptr) ? folder + 1u : label;
         const size_t rest = named - (size_t)(label - argv[at]);
         const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = rest, .byte = '.');
-        const size_t kept = (dot != nullptr) ? (size_t)(dot - label) : rest;
-        const int shown = (int)((kept < 34u) ? kept : 34u);
+        const size_t retained = (dot != nullptr) ? (size_t)(dot - label) : rest;
+        const int shown = (int)((retained < 34u) ? retained : 34u);
 
         const Reading found = sweep(body, read, workers);
         mmgr_line_put(platform_line_out(), "  ");

@@ -248,13 +248,13 @@ static int cli_sessions_join_words_run(const CliSessionsCfg *args)
     }
     if (s_sessions.cell != NULL)
     {
-        CliSession kept;
+        CliSession retained;
         for (unsigned int at = 0u; at < s_sessions.count; at += 1u)
         {
-            EMBED_CALL(session_read, SessionsOpCtx, .at = at, .session = &kept);
+            EMBED_CALL(session_read, SessionsOpCtx, .at = at, .session = &retained);
             (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = grown,
                                                                           .offset = (embed_word)at * sizeof(CliSession),
-                                                                          .src = &kept,
+                                                                          .src = &retained,
                                                                           .bytes = sizeof(CliSession)});
         }
         (void)g_platform_guard->movable_buf_release(s_sessions.cell, g_cli_comms_owner);

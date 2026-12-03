@@ -140,11 +140,11 @@ PLATFORM_DEVICE_KERNEL(round_trip, embed_u64 trials, embed_u64 seed, unsigned lo
     {
         embed_u64 generator = seed + at;
         embed_u32 state[WORDS];
-        embed_u32 kept[WORDS];
+        embed_u32 retained[WORDS];
         for (unsigned slot = 0u; slot < WORDS; slot += 1u)
         {
             state[slot] = (embed_u32)splitmix(generator);
-            kept[slot] = state[slot];
+            retained[slot] = state[slot];
         }
         const embed_u32 word = (embed_u32)splitmix(generator);
         const unsigned round = (unsigned)(splitmix(generator) % 64u);
@@ -154,7 +154,7 @@ PLATFORM_DEVICE_KERNEL(round_trip, embed_u64 trials, embed_u64 seed, unsigned lo
 
         for (unsigned slot = 0u; slot < WORDS; slot += 1u)
         {
-            if (state[slot] != kept[slot])
+            if (state[slot] != retained[slot])
             {
                 atomicAdd(wrong, 1ULL);
                 break;

@@ -319,12 +319,12 @@ def main():
         for first, body, marked in blocks(page):
             text = joined(body)
             about = words(text, tex)
-            telling = marked or bool(KILLED.search(text))
+            decisive = marked or bool(KILLED.search(text))
             for type, key in sorted(keys(text, tex)):
                 verdict, places = answer(type, claims.get((type, key), []), about)
                 if verdict is None:
                     continue
-                if telling and verdict in ("taken back", "both"):
+                if decisive and verdict in ("taken back", "both"):
                     verdict = "supported"
                 if (where(page), key, verdict) in silenced:
                     quiet += 1

@@ -456,7 +456,7 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
 // The stand-in `name` started in its box, which also writes the folder `outside_name` where `listed`. It tries a child,
 // a write to that folder and a socket. The complaint that it writes on them comes into `complaint_text`, and whether it
 // still ran then into `alive`
-static void box_told(const char *name, const char *outside_name, int listed, char *complaint_text, unsigned long long capacity, int *alive)
+static void box_complaint_read(const char *name, const char *outside_name, int listed, char *complaint_text, unsigned long long capacity, int *alive)
 {
     char dir[CLI_PATH_MAX_LEN];
     char outside[CLI_PATH_MAX_LEN];
@@ -477,14 +477,14 @@ static void box_told(const char *name, const char *outside_name, int listed, cha
     TEST_ASSERT_TRUE(EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = server, .method = "orior/box", .params = params, .length = params_line.at, .err_msg = &err_msg));
     VerbaLinea complaint = {complaint_text, capacity, 0ULL};
     const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
-    int told = 0;
-    while (!told && (cli_clock_milliseconds() < until))
+    int notified = 0;
+    while (!notified && (cli_clock_milliseconds() < until))
     {
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
         complaint.at = 0ULL;
         EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = server, .out = &complaint);
         (void)mmgr_line_finish(&complaint);
-        told = cellul.find(&(CatenaFinitaCfg){.src = complaint_text, .cap = complaint.at, .other = "box: ", .other_cap = CLI_POOL_BYTES}) != NULL;
+        notified = cellul.find(&(CatenaFinitaCfg){.src = complaint_text, .cap = complaint.at, .other = "box: ", .other_cap = CLI_POOL_BYTES}) != NULL;
     }
     *alive = EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = server);
     EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = server);
@@ -495,7 +495,7 @@ void test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_
 {
     char complaint_text[CLI_LSP_COMPLAINT * 2u];
     int alive = 0;
-    box_told("lsp_box", "lsp_box_outside", 0, complaint_text, sizeof(complaint_text), &alive);
+    box_complaint_read("lsp_box", "lsp_box_outside", 0, complaint_text, sizeof(complaint_text), &alive);
     // Linux holds the box to its folders and refuses the network. Windows holds it to its job, and macOS refuses each
     // child (platform.h)
 #if defined(_WIN32)
@@ -512,7 +512,7 @@ void test_a_server_writes_a_folder_that_its_box_lists_beside_its_own(void)
 {
     char complaint_text[CLI_LSP_COMPLAINT * 2u];
     int alive = 0;
-    box_told("lsp_box_more", "lsp_box_more_outside", 1, complaint_text, sizeof(complaint_text), &alive);
+    box_complaint_read("lsp_box_more", "lsp_box_more_outside", 1, complaint_text, sizeof(complaint_text), &alive);
     // Each system lets the server write the folder that the box lists. Linux still refuses the network (platform.h)
 #if defined(_WIN32)
     CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network opened", complaint_text);

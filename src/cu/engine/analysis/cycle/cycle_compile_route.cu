@@ -20,7 +20,7 @@ static unsigned long long s_cycle_program_count = 0ULL;
 #define CYCLE_LANE_TEXT_BYTES (1ULL << 30u)
 
 // the program added to the table: 1, or 0 where the table holds CYCLE_PROGRAMS_MAX already
-static int cycle_program_kept(const CycleCompiledProgram *program)
+static int cycle_program_add(const CycleCompiledProgram *program)
 {
     if (s_cycle_program_count == CYCLE_PROGRAMS_MAX)
     {
@@ -112,11 +112,11 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
     program.holders = 1ULL;
     program.length = length;
     // the source the process keeps to find the program by, in a movable cell
-    program.source = cycle_kept(text, length);
+    program.source = cycle_source_cell(text, length);
     const int loaded = (cubin.bytes != NULL) && (program.source != NULL) &&
                        platform_device_library_loaded(cubin.bytes, &program.library) &&
                        platform_device_library_kernel(program.library, "cycle_program", &program.kernel) &&
-                       cycle_program_kept(&program);
+                       cycle_program_add(&program);
     const unsigned long long cubin_bytes = cubin.count;
     const int had_cubin = cubin.bytes != NULL;
     cycle_image_ended(&cubin);
@@ -580,15 +580,15 @@ static int cycle_codegen_on_device(const CodeGenerator &generator, const Ruleset
     if (same != 0)
     {
         // the device's text is the host's byte for byte, and the host's stays where it is
-        const CycleWritten kept = {cycle_kept(device_text, device_length), device_length};
-        if ((kept.cell != NULL) && (s_cycle_codegen_written_count < CYCLE_WRITTEN_MAX))
+        const CycleWritten retained = {cycle_source_cell(device_text, device_length), device_length};
+        if ((retained.cell != NULL) && (s_cycle_codegen_written_count < CYCLE_WRITTEN_MAX))
         {
-            s_cycle_codegen_written[s_cycle_codegen_written_count] = kept;
+            s_cycle_codegen_written[s_cycle_codegen_written_count] = retained;
             s_cycle_codegen_written_count += 1ULL;
         }
         else
         {
-            platform_movable_released(kept.cell, platform_place_g_program_owner);
+            platform_movable_released(retained.cell, platform_place_g_program_owner);
         }
     }
     platform_text_ended(&written);

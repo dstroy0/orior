@@ -307,9 +307,9 @@ static PointerShares pointer_shares(GuiColor color)
 // alpha leaves, and the code adds the color of the layer times the alpha
 static PointerShares pointer_over(PointerShares under, PointerShares layer, double alpha)
 {
-    const double keep = 1.0 - alpha;
-    return (PointerShares){(under.red * keep) + (layer.red * alpha), (under.green * keep) + (layer.green * alpha),
-                           (under.blue * keep) + (layer.blue * alpha), (under.alpha * keep) + alpha};
+    const double retain = 1.0 - alpha;
+    return (PointerShares){(under.red * retain) + (layer.red * alpha), (under.green * retain) + (layer.green * alpha),
+                           (under.blue * retain) + (layer.blue * alpha), (under.alpha * retain) + alpha};
 }
 
 // a share of one as a byte, rounded and clamped to 0 to 255

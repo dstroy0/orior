@@ -517,7 +517,7 @@ EMBED_INLINE WindowPlace *window_place_slot(const GuiWindowCtx *args)
 }
 
 // the view displayed's file and cursor written into the place `at` among the places, where the window shows a file
-EMBED_INLINE void window_place_kept(const GuiWindowCtx *args)
+EMBED_INLINE void window_place_write(const GuiWindowCtx *args)
 {
     WindowPlace *const slot = EMBED_CALL(window_place_slot, GuiWindowCtx, .at = args->at);
     unsigned long long line = 0ULL;
@@ -545,7 +545,7 @@ EMBED_INLINE void window_place_jumped(const GuiWindowCtx *args)
     }
     s_places_at = s_places_count;
     s_places_count += 1u;
-    EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = args->window_read, .at = s_places_at);
+    EMBED_CALL(window_place_write, GuiWindowCtx, .window_read = args->window_read, .at = s_places_at);
 }
 
 // The window gone to the place before the one it is at, or where `on` is 1 the one after. The place it leaves keeps
@@ -564,7 +564,7 @@ int window_place_go(const GuiWindowCtx *args)
     {
         return 0;
     }
-    EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = args->window, .at = s_places_at);
+    EMBED_CALL(window_place_write, GuiWindowCtx, .window_read = args->window, .at = s_places_at);
     s_places_at = to;
     const CliPosition place = slot->place;
     s_places_going = 1;
@@ -588,7 +588,7 @@ void window_file_open(const GuiWindowCtx *args)
             s_places_at = 0u;
             s_places[s_places_first].path[0] = '\0';
         }
-        EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = window, .at = s_places_at);
+        EMBED_CALL(window_place_write, GuiWindowCtx, .window_read = window, .at = s_places_at);
     }
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
@@ -985,14 +985,14 @@ int window_row_folder(const GuiWindowCtx *args)
 }
 
 // The path under the tree that Cut or Copy kept, empty for none, and whether a paste moves it
-char g_window_files_kept[CLI_PATH_MAX_LEN];
-int g_window_files_kept_moves;
+char g_window_files_clipboard[CLI_PATH_MAX_LEN];
+int g_window_files_clipboard_moves;
 
 // The kept path pasted into the folder `name` of the tree, or into the folder of the file `name`. A path that moves
 // is kept no more once it moves. The explorer lists again, and a notice tells why a paste failed
 void window_files_pasted(const GuiWindowCtx *args)
 {
-    if (g_window_files_kept[0] == '\0')
+    if (g_window_files_clipboard[0] == '\0')
     {
         cli_notice_post(&(CliNoticesCfg){.text = "Cut or copy a file or a folder first.", .failed = 1});
         return;
@@ -1003,19 +1003,19 @@ void window_files_pasted(const GuiWindowCtx *args)
     {
         return;
     }
-    const char *const from[1] = {g_window_files_kept};
+    const char *const from[1] = {g_window_files_clipboard};
     char pairs[(2u * CLI_PATH_MAX_LEN) + 64u];
     VerbaLinea out = {pairs, sizeof(pairs), 0ULL};
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     if (!EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = root, .into = into, .from = from, .count = 1u,
-                    .moving = g_window_files_kept_moves, .out = &out, .err_msg = &err_msg))
+                    .moving = g_window_files_clipboard_moves, .out = &out, .err_msg = &err_msg))
     {
         cli_notice_post(
             &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The paste failed.", .failed = 1});
         return;
     }
-    g_window_files_kept[0] = g_window_files_kept_moves ? '\0' : g_window_files_kept[0];
+    g_window_files_clipboard[0] = g_window_files_clipboard_moves ? '\0' : g_window_files_clipboard[0];
     cli_files_explorer_refresh();
     args->window->pending = 1;
 }

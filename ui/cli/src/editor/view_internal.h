@@ -57,7 +57,7 @@ typedef struct
     unsigned long long consumed_length;
     const CarcerMovableEntry *before;
     const CarcerMovableEntry *after;
-} CliViewEditKept;
+} CliViewEditRetained;
 // A step: its first and last edits, how many, the type of edit it holds and the time of its last write. Last, where
 // the cursor and the anchor were before it and after it
 typedef struct
@@ -377,7 +377,7 @@ typedef struct
     unsigned int at_u32;
     int index;
     char *key_out;
-    const CliViewEditKept *retained;
+    const CliViewEditRetained *retained;
     int put;
     const CliViewEdit *made_read;
     ViewPairRead *read;

@@ -286,7 +286,7 @@ extern "C"
     // `*kept` (theory/crossing, Crossing/Select.lean). 1, or 0 where the pool or the wait refuses, or where `count`
     // passes 2^32 - 1
     PLATFORM_DEVICE_EXPORT int platform_device_bytes_selected(const unsigned char *in, unsigned char *out,
-                                                              unsigned long long count, unsigned long long *kept);
+                                                              unsigned long long count, unsigned long long *retained);
 
     // The radix sort of `count` keys of the device at `keys`, the value of each key at `values` with it
     // (theory/crossing, Crossing/Sort.lean). Keys of one value keep the order of the input. The passes go through the

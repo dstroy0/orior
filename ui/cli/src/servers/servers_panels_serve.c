@@ -145,17 +145,17 @@ static void panels_word_put(const CliEachTextLengthCfg *args)
     PanelsWordsPut *const put = (PanelsWordsPut *)args->context;
     const char *const label = args->text;
     const unsigned long long label_length = args->length;
-    const unsigned long long kept =
+    const unsigned long long retained =
         (label_length < CLI_PANELS_LABEL_MAX) ? label_length : (CLI_PANELS_LABEL_MAX - 1ULL);
     // the word typed itself adds nothing to the list
-    const int typed = (kept == put->head->prefix_length) &&
-                      (memor.cmp(&(MemoriaCfg){.src = label, .other = put->head->prefix, .bytes = kept}) == 0);
-    if (!put->room || (kept == 0ULL) || typed)
+    const int typed = (retained == put->head->prefix_length) &&
+                      (memor.cmp(&(MemoriaCfg){.src = label, .other = put->head->prefix, .bytes = retained}) == 0);
+    if (!put->room || (retained == 0ULL) || typed)
     {
         return;
     }
     // a word in the list already, from the server, the tree or the edited line, goes in once
-    if (panels_seen(put, label, kept))
+    if (panels_seen(put, label, retained))
     {
         return;
     }
@@ -164,7 +164,7 @@ static void panels_word_put(const CliEachTextLengthCfg *args)
                            .insert_length = label_length);
     if (put->room)
     {
-        panels_seen_noted(put, label, kept, put->head->items - 1u);
+        panels_seen_noted(put, label, retained, put->head->items - 1u);
     }
 }
 

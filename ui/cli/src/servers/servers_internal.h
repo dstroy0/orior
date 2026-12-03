@@ -425,14 +425,14 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args);
 CliLsp *cli_servers_owner_get(const CliServersPathLspCtx *args);
 // whether `server` gets the slices of the tree in place of files, as its spec says
 int cli_servers_slicing(const CliServersCtx *args);
-// the server that gets a slice of the file at `path`, referenced for the caller (servers_keep.c). Where it gets the
+// the server that gets a slice of the file at `path`, referenced for the caller (servers_slices.c). Where it gets the
 // slices of the tree and the watcher let it go, it starts again. The file opens in it with its stored slice and the
 // text of the editor. The return is NULL where none has the file open and none starts
 CliLsp *cli_servers_owner_start(const CliServersPathLspCtx *args);
 // the server to ask a request about the file at `path`, referenced for the caller. The return is NULL where none has it
 // open, or where its server gets it as slices. The call asks such a server for no more than the problems it publishes
 CliLsp *cli_servers_owner_answering(const CliServersPathLspCtx *args);
-// an ask of `server` begun. Between it and its end, a server that gets the slices of the tree waits (servers_keep.c).
+// an ask of `server` begun. Between it and its end, a server that gets the slices of the tree waits (servers_slices.c).
 //
 // A watcher lets those servers go once nothing waits on them, no slice owes its diagnostics, and the check of the tree
 // does not run. Each must also be quiet for as long as its asks of the last minute earn it. The watcher runs on a

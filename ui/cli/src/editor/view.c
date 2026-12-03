@@ -178,7 +178,7 @@ void view_step_edits_released(const ViewCtx *args)
                             .bytes = sizeof(step)});
     for (const CarcerMovableEntry *edit = step.first; edit != NULL;)
     {
-        CliViewEditKept retained = {0};
+        CliViewEditRetained retained = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = edit, .offset = 0ULL, .dst = &retained, .bytes = sizeof(retained)});
         args->view->save_point_lost = args->view->save_point_lost || (edit == args->view->save_point);

@@ -187,42 +187,42 @@ def dash_prose(lines):
     retained = []
     depth = 0
     for line in lines:
-        kept = []
+        stored = []
         at = 0
         while at < len(line):
             two = line[at:at + 2]
             if depth:
                 if two == "/-":
                     depth += 1
-                    kept.append("  ")
+                    stored.append("  ")
                     at += 2
                 elif two == "-/":
                     depth -= 1
-                    kept.append("  ")
+                    stored.append("  ")
                     at += 2
                 else:
-                    kept.append(line[at])
+                    stored.append(line[at])
                     at += 1
                 continue
             if two == "--":
-                kept.append("  " + line[at + 2:])
+                stored.append("  " + line[at + 2:])
                 break
             if two == "/-":
                 depth = 1
-                kept.append("  ")
+                stored.append("  ")
                 at += 2
                 # The `-` of `/--` and the `!` of `/-!` mark a doc block. They are not prose.
                 if at < len(line) and line[at] in "-!":
-                    kept.append(" ")
+                    stored.append(" ")
                     at += 1
                 continue
             if line[at] == '"':
                 close = line.find('"', at + 1)
                 at = len(line) if close < 0 else close + 1
                 continue
-            kept.append(" ")
+            stored.append(" ")
             at += 1
-        retained.append("".join(kept) if "".join(kept).strip() else "")
+        retained.append("".join(stored) if "".join(stored).strip() else "")
     return retained
 
 

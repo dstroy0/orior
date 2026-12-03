@@ -49,12 +49,12 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-cut") ||
         EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-copy"))
     {
-        VerbaLinea kept = {g_window_files_kept, sizeof(g_window_files_kept), 0ULL};
-        mmgr_line_put(&kept, first);
-        g_window_files_kept_moves = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-cut");
-        if (mmgr_line_finish(&kept) == 0ULL)
+        VerbaLinea retained = {g_window_files_clipboard, sizeof(g_window_files_clipboard), 0ULL};
+        mmgr_line_put(&retained, first);
+        g_window_files_clipboard_moves = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-cut");
+        if (mmgr_line_finish(&retained) == 0ULL)
         {
-            g_window_files_kept[0] = '\0';
+            g_window_files_clipboard[0] = '\0';
         }
         return 1;
     }
@@ -81,9 +81,9 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
     // Select for Compare keeps the row's file, and Compare with Selected shows it beside the row's file
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-select-compare"))
     {
-        VerbaLinea kept = {g_window_files_compared, sizeof(g_window_files_compared), 0ULL};
-        mmgr_line_put(&kept, first);
-        if (mmgr_line_finish(&kept) == 0ULL)
+        VerbaLinea retained = {g_window_files_compared, sizeof(g_window_files_compared), 0ULL};
+        mmgr_line_put(&retained, first);
+        if (mmgr_line_finish(&retained) == 0ULL)
         {
             g_window_files_compared[0] = '\0';
         }

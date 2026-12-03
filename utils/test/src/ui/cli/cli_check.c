@@ -272,7 +272,7 @@ int cli_on_check(void)
 // the buffer a check reads a view's frame into, larger than any frame a check builds
 static _Alignas(16) unsigned char s_check_frame[1u << 22u];
 
-const CliViewFrame *cli_check_frame_kept(const char *key)
+const CliViewFrame *cli_check_frame_last(const char *key)
 {
     const unsigned long long bytes = cli_view_frame_bytes(&(CliViewAtCfg){.key = key});
     cli_check(bytes <= sizeof(s_check_frame), "the kept frame fits the checks' buffer");

@@ -12,7 +12,7 @@
 // starts as zeros, the empty sequence with no cell. A call that gives a sequence takes its cell on the temporary tier.
 // The cell has the room that the call computes before it fills the cell, and the caller gives it back with
 // core_radius_released. A sequence
-// that lasts past the call that made it is a copy on the persistent tier, which core_radius_kept makes. Where the pool
+// that lasts past the call that made it is a copy on the persistent tier, which core_radius_copy makes. Where the pool
 // cannot meet a cell, the sequence stays empty and core_radius_unmet gives 1.
 typedef struct
 {
@@ -41,7 +41,7 @@ void core_radius_taken(CoreRadiusWeights *weights, unsigned int room, int epheme
 void core_radius_released(CoreRadiusWeights *weights);
 
 // `from` copied into `to` on the persistent tier, at its own count
-void core_radius_kept(const CoreRadiusWeights *from, CoreRadiusWeights *to);
+void core_radius_copy(const CoreRadiusWeights *from, CoreRadiusWeights *to);
 
 // `value` put at the end of `weights`, which has room for it
 void core_radius_pushed(CoreRadiusWeights *weights, SimRational value);

@@ -183,18 +183,18 @@ void stall_fields(const char *ksc, StallFields *fields)
         stall_fields_ended(fields);
         return;
     }
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < fields->count; at += 1ULL)
     {
-        if ((kept != 0ULL) && identity_same(fields->field[kept - 1ULL].name.text, fields->field[at].name.text))
+        if ((retained != 0ULL) && identity_same(fields->field[retained - 1ULL].name.text, fields->field[at].name.text))
         {
-            fields->field[kept - 1ULL] = fields->field[at];
+            fields->field[retained - 1ULL] = fields->field[at];
             continue;
         }
-        fields->field[kept] = fields->field[at];
-        kept += 1ULL;
+        fields->field[retained] = fields->field[at];
+        retained += 1ULL;
     }
-    fields->count = kept;
+    fields->count = retained;
 }
 
 unsigned int whole_cases(RunQuestion *question, const unsigned long long *qualifiers, unsigned long long count,
@@ -333,19 +333,19 @@ static int records_settled(QueryRecords *record)
         return 0;
     }
     // a key given twice keeps its last
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < record->records.count; at += 1ULL)
     {
-        if ((kept != 0ULL) && identity_same(records[kept - 1ULL].key, records[at].key))
+        if ((retained != 0ULL) && identity_same(records[retained - 1ULL].key, records[at].key))
         {
-            records[kept - 1ULL] = records[at];
+            records[retained - 1ULL] = records[at];
             continue;
         }
-        records[kept] = records[at];
-        kept += 1ULL;
+        records[retained] = records[at];
+        retained += 1ULL;
     }
-    (void)platform_array_counted(&record->records, kept);
-    record->sorted = kept;
+    (void)platform_array_counted(&record->records, retained);
+    record->sorted = retained;
     return 1;
 }
 
@@ -452,9 +452,9 @@ static void records_read(const char *ksc)
         // The key is the first six words after `query `, one space apart, as a stream's extraction reads them. The
         // refusal is the rest, one space at its start taken off, and nothing where fewer than six words are there
         const char *const words = s_row.question + 6;
-        QueryRecorded *const kept = &records[count];
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = kept, .bytes = sizeof(*kept), .val = 0);
-        VerbaLinea key_line = mmgr_line_over(kept->key, sizeof(kept->key));
+        QueryRecorded *const retained = &records[count];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = retained, .bytes = sizeof(*retained), .val = 0);
+        VerbaLinea key_line = mmgr_line_over(retained->key, sizeof(retained->key));
         size_t place = 0u;
         unsigned int read = 0u;
         for (; read < 6u; read += 1u)
@@ -482,10 +482,10 @@ static void records_read(const char *ksc)
         const size_t refusal_length = (refusal_end != NULL) ? (size_t)(refusal_end - refusal)
                                                             : EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = refusal,
                                                                          .cap = PLATFORM_TEXT_TO_TERMINATOR);
-        (void)identity_name_set(kept->answer, sizeof(kept->answer), s_row.answer, PLATFORM_TEXT_TO_TERMINATOR);
+        (void)identity_name_set(retained->answer, sizeof(retained->answer), s_row.answer, PLATFORM_TEXT_TO_TERMINATOR);
         // the word is the host's place of the first case apart, at max eight hex digits
-        kept->word = (unsigned int)s_row.value;
-        (void)identity_name_set(kept->refusal, sizeof(kept->refusal), refusal, refusal_length);
+        retained->word = (unsigned int)s_row.value;
+        (void)identity_name_set(retained->refusal, sizeof(retained->refusal), refusal, refusal_length);
         count += 1ULL;
     }
     ksc_free(&ksc_file);

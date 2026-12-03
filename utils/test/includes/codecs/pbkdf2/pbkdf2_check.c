@@ -652,9 +652,9 @@ static unsigned trezor_bip39_check(Tally *tally, char *text)
 
         if (position == 1u)
         {
-            const size_t kept = (length < (sizeof(mnemonic) - 1u)) ? length : (sizeof(mnemonic) - 1u);
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mnemonic, .src = open + 1, .bytes = kept);
-            mnemonic[kept] = '\0';
+            const size_t retained = (length < (sizeof(mnemonic) - 1u)) ? length : (sizeof(mnemonic) - 1u);
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = mnemonic, .src = open + 1, .bytes = retained);
+            mnemonic[retained] = '\0';
         }
         else if (position == 2u)
         {

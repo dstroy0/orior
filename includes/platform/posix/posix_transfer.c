@@ -59,7 +59,7 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = view, .src = bytes, .bytes = (embed_word)args->size});
-    view = cli_transfer_region_kept(fd, view, capacity, args->err_msg);
+    view = cli_transfer_region_sealed(fd, view, capacity, args->err_msg);
     if (view == NULL)
     {
         kernel_close(fd);

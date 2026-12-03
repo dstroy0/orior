@@ -592,8 +592,8 @@ double arith_frexp(double value, int *power)
     // Explicit cast takes the unbiased exponent, which an int holds, one up for a mantissa below 1
     *power = (int)arith_exponent(normal) + 1 - below;
     const embed_u64 bits = arith_bits(normal);
-    const embed_u64 kept = bits & (ARITH_SIGN | ((1ULL << ARITH_MANTISSA_BITS) - 1ULL));
-    return arith_value(kept | ((embed_u64)(ARITH_BIAS - 1LL) << ARITH_MANTISSA_BITS));
+    const embed_u64 retained = bits & (ARITH_SIGN | ((1ULL << ARITH_MANTISSA_BITS) - 1ULL));
+    return arith_value(retained | ((embed_u64)(ARITH_BIAS - 1LL) << ARITH_MANTISSA_BITS));
 }
 
 int arith_is_nan(double value)

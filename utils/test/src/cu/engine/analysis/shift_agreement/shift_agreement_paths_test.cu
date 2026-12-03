@@ -134,7 +134,7 @@ static void agreement_test_request(AgreementTestCase *one, AgreementTestAnswer *
 }
 
 // the answers of a request copied into its answer
-static void agreement_test_kept(const ShiftAgreementRequest *request, long returned, AgreementTestAnswer *answer)
+static void agreement_test_copy(const ShiftAgreementRequest *request, long returned, AgreementTestAnswer *answer)
 {
     answer->returned = returned;
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = answer->lag, .src = request->lag, .bytes = sizeof(answer->lag));
@@ -211,9 +211,9 @@ int program_main(int argc, char **argv)
         agreement_test_shifted(one, SHIFTS[at]);
         ShiftAgreementRequest request;
         agreement_test_request(one, &answers[0], &request);
-        agreement_test_kept(&request, shift_agreement_host(&request), &answers[0]);
+        agreement_test_copy(&request, shift_agreement_host(&request), &answers[0]);
         agreement_test_request(one, &answers[1], &request);
-        agreement_test_kept(&request, shift_agreement_run(&request), &answers[1]);
+        agreement_test_copy(&request, shift_agreement_run(&request), &answers[1]);
         const unsigned long long entries = agreement_test_entries(&answers[0], one->axes);
         const int sized = (answers[0].returned == 0L) && (entries <= AGREEMENT_TEST_COUNTS_MAX);
         {

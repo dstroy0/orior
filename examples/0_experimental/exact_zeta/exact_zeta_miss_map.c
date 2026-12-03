@@ -872,33 +872,33 @@ double *squares_of(embed_i64 nu, size_t count)
  */
 void zeros_of(const MapPoint *points, size_t count, Zeros *zeros, Places *certified)
 {
-    Places kept = {NULL, 0u, 0u};
+    Places retained = {NULL, 0u, 0u};
     for (size_t lane = 0u; lane < count; lane += 1u)
     {
         if (points[lane].sign != 0)
         {
-            places_push(&kept, lane);
+            places_push(&retained, lane);
         }
     }
     zeros->values =
-        (Zero *)map_memory(platform_cell_taken((kept.count + 1u) * sizeof(Zero), platform_place_g_program_owner, 0));
+        (Zero *)map_memory(platform_cell_taken((retained.count + 1u) * sizeof(Zero), platform_place_g_program_owner, 0));
     zeros->count = 0u;
-    for (size_t at = 0u; (at + 1u) < kept.count; at += 1u)
+    for (size_t at = 0u; (at + 1u) < retained.count; at += 1u)
     {
-        if (points[kept.values[at]].sign != points[kept.values[at + 1u]].sign)
+        if (points[retained.values[at]].sign != points[retained.values[at + 1u]].sign)
         {
-            zeros->values[zeros->count].before = kept.values[at];
-            zeros->values[zeros->count].after = kept.values[at + 1u];
+            zeros->values[zeros->count].before = retained.values[at];
+            zeros->values[zeros->count].after = retained.values[at + 1u];
             zeros->count += 1u;
         }
     }
     if (certified != NULL)
     {
-        *certified = kept;
+        *certified = retained;
     }
     else
     {
-        platform_cell_released(kept.values, platform_place_g_program_owner);
+        platform_cell_released(retained.values, platform_place_g_program_owner);
     }
 }
 
@@ -2147,10 +2147,10 @@ static void make_folder(const char *path)
          partial[at] != '\0'; at += 1u + EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = &partial[at + 1u],
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/\\"))
     {
-        const char kept = partial[at];
+        const char retained = partial[at];
         partial[at] = '\0';
         make_one_folder(partial);
-        partial[at] = kept;
+        partial[at] = retained;
     }
     make_one_folder(partial);
 }

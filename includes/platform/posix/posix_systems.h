@@ -105,7 +105,7 @@ int cli_transfer_memory_opened(VerbaLinea *err_msg);
 
 // The region `fd`, written through `view` of `capacity` bytes, made fast against change as far as the system can. The
 // view that the region keeps, or NULL with why given and the view let go
-void *cli_transfer_region_kept(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg);
+void *cli_transfer_region_sealed(int fd, void *view, unsigned long long capacity, VerbaLinea *err_msg);
 
 // The region `fd` from another process, `length` bytes of it in a view of `capacity`, made safe to read as far as the
 // system can. The view, with the descriptor that the region keeps in `section`, or NULL with why given. A NULL leaves

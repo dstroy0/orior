@@ -11,8 +11,8 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void);
-extern void test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped(void);
-extern void test_a_burst_of_writes_under_a_folder_kept_open_calls_once(void);
+extern void test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped(void);
+extern void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void);
 extern void test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed(void);
 extern void test_a_hidden_file_written_is_left_out_whole(void);
 extern void test_a_poll_finds_a_written_file(void);
@@ -88,9 +88,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_watch_started_passes_a_change_and_passes_none_once_stopped");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped");
+      UnityPrint("  test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_burst_of_writes_under_a_folder_kept_open_calls_once");
+      UnityPrint("  test_a_burst_of_writes_under_a_folder_held_open_calls_once");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed");
       UNITY_PRINT_EOL();
@@ -107,8 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/watch/test_watch/test_watch.c");
   run_test(test_a_watch_started_passes_a_change_and_passes_none_once_stopped, "test_a_watch_started_passes_a_change_and_passes_none_once_stopped", 95);
-  run_test(test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_kept_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 158);
-  run_test(test_a_burst_of_writes_under_a_folder_kept_open_calls_once, "test_a_burst_of_writes_under_a_folder_kept_open_calls_once", 176);
+  run_test(test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped, "test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stopped", 158);
+  run_test(test_a_burst_of_writes_under_a_folder_held_open_calls_once, "test_a_burst_of_writes_under_a_folder_held_open_calls_once", 176);
   run_test(test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed, "test_a_hidden_folder_removed_marks_the_folder_it_was_in_changed", 229);
   run_test(test_a_hidden_file_written_is_left_out_whole, "test_a_hidden_file_written_is_left_out_whole", 239);
   run_test(test_a_poll_finds_a_written_file, "test_a_poll_finds_a_written_file", 246);

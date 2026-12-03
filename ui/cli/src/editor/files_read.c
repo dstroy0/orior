@@ -184,12 +184,12 @@ typedef struct
 // the bytes passed checked for text, and the text stored under the context's key where they are
 static void files_bytes_stored(const CliEachBytesSizeCfg *args)
 {
-    FilesStored *const kept = args->context;
+    FilesStored *const retained = args->context;
     const unsigned char *const bytes = (const unsigned char *)args->bytes;
-    kept->text = !EMBED_CALL(cli_probe_zero, FilesReadCtx, .bytes = bytes, .size = args->size) &&
+    retained->text = !EMBED_CALL(cli_probe_zero, FilesReadCtx, .bytes = bytes, .size = args->size) &&
                  EMBED_CALL(cli_utf8, FilesReadCtx, .bytes = bytes, .size = args->size, .cut = 0);
     CliShape shape;
-    kept->stored = kept->text && EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = kept->key,
+    retained->stored = retained->text && EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = retained->key,
                                             .text = args->bytes, .size = args->size, .shape = &shape);
 }
 
@@ -272,12 +272,12 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
                        : CLI_FILES_OPEN_REFUSED;
         }
     }
-    FilesStored kept = {args->key, 0, 0};
+    FilesStored retained = {args->key, 0, 0};
     if (archived)
     {
         // the archive passes a movable cell of its own with the file's bytes, which it gives back as the call returns
         if (!EMBED_CALL(cli_archive_err_msg.each, CliArchiveErrMsgCfg, .root = args->root, .path = args->file,
-                        .each = files_archived_stored, .context = &kept, .err_msg = args->err_msg))
+                        .each = files_archived_stored, .context = &retained, .err_msg = args->err_msg))
         {
             return CLI_FILES_OPEN_REFUSED;
         }
@@ -290,11 +290,11 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
         {
             return CLI_FILES_OPEN_REFUSED;
         }
-        files_bytes_stored(&(CliEachBytesSizeCfg){.context = &kept, .bytes = (const char *)bytes, .size = size});
+        files_bytes_stored(&(CliEachBytesSizeCfg){.context = &retained, .bytes = (const char *)bytes, .size = size});
         g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
     }
-    const int text = kept.text;
-    const int stored = kept.stored;
+    const int text = retained.text;
+    const int stored = retained.stored;
     if (text && !stored)
     {
         mmgr_line_put(args->err_msg, args->file);

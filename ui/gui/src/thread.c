@@ -162,30 +162,30 @@ static ViewFrameTelemetry s_frame_telemetry;
 // the telemetry's line every GUI_MEMORY_MS to the error stream, as the cells' log is, its counts then cleared
 static void view_frame_telemetry_log(const ViewThreadCtx *args)
 {
-    ViewFrameTelemetry *const told = &s_frame_telemetry;
-    if (!s_view.window.telemetry || (args->now_us - told->line_at_us < GUI_MEMORY_MS * 1000ULL))
+    ViewFrameTelemetry *const frame_telemetry = &s_frame_telemetry;
+    if (!s_view.window.telemetry || (args->now_us - frame_telemetry->line_at_us < GUI_MEMORY_MS * 1000ULL))
     {
         return;
     }
     char wakes[512];
     VerbaLinea line = {wakes, sizeof(wakes), 0u, NULL, NULL, 0u};
     // a line with passes and no frame divides the means by 1
-    if ((told->frames != 0ULL) || (told->passes != 0ULL))
+    if ((frame_telemetry->frames != 0ULL) || (frame_telemetry->passes != 0ULL))
     {
-        const unsigned long long divisor = (told->frames != 0ULL) ? told->frames : 1ULL;
-        const unsigned long long counts[13] = {told->frames,
-                                               told->draw_us / divisor,
-                                               told->draw_max_us,
-                                               told->displayed_us / divisor,
-                                               told->displayed_max_us,
-                                               told->moving_passes,
-                                               told->events_us / divisor,
-                                               told->events_max_us,
-                                               told->gap_max_us,
-                                               told->passes,
-                                               told->paced_passes,
-                                               told->frame_part_us,
-                                               told->after_us};
+        const unsigned long long divisor = (frame_telemetry->frames != 0ULL) ? frame_telemetry->frames : 1ULL;
+        const unsigned long long counts[13] = {frame_telemetry->frames,
+                                               frame_telemetry->draw_us / divisor,
+                                               frame_telemetry->draw_max_us,
+                                               frame_telemetry->displayed_us / divisor,
+                                               frame_telemetry->displayed_max_us,
+                                               frame_telemetry->moving_passes,
+                                               frame_telemetry->events_us / divisor,
+                                               frame_telemetry->events_max_us,
+                                               frame_telemetry->gap_max_us,
+                                               frame_telemetry->passes,
+                                               frame_telemetry->paced_passes,
+                                               frame_telemetry->frame_part_us,
+                                               frame_telemetry->after_us};
         static const char *const s_names[13] = {"frames ",  " draw ",       " ",      " displayed ", " ",
                                                 " moving ", " events ",     " ",      " gap ",       " passes ",
                                                 " paced ",  " frame_part ", " after "};
@@ -202,14 +202,14 @@ static void view_frame_telemetry_log(const ViewThreadCtx *args)
     // the deadlines that set waits since the last line, each with its count
     for (unsigned int at = 0u; at < GUI_WINDOW_WAKES; at += 1u)
     {
-        if (told->woken_by[at] != 0ULL)
+        if (frame_telemetry->woken_by[at] != 0ULL)
         {
             mmgr_line_ch(&line, ' ');
             mmgr_line_put(&line, g_gui_window_wake_names[at]);
             mmgr_line_ch(&line, ' ');
-            mmgr_line_decimal(&line, told->woken_by[at], 1u);
+            mmgr_line_decimal(&line, frame_telemetry->woken_by[at], 1u);
         }
-        told->woken_by[at] = 0ULL;
+        frame_telemetry->woken_by[at] = 0ULL;
     }
     if ((line.at != 0u) && mmgr_line_ok(&line))
     {
@@ -221,20 +221,20 @@ static void view_frame_telemetry_log(const ViewThreadCtx *args)
         EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = woken,
                    .length = mmgr_line_finish(&named));
     }
-    told->events_us = 0ULL;
-    told->events_max_us = 0ULL;
-    told->gap_max_us = 0ULL;
-    told->frames = 0ULL;
-    told->moving_passes = 0ULL;
-    told->passes = 0ULL;
-    told->paced_passes = 0ULL;
-    told->frame_part_us = 0ULL;
-    told->after_us = 0ULL;
-    told->draw_us = 0ULL;
-    told->draw_max_us = 0ULL;
-    told->displayed_us = 0ULL;
-    told->displayed_max_us = 0ULL;
-    told->line_at_us = args->now_us;
+    frame_telemetry->events_us = 0ULL;
+    frame_telemetry->events_max_us = 0ULL;
+    frame_telemetry->gap_max_us = 0ULL;
+    frame_telemetry->frames = 0ULL;
+    frame_telemetry->moving_passes = 0ULL;
+    frame_telemetry->passes = 0ULL;
+    frame_telemetry->paced_passes = 0ULL;
+    frame_telemetry->frame_part_us = 0ULL;
+    frame_telemetry->after_us = 0ULL;
+    frame_telemetry->draw_us = 0ULL;
+    frame_telemetry->draw_max_us = 0ULL;
+    frame_telemetry->displayed_us = 0ULL;
+    frame_telemetry->displayed_max_us = 0ULL;
+    frame_telemetry->line_at_us = args->now_us;
 }
 
 unsigned int cli_view_hit_of(const CliViewThreadCfg *args)

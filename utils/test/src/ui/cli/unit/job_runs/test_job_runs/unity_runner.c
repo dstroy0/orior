@@ -10,7 +10,7 @@ extern void tearDown(void);
 extern void test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed(void);
 extern void test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow(void);
 extern void test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused(void);
-extern void test_a_job_chosen_by_its_id_gives_its_file_and_a_kept_choice_stays(void);
+extern void test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays(void);
 extern void test_the_form_takes_typed_values_and_choices_and_fills_the_defaults(void);
 extern void test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence(void);
 extern void test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans(void);
@@ -95,7 +95,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_job_chosen_by_its_id_gives_its_file_and_a_kept_choice_stays");
+      UnityPrint("  test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_form_takes_typed_values_and_choices_and_fills_the_defaults");
       UNITY_PRINT_EOL();
@@ -124,7 +124,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed, "test_read_lists_the_groups_in_the_catalogs_order_each_opened_and_closed", 129);
   run_test(test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow, "test_the_filter_lets_are_the_jobs_that_contain_it_and_the_counts_follow", 151);
   run_test(test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused, "test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_focused", 173);
-  run_test(test_a_job_chosen_by_its_id_gives_its_file_and_a_kept_choice_stays, "test_a_job_chosen_by_its_id_gives_its_file_and_a_kept_choice_stays", 202);
+  run_test(test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays, "test_a_job_chosen_by_its_id_gives_its_file_and_a_held_choice_stays", 202);
   run_test(test_the_form_takes_typed_values_and_choices_and_fills_the_defaults, "test_the_form_takes_typed_values_and_choices_and_fills_the_defaults", 223);
   run_test(test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence, "test_a_start_with_a_required_value_missing_is_refused_with_the_runners_sentence", 254);
   run_test(test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans, "test_what_a_run_reports_comes_in_on_the_step_its_lines_plain_with_their_spans", 269);

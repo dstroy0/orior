@@ -376,7 +376,7 @@ archived() {
 # program on Windows. On Linux the file is `<program>.debug`, and the program keeps a link to it by name and checksum,
 # which a debugger follows. On macOS the file is the bundle `<program>.dSYM`. The program itself then holds its code
 # and data alone. On Windows the PDB is there already, and the function does nothing
-debug_kept() {
+debug_split() {
     local program="$1"
     case "$TARGET" in
         *windows*) ;;
@@ -468,12 +468,12 @@ if [[ "$WINDOW" = 1 ]]; then
     ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" -o "${OUT#"$TOP/"}/$GUI_NAME$SUFFIX" \
         "@${OUT#"$TOP/"}/$GUI_NAME.objects" "${LIBRARIES[@]}" ${GUI_LIBRARIES[@]+"${GUI_LIBRARIES[@]}"} ) \
         || { echo "  build failed: $GUI_NAME did not link"; exit 1; }
-    debug_kept "$OUT/$GUI_NAME$SUFFIX"
+    debug_split "$OUT/$GUI_NAME$SUFFIX"
     echo "  built ${OUT#"$TOP/"}/$GUI_NAME$SUFFIX"
     exit 0
 fi
 listed_into "$OUT/$CLI_NAME.objects" "$OUT/impero.o" "$OUT/plugins_bundled.o" "${TARGET_OBJECTS[@]}"
 ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" -o "${OUT#"$TOP/"}/$CLI_NAME$SUFFIX" "@${OUT#"$TOP/"}/$CLI_NAME.objects" \
     "${LIBRARIES[@]}" ) || { echo "  build failed: $CLI_NAME did not link"; exit 1; }
-debug_kept "$OUT/$CLI_NAME$SUFFIX"
+debug_split "$OUT/$CLI_NAME$SUFFIX"
 echo "  built ${OUT#"$TOP/"}/$CLI_NAME$SUFFIX"

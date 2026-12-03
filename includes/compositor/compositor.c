@@ -559,10 +559,10 @@ void gui_compositor_damage(const GuiCompositorDamageCfg *args)
     surface->ring_count += 1u;
 }
 
-// one channel of `target` kept by `keep` of 255, rounded, as the vector rounds it
-EMBED_INLINE embed_u32 compositor_keep(embed_u32 value, embed_u32 keep)
+// one channel of `target` kept by `retain` of 255, rounded, as the vector rounds it
+EMBED_INLINE embed_u32 compositor_scaled(embed_u32 value, embed_u32 retain)
 {
-    const embed_u32 product = (value * keep) + 128u;
+    const embed_u32 product = (value * retain) + 128u;
     return (product + (product >> 8u)) >> 8u;
 }
 
@@ -570,11 +570,11 @@ EMBED_INLINE embed_u32 compositor_keep(embed_u32 value, embed_u32 keep)
 // leaves, clamped to 255
 EMBED_INLINE embed_u32 compositor_over_one(embed_u32 target, embed_u32 source)
 {
-    const embed_u32 keep = 255u - (source >> 24u);
+    const embed_u32 retain = 255u - (source >> 24u);
     embed_u32 made = 0u;
     for (embed_u32 shift = 0u; shift < 32u; shift += 8u)
     {
-        const embed_u32 sum = compositor_keep((target >> shift) & 0xffu, keep) + ((source >> shift) & 0xffu);
+        const embed_u32 sum = compositor_scaled((target >> shift) & 0xffu, retain) + ((source >> shift) & 0xffu);
         made |= ((sum > 255u) ? 255u : sum) << shift;
     }
     return made;
@@ -591,9 +591,9 @@ EMBED_INLINE CompositorBytes compositor_over_four(CompositorBytes target, Compos
 {
     const CompositorBytes alpha =
         __builtin_shufflevector(source, source, 3, 3, 3, 3, 7, 7, 7, 7, 11, 11, 11, 11, 15, 15, 15, 15);
-    const CompositorBytes keep = (CompositorBytes)(255u - alpha);
+    const CompositorBytes retain = (CompositorBytes)(255u - alpha);
     CompositorWide product =
-        (__builtin_convertvector(target, CompositorWide) * __builtin_convertvector(keep, CompositorWide)) + 128u;
+        (__builtin_convertvector(target, CompositorWide) * __builtin_convertvector(retain, CompositorWide)) + 128u;
     product = (product + (product >> 8u)) >> 8u;
     CompositorWide sum = product + __builtin_convertvector(source, CompositorWide);
     // a lane past 255 comes down to 255. The compare is all ones in such a lane

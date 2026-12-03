@@ -104,15 +104,15 @@ EMBED_INLINE int start_box_list(const ServersStartCtx *args)
                      .by_system = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                              .json_read = args->json, .object = args->object, .name = args->name),
                      .paths = &folders);
-    const unsigned int kept = (folders.count < CLI_BOX_MORE) ? folders.count : CLI_BOX_MORE;
-    for (unsigned int at = 0u; at < kept; at += 1u)
+    const unsigned int retained = (folders.count < CLI_BOX_MORE) ? folders.count : CLI_BOX_MORE;
+    for (unsigned int at = 0u; at < retained; at += 1u)
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = folders.cell,
                                                                      .offset = (embed_word)at * CLI_PATH_MAX_LEN,
                                                                      .dst = args->rows[at],
                                                                      .bytes = CLI_PATH_MAX_LEN});
     }
-    *args->row_count = kept;
+    *args->row_count = retained;
     const int whole = folders.count <= CLI_BOX_MORE;
     cli_toolchains_paths_release(&(CliToolchainsPathsCfg){.paths = &folders});
     return whole;

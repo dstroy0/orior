@@ -378,13 +378,13 @@ static int x11_packet(X11Wire *wire, embed_u64 awaited, unsigned char head[32])
     if (code == X11_GENERIC_EVENT)
     {
         const unsigned long long tail = (unsigned long long)x11_u32(head + 4) * 4ULL;
-        const unsigned long long kept = (tail < (X11_EVENT_BYTES - 32u)) ? tail : (X11_EVENT_BYTES - 32u);
-        if (!x11_take(wire, record + 32, kept) || !x11_take(wire, NULL, tail - kept))
+        const unsigned long long retained = (tail < (X11_EVENT_BYTES - 32u)) ? tail : (X11_EVENT_BYTES - 32u);
+        if (!x11_take(wire, record + 32, retained) || !x11_take(wire, NULL, tail - retained))
         {
             return X11_PACKET_BROKEN;
         }
         // Explicit cast takes a count that the record bounds
-        bytes += (unsigned int)kept;
+        bytes += (unsigned int)retained;
     }
     x11_event_queued(wire, record, bytes);
     return X11_PACKET_OTHER;
@@ -1176,7 +1176,7 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
             wire->format_count += 1u;
         }
     }
-    int kept = 0;
+    int retained = 0;
     for (unsigned int at = 0u; at < screens; at += 1u)
     {
         unsigned char screen[40];
@@ -1198,7 +1198,7 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
                                        .width_mm = x11_u16(screen + 24),
                                        .height_mm = x11_u16(screen + 26),
                                        .visual_32 = X11_NONE};
-            kept = 1;
+            retained = 1;
         }
         const unsigned int depths = screen[39];
         for (unsigned int depth_at = 0u; depth_at < depths; depth_at += 1u)
@@ -1226,7 +1226,7 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
             }
         }
     }
-    return kept && x11_take(wire, NULL, left);
+    return retained && x11_take(wire, NULL, left);
 }
 
 X11Wire *x11_wire_open(void)

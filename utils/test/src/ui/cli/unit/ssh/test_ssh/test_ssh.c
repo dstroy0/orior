@@ -528,9 +528,9 @@ static long long far_line_run(const char *line, char *out, unsigned long long ca
 static void far_text_copied(void *context, const char *bytes, unsigned long long size)
 {
     char *const out = context;
-    const unsigned long long kept = (size < 255ULL) ? size : 255ULL;
-    memor.cpy(&(MemoriaCfg){.dst = out, .src = bytes, .bytes = kept});
-    out[kept] = '\0';
+    const unsigned long long retained = (size < 255ULL) ? size : 255ULL;
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = bytes, .bytes = retained});
+    out[retained] = '\0';
 }
 
 void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there(void)

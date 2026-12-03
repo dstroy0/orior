@@ -110,7 +110,7 @@ void test_a_plugin_that_lists_nothing_names_nothing(void)
                                  .right = CLI_SCRIPTS_READS, .name = "README.md"));
 }
 
-void test_the_store_keeps_one_answer_for_each_right(void)
+void test_the_store_holds_one_answer_for_each_right(void)
 {
     rights_written();
     char why[CLI_ERR_MSG_MAX_LEN];

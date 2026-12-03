@@ -167,7 +167,7 @@ typedef struct
     unsigned int count;
     int (*order)(const void *left, const void *right);
     const char *rows;
-    unsigned int *kept;
+    unsigned int *retained;
     VerbaLinea *err_msg;
 } LspTableCtx;
 
@@ -175,7 +175,7 @@ typedef struct
 // why given where the names are past `max`, a name is past its width, or the sort has no room
 EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
 {
-    *args->kept = 0u;
+    *args->retained = 0u;
     if (args->count > args->max)
     {
         mmgr_line_put(args->err_msg, "the server's ");
@@ -203,7 +203,7 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     }
     if (args->count < 2u)
     {
-        *args->kept = args->count;
+        *args->retained = args->count;
         return 1;
     }
     char *const room = g_platform_guard->temporary_buf_alloc(bytes, g_cli_servers_owner);
@@ -216,7 +216,7 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     (void)memor.sort(&(MemoriaCfg){
         .dst = args->table, .scratch = room, .count = args->count, .bytes = args->width, .order = args->order});
     g_platform_guard->persistent_buf_release(room, g_cli_servers_owner);
-    *args->kept = args->count;
+    *args->retained = args->count;
     return 1;
 }
 
@@ -233,7 +233,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     }
     if (!EMBED_CALL(lsp_table_read, LspTableCtx, .table = &lsp->method[0][0], .width = CLI_LSP_METHOD_LEN,
                     .max = CLI_LSP_METHODS, .names = args->methods, .count = args->method_count,
-                    .order = lsp_method_order, .rows = "methods", .kept = &lsp->methods, .err_msg = args->err_msg))
+                    .order = lsp_method_order, .rows = "methods", .retained = &lsp->methods, .err_msg = args->err_msg))
     {
         lsp->reserved = 0;
         return NULL;

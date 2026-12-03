@@ -189,7 +189,7 @@ static int file_reads(const char *path, const char *text)
     return same;
 }
 
-void test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are(void)
+void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are(void)
 {
     char home[CLI_PATH_MAX_LEN];
     cli_unity_folder("maven_home", home);
@@ -217,13 +217,13 @@ void test_mavens_settings_are_made_where_there_are_none_and_kept_where_there_are
                                 .bytes = "<settings/>\n", .size = 12u, .fresh = 1));
     const int again = EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = path,
                                  .text = CLI_MAVEN_SETTINGS_EMPTY, .err_msg = &err_msg);
-    const int kept = again && file_reads(path, "<settings/>\n");
+    const int retained = again && file_reads(path, "<settings/>\n");
     (void)platform_environment_set("USERPROFILE", had_profile ? was_profile : "");
     (void)platform_environment_set("HOME", had_home ? was_home : "");
     TEST_ASSERT_TRUE_MESSAGE(made, why);
     TEST_ASSERT_TRUE_MESSAGE(under_m2, path);
     TEST_ASSERT_TRUE_MESSAGE(empty_document, "Maven's empty settings document is written where none was");
-    TEST_ASSERT_TRUE_MESSAGE(kept, "settings already there are kept");
+    TEST_ASSERT_TRUE_MESSAGE(retained, "settings already there are kept");
 }
 
 void test_every_xml_files_memory_is_released(void)

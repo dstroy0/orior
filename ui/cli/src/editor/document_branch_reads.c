@@ -1049,17 +1049,17 @@ static void branch_words_once(CliDocumentWords *words, BranchWordPlace *order, B
         }
         first = end;
     }
-    unsigned int kept = 0u;
+    unsigned int retained = 0u;
     for (unsigned int at = 0u; at < words->count; at += 1u)
     {
         if (words->length[at] != 0u)
         {
-            words->at[kept] = words->at[at];
-            words->length[kept] = words->length[at];
-            kept += 1u;
+            words->at[retained] = words->at[at];
+            words->length[retained] = words->length[at];
+            retained += 1u;
         }
     }
-    words->count = kept;
+    words->count = retained;
 }
 
 // the units of the run `run` of a record where it is a word to give, 0 where it is not. That is where the roles of its

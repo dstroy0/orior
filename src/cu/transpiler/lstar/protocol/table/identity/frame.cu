@@ -47,12 +47,12 @@ static int frame_matches(unsigned long long dropped, void *context)
     IdentityCode variant;
     identity_code_begun(&variant, PLATFORM_TIER_TEMPORARY);
     const unsigned long long from = dropped * 16ULL;
-    const unsigned long long kept = (from < query->kernel->count) ? (query->kernel->count - from) : 0ULL;
-    if (platform_array_counted(&variant, kept) && (kept != 0ULL))
+    const unsigned long long retained = (from < query->kernel->count) ? (query->kernel->count - from) : 0ULL;
+    if (platform_array_counted(&variant, retained) && (retained != 0ULL))
     {
         // a kernel is at max the pool's bytes, which a size_t counts
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = variant.cell, .src = (const unsigned char *)query->kernel->cell + from,
-                   .bytes = (size_t)kept);
+                   .bytes = (size_t)retained);
     }
     const int alike = question_alike(&variant, query->reference, query->places, query->question, query->queries);
     platform_array_ended(&variant);

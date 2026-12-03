@@ -36,7 +36,7 @@ void scalar_sub(const TorusScalar *left, const TorusScalar *right, TorusScalar *
 void scalar_mul(const TorusScalar *left, const TorusScalar *right, TorusScalar *product);
 void scalar_laplacian(const TorusScalar *scalar, TorusScalar *result);
 void scalar_filter(const TorusScalar *scalar,
-                   int (*keep)(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other),
+                   int (*retain)(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other),
                    embed_i64 shell, const embed_i32 *other, TorusScalar *result);
 
 #endif

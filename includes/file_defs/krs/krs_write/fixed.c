@@ -190,7 +190,7 @@ static void fixed_line_of(unsigned int name, unsigned long long value, unsigned 
 }
 
 // Keep the register of the fixed line `line` under `name` in s_register, if the line reads `fixed <name> = <text>`.
-static void fixed_register_kept(const char *name, const char *line)
+static void fixed_register_add(const char *name, const char *line)
 {
     const char *const equals = EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                           .other = "= ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
@@ -228,20 +228,20 @@ unsigned int krs_fixed_read(const char *ksc_path, const char *krs_path)
         {
             char line[KRS_FIXED_LINE];
             fixed_line_of(name, number[name], top, line, sizeof(line));
-            fixed_register_kept(s_fixed_names[name], line);
+            fixed_register_add(s_fixed_names[name], line);
             continue;
         }
         const char *const given_text = fixed_given_of(s_given, givens, s_fixed_names[name]);
         if (given_text != NULL)
         {
-            fixed_register_kept(s_fixed_names[name], given_text);
+            fixed_register_add(s_fixed_names[name], given_text);
         }
     }
     for (unsigned int given = 0u; given < givens; given += 1u)
     {
         if (!fixed_is_placeholder_name(s_given[given].name))
         {
-            fixed_register_kept(s_given[given].name, s_given[given].line);
+            fixed_register_add(s_given[given].name, s_given[given].line);
         }
     }
     return s_registers;

@@ -90,12 +90,12 @@ unsigned int cli_disasm_functions_define(const CliDisasmVerifyIrSizeCfg *args)
             if (name_end > name)
             {
                 // with no names to write, the code counts every function
-                const int kept =
+                const int retained =
                     (args->names == NULL) ||
                     ((count < capacity) &&
                      EMBED_CALL(read_copy, DisasmVerifyReadCtx, .into = args->names[count],
                                 .capacity = CLI_NAME_MAX_LEN, .text = args->ir + name, .length = name_end - name));
-                count += kept ? 1u : 0u;
+                count += retained ? 1u : 0u;
             }
         }
         at = end + 1ULL;

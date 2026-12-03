@@ -185,7 +185,7 @@ static void registers_named(CarrierPiece text, IdentityLine *registers)
         mmgr_line_ch(&named.line, ' ');
     }
     table_walk_ended(&walk);
-    t_link_full |= !IDENTITY_KEPT(&named, *registers);
+    t_link_full |= !IDENTITY_TEXT_COPY_OUT(&named, *registers);
 }
 
 // each register `text` names, put down in the link's placeholders under the terminated `placeholder`
@@ -243,8 +243,8 @@ CarrierPiece trimmed(CarrierPiece text)
     {
         last = text.length;
     }
-    const CarrierPiece kept = {&text.text[first], last - first};
-    return kept;
+    const CarrierPiece retained = {&text.text[first], last - first};
+    return retained;
 }
 
 // a number read in hex from the bytes of `piece`
@@ -423,7 +423,7 @@ int link_read(CarrierPiece line, Link *link)
                 numbers_decimal(each.text, each.length, &literal);
                 if (link->literal_count < LINK_LITERALS_MAX)
                 {
-                    t_link_full |= !IDENTITY_KEPT(&literal, link->literals[link->literal_count]);
+                    t_link_full |= !IDENTITY_TEXT_COPY_OUT(&literal, link->literals[link->literal_count]);
                     link->literal_count += 1u;
                 }
                 else
@@ -474,9 +474,9 @@ int link_read(CarrierPiece line, Link *link)
     numbers_decimal(platform_text_bytes(&marked), (size_t)marked_size, &marked_decimal);
     platform_text_ended(&marked);
     platform_text_ended(&shaped);
-    t_link_full |= !IDENTITY_KEPT(&marked_decimal, link->marked);
+    t_link_full |= !IDENTITY_TEXT_COPY_OUT(&marked_decimal, link->marked);
     registers_named(written, &link->registers);
-    t_link_full |= !IDENTITY_KEPT(&type, link->type);
+    t_link_full |= !IDENTITY_TEXT_COPY_OUT(&type, link->type);
     if (t_link_full)
     {
         // a link with more parts or longer texts than its record holds reads as no link, and the read says so

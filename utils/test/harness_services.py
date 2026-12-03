@@ -96,8 +96,8 @@ def state_read():
     os.makedirs(SERVICES_BUILD, exist_ok=True)
     os.chmod(SERVICES_BUILD, stat.S_IRWXU)
     if os.path.isfile(STATE):
-        with open(STATE, encoding="utf-8") as kept:
-            return json.load(kept)
+        with open(STATE, encoding="utf-8") as retained:
+            return json.load(retained)
     key = os.path.join(SERVICES_BUILD, "ssh_id")
     if os.path.exists(key):
         os.remove(key)
@@ -106,8 +106,8 @@ def state_read():
     subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", key, "-C", "orior-services"], check=True)
     private(key)
     state = {"pg": secret(), "mysql": secret(), "mariadb": secret(), "key": key}
-    with open(STATE, "w", encoding="utf-8") as kept:
-        json.dump(state, kept)
+    with open(STATE, "w", encoding="utf-8") as retained:
+        json.dump(state, retained)
     private(STATE)
     return state
 
@@ -231,8 +231,8 @@ def settings():
     where this machine has no Docker. The suites ignore the cases of a service that has none."""
     if not os.path.isfile(STATE) or docker_program() is None:
         return {}
-    with open(STATE, encoding="utf-8") as kept:
-        state = json.load(kept)
+    with open(STATE, encoding="utf-8") as retained:
+        state = json.load(retained)
     named = {}
     if container_state(SERVICES["pg"]["container"]) == "running":
         named["ORIOR_PG_ADDRESS"] = "127.0.0.1:%d" % SERVICES["pg"]["port"]

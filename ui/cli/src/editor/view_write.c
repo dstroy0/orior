@@ -115,7 +115,7 @@ CliViewEdit *view_edit_cell(const ViewCtx *args)
 // taken out, each with its zero. The edit before it is `before`. Returns the cell, or NULL where no cell is there
 EMBED_INLINE const CarcerMovableEntry *view_edit_published(const ViewCtx *args)
 {
-    const CliViewEditKept retained = {args->made_read->from,
+    const CliViewEditRetained retained = {args->made_read->from,
                                       args->made_read->to,
                                       args->made_read->end,
                                       args->made_read->append_length,
@@ -131,7 +131,7 @@ EMBED_INLINE const CarcerMovableEntry *view_edit_published(const ViewCtx *args)
         return NULL;
     }
     (void)g_platform_guard->movable_buf_write(
-        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &retained, .bytes = sizeof(CliViewEditKept)});
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &retained, .bytes = sizeof(CliViewEditRetained)});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = cell, .offset = put_at, .src = args->made_read->put, .bytes = args->made_read->append_length + 1ULL});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell,
@@ -257,12 +257,12 @@ int view_edit_cell_write(const ViewCtx *args)
     }
     if (step.last != NULL)
     {
-        CliViewEditKept last = {0};
+        CliViewEditRetained last = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = step.last, .offset = 0ULL, .dst = &last, .bytes = sizeof(last)});
         last.after = retained;
         (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = step.last, .offset = 0ULL, .src = &last, .bytes = sizeof(CliViewEditKept)});
+            &(CarcerMovableCfg){.cell = step.last, .offset = 0ULL, .src = &last, .bytes = sizeof(CliViewEditRetained)});
     }
     step.first = (step.first != NULL) ? step.first : retained;
     step.last = retained;
@@ -314,7 +314,7 @@ int view_undone(const ViewCtx *args)
                             .bytes = sizeof(step)});
     for (const CarcerMovableEntry *edit = step.last; edit != NULL;)
     {
-        CliViewEditKept retained = {0};
+        CliViewEditRetained retained = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = edit, .offset = 0ULL, .dst = &retained, .bytes = sizeof(retained)});
         char *const consumed = EMBED_CALL(view_edit_text_copy, ViewCtx, .entry = edit, .retained = &retained, .put = 0);
@@ -357,7 +357,7 @@ int view_redone(const ViewCtx *args)
                             .bytes = sizeof(step)});
     for (const CarcerMovableEntry *edit = step.first; edit != NULL;)
     {
-        CliViewEditKept retained = {0};
+        CliViewEditRetained retained = {0};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = edit, .offset = 0ULL, .dst = &retained, .bytes = sizeof(retained)});
         char *const put = EMBED_CALL(view_edit_text_copy, ViewCtx, .entry = edit, .retained = &retained, .put = 1);

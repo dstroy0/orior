@@ -442,8 +442,8 @@ int cli_path_parent(const CliPathOutTypeCtx *args)
     unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES});
     // the path's top stays whole, and a path with no top keeps its first byte
     const unsigned long long top = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = args->path);
-    const unsigned long long kept = (top != 0ULL) ? top : 1ULL;
-    const unsigned long long root = (kept > length) ? length : kept;
+    const unsigned long long retained = (top != 0ULL) ? top : 1ULL;
+    const unsigned long long root = (retained > length) ? length : retained;
     length = (root + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = args->path + root,
                                 .at = length - root, .set = "/\\"));
     const unsigned long long slash_end = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,

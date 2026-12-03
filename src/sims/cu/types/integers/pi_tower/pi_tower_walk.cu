@@ -83,7 +83,7 @@ unsigned long long pi_tower_walk(const PiWide &alpha, unsigned int bits, unsigne
 #define PI_TOWER_COEFFICIENTS_MAX 4096u
 
 // The coefficients of the arc's polynomials, as a stack. A call takes the coefficients of what it builds on top. It
-// keeps what it gives back at the mark that it began from, and the rest goes back (pi_tower_kept)
+// keeps what it gives back at the mark that it began from, and the rest goes back (pi_tower_compacted)
 static PiWide s_coefficients[PI_TOWER_COEFFICIENTS_MAX];
 static unsigned int s_coefficients_top = 0u;
 
@@ -108,9 +108,9 @@ static PiTowerPolynomial pi_tower_polynomial_taken(unsigned int count)
     return polynomial;
 }
 
-// The polynomials that `kept` names, moved down to `mark` in the order that they lie on the stack, and the stack cut
+// The polynomials that `retained` names, moved down to `mark` in the order that they lie on the stack, and the stack cut
 // above them. A polynomial below the mark stays where it is. Two that name the same coefficients move once
-static void pi_tower_kept(unsigned int mark, PiTowerPolynomial *const *kept, unsigned int count)
+static void pi_tower_compacted(unsigned int mark, PiTowerPolynomial *const *retained, unsigned int count)
 {
     unsigned int to = mark;
     unsigned int moved = 0u;
@@ -121,7 +121,7 @@ static void pi_tower_kept(unsigned int mark, PiTowerPolynomial *const *kept, uns
         PiTowerPolynomial *lowest = NULL;
         for (unsigned int at = 0u; at < count; at += 1u)
         {
-            PiTowerPolynomial *const polynomial = kept[at];
+            PiTowerPolynomial *const polynomial = retained[at];
             int waiting = (polynomial->count != 0u) && (polynomial->first >= mark);
             for (unsigned int prior = 0u; (waiting != 0) && (prior < moved); prior += 1u)
             {
@@ -162,18 +162,18 @@ static void pi_tower_kept(unsigned int mark, PiTowerPolynomial *const *kept, uns
     s_coefficients_top = to;
 }
 
-static void pi_tower_fraction_kept(unsigned int mark, PiTowerFraction *fraction)
+static void pi_tower_fraction_compacted(unsigned int mark, PiTowerFraction *fraction)
 {
-    PiTowerPolynomial *const kept[2] = {&fraction->numerator, &fraction->denominator};
-    pi_tower_kept(mark, kept, 2u);
+    PiTowerPolynomial *const retained[2] = {&fraction->numerator, &fraction->denominator};
+    pi_tower_compacted(mark, retained, 2u);
 }
 
-static void pi_tower_vector_kept(unsigned int mark, PiTowerVector *vector)
+static void pi_tower_vector_compacted(unsigned int mark, PiTowerVector *vector)
 {
-    PiTowerPolynomial *const kept[6] = {&vector->axis[0].numerator, &vector->axis[0].denominator,
+    PiTowerPolynomial *const retained[6] = {&vector->axis[0].numerator, &vector->axis[0].denominator,
                                         &vector->axis[1].numerator, &vector->axis[1].denominator,
                                         &vector->axis[2].numerator, &vector->axis[2].denominator};
-    pi_tower_kept(mark, kept, 6u);
+    pi_tower_compacted(mark, retained, 6u);
 }
 
 static void pi_tower_polynomial_trim(PiTowerPolynomial *polynomial)
@@ -249,7 +249,7 @@ static PiTowerFraction pi_tower_fraction_sum(const PiTowerFraction &left, const 
         pi_tower_polynomial_sum(pi_tower_polynomial_product(left.numerator, right.denominator),
                                 pi_tower_polynomial_product(right.numerator, left.denominator), subtract),
         pi_tower_polynomial_product(left.denominator, right.denominator));
-    pi_tower_fraction_kept(mark, &total);
+    pi_tower_fraction_compacted(mark, &total);
     return total;
 }
 
@@ -286,7 +286,7 @@ static PiTowerFraction pi_tower_vector_dot(const PiTowerVector &left, const PiTo
     PiTowerFraction total = pi_tower_fraction_product(left.axis[0], right.axis[0]);
     total = pi_tower_fraction_sum(total, pi_tower_fraction_product(left.axis[1], right.axis[1]), 0);
     total = pi_tower_fraction_sum(total, pi_tower_fraction_product(left.axis[2], right.axis[2]), 0);
-    pi_tower_fraction_kept(mark, &total);
+    pi_tower_fraction_compacted(mark, &total);
     return total;
 }
 
@@ -301,7 +301,7 @@ static PiTowerVector pi_tower_vector_cross(const PiTowerVector &left, const PiTo
         cross.axis[axis] = pi_tower_fraction_sum(pi_tower_fraction_product(left.axis[next], right.axis[after]),
                                                  pi_tower_fraction_product(left.axis[after], right.axis[next]), 1);
     }
-    pi_tower_vector_kept(mark, &cross);
+    pi_tower_vector_compacted(mark, &cross);
     return cross;
 }
 
@@ -320,7 +320,7 @@ static PiTowerVector pi_tower_helix_derivative(const PiTowerFraction &radius, co
     derivative.axis[0] = pi_tower_fraction_product(radius, pi_tower_fraction(pi_tower_monomial(cosine[turn], 0u), one));
     derivative.axis[1] = pi_tower_fraction_product(radius, pi_tower_fraction(pi_tower_monomial(sine[turn], 0u), one));
     derivative.axis[2] = (order == 1u) ? rise : pi_tower_fraction(empty, one);
-    pi_tower_vector_kept(mark, &derivative);
+    pi_tower_vector_compacted(mark, &derivative);
     return derivative;
 }
 

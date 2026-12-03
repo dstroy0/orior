@@ -212,8 +212,8 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
                 unsigned long long time = 0ULL;
                 // a count of registers is below 2^32
                 const int alike = curve_point(&point, (unsigned int)count, &time);
-                const CurveTime kept = {(unsigned long long)count, time};
-                (void)platform_array_appended(&times, &kept);
+                const CurveTime retained = {(unsigned long long)count, time};
+                (void)platform_array_appended(&times, &retained);
                 return alike;
             };
             int answered = 0;

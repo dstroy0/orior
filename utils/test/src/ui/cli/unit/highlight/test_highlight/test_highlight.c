@@ -355,7 +355,7 @@ void test_a_grammars_names_are_passed_each_with_its_place_the_empty_name_first(v
                                           .key = "none", .each_name_each = name_recorded, .context = &out));
 }
 
-void test_the_store_keeps_a_grammars_names_table_read_by_place_and_by_name(void)
+void test_the_store_holds_a_grammars_names_table_read_by_place_and_by_name(void)
 {
     const unsigned int count = EMBED_CALL(cli_highlight_names.count, CliHighlightNamesCfg, .key = "test");
     TEST_ASSERT_GREATER_THAN_UINT(1u, count);

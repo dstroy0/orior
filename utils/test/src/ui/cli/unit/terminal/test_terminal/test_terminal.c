@@ -291,14 +291,14 @@ void test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head(v
     xterm_put("1\r\n2\r\n3\r\n4\r\n5");
     TEST_ASSERT_EQUAL_UINT64(3ULL, s_xterm.history);
     TEST_ASSERT_EQUAL_UINT64(
-        2ULL, EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermKeepCfg, .xterm = &s_xterm, .retain = 1ULL));
+        2ULL, EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermRetainCfg, .xterm = &s_xterm, .retain = 1ULL));
     TEST_ASSERT_EQUAL_UINT64(1ULL, s_xterm.history);
     TEST_ASSERT_EQUAL_UINT64(1ULL, s_xterm.base);
     TEST_ASSERT_EQUAL_UINT64(3ULL, text_lines());
     TEST_ASSERT_EQUAL_STRING("3", xterm_line_text(0ULL));
     TEST_ASSERT_EQUAL_STRING("4", xterm_row_text(0u));
     TEST_ASSERT_EQUAL_UINT64(
-        0ULL, EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermKeepCfg, .xterm = &s_xterm, .retain = 1ULL));
+        0ULL, EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermRetainCfg, .xterm = &s_xterm, .retain = 1ULL));
 }
 
 void test_characters_land_at_the_cursor_and_a_return_and_a_feed_start_the_next_line(void)

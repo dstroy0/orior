@@ -183,11 +183,11 @@ def arguments():
 # no entry, because the build's database has translation units only.
 def merged(path, entries):
     with open(path, encoding="utf-8") as built:
-        kept = json.load(built)
-    have = {slashed(os.path.join(entry.get("directory", ""), entry["file"])) for entry in kept}
+        retained = json.load(built)
+    have = {slashed(os.path.join(entry.get("directory", ""), entry["file"])) for entry in retained}
     added = [entry for entry in entries if (not entry["file"].endswith(".h")) and (entry["file"] not in have)]
-    print("  %d entries of the build at %s, %d added" % (len(kept), slashed(path), len(added)))
-    return kept + added
+    print("  %d entries of the build at %s, %d added" % (len(retained), slashed(path), len(added)))
+    return retained + added
 
 
 def main():

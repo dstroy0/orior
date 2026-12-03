@@ -40,29 +40,29 @@ static void pi_route(embed_i32 digits, int machin, OriorExactInteger *result)
 {
     enum
     {
-        KEPT = 4096
+        CACHE_ENTRIES = 4096
     };
-    static OriorExactInteger *kept[2][KEPT];
-    if ((digits < 0) || (digits >= KEPT))
+    static OriorExactInteger *retained[2][CACHE_ENTRIES];
+    if ((digits < 0) || (digits >= CACHE_ENTRIES))
     {
         zeta_stop("a scale past the kept range");
     }
-    if (kept[machin][digits] == NULL)
+    if (retained[machin][digits] == NULL)
     {
-        kept[machin][digits] = (OriorExactInteger *)theta_memory(
+        retained[machin][digits] = (OriorExactInteger *)theta_memory(
             platform_cell_taken(sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
         OriorExactInteger scale;
         z_ten_to(digits, &scale);
         if (machin)
         {
-            zeta_pi_machin(&scale, kept[machin][digits]);
+            zeta_pi_machin(&scale, retained[machin][digits]);
         }
         else
         {
-            zeta_pi_euler(&scale, kept[machin][digits]);
+            zeta_pi_euler(&scale, retained[machin][digits]);
         }
     }
-    *result = *kept[machin][digits];
+    *result = *retained[machin][digits];
 }
 
 /**
@@ -215,15 +215,15 @@ typedef struct
 {
     char *key;               /**< The key [OWNS]. */
     OriorExactInteger value; /**< The value. */
-} KeptValue;
+} CachedValue;
 
 /** @brief A table of kept values by text key. A full bucket passes a key to the next one. */
 typedef struct
 {
-    KeptValue *entries; /**< The entries [OWNS]. */
+    CachedValue *entries; /**< The entries [OWNS]. */
     size_t capacity;    /**< How many entries, a power of two. */
     size_t count;       /**< How many hold a value. */
-} KeptTable;
+} CacheTable;
 
 /**
  * @brief The hash of a text, by FNV-1a.
@@ -248,13 +248,13 @@ static embed_u64 text_hash(const char *text)
  * @param[in]     key   The key [BORROWS].
  * @return              The entry [BORROWS].
  */
-static KeptValue *kept_find(KeptTable *table, const char *key)
+static CachedValue *cache_find(CacheTable *table, const char *key)
 {
     if ((table->count * 2u) >= table->capacity)
     {
         const size_t grown = (table->capacity == 0u) ? 256u : (table->capacity * 2u);
-        KeptValue *const entries = (KeptValue *)theta_memory(
-            platform_cell_cleared(grown, sizeof(KeptValue), platform_place_g_program_owner, 0));
+        CachedValue *const entries = (CachedValue *)theta_memory(
+            platform_cell_cleared(grown, sizeof(CachedValue), platform_place_g_program_owner, 0));
         for (size_t at = 0u; at < table->capacity; at += 1u)
         {
             if (table->entries[at].key != NULL)
@@ -289,7 +289,7 @@ static KeptValue *kept_find(KeptTable *table, const char *key)
  * @param[in]     key   The key [BORROWS].
  * @param[in]     value The value [BORROWS].
  */
-static void kept_store(KeptTable *table, KeptValue *entry, const char *key, const OriorExactInteger *value)
+static void cache_store(CacheTable *table, CachedValue *entry, const char *key, const OriorExactInteger *value)
 {
     entry->key = (char *)theta_memory(platform_cell_taken(
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = key, .cap = PLATFORM_TEXT_TO_TERMINATOR) + 1u,
@@ -311,7 +311,7 @@ static void kept_store(KeptTable *table, KeptValue *entry, const char *key, cons
 static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y, embed_i32 places,
                           OriorExactInteger *result)
 {
-    static KeptTable table = {NULL, 0u, 0u};
+    static CacheTable table = {NULL, 0u, 0u};
     static char x_text[8192];
     static char y_text[8192];
     static char key[16448];
@@ -326,7 +326,7 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
         mmgr_line_decimal_signed(&buffer_line, (int)places);
         (void)mmgr_line_finish(&buffer_line);
     }
-    KeptValue *const entry = kept_find(&table, key);
+    CachedValue *const entry = cache_find(&table, key);
     if (entry->key != NULL)
     {
         *result = entry->value;
@@ -361,7 +361,7 @@ static void arctan_agreed(const OriorExactInteger *x, const OriorExactInteger *y
         }
         platform_process_ended(2);
     }
-    kept_store(&table, entry, key, &one);
+    cache_store(&table, entry, key, &one);
     *result = one;
 }
 

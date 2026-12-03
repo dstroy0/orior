@@ -68,5 +68,5 @@ static void yosys_script_given(void *made)
 YosysScript *yosys_script(void)
 {
     // Explicit cast reads the kept cell as the Yosys script
-    return (YosysScript *)target_kept(&s_yosys_script, sizeof(YosysScript), yosys_script_made, yosys_script_given);
+    return (YosysScript *)target_language_once(&s_yosys_script, sizeof(YosysScript), yosys_script_made, yosys_script_given);
 }

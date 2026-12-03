@@ -167,7 +167,7 @@ static int processes_reader_ended(ScriptsProcess *process)
 }
 
 // one notification `orior/process` to the program's host, `text` its params
-EMBED_INLINE void processes_told(const ScriptsProcessesCtx *args)
+EMBED_INLINE void processes_notify(const ScriptsProcessesCtx *args)
 {
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea unsent = {why, sizeof(why), 0ULL};
@@ -200,7 +200,7 @@ static void processes_ended(ScriptsProcess *process)
     mmgr_line_put(&ended, "}");
     if (mmgr_line_finish(&ended) != 0ULL)
     {
-        EMBED_CALL(processes_told, ScriptsProcessesCtx, .process = process, .text = text);
+        EMBED_CALL(processes_notify, ScriptsProcessesCtx, .process = process, .text = text);
     }
     // no pass that starts after the mark finds the program, and the drain waits out each pass that began before it
     EMBED_ATOMIC_STORE(&process->state, SCRIPTS_PROCESS_ENDED);
@@ -243,16 +243,16 @@ static void processes_read(void *context)
         {
             break;
         }
-        VerbaLinea told = mmgr_line_over(text, capacity);
-        mmgr_line_put(&told, "{\"key\":");
-        mmgr_line_decimal(&told, process->key, 1u);
-        mmgr_line_put(&told, stream->errors ? ",\"stream\":\"stderr\",\"data\":\"" : ",\"stream\":\"stdout\",\"data\":\"");
-        EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &told, .bytes = (const unsigned char *)piece,
+        VerbaLinea params_line = mmgr_line_over(text, capacity);
+        mmgr_line_put(&params_line, "{\"key\":");
+        mmgr_line_decimal(&params_line, process->key, 1u);
+        mmgr_line_put(&params_line, stream->errors ? ",\"stream\":\"stderr\",\"data\":\"" : ",\"stream\":\"stdout\",\"data\":\"");
+        EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &params_line, .bytes = (const unsigned char *)piece,
                    .size = got);
-        mmgr_line_put(&told, "\"}");
-        if (mmgr_line_finish(&told) != 0ULL)
+        mmgr_line_put(&params_line, "\"}");
+        if (mmgr_line_finish(&params_line) != 0ULL)
         {
-            EMBED_CALL(processes_told, ScriptsProcessesCtx, .process = process, .text = text);
+            EMBED_CALL(processes_notify, ScriptsProcessesCtx, .process = process, .text = text);
         }
         platform_pool_pass_left(&pass);
         got = EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx, .pipe_handle = pipe,

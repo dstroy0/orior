@@ -1193,13 +1193,13 @@ void scalar_laplacian(const TorusScalar *scalar, TorusScalar *result)
  * @param[out] result The field of kept modes [BORROWS].
  */
 void scalar_filter(const TorusScalar *scalar,
-                   int (*keep)(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other),
+                   int (*retain)(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other),
                    embed_i64 shell, const embed_i32 *other, TorusScalar *result)
 {
     scalar_begin(result);
     for (size_t at = 0u; at < scalar->count; at += 1u)
     {
-        if (keep(scalar->entries[at].mode, shell, other))
+        if (retain(scalar->entries[at].mode, shell, other))
         {
             PiPoly poly;
             poly_copy(&scalar->entries[at].poly, &poly);
@@ -1217,7 +1217,7 @@ void scalar_filter(const TorusScalar *scalar,
  * @param[in] other Unused [BORROWS].
  * @return          1 where the mode is not zero.
  */
-static int keep_nonzero(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
+static int mode_nonzero(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
 {
     (void)shell;
     (void)other;
@@ -1232,7 +1232,7 @@ static int keep_nonzero(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const
  * @param[in] other Unused [BORROWS].
  * @return          1 where the mode lies on the shell.
  */
-static int keep_shell(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
+static int mode_on_shell(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
 {
     (void)other;
     return norm_of(mode) == shell;
@@ -1246,7 +1246,7 @@ static int keep_shell(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const e
  * @param[in] other The mode to drop [BORROWS].
  * @return          1 where the mode is not that one.
  */
-static int keep_other(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
+static int mode_not_other(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const embed_i32 *other)
 {
     (void)shell;
     return mode_compare(mode, other) != 0;
@@ -1254,15 +1254,15 @@ static int keep_other(const embed_i32 mode[TORUS_AXES], embed_i64 shell, const e
 
 void scalar_without_mean(const TorusScalar *scalar, TorusScalar *result)
 {
-    scalar_filter(scalar, keep_nonzero, 0, NULL, result);
+    scalar_filter(scalar, mode_nonzero, 0, NULL, result);
 }
 
 void scalar_in_shell(const TorusScalar *scalar, embed_i64 shell, TorusScalar *result)
 {
-    scalar_filter(scalar, keep_shell, shell, NULL, result);
+    scalar_filter(scalar, mode_on_shell, shell, NULL, result);
 }
 
 void scalar_without_mode(const TorusScalar *scalar, const embed_i32 mode[TORUS_AXES], TorusScalar *result)
 {
-    scalar_filter(scalar, keep_other, 0, mode, result);
+    scalar_filter(scalar, mode_not_other, 0, mode, result);
 }

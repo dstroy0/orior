@@ -476,7 +476,7 @@ int cli_remote_step(const CliRemoteCfg *args)
     const long long read = remote_read(link, now_ms);
     if ((read >= 0LL) && (link->state == CLI_REMOTE_UP) &&
         (((link->expected - link->acknowledged) >= REMOTE_ACKNOWLEDGE_EVERY) ||
-         ((now_ms - link->said_ms) >= CLI_REMOTE_KEEP_MS)))
+         ((now_ms - link->said_ms) >= CLI_REMOTE_HEARTBEAT_MS)))
     {
         remote_acknowledgment_put(link, now_ms);
     }

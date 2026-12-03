@@ -304,8 +304,8 @@ int program_main(int argc, char **argv)
         label = (folder != nullptr) ? folder + 1u : label;
         const size_t rest = named - (size_t)(label - argv[at]);
         const char *const dot = EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = label, .cap = rest, .byte = '.');
-        const size_t kept = (dot != nullptr) ? (size_t)(dot - label) : rest;
-        const int shown = (int)((kept < 34u) ? kept : 34u);
+        const size_t retained = (dot != nullptr) ? (size_t)(dot - label) : rest;
+        const int shown = (int)((retained < 34u) ? retained : 34u);
 
         const Reading found = sweep(body, read);
         mmgr_line_put(platform_line_out(), "  ");

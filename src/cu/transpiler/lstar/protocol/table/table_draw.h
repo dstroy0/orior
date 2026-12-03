@@ -136,9 +136,9 @@ template <typename T> static inline void table_shuffled(T *elements, unsigned lo
         const unsigned long long drawn = table_draw_below(draw, target + 1ULL);
         if (drawn != target)
         {
-            const T kept = elements[target];
+            const T retained = elements[target];
             elements[target] = elements[drawn];
-            elements[drawn] = kept;
+            elements[drawn] = retained;
         }
     }
 }

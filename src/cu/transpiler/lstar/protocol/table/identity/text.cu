@@ -77,18 +77,18 @@ static unsigned long long piece_entries_settled(PieceEntry *entries, unsigned lo
     (void)identity_sorted(entries, count, [](const PieceEntry &one, const PieceEntry &other) {
         return identity_piece_order(one.key, other.key) < 0;
     });
-    unsigned long long kept = 0ULL;
+    unsigned long long retained = 0ULL;
     for (unsigned long long at = 0ULL; at < count; at += 1ULL)
     {
-        if ((kept != 0ULL) && identity_piece_same(entries[kept - 1ULL].key, entries[at].key))
+        if ((retained != 0ULL) && identity_piece_same(entries[retained - 1ULL].key, entries[at].key))
         {
-            entries[kept - 1ULL] = entries[at];
+            entries[retained - 1ULL] = entries[at];
             continue;
         }
-        entries[kept] = entries[at];
-        kept += 1ULL;
+        entries[retained] = entries[at];
+        retained += 1ULL;
     }
-    return kept;
+    return retained;
 }
 
 // the value of `key` among the `count` sorted entries at `entries`, or NULL where none holds it

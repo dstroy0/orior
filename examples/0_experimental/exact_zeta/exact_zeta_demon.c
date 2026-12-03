@@ -847,13 +847,13 @@ static int exact_order(const void *left, const void *right)
  * @param[in] block     The run.
  * @return              1 where every run keeps its gaps.
  */
-static int runs_kept(const OriorExactInteger *positions, const OriorExactInteger *drawn, size_t count, size_t block)
+static int runs_hold_gaps(const OriorExactInteger *positions, const OriorExactInteger *drawn, size_t count, size_t block)
 {
     OriorExactInteger *const one = (OriorExactInteger *)demon_memory(
         platform_cell_taken((block + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
     OriorExactInteger *const two = (OriorExactInteger *)demon_memory(
         platform_cell_taken((block + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
-    int kept = 1;
+    int stored = 1;
     for (size_t at = 0u; (at + 1u) < count; at += block)
     {
         const size_t end = ((at + block + 1u) < count) ? (at + block + 1u) : count;
@@ -891,12 +891,12 @@ static int runs_kept(const OriorExactInteger *positions, const OriorExactInteger
         }
         for (size_t k = 0u; k < length; k += 1u)
         {
-            kept = kept && orior_exact_equal(&one[k], &two[k]);
+            stored = stored && orior_exact_equal(&one[k], &two[k]);
         }
     }
     platform_cell_released(one, platform_place_g_program_owner);
     platform_cell_released(two, platform_place_g_program_owner);
-    return kept;
+    return stored;
 }
 
 /**
@@ -1704,7 +1704,7 @@ int program_main(int argument_count, char **arguments)
         for (int d = 0; d < DRAWS; d += 1)
         {
             permuted(positions, count, &twister, blocks[arm], drawn);
-            retained = retained && runs_kept(positions, drawn, count, blocks[arm]);
+            retained = retained && runs_hold_gaps(positions, drawn, count, blocks[arm]);
             curves_of(drawn, count, n_start, &arms[arm].draws[d]);
         }
     }

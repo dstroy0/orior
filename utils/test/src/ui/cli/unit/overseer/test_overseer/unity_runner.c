@@ -9,7 +9,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_spawned_server_starts_and_ready_makes_it_up(void);
 extern void test_each_event_gives_its_state(void);
-extern void test_an_ask_keeps_the_state(void);
+extern void test_an_ask_leaves_the_state(void);
 extern void test_stopped_removes_the_record(void);
 extern void test_the_records_list_by_name_and_by_type(void);
 extern void test_the_worst_state_of_a_type_wins(void);
@@ -93,7 +93,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_event_gives_its_state");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_an_ask_keeps_the_state");
+      UnityPrint("  test_an_ask_leaves_the_state");
       UNITY_PRINT_EOL();
       UnityPrint("  test_stopped_removes_the_record");
       UNITY_PRINT_EOL();
@@ -123,7 +123,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/src/ui/cli/unit/overseer/test_overseer/test_overseer.c");
   run_test(test_a_spawned_server_starts_and_ready_makes_it_up, "test_a_spawned_server_starts_and_ready_makes_it_up", 44);
   run_test(test_each_event_gives_its_state, "test_each_event_gives_its_state", 53);
-  run_test(test_an_ask_keeps_the_state, "test_an_ask_keeps_the_state", 67);
+  run_test(test_an_ask_leaves_the_state, "test_an_ask_leaves_the_state", 67);
   run_test(test_stopped_removes_the_record, "test_stopped_removes_the_record", 77);
   run_test(test_the_records_list_by_name_and_by_type, "test_the_records_list_by_name_and_by_type", 88);
   run_test(test_the_worst_state_of_a_type_wins, "test_the_worst_state_of_a_type_wins", 109);

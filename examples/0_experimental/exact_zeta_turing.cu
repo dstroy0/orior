@@ -3262,16 +3262,16 @@ static int turing_check_range(const TuringStage *stage, unsigned int *const memb
                              .scratch = scratch.at, .count = (size_t)taken.count, .order = turing_lane_order);
             turing_lanes_released(&scratch);
             // each lane number once: a number that equals the one before it drops out
-            unsigned long long kept = 0ULL;
+            unsigned long long retained = 0ULL;
             for (unsigned long long at = 0ULL; at < taken.count; at += 1ULL)
             {
-                if ((kept == 0ULL) || (taken.at[at] != taken.at[kept - 1ULL]))
+                if ((retained == 0ULL) || (taken.at[at] != taken.at[retained - 1ULL]))
                 {
-                    taken.at[kept] = taken.at[at];
-                    kept += 1ULL;
+                    taken.at[retained] = taken.at[at];
+                    retained += 1ULL;
                 }
             }
-            taken.count = kept;
+            taken.count = retained;
             for (unsigned long long lane = from; lane < from + tried; lane += 1ULL)
             {
                 const unsigned long long body = index.at[lane * stage->members + member];

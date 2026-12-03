@@ -48,5 +48,5 @@ static void sass_target_given(void *made)
 SassTarget *sass_target(void)
 {
     // Explicit cast reads the kept cell as the SASS code generator
-    return (SassTarget *)target_kept(&s_sass_target, sizeof(SassTarget), sass_target_made, sass_target_given);
+    return (SassTarget *)target_language_once(&s_sass_target, sizeof(SassTarget), sass_target_made, sass_target_given);
 }
