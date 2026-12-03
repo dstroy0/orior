@@ -9,6 +9,7 @@
 // A read copies the span that it works on out through the entry. The code stores the last commit's file the same way. A
 // paged text is a branch too, with its lines in the pages and only their words here. The code carries the words through
 // each edit that the pages write
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
 #include "document_internal.h"
@@ -18,123 +19,16 @@
 #define CLI_DOC_UNITS (1u << 22u)
 #define CLI_DOC_LINES (1u << 18u)
 
-// the first of the texts stored, and the last serial a text took. The thread that holds the store's claim alone reads
-// and writes them
+// the first of the texts stored, and the last serial a text took. Only a job of the store reads and writes them
 static CliStoredText *s_stored;
 static embed_atomic_u64 s_serial;
 
-// the places of the ring of the store's jobs as a shift, also the max jobs in flight
-#define CLI_DOC_JOBS_SHIFT 6u
-
-// One job: what runs and its context, which the caller holds until the job ends
-typedef struct
-{
-    void (*run)(void *context);
-    void *context;
-} CliDocumentJob;
-
-// The jobs of the store: a ticket ring of embedded_types over its places, behind its turnstiles. A caller pushes its
-// job under the next ticket. Then the claim word: one compare-and-swap from 0 makes the caller the thread that runs the
-// jobs, and the store of 0 gives the claim back. The wake moves at each release and each give of the claim. The thread
-// that holds the claim alone reads and writes the next ticket that it pops
-static EmbedTicketRingSlot s_job_slots[1u << CLI_DOC_JOBS_SHIFT];
-static EmbedTicketRing s_jobs = {.mask = (1u << CLI_DOC_JOBS_SHIFT) - 1u, .slots = s_job_slots};
-static EmbedTurnstiles s_job_turnstiles;
-static embed_atomic_u32 s_job_ticket;
-static embed_atomic_u32 s_claim;
-static CliWake s_job_wake = CLI_WAKE_INIT;
-static embed_u32 s_job_taken;
-
-// whether this thread holds the claim of the store
-static _Thread_local int t_claimed;
-
-// whether the job of the ticket `ticket` ended: its place released, or given to a later ticket after its release
-static int document_job_done(embed_u32 ticket)
-{
-    const embed_u64 current = EMBED_CALL(
-        embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
-        .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, &s_jobs, (embed_u64)ticket)->stamp);
-    return (EMBED_CALL(embed_ticket_of_stamp, EmbedTicketOfStampCfg, current) != ticket) ||
-           ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
-}
-
-// The next job popped in the order of its ticket, run to its end and its place released, by the thread that holds the
-// claim. 1, or 0 where no job waits
-static int document_job_one(void)
-{
-    embed_word stamp = 0u;
-    if (!cli_ticket_pushed(&s_jobs, s_job_taken, &stamp))
-    {
-        return 0;
-    }
-    s_job_taken += 1u;
-    // Explicit cast carries the address of a local of this thread as the place that the passes enter at
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
-    void *popped = NULL;
-    embed_u64 found = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_job_turnstiles, address, &s_jobs, stamp,
-                     &popped, &found);
-    // Explicit cast reads the job of the place as the job that its caller pushed
-    CliDocumentJob *const job = (CliDocumentJob *)popped;
-    if (job != NULL)
-    {
-        job->run(job->context);
-    }
-    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_job_turnstiles, &s_jobs, stamp,
-                     &found);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_job_wake);
-    return 1;
-}
+// The jobs of the store, on a claim and job ring of their own
+static CliJobRing s_document_jobs = CLI_JOB_RING_INIT(s_document_jobs);
 
 void cli_document_run(void (*run)(void *context), void *context)
 {
-    if (t_claimed)
-    {
-        run(context);
-        return;
-    }
-    CliDocumentJob job = {run, context};
-    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_job_ticket, 1u);
-    // the place of the ticket a lap back comes free first, which keeps every live ticket within one lap of the ring
-    for (;;)
-    {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_job_wake);
-        if (cli_ticket_room(&s_jobs, ticket))
-        {
-            break;
-        }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_job_wake, .seen = seen);
-    }
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
-    // Explicit cast carries the address of the job as the place that the passes enter at
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&job;
-    embed_u64 found = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_job_turnstiles, address, &s_jobs,
-                     stamp, &found);
-    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_job_turnstiles, address, &s_jobs,
-                     stamp, &job, &found);
-    // The caller claims the store and runs the jobs, or sleeps until a release or a give of the claim moves the wake
-    for (;;)
-    {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_job_wake);
-        if (document_job_done(ticket))
-        {
-            return;
-        }
-        embed_u32 free_claim = 0u;
-        if (EMBED_ATOMIC_CAS_32(&s_claim, &free_claim, 1u))
-        {
-            t_claimed = 1;
-            while (document_job_one())
-            {
-            }
-            t_claimed = 0;
-            EMBED_ATOMIC_STORE(&s_claim, 0u);
-            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_job_wake);
-            continue;
-        }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_job_wake, .seen = seen);
-    }
+    cli_job_ring_run(&s_document_jobs, run, context);
 }
 
 CliStoredText *cli_document_texts(void)

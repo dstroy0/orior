@@ -71,6 +71,45 @@ void cli_tree_run(void (*run)(void *context), void *context)
     cli_job_ring_run(&s_tree_jobs, run, context);
 }
 
+// One move of the generation that a caller lists, as a job of the tree. It holds the generation that the move expects,
+// the one that it writes, and whether it moved. Only a job of the tree writes the generation that a caller lists
+typedef struct
+{
+    unsigned long long from;
+    unsigned long long to;
+    int moved;
+} CliTreeListingMove;
+
+// the generation that a caller lists moved from the job's `from` to its `to`, and whether it moved put in the job
+static void cli_tree_listing_moved_job(void *context)
+{
+    CliTreeListingMove *const move = context;
+    move->moved = (EMBED_ATOMIC_LOAD(&s_listing) == move->from);
+    if (move->moved)
+    {
+        EMBED_ATOMIC_STORE(&s_listing, move->to);
+    }
+}
+
+// The walk marked as started where none runs, as a job of the tree, and whether this caller marked it put in the job.
+// Only a job of the tree writes the mark
+static void cli_tree_walk_taken_job(void *context)
+{
+    int *const taken = context;
+    *taken = (EMBED_ATOMIC_LOAD(&g_cli_tree_walking) == 0u);
+    if (*taken)
+    {
+        EMBED_ATOMIC_STORE(&g_cli_tree_walking, 1u);
+    }
+}
+
+// the walk marked as ended, as a job of the tree
+static void cli_tree_walk_given_job(void *context)
+{
+    (void)context;
+    EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
+}
+
 // none: a type not read before in the file
 #define CLI_SYMBOLS_TYPE_NEW 0xffffffffu
 
@@ -675,15 +714,17 @@ void cli_tree_list(const CliSymbolsContextCfg *args)
         // Explicit cast carries the top of the tree as the context of the job, which reads it and writes nothing to it
         cli_tree_run(cli_tree_rooted_job, (void *)(embed_word)args->root);
         const unsigned long long now = EMBED_ATOMIC_LOAD(&s_generation);
-        unsigned long long listing = EMBED_ATOMIC_LOAD(&s_listing);
+        const unsigned long long listing = EMBED_ATOMIC_LOAD(&s_listing);
         if (listing != now)
         {
             if (EMBED_ATOMIC_LOAD(&s_list_result))
             {
                 return;
             }
-            // one compare-and-swap makes the caller the one that lists this generation
-            if (EMBED_ATOMIC_CAS_64(&s_listing, &listing, now))
+            // one job of the tree that moves the generation makes the caller the one that lists this generation
+            CliTreeListingMove move = {listing, now, 0};
+            cli_tree_run(cli_tree_listing_moved_job, &move);
+            if (move.moved)
             {
                 generation = now;
                 break;
@@ -1050,9 +1091,13 @@ void cli_tree_relist(const CliSymbolsContextCfg *args)
             cli_symbols_context.tree_list(args);
             return;
         }
-        unsigned long long listing = seen.listing;
-        // one compare-and-swap makes the caller the one that lists this generation again
-        if ((listing != seen.generation) && EMBED_ATOMIC_CAS_64(&s_listing, &listing, seen.generation))
+        // one job of the tree that moves the generation makes the caller the one that lists this generation again
+        CliTreeListingMove move = {seen.listing, seen.generation, 0};
+        if (seen.listing != seen.generation)
+        {
+            cli_tree_run(cli_tree_listing_moved_job, &move);
+        }
+        if (move.moved)
         {
             generation = seen.generation;
             break;
@@ -1173,10 +1218,14 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
 {
     const char *root = args->root;
     EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = root);
-    // one compare-and-swap from 0 makes the caller the one that starts the walk
-    embed_u32 idle = 0u;
-    if ((EMBED_ATOMIC_LOAD(&s_read) && (EMBED_ATOMIC_LOAD(&s_walked_mounts) == cli_tree_mounts_word())) ||
-        !EMBED_ATOMIC_CAS_32(&g_cli_tree_walking, &idle, 1u))
+    // one job of the tree that marks the walk as started makes the caller the one that starts the walk
+    if (EMBED_ATOMIC_LOAD(&s_read) && (EMBED_ATOMIC_LOAD(&s_walked_mounts) == cli_tree_mounts_word()))
+    {
+        return;
+    }
+    int taken = 0;
+    cli_tree_run(cli_tree_walk_taken_job, &taken);
+    if (!taken)
     {
         return;
     }
@@ -1192,7 +1241,7 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
     CliTreeWalk *const walk = g_platform_guard->temporary_buf_alloc(sizeof(*walk), g_cli_code_owner);
     if (walk == NULL)
     {
-        EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
+        cli_tree_run(cli_tree_walk_given_job, NULL);
         return;
     }
     const CliMounts mounts = cli_capacity_names_internal.mounts();

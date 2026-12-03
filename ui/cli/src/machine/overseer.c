@@ -4,6 +4,7 @@
 // each process and holds each record to its limits (overseer.h)
 #include "overseer.h"
 #include "../command_line/command_line.h"
+#include "../command_line/job_ring.h"
 #include "../text/json_tree.h"
 
 // the records that the cell grows by at once
@@ -534,9 +535,9 @@ unsigned long long cli_overseer_due_ms(const CliOverseerCfg *args)
 #define CLI_OVERSEER_LOG_MAX (4ULL << 20u)
 #define CLI_OVERSEER_LOG_LINE 2048u
 
-// The move of the full log to its kept copy, which one compare-and-swap claims. A thread of any process's reader
-// appends to the log, and the system puts each append whole at the end of the file
-static embed_atomic_u32 s_log_moving;
+// The ring of the log's jobs. Each append to the log, with the move of a full log to its kept copy, is one job of it.
+// A thread of any process's reader appends to the log
+static CliJobRing s_log_jobs = CLI_JOB_RING_INIT(s_log_jobs);
 
 // one append to the log given to its owner: its folder, its path and its kept copy, and the line
 typedef struct
@@ -548,27 +549,22 @@ typedef struct
     unsigned long long size;
 } OverseerLogLine;
 
-// The line appended to the log. A log that is not there starts at the append. The thread whose claim lands moves a
-// full log to its kept copy first. Every other thread appends to the file that the path names then
-static void overseer_log_appended(const OverseerLogLine *log)
+// The line appended to the log, as one job of the log's ring. A log that is not there starts at the append. A full log
+// moves to its kept copy first
+static void overseer_log_appended_job(void *context)
 {
+    const OverseerLogLine *const log = context;
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = log->folder);
-    embed_u32 still = 0u;
-    if (EMBED_ATOMIC_CAS_32(&s_log_moving, &still, 1u))
+    unsigned long long size = 0ULL;
+    if (EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = log->path, .size_pointer = &size) &&
+        ((size + log->size) > CLI_OVERSEER_LOG_MAX))
     {
-        unsigned long long size = 0ULL;
-        if (EMBED_CALL(cli_path_size_internal.file_size, CliPathSizeCtx, .path = log->path, .size_pointer = &size) &&
-            ((size + log->size) > CLI_OVERSEER_LOG_MAX))
-        {
-            char why[CLI_ERR_MSG_MAX_LEN];
-            VerbaLinea unmoved = {why, sizeof(why), 0ULL};
-            (void)EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .err_msg = &unmoved,
-                             .from_text = log->path, .to = log->kept);
-        }
-        EMBED_ATOMIC_STORE(&s_log_moving, 0u);
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea unmoved = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_err_msg_from_internal.move, CliErrMsgFromCtx, .err_msg = &unmoved, .from_text = log->path,
+                         .to = log->kept);
     }
-    // the open in `ab` makes a log that is not there, and writes after the end of one that is, in one call. Thus two
-    // threads that append at once both keep their lines
+    // the open in `ab` makes a log that is not there, and writes after the end of one that is, in one call
     PlatformFile *const file = platform_file_open(log->path, "ab");
     if (file != NULL)
     {
@@ -617,8 +613,8 @@ void cli_overseer_logged(const CliOverseerCfg *args)
     {
         return;
     }
-    const OverseerLogLine log = {folder, path, kept, text, line.at};
-    overseer_log_appended(&log);
+    OverseerLogLine log = {folder, path, kept, text, line.at};
+    cli_job_ring_run(&s_log_jobs, overseer_log_appended_job, &log);
 }
 
 void cli_overseer_end(void)

@@ -88,8 +88,8 @@ extern "C"
     // every record given back as the program ends
     void cli_overseer_end(void);
     // One event of the confinement of the process `name`, of `kind` such as "dropped", with `detail`, appended as a
-    // line of confinement.jsonl in orior's own folder. The call holds no record, and one compare-and-swap claims the
-    // move of a full file. A thread of any process's reader makes the call. Past CLI_OVERSEER_LOG_MAX bytes the file
+    // line of confinement.jsonl in orior's own folder. The call holds no record. Each append, and the move of a full
+    // file before it, runs as one job of the log's ring. A thread of any process's reader makes the call. Past CLI_OVERSEER_LOG_MAX bytes the file
     // becomes confinement.jsonl.1
     void cli_overseer_logged(const CliOverseerCfg *args);
 
