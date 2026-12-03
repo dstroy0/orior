@@ -25,6 +25,7 @@
 #include "../../cli/src/databases/db_pane.h"
 #include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/debug/debug_pane.h"
+#include "../../cli/src/debug/profile_pane.h"
 #include "../../cli/src/editor/document.h"
 #include "../../cli/src/editor/files.h"
 #include "../../cli/src/editor/history.h"
@@ -275,6 +276,11 @@ void window_debug_shown(const GuiWindowCtx *args);
 void window_debug_mixed_follow(const GuiWindowCtx *args);
 int window_debug_is(const GuiWindowCtx *args);
 int window_debug_run(const GuiWindowCtx *args);
+// whether `name` is a command of the profiler (window_profile.c)
+int window_profile_is(const GuiWindowCtx *args);
+// The profiler's command `name` run with its `words`, `count` of them: 1 where it ran, 2 where it refused with a
+// notice
+int window_profile_run(const GuiWindowCtx *args);
 int window_marks_run(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
 int window_quick_is(const GuiWindowCtx *args);

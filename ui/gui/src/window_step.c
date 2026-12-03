@@ -309,6 +309,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(cli_crumbs.begin, CliCrumbsCfg, .entries = entries);
     EMBED_CALL(cli_job_runs_woken.begin, CliJobRunsWokenCfg, .woken = args->woken);
     EMBED_CALL(cli_debug_pane_view.begin, CliDebugPaneViewCfg, .root = root, .woken = args->woken);
+    EMBED_CALL(cli_profile_pane.begin, CliProfilePaneCfg, .woken = args->woken);
     EMBED_CALL(cli_comms_pane.begin, CliCommsPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_db_pane.begin, CliDbPaneCfg, .woken = args->woken);
     EMBED_CALL(cli_breakpoints.begin, CliBreakpointsCfg, .root = root, .entries = entries);
@@ -540,6 +541,8 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         window->pending = 1;
     }
+    // the Profile pane's reports read as the profile run writes them
+    window->pending = EMBED_CALL(cli_profile_pane.step, CliProfilePaneCfg, .now_ms = now_ms) || window->pending;
     // the Debug pane's events read as its sessions' adapters report them
     window->pending =
         EMBED_CALL(cli_debug_pane_view.step, CliDebugPaneViewCfg, .root = cli_command_line_root(), .now_ms = now_ms) ||

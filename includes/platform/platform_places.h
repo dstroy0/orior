@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_places.h: the owners that the cells of every program count to, as one list and nothing else. owners.h makes
-// the owner table of MMgr from this list, and platform.h makes the places of its owners from it. A module that takes
-// cells has one line here, its identity and the name that a reader prints, unique in the list. Each program has one
-// pool, and so one table holds the owners of the engine, of the command line and of the window alike
+// platform_places.h: the owners that the cells of every program count to, as one list. The list holds no other thing.
+// From this list, owners.h makes the owner table of MMgr, and platform.h makes the places of its owners. A
+// module that takes cells has one line here, its identity and the name that a reader prints, unique in the list. Each
+// program has one pool, and so one table holds the owners of the engine, of the command line and of the window alike
 #ifndef PLATFORM_PLACES_H
 #define PLATFORM_PLACES_H
 
@@ -61,6 +61,7 @@
     owner_(g_cli_plugins_owner, "cli_plugins")                           \
     owner_(g_cli_print_owner, "cli_print")                               \
     owner_(g_cli_profile_owner, "cli_profile")                           \
+    owner_(g_cli_profile_pane_owner, "cli_profile_pane")                 \
     owner_(g_cli_programs_owner, "cli_programs")                         \
     owner_(g_cli_purpose_owner, "cli_purpose")                           \
     owner_(g_cli_python_owner, "cli_python_paths")                       \

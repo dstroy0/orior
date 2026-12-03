@@ -861,6 +861,11 @@ int window_command_run(const GuiWindowCtx *args)
         ran = EMBED_CALL(window_debug_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
                          .count = args->count) == 1;
     }
+    else if (EMBED_CALL(window_profile_is, GuiWindowCtx, .name = name))
+    {
+        ran = EMBED_CALL(window_profile_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                         .count = args->count) == 1;
+    }
     else if (EMBED_CALL(window_quick_is, GuiWindowCtx, .name = name))
     {
         // the quick open for the command, with the command's word typed after what it reads

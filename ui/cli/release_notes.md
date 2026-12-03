@@ -62,6 +62,10 @@
 - Show Memory and Stop When Memory Changes act on an address. Show Bytecode or Instructions shows the code of a frame,
   or of the line of a Python file.
 - On a variable, Retain Value, Compare with Retained, Stop When It Changes and Show Memory act on its value.
+- Profile File runs the Python file in the editor under the profiler, on this machine or on another one. The Profile
+  pane lists its functions, the most time first, with the own time and the memory of each. Stop Profiling stops it.
+- On a function in the Profile pane, Open goes to its line, and Zoom to shows the functions below it. Zoom Out and Show
+  the Whole Run widen the table again.
 - Run Failed Tests runs the tests that failed again. Stop Tests stops the test run.
 - Run Tests in Parallel turns on or off the parallel run of tests.
 

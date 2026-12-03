@@ -1746,9 +1746,9 @@ GuiRect gui_window_busy_draw(const GuiWindowCfg *args)
 static unsigned int s_timeout_source = GUI_WINDOW_WAKES;
 
 const char *const g_gui_window_wake_names[GUI_WINDOW_WAKES] = {
-    "autohide", "scroll", "slide",    "ground",  "preferences", "dialog", "wordmark", "caret", "sides",
-    "busy",     "panels", "terminal", "notices", "menus",       "runs",   "search",   "git",   "preview",
-    "comms",    "debug",  "tip",      "bead",    "overseer",    "glide",  "quick",    "grid",
+    "autohide", "scroll", "slide",    "ground",  "preferences", "dialog",   "wordmark", "caret", "sides",
+    "busy",     "panels", "terminal", "notices", "menus",       "runs",     "search",   "git",   "preview",
+    "comms",    "debug",  "profile",  "tip",     "bead",        "overseer", "glide",    "quick", "grid",
 };
 
 unsigned int gui_window_timeout_source(void)
@@ -1816,6 +1816,7 @@ static unsigned long long window_timeout_ms_called(const GuiWindowInputCfg *args
                    .displayed = EMBED_CALL(window_table_displayed, GuiWindowCtx, .window_read = window,
                                            .table_read = &gui_comms_table)),
         EMBED_CALL(cli_debug_pane_view.deadline_ms, CliDebugPaneViewCfg, .now_ms = now_ms),
+        EMBED_CALL(cli_profile_pane.deadline_ms, CliProfilePaneCfg, .now_ms = now_ms),
         EMBED_CALL(gui_tip_read.deadline_ms, GuiTipReadCfg, .tip_read = &window->tip),
         // the beads read their next stage a stage on while a press or a release runs
         ((EMBED_CALL(gui_buttons.end_ms, GuiButtonsCfg, .buttons_read = &window->side_menu.buttons,

@@ -490,7 +490,6 @@ includes/parsers/who.h	2
 includes/platform/folder_watch.h	1
 includes/platform/platform.sh	2
 includes/platform/platform_carcer.c	1
-includes/platform/platform_places.h	2
 includes/platform/platform_pool.c	1
 includes/platform/platform_pool.h	1
 includes/platform/platform_shared.c	2
