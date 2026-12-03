@@ -2608,6 +2608,34 @@ static void quick_fix_checked(void)
                                  .src = other_row.path, .cap = CLI_PATH_MAX_LEN, .other = "other.c", .other_cap = 7u});
         }
     }
+    if (!other_reported)
+    {
+        // A second open of the file gives back why the server did not start, for the failure below
+        char why_text[CLI_PATH_MAX_LEN] = "";
+        VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+        char other_path[CLI_PATH_MAX_LEN];
+        VerbaLinea other_line = {other_path, sizeof(other_path), 0ULL};
+        mmgr_line_put(&other_line, s_root);
+        mmgr_line_put(&other_line, "/other.c");
+        (void)mmgr_line_finish(&other_line);
+        static const char s_other_text[] = "int other(void)\n{\n    return 0\n}\n";
+        const CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = s_root});
+        int served = 0;
+        const int opened = EMBED_CALL(cli_servers_root.open, CliServersRootCfg, .root = s_root, .path = other_path,
+                                      .language = "c", .text = s_other_text, .size = sizeof(s_other_text) - 1u,
+                                      .sink = &sink, .served = &served, .err_msg = &why);
+        (void)mmgr_line_finish(&why);
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  clangd: open ");
+        mmgr_line_decimal_signed(&engine_note.line, opened);
+        mmgr_line_put(&engine_note.line, ", served ");
+        mmgr_line_decimal_signed(&engine_note.line, served);
+        mmgr_line_put(&engine_note.line, ", why ");
+        mmgr_line_put(&engine_note.line, (why_text[0] != '\0') ? why_text : "none");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+    }
     cli_check(other_reported, "clangd gives the error of another C file opened first");
     file_written("fixed.c", "int main(void)\n{\n    int x = 1\n    return x;\n}\n");
     if (!tab_opened("fixed.c"))
