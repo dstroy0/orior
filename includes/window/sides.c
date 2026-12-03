@@ -120,7 +120,7 @@ void gui_sides_toggle(const GuiSidesCfg *args)
 int gui_sides_move(const GuiSidesCfg *args)
 {
     GuiSides *const sides = args->sides;
-    GuiSideMenu *const side_menu = args->side_menu;
+    const GuiSideMenu *const side_menu = args->side_menu;
     const GuiFrame *const frame = args->frame;
     const int has_pane = EMBED_CALL(sides_has_pane, SidesCtx, .side_menu_read = side_menu);
     const int over_pane =

@@ -151,7 +151,7 @@ int program_main(int count, char **word)
     }
     const char *const part = word[1];
     const char *const machine = word[2];
-    QryShared *const run = qry_member_run();
+    const QryShared *const run = qry_member_run();
     if (run == NULL)
     {
         {

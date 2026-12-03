@@ -19,7 +19,7 @@ TESSERA_CORE int tessera_core_history_save(TesseraLedger *ledger, const TesseraJ
 TESSERA_CORE int tessera_core_release(TesseraLedger *ledger, unsigned long long identity, unsigned long long now,
                                       int finished)
 {
-    TesseraJob *const job = tessera_core_find(ledger, identity);
+    const TesseraJob *const job = tessera_core_find(ledger, identity);
     if (job == NULL)
     {
         return 0;

@@ -238,8 +238,8 @@ OriorExactStatus orior_exact_gcd(const OriorExactInteger *left, const OriorExact
     size_t smaller_used = limbs_used(buffer[1], width);
     while (smaller_used > 2u)
     {
-        embed_u32 *const larger = buffer[current];
-        embed_u32 *const smaller = buffer[current + 1u];
+        const embed_u32 *const larger = buffer[current];
+        const embed_u32 *const smaller = buffer[current + 1u];
         const size_t top =
             ((larger_used - 1u) * LIMB_BITS) + (LIMB_BITS - limb_leading_zeros(larger[larger_used - 1u]));
         embed_i64 larger_head = (embed_i64)limbs_window(larger, larger_used, top - LIMB_BITS);

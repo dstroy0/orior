@@ -192,7 +192,6 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
                                width);
     }
     // each sum folds into the ring, n bits at a time with signs in turn, because 2^n is -1
-    embed_u32 *const folded = product;
     memor.set(&(MemoriaCfg){.dst = result, .bytes = (limbs + 1u) * sizeof(embed_u32), .val = 0u});
     embed_u32 *const chunk = exact_work_taken(limbs + 1u, 1);
     if (chunk == NULL)
@@ -234,7 +233,6 @@ static int fermat_transform(embed_u32 *result, const embed_u32 *left, const embe
         }
         exact_work_released(into);
     }
-    (void)folded;
     exact_work_released(chunk);
     exact_work_released(workspace);
     return 1;

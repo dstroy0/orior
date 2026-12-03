@@ -111,7 +111,7 @@ int program_main(int count, char **word)
         const size_t code = (size_t)s_kernel_places * KHW_INSTRUCTION;
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob, .src = &head, .bytes = sizeof(head));
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_kernel_blob + sizeof(head), .src = s_kernel_text, .bytes = code);
-        QryShared *const run = qry_member_run();
+        const QryShared *const run = qry_member_run();
         const int appended =
             (run != NULL) && (qry_member_append(answers, s_kernel_blob, sizeof(head) + code, QRY_ORDINARY) != 0);
         return appended ? 0 : 1;
@@ -152,7 +152,7 @@ int program_main(int count, char **word)
             written += 1u;
         }
         const unsigned long long bytes = (unsigned long long)written * sizeof(FormsBlobRow);
-        QryShared *const run = qry_member_run();
+        const QryShared *const run = qry_member_run();
         const int appended = (run != NULL) && (qry_member_append(answers, s_rows, bytes, QRY_ORDINARY) != 0);
         return appended ? 0 : 1;
     }

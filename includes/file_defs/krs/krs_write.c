@@ -162,7 +162,7 @@ int program_main(int count, char **word)
     const char *const part = word[2];
     const char *const machine = word[3];
     const char *const named_ruleset = word[7];
-    QryShared *const run = qry_member_run();
+    const QryShared *const run = qry_member_run();
     if (run == NULL)
     {
         {

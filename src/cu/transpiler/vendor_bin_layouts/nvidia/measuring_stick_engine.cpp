@@ -5972,7 +5972,7 @@ int program_main(int argc, char **argv)
         return 2;
     }
     // the run that gets each file that the engine leaves, and the trace of each kernel
-    QryShared *const run = qry_member_run();
+    const QryShared *const run = qry_member_run();
     if (run == NULL)
     {
         stick_noted("measuring_stick_engine: no query writer runs to take its files: ", QRY_ENVIRONMENT,

@@ -499,7 +499,7 @@ GuiRect gui_pointer_hand_rect(const GuiPointerHandCfg *args)
 
 GuiRect gui_pointer_draw(const GuiPointerRasterCfg *args)
 {
-    GuiPointer *const pointer = args->pointer;
+    const GuiPointer *const pointer = args->pointer;
     if ((args->raster->pixels == NULL) || !pointer->shown)
     {
         return (GuiRect){0, 0, 0, 0};

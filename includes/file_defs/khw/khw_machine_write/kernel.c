@@ -207,7 +207,7 @@ static int khw_runs_read(KhwForm *answered_form, const char *text)
 // or the run holds none
 unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigned int room)
 {
-    QryShared *const run = qry_member_run();
+    const QryShared *const run = qry_member_run();
     const unsigned char *bytes = NULL;
     unsigned long long size = 0ULL;
     if (run == NULL)

@@ -507,7 +507,7 @@ const GuiMask *gui_glyph(const GuiGlyphsFaceLetterCfg *args)
     const Font *const font = &args->glyphs->face[had];
     const float scale = (float)size / font->units;
     *advance = EMBED_CALL(font_glyph_table.advance, FontGlyphCfg, .font = font, .glyph = glyph) * scale;
-    GuiCachedGlyph *const found =
+    const GuiCachedGlyph *const found =
         EMBED_CALL(glyphs_entry, GlyphsCtx, .glyphs = args->glyphs, .face = had, .glyph = glyph, .size = size);
     if (found != NULL)
     {
@@ -660,7 +660,7 @@ static const GuiGlyphCell *glyphs_cell_init(const GlyphsCtx *args)
     float *advance = args->advance;
     const unsigned int had =
         EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = face);
-    GuiGlyphCell *const found = EMBED_CALL(glyphs_cell_entry, GlyphsCtx, .glyphs = glyphs, .face = had,
+    const GuiGlyphCell *const found = EMBED_CALL(glyphs_cell_entry, GlyphsCtx, .glyphs = glyphs, .face = had,
                                            .character = character, .size = size, .color = color);
     if (found != NULL)
     {

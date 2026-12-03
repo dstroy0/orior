@@ -315,7 +315,7 @@ int kfile_lines_cut(char *text, unsigned long long size, const char ***lines, un
     {
         return 0;
     }
-    char *start = text;
+    const char *start = text;
     for (unsigned long long at = 0ULL; (at < size) && (*count < ends); at += 1ULL)
     {
         if (text[at] == '\n')
