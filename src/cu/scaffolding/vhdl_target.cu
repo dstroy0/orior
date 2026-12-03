@@ -10,7 +10,7 @@ static const ScheduleModel s_unbounded = {NULL, 0u, 0u, SCHEDULE_UNBOUNDED, SCHE
 // write port
 VhdlTarget::VhdlTarget(void) : CodeGenerator("vhdl.krs")
 {
-    clocked_model = &s_unbounded;
+    language_facts_set(&s_unbounded, 0u, 1);
 }
 
 // the VHDL code generator that the process keeps, which its maker publishes here

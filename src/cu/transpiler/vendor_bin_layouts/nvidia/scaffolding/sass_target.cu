@@ -25,8 +25,7 @@
 // For that reason, sass.krs gives program_unit as an error. This file leaves the form out, and does not call for it
 SassTarget::SassTarget(void) : CodeGenerator("sass.krs")
 {
-    register_file = 236u;
-    unit_written = 0;
+    language_facts_set(NULL, 236u, 0);
 }
 
 // the SASS code generator that the process keeps, which its maker publishes here

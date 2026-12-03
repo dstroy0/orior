@@ -1214,8 +1214,8 @@ static void gather_lane(const Krs *c, const HostProgram *program, int reuse)
     // the lane's decided instructions, for this call alone: a cell of the temporary tier
     platform_array_begun(&decided, sizeof(MachineInstr), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
     unsigned int places = 0u;
-    CodeGenerator *const generator = c_target();
-    if ((generator == nullptr) || (generator->decided(&loaded.layout, &places, &decided) == 0))
+    if (CodeGenerator *const generator = c_target();
+        (generator == nullptr) || (generator->decided(&loaded.layout, &places, &decided) == 0))
     {
         platform_array_ended(&decided);
         forms_said("  ", program->name, ": the core decides no lane for it");
@@ -2341,9 +2341,8 @@ static int forms_write(const char *c_path, const char *ptx_path, const char *mon
 {
     static Krs s_c;
     static Krs s_ptx;
-    CodeGenerator *const generator = c_target();
-    if ((generator == nullptr) || (generator->ruleset(1) == nullptr) || !krs_read(c_path, &s_c) ||
-        !krs_read(ptx_path, &s_ptx))
+    if (CodeGenerator *const generator = c_target(); (generator == nullptr) || (generator->ruleset(1) == nullptr) ||
+                                                     !krs_read(c_path, &s_c) || !krs_read(ptx_path, &s_ptx))
     {
         forms_noted("the ruleset ", c_path, " or ", ptx_path, " did not read");
         return 2;
