@@ -272,10 +272,12 @@ int cli_started_outside(const CliWordsIdCtx *args)
 static int cli_started_outside_under_run(const CliContainerRootIdCfg *args)
 {
     int outside = 0;
-    for (unsigned int each = 0u; !outside && (each < s_outsides); each += 1u)
+    unsigned int each = 0u;
+    while (!outside && (each < s_outsides))
     {
         outside = EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = s_outside[each],
                              .id = args->id, .parents = args->parents, .count = args->count);
+        each += 1u;
     }
     return outside;
 }

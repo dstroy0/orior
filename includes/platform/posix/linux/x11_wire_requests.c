@@ -1233,9 +1233,15 @@ unsigned int x11_key_lookup(X11Wire *wire, unsigned int keycode, unsigned int st
         return 0u;
     }
     // Explicit cast keeps the low 7 bits of a keysym of the 0xff page, or the byte of one of Latin-1
-    unsigned char one = (sym == X11_XK_KP_SPACE) ? (X11_XK_SPACE & 0x7fu)
-                        : (high == 0xffu)        ? (unsigned char)(sym & 0x7fu)
-                                                 : (unsigned char)(sym & 0xffu);
+    unsigned char one = (unsigned char)(sym & 0xffu);
+    if (sym == X11_XK_KP_SPACE)
+    {
+        one = (unsigned char)(X11_XK_SPACE & 0x7fu);
+    }
+    else if (high == 0xffu)
+    {
+        one = (unsigned char)(sym & 0x7fu);
+    }
     if (state & X11_CONTROL_MASK)
     {
         // the control key only where it means something, as _XTranslateKeySym applies it

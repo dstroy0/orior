@@ -178,8 +178,11 @@ EMBED_INLINE void window_block_copied(const GuiWindowCtx *args)
             unsigned long long count = 0ULL;
             (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key, .line = line,
                              .count = &count, .dst = units, .capacity = high - low, .from = low);
-            const unsigned long long taken =
-                (count > low) ? (((count - low) < (high - low)) ? (count - low) : (high - low)) : 0ULL;
+            unsigned long long taken = 0ULL;
+            if (count > low)
+            {
+                taken = ((count - low) < (high - low)) ? (count - low) : (high - low);
+            }
             EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .units = units, .count = taken,
                        .out = &out);
             mmgr_line_put(&out, (line < last) ? "\n" : "");
@@ -281,9 +284,9 @@ EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
         return 1;
     }
     // the block stands after the text typed, or where its spans went
-    const unsigned long long at = typed
-                                      ? low + EMBED_CALL(window_units, GuiWindowCtx, .name = input->text, .row = length)
-                                      : (((low == high) && back && (low > 0ULL)) ? low - 1ULL : low);
+    const unsigned long long kept = ((low == high) && back && (low > 0ULL)) ? low - 1ULL : low;
+    const unsigned long long at =
+        typed ? low + EMBED_CALL(window_units, GuiWindowCtx, .name = input->text, .row = length) : kept;
     const CliPosition end = {last, at};
     EMBED_CALL(window_block_set, GuiWindowCtx, .row = first, .at = at, .place = &end);
     return 1;
@@ -556,7 +559,8 @@ int window_place_go(const GuiWindowCtx *args)
     {
         return 0;
     }
-    const unsigned int to = args->on ? (s_places_at + 1u) : ((s_places_at > 0u) ? (s_places_at - 1u) : s_places_count);
+    const unsigned int back = (s_places_at > 0u) ? (s_places_at - 1u) : s_places_count;
+    const unsigned int to = args->on ? (s_places_at + 1u) : back;
     // a place where the window showed no file is none to go to
     const WindowPlace *const slot =
         (to < s_places_count) ? EMBED_CALL(window_place_slot, GuiWindowCtx, .at = to) : NULL;
@@ -998,8 +1002,8 @@ int window_row_folder(const GuiWindowCtx *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
     const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->name, .cap = length, .byte = '/'});
     // the slash lies in the name
-    mmgr_line_put_n(&folder, args->name,
-                    is_folder ? length : ((slash != NULL) ? (unsigned long long)(slash - args->name) : 0ULL));
+    const unsigned long long parent = (slash != NULL) ? (unsigned long long)(slash - args->name) : 0ULL;
+    mmgr_line_put_n(&folder, args->name, is_folder ? length : parent);
     (void)mmgr_line_finish(&folder);
     return mmgr_line_ok(&folder);
 }

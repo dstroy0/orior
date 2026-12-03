@@ -627,8 +627,23 @@ static void cli_view_close_run(const CliViewCfg *args)
                                 .offset = (unsigned long long)(&copy)->place * sizeof(CliView),
                                 .src = &copy,
                                 .bytes = sizeof(CliView)});
-        s_last = (s_last == closed) ? -1 : (s_last - ((s_last > closed) ? 1 : 0));
-        s_beside = (s_beside == closed) ? -1 : (s_beside - ((s_beside > closed) ? 1 : 0));
+        // a view past the closed one moves down one place, and the closed one leaves the list
+        if (s_last == closed)
+        {
+            s_last = -1;
+        }
+        else if (s_last > closed)
+        {
+            s_last -= 1;
+        }
+        if (s_beside == closed)
+        {
+            s_beside = -1;
+        }
+        else if (s_beside > closed)
+        {
+            s_beside -= 1;
+        }
         if ((s_displayed == closed) && (s_beside >= 0))
         {
             // the view of the second split takes the keys, and the split shuts

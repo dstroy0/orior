@@ -741,10 +741,19 @@ EMBED_INLINE int window_tabs_bar_press(const GuiWindowCtx *args)
     // the row's width is pixels on the screen, and it fits in a long long
     const long long page = (long long)width;
     const long long from = (long long)left;
-    const long long moved = (hit == GUI_SCROLLBAR_UP)      ? from - step
-                            : (hit == GUI_SCROLLBAR_DOWN)  ? from + step
-                            : (hit == GUI_SCROLLBAR_ABOVE) ? from - page
-                                                           : from + page;
+    long long moved = from + page;
+    if (hit == GUI_SCROLLBAR_UP)
+    {
+        moved = from - step;
+    }
+    else if (hit == GUI_SCROLLBAR_DOWN)
+    {
+        moved = from + step;
+    }
+    else if (hit == GUI_SCROLLBAR_ABOVE)
+    {
+        moved = from - page;
+    }
     EMBED_CALL(window_tabs_slide, GuiWindowCtx, .window = window, .pixels = moved);
     return 1;
 }

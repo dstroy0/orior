@@ -223,7 +223,9 @@ typedef struct
 static void prompt_take_job(void *context)
 {
     PromptTakeJob *const job = context;
-    const unsigned int at = job->enter ? ((s_prompt.choices != 0u) ? 0u : CLI_PROMPT_NONE) : job->at;
+    // Enter takes the first choice, or none where the prompt has no choices
+    const unsigned int entered = (s_prompt.choices != 0u) ? 0u : CLI_PROMPT_NONE;
+    const unsigned int at = job->enter ? entered : job->at;
     if (!s_prompt.asked || ((at >= s_prompt.choices) && (at != CLI_PROMPT_NONE)))
     {
         return;

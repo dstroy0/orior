@@ -2148,9 +2148,11 @@ static int main_primes(const char *binary, embed_i64 base, embed_i64 count, doub
         int is_prime = lam[integer] > 0.0;
         // The divisors stay below the root of the call, a small count.
         const embed_i64 root = (embed_i64)whole_root((embed_u64)integer);
-        for (embed_i64 divisor = 2; is_prime && (divisor <= root); divisor += 1)
+        embed_i64 divisor = 2;
+        while (is_prime && (divisor <= root))
         {
             is_prime = (integer % divisor) != 0;
+            divisor += 1;
         }
         if ((verdict == PROTH_PRIME) != is_prime)
         {
@@ -2518,7 +2520,7 @@ typedef struct
 /** @brief The order of two doubles, -1, 0 or 1. */
 static int compare_doubles(double first, double second)
 {
-    return (first < second) ? -1 : ((first > second) ? 1 : 0);
+    return (first > second) - (first < second);
 }
 
 /** @brief The order of two slips, field by field, as Python orders tuples. */
@@ -3056,11 +3058,13 @@ static void twist_flags(const MapPoint *fine, const double *squares, const Place
         hits[TWIST_HERMITE] = hermite;
         const int same = (fine[ends[0]].z > 0.0) == (fine[ends[1]].z > 0.0);
         int model = 0;
-        for (int end = 0; same && !model && (end < 2); end += 1)
+        int end = 0;
+        while (same && !model && (end < 2))
         {
             const MapPoint *const point = &fine[ends[end]];
             model = model_turns(point->w, point->ratio, point->z, 0.5 * arith_log(squares[ends[end]]),
                                 TWO_PI * squares[ends[end]], t_a, t_b);
+            end += 1;
         }
         hits[TWIST_MODEL] = same && model;
         int pole = 0;
@@ -3246,8 +3250,17 @@ static void slip_rows(TwistTally *tally)
     static const char *const QUARTER_LABELS[2] = {"shallowest quarter", "deepest quarter"};
     for (int which = 0; which < 2; which += 1)
     {
-        const Slip *const rows = (which == 0) ? slips : (slips + ((quarter > 0u) ? (slip_count - quarter) : 0u));
-        const size_t row_count = (which == 0) ? quarter : ((quarter > 0u) ? quarter : slip_count);
+        // the shallowest quarter leads the slips, and the deepest ends them; with no quarter, the deepest is all
+        const Slip *rows = slips;
+        size_t row_count = quarter;
+        if ((which != 0) && (quarter > 0u))
+        {
+            rows = slips + (slip_count - quarter);
+        }
+        else if (which != 0)
+        {
+            row_count = slip_count;
+        }
         if (row_count == 0u)
         {
             zeta_stop("the twist has too few slips for its quarters");

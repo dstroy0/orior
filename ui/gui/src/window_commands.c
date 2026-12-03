@@ -1067,7 +1067,8 @@ int window_command_run(const GuiWindowCtx *args)
         mmgr_line_ch(&line, ' ');
         mmgr_line_put(&line, part);
         mmgr_line_ch(&line, ' ');
-        mmgr_line_put(&line, (outcome != NULL) ? outcome : (ran ? "ran" : "refused"));
+        const char *const ending = ran ? "ran" : "refused";
+        mmgr_line_put(&line, (outcome != NULL) ? outcome : ending);
         mmgr_line_ch(&line, '\n');
         EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,
                    .length = mmgr_line_finish(&line));
@@ -1142,7 +1143,8 @@ int window_command_named(const char *command, const char *const *words, unsigned
             // the words after the name: a number is the times to replay, `--as` and a name the sender
             unsigned long long times = 1ULL;
             const char *sender = NULL;
-            for (unsigned int at = 1u; at < count; at += 1u)
+            unsigned int at = 1u;
+            while (at < count)
             {
                 if (EMBED_CALL(window_is, GuiWindowCtx, .name = words[at], .key = "--as") && (at + 1u < count))
                 {
@@ -1154,6 +1156,7 @@ int window_command_named(const char *command, const char *const *words, unsigned
                     // a count of rounds is far inside what an int represents
                     times = (unsigned long long)EMBED_CALL(window_word_number, GuiWindowCtx, .name = words[at]);
                 }
+                at += 1u;
             }
             ok = EMBED_CALL(cli_door_macro.send, CliDoorMacroCfg, .name = first, .times = times, .sender = sender,
                             .err_msg = &line);
@@ -1227,8 +1230,15 @@ int window_command_named(const char *command, const char *const *words, unsigned
         const int off = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "off");
         const int lock = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "lock");
         const int free_word = EMBED_CALL(window_is, GuiWindowCtx, .name = words[0], .key = "free");
-        window->raw_wanted = on ? 1 : (off ? 0 : window->raw_wanted);
-        window->lock_wanted = lock ? 1 : (free_word ? 0 : window->lock_wanted);
+        // a word that names neither state leaves the state as it was
+        if (on || off)
+        {
+            window->raw_wanted = on != 0;
+        }
+        if (lock || free_word)
+        {
+            window->lock_wanted = lock != 0;
+        }
         return on || off || lock || free_word;
     }
     // The sessions on other hosts, reached as text: a host joins or leaves, the hosts list, and a menu's command goes

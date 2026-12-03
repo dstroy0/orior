@@ -999,7 +999,7 @@ static int branch_word_order(const void *left, const void *right)
 {
     const BranchWordPlace *const one = (const BranchWordPlace *)left;
     const BranchWordPlace *const other = (const BranchWordPlace *)right;
-    return (one->hash < other->hash) ? -1 : ((one->hash > other->hash) ? 1 : 0);
+    return (one->hash > other->hash) - (one->hash < other->hash);
 }
 
 // 1 where the words `one` and `other` have the same bytes

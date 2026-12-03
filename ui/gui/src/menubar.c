@@ -94,10 +94,12 @@ EMBED_INLINE int menubar_label_x(const MenubarCtx *args)
 {
     const unsigned int level_rows = cli_menus_level_rows(&(CliMenusCfg){.level = args->level});
     int checks = 0;
-    for (unsigned int at = 0u; (at < level_rows) && !checks; at += 1u)
+    unsigned int at = 0u;
+    while ((at < level_rows) && !checks)
     {
         const CliItem row = EMBED_CALL(menubar_row, MenubarCtx, .level = args->level, .index = at);
         checks = row.checks[0] != '\0';
+        at += 1u;
     }
     return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                       .pixels = checks ? GUI_ITEM_CHECKS_PAD_X : GUI_ITEM_PAD_X, .scale = args->scale);
@@ -419,11 +421,13 @@ static int menubar_list_holds(unsigned int list, const char *command, unsigned i
     const unsigned int read =
         (rows != NULL) ? cli_menu_rows(&(CliMenusCfg){.list = list, .items = rows, .capacity = count}) : 0u;
     int holds = 0;
-    for (unsigned int at = 0u; !holds && (at < read); at += 1u)
+    unsigned int at = 0u;
+    while (!holds && (at < read))
     {
         holds = ((rows[at].command != NULL) &&
                  cellul.eq(&(CatenaFinitaCfg){.src = rows[at].command, .other = command, .cap = CLI_LABEL_MAX_LEN})) ||
                 ((rows[at].list != 0u) && menubar_list_holds(rows[at].list, command, depth + 1u));
+        at += 1u;
     }
     if (rows != NULL)
     {

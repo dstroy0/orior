@@ -366,8 +366,15 @@ static int sphere_main(embed_i64 first, embed_i64 last, embed_i64 cut, embed_i64
         {
             for (embed_i64 j = 0; j <= steps; j += 1)
             {
-                const OriorExactInteger *const value =
-                    (which == 0) ? &rows[j].d : ((which == 1) ? &rows[j].e : &rows[j].z);
+                const OriorExactInteger *value = &rows[j].z;
+                if (which == 0)
+                {
+                    value = &rows[j].d;
+                }
+                else if (which == 1)
+                {
+                    value = &rows[j].e;
+                }
                 flags[j] = value->sign > 0;
             }
             flips[which] = sign_changes(flags, (size_t)steps + 1u, NULL);
@@ -2946,10 +2953,12 @@ int program_main(int argument_count, char **arguments)
     {
         embed_i64 cuts[64];
         size_t count = 0u;
-        for (int at = 4; (at < argument_count) && (count < 64u); at += 1)
+        int at = 4;
+        while ((at < argument_count) && (count < 64u))
         {
             cuts[count] = (long long)EMBED_CALL(cellul.to_long, TransfiguroCfg, .src = arguments[at], .end = NULL);
             count += 1u;
+            at += 1;
         }
         if (count == 0u)
         {

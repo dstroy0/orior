@@ -371,13 +371,17 @@ const char *lng_arrow_of(const LngTable *table, unsigned int row)
 // the mirror of `side`, with lead and rite in each other's places
 static const char *lng_mirror(const char *side)
 {
-    return (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "lead",
-                       .ci = EMBED_FALSE))
-               ? "rite"
-               : ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                              .other = "rite", .ci = EMBED_FALSE))
-                      ? "lead"
-                      : side);
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "lead",
+                   .ci = EMBED_FALSE))
+    {
+        return "rite";
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = side, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "rite",
+                   .ci = EMBED_FALSE))
+    {
+        return "lead";
+    }
+    return side;
 }
 
 // the `field`th field of `key`, its fields apart by \x1f, copied into an allocation of the caller's to free
