@@ -73,7 +73,8 @@ typedef struct GuiWindowDisplayedCfg GuiWindowDisplayedCfg;
 // is the pointer's sprite baked in that color. The hands and the window's own pointer take the system's surfaces, one
 // each
 #define GUI_WINDOW_HANDS 8u
-#define GUI_WINDOW_HAND_NAME 64u
+// the bytes of a hand's name: a sender's name, which a host name of 255 bytes fills
+#define GUI_WINDOW_HAND_NAME 256u
 // A glide's speed in the client's pixels a second, if the pointer command gives none, and the longest time a frame
 // counts toward it. A stall moves the pointer no further than that.
 #define GUI_GLIDE_SPEED 1600u

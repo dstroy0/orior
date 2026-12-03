@@ -15,11 +15,13 @@
 typedef struct CliDoorMacroCfg CliDoorMacroCfg;
 
 // the max macros kept, the max steps of one macro, and the max bytes of one macro's steps. Also the max bytes of a
-// macro's name
+// macro's name, and of the name of its sender. A sender is a machine by default, and a host name of POSIX has 255
+// bytes at most
 #define CLI_DOOR_MACROS 8u
 #define CLI_DOOR_MACRO_STEPS 64u
 #define CLI_DOOR_MACRO_BYTES 8192u
 #define CLI_DOOR_MACRO_NAME 64u
+#define CLI_DOOR_SENDER_NAME 256u
 
 // the macro `name` set to record, with an older macro of that name emptied first. The call gives 1, or 0 with why given
 // where a macro records already, the name does not fit or no record is free

@@ -34,7 +34,7 @@ typedef struct
     unsigned int step;
     unsigned long long round;
     unsigned long long rounds;
-    char sender[CLI_DOOR_MACRO_NAME];
+    char sender[CLI_DOOR_SENDER_NAME];
     unsigned long long ran;
     int pending;
     int done;
@@ -532,7 +532,11 @@ static int cli_door_macro_send_run(const CliDoorMacroCfg *args)
     {
         mmgr_line_put(&sender, "sender");
     }
-    (void)mmgr_line_finish(&sender);
+    if (mmgr_line_finish(&sender) == 0ULL)
+    {
+        mmgr_line_put(args->err_msg, "the sender's name passes the bytes that a sender's name holds");
+        return 0;
+    }
     EMBED_CALL(macro_answer_begin, DoorMacroOpCtx, .done = 1);
     s_macros.sent = at;
     s_macros.step = 0u;
