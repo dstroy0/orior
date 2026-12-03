@@ -1,0 +1,1047 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// window_tabs.c: the panels, the views' input, the tabs and their saves, and the places that Back and Forward go
+// to. Also the file that opens, the tools that show, and the menus' items.
+#include "window_internal.h"
+
+// The panels read again from the servers' panels: the hover, the completion and the signature. A panel that came or
+// went owes a frame. A caller that changed a panel displayed owes the frame itself.
+void window_panels_take(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const int hovered = window->hover.panel != NULL;
+    const int suggested = window->suggest.panel != NULL;
+    const int signature_displayed = window->signature.panel != NULL;
+    window->hover.panel = cli_servers_panels_hover(&(CliServersPanelsCfg){.hover_out = &window->hover_panel})
+                              ? &window->hover_panel
+                              : NULL;
+    window->suggest.panel = cli_servers_panels_completion(&(CliServersPanelsCfg){.panel = &window->completion_panel})
+                                ? &window->completion_panel
+                                : NULL;
+    window->signature.panel = cli_servers_panels_signature();
+    window->pending = ((window->hover.panel != NULL) != hovered) || ((window->suggest.panel != NULL) != suggested) ||
+                      ((window->signature.panel != NULL) != signature_displayed) || window->pending;
+}
+
+// Every panel over the editor hidden. Where no panel shows, nothing changes and the window owes no frame
+void window_panels_hide(const GuiWindowCtx *args)
+{
+    const GuiWindow *const window = args->window;
+    if ((window->hover.panel == NULL) && (window->suggest.panel == NULL) && (window->signature.panel == NULL))
+    {
+        cli_servers_panels_hide();
+        return;
+    }
+    cli_servers_panels_hide();
+    EMBED_CALL(window_panels_take, GuiWindowCtx, .window = args->window);
+}
+
+// Whether the editor takes the keys, set as `on` asks, and never while no view is on display. The claim comes or goes
+// with it
+void window_editing(const GuiWindowCtx *args)
+{
+    args->window->editing = args->on && (cli_view_displayed() >= 0);
+    EMBED_CALL(window_autohide, GuiWindowCtx, .window = args->window, .on = args->window->editing);
+    args->window->pending = 1;
+}
+
+// the menus open positioned again where they now are, a frame owed
+void window_menus_positioned(const GuiWindowCtx *args)
+{
+    EMBED_CALL(gui_menubar_bar.menus_layout, GuiMenubarBarCfg, .menubar = &args->window->menubar,
+               .glyphs = &args->window->glyphs, .frame = &args->window->frame);
+    args->window->pending = 1;
+}
+
+// the session of the views saved in orior's folder, and the side_menu's group where the tool displayed has the side
+EMBED_INLINE void window_session_save(const GuiWindowCtx *args)
+{
+    cli_view_session_save(&(CliViewAtCfg){.root = cli_command_line_root()});
+    const int tool = args->window->side_menu.displayed;
+    // the tool displayed is among the tools
+    if ((tool >= 0) && g_gui_tools[tool].side)
+    {
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_GROUP_KEY, .value = g_gui_tools[tool].name);
+    }
+}
+
+// another view displayed, or none: the panels hidden, its frame built, the editor let go of the keys where none is, the
+// session saved
+void window_displayed(const GuiWindowCtx *args)
+{
+    EMBED_CALL(window_panels_hide, GuiWindowCtx, .window = args->window);
+    EMBED_CALL(window_view_take, GuiWindowCtx, .window = args->window, .edited = 1);
+    if (cli_view_displayed() < 0)
+    {
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = args->window, .on = 0);
+    }
+    EMBED_CALL(window_session_save, GuiWindowCtx, .window = args->window);
+}
+
+// The frame's telemetry line to the error stream: `frame <key> <view> line <cursor line> runs <count>`. Then up to
+// eight of the cursor's row's runs as column:name, where `key` names what moved the frame. The harness reads it as it
+// drives the window
+void window_frame_telemetry(const GuiWindowCtx *args)
+{
+    const CliViewFrame *const frame = args->window->editor.frame;
+    const char *const view = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if (!args->window->telemetry || (frame == NULL) || (view == NULL))
+    {
+        return;
+    }
+    const int on_frame = (frame->cursor.line >= frame->from) && ((frame->cursor.line - frame->from) < frame->count);
+    // a row of the frame is far fewer than an int counts
+    const unsigned int row = on_frame ? (unsigned int)(frame->cursor.line - frame->from) : 0u;
+    // the cursor's row's runs read from the document by the row's line
+    const unsigned long long row_line = on_frame ? frame->row[row].number : 0ULL;
+    const unsigned int runs = on_frame ? EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg,
+                                                    .key = frame->key, .line = row_line, .mirrored = 1)
+                                       : 0u;
+    char text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea line = {text, sizeof(text), 0ULL};
+    mmgr_line_put(&line, "frame ");
+    mmgr_line_put(&line, args->key);
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_put(&line, view);
+    mmgr_line_put(&line, " line ");
+    mmgr_line_decimal(&line, frame->cursor.line, 1u);
+    mmgr_line_put(&line, " runs ");
+    mmgr_line_decimal(&line, runs, 1u);
+    for (unsigned int at = 0u; (at < runs) && (at < 8u); at += 1u)
+    {
+        unsigned int column = 0u;
+        unsigned int name = 0u;
+        (void)EMBED_CALL(cli_document_line_run_table.read, CliDocumentLineRunCfg, .key = frame->key, .line = row_line,
+                         .mirrored = 1, .run = at, .column = &column, .name = &name);
+        mmgr_line_ch(&line, ' ');
+        mmgr_line_decimal(&line, column, 1u);
+        mmgr_line_ch(&line, ':');
+        mmgr_line_decimal(&line, name, 1u);
+    }
+    mmgr_line_ch(&line, '\n');
+    EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,
+               .length = mmgr_line_finish(&line));
+}
+
+// the UTF-16 units of `length` bytes of `text`, a character past the basic plane two of them
+EMBED_INLINE unsigned long long window_units(const GuiWindowCtx *args)
+{
+    unsigned long long units = 0ULL;
+    for (unsigned long long at = 0ULL; at < args->row;)
+    {
+        unsigned long long step = 0ULL;
+        const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = args->name, .at = at,
+                                                  .size = args->row, .length = &step);
+        units += (character >= 0x10000u) ? 2ULL : 1ULL;
+        at += (step != 0ULL) ? step : 1ULL;
+    }
+    return units;
+}
+
+// The block of Column Selection Mode set. The anchor goes at the unit `at` of the line `row`. The cursor goes at that
+// unit of the line `place`'s, and the selection runs between
+EMBED_INLINE void window_block_set(const GuiWindowCtx *args)
+{
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key,
+                     .input = &(CliViewInput){.type = CLI_VIEW_POSITION, .row = args->row, .column = args->at},
+                     .err_msg = &err_msg);
+    (void)EMBED_CALL(
+        cli_view_input_table.input, CliViewInputCfg, .key = key,
+        .input = &(CliViewInput){.type = CLI_VIEW_POSITION, .row = args->place->line, .column = args->at, .shift = 1},
+        .err_msg = &err_msg);
+}
+
+// A block's copy into the clipboard: each line's span of the block as UTF-8, the lines joined by a line end. Where
+// `on`, the block's spans then go, as Cut takes them. The text is in a cell of the temporary tier for this call alone
+EMBED_INLINE void window_block_copied(const GuiWindowCtx *args)
+{
+    const CliViewFrame *const frame = args->window_read->editor.frame;
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    const unsigned long long first =
+        (frame->anchor.line < frame->cursor.line) ? frame->anchor.line : frame->cursor.line;
+    const unsigned long long last = (frame->anchor.line < frame->cursor.line) ? frame->cursor.line : frame->anchor.line;
+    const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
+    const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
+    // a unit takes 3 bytes of UTF-8 at most, and each line its end
+    const unsigned long long bytes = ((last - first + 1ULL) * (((high - low) * 3ULL) + 1ULL)) + 1ULL;
+    char *const text = g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
+    unsigned short *const units =
+        g_platform_guard->temporary_buf_alloc(((high - low) + 1ULL) * sizeof(unsigned short), g_cli_view_owner);
+    if ((text != NULL) && (units != NULL))
+    {
+        VerbaLinea out = {text, bytes, 0ULL};
+        for (unsigned long long line = first; line <= last; line += 1ULL)
+        {
+            unsigned long long count = 0ULL;
+            (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key, .line = line,
+                             .count = &count, .dst = units, .capacity = high - low, .from = low);
+            const unsigned long long taken =
+                (count > low) ? (((count - low) < (high - low)) ? (count - low) : (high - low)) : 0ULL;
+            EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .units = units, .count = taken,
+                       .out = &out);
+            mmgr_line_put(&out, (line < last) ? "\n" : "");
+        }
+        EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = (mmgr_line_finish(&out) != 0ULL) ? text : "");
+    }
+    g_platform_guard->persistent_buf_release(units, g_cli_view_owner);
+    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+}
+
+// The input `view_input` taken by the block of Column Selection Mode, a selection across lines while the mode is on.
+// Text typed goes over each line's span, with spaces before it on a line shorter than the block's left. Backspace and
+// Delete take a block's spans, or one unit before or after a block of no width. Copy and Cut take the block's spans
+// into the clipboard. The edits go in as one step, and the block then stands after the text typed. 1 where the block
+// took the input
+EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
+{
+    const CliViewInput *const input = args->view_input;
+    const CliViewFrame *const frame = args->window_read->editor.frame;
+    if (!g_window_column_mode || (frame == NULL) || (frame->anchor.line == frame->cursor.line))
+    {
+        return 0;
+    }
+    const int typed = input->type == CLI_VIEW_TEXT;
+    const int keyed = input->type == CLI_VIEW_KEY;
+    const int back = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Backspace");
+    const int forward = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Delete");
+    const int copy = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Mod+C");
+    const int cut = keyed && EMBED_CALL(window_is, GuiWindowCtx, .name = input->name, .key = "Mod+X");
+    if (!typed && !back && !forward && !copy && !cut)
+    {
+        return 0;
+    }
+    if (copy || cut)
+    {
+        EMBED_CALL(window_block_copied, GuiWindowCtx, .window_read = args->window_read);
+        if (copy)
+        {
+            return 1;
+        }
+    }
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    const unsigned long long first =
+        (frame->anchor.line < frame->cursor.line) ? frame->anchor.line : frame->cursor.line;
+    const unsigned long long last = (frame->anchor.line < frame->cursor.line) ? frame->cursor.line : frame->anchor.line;
+    const unsigned long long low = (frame->anchor.col < frame->cursor.col) ? frame->anchor.col : frame->cursor.col;
+    const unsigned long long high = (frame->anchor.col < frame->cursor.col) ? frame->cursor.col : frame->anchor.col;
+    const unsigned long long length = typed ? input->length : 0ULL;
+    // the edits and each line's text, spaces then what the reader typed, in one cell of the temporary tier
+    const unsigned long long lines = last - first + 1ULL;
+    const unsigned long long text_bytes = typed ? (lines * (low + length + 1ULL)) : 1ULL;
+    CliEdit *const edits =
+        g_platform_guard->temporary_buf_alloc((lines * sizeof(CliEdit)) + text_bytes, g_cli_view_owner);
+    if (edits == NULL)
+    {
+        return 1;
+    }
+    char *const texts = (char *)(edits + lines);
+    unsigned long long used = 0ULL;
+    unsigned int count = 0u;
+    for (unsigned long long line = first; line <= last; line += 1ULL)
+    {
+        unsigned long long size = 0ULL;
+        (void)EMBED_CALL(cli_document_line.line_units, CliDocumentLineUnitsCfg, .key = key, .line = line,
+                         .count = &size, .dst = NULL, .capacity = 0ULL, .from = 0ULL);
+        unsigned long long from = (low < size) ? low : size;
+        unsigned long long to = (high < size) ? high : size;
+        // a block of no width takes one unit before it or after it, where the line has one there
+        if ((low == high) && back)
+        {
+            from = ((low > 0ULL) && (low <= size)) ? low - 1ULL : from;
+        }
+        if ((low == high) && forward)
+        {
+            to = (low < size) ? low + 1ULL : to;
+        }
+        if (!typed && (from == to))
+        {
+            continue;
+        }
+        const unsigned long long pad = (typed && (size < low)) ? (low - size) : 0ULL;
+        char *const text = texts + used;
+        memor.set(&(MemoriaCfg){.dst = text, .val = ' ', .bytes = pad});
+        memor.cpy(&(MemoriaCfg){.dst = text + pad, .src = typed ? input->text : "", .bytes = length});
+        used += pad + length;
+        // the lines are no more than the view holds, which an unsigned int counts
+        edits[count] = (CliEdit){(CliPosition){line, from}, (CliPosition){line, to}, text, pad + length};
+        count += 1u;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int applied = (count == 0u) || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = key, .edit = edits,
+                                                    .count = count, .err_msg = &err_msg);
+    g_platform_guard->persistent_buf_release(edits, g_cli_view_owner);
+    if (!applied)
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot make the edit.", .failed = 1});
+        return 1;
+    }
+    // the block stands after the text typed, or where its spans went
+    const unsigned long long at = typed
+                                      ? low + EMBED_CALL(window_units, GuiWindowCtx, .name = input->text, .row = length)
+                                      : (((low == high) && back && (low > 0ULL)) ? low - 1ULL : low);
+    const CliPosition end = {last, at};
+    EMBED_CALL(window_block_set, GuiWindowCtx, .row = first, .at = at, .place = &end);
+    return 1;
+}
+
+// `view_input` passed to the view displayed, its frame built anew; `edited` where it can edit the text
+void window_view_input(const GuiWindowCtx *args)
+{
+    const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    if (key == NULL)
+    {
+        return;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(window_column_input, GuiWindowCtx, .window_read = args->window, .view_input = args->view_input))
+    {
+        (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = key, .input = args->view_input,
+                         .err_msg = &err_msg);
+    }
+    EMBED_CALL(window_view_take, GuiWindowCtx, .window = args->window, .edited = args->edited);
+    if (args->edited)
+    {
+        EMBED_CALL(window_frame_telemetry, GuiWindowCtx, .window = args->window, .key = "edit");
+    }
+}
+
+// the view at `at` displayed, the one displayed before it saved
+void window_tab_show(const GuiWindowCtx *args)
+{
+    if (args->at < cli_view_count())
+    {
+        cli_view_show(&(CliViewAtCfg){.at = args->at});
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window = args->window);
+    }
+}
+
+// The view at `at` closed and its text let go, as tabs.js closes one. A view with changes not saved closes on a second
+// close. The view after it comes on display where it was the one on display
+void window_tab_close(const GuiWindowCtx *args)
+{
+    char key[CLI_NAME_MAX_LEN];
+    if (!cli_view_key(&(CliViewAtCfg){.at = args->at, .key_out = key}))
+    {
+        return;
+    }
+    if (EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key) &&
+        !cli_view_closing(&(CliViewAtCfg){.at = args->at}))
+    {
+        cli_view_closing_set(&(CliViewAtCfg){.at = args->at, .closing = 1});
+        args->window->pending = 1;
+        return;
+    }
+    cli_view_file_close(&(CliViewAtCfg){.at = args->at});
+    EMBED_CALL(window_displayed, GuiWindowCtx, .window = args->window);
+}
+
+// Every view closed once, the last first, and those before it stay where they were. A changed one stays, and its close
+// waits on a second
+void window_tabs_close(const GuiWindowCtx *args)
+{
+    for (unsigned int at = cli_view_count(); at > 0u; at -= 1u)
+    {
+        EMBED_CALL(window_tab_close, GuiWindowCtx, .window = args->window, .at = at - 1u);
+    }
+}
+
+// The view under `key`, the file at the whole path `value`, made ready for its file as the settings ask. It gets a
+// format where Format on Save is on and a formatter formats its language. The blanks at its lines' ends go where the
+// setting for them is on and the file is not Markdown. In Markdown, two spaces at a line's end break the line. A line
+// end goes after its last line where Insert Final Newline is on. A failure goes out as a notice, and the save goes on
+EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char language[CLI_NAME_MAX_LEN];
+    char program[CLI_NAME_MAX_LEN];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int known = EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = args->value, .id = language);
+    if (window->format_on_save && known &&
+        EMBED_CALL(cli_format_language.program_get, CliFormatLanguageCfg, .language = language, .program = program) &&
+        !EMBED_CALL(cli_view_format_table.format, CliViewFormatCfg, .key = args->key, .full = args->value,
+                    .language = language, .err_msg = &err_msg))
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot format the file.", .failed = 1});
+        err_msg.at = 0ULL;
+    }
+    const int markdown = known && EMBED_CALL(window_is, GuiWindowCtx, .name = language, .key = "markdown");
+    if ((window->trim || window->final_newline) &&
+        !EMBED_CALL(cli_view_tidy_table.tidy, CliViewTidyCfg, .key = args->key, .trim = window->trim && !markdown,
+                    .final_newline = window->final_newline, .err_msg = &err_msg))
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot clean up the text.", .failed = 1});
+    }
+}
+
+// The view at `at` saved to its file as the tree writes every file, and its close waits no more. The save is a break
+// for the notices in the queue, or a failed write goes out as a failure's notice. `on` 1 is auto save's write, which
+// writes the text as it is. A save of the reader's own makes the text ready for its file first, as the settings ask
+void window_tab_save(const GuiWindowCtx *args)
+{
+    char key[CLI_NAME_MAX_LEN];
+    char relative[CLI_PATH_MAX_LEN];
+    const char *const root = cli_command_line_root();
+    if (!cli_view_key(&(CliViewAtCfg){.at = args->at, .key_out = key}) ||
+        !cli_view_path_at(&(CliViewAtCfg){.at = args->at, .path_out = relative}) || (root == NULL))
+    {
+        return;
+    }
+    // Line History reads the saved file again at the next step
+    g_window_line_history_key[0] = '\0';
+    char full[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = relative, .joined = full);
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_view_closing_set(&(CliViewAtCfg){.at = args->at, .closing = 0});
+    if (!args->on)
+    {
+        EMBED_CALL(window_save_tidy, GuiWindowCtx, .window = args->window, .key = key, .value = full);
+    }
+    // Local History: the file as it is before the write, and as written, stored as its snapshots after the save
+    unsigned long long before_size = 0ULL;
+    const unsigned char *const before = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
+                                                   .size_pointer = &before_size, .owner = g_cli_view_owner);
+    if (EMBED_CALL(cli_view_save_table.save, CliViewSaveCfg, .key = key, .full = full, .err_msg = &err_msg))
+    {
+        cli_notices_break();
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = args->window, .event = GUI_PANE_SAVED);
+        unsigned long long size = 0ULL;
+        const unsigned char *const written = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
+                                                        .size_pointer = &size, .owner = g_cli_view_owner);
+        if (written != NULL)
+        {
+            char history_why[CLI_ERR_MSG_MAX_LEN];
+            VerbaLinea history_msg = {history_why, sizeof(history_why), 0ULL};
+            (void)EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = root, .path = relative,
+                             .before = (const char *)before, .before_size = before_size, .text = (const char *)written,
+                             .size = size, .err_msg = &history_msg);
+        }
+        g_platform_guard->persistent_buf_release((void *)(embed_word)written, g_cli_view_owner);
+    }
+    else
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the file.", .failed = 1});
+    }
+    g_platform_guard->persistent_buf_release((void *)(embed_word)before, g_cli_view_owner);
+    args->window->pending = 1;
+}
+
+// every view with changes not saved saved, `on` 1 for auto save's writes
+void window_tabs_save(const GuiWindowCtx *args)
+{
+    const unsigned int count = cli_view_count();
+    char key[CLI_NAME_MAX_LEN];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) &&
+            EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key))
+        {
+            EMBED_CALL(window_tab_save, GuiWindowCtx, .window = args->window, .at = at, .on = args->on);
+        }
+    }
+}
+
+void window_save_all(void *context)
+{
+    EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = (GuiWindow *)context);
+}
+
+// The view open on the file at `path` closed and the file opened again, its cursor where it was. The view reads the
+// file as the disk now has it, and the view on display before stays on display
+void window_file_reread(void *context, const char *path)
+{
+    GuiWindow *const window = (GuiWindow *)context;
+    const unsigned int count = cli_view_count();
+    char open[CLI_PATH_MAX_LEN];
+    char key[CLI_NAME_MAX_LEN];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (!cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = open}) ||
+            !cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) ||
+            !cellul.eq(&(CatenaFinitaCfg){.src = open, .other = path, .cap = CLI_PATH_MAX_LEN}))
+        {
+            continue;
+        }
+        const int displayed = cli_view_displayed();
+        CliPosition cursor = {0ULL, 0ULL};
+        CliPosition anchor = {0ULL, 0ULL};
+        (void)cli_view_cursor(&(CliViewCursorCfg){.key = key, .cursor = &cursor, .anchor = &anchor});
+        cli_view_file_close(&(CliViewAtCfg){.at = at});
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)cli_view_file_open(cli_command_line_root(), path, window->rows, window->columns, &cursor, &err_msg);
+        // The view opened again is last. Where the one on display before was another and lay past the view closed, it
+        // is one place nearer the front
+        if ((displayed >= 0) && ((unsigned int)displayed != at))
+        {
+            cli_view_show(
+                &(CliViewAtCfg){.at = (displayed > (int)at) ? (unsigned int)(displayed - 1) : (unsigned int)displayed});
+        }
+        EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+        return;
+    }
+}
+
+// the places that Back and Forward go to, at most, the oldest let go past them
+#define GUI_WINDOW_PLACES 32u
+
+// One place that Back and Forward go to: a file of the tree and the cursor's place in it
+typedef struct
+{
+    char path[CLI_PATH_MAX_LEN];
+    CliPosition place;
+} WindowPlace;
+
+// The places in a ring: the place in the ring of the oldest, how many there are, and the place that the window is at.
+// Back and Forward open their place with `going` set, and an open with it set records nothing
+static WindowPlace s_places[GUI_WINDOW_PLACES];
+static unsigned int s_places_first;
+static unsigned int s_places_count;
+static unsigned int s_places_at;
+static int s_places_going;
+
+// the place `at` among the places, as its record in the ring
+EMBED_INLINE WindowPlace *window_place_slot(const GuiWindowCtx *args)
+{
+    return &s_places[(s_places_first + args->at) % GUI_WINDOW_PLACES];
+}
+
+// the view displayed's file and cursor written into the place `at` among the places, where the window shows a file
+EMBED_INLINE void window_place_kept(const GuiWindowCtx *args)
+{
+    WindowPlace *const slot = EMBED_CALL(window_place_slot, GuiWindowCtx, .at = args->at);
+    unsigned long long line = 0ULL;
+    if (EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = args->window_read, .value_out = slot->path,
+                   .row_out = &line))
+    {
+        slot->place = (CliPosition){line, args->window_read->editor.frame->cursor.col};
+    }
+}
+
+// A jump from the place the window was at to the place it now is. The call records it after the place before. The
+// places after it go, as a browser's history lets them go, and the oldest goes where the ring is full
+EMBED_INLINE void window_place_jumped(const GuiWindowCtx *args)
+{
+    if (s_places_count == 0u)
+    {
+        s_places_count = 1u;
+        s_places_at = 0u;
+    }
+    s_places_count = s_places_at + 1u;
+    if (s_places_count == GUI_WINDOW_PLACES)
+    {
+        s_places_first = (s_places_first + 1u) % GUI_WINDOW_PLACES;
+        s_places_count -= 1u;
+    }
+    s_places_at = s_places_count;
+    s_places_count += 1u;
+    EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = args->window_read, .at = s_places_at);
+}
+
+// The window gone to the place before the one it is at, or where `on` is 1 the one after. The place it leaves keeps
+// its cursor as it is now. 1, or 0 where there is none that way
+int window_place_go(const GuiWindowCtx *args)
+{
+    if (s_places_count == 0u)
+    {
+        return 0;
+    }
+    const unsigned int to = args->on ? (s_places_at + 1u) : ((s_places_at > 0u) ? (s_places_at - 1u) : s_places_count);
+    // a place where the window showed no file is none to go to
+    const WindowPlace *const slot =
+        (to < s_places_count) ? EMBED_CALL(window_place_slot, GuiWindowCtx, .at = to) : NULL;
+    if ((slot == NULL) || (slot->path[0] == '\0'))
+    {
+        return 0;
+    }
+    EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = args->window, .at = s_places_at);
+    s_places_at = to;
+    const CliPosition place = slot->place;
+    s_places_going = 1;
+    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = slot->path, .place = &place);
+    s_places_going = 0;
+    return 1;
+}
+
+// The file at `name` opened as a view and on display, its cursor at `place` where it is not NULL. Else the cursor goes
+// where the path's line and column put it. A file refused goes out as a failure's notice. The open records the place
+// it left and the place it came to, for Back and Forward, but where they open it
+void window_file_open(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    if (!s_places_going)
+    {
+        // the place the window leaves, kept where the window is at among the places
+        if (s_places_count == 0u)
+        {
+            s_places_count = 1u;
+            s_places_at = 0u;
+            s_places[s_places_first].path[0] = '\0';
+        }
+        EMBED_CALL(window_place_kept, GuiWindowCtx, .window_read = window, .at = s_places_at);
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int opened =
+        cli_view_file_open(cli_command_line_root(), args->name, window->rows, window->columns, args->place, &err_msg);
+    // The far imp sends the file's text, and the window opens the file again as the text comes
+    if (opened == CLI_VIEW_FILE_WAITS)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){
+            .dst = window->remote_opening, .src = args->name, .cap = sizeof(window->remote_opening)});
+        return;
+    }
+    if (opened < 0)
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the file.", .failed = 1});
+        return;
+    }
+    EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
+    if (!s_places_going)
+    {
+        EMBED_CALL(window_place_jumped, GuiWindowCtx, .window_read = window);
+    }
+}
+
+// A settings file opened, each made an empty object where it is not there yet. Where `on` is 1, it is the tree's
+// `.orior/settings.json` in the editor. Else it is the reader's own in orior's folder, outside every tree, as the
+// system opens it
+void window_settings_file_open(const GuiWindowCtx *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    const char *const root = cli_command_line_root();
+    if (args->on && (root != NULL))
+    {
+        mmgr_line_put(&line, root);
+        mmgr_line_ch(&line, '/');
+        mmgr_line_put(&line, CLI_SETTINGS_TREE);
+    }
+    else if (!args->on && EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = path))
+    {
+        line.at = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)});
+        mmgr_line_put(&line, "/settings.json");
+    }
+    if ((mmgr_line_finish(&line) == 0ULL) || !EMBED_CALL(cli_path_err_msg_type_internal.settings_ensure,
+                                                         CliPathErrMsgTypeCtx, .path_out = path, .err_msg = &err_msg))
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the settings file.",
+            .failed = 1});
+        return;
+    }
+    if (args->on)
+    {
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = path, .place = NULL);
+        return;
+    }
+    if (!EMBED_CALL(cli_path_err_msg_name_internal.home_reveal, CliPathErrMsgNameCtx, .path = path,
+                    .err_msg = &err_msg))
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the settings file.",
+            .failed = 1});
+    }
+}
+
+// The tool `at` of the side_menu on display, or hidden where it shows. Then the terminal's panel opened or closed
+// beside the side tool that shows, and the footer tool's pane in it goes. Then a footer tool's pane on display in the
+// panel at the foot, the terminal closed where it was open, or hidden where it shows. Last, the explorer listed as it
+// shows
+void window_tool_toggle(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    if ((args->at >= g_gui_tools_count) || g_gui_tools[args->at].menu)
+    {
+        return;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[args->at].name, .other = "terminal", .cap = 16ULL}))
+    {
+        window->side_menu.foot = GUI_SIDE_MENU_NONE;
+        (void)cli_terminal_tabs_command(&(CliTerminalTabsCfg){.name = "toggle", .words = NULL, .count = 0u});
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+        return;
+    }
+    const GuiPaneTable *const table = EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[args->at].name);
+    if ((table != NULL) && table->foot)
+    {
+        // the tools are fewer than an int counts
+        window->side_menu.foot = (window->side_menu.foot == (int)args->at) ? GUI_SIDE_MENU_NONE : (int)args->at;
+        if (window->terminal.panel.open && (window->side_menu.foot >= 0))
+        {
+            (void)cli_terminal_tabs_command(&(CliTerminalTabsCfg){.name = "toggle", .words = NULL, .count = 0u});
+        }
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
+        EMBED_CALL(window_panels_hide, GuiWindowCtx, .window = window);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+        EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+        return;
+    }
+    // a side tool's pane displayed, or collapsed where it shows; another tool's window displayed or hidden; the tools
+    // are fewer than an int counts
+    if (g_gui_tools[args->at].side)
+    {
+        EMBED_CALL(gui_sides.toggle, GuiSidesCfg, .sides = &window->sides, .side_menu = &window->side_menu,
+                   .at = args->at, .still = window->motion_still, .time_ms = cli_clock_milliseconds());
+    }
+    else
+    {
+        window->side_menu.displayed = (window->side_menu.displayed == (int)args->at) ? -1 : (int)args->at;
+        window->side_menu.collapsed = 0;
+    }
+    EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
+    EMBED_CALL(window_panels_hide, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+    EMBED_CALL(window_session_save, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_side, GuiWindowCtx, .window = window);
+}
+
+// whether the tool `at` of the side_menu shows: the terminal's panel open, or the tool's pane or window on display
+int window_tool_shown(const GuiWindowCtx *args)
+{
+    const GuiWindow *const window = args->window_read;
+    if (args->at >= g_gui_tools_count)
+    {
+        return 0;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[args->at].name, .other = "terminal", .cap = 16ULL}))
+    {
+        return window->terminal.panel.open;
+    }
+    // A side tool shows while its pane is in the work, and a side tool marked on display with its pane collapsed does
+    // not. The tools are fewer than an int counts
+    const int displayed = window->side_menu.displayed == (int)args->at;
+    return (window->side_menu.foot == (int)args->at) ||
+           (displayed &&
+            (!g_gui_tools[args->at].side || EMBED_CALL(window_side_show, GuiWindowCtx, .window_read = window)));
+}
+
+// The menus' rows for a list's `fill` row, built as the part's own rows. The retained macros' rows play each by its
+// name, then after a line forget each, at GUI_WINDOW_FILL_MACROS of each at max. The tool windows' rows open each tool
+// that has a window, with its mark where it shows. Each row has the label of its command, or the tool's own label
+#define GUI_WINDOW_FILL_MACROS 11u
+void window_menus_fill(const char *name)
+{
+    if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "tool-windows", .cap = 32ULL}))
+    {
+        for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+        {
+            if (!g_gui_tools[at].menu)
+            {
+                cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = g_gui_tools[at].label,
+                                                                    .command = "pane-open",
+                                                                    .keys = g_gui_tools[at].keys,
+                                                                    .args = g_gui_tools[at].name,
+                                                                    .needs = "",
+                                                                    .checks = "tool-shown"}});
+            }
+        }
+        return;
+    }
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "macros", .cap = 32ULL}))
+    {
+        return;
+    }
+    char folder[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        return;
+    }
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    CliItem forget;
+    const int forgets = cli_menus_named(&(CliMenusCfg){.name = "macro-forget", .item = &forget});
+    for (unsigned int pass = 0u; pass < (forgets ? 2u : 1u); pass += 1u)
+    {
+        unsigned int rows = 0u;
+        for (unsigned int at = 0u; (at < entries.count) && (rows < GUI_WINDOW_FILL_MACROS); at += 1u)
+        {
+            char key[CLI_PATH_MAX_LEN];
+            const char *const read = cli_state_entry_key(
+                &(CliStateEntryCfg){.entries = &entries, .at = at, .out = key, .capacity = sizeof(key)});
+            if ((read == NULL) ||
+                !cellul.starts(&(CatenaFinitaCfg){.src = read, .other = GUI_WINDOW_MACRO_KEY, .cap = CLI_PATH_MAX_LEN}))
+            {
+                continue;
+            }
+            const char *const macro = read + sizeof(GUI_WINDOW_MACRO_KEY) - 1u;
+            if ((pass == 1u) && (rows == 0u))
+            {
+                cli_menus_own_line();
+            }
+            // a Forget row shows the catalog's label, then the macro's name
+            char label[CLI_LABEL_MAX_LEN];
+            VerbaLinea line = {label, sizeof(label), 0ULL};
+            mmgr_line_put(&line, (pass == 1u) ? forget.label : "");
+            mmgr_line_put(&line, (pass == 1u) ? "  " : "");
+            mmgr_line_put(&line, macro);
+            if (mmgr_line_finish(&line) != 0ULL)
+            {
+                cli_menus_own_row(
+                    &(CliMenusCfg){.item = &(CliItem){.label = label,
+                                                      .command = (pass == 1u) ? "macro-forget" : "macro-play",
+                                                      .keys = "",
+                                                      .args = macro,
+                                                      .needs = "",
+                                                      .checks = ""}});
+                rows += 1u;
+            }
+        }
+    }
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+}
+
+// whether `name` is among `count` names
+int window_name_among(const GuiWindowCtx *args)
+{
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->words[at], .cap = CLI_LABEL_MAX_LEN}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
+// terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
+// none is. Else it is off where the reader can never choose it
+int window_item_disabled(const CliItem *item)
+{
+    const char *const needs = item->needs;
+    const int needs_editor = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "editor") ||
+                             EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tab");
+    const int needs_chosen = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "terminal-chosen");
+    const int needs_displayed_changed = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changed-active");
+    const int needs_changed = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "changed");
+    const int never = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "never");
+    const int needs_tabs = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tabs");
+    const int needs_others = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "others");
+    int changed = 0;
+    const unsigned int count = cli_view_count();
+    char key[CLI_NAME_MAX_LEN];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        changed = changed || (cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) &&
+                              EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key));
+    }
+    const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
+    const int displayed_changed =
+        (displayed != NULL) && EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = displayed);
+    return never || (needs_editor && (count == 0u)) || (needs_tabs && (count == 0u)) ||
+           (needs_others && (count < 2u)) ||
+           (needs_chosen && !cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = needs})) ||
+           (needs_displayed_changed && !displayed_changed) || (needs_changed && !changed);
+}
+
+// The menus' answer to the state an item shows. Reduce Motion shows the saved setting or the system's wish, and Focus
+// shows while it stops the notices. Then the terminal's own
+int window_item_checked(const CliItem *item)
+{
+    const char *const checks = item->checks;
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_REDUCE_KEY))
+    {
+        return (g_window != NULL) && (g_window->motion_saved || g_window->motion_system);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "focus"))
+    {
+        return cli_notices_focused();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_AUTHORS_KEY))
+    {
+        return EMBED_CALL(cli_git_log.authors, CliGitLogCfg, .at = 0u);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = CLI_CRUMBS_KEY))
+    {
+        return EMBED_CALL(cli_crumbs.displayed, CliCrumbsCfg, .at = 0u);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "sticky-scroll"))
+    {
+        return cli_view_sticky();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FUZZY_KEY))
+    {
+        return cli_quick_fuzzy();
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_COLUMN_KEY))
+    {
+        return g_window_column_mode;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "line-history"))
+    {
+        return g_window_line_history != NULL;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "smooth-scroll"))
+    {
+        return (g_window != NULL) && g_window->scroll_smooth;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "whitespace"))
+    {
+        return (g_window != NULL) && g_window->editor.whitespace;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "tool-shown"))
+    {
+        // a tool window's row carries the tool's name as its word
+        return (g_window != NULL) && EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = g_window,
+                                                .at = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = item->args));
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "margin-line"))
+    {
+        return (g_window != NULL) && g_window->editor.margin_line;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "parallel-tests"))
+    {
+        return EMBED_CALL(cli_tests_pane.parallel, CliTestsPaneCfg, .at = 0u);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "auto-collapse"))
+    {
+        return (g_window != NULL) && g_window->autohide_wanted;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "auto-save"))
+    {
+        return (g_window != NULL) && g_window->autosave;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FORMAT_ON_SAVE_KEY))
+    {
+        return (g_window != NULL) && g_window->format_on_save;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_TRIM_KEY))
+    {
+        return (g_window != NULL) && g_window->trim;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_FINAL_NEWLINE_KEY))
+    {
+        return (g_window != NULL) && g_window->final_newline;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "macro-recording"))
+    {
+        return (g_window != NULL) && g_window->macro_recording;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_OPERATOR_KEY))
+    {
+        return (g_window != NULL) && g_window->operator_next_line;
+    }
+    return cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = checks});
+}
+
+// the view whose key is `name`: its place, or the views' count where none is
+unsigned int window_tab_at(const GuiWindowCtx *args)
+{
+    const unsigned int count = cli_view_count();
+    char key[CLI_NAME_MAX_LEN];
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = key, .other = args->name, .cap = CLI_NAME_MAX_LEN}))
+        {
+            return at;
+        }
+    }
+    return count;
+}
+
+// `text` put on the system's clipboard
+void window_clipboard_put(const GuiWindowCtx *args)
+{
+    (void)cli_clipboard_text_write(&(CliSizeTextCtx){
+        .size = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}), .text = args->name});
+}
+
+// The folder under the tree of the row `name`, into `value_out`, sized for CLI_PATH_MAX_LEN. That is the row itself
+// where it is a folder. A file's folder is its path up to its last slash, and the tree's top where it has none. 1, or 0
+// where no tree is open
+int window_row_folder(const GuiWindowCtx *args)
+{
+    const char *const root = cli_command_line_root();
+    if (root == NULL)
+    {
+        return 0;
+    }
+    char full[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = args->name, .joined = full);
+    VerbaLinea folder = {args->value_out, CLI_PATH_MAX_LEN, 0ULL};
+    const int is_folder = EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = full);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN});
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->name, .cap = length, .byte = '/'});
+    // the slash lies in the name
+    mmgr_line_put_n(&folder, args->name,
+                    is_folder ? length : ((slash != NULL) ? (unsigned long long)(slash - args->name) : 0ULL));
+    (void)mmgr_line_finish(&folder);
+    return mmgr_line_ok(&folder);
+}
+
+// The path under the tree that Cut or Copy kept, empty for none, and whether a paste moves it
+char g_window_files_kept[CLI_PATH_MAX_LEN];
+int g_window_files_kept_moves;
+
+// The kept path pasted into the folder `name` of the tree, or into the folder of the file `name`. A path that moves
+// is kept no more once it moves. The explorer lists again, and a notice tells why a paste failed
+void window_files_pasted(const GuiWindowCtx *args)
+{
+    if (g_window_files_kept[0] == '\0')
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Cut or copy a file or a folder first.", .failed = 1});
+        return;
+    }
+    const char *const root = cli_command_line_root();
+    char into[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(window_row_folder, GuiWindowCtx, .name = args->name, .value_out = into))
+    {
+        return;
+    }
+    const char *const from[1] = {g_window_files_kept};
+    char pairs[(2u * CLI_PATH_MAX_LEN) + 64u];
+    VerbaLinea out = {pairs, sizeof(pairs), 0ULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = root, .into = into, .from = from, .count = 1u,
+                    .moving = g_window_files_kept_moves, .out = &out, .err_msg = &err_msg))
+    {
+        cli_notice_post(
+            &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The paste failed.", .failed = 1});
+        return;
+    }
+    g_window_files_kept[0] = g_window_files_kept_moves ? '\0' : g_window_files_kept[0];
+    cli_files_explorer_refresh();
+    args->window->pending = 1;
+}
+
+// the file under the tree that Select for Compare kept, empty for none
+char g_window_files_compared[CLI_PATH_MAX_LEN];
+
+// The diff view opened over the editor with the file `value` on the left and the file `name` on the right, both under
+// the tree. A notice tells why it did not open
+void window_files_compared(const GuiWindowCtx *args)
+{
+    if ((args->value == NULL) || (args->value[0] == '\0'))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = "Select a file to compare first.", .failed = 1});
+        return;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = cli_command_line_root(),
+                   .source = CLI_DIFF_VIEW_FILES, .path = args->value, .other_path = args->name, .err_msg = &err_msg))
+    {
+        EMBED_CALL(gui_work.open, GuiWorkCfg, .work = &g_window_work, .table = &gui_diffview_table,
+                   .frame = &args->window->frame);
+        args->window->pending = 1;
+        return;
+    }
+    cli_notice_post(
+        &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The comparison failed.", .failed = 1});
+}

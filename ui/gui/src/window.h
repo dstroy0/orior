@@ -3,7 +3,7 @@
 // window.h: the window on the view's thread (thread.c). The window arranges its frame for its size, and the parts draw
 // its raster with the glyphs and the palette. Each part reads the command line's modules where their state is. The
 // window reads the pointer's place as the caption, a border, a control or the client. It passes each input straight to
-// the module it is for (window.c)
+// the module it is for (window.c and the window_*.c files)
 #ifndef GUI_WINDOW_H
 #define GUI_WINDOW_H
 #include "../../../includes/window/base.h"
