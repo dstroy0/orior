@@ -16,7 +16,7 @@ case "$SIM" in
         ;;
 esac
 SIM_ARGUMENTS=()
-if [[ "${1:-}" == "--" ]]; then
+if [ "${1:-}" = "--" ]; then
     shift
     SIM_ARGUMENTS=("$@")
 fi
@@ -55,38 +55,38 @@ case "$SIM" in
     fixed_pattern|classify_reject_recover) SOURCES=("$SIMS/cu/engine/analysis/art/$SIM.cu") ;;
     *)
         FOLDER="$(find "$SIMS_CU" -type d -name "$SIM" | head -1)"
-        [[ -n "$FOLDER" ]] || { echo "  no folder named $SIM under $SIMS_CU"; exit 2; }
+        [ -n "$FOLDER" ] || { echo "  no folder named $SIM under $SIMS_CU"; exit 2; }
         SOURCES=("$FOLDER"/*.cu)
         ;;
 esac
 NOISE_DETECTOR_SOURCES=("$NOISE_DETECTOR_CU"/noise_detector_{flicker,lines,lines_summary,neighbors,clips,pixels}.cu
                         "$NOISE_DETECTOR_CU"/noise_detector_{moments,ladder,crosstalk,structure,halves,root}.cu)
 MODULE_SOURCES=()
-if [[ "$SIM" == "period_power" ]]; then
+if [ "$SIM" = "period_power" ]; then
     MODULE_SOURCES+=("$PERIOD_CU"/period_{measure,select}.cu "$DEVICE_POOL_CU/device_pool.cu")
 fi
-if [[ "$SIM" == "root_universal" ]]; then
+if [ "$SIM" = "root_universal" ]; then
     MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu" "$COMPRESSION_CU/compression.cu")
 fi
-if [[ "$SIM" == "knf_identity" ]]; then
+if [ "$SIM" = "knf_identity" ]; then
     MODULE_SOURCES+=("$ENTROPY_HISTORY_CU/entropy_history.cu")
 fi
 # noise_terms reads each planted volume back through the noise detector's volume readings, and noise_floor fits its
 # transfer curves by the detector's line over the level
-if [[ "$SIM" == "noise_terms" || "$SIM" == "noise_floor" ]]; then
+if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_floor" ]; then
     MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}")
 fi
 # noise_root finds each planted term as a box's root noise, and prices it through the tower and compression's coder
-if [[ "$SIM" == "noise_root" ]]; then
+if [ "$SIM" = "noise_root" ]; then
     MODULE_SOURCES+=("${NOISE_DETECTOR_SOURCES[@]}" "$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu"
                      "$COMPRESSION_CU/compression.cu")
 fi
-if [[ "$SIM" == "floor_match" || "$SIM" == "floor_track" ]]; then
+if [ "$SIM" = "floor_match" ] || [ "$SIM" = "floor_track" ]; then
     MODULE_SOURCES+=("$TOWER_CU/tower.cu" "$TOWER_CU/tower_record.cu" "$TOWER_CU/tower_run.cu" "$DEVICE_POOL_CU/device_pool.cu")
 fi
 # chaitin_omega runs its reduction and pi_tower its BBP terms, as programs on the engine's record machine
 HOST_SOURCES=()
-if [[ "$SIM" == "chaitin_omega" || "$SIM" == "pi_tower" ]]; then
+if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
     MODULE_SOURCES+=("$CYCLE_CU/cycle_compile_cache.cu" "$CYCLE_CU/cycle_compile.cu" "$CYCLE_CU/cycle_compile_route.cu" "$CYCLE_CU/cycle_compile_toolchain.cu" "$CYCLE_CU/cycle_launch.cu" "$CYCLE_CU/cycle_prelude.cu" "$CYCLE_CU/cycle_record.cu" "$CYCLE_CU/cycle_record_launch.cu" "$CYCLE_CU/cycle_sweep.cu" "$CODEGEN_CU/asm_printer_layout.cu" "$CODEGEN_CU/asm_printer_program.cu" "$CODEGEN_CU/code_generator.cu" "$CODEGEN_CU/code_generator_entries.cu" "$CODEGEN_CU/codegen.cu" "$CODEGEN_CU/codegen_lowering.cu" "$CODEGEN_CU/codegen_output.cu" "$CODEGEN_CU_2/codegen_reader.cu" "$CODEGEN_CU/codegen_rules.cu" "$CODEGEN_CU_2"/../file_defs/krs/ruleset_flat/*.cu "$CODEGEN_CU_2/target_parse.cu" "$CODEGEN_CU/target_rulesets.cu" "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu")
     HOST_SOURCES+=("$CYCLE/cycle.c")
 fi
@@ -96,7 +96,7 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         BINARY="$OUT/$SIM.exe"
         MSVC_BIN="$(toolchain_folder msvc cl)"
-        if [[ -z "$MSVC_BIN" ]]; then
+        if [ -z "$MSVC_BIN" ]; then
             echo "  no host compiler nvcc accepts on this platform was found."
             exit 1
         fi
@@ -111,7 +111,7 @@ case "$(uname -s)" in
 esac
 
 ARCHES="${SIM_ARCHES:-}"
-if [[ -z "$ARCHES" ]]; then
+if [ -z "$ARCHES" ]; then
     CAP="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' .')"
     ARCHES="sm_${CAP:-86}"
 fi
@@ -125,15 +125,15 @@ OBSIGNATIO="$TOP/cu/engine/runtime/obsignatio"
 OBSIGNATIO_CU="$TOP/cu/engine/runtime/obsignatio"
 INCLUDES=(-I "$TOP/cu/engine" -I "$SIMS" -I "$SIMS_CU" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$NO_ROUNDING" -I "$PERIOD" -I "$PERIOD_CU" -I "$TOWER" -I "$TOWER_CU" -I "$DEVICE_POOL"
           -I "$COMPRESSION" -I "$CYCLE" -I "$CYCLE_CU" -I "$KEYMATH" -I "$KEYMATH_CU" -I "$KEY_SCHEDULE" -I "$KEY_SCHEDULE_CU" -I "$DAEMON_DIRECTORY" -I "$OBSIGNATIO" -I "$OBSIGNATIO_CU")
-if [[ "$SIM" == "knf_identity" ]]; then
+if [ "$SIM" = "knf_identity" ]; then
     INCLUDES+=(-I "$TOP/../includes/codecs/crc" -I "$TOP/../includes/codecs/crc" -I "$ENTROPY_HISTORY")
 fi
-if [[ "$SIM" == "noise_terms" || "$SIM" == "noise_root" || "$SIM" == "noise_floor" ]]; then
+if [ "$SIM" = "noise_terms" ] || [ "$SIM" = "noise_root" ] || [ "$SIM" = "noise_floor" ]; then
     INCLUDES+=(-I "$NOISE_DETECTOR" -I "$NOISE_DETECTOR_CU")
 fi
 # SIM_EXACT_LIMBS sets the exact integer's width in 32-bit limbs, a power of two, for every object the sim links
 WIDTH=()
-if [[ -n "${SIM_EXACT_LIMBS:-}" ]]; then
+if [ -n "${SIM_EXACT_LIMBS:-}" ]; then
     WIDTH=(-DORIOR_EXACT_LIMBS="${SIM_EXACT_LIMBS}u")
 fi
 rm -f "$BINARY"
@@ -159,7 +159,7 @@ shared_objects_built SIM_WORDS "$DAEMON_DIRECTORY"/tessera_client_{socket,jobs}.
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 # The record machine of chaitin_omega and pi_tower compiles its programs with the toolchain, which it starts through
 # the programs of the platform
-if [[ "$SIM" == "chaitin_omega" || "$SIM" == "pi_tower" ]]; then
+if [ "$SIM" = "chaitin_omega" ] || [ "$SIM" = "pi_tower" ]; then
     shared_objects_built SIM_WORDS "${PLATFORM_PROGRAMS[@]}" || exit 1
     OBJECTS+=("${SHARED_OBJECTS[@]}")
 fi
@@ -169,7 +169,7 @@ SEAL_OBJECTS=("${SHARED_OBJECTS[@]}")
 
 EXACT_TYPES_PROGRAM_FLAGS=("${INCLUDES[@]}")
 exact_types_split_link "$BINARY" "${WIDTH[@]}" "${LONG_PATHS[@]}" "${SOURCES[@]}" "$SIMS/cu/sim_job.cu" "$SIMS/cu/sim_camera_render.cu" "${MODULE_SOURCES[@]}" "${OBJECTS[@]}" "${SEAL_OBJECTS[@]}" "${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}"
-[[ -f "$BINARY" ]] || { echo "  build failed: nvcc could not build $SIM"; exit 1; }
+[ -f "$BINARY" ] || { echo "  build failed: nvcc could not build $SIM"; exit 1; }
 
 "$BINARY" "${SIM_ARGUMENTS[@]}"
 STATUS=$?
