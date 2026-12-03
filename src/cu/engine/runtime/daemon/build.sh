@@ -2,7 +2,7 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # tessera's host programs: the system's daemon, and tessera_run, the host job's wrapper. The script builds both into
-# $BUILD_OUT, or a stamped folder, and publishes them together into build/tessera_host, where every host job and every
+# $BUILD_OUT, or a stamped folder. It publishes them together into build/tessera_host, where every host job and every
 # client finds them. It runs through `harness.py build tessera`, and under WSL for Linux.
 #
 # The script first moves a copy that runs aside under another name. Windows lets a program that runs take a new name,
