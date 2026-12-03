@@ -1136,16 +1136,13 @@ int window_file_run(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-file"))
     {
-        // the file named, or the one picked in the system's dialog where the words name none, opened in a tab
-        if (first[0] != '\0')
+        // The file named opens in a tab. Where the words name none, the system's picker opens, and the file that the
+        // user picks opens
+        if (first[0] == '\0')
         {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
+            return EMBED_CALL(window_pick_open, GuiWindowCtx, .name = name, .at = CLI_PICK_FILE);
         }
-        else if (!EMBED_CALL(cli_path_capacity_internal.file_pick, CliPathCapacityCtx, .path_out = path,
-                             .capacity_bytes = CLI_PATH_MAX_LEN, .type = CLI_PICK_FILE))
-        {
-            return 0;
-        }
+        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
         EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = path, .place = NULL);
         return 1;
     }
@@ -1178,15 +1175,12 @@ int window_file_run(const GuiWindowCtx *args)
     {
         // a file or a folder from another place, named or picked, beside the tree as a mount. A file opens in a tab
         const int file = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "add-file");
-        if (first[0] != '\0')
+        if (first[0] == '\0')
         {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
+            return EMBED_CALL(window_pick_open, GuiWindowCtx, .name = name,
+                              .at = file ? CLI_PICK_FILE : CLI_PICK_FOLDER);
         }
-        else if (!EMBED_CALL(cli_path_capacity_internal.file_pick, CliPathCapacityCtx, .path_out = path,
-                             .capacity_bytes = CLI_PATH_MAX_LEN, .type = file ? CLI_PICK_FILE : CLI_PICK_FOLDER))
-        {
-            return 0;
-        }
+        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
         char mounted[CLI_NAME_MAX_LEN];
         if (!EMBED_CALL(cli_path_err_msg_name_internal.mount, CliPathErrMsgNameCtx, .path = path, .err_msg = &err_msg,
                         .name_out = mounted))
@@ -1205,15 +1199,11 @@ int window_file_run(const GuiWindowCtx *args)
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-workspace"))
     {
         // the workspace file named or picked, opened in a window of its own on its first folder
-        if (first[0] != '\0')
+        if (first[0] == '\0')
         {
-            EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
+            return EMBED_CALL(window_pick_open, GuiWindowCtx, .name = name, .at = CLI_PICK_FILE);
         }
-        else if (!EMBED_CALL(cli_path_capacity_internal.file_pick, CliPathCapacityCtx, .path_out = path,
-                             .capacity_bytes = CLI_PATH_MAX_LEN, .type = CLI_PICK_FILE))
-        {
-            return 0;
-        }
+        EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
         char folder[CLI_PATH_MAX_LEN];
         if (!EMBED_CALL(window_workspace_folder, GuiWindowCtx, .name = path, .at = 0u, .value_out = folder))
         {

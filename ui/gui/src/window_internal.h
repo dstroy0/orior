@@ -276,6 +276,8 @@ int window_folder_wanted(const GuiWindowCtx *args);
 void window_own_file_open(const GuiWindowCtx *args);
 int window_clone_open(const GuiWindowCtx *args);
 void window_clone_step(void);
+int window_pick_open(const GuiWindowCtx *args);
+void window_pick_step(const GuiWindowCtx *args);
 int window_trust_ask(const GuiWindowCtx *args);
 void window_trust_answered(const GuiWindowCtx *args);
 void window_rights_ask(const GuiWindowCtx *args);

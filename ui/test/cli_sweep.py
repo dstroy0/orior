@@ -12,7 +12,8 @@
 # shell. Also the job lists and a job displayed on the top's own tree, which only read.
 #
 # The sweep gives each form that acts in the window its settle, and takes a picture of the window's frame into the run's
-# shots/. Then Escape closes what the form left open. Where the window ends under a form, the sweep records it as
+# shots/. Then the sweep closes each dialog of the system that the window opened, as the system's picker. Escape closes
+# the rest that the form left open. Where the window ends under a form, the sweep records it as
 # crashed by that form. It starts the window again on its home and tree, and goes on.
 #
 # The window's telemetry is on for the sweep. Each command that reaches the window writes where it got to into
@@ -303,8 +304,11 @@ class CliSweeper:
                 time.sleep(0.2)
                 if f"command {command} ".encode() in (self.out / "window.log").read_bytes()[begun:]:
                     break
-            self.window.keys("Escape")
-            self.window.keys("Escape")
+            if f"command {command} ".encode() not in (self.out / "window.log").read_bytes()[begun:]:
+                # the window's frame where the pointer did not bring the command, before Escape closes what it opened
+                self.window.shot(self.shots / f"mouse_{command}.png")
+            self.window.escaped()
+            self.window.escaped()
         self.imp("help", "pointer", "off")
 
     def keys_ran(self):
@@ -324,7 +328,7 @@ class CliSweeper:
                 continue
             self.window.keys(*parts[1].split())
             time.sleep(0.2)
-            self.window.keys("Escape")
+            self.window.escaped()
 
     def comms_ran(self, commands):
         """The commands sent over the comms layer. A session joins the sweep's own tree on this machine. Each run of up
@@ -337,13 +341,14 @@ class CliSweeper:
             self.imp("sessions", "door-record", "sweep")
             for menu, command in commands[first : first + MACRO_STEPS]:
                 self.imp(menu, command)
-                self.window.keys("Escape")
+                self.window.escaped()
             self.imp("sessions", "door-stop")
             begun = self.log_at()
             self.imp("sessions", "door-send", "sweep")
             # the steps go one at a time as the host answers each, and the span ends once the log rests
             self.log_rested()
             self.spans.append(("comms", begun, self.log_at()))
+            self.window.escaped()
         self.imp("sessions", "session-leave", address)
 
     def log_rested(self):
@@ -374,7 +379,7 @@ class CliSweeper:
         path = self.shots / ("%04d.png" % index)
         if self.window.shot(path):
             record["shot"] = str(path.relative_to(self.out))
-        self.window.keys("Escape")
+        self.window.escaped()
 
     def ran(self, words):
         """One form run: its record."""

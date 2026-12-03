@@ -24,7 +24,13 @@ DISPLAYED_S = 120
 
 # The dummy files of the sweep's tree
 DUMMIES = {
-    "main.py": '"""A module the sweep opens."""\n\nimport os\n\n\ndef greet(name):\n    """Say hello."""\n    message = f"hello {name}"\n    # TODO: say it louder\n    return message\n\n\nclass Counter:\n    def __init__(self):\n        self.count = 0\n\n    def add(self, by=1):\n        self.count += by\n        return self.count\n\n\nif __name__ == "__main__":\n    print(greet(os.environ.get("USER", "sweep")))\n',
+    "main.py": "\n".join([
+        '"""A module the sweep opens."""', "", "import os", "", "", "def greet(name):", '    """Say hello."""',
+        '    message = f"hello {name}"', "    # TODO: say it louder", "    return message", "", "", "class Counter:",
+        "    def __init__(self):", "        self.count = 0", "", "    def add(self, by=1):", "        self.count += by",
+        "        return self.count", "", "", 'if __name__ == "__main__":',
+        '    print(greet(os.environ.get("USER", "sweep")))', "",
+    ]),
     "app.js": "export function sum(values) {\n  let total = 0;\n  for (const value of values) {\n    total += value;\n  }\n  return total;\n}\n\nconsole.log(sum([1, 2, 3]));\n",
     "lib.rs": "pub fn twice(n: i32) -> i32 {\n    n * 2\n}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn doubles() {\n        assert_eq!(super::twice(2), 4);\n    }\n}\n",
     "README.md": "# Sweep\n\nA tree the sweep makes.\n\n- one\n- two\n\n```python\nprint('hi')\n```\n",
@@ -100,6 +106,15 @@ class Window:
             import harness_win32 as win
 
             win.keys_sent(self.handle, list(names))
+
+    def escaped(self):
+        """What a form left open closed: each dialog of the system that the window opened, then the window's own with
+        Escape."""
+        if os.name == "nt" and self.alive():
+            import harness_win32 as win
+
+            win.dialogs_closed(self.process.pid)
+        self.keys("Escape")
 
     def shot(self, path):
         """The window's whole frame read off the screen into the PNG at `path`."""

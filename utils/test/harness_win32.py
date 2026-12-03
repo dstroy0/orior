@@ -1,8 +1,9 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""The Windows calls the harness's window commands make, through ctypes alone: the processes running and each one's
-program, memory and job; a process's main window, its place and its move to a display; a picture of the screen written
-as PNG. Every call here answers on Windows only; the window commands say so elsewhere."""
+"""The Windows calls that the harness's window commands make, through ctypes alone. They read the processes that run,
+and each one's program, memory and job. They find a process's main window and its place, and move it to a display.
+They write a picture of the screen as PNG. Every call here answers on Windows only; the window commands say so
+elsewhere."""
 
 import ctypes
 import struct
@@ -41,6 +42,9 @@ PW_RENDERFULLCONTENT = 2
 GW_OWNER = 4
 GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x00000080
+# the window class of the system's dialogs, and the message that a close box sends
+DIALOG_CLASS = "#32770"
+WM_CLOSE = 0x0010
 SRCCOPY = 0x00CC0020
 BI_RGB = 0
 DIB_RGB_COLORS = 0
@@ -177,7 +181,7 @@ def process_tree(root_id):
 
 
 def image_path(process_id):
-    """The full path of a process's program, or an empty string where it cannot be asked."""
+    """The full path of a process's program, or an empty string where the system does not answer for the process."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, process_id)
     if not handle:
         return ""
@@ -198,7 +202,7 @@ def alive(process_id):
 
 
 def ended(process_id, wait_ms=5000):
-    """The process ended and waited for. True where it is gone."""
+    """The process ended and waited for. True where it no longer runs."""
     handle = kernel32.OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, False, process_id)
     if not handle:
         return not alive(process_id)
@@ -231,7 +235,7 @@ kernel32.VirtualQueryEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p, ctypes.POI
 
 def regions(process_id):
     """Every region of a process's address space: (base, allocation base, bytes, state, type, protect), as
-    VirtualQueryEx walks them; empty where the process cannot be asked."""
+    VirtualQueryEx walks them. Empty where the system does not answer for the process."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, process_id)
     if not handle:
         return []
@@ -248,8 +252,8 @@ def regions(process_id):
 
 
 def mapped_names(process_id, addresses):
-    """{address: the device path of the file mapped there}, for each of `addresses` a file backs; an address the
-    paging file backs, or that cannot be asked, has none."""
+    """{address: the device path of the file mapped there}, for each of `addresses` that a file backs. An address that
+    the paging file backs has none. An address that the system does not answer for has none."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, process_id)
     if not handle:
         return {}
@@ -263,8 +267,8 @@ def mapped_names(process_id, addresses):
 
 
 def memory(process_id):
-    """(private working set bytes, working set bytes, commit bytes) of a process, as the system counts them; None
-    where it cannot be asked."""
+    """(private working set bytes, working set bytes, commit bytes) of a process, as the system counts them. None
+    where the system does not answer for the process."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, process_id)
     if not handle:
         return None
@@ -286,8 +290,8 @@ def memory(process_id):
 
 
 def resident_pages(process_id):
-    """The virtual addresses of every page of a process's working set, as the system lists them; empty where the
-    process cannot be asked."""
+    """The virtual addresses of every page of a process's working set, as the system lists them. Empty where the
+    system does not answer for the process."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, False, process_id)
     if not handle:
         return []
@@ -311,7 +315,8 @@ class FileTime(ctypes.Structure):
 
 
 def processor_seconds(process_id):
-    """The processor time a process has used, user and kernel, in seconds; None where it cannot be asked."""
+    """The processor time that a process used, user and kernel, in seconds. None where the system does not answer for
+    the process."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, process_id)
     if not handle:
         return None
@@ -339,21 +344,22 @@ MOUSEEVENTF_MOVE = 0x0001
 
 
 def mouse_nudged(dx, dy):
-    """The system's mouse moved by dx, dy of its own counts, as the device sends a motion: the raw input carries the
-    counts as they are, and the cursor moves by them through the system's speed curve."""
+    """The system's mouse moved by dx, dy of its own counts, as the device sends a motion. The raw input carries the
+    counts as they are. The cursor moves by them through the system's speed curve."""
     user32.mouse_event(MOUSEEVENTF_MOVE, int(dx), int(dy), 0, 0)
 
 
 def cursor_click(x, y):
-    """The system's own cursor moved to the screen point x, y and its left button pressed and let go there, as the
-    mouse does, the input going to whatever window lies under it."""
+    """The system's own cursor moved to the screen point x, y, and its left button pressed and let go there, as the
+    mouse does. The input goes to the window under the cursor."""
     cursor_set(x, y)
     user32.mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0)
     user32.mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
 
 
 def handle_count(process_id):
-    """The handles a process holds open, as the system counts them; None where it cannot be asked."""
+    """The handles a process holds open, as the system counts them. None where the system does not answer for the
+    process."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, process_id)
     if not handle:
         return None
@@ -389,7 +395,7 @@ def system_times():
 
 
 def in_job(process_id):
-    """(asked, in a job) for a process: whether the question was answered and its answer."""
+    """(asked, in a job) for a process: whether the system answered the question, and its answer."""
     handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, process_id)
     if not handle:
         return False, False
@@ -420,9 +426,10 @@ def threads_resumed(process_id):
 
 
 def job_joined(process_handle):
-    """A job of the harness's own with the process in it, so that every process it starts is in it too: the job's
-    handle, or None where the system refused one. The process is started with CREATE_SUSPENDED and let run after it
-    joins (threads_resumed); a process already running may start a child before it joins, and that child stays out."""
+    """A job of the harness's own with the process in it. Every process that the process starts is then in it too.
+    The call gives the job's handle, or None where the system refused one. The caller starts the process with
+    CREATE_SUSPENDED and lets it run after it joins (threads_resumed). A process that already runs can start a child
+    before it joins, and that child stays out."""
     job = kernel32.CreateJobObjectW(None, None)
     if not job:
         return None
@@ -438,8 +445,8 @@ def job_ended(job):
 
 
 def job_processor_seconds(job):
-    """The processor time every process assigned to the job has used, the ended ones with the running, in seconds; None
-    where it cannot be read."""
+    """The processor time that every process of the job used, the ended ones with those that run, in seconds. None
+    where the system does not answer for the job."""
     accounting = JobAccounting()
     if not kernel32.QueryInformationJobObject(job, JOB_BASIC_ACCOUNTING, ctypes.byref(accounting),
                                               ctypes.sizeof(JobAccounting), None):
@@ -449,7 +456,7 @@ def job_processor_seconds(job):
 
 def main_window(process_id):
     """(handle, title) of a process's main window, the visible unowned one that is no tool window, or (0, "") where
-    it has none yet. The pointer's surface is a tool window, so it is never the main window."""
+    it has none yet. The pointer's surface is a tool window. Thus it is never the main window."""
     found = []
 
     def seen(handle, _):
@@ -487,6 +494,27 @@ def titled_window(process_id, wanted):
     return found[0] if found else (0, "")
 
 
+def dialogs_closed(process_id):
+    """Each visible dialog of a process asked to close, as its close box asks it. The system's picker is one. The count
+    of them."""
+    found = []
+
+    def seen(handle, _):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+        if owner.value == process_id and user32.IsWindowVisible(handle):
+            kind = ctypes.create_unicode_buffer(64)
+            user32.GetClassNameW(handle, kind, 64)
+            if kind.value == DIALOG_CLASS:
+                found.append(handle)
+        return True
+
+    user32.EnumWindows(ENUM_WINDOWS(seen), 0)
+    for handle in found:
+        user32.PostMessageW(handle, WM_CLOSE, 0, 0)
+    return len(found)
+
+
 def window_rect(handle):
     """(left, top, right, bottom) of a window."""
     rect = wintypes.RECT()
@@ -505,8 +533,8 @@ VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RETURN = 0x10, 0x11, 0x12, 0x5B, 0x0D
 
 
 def _key_names():
-    """Every key of the keyboard by the name the window gives it, or the name the system gives a key the window does
-    not name: its virtual key, and 1 where it is one of the keys the keyboard marks extended."""
+    """Every key of the keyboard by the name that the window gives it. A key that the window does not name goes by the
+    name that the system gives it. Each holds its virtual key, and 1 where the keyboard marks the key extended."""
     names = {"Left": (0x25, 1), "Right": (0x27, 1), "Up": (0x26, 1), "Down": (0x28, 1), "Home": (0x24, 1),
              "End": (0x23, 1), "PageUp": (0x21, 1), "PageDown": (0x22, 1), "Insert": (0x2D, 1), "Delete": (0x2E, 1),
              "Backspace": (0x08, 0), "Tab": (0x09, 0), "Enter": (0x0D, 0), "Escape": (0x1B, 0), "Space": (0x20, 0),
@@ -556,8 +584,8 @@ BUTTON_MESSAGES = {"left": (WM_LBUTTONDOWN, WM_LBUTTONUP, MK_LBUTTON), "right": 
 
 
 def pointer_sent(handle, x, y, down, up, moved=(), button="left"):
-    """A press of `button`, left, right or middle, at x, y of the window's client posted to its queue where `down`, the
-    moves `moved` after it with the button down, and the release where `up`."""
+    """A press of `button`, left, right or middle, at x, y of the window's client, posted to its queue where `down`.
+    Then the moves `moved` with the button down, and the release where `up`."""
     import time
 
     pressed, released, down_bit = BUTTON_MESSAGES[button]
@@ -585,8 +613,9 @@ def pointer_moved(handle, places, pause):
 
 
 def _key_message(key, extended, down, alt):
-    """A key message and its lParam as the keyboard sends them for the virtual key `key`: down or up, the scan code
-    the layout gives the key, its extended mark, and the system's messages where Alt is down or the key is F10."""
+    """A key message and its lParam as the keyboard sends them for the virtual key `key`. They hold down or up, the
+    scan code that the layout gives the key, and its extended mark. Where Alt is down or the key is F10, they are the
+    system's messages."""
     scan = user32.MapVirtualKeyW(key, 0) & 0xFF
     system = alt or key == 0x79
     low = 1 | (scan << 16) | (KEY_EXTENDED if extended else 0) | (KEY_ALT_DOWN if alt else 0)
@@ -596,9 +625,10 @@ def _key_message(key, extended, down, alt):
 
 
 def _chord(name):
-    """The modifiers' virtual keys and the key's, with its extended mark, a chord names: Mod+Shift+Z, F5, Numpad3,
-    0x5B for a virtual key by its number, or one character, the key the layout types it on with Shift where it asks
-    for Shift, Ctrl or Alt it asks for being out of a chord's reach; None where no key types the character."""
+    """The modifiers' virtual keys and the key's, with its extended mark, that a chord names. A chord is Mod+Shift+Z,
+    F5, Numpad3, or 0x5B for a virtual key by its number. A chord can also be one character. It then names the key
+    that the layout types the character on, with Shift where the layout asks for Shift. A chord does not reach Ctrl or
+    Alt that the layout asks for. None where no key types the character."""
     if name == "+":
         head, key = "", "+"
     elif name.endswith("++"):
@@ -632,9 +662,9 @@ def _chord(name):
 
 
 def _keyboard_state(thread, down):
-    """The keyboard state the window's thread translates its keys by: the keys `down` pressed, each modifier's left key
-    with it, and every other key up and every lock off. The harness's thread shares the window's input while it sets
-    it."""
+    """The keyboard state that the window's thread translates its keys by. It holds the keys `down` down, each with
+    the left key of its modifier. Every other key is up and every lock is off. The harness's thread shares the window's
+    input while it sets the state."""
     state = (ctypes.c_ubyte * 256)()
     for key in down:
         state[key] = 0x80
@@ -671,8 +701,8 @@ def _focused(thread):
 
 
 def _modifiers_up(handle, thread, modifiers, alt):
-    """Each modifier's release posted to the window and, as a keyboard sends it, to the window of its thread that holds
-    the focus now, where a key opened another window that took the focus."""
+    """Each modifier's release posted to the window. A key can open another window that takes the focus. The release
+    then also goes to the window of the thread that holds the focus now, as a keyboard sends it."""
     focused = _focused(thread)
     targets = [handle] + ([focused] if focused and (focused != handle) else [])
     for target in targets:
@@ -682,12 +712,15 @@ def _modifiers_up(handle, thread, modifiers, alt):
 
 
 def keys_sent(handle, names):
-    """The keys `names` pressed in the window as the keyboard presses them, each a chord the window names, Mod+Shift+Z,
-    F5 or Right, a virtual key by its number, 0x5B, or one character, any the layout types: the modifiers down first, the
-    key down and up as the keyboard sends it with its scan code, and the modifiers up after it, the window's thread
-    reading the same keys down while it translates the key into the character the keyboard types. A
-    character no key types, or one the layout types with Ctrl or Alt, goes as the character itself. Everything is
-    posted to the window's own queue: no focus is needed and nothing reaches another window."""
+    """The keys `names` pressed in the window as the keyboard presses them. Each is a chord that the window names, as
+    Mod+Shift+Z, F5 or Right. It can also be a virtual key by its number, as 0x5B, or one character that the layout
+    types.
+
+    The modifiers go down first. The key goes down and up with its scan code, as the keyboard sends it. The
+    modifiers go up after it. The window's thread reads the same keys down while it translates the key into its
+    character. A character that no key types goes as the character itself, and so does one that needs Ctrl or Alt.
+
+    Everything goes to the window's own queue. The window needs no focus, and nothing reaches another window."""
     import time
 
     thread = user32.GetWindowThreadProcessId(handle, None)
@@ -719,8 +752,8 @@ def keys_sent(handle, names):
 
 
 def chars_sent(handle, text):
-    """Each character of `text` posted to the window as the character typed, its UTF-16 units one message each, a
-    character past the basic plane its two surrogates, with no key pressed for it."""
+    """Each character of `text` posted to the window as the character typed, with no key pressed for it. Each of its
+    UTF-16 units goes in one message. A character past the basic plane goes as its two surrogates."""
     import time
 
     for character in text:
@@ -733,8 +766,8 @@ def chars_sent(handle, text):
 
 
 def wheel_sent(handle, x, y, rows):
-    """The wheel turned at x, y of the window's client by `rows` notches, toward the reader where positive, as the
-    system sends it: its delta in the high word and the place on the screen."""
+    """The wheel turned at x, y of the window's client by `rows` notches, toward the reader where positive. The message
+    goes as the system sends it, with its delta in the high word and the place on the screen."""
     point = wintypes.POINT(x, y)
     user32.ClientToScreen(handle, ctypes.byref(point))
     delta = (-rows * WHEEL_DELTA) & 0xFFFF
@@ -744,8 +777,8 @@ def wheel_sent(handle, x, y, rows):
 
 def wheel_units_sent(handle, x, y, units, across=False):
     """The wheel turned at x, y of the window's client by `units` of WHEEL_DELTA's 120 a notch, toward the reader
-    where positive, as a touchpad or a free wheel sends parts of a notch; `across` turns the sideways wheel, to the
-    right where positive."""
+    where positive. A touchpad or a free wheel sends parts of a notch in this way. `across` turns the sideways wheel,
+    to the right where positive."""
     point = wintypes.POINT(x, y)
     user32.ClientToScreen(handle, ctypes.byref(point))
     message = WM_MOUSEHWHEEL if across else WM_MOUSEWHEEL
@@ -803,9 +836,9 @@ class DisplayConfigWhiteLevel(ctypes.Structure):
     _fields_ = [("header", DisplayConfigHeader), ("level", ctypes.c_uint32)]
 
 
-# QueryDisplayConfig's active paths, and the types of DisplayConfigGetDeviceInfo asked: a source's GDI name, a target's
-# advanced color state and its white level for SDR content. A path is 72 bytes, its source's adapter and id at 0 and 8
-# and its target's at 20 and 28; a mode is 64 bytes and is not read.
+# QueryDisplayConfig's active paths, and the types that DisplayConfigGetDeviceInfo asks for. They are a source's GDI
+# name, a target's advanced color state, and its white level for SDR content. A path is 72 bytes, its source's adapter
+# and id at 0 and 8 and its target's at 20 and 28. A mode is 64 bytes, and the harness does not read it.
 QDC_ONLY_ACTIVE_PATHS = 2
 GET_SOURCE_NAME = 1
 GET_ADVANCED_COLOR_INFO = 9
@@ -816,7 +849,8 @@ MODE_BYTES = 64
 
 def sdr_white(device):
     """How a display composes SDR content, for the display named `device` as \\\\.\\DISPLAY1: (advanced color on, the
-    linear scRGB value SDR white is at, 1.0 being 80 nits). Off, or where the system cannot be asked, (False, 1.0)."""
+    linear scRGB value of SDR white, where 1.0 is 80 nits). (False, 1.0) where it is off, or where the system does not
+    answer."""
     paths_count = ctypes.c_uint32()
     modes_count = ctypes.c_uint32()
     if user32.GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, ctypes.byref(paths_count), ctypes.byref(modes_count)) != 0:

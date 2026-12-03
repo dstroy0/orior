@@ -945,6 +945,85 @@ void window_clone_step(void)
     }
 }
 
+// The states of the system's picker: none open, open, closed on a path, and closed with none
+#define GUI_WINDOW_PICK_IDLE 0u
+#define GUI_WINDOW_PICK_OPEN 1u
+#define GUI_WINDOW_PICK_CHOSEN 2u
+#define GUI_WINDOW_PICK_NONE 3u
+
+// The system's picker for a command of File with no words, on a thread of its own. It holds the command, the kind of
+// pick, the path that the user chose, and the thread. The window's thread writes the rest only while the state is
+// GUI_WINDOW_PICK_IDLE. The picker's thread writes the path and the state, and then wakes the window
+typedef struct
+{
+    char name[CLI_NAME_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    unsigned int type;
+    CliThread thread;
+    EMBED_ALIGN(64) embed_atomic_u32 state;
+} GuiWindowPick;
+
+static GuiWindowPick s_pick;
+
+// the picker run on its own thread, with its end stored and the window woken
+static void window_pick_run(void *context)
+{
+    GuiWindowPick *const pick = (GuiWindowPick *)context;
+    const int chosen = EMBED_CALL(cli_path_capacity_internal.file_pick, CliPathCapacityCtx, .path_out = pick->path,
+                                  .capacity_bytes = sizeof(pick->path), .type = pick->type);
+    EMBED_ATOMIC_STORE(&pick->state, chosen ? GUI_WINDOW_PICK_CHOSEN : GUI_WINDOW_PICK_NONE);
+    if (g_window_woken != NULL)
+    {
+        g_window_woken();
+    }
+}
+
+// The system's picker opened for the command `name` of File, with the kind of pick in `at`. The window goes on while
+// the picker is open, and window_pick_step runs the command on the path that the user chose. 1, or 0 with a notice
+int window_pick_open(const GuiWindowCtx *args)
+{
+    if (EMBED_ATOMIC_LOAD(&s_pick.state) != GUI_WINDOW_PICK_IDLE)
+    {
+        cli_notice_post(
+            &(CliNoticesCfg){.text = "The system's picker is open. Choose in it or close it.", .failed = 1});
+        return 0;
+    }
+    if (cellul.copy(&(CatenaFinitaCfg){.dst = s_pick.name, .src = args->name, .cap = sizeof(s_pick.name)}) == 0u)
+    {
+        return 0;
+    }
+    s_pick.type = args->at;
+    s_pick.thread = (CliThread){window_pick_run, &s_pick};
+    // the state goes to open before the thread starts, and the thread's end stores the next state after this store
+    EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_OPEN);
+    if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_pick.thread))
+    {
+        EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_IDLE);
+        cli_notice_post(&(CliNoticesCfg){.text = "The system's picker could not start.", .failed = 1});
+        return 0;
+    }
+    return 1;
+}
+
+// The end of the picker, taken on the window's thread. Its command runs on the path that the user chose. A picker that
+// the user closed with no path ends with no notice
+void window_pick_step(const GuiWindowCtx *args)
+{
+    const embed_u32 state = EMBED_ATOMIC_LOAD(&s_pick.state);
+    if (state == GUI_WINDOW_PICK_CHOSEN)
+    {
+        const char *const words[1] = {s_pick.path};
+        (void)EMBED_CALL(window_file_run, GuiWindowCtx, .window = args->window, .name = s_pick.name, .words = words,
+                         .count = 1u);
+        args->window->pending = 1;
+        EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_IDLE);
+    }
+    else if (state == GUI_WINDOW_PICK_NONE)
+    {
+        EMBED_ATOMIC_STORE(&s_pick.state, GUI_WINDOW_PICK_IDLE);
+    }
+}
+
 // the trust question asked in the dialog: Trust or Do not trust, the answer taken at the next tick
 int window_trust_ask(const GuiWindowCtx *args)
 {

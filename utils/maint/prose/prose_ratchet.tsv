@@ -772,7 +772,6 @@ ui/query/src/query_internal.h	1
 ui/query/src/runs/leaves.c	1
 ui/test/docker/Dockerfile	10
 ui/test/docker/windows/Dockerfile	3
-ui/test/isolated.py	1
 ui/test/systems/alpine/Dockerfile	1
 ui/test/systems/arch/Dockerfile	1
 ui/test/systems/debian/Dockerfile	2
@@ -1121,7 +1120,6 @@ utils/test/harness_evidence.py	2
 utils/test/harness_package.py	6
 utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
-utils/test/harness_win32.py	37
 utils/test/harness_window_host.py	10
 utils/test/harness_window_test.py	6
 utils/test/harness_wsl.py	16
