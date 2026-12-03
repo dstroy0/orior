@@ -516,7 +516,6 @@ includes/platform/posix/posix_executables.c	1
 includes/platform/posix/posix_interface.c	1
 includes/platform/posix/posix_keychain.c	1
 includes/platform/posix/posix_qry_run.c	2
-includes/platform/posix/posix_query.c	1
 includes/platform/posix/posix_registry.c	2
 includes/platform/posix/posix_sea.c	1
 includes/platform/posix/posix_system.c	1
@@ -530,7 +529,6 @@ includes/platform/windows/windows_keychain.c	1
 includes/platform/windows/windows_picker.c	1
 includes/platform/windows/windows_processes.c	3
 includes/platform/windows/windows_qry_run.c	2
-includes/platform/windows/windows_query.c	1
 includes/platform/windows/windows_registry.c	1
 includes/platform/windows/windows_runner.c	1
 includes/platform/windows/windows_sea.c	1
@@ -678,7 +676,6 @@ ui/cli/src/code/symbols_internal.h	2
 ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/cli_internal.h	2
-ui/cli/src/command_line/rings.h	11
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1
 ui/cli/src/comms/comms_view.c	1
@@ -758,7 +755,6 @@ ui/plugins/sonarqube/bindings.js	1
 ui/plugins/sonarqube/files.js	1
 ui/plugins/sonarqube/status.js	3
 ui/query/src/learn/tables_internal.h	1
-ui/query/src/query_internal.h	1
 ui/query/src/runs/leaves.c	1
 ui/test/docker/Dockerfile	10
 ui/test/docker/windows/Dockerfile	3

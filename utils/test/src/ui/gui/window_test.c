@@ -17,6 +17,7 @@
 #include "../../../../../ui/cli/src/builds/builds.h"
 #include "../../../../../ui/cli/src/code/references.h"
 #include "../../../../../ui/cli/src/code/symbols_tree.h"
+#include "../../../../../ui/cli/src/command_line/command_job.h"
 #include "../../../../../ui/cli/src/command_line/command_line.h"
 #include "../../../../../ui/cli/src/comms/sessions.h"
 #include "../../../../../ui/cli/src/databases/db.h"
@@ -159,6 +160,43 @@ static int asked(const char *command, const char *word)
 {
     const char *const words[1] = {word};
     return asked_words(command, words, (word != NULL) ? 1u : 0u);
+}
+
+// The tab displayed checked as the printed tab of `command`, whose command ended. Its screen holds `printed`, what the
+// command wrote, and then the end of the command. The check reads `about` as its sentence
+static void command_printed_checked(const char *command, const char *printed, const char *about)
+{
+    const CliTerminalPanel panel = cli_terminal_tabs_panel();
+    char label_text[CLI_LABEL_MAX_LEN];
+    VerbaLinea label = {label_text, sizeof(label_text), 0ULL};
+    // the tab displayed is a place among the tabs, which an unsigned int counts
+    const int ended =
+        (panel.displayed >= 0) &&
+        cli_terminal_tabs_label(&(CliTerminalTabsCfg){.at = (unsigned int)panel.displayed, .label_out = &label});
+    (void)mmgr_line_finish(&label);
+    CliTerminalView view = {0};
+    char state[64];
+    char screen_text[8192];
+    VerbaLinea screen = {screen_text, sizeof(screen_text), 0ULL};
+    const int read = cli_terminal_tabs_view(&(CliTerminalTabsCfg){.view = 0u, .out = &view}) && (view.key != NULL) &&
+                     (view.rows != 0u) &&
+                     cli_document_lines_read(&(CliDocumentKeyCfg){.key = view.key,
+                                                                  .first = view.xterm_line,
+                                                                  .last = view.xterm_line + view.rows - 1ULL,
+                                                                  .state = state,
+                                                                  .capacity = sizeof(state),
+                                                                  .out = &screen});
+    (void)mmgr_line_finish(&screen);
+    cli_check(
+        ended &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = label_text, .cap = sizeof(label_text), .other = command, .other_cap = CLI_LABEL_MAX_LEN}) &&
+            read &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = screen_text, .cap = sizeof(screen_text), .other = printed, .other_cap = 64u}) &&
+            cellul.has(&(CatenaFinitaCfg){
+                .src = screen_text, .cap = sizeof(screen_text), .other = "[exited ", .other_cap = 8u}),
+        about);
 }
 
 // the key `name` pressed as the system passes it on
@@ -2861,8 +2899,19 @@ static void commands_run_checked(void)
               "Ctrl+E opens Recent Files, the file box with no text, which lists the files opened last first");
     key_pressed("Escape");
     cli_check(asked("servers-stop-idle", NULL), "servers-stop-idle runs");
+    // A command that impero runs in its console runs on a job of the window itself. It prints on a tab of its own,
+    // which starts no shell
     cli_check(asked("about", NULL) && cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = "terminal-keys"}),
-              "a command the command line runs, about, runs in a terminal tab that takes the keys");
+              "a command the command line runs, about, runs in the window, its tab with the keys");
+    cli_command_job_waited();
+    stepped();
+    command_printed_checked("about", "imp ", "and its tab prints what it writes, then its end");
+    (void)asked("terminal-close", NULL);
+    // A command that impero runs at a terminal runs the same way. Its refusal prints on its tab, and it ends with 2
+    cli_check(asked("branch-delete", NULL), "a command of the terminal, branch-delete, runs in the window");
+    cli_command_job_waited();
+    stepped();
+    command_printed_checked("branch-delete", "[exited 2]", "and with no branch named it ends refused on its tab");
     (void)asked("terminal-close", NULL);
     cli_check(!asked("open-repository", NULL), "open-repository without an address is refused");
     // A folder that is not a repository: the clone runs on its own thread, fails, and the window says why

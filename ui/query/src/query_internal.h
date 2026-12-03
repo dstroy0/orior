@@ -81,7 +81,7 @@ typedef struct
     unsigned int capacity;
 } QueryPaths;
 
-// the cell of `count` paths, taken in place of what the list held. Returns 1, or 0 where the cells refuse it and the
+// the cell of `count` paths, taken in place of the list's cell. Returns 1, or 0 where the cells refuse it and the
 // list has no capacity (tools/tools.c)
 int query_paths_alloc(const QueryPathsCtx *args);
 
@@ -193,8 +193,14 @@ int query_terminal_is(void);
 // snprintf writes. Returns the line's whole length, `capacity` or more where the code cut it, or QRY_MEMBER_UNREAD at
 // the input's end (windows_query.c, posix_query.c)
 unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args);
-// the `length` bytes of `text` written to the standard output, or to its errors (windows_query.c, posix_query.c)
+// The `length` bytes of `text` written to the standard output, or to its errors. Where this thread has a sink, the
+// bytes go to the sink in place of them (windows_query.c, posix_query.c)
 void query_terminal_write(const QueryErrorsCtx *args);
+// The sink of this thread's writes to the terminal set to `sink`, or taken away where `sink` is NULL. Each write goes
+// into the line, the errors with the output, and a line that ends goes to its flush (query_calls.c)
+void query_terminal_sink(const QueryErrorsCtx *args);
+// 1 where this thread has a sink and the bytes of `text` went into it, else 0 (query_calls.c)
+int query_terminal_sunk(const QueryErrorsCtx *args);
 
 // `text` printed through the context's sink, and passed to the run this process is a member of as its console
 void query_print(const QueryTextCtx *args);
@@ -472,6 +478,7 @@ struct QueryErrorsCtx
     int errors;
     const char *text;
     unsigned long long length;
+    VerbaLinea *sink;
 };
 
 struct QueryWriterCtx
@@ -718,10 +725,12 @@ EMBED_TABLE_STORAGE QueryCapacityLineNs query_capacity_line_internal EMBED_UNUSE
 typedef struct
 {
     void (*terminal_write)(const QueryErrorsCtx *args);
+    void (*terminal_sink)(const QueryErrorsCtx *args);
 } QueryErrorsNs;
-EMBED_TABLE_LAYOUT(QueryErrorsNs, terminal_write);
+EMBED_TABLE_LAYOUT(QueryErrorsNs, terminal_write, terminal_sink);
 EMBED_TABLE_STORAGE QueryErrorsNs query_errors_internal EMBED_UNUSED = {
     .terminal_write = query_terminal_write,
+    .terminal_sink = query_terminal_sink,
 };
 
 typedef struct

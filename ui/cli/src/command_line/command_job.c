@@ -1,0 +1,163 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// command_job.c: a command of the window's menus that impero runs at a terminal or in its console, run on a bounded job
+// of the window. A command of the terminal writes into a line, and a command of the console writes to the terminal.
+// The job sets this line as the sink of its own thread's writes to the terminal, and so both go into it. Each flush
+// of the line prints what it holds on the command's printed tab
+#include "command_job.h"
+#include "../terminal/terminal_tabs.h"
+#include "at_terminal.h"
+#include "command_line_internal.h"
+#include "commands.h"
+#include "embed_atomic.h"
+
+// The one command that runs: its thread, the tree's top folder, and the command. Then the texts of its words and the
+// words that point into them, with how many there are. Then the number of its printed tab, and whether it is a command
+// of the terminal or of the console. Last, 1 while the job runs, and whether a job started that no wait took yet
+static struct
+{
+    CliThread thread;
+    char root[CLI_PATH_MAX_LEN];
+    char command[CLI_LABEL_MAX_LEN];
+    char text[CLI_COMMAND_JOB_BYTES];
+    const char *words[CLI_COMMAND_JOB_WORDS + 1u];
+    unsigned int count;
+    unsigned int number;
+    int terminal;
+    embed_atomic_u32 running;
+    int started;
+} s_command_job;
+
+// the flush of the job's line: the `size` bytes of `bytes` printed on the job's tab
+static int command_job_flushed(void *context, const char *bytes, size_t size)
+{
+    (void)context;
+    cli_terminal_tabs_print(&(CliTerminalTabsCfg){.number = s_command_job.number, .bytes = bytes, .length = size});
+    return 1;
+}
+
+// The job: the command run to its end, as impero runs it. What it writes prints on its tab, and then its end prints
+// with its code
+static void command_job_run(void *context)
+{
+    (void)context;
+    char stage[CLI_COMMAND_JOB_STAGE];
+    VerbaLinea line = {.out = stage, .capacity = sizeof(stage), .at = 0u, .flush = command_job_flushed};
+    EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = &line);
+    long long code = 0;
+    // a window with no tree names none
+    const char *const root = (s_command_job.root[0] != '\0') ? s_command_job.root : NULL;
+    if (s_command_job.terminal)
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const int ran = EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg,
+                                   .command = s_command_job.command, .root = root, .request = s_command_job.words,
+                                   .count = s_command_job.count, .out = &line, .err_msg = &err_msg);
+        if (!ran)
+        {
+            (void)mmgr_line_put_n(&line, why, mmgr_line_finish(&err_msg));
+            mmgr_line_ch(&line, '\n');
+        }
+        code = ran ? 0 : CLI_WRONG;
+    }
+    else
+    {
+        code = EMBED_CALL(cli_command_line_words_count_internal.console, CliCommandLineWordsCountCtx,
+                          .words = s_command_job.words, .count = s_command_job.count, .named = root,
+                          .command = s_command_job.command);
+    }
+    (void)mmgr_line_flush(&line);
+    EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = NULL);
+    cli_terminal_tabs_print(&(CliTerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = code});
+    EMBED_ATOMIC_STORE(&s_command_job.running, 0u);
+}
+
+// the item of the command `name` into `item`: 1, or 0 where the menus have no such command
+static int command_job_item(const char *name, CliItem *item)
+{
+    return cli_menus_named(&(CliMenusCfg){.name = name, .item = item}) ||
+           cli_chain_item(&(CliCommandsMenuCfg){.word_text = name, .item = item});
+}
+
+int cli_command_job_is(const CliCommandJobCfg *args)
+{
+    CliItem item;
+    return command_job_item(args->name, &item) && (item.terminal || item.console);
+}
+
+int cli_command_job_start(const CliCommandJobCfg *args)
+{
+    if (EMBED_ATOMIC_LOAD(&s_command_job.running) != 0u)
+    {
+        mmgr_line_put(args->err_msg, "The command ");
+        mmgr_line_put(args->err_msg, s_command_job.command);
+        mmgr_line_put(args->err_msg, " runs already.");
+        return 0;
+    }
+    cli_command_job_waited();
+    CliItem item;
+    const unsigned long long name_length =
+        cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_command_job.command)});
+    const unsigned long long root_length =
+        (args->root != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = args->root, .cap = sizeof(s_command_job.root)})
+                             : 0ULL;
+    // the words fit their room, each with its end, before the call takes any of them
+    unsigned long long bytes = 0ULL;
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        bytes += cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_COMMAND_JOB_BYTES}) + 1ULL;
+    }
+    if (!command_job_item(args->name, &item) || (name_length >= sizeof(s_command_job.command)) ||
+        (root_length >= sizeof(s_command_job.root)) || (args->count > CLI_COMMAND_JOB_WORDS) ||
+        (bytes > CLI_COMMAND_JOB_BYTES))
+    {
+        mmgr_line_put(args->err_msg, "The command ");
+        mmgr_line_put(args->err_msg, args->name);
+        mmgr_line_put(args->err_msg, " has no room for its words.");
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = s_command_job.command, .src = args->name, .bytes = name_length + 1ULL});
+    memor.cpy(&(MemoriaCfg){
+        .dst = s_command_job.root, .src = (args->root != NULL) ? args->root : "", .bytes = root_length + 1ULL});
+    unsigned long long used = 0ULL;
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const unsigned long long length =
+            cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_COMMAND_JOB_BYTES});
+        memor.cpy(&(MemoriaCfg){.dst = s_command_job.text + used, .src = args->words[at], .bytes = length + 1ULL});
+        s_command_job.words[at] = s_command_job.text + used;
+        used += length + 1ULL;
+    }
+    s_command_job.words[args->count] = NULL;
+    s_command_job.count = args->count;
+    s_command_job.terminal = item.terminal;
+    if (!cli_terminal_tabs_printed(&(CliTerminalTabsCfg){.name = args->name, .number_out = &s_command_job.number}))
+    {
+        mmgr_line_put(args->err_msg, "The terminal has no room for the command.");
+        return 0;
+    }
+    EMBED_ATOMIC_STORE(&s_command_job.running, 1u);
+    s_command_job.thread = (CliThread){command_job_run, NULL, PLATFORM_PRIORITY_WORK, {0}, 0u};
+    s_command_job.started = 1;
+    // the job never runs on the window's thread, which alone takes its prints. A full ring of prints would wait there
+    // for that thread for good
+    if (!EMBED_CALL(cli_thread_internal.job_start, CliThreadCtx, .thread = &s_command_job.thread))
+    {
+        s_command_job.started = 0;
+        EMBED_ATOMIC_STORE(&s_command_job.running, 0u);
+        cli_terminal_tabs_print(&(CliTerminalTabsCfg){.number = s_command_job.number, .ended = 1, .code = CLI_NO_CODE});
+        mmgr_line_put(args->err_msg, "No thread is free for the command.");
+        return 0;
+    }
+    return 1;
+}
+
+void cli_command_job_waited(void)
+{
+    if (s_command_job.started)
+    {
+        EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_command_job.thread);
+        s_command_job.started = 0;
+    }
+}

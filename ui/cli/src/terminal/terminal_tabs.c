@@ -17,6 +17,9 @@
 // A shell starts the first time its tab shows. It starts in the folder that its tab last was in, where that is a
 // folder, and else in the tree's top folder. One that ended starts again at the next key typed into it.
 //
+// A printed tab starts no shell. It prints what a command of the window's menus writes, and then the command's end. The
+// text comes on a ring from the command's thread, and each step prints what waits.
+//
 // The terminal stores its place as a value of orior's folder TERMINAL_PLACE_REST_MS after the last change, and as the
 // window ends. The place is whether the panel is open, the tab displayed and the one beside it, the height, and each
 // tab's number and folder. The terminal reads it back as the window starts.
@@ -24,6 +27,7 @@
 #include "embed_types.h"
 
 #include "../command_line/pool.h"
+#include "../command_line/rings.h"
 #include "../editor/pages.h"
 #include "../editor/view.h"
 #include "../machine/state.h"
@@ -63,17 +67,25 @@
 #define TERMINAL_RUN_WORDS 32u
 #define TERMINAL_RUN_BYTES 4096u
 
+// a tab with a shell, a printed tab whose command runs, and a printed tab whose command ended
+#define TERMINAL_SHELL 0u
+#define TERMINAL_PRINTING 1u
+#define TERMINAL_PRINTED 2u
+
 // One tab: its xterm, which knows where in the text its rows and its history are, and its shell. Also whether the xterm
 // has a size yet, and whether its text is in the store with its view open. Also its number, which names its key and its
 // file, the key, and the file's path. Then the lines the file keeps, and the clock's reading when the shell last wrote.
 // Then the folder that its shell last reported, or the one read back for it, empty for none.
 //
 // Last, the program and its words that the tab runs in place of the reader's shell. They are the texts, and the words
-// that point into them with NULL after the last. The first is NULL where the tab runs the reader's shell
+// that point into them with NULL after the last. The first is NULL where the tab runs the reader's shell. A printed tab
+// holds the name of its command there, and its shell never starts. Its mark goes from TERMINAL_PRINTING as its command
+// starts to TERMINAL_PRINTED as the command ends
 typedef struct
 {
     CliTerminalXterm xterm;
     CliTerminalShell shell;
+    unsigned int printed;
     int sized;
     int stored;
     unsigned int number;
@@ -120,6 +132,28 @@ static TerminalModel s_terminal = {
 static TerminalTab s_tab_places[TERMINAL_TABS_MAX];
 static unsigned char s_tab_taken[TERMINAL_TABS_MAX];
 
+// A print on its way: the number of its tab, whether it is the end of the command, with its code, and its text's
+// bytes. The text follows the record in the print's movable cell
+typedef struct
+{
+    unsigned int number;
+    int ended;
+    long long code;
+    unsigned long long length;
+} TerminalPrint;
+
+// The ring of the prints, its places the printed part of the rings block, positioned as the terminal restores. Its
+// turnstiles, zeros at rest, and the next ticket that a thread takes. The next ticket that the window's thread pops,
+// which that thread alone touches. The wake that a thread sleeps on while every place is in flight, and the wake of the
+// window's thread. Last, 1 once the terminal ended, after which a print goes nowhere
+static EmbedTicketRing s_prints = {.mask = (1u << CLI_TERMINAL_PRINTED_SHIFT) - 1u};
+static EmbedTurnstiles s_prints_turnstiles;
+static embed_atomic_u32 s_prints_ticket;
+static embed_u32 s_prints_taken;
+static CliWake s_prints_room = CLI_WAKE_INIT;
+static void (*s_prints_woken)(void);
+static embed_atomic_u32 s_prints_closed;
+
 typedef struct
 {
     int at;
@@ -145,6 +179,7 @@ typedef struct
     const char *path;
     const char *key;
     const TerminalTab *tab_read;
+    const TerminalPrint *print;
 } TerminalCtx;
 
 // a tab's place made free as the tab goes
@@ -613,7 +648,8 @@ EMBED_INLINE void terminal_fit(const TerminalCtx *args)
             EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = tab->xterm.base);
         }
     }
-    if (tab->sized && s_terminal.open && (tab->shell.state == CLI_TERMINAL_SHELL_IDLE))
+    if (tab->sized && s_terminal.open && (tab->printed == TERMINAL_SHELL) &&
+        (tab->shell.state == CLI_TERMINAL_SHELL_IDLE))
     {
         EMBED_CALL(terminal_start, TerminalCtx, .tab = tab);
     }
@@ -837,6 +873,11 @@ EMBED_INLINE void terminal_send(const TerminalCtx *args)
         return;
     }
     TerminalTab *const tab = s_terminal.tab[at];
+    // a printed tab has no shell, and the keys go nowhere
+    if (tab->printed != TERMINAL_SHELL)
+    {
+        return;
+    }
     if ((tab->shell.state != CLI_TERMINAL_SHELL_RUNNING) && tab->sized)
     {
         EMBED_CALL(terminal_start, TerminalCtx, .tab = tab);
@@ -923,6 +964,188 @@ int cli_terminal_tabs_run(const CliTerminalTabsCfg *args)
     tab->run[args->count + 1u] = NULL;
     EMBED_CALL(terminal_show, TerminalCtx, .at = added);
     return 1;
+}
+
+int cli_terminal_tabs_printed(const CliTerminalTabsCfg *args)
+{
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = TERMINAL_RUN_BYTES});
+    const int added = (length < TERMINAL_RUN_BYTES) ? EMBED_CALL(terminal_add, TerminalCtx, .number = 0u) : -1;
+    if (added < 0)
+    {
+        return 0;
+    }
+    TerminalTab *const tab = s_terminal.tab[added];
+    memor.cpy(&(MemoriaCfg){.dst = tab->run_text, .src = args->name, .bytes = length + 1ULL});
+    tab->run[0] = tab->run_text;
+    tab->run[1] = NULL;
+    tab->printed = TERMINAL_PRINTING;
+    *args->number_out = tab->number;
+    EMBED_CALL(terminal_show, TerminalCtx, .at = added);
+    return 1;
+}
+
+void cli_terminal_tabs_print(const CliTerminalTabsCfg *args)
+{
+    const unsigned long long length = args->ended ? 0ULL : args->length;
+    const TerminalPrint print = {args->number, args->ended, args->code, length};
+    // the print in a movable cell of its own, its text after its record. The call drops a print that the cells cannot
+    // meet, and every print after the terminal ended
+    const CarcerMovableEntry *const cell =
+        ((s_prints.slots != NULL) && (EMBED_ATOMIC_LOAD(&s_prints_closed) == 0u))
+            ? g_platform_guard->movable_buf_alloc(sizeof(print) + length, g_cli_terminal_owner)
+            : NULL;
+    if (cell == NULL)
+    {
+        return;
+    }
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &print, .bytes = sizeof(print)});
+    if (length != 0ULL)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = sizeof(print), .src = args->bytes, .bytes = length});
+    }
+    // a ticket taken, its place waited for where the ring is a lap behind, the cell's token pushed under it. The
+    // window's thread pops in ticket order
+    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_prints_ticket, 1u);
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_prints_room);
+        if (cli_ticket_room(&s_prints, ticket))
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_prints_room, .seen = seen);
+    }
+    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
+    // Explicit cast carries the cell's token as the pass's entry, and as the word the place holds
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
+    embed_u64 seen_word = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_prints_turnstiles, address,
+                     &s_prints, stamp, &seen_word);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_prints_turnstiles, address, &s_prints,
+                     stamp, (void *)(embed_word)cell, &seen_word);
+    if (s_prints_woken != NULL)
+    {
+        s_prints_woken();
+    }
+}
+
+// The next print popped off the ring into `print`, its text into a cell of the temporary tier with its end. Returns
+// the text's cell, or NULL where no print waits or the cells cannot meet the text. The print's own cell goes back, and
+// its place goes free, once the call reads it
+static char *terminal_print_popped(TerminalPrint *print)
+{
+    embed_word stamp = 0u;
+    if (!cli_ticket_pushed(&s_prints, s_prints_taken, &stamp))
+    {
+        return NULL;
+    }
+    // Explicit cast carries the pop's place as the pass's entry
+    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&s_prints_taken;
+    void *popped = NULL;
+    embed_u64 seen_word = 0u;
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_prints_turnstiles, address, &s_prints,
+                     stamp, &popped, &seen_word);
+    const CarcerMovableEntry *const cell = popped;
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = print, .bytes = sizeof(*print)});
+    char *const text = g_platform_guard->temporary_buf_alloc(print->length + 1ULL, g_cli_terminal_owner);
+    if (text != NULL)
+    {
+        if (print->length != 0ULL)
+        {
+            (void)g_platform_guard->movable_buf_read(
+                &(CarcerMovableCfg){.cell = cell, .offset = sizeof(*print), .dst = text, .bytes = print->length});
+        }
+        text[print->length] = '\0';
+    }
+    (void)g_platform_guard->movable_buf_release(cell, g_cli_terminal_owner);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_prints_turnstiles, &s_prints,
+                     stamp, &seen_word);
+    s_prints_taken += 1u;
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_prints_room);
+    return text;
+}
+
+// `size` bytes of `bytes` written on the xterm of `tab`, each line's end as a return and a new line, as a terminal
+// writes a program's output
+EMBED_INLINE void terminal_printed_write(const TerminalCtx *args)
+{
+    TerminalTab *const tab = args->tab;
+    unsigned long long at = 0ULL;
+    while (at < args->size)
+    {
+        const char *const end =
+            memor.chr(&(MemoriaCfg){.src = args->bytes + at, .bytes = args->size - at, .val = (int)'\n'});
+        // the end lies in the bytes after `at`, which an unsigned long long counts
+        const unsigned long long piece =
+            (end != NULL) ? (unsigned long long)(end - (args->bytes + at)) : (args->size - at);
+        // Explicit cast reads the text's bytes as the xterm's bytes
+        EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &tab->xterm,
+                   .bytes = (const unsigned char *)(args->bytes + at), .size = piece);
+        if (end != NULL)
+        {
+            EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &tab->xterm,
+                       .bytes = (const unsigned char *)"\r\n", .size = 2ULL);
+        }
+        at += piece + ((end != NULL) ? 1ULL : 0ULL);
+    }
+}
+
+// The end of the command of `tab` printed on its xterm as a shell's end prints, `[exited CODE]`, with the code of
+// `print`
+EMBED_INLINE void terminal_printed_ended(const TerminalCtx *args)
+{
+    char text[48];
+    VerbaLinea line = {text, sizeof(text), 0ULL};
+    mmgr_line_put(&line, "\r\n[exited ");
+    mmgr_line_decimal_signed(&line, args->print->code);
+    mmgr_line_put(&line, "]\r\n");
+    EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &args->tab->xterm,
+               .bytes = (const unsigned char *)text, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+    args->tab->printed = TERMINAL_PRINTED;
+}
+
+// Every print that waits, printed on its tab. A print whose tab closed, or became a tab with a shell, goes nowhere. A
+// printed tab with no size yet holds every print back, since its xterm has no rows to take them. 1 where a tab printed
+static int terminal_prints_drained(void)
+{
+    for (unsigned int at = 0u; at < s_terminal.tabs; at += 1u)
+    {
+        if ((s_terminal.tab[at]->printed == TERMINAL_PRINTING) && !s_terminal.tab[at]->sized)
+        {
+            return 0;
+        }
+    }
+    int printed = 0;
+    for (;;)
+    {
+        TerminalPrint print;
+        char *const text = terminal_print_popped(&print);
+        if (text == NULL)
+        {
+            break;
+        }
+        TerminalTab *tab = NULL;
+        for (unsigned int at = 0u; (tab == NULL) && (at < s_terminal.tabs); at += 1u)
+        {
+            const int own =
+                (s_terminal.tab[at]->number == print.number) && (s_terminal.tab[at]->printed == TERMINAL_PRINTING);
+            tab = own ? s_terminal.tab[at] : NULL;
+        }
+        if ((tab != NULL) && print.ended)
+        {
+            EMBED_CALL(terminal_printed_ended, TerminalCtx, .tab = tab, .print = &print);
+        }
+        else if (tab != NULL)
+        {
+            EMBED_CALL(terminal_printed_write, TerminalCtx, .tab = tab, .bytes = text, .size = print.length);
+        }
+        printed = printed || (tab != NULL);
+        g_platform_guard->persistent_buf_release(text, g_cli_terminal_owner);
+    }
+    return printed;
 }
 
 int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
@@ -1309,7 +1532,8 @@ int cli_terminal_tabs_step(void)
     {
         terminal_place_save();
     }
-    int changed = 0;
+    // the prints go on their tabs before the drains, which then scroll them and write them through to the files
+    int changed = terminal_prints_drained();
     for (unsigned int at = 0u; at < s_terminal.tabs; at += 1u)
     {
         TerminalTab *const tab = s_terminal.tab[at];
@@ -1416,6 +1640,11 @@ int cli_terminal_tabs_label(const CliTerminalTabsCfg *args)
     const TerminalTab *const tab = s_terminal.tab[args->at];
     mmgr_line_decimal(args->label_out, args->at + 1ULL, 1u);
     mmgr_line_ch(args->label_out, ' ');
+    if (tab->printed != TERMINAL_SHELL)
+    {
+        mmgr_line_put(args->label_out, tab->run_text);
+        return tab->printed == TERMINAL_PRINTED;
+    }
     if (!tab->sized || !tab->xterm.folder_known ||
         !EMBED_CALL(terminal_folder, TerminalCtx, .place = tab->folder, .out = args->label_out))
     {
@@ -1446,6 +1675,11 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
 {
     s_terminal.restored = 1;
     s_terminal.root = args->root;
+    // the prints' ring positioned over its places, the printed part of the rings block, before any thread prints
+    s_prints_woken = args->woken;
+    s_prints.slots =
+        (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_TERMINAL_PRINTED);
+    EMBED_ATOMIC_STORE(&s_prints_closed, 0u);
     // the place read out of the args->entries' cell into a cell of this call
     const unsigned long long size =
         cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = TERMINAL_PLACE_KEY});
@@ -1515,6 +1749,19 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
 void cli_terminal_tabs_end(void)
 {
     const unsigned long long now_ms = cli_clock_milliseconds();
+    // a print from here on goes nowhere, and the prints that wait go back. A thread that waits for a place gets one,
+    // and pushes its print for the next restore to drop
+    EMBED_ATOMIC_STORE(&s_prints_closed, 1u);
+    for (;;)
+    {
+        TerminalPrint print;
+        char *const text = terminal_print_popped(&print);
+        if (text == NULL)
+        {
+            break;
+        }
+        g_platform_guard->persistent_buf_release(text, g_cli_terminal_owner);
+    }
     terminal_place_save();
     // the call fits no tab as the tabs close. Thus the fresh tab that the last close leaves reads back no history that
     // its number's file holds. Each tab's lines go through to its file as it closes

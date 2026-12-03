@@ -23,6 +23,10 @@ typedef struct CliTerminalTabsPressCfg CliTerminalTabsPressCfg;
 // the rows of the panel's menu
 #define CLI_TERMINAL_MENU_ROWS 7u
 
+// the places of the ring that carries printed text from any thread to the window's thread, as a shift, and its bytes
+#define CLI_TERMINAL_PRINTED_SHIFT 8u
+#define CLI_TERMINAL_PRINTED_RING_BYTES ((1ULL << CLI_TERMINAL_PRINTED_SHIFT) * sizeof(EmbedTicketRingSlot))
+
 // The panel: whether it is open and whether it takes the keys, and its height in pixels at a scale of one. Also how
 // many tabs it has, the tab displayed and the one beside it, -1 for none, and how many panes it shows
 typedef struct
@@ -54,7 +58,8 @@ typedef struct
 // the tabs' arguments: `entries` and the tree `root` to restore from. Also the command `name` with its `words`, `count`
 // of them, and the key `name`. Also `length` bytes of text, the wheel of the view `view` by `notches`, its size
 // `columns` by `rows`, and the panel's `height`. Also the view `view` into `out`, and the label of the tab `at` onto
-// `label_out`
+// `label_out`. Then the wake of the window's thread, and the number of a printed tab. Then whether its command ended,
+// and with what code, and where the number of a new printed tab goes
 typedef struct
 {
     const CliStateEntries *entries;
@@ -72,9 +77,14 @@ typedef struct
     CliTerminalView *out;
     unsigned int at;
     VerbaLinea *label_out;
+    void (*woken)(void);
+    unsigned int number;
+    int ended;
+    long long code;
+    unsigned int *number_out;
 } CliTerminalTabsCfg;
-// the place read back from `entries`, NULL for none. A shell with no folder of its own starts in the tree's top folder
-// `root`
+// The place read back from `entries`, NULL for none. A shell with no folder of its own starts in the tree's top folder
+// `root`. A print wakes the window's thread through `woken`
 void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args);
 // every shell hung up on and its tabs let go. The code stores the place and the rows of each tab for the next start
 void cli_terminal_tabs_end(void);
@@ -83,6 +93,13 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args);
 // a tab added and shown that runs the program at `name` with its `count` `words` in place of the reader's shell. It
 // starts in the tree's top folder as its pane gets a size. 1, or 0 where the tabs are full or the words pass its room
 int cli_terminal_tabs_run(const CliTerminalTabsCfg *args);
+// A tab added and shown that prints what the command `name` writes, and starts no shell. Its number goes into
+// `number_out`. 1, or 0 where the tabs are full
+int cli_terminal_tabs_printed(const CliTerminalTabsCfg *args);
+// From any thread, `length` bytes of `bytes` printed on the printed tab `number`. Where `ended` is 1, the end of its
+// command with `code` goes there instead. The window's thread prints them in their order as it steps. A tab that
+// closed drops them, and so does a terminal that ended
+void cli_terminal_tabs_print(const CliTerminalTabsCfg *args);
 // whether the state `name` is on. The state terminal-split is on while a shell is beside the one displayed. The state
 // terminal-chosen is on while the pane that the keys go to holds a choice of text. The state terminal-keys is on while
 // the panel takes the keys

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_query.c: the query's calls on POSIX: files and folders removed, copied, renamed and written; a file's time; a
-// path made full; the terminal; and the engine's library of a link
+// posix_query.c: the query's calls on POSIX. They remove, copy, rename and write files and folders. They read a file's
+// time, make a path full, and use the terminal. They also give the engine's library of a link
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/query/src/query_internal.h"
 #include "../../../ui/query/src/query_loops.h"
@@ -207,6 +207,10 @@ unsigned long long query_terminal_line_read(const QueryCapacityLineCtx *args)
 
 void query_terminal_write(const QueryErrorsCtx *args)
 {
+    if (query_terminal_sunk(args))
+    {
+        return;
+    }
     unsigned long long put = 0ULL;
     while (put < args->length)
     {

@@ -107,7 +107,8 @@
 ## Commands
 
 - A command that needs words opens a box. The box shows a label and an example of the words.
-- A command of the command line runs from a menu in a terminal tab of its own.
+- A command of the command line runs from a menu inside the window. Its output and its end show in a terminal tab of
+  its own.
 - Settings on Every Machine > File or folder keeps the file or folder for settings export and import. Export and import use it when you give no path.
 - Maven Settings opens the Maven settings file. It makes the file if it does not exist.
 - Help > What's New shows these notes.

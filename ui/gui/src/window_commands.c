@@ -485,47 +485,22 @@ EMBED_INLINE int window_split_run(const GuiWindowCtx *args)
     return 0;
 }
 
-// The max words that a command the command line runs takes in its terminal tab, the command among them
-#define GUI_WINDOW_TERMINAL_WORDS 32u
-
-// A command of the catalog that impero runs at a terminal or in its console, run by impero in a terminal tab of its
-// own. That is the program in the window's own folder, the command after it with its words. 1 where `name` is such a
-// command, whether the tab starts or a notice tells why not; 0 where it is not one
+// A command of the catalog that impero runs at a terminal or in its console. The window runs it itself on a bounded
+// job, as impero runs it, and what it writes prints on a printed tab of the terminal. 1 where `name` is such a command,
+// whether the job starts or a notice tells why not; 0 where it is not one
 EMBED_INLINE int window_terminal_item_run(const GuiWindowCtx *args)
 {
-    CliItem item;
-    if (!(cli_menus_named(&(CliMenusCfg){.name = args->name, .item = &item}) ||
-          cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->name, .item = &item})) ||
-        (!item.terminal && !item.console))
+    if (!EMBED_CALL(cli_command_job.is, CliCommandJobCfg, .name = args->name))
     {
         return 0;
     }
-    char program[CLI_PATH_MAX_LEN];
-    const unsigned long long length = EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx,
-                                                 .path_out = program, .capacity_bytes = sizeof(program))
-                                          ? cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(program)})
-                                          : 0ULL;
-    // the window's folder, the program's path to its last separator
-    const unsigned long long folder =
-        length - cellul.span_not_last(&(CatenaFinitaCfg){.src = program, .cap = length, .other = "/\\"});
-    VerbaLinea line = {program, sizeof(program), folder};
-    mmgr_line_put(&line, g_cli_install_names[0]);
-    mmgr_line_put(&line, g_cli_system_facts.program_end);
-    const char *words[GUI_WINDOW_TERMINAL_WORDS];
-    words[0] = args->name;
-    for (unsigned int at = 0u; (at < args->count) && (at + 1u < GUI_WINDOW_TERMINAL_WORDS); at += 1u)
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(cli_command_job.start, CliCommandJobCfg, .name = args->name, .words = args->words,
+                    .count = args->count, .root = cli_command_line_root(), .err_msg = &err_msg))
     {
-        words[at + 1u] = args->words[at];
-    }
-    if ((folder == 0ULL) || (mmgr_line_finish(&line) == 0ULL))
-    {
-        cli_notice_post(&(CliNoticesCfg){.text = "The window cannot find impero in its folder.", .failed = 1});
-        return 1;
-    }
-    if ((args->count + 1u > GUI_WINDOW_TERMINAL_WORDS) ||
-        !cli_terminal_tabs_run(&(CliTerminalTabsCfg){.name = program, .words = words, .count = args->count + 1u}))
-    {
-        cli_notice_post(&(CliNoticesCfg){.text = "The terminal has no room for the command.", .failed = 1});
+        (void)mmgr_line_finish(&err_msg);
+        cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
         return 1;
     }
     EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);

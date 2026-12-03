@@ -327,7 +327,7 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(window_settings_read, GuiWindowCtx, .window = window, .entries = entries);
     EMBED_CALL(window_wordmark_read, GuiWindowCtx, .window = window, .entries = entries);
     cli_notices_restore(&(CliNoticesCfg){.entries = entries});
-    cli_terminal_tabs_restore(&(CliTerminalTabsCfg){.entries = entries, .root = root});
+    cli_terminal_tabs_restore(&(CliTerminalTabsCfg){.entries = entries, .root = root, .woken = g_window_woken});
     EMBED_CALL(window_terminal, GuiWindowCtx, .window = window, .starting = 1);
     if (root != NULL)
     {

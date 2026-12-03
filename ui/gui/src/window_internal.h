@@ -16,6 +16,7 @@
 #include "../../cli/src/code/references.h"
 #include "../../cli/src/command_line/callback_cfg.h"
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/comms/comms.h"

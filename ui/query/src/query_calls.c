@@ -103,3 +103,28 @@ int query_environment_write(const QueryNameOutCtx *args)
     }
     return read && mmgr_line_ok(args->out);
 }
+
+// the sink of this thread's writes to the terminal, NULL where they go to the standard output and its errors
+static _Thread_local VerbaLinea *t_query_terminal_sink;
+
+void query_terminal_sink(const QueryErrorsCtx *args)
+{
+    t_query_terminal_sink = args->sink;
+}
+
+int query_terminal_sunk(const QueryErrorsCtx *args)
+{
+    VerbaLinea *const sink = t_query_terminal_sink;
+    if (sink == NULL)
+    {
+        return 0;
+    }
+    // Explicit cast: the write is a piece of text in memory, which a size_t counts
+    (void)mmgr_line_put_n(sink, args->text, (size_t)args->length);
+    // a write that ends a line goes on at once. Thus the reader sees each line as it comes
+    if ((args->length != 0ULL) && (args->text[args->length - 1ULL] == '\n'))
+    {
+        (void)mmgr_line_flush(sink);
+    }
+    return 1;
+}
