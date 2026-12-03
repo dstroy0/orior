@@ -308,7 +308,8 @@ static int profile_by_label(const void *one, const void *other)
 {
     const ProfileFunction *const first = one;
     const ProfileFunction *const second = other;
-    return memor.cmp(&(MemoriaCfg){.src = first->label, .other = second->label, .bytes = CLI_PROFILE_LABEL});
+    // Explicit cast narrows the difference of one byte pair, which is in the range of int
+    return (int)memor.cmp(&(MemoriaCfg){.src = first->label, .other = second->label, .bytes = CLI_PROFILE_LABEL});
 }
 
 // two functions in the order of the table: the most time first, then the most memory, then by their labels

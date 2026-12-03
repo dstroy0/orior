@@ -1409,7 +1409,7 @@ int window_pick_open(const GuiWindowCtx *args)
 
 void window_runs_ended_step(const GuiWindowCtx *args)
 {
-    for (void *record = window_end_taken(); record != NULL; record = window_end_taken())
+    for (const void *record = window_end_taken(); record != NULL; record = window_end_taken())
     {
         // The clone's end opens the repository in its own window, or tells why it failed
         if (record == &s_clone)
