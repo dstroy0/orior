@@ -387,7 +387,8 @@ EMBED_INLINE unsigned int cli_ticket_place_taken(EmbedTicketRing *ring, EmbedTur
     const unsigned int lap = (unsigned int)(ring->mask + 1u);
     for (unsigned int tried = 0u; tried < lap; tried += 1u)
     {
-        const embed_u32 ticket = EMBED_ATOMIC_ADD_32(next, 1u);
+        const embed_u32 ticket =
+            EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = next, .value = 1u);
         const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
         // Explicit cast carries the address of a local of this thread as the place that the passes enter at
         const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
