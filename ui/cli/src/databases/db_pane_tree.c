@@ -10,6 +10,7 @@
 // press on a row, the menus and the pane's commands are here too.
 #include "db_pane_internal.h"
 
+#include "../messages/messages.h"
 #include "db_internal.h"
 #include "sql.h"
 
@@ -746,7 +747,7 @@ static int cli_db_pane_menu_run(const CliDbPaneTreeCfg *args)
         CliDbConnection connection;
         for (unsigned int at = 0u; (at < pane->connections) && (at < CLI_MENU_OWN_ROWS); at += 1u)
         {
-            // the menu copies the label and the name, so the pane's label and this copy serve each row in turn
+            // the menu copies the label and the name. The pane's label and this copy thus serve each row in turn
             (void)EMBED_CALL(cli_db_pane_internal.label_read, CliDbPaneCtx, .at = at);
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = g_cli_db_pane_state.connections_cell,
                                                                          .offset = CLI_DB_PANE_CONNECTION_AT(at),
@@ -774,20 +775,20 @@ static int cli_db_pane_menu_run(const CliDbPaneTreeCfg *args)
         return 0;
     }
     pane->menu_node = place;
-    // the menu copies the row, so the label read into this call's bytes serves it
+    // the menu copies the row. The label in the bytes of this call thus serves it
     char label[CLI_DB_FIELD];
     EMBED_CALL(text_read, DbPaneTreeCtx, .bytes = node.label, .text_out = label, .capacity = sizeof(label));
     cli_menus_own_begin();
-    cli_menus_own_row(
-        &(CliMenusCfg){.item = &(CliItem){"Copy Name", "db-copy-name", "", label, "", "", 0, 0, 0, 0, 0u}});
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.services.db-copy-name"), "db-copy-name", "",
+                                                        label, "", "", 0, 0, 0, 0, 0u}});
     if (EMBED_CALL(node_readable, DbPaneTreeCtx, .at = place))
     {
-        cli_menus_own_row(
-            &(CliMenusCfg){.item = &(CliItem){"Show Its First Rows", "db-first-rows", "", "", "", "", 0, 0, 0, 0, 0u}});
+        cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.services.db-first-rows"), "db-first-rows",
+                                                            "", "", "", "", 0, 0, 0, 0, 0u}});
     }
     cli_menus_own_line();
-    cli_menus_own_row(
-        &(CliMenusCfg){.item = &(CliItem){"Read Again", "db-read-again", "", "", "", "", 0, 0, 0, 0, 0u}});
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.services.db-read-again"), "db-read-again", "",
+                                                        "", "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
 

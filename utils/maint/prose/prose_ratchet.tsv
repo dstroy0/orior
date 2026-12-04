@@ -670,7 +670,6 @@ ui/cli/src/databases/db.h	1
 ui/cli/src/databases/db_children.c	4
 ui/cli/src/databases/db_grid.h	21
 ui/cli/src/databases/db_pane_internal.h	19
-ui/cli/src/databases/db_pane_tree.c	2
 ui/cli/src/debug/dap_internal.h	2
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	1
@@ -1401,7 +1400,6 @@ utils/test/src/ui/cli/unit/maven/test_maven/test_maven.c	3
 utils/test/src/ui/cli/unit/mysql/test_mysql/test_mysql.c	12
 utils/test/src/ui/cli/unit/net/test_net/test_net.c	2
 utils/test/src/ui/cli/unit/notebook/test_notebook/test_notebook.c	1
-utils/test/src/ui/cli/unit/notebook_edit/test_notebook_edit/test_notebook_edit.c	3
 utils/test/src/ui/cli/unit/notices/test_notices/test_notices.c	8
 utils/test/src/ui/cli/unit/overseer/test_overseer/test_overseer.c	2
 utils/test/src/ui/cli/unit/page/test_page/test_page.c	2
@@ -1487,7 +1485,6 @@ utils/test/src/ui/gui/dialog_test.c	2
 utils/test/src/ui/gui/docks_test.c	2
 utils/test/src/ui/gui/foot_test.c	4
 utils/test/src/ui/gui/framebuffer_test.c	5
-utils/test/src/ui/gui/git_test.c	3
 utils/test/src/ui/gui/glass_test.c	5
 utils/test/src/ui/gui/glyphs_test.c	4
 utils/test/src/ui/gui/ground_bench.c	3

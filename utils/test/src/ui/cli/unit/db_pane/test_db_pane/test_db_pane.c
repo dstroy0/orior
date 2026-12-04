@@ -9,7 +9,7 @@
 // shows its failure.
 //
 // The menu of a node and the menu of the pane are the commands of the catalog. The form adds a connection to
-// databases.json and removes it. Show Its First Rows gives its rows to the grid.
+// databases.json and removes it. Show First Rows gives its rows to the grid.
 //
 // The cases need the Python of the tree, which runs SQLite. A machine with no Python skips them
 #include "ui/cli/src/databases/db_grid.h"

@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_notebook_edit.c: an open notebook's cells edited: one cell at a time has a view, a line put in grows the cell's
-// rows and moves the rows after it while a character typed does not, the notebook's own keys are taken and others are
-// not, cells added, changed in type, moved, cleared and deleted with the notebook marked changed and a deleted cell
-// that ran located among the cells gone, and the menu of a cell refusing a move past either end
+// test_notebook_edit.c: the checks of the edits to the cells of an open notebook.
+//
+// One cell at a time has a view. A new line grows the rows of the cell and moves the rows after it, and a typed
+// character does not. The notebook takes its own keys and lets the other keys go. The checks add, retype, move, clear
+// and delete cells, and each edit marks the notebook as changed. A deleted cell that ran stays among the deleted cells.
+// The menu of a cell refuses a move past either end.
 #include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_edit.h"
@@ -189,9 +191,10 @@ void test_the_cell_menu_refuses_a_move_past_either_end(void)
             continue;
         }
         const int refused = cellul.eq(&(CatenaFinitaCfg){.src = row.needs, .other = "never", .cap = 8ULL});
-        up_refused =
-            cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Up", .cap = 16ULL}) ? refused : up_refused;
-        down_refused = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Down", .cap = 16ULL})
+        up_refused = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Cell Up", .cap = 16ULL})
+                         ? refused
+                         : up_refused;
+        down_refused = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Cell Down", .cap = 16ULL})
                            ? refused
                            : down_refused;
     }
@@ -207,9 +210,10 @@ void test_the_cell_menu_refuses_a_move_past_either_end(void)
             continue;
         }
         const int refused = cellul.eq(&(CatenaFinitaCfg){.src = row.needs, .other = "never", .cap = 8ULL});
-        up_refused =
-            cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Up", .cap = 16ULL}) ? refused : up_refused;
-        down_refused = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Down", .cap = 16ULL})
+        up_refused = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Cell Up", .cap = 16ULL})
+                         ? refused
+                         : up_refused;
+        down_refused = cellul.eq(&(CatenaFinitaCfg){.src = row.label, .other = "Move Cell Down", .cap = 16ULL})
                            ? refused
                            : down_refused;
     }

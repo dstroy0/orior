@@ -21,6 +21,7 @@
 // has the size of the changes that the diff counts. The watch marks the changes stale from its thread, and the step
 // reads them again.
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "git.h"
 
 #include "../command_line/commands.h"
@@ -1505,7 +1506,7 @@ int cli_changes_menu(const CliGitChangesCfg *args)
     }
     // the rows run with the file's path, which is in the list while the menu is open
     cli_menus_own_begin();
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){"Open File", "file-open", "", read.path,
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("own-menu.open-file"), "file-open", "", read.path,
                                                         (read.state == 'D') ? "never" : "", "", 0, 0, 0, 0, 0u}});
     // a file that is there shows its changes against the last commit, with the catalog's label
     if (read.state != 'D')
@@ -1513,8 +1514,8 @@ int cli_changes_menu(const CliGitChangesCfg *args)
         (void)cli_menus_own_named(&(CliMenusCfg){.command = "change-show", .item_args = read.path});
     }
     cli_menus_own_line();
-    cli_menus_own_row(
-        &(CliMenusCfg){.item = &(CliItem){"Copy Path", "file-copy-path", "", read.path, "", "", 0, 0, 0, 0, 0u}});
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.files.file-copy-path"), "file-copy-path", "",
+                                                        read.path, "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
 

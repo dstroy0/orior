@@ -13,6 +13,7 @@
 // of its own, with their paths under the tree. The call reads that cell a record at a time. It finds the commit again
 // by its id as the graph lists again. The opened commits' records are in a movable cell of their count.
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "embed_types.h"
 #include "git.h"
 
@@ -1390,17 +1391,18 @@ static int cli_git_log_menu_run(const CliGitLogCfg *args)
                 cli_menus_own_line();
             }
         }
-        cli_menus_own_row(
-            &(CliMenusCfg){.item = &(CliItem){"Copy Path", "file-copy-path", "", row.path, "", "", 0, 0, 0, 0, 0u}});
+        cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.files.file-copy-path"), "file-copy-path",
+                                                            "", row.path, "", "", 0, 0, 0, 0, 0u}});
         return 1;
     }
-    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){row.open ? "Close Files" : "Open Files", "commit-files", "",
-                                                        row.id, "", "", 0, 0, 0, 0, 0u}});
-    cli_menus_own_line();
-    cli_menus_own_row(
-        &(CliMenusCfg){.item = &(CliItem){"Copy Commit ID", "commit-copy-id", "", row.id, "", "", 0, 0, 0, 0, 0u}});
     cli_menus_own_row(&(CliMenusCfg){
-        .item = &(CliItem){"Copy Commit Message", "commit-copy-message", "", row.id, "", "", 0, 0, 0, 0, 0u}});
+        .item = &(CliItem){row.open ? cli_message("own-menu.close-files") : cli_message("menu.commits.commit-files"),
+                           "commit-files", "", row.id, "", "", 0, 0, 0, 0, 0u}});
+    cli_menus_own_line();
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.commits.commit-copy-id"), "commit-copy-id",
+                                                        "", row.id, "", "", 0, 0, 0, 0, 0u}});
+    cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){cli_message("menu.commits.commit-copy-message"),
+                                                        "commit-copy-message", "", row.id, "", "", 0, 0, 0, 0, 0u}});
     return 1;
 }
 

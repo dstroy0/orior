@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// git_test.c: the Git pane's check: a repository with two commits lists the branch's row with the commits counted and a
-// row a commit, the newest first, with its subject, its day, the branch's name at HEAD and its strokes; a commit's row
-// pressed opens the files it changed under it with their states and folders and closes them again; text typed rests
-// before the history is searched, then lists what the query finds; the authors setting shows each commit's author and
-// searches by it; the pane's table is the field under the head, a press on the field takes the keys, which typed
-// text then reaches and Escape lets go, the branch's row is taller than a commit's, and a file's row pressed opens the
-// file
+// git_test.c: the check of the Git pane on a repository with two commits.
+//
+// The pane lists the branch's row with a count of the commits, then a row for each commit, the newest first. Each
+// commit row shows its subject, its day, the name of the branch at HEAD and its strokes. A press on a commit row opens
+// the files that the commit changed, with their states and folders, and a second press closes them. Typed text waits,
+// then the pane searches the history and lists what the query finds. The authors setting shows the author of each
+// commit, and the search finds commits by author.
+//
+// The table of the pane is the field under the head. A press on the field takes the keys, typed text then goes to the
+// field, and Escape lets the keys go. The branch's row is taller than a commit row. A press on a file row opens the
+// file.
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/git.h"
 #include "../../../../../ui/cli/src/command_line/commands.h"
@@ -14,8 +18,9 @@
 #include "../../../../../ui/gui/src/git.h"
 #include "../cli/cli_check.h"
 
-// the row `at` of the part's own rows read, its label, command and args copied into `text`, sized for
-// CLI_LABEL_MAX_LEN, CLI_LABEL_MAX_LEN and CLI_PATH_MAX_LEN, the three pointed into it: 1, or 0 past the rows
+// The call reads the row `at` of the part's own rows. It copies the label, the command and the args into `text`, at
+// CLI_LABEL_MAX_LEN, CLI_LABEL_MAX_LEN and CLI_PATH_MAX_LEN, and points the three into it. It gives 1, or 0 past the
+// rows
 static int own_row(unsigned int at, CliItem *item, char *text)
 {
     if (!cli_menus_own_read(&(CliMenusCfg){.at = at, .item = item}))
@@ -296,7 +301,7 @@ int program_main(int word_count, char **words)
             (cli_menus_own_count() == 4u) && own_row(0u, &own_first, own_first_text) &&
             own_row(1u, &own_second, own_second_text) &&
             cellul.eq(&(CatenaFinitaCfg){
-                .src = own_first.label, .cap = CLI_POOL_BYTES, .other = "Open Files", .other_cap = 11u}) &&
+                .src = own_first.label, .cap = CLI_POOL_BYTES, .other = "Show Files", .other_cap = 11u}) &&
             cellul.eq(&(CatenaFinitaCfg){
                 .src = own_first.command, .cap = CLI_POOL_BYTES, .other = "commit-files", .other_cap = 13u}) &&
             cellul.eq(&(CatenaFinitaCfg){
@@ -312,7 +317,7 @@ int program_main(int word_count, char **words)
                   EMBED_CALL(gui_pane.menu, GuiPaneCfg, .table = table, .row = 1u, .root = s_root) &&
                   own_row(0u, &own_first, own_first_text) &&
                   cellul.eq(&(CatenaFinitaCfg){
-                      .src = own_first.label, .cap = CLI_POOL_BYTES, .other = "Close Files", .other_cap = 12u}),
+                      .src = own_first.label, .cap = CLI_POOL_BYTES, .other = "Hide Files", .other_cap = 11u}),
               "the commit opened by its id has its menu close its files");
     cli_check(!EMBED_CALL(cli_git_log.toggle_id, CliGitLogCfg, .name = "0000000", .root = s_root),
               "an id the graph has not opens nothing");
