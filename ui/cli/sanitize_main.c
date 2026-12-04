@@ -15,6 +15,52 @@
 #include "../../includes/platform/posix/linux/linux_runtime.h"
 #include "../../includes/platform/posix/posix_kernel.h"
 
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define SANITIZE_ADDRESS 1
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__)
+#define SANITIZE_ADDRESS 1
+#endif
+
+#if defined(SANITIZE_ADDRESS)
+// The regular expressions measure their depth by the address of a local against that of the match's start. The
+// address sanitizer's check of a use after a return moves each local into a frame off the stack. That measure reads
+// such a frame as too deep. The match compiles here with its limit redeclared. The limit reads both locals at the frames of
+// the real stack that the sanitizer keeps for them, against the same bytes. The link keeps this match ahead of the
+// library's, and the sanitizer's every check stays on
+#include <sanitizer/asan_interface.h>
+
+#include "../../includes/regexp/regexp.h"
+#include "../../includes/regexp/regexp_match_internal.h"
+
+// the regular expressions' max bytes of the stack, as regexp.h gives it, read before the redeclaration takes its name
+static const embed_word s_sanitize_stack_max = REGEXP_STACK_MAX;
+
+// the address on the real stack of a local, where the sanitizer moved it into a frame of its own
+static embed_word sanitize_real(embed_word address)
+{
+    void *const real = __asan_addr_is_in_fake_stack(__asan_get_current_fake_stack(), (void *)address, NULL, NULL);
+    return (real != NULL) ? (embed_word)real : address;
+}
+
+// the depth the match measured where the real stack holds no more than the regular expressions' max, else 0
+static embed_word sanitize_depth_max(embed_word depth, embed_word here, embed_word base)
+{
+    const embed_word real_here = sanitize_real(here);
+    const embed_word real_base = sanitize_real(base);
+    const embed_word real = (real_here > real_base) ? (real_here - real_base) : (real_base - real_here);
+    return (real > s_sanitize_stack_max) ? 0u : depth;
+}
+
+#undef REGEXP_STACK_MAX
+#define REGEXP_STACK_MAX sanitize_depth_max(depth, here, run->base)
+#include "../../includes/regexp/regexp_match.c"
+#include "../../includes/regexp/regexp_walk.c"
+#undef REGEXP_STACK_MAX
+#endif
+
 // a thread that pthread_create started: what it runs, and whether it frees this record as it ends
 struct KernelThread
 {

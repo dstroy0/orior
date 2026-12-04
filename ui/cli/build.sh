@@ -143,6 +143,12 @@ while IFS= read -r source; do
     # the code compiles the program's own source apart, for the program alone, not into the library
     case "$source" in
         */command_line/impero.c) ;;
+        # Under the address sanitizer on Linux, sanitize_main.c compiles the match of the regular expressions, with
+        # its depth read off the real stack. The archive then holds that match alone. No link can take the other
+        */regexp/regexp_match.c|*/regexp/regexp_walk.c)
+            if [[ "$SANITIZE" != "address" ]] || [[ "$(uname -s)" != "Linux" ]]; then
+                SOURCES+=("$source")
+            fi ;;
         *) SOURCES+=("$source") ;;
     esac
 done < <(find "$TOP/ui/cli/src" "$TOP/ui/query/src" "$TOP/includes/arith" "$TOP/includes/regexp" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" \
