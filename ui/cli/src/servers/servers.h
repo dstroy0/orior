@@ -308,13 +308,11 @@ typedef struct
 
 // The problems (servers_problems.c). They begin with `woken`, which the thread of each report calls. Then the place the
 // servers report to for the tree `root`. As they end, every report goes and the check stops. A report comes in on the
-// thread that read it, which publishes it whole with an atomic swap. The report it replaced goes once no reader reads
-// it.
+// thread that read it, and waits for the next step. Each call runs as a job of the problems' job ring.
 //
-// A step ends the caller thread's pass through the problems and begins its next, from the last report published. 1
-// where that differs from what its last step read, or where the check moved. From one step to the next, on that
-// thread: the count of the problems, and whether the tree's check runs. The row `at` into `row`, 1 or 0 past them. The
-// span `at` of the file `path`'s diagnostics into `span`, 1 or 0 past them.
+// A step takes every report that waits into the table. 1 where a report changed the table, or where the check moved.
+// From one step to the next: the count of the problems, and whether the tree's check runs. The row `at` into `row`, 1
+// or 0 past them. The span `at` of the file `path`'s diagnostics into `span`, 1 or 0 past them.
 //
 // A press on the row `at` closes or opens a file's rows, or puts a diagnostic's row into `row`. 1 where it was a
 // diagnostic's, and then the caller opens its file at its place. Last, the tree's check of `root` starts, or stops

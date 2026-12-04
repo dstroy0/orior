@@ -291,26 +291,21 @@ typedef struct
 } CliServersQueued;
 #define CLI_SERVERS_NO_FILE 0xffffffffu
 
-// the max files of the tree that the check lists. Then the slots of its two ticket rings, as powers of two: the files
+// the max files of the tree that the check lists. Then the entries of its two ticket rings, as powers of two: the files
 // that wait, and the files that a change puts first
 #define CLI_SERVERS_FILES_MAX (1u << 16u)
 #define CLI_SERVERS_CHECK_RING_SHIFT 16u
 #define CLI_SERVERS_CHECK_FIRST_SHIFT 6u
-// the bytes that the slots of the two rings take, those of the ring that waits first. They are the part of the check in
-// the rings block
+// the bytes that the entries of the two rings take, those of the ring that waits first. They are the part of the check
+// in the rings block
 #define CLI_SERVERS_CHECK_RING_BYTES                                                                                   \
     (((1ULL << CLI_SERVERS_CHECK_RING_SHIFT) + (1ULL << CLI_SERVERS_CHECK_FIRST_SHIFT)) * sizeof(EmbedTicketRingSlot))
-// the reports of the problems on their way to the thread of the view at once, a power of two. Then the bytes that the
-// slots of their ring take: the part of the problems in the rings block
-#define CLI_PROBLEMS_RING_SHIFT 5u
-#define CLI_PROBLEMS_RING_SLOTS (1u << CLI_PROBLEMS_RING_SHIFT)
-#define CLI_PROBLEMS_RING_BYTES ((unsigned long long)CLI_PROBLEMS_RING_SLOTS * sizeof(EmbedTicketRingSlot))
-// the hover answers on their way to the thread of the view at once, a power of two. Then the bytes that the slots of
+// the hover answers on their way to the thread of the view at once, a power of two. Then the bytes that the entries of
 // their ring take: the part of the hover answers in the rings block
 #define CLI_PANELS_HOVER_RING_SHIFT 2u
 #define CLI_PANELS_HOVER_RING_SLOTS (1u << CLI_PANELS_HOVER_RING_SHIFT)
 #define CLI_PANELS_HOVER_RING_BYTES ((unsigned long long)CLI_PANELS_HOVER_RING_SLOTS * sizeof(EmbedTicketRingSlot))
-// the slots of the jobs ring as a power of two, also the max jobs in flight. Then the bytes that they take: the
+// the entries of the jobs ring as a power of two, also the max jobs in flight. Then the bytes that they take: the
 // part of the jobs in the rings block
 #define CLI_SERVERS_JOBS_RING_SHIFT 8u
 #define CLI_SERVERS_JOBS_RING_BYTES ((1ULL << CLI_SERVERS_JOBS_RING_SHIFT) * sizeof(EmbedTicketRingSlot))
@@ -334,7 +329,7 @@ typedef struct
 // - `files_max` and `files_used`: the bytes of those texts, and the bytes written
 // - `file_count`: the count of the files recorded
 // - `waiting` and `first`: the two rings of files that wait, the files of the tree and the files that a change puts
-//   first. Their slots are the part of the check in the rings block.
+//   first. Their entries are the part of the check in the rings block.
 // - `generation`: moves on as the check lets go, thus a checker drops the files that went into the queue before
 // - `total` and `done`: how many files it got, and how many it finished
 // - `started` and `positioned`: whether its threads started, and whether its rings have their places
@@ -466,7 +461,7 @@ extern const char *const g_cli_servers_methods[CLI_SERVERS_METHODS];
 void cli_servers_stop_later(const CliServersPathLspCtx *args);
 
 // `size` bytes of JSON, read into the tree of `read_state`, taken to their size. The call gives back the tree that it
-// held. The return is its root, or CLI_JSON_NONE where it is no JSON or the cells cannot meet it (servers_shapes.c)
+// had. The return is its root, or CLI_JSON_NONE where it is no JSON or the cells cannot meet it (servers_shapes.c)
 unsigned int cli_servers_read(const CliServersReadStateCtx *args);
 // the answer of a server, read in the same way, with its message given back
 unsigned int cli_servers_answer_read(const CliServersReadStateAnswerCtx *args);

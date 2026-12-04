@@ -4,12 +4,12 @@
 // the whole place of the last.
 //
 // A report comes on the thread that read it, decoded once where the servers store it (servers_emit.c). That thread
-// builds the file's head and pushes it in a movable cell. The cell's token rides the reports' ticket ring under a
-// ticket of its own. The thread sleeps while every slot is in flight.
+// builds the file's head and puts it in a movable cell. A job of the problems' job ring adds the cell to the reports
+// that wait. The thread sleeps while CLI_PROBLEMS_WAITING reports wait.
 //
-// The view's thread pops the reports in the order of their tickets at each step. It builds the table, one movable cell
-// of the files' heads, over the last from each. Then it releases the table and the report that each replaced. The table
-// is that thread's alone, and no other thread reads it.
+// At each step, a job builds the table over the reports that wait, in the order of their jobs. The table is one movable
+// cell of the files' heads. The job releases the last table and the report that each report replaces. Only a job of
+// the ring reads and writes the problems.
 //
 // A press on a row closes a file's rows, or points to the file and the place of a diagnostic. The tree's check starts
 // and stops here.
@@ -17,13 +17,21 @@
 #include "servers.h"
 #include "servers_internal.h"
 
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
-#include "../command_line/rings.h"
 #include "../editor/files.h"
 #include "../text/text.h"
 
 // the severity that counts as an error
 #define CLI_PROBLEMS_ERROR 1u
+
+// the reports that wait for a step at once. A reporting thread sleeps while this many wait
+#define CLI_PROBLEMS_WAITING 32u
+
+// what the job of a report answers: the report waits, every place is full, or the problems take no report
+#define CLI_PROBLEMS_PLACED 0u
+#define CLI_PROBLEMS_FULL 1u
+#define CLI_PROBLEMS_CLOSED 2u
 
 // One file's problems, a record of the table's cell. It holds the token of its report's cell, the place its name
 // starts in its path, and how many of its diagnostics are errors. Last, whether a press closed its rows
@@ -41,8 +49,8 @@ typedef struct
 // the place in the table's cell of the file `at_`
 #define CLI_PROBLEMS_FILE_AT(at_) ((unsigned long long)(at_) * sizeof(ServersProblemFile))
 
-// A report on its way to the view's thread, in a movable cell whose token rides the ring. It holds the file's path,
-// and its head where it has diagnostics. `has_file` is 0 where the report takes the file out
+// A report that waits for a step, in a movable cell. It holds the file's path, and its head where it has diagnostics.
+// `has_file` is 0 where the report takes the file out
 typedef struct
 {
     char path[CLI_PATH_MAX_LEN];
@@ -50,31 +58,48 @@ typedef struct
     int has_file;
 } ServersProblemsReport;
 
-// The problems. They hold the reports' ticket ring, its turnstiles, and its entries, the problems' part of the rings
-// block. They hold the next ticket a reporting thread takes, and the wake a reporting thread sleeps on while every
-// entry is in flight. Then whether the problems are open to reports, and the check's progress as its last report gave
-// it. Then what wakes the view's thread as a report comes.
+// The problems, which only a job of their ring reads and writes. They hold the reports that wait for a step and their
+// count, and whether the problems are open to reports. Then the table's cell, NULL for none, the files in it in the
+// order their reports last came, and their errors. Then the check's progress as its last step read it.
 //
-// The rest is the view's thread's alone. It holds the next ticket it pops, and the table's cell, NULL for none. It
-// holds the files in it, in the order their reports last came, and their errors. Last, the check's progress as its
-// last step read it
+// Outside the ring lies the wake that a reporting thread sleeps on while every place is full. Then the check's progress
+// as its last report gave it, and what wakes the view's thread as a report comes
 typedef struct
 {
-    EmbedTurnstiles turnstiles;
-    EmbedTicketRing ring;
-    embed_atomic_u32 ticket;
-    CliWake room;
-    embed_atomic_u32 open;
-    embed_atomic_u64 check_done;
-    embed_atomic_u64 check_total;
-    embed_atomic_uptr woken;
-    embed_u32 taken;
+    const CarcerMovableEntry *waiting[CLI_PROBLEMS_WAITING];
+    unsigned int waits;
+    int open;
     const CarcerMovableEntry *table;
     unsigned int count;
     unsigned int errors;
     unsigned long long done;
     unsigned long long total;
+    CliWake room;
+    embed_atomic_u64 check_done;
+    embed_atomic_u64 check_total;
+    embed_atomic_uptr woken;
 } ServersProblems;
+
+// One report as a job: its cell, and what the job answers
+typedef struct
+{
+    const CarcerMovableEntry *cell;
+    unsigned int answer;
+} ProblemsReportJob;
+
+// One call on the problems as a job: the call, what the caller asks, and what the call gives back
+typedef struct
+{
+    int (*call)(const CliServersProblemsCfg *args);
+    const CliServersProblemsCfg *args;
+    int out;
+} ProblemsJob;
+
+// The count of the problems as a job: what the job gives back
+typedef struct
+{
+    CliProblemsCounts counts;
+} ProblemsCountsJob;
 
 typedef struct
 {
@@ -92,7 +117,24 @@ typedef struct
     unsigned int *errors;
 } ProblemsCtx;
 
-static ServersProblems s_problems;
+static ServersProblems s_problems = {.room = CLI_WAKE_INIT};
+
+// the job ring of the problems
+static CliJobRing s_problems_jobs = CLI_JOB_RING_INIT(s_problems_jobs);
+
+static void problems_job_run(void *context)
+{
+    ProblemsJob *const job = context;
+    job->out = job->call(job->args);
+}
+
+// `call` with `args` run as one job of the problems' ring: what it gives back
+static int problems_job(int (*call)(const CliServersProblemsCfg *args), const CliServersProblemsCfg *args)
+{
+    ProblemsJob job = {call, args, 0};
+    cli_job_ring_run(&s_problems_jobs, problems_job_run, &job);
+    return job.out;
+}
 
 // two diagnostics in the order displayed: the worse first, then the earlier
 static int problems_order(const void *one, const void *other)
@@ -279,9 +321,28 @@ static void problems_emitted(const CliEachEventJsonSizeCfg *args)
     problems_woken();
 }
 
-// From any thread: a file's report taken, and its head built where it has diagnostics. The report goes on the ring
-// under a ticket of its own, and this thread sleeps while every entry is in flight. A report that comes after the
-// problems close goes back
+// The job of a report: the report's cell added to those that wait. The answer is CLI_PROBLEMS_FULL where every place
+// is full, and CLI_PROBLEMS_CLOSED where the problems take no report
+static void problems_waited(void *context)
+{
+    ProblemsReportJob *const job = context;
+    if (!s_problems.open)
+    {
+        job->answer = CLI_PROBLEMS_CLOSED;
+        return;
+    }
+    if (s_problems.waits == CLI_PROBLEMS_WAITING)
+    {
+        job->answer = CLI_PROBLEMS_FULL;
+        return;
+    }
+    s_problems.waiting[s_problems.waits] = job->cell;
+    s_problems.waits += 1u;
+    job->answer = CLI_PROBLEMS_PLACED;
+}
+
+// From any thread: a file's report taken, and its head built where it has diagnostics. A job adds the report to those
+// that wait, and this thread sleeps while every place is full. A report that comes after the problems close goes back
 static void problems_reported(const CliServerDiagnosticsCfg *args)
 {
     ServersProblemsReport report = {{0}, {NULL, 0ULL, 0u, 0}, 0};
@@ -308,33 +369,25 @@ static void problems_reported(const CliServerDiagnosticsCfg *args)
     (void)mmgr_line_finish(&path);
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &report, .bytes = sizeof(report)});
-    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_problems.ticket, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
-    // Explicit cast carries the cell's token as the pass's entry, and as the word the ring's entry keeps
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
-    embed_word seen = 0u;
-    for (;;)
+    ProblemsReportJob job = {cell, CLI_PROBLEMS_FULL};
+    while (job.answer == CLI_PROBLEMS_FULL)
     {
         const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_problems.room);
-        if (cli_ticket_room(&s_problems.ring, ticket) &&
-            EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_problems.turnstiles, address,
-                       &s_problems.ring, stamp, &seen))
+        cli_job_ring_run(&s_problems_jobs, problems_waited, &job);
+        if (job.answer == CLI_PROBLEMS_FULL)
         {
-            break;
+            EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_problems.room, .seen = room);
         }
-        if (EMBED_CALL(embed_atomic_u32_table.load, EmbedAtomicU32LoadCfg, .word = &s_problems.open) == 0u)
-        {
-            if (report.has_file)
-            {
-                cli_servers_report_release(&(CliServersReportCfg){.report = report.file.report});
-            }
-            (void)g_platform_guard->movable_buf_release(cell, g_cli_servers_owner);
-            return;
-        }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_problems.room, .seen = room);
     }
-    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_problems.turnstiles, address,
-                     &s_problems.ring, stamp, (void *)(embed_word)cell, &seen);
+    if (job.answer == CLI_PROBLEMS_CLOSED)
+    {
+        if (report.has_file)
+        {
+            cli_servers_report_release(&(CliServersReportCfg){.report = report.file.report});
+        }
+        (void)g_platform_guard->movable_buf_release(cell, g_cli_servers_owner);
+        return;
+    }
     problems_woken();
 }
 
@@ -361,48 +414,38 @@ CliServersSink cli_servers_problems_sink(const CliServersProblemsCfg *args)
     return sink;
 }
 
-void cli_servers_problems_begin(void (*woken)(void))
+// the job of the problems' start: no table, no report that waits, and the problems open to reports
+static int problems_begun(const CliServersProblemsCfg *args)
 {
-    memor.set(&(MemoriaCfg){.dst = &s_problems.turnstiles, .val = 0, .bytes = sizeof(s_problems.turnstiles)});
-    EmbedTicketRingSlot *const slots =
-        (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_PROBLEMS);
-    memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = CLI_PROBLEMS_RING_BYTES});
-    EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &s_problems.ring, slots, CLI_PROBLEMS_RING_SHIFT);
-    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_problems.ticket, .value = 0u);
-    s_problems.room = (CliWake)CLI_WAKE_INIT;
-    EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_problems.check_done, .value = 0ULL);
-    EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_problems.check_total, .value = 0ULL);
-    // Explicit cast stores the function pointer as the word that holds it
-    EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_problems.woken,
-               .value = (embed_atomic_uptr_value)(embed_word)woken);
-    s_problems.taken = 0u;
+    (void)args;
+    s_problems.waits = 0u;
     s_problems.table = NULL;
     s_problems.count = 0u;
     s_problems.errors = 0u;
     s_problems.done = 0ULL;
     s_problems.total = 0ULL;
-    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_problems.open, .value = 1u);
+    s_problems.open = 1;
+    return 1;
 }
 
-// On the view's thread: every report pushed popped in the order of its ticket, and the table built over it. The
-// table's cell and the report each replaces go back. Each entry goes back, and a reporting thread that waits for room
-// wakes. Returns whether a report came
+void cli_servers_problems_begin(void (*woken)(void))
+{
+    EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_problems.check_done, .value = 0ULL);
+    EMBED_CALL(embed_atomic_u64_table.store, EmbedAtomicU64StoreCfg, .word = &s_problems.check_total, .value = 0ULL);
+    // Explicit cast stores the function pointer as the word that holds it
+    EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_problems.woken,
+               .value = (embed_atomic_uptr_value)(embed_word)woken);
+    (void)problems_job(problems_begun, NULL);
+}
+
+// In a job: every report that waits, in the order of its job, and the table built over it. The table's cell and the
+// report each replaces go back, and so does each report's cell. Returns whether a report changed the table
 static int problems_taken(void)
 {
     int moved = 0;
-    // Explicit cast carries the problems' address as the pass's entry
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&s_problems;
-    embed_word stamp = 0u;
-    while (cli_ticket_pushed(&s_problems.ring, s_problems.taken, &stamp))
+    for (unsigned int at = 0u; at < s_problems.waits; at += 1u)
     {
-        void *job = NULL;
-        embed_u64 seen = 0u;
-        if (!EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_problems.turnstiles, address,
-                        &s_problems.ring, stamp, &job, &seen))
-        {
-            break;
-        }
-        const CarcerMovableEntry *const cell = job;
+        const CarcerMovableEntry *const cell = s_problems.waiting[at];
         ServersProblemsReport report;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &report, .bytes = sizeof(report)});
@@ -433,16 +476,15 @@ static int problems_taken(void)
             cli_servers_report_release(&(CliServersReportCfg){.report = report.file.report});
         }
         (void)g_platform_guard->movable_buf_release(cell, g_cli_servers_owner);
-        (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_problems.turnstiles,
-                         &s_problems.ring, stamp, &seen);
-        s_problems.taken += 1u;
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_problems.room);
     }
+    s_problems.waits = 0u;
     return moved;
 }
 
-int cli_servers_problems_step(void)
+// the job of a step: the table built over the reports that wait, and the check's progress read. 1 where either moved
+static int problems_stepped(const CliServersProblemsCfg *args)
 {
+    (void)args;
     int moved = problems_taken();
     const unsigned long long total =
         EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_problems.check_total);
@@ -454,11 +496,19 @@ int cli_servers_problems_step(void)
     return moved;
 }
 
-void cli_servers_problems_end(void)
+int cli_servers_problems_step(void)
 {
-    cli_servers_stop_check();
-    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_problems.open, .value = 0u);
+    const int moved = problems_job(problems_stepped, NULL);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_problems.room);
+    return moved;
+}
+
+// The job of the problems' end: the problems closed to reports, and the reports that wait taken. Then every report and
+// the table go back
+static int problems_ended(const CliServersProblemsCfg *args)
+{
+    (void)args;
+    s_problems.open = 0;
     (void)problems_taken();
     for (unsigned int at = 0u; at < s_problems.count; at += 1u)
     {
@@ -472,11 +522,20 @@ void cli_servers_problems_end(void)
     s_problems.table = NULL;
     s_problems.count = 0u;
     s_problems.errors = 0u;
+    return 1;
+}
+
+void cli_servers_problems_end(void)
+{
+    cli_servers_stop_check();
+    (void)problems_job(problems_ended, NULL);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_problems.room);
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_problems.woken, .value = 0u);
 }
 
-CliProblemsCounts cli_servers_problems_counts(void)
+static void problems_counted(void *context)
 {
+    ProblemsCountsJob *const job = context;
     CliProblemsCounts counts = {0u, 0u, s_problems.errors, s_problems.done, s_problems.total, 0u};
     for (unsigned int at = 0u; at < s_problems.count; at += 1u)
     {
@@ -488,18 +547,32 @@ CliProblemsCounts cli_servers_problems_counts(void)
         counts.items += head.count;
         counts.rows += 1u + (file.closed ? 0u : head.count);
     }
-    return counts;
+    job->counts = counts;
+}
+
+CliProblemsCounts cli_servers_problems_counts(void)
+{
+    ProblemsCountsJob job = {{0u, 0u, 0u, 0ULL, 0ULL, 0u}};
+    cli_job_ring_run(&s_problems_jobs, problems_counted, &job);
+    return job.counts;
+}
+
+// the job of the check's state: whether the tree's check runs, as the last step read it
+static int problems_checked(const CliServersProblemsCfg *args)
+{
+    (void)args;
+    return (s_problems.total != 0ULL) && (s_problems.done < s_problems.total);
 }
 
 int cli_servers_problems_checking(void)
 {
-    return (s_problems.total != 0ULL) && (s_problems.done < s_problems.total);
+    return problems_job(problems_checked, NULL);
 }
 
-int cli_servers_problems_row(const CliServersProblemsCfg *args)
+// the job of a row: the row `at` read into `row`
+static int problems_row_read(const CliServersProblemsCfg *args)
 {
-    // the row reads its texts out of the report's cell into the view's thread's own buffers, which last until its
-    // next row
+    // the row reads its texts out of the report's cell into the problems' own buffers, which last until the next row
     static char s_path[CLI_PATH_MAX_LEN];
     static char s_message[CLI_PROBLEMS_MESSAGE];
     unsigned int first = 0u;
@@ -547,7 +620,13 @@ int cli_servers_problems_row(const CliServersProblemsCfg *args)
     return 0;
 }
 
-int cli_servers_problems_span(const CliServersProblemsCfg *args)
+int cli_servers_problems_row(const CliServersProblemsCfg *args)
+{
+    return problems_job(problems_row_read, args);
+}
+
+// the job of a span: the span `at` of the file at `path` read into `span`
+static int problems_span_read(const CliServersProblemsCfg *args)
 {
     for (unsigned int place = 0u; (args->path != NULL) && (place < s_problems.count); place += 1u)
     {
@@ -571,7 +650,13 @@ int cli_servers_problems_span(const CliServersProblemsCfg *args)
     return 0;
 }
 
-int cli_servers_problems_press(const CliServersProblemsCfg *args)
+int cli_servers_problems_span(const CliServersProblemsCfg *args)
+{
+    return problems_job(problems_span_read, args);
+}
+
+// the job of a press on the row `at`
+static int problems_pressed(const CliServersProblemsCfg *args)
 {
     unsigned int first = 0u;
     for (unsigned int place = 0u; place < s_problems.count; place += 1u)
@@ -589,7 +674,12 @@ int cli_servers_problems_press(const CliServersProblemsCfg *args)
             &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
         first += 1u + (file.closed ? 0u : head.count);
     }
-    return cli_servers_problems_row(&(CliServersProblemsCfg){.at = args->at, .row = args->row}) && !args->row->is_file;
+    return problems_row_read(&(CliServersProblemsCfg){.at = args->at, .row = args->row}) && !args->row->is_file;
+}
+
+int cli_servers_problems_press(const CliServersProblemsCfg *args)
+{
+    return problems_job(problems_pressed, args);
 }
 
 // the tree's check run over every file of the tree, the problems pane its sink, with the check's args the context
