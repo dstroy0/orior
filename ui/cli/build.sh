@@ -211,7 +211,10 @@ words_of() {
     local target="$1"
     LIBRARY_WORDS=()
     case "$target" in
-        *windows*) SUFFIX=".exe"; LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid) ;;
+        # A program of Windows embeds the manifest that makes it aware of long paths. Without it, Windows refuses a
+        # path of more than MAX_PATH units, and a path of the command line can be CLI_PATH_MAX_LEN bytes
+        *windows*) SUFFIX=".exe"; LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid
+                                             -Xlinker /MANIFEST:EMBED -Xlinker "/MANIFESTINPUT:$(cygpath -m "$TOP/src/cu/long_paths.manifest")") ;;
         # the watch of the tree on macOS reads FSEvents, which CoreServices gives
         *darwin*) SUFFIX=""; LIBRARIES=(-lpthread -lm -framework CoreServices) ;;
         # A program of Linux is static with no C library: linux_runtime.c gives its entry and its thread storage. No

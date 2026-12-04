@@ -7,7 +7,6 @@
 .github/codeql/ui.yml	1
 .github/workflows/codeql.yml	2
 .github/workflows/docs.yml	4
-.github/workflows/sonarcloud.yml	5
 .gitignore	13
 docs/javascript/mathjax.js	1
 docs/javascript/orior.js	25

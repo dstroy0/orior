@@ -146,13 +146,13 @@ static int macos_tessera_user_made(const CliTesseraServiceCfg *args)
     (void)mmgr_line_finish(&line);
     char made[CLI_PATH_MAX_LEN];
     VerbaLinea made_line = {made, sizeof(made), 0ULL};
-    const char *const user = MACOS_TESSERA_USER;
+    const char *const account = MACOS_TESSERA_USER;
     cli_message_put(&(CliMessageCfg){.id = "tessera-service.user-created",
                                      .out = &made_line,
                                      .names = (const char *const[]){"user"},
-                                     .values = &user,
+                                     .values = &account,
                                      .count = 1u});
-    cli_tessera_service_said(args, (mmgr_line_finish(&made_line) != 0ULL) ? made : user);
+    cli_tessera_service_said(args, (mmgr_line_finish(&made_line) != 0ULL) ? made : account);
     const char *const group[5] = {"dscl", ".", "-create", "/Groups/" MACOS_TESSERA_USER, NULL};
     const char *const group_id[7] = {"dscl",           ".",    "-create", "/Groups/" MACOS_TESSERA_USER,
                                      "PrimaryGroupID", number, NULL};

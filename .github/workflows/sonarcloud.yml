@@ -5,13 +5,13 @@
 # sonar-project.properties.
 #
 # The scanner reads C through a compile database: the build wrapper wraps the real build and records every compiler
-# invocation. Without it the C files are skipped.
+# invocation. Without it the scanner skips the C files.
 #
-# Coverage comes from gcov. `cli coverage build` compiles with --coverage, each object writing .gcno as it compiles and
-# .gcda when a program linking it ends. `cli coverage test` runs every Unity suite to write the .gcda, and
-# `cli coverage report` merges them through gcovr. No .gcda exists until the tests have run.
+# Coverage comes from gcov. `cli coverage build` compiles with --coverage. Each object writes .gcno as it compiles and
+# .gcda when a program that links it ends. `cli coverage test` runs every Unity suite to write the .gcda, and
+# `cli coverage report` merges them through gcovr. No .gcda exists until the tests run.
 #
-# Three settings are made by hand once. The project at sonarcloud.io is created from this repository in the organization
+# A person sets three settings by hand once. The project at sonarcloud.io comes from this repository in the organization
 # dstroy0 with the key dstroy0_orior. Its Automatic Analysis is off, since it and this workflow cannot both run. Its token
 # is the repository's secret SONAR_TOKEN.
 
@@ -37,7 +37,7 @@ jobs:
     name: Analyze
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    # A pull request from a fork has no secrets, and its scan would fail on the missing token.
+    # A pull request from a fork has no secrets, and its scan would fail with no token.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
       # The whole history: a shallow clone breaks blame-based new-code detection. MMgr and embedded_types are submodules
@@ -69,6 +69,12 @@ jobs:
 
       - name: Install gcovr
         run: pip install --upgrade gcovr
+
+      # the language servers that the server suites start in their boxes, as the ui workflow installs them
+      - name: The language servers
+        run: |
+          rustup component add rust-analyzer
+          npm install -g pyright
 
       - name: Install build wrapper
         uses: SonarSource/sonarqube-scan-action/install-build-wrapper@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8

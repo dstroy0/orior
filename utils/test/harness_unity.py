@@ -103,7 +103,10 @@ def generate_runner(root, suite_dir, unity, extension=".c"):
 def host_target():
     """The clang target triple and the program suffix and libraries for this machine, matching what ui/cli/build.sh builds."""
     if sys.platform == "win32":
-        return "x86_64-pc-windows-msvc", ".exe", ["-lws2_32", "-lsynchronization", "-lsecur32", "-lcrypt32", "-lshell32", "-ladvapi32", "-luser32", "-lole32", "-luuid"]
+        # a suite embeds the manifest of long paths, as each program of ui/cli/build.sh does
+        manifest = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "src", "cu", "long_paths.manifest")
+        return "x86_64-pc-windows-msvc", ".exe", ["-lws2_32", "-lsynchronization", "-lsecur32", "-lcrypt32", "-lshell32", "-ladvapi32", "-luser32", "-lole32", "-luuid",
+                                                  "-Xlinker", "/MANIFEST:EMBED", "-Xlinker", "/MANIFESTINPUT:" + manifest.replace("\\", "/")]
     machine = os.uname().machine
     if sys.platform == "darwin":
         return machine + "-apple-darwin", "", ["-lpthread", "-lm", "-framework", "CoreServices"]
