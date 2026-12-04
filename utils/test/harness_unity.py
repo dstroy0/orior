@@ -30,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -353,12 +354,14 @@ def program_ran(name, program, run, env):
     read meets a file's end as the program ends, whatever else holds the file."""
     out_path = os.path.join(run, name + ".out.txt")
     err_path = os.path.join(run, name + ".err.txt")
+    began = time.monotonic()
     with open(out_path, "w", encoding="utf-8") as out, open(err_path, "w", encoding="utf-8") as err:
         try:
             ran = subprocess.run([program], cwd=run, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=300, check=False)
         except subprocess.TimeoutExpired:
             print("  %s: stopped after 300 s" % name, flush=True)
             return 0, 0, True
+    seconds = time.monotonic() - began
     with open(out_path, encoding="utf-8", errors="replace") as out:
         stdout = out.read()
     with open(err_path, encoding="utf-8", errors="replace") as err:
@@ -373,6 +376,8 @@ def program_ran(name, program, run, env):
         print(stderr[-1000:], flush=True)
         print("  %s: exit %d" % (name, ran.returncode), flush=True)
     if result is None:
+        # where Unity gives no count, the line names the time that the suite ran and the bytes of its output on the disk
+        print("  %s: no count, %.2f s, output %d bytes, errors %d bytes" % (name, seconds, os.path.getsize(out_path), os.path.getsize(err_path)), flush=True)
         return 0, 0, failed
     print("  %s: %s tests, %s failures, %s ignored" % (name, result.group(1), result.group(2), result.group(3)), flush=True)
     return int(result.group(1)), int(result.group(2)), failed

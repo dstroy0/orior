@@ -42,8 +42,8 @@
 #include "../../../../../ui/gui/src/window.h"
 #include "../../../../../ui/query/src/query_internal.h"
 #include "../../cli/support/cli_check.h"
-#include "embed_types.h"
 #include "../test_clock.h"
+#include "embed_types.h"
 
 static GuiWindow s_window;
 static char s_root[CLI_PATH_MAX_LEN];
@@ -638,6 +638,17 @@ static void cells_rounds_checked(void)
     }
     (void)mmgr_line_finish(&lines);
     tabs_closed("rounds.txt", s_lines, NULL, NULL);
+    // The watch gives the tree each file that the checks wrote, and on macOS it can do so after the second round. The
+    // rounds start once the tree holds the rounds' document, five seconds at most
+    CliWake pause = CLI_WAKE_INIT;
+    const unsigned long long joined_ms = cli_clock_milliseconds() + 5000ULL;
+    while (!cli_tree_has_file(&(CliSymbolsPathNameCfg){.path = "rounds.txt"}) && (cli_clock_milliseconds() < joined_ms))
+    {
+        stepped();
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 5ULL);
+    }
+    cli_check(cli_tree_has_file(&(CliSymbolsPathNameCfg){.path = "rounds.txt"}),
+              "the tree holds the rounds' document before the rounds");
     static unsigned long long s_round_owners[6][MMGR_CARCER_OWNERS];
     static RoundTiers s_round_tiers[6];
     static unsigned int s_second_branches[CLI_BRANCHES_MAX];
