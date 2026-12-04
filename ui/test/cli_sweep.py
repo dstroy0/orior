@@ -415,6 +415,8 @@ class CliSweeper:
                 record = self.ran(words)
                 if acts and not record.get("blocked"):
                     self.pictured(index, record)
+                # a form that moves a window off the sweep's display has it moved back before the next form
+                self.window.kept()
                 if not self.window.alive():
                     # the window ended under the form: recorded as its crash, and started again for the forms after it
                     record["window_ended"] = self.window.restarted()

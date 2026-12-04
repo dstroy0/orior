@@ -21,6 +21,8 @@ GUI = Path(harness_window.program())
 
 # The seconds that the window gets to show its frame once started
 DISPLAYED_S = 120
+# The pixels that a window's frame can pass its display's working area by on a side, as a maximized window's border does
+EDGE_PX = 16
 
 # The dummy files of the sweep's tree
 DUMMIES = {
@@ -119,6 +121,24 @@ class Window:
                     win.keys_sent(handle, ["Escape"])
             win.dialogs_closed(self.process.pid)
         self.keys("Escape")
+        self.kept()
+
+    def kept(self):
+        """Each window of the process moved back onto the sweep's display where a form took it off. The frame of a
+        maximized window passes the working area by its border. Thus a window is on the display while its frame stays
+        within EDGE_PX of the area on each side."""
+        if os.name != "nt" or not self.alive():
+            return
+        import harness_win32 as win
+
+        areas = win.displays()
+        if self.display not in areas:
+            return
+        left, top, right, bottom = areas[self.display]
+        for handle in win.windows_of(self.process.pid):
+            frame = win.window_rect(handle)
+            if (frame[0] < left - EDGE_PX) or (frame[1] < top - EDGE_PX) or (frame[2] > right + EDGE_PX) or (frame[3] > bottom + EDGE_PX):
+                win.window_moved(handle, left, top)
 
     def shot(self, path):
         """The window's whole frame read off the screen into the PNG at `path`."""
