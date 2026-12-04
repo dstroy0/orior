@@ -801,6 +801,8 @@ MESSAGE_NAMED = re.compile(r'cli_message\(\s*"([^"]+)"|CliMessageCfg\)\{\s*\.id 
 # a string literal on one line. A quote in a character literal starts no string
 MESSAGE_LITERAL = re.compile(r'(?<!\')"((?:[^"\\\n]|\\.)*)"')
 MESSAGE_VALUE = re.compile(r"\{([^{}]+)\}")
+# the catalog ID of a text member of commands.json
+COMMANDS_TEXT = re.compile(r'"(?:label|title|input|hint|dark|light)": "([^"]+)"')
 
 
 def message_catalog(path):
@@ -811,7 +813,8 @@ def message_catalog(path):
 
 
 def cmd_source_messages(a):
-    """The check of each ID that the C under ui and includes names, against ui/cli/messages/en.json.
+    """The check of each ID that the C under ui and includes names, and the texts of ui/cli/commands.json, against
+    ui/cli/messages/en.json.
 
     `absent`: the code names the ID, and English does not hold it.
     `unused`: English holds the ID, and no code names it.
@@ -836,6 +839,10 @@ def cmd_source_messages(a):
                     for ident in [found.group(1)] if found.group(1) else MESSAGE_LITERAL.findall(found.group(2)):
                         named.setdefault(ident, findroot.rel(path))
                 literals.update(MESSAGE_LITERAL.findall(text))
+    # each label, title, input, hint and scheme label of commands.json is an ID that the commands' read takes the text of
+    with open(os.path.join(ROOT, "ui", "cli", "commands.json"), encoding="utf-8") as commands:
+        for found in COMMANDS_TEXT.finditer(commands.read()):
+            named.setdefault(found.group(1), "ui/cli/commands.json")
     absent = sorted(ident for ident in named if ident not in english)
     # a literal that is an ID of English counts as a use, as a field of a call can carry the ID to its message
     unused = sorted(ident for ident in english if ident not in named and ident not in literals)

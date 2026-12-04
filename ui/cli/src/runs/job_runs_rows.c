@@ -11,7 +11,30 @@
 #include "job_runs_internal.h"
 
 #include "../command_line/commands.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
+
+// A choice that the pane shows by a label from the message catalog. The value is what the job stores and the command
+// line takes, and the label is the catalog ID of its text
+typedef struct
+{
+    const char *value;
+    const char *label;
+} RowsChoiceLabel;
+
+// the choices with a label, in the byte order of their values for the binary search. A choice of no entry shows its
+// value, as a name that a tool gives does
+static const RowsChoiceLabel s_choice_labels[] = {
+    {"as Go chooses", "job-runs-rows.choice-go-default"},
+    {"build", "job-runs-rows.choice-build"},
+    {"files", "job-runs-rows.choice-one-folder"},
+    {"one file", "job-runs-rows.choice-one-file"},
+    {CLI_TRACE_QUIET, "job-runs-rows.choice-quiet"},
+    {"run", "job-runs-rows.choice-run"},
+    {"run as the system runs it", "job-runs-rows.choice-run-system-path"},
+    {"this machine", "job-runs-rows.choice-host"},
+    {CLI_TRACE_VERBOSE, "job-runs-rows.choice-verbose"},
+};
 
 typedef struct
 {
@@ -263,6 +286,38 @@ EMBED_INLINE int word_among(const RowsCtx *args)
     return 0;
 }
 
+// the label of the choice of the `length` bytes at `text` from the message catalog, or NULL where the choice has none:
+// a binary search of s_choice_labels
+EMBED_INLINE const char *choice_label(const RowsCtx *args)
+{
+    unsigned int low = 0u;
+    unsigned int high = (unsigned int)(sizeof(s_choice_labels) / sizeof(s_choice_labels[0]));
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        const char *const value = s_choice_labels[middle].value;
+        const unsigned long long value_length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_NAME_MAX_LEN});
+        const unsigned long long shorter = (value_length < args->length) ? value_length : args->length;
+        // the first different byte orders the two, and else the shorter goes first
+        const embed_iword bytes = memor.cmp(&(MemoriaCfg){.src = value, .other = args->text, .bytes = shorter});
+        const embed_iword order =
+            (bytes != 0) ? bytes : ((value_length < args->length) ? -1 : ((value_length > args->length) ? 1 : 0));
+        if (order == 0)
+        {
+            return cli_message(s_choice_labels[middle].label);
+        }
+        if (order < 0)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return NULL;
+}
+
 void cli_job_runs_sections_settle(const CliJobRunsCtx *args)
 {
     (void)args;
@@ -354,16 +409,23 @@ int cli_job_runs_row_read(const CliJobRunsRowCfg *args)
         const CliParam *const param = &catalog->param[catalog->job[store->chosen].param_first + section.item];
         const unsigned long long length = EMBED_CALL(cli_job_runs_internal.form_value, CliJobRunsCtx,
                                                      .param = section.item, .value_out = s_row_value);
+        // a choice of many holds its values as words with a space between them, and a choice of one holds one value
+        const int many =
+            cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = CLI_JOB_RUNS_TYPE_MANY, .cap = CLI_NAME_MAX_LEN});
         if (section.type == CLI_JOB_RUN_CHOICE)
         {
-            row->text = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
-                                   .text_u32 = catalog->list[param->first + offset]);
+            const char *const choice = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = catalog,
+                                                  .text_u32 = catalog->list[param->first + offset]);
             const unsigned long long choice_length =
-                cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_JOB_RUNS_FIELD_MAX});
-            row->flags |= EMBED_CALL(word_among, RowsCtx, .text = row->text, .length = choice_length,
-                                     .other = s_row_value, .other_length = length)
-                              ? CLI_JOB_RUN_CHOSEN
-                              : 0u;
+                cellul.len(&(CatenaFinitaCfg){.src = choice, .cap = CLI_JOB_RUNS_FIELD_MAX});
+            const int chosen =
+                many ? EMBED_CALL(word_among, RowsCtx, .text = choice, .length = choice_length, .other = s_row_value,
+                                  .other_length = length)
+                     : ((length == choice_length) &&
+                        (memor.cmp(&(MemoriaCfg){.src = s_row_value, .other = choice, .bytes = length}) == 0));
+            row->flags |= chosen ? CLI_JOB_RUN_CHOSEN : 0u;
+            const char *const label = EMBED_CALL(choice_label, RowsCtx, .text = choice, .length = choice_length);
+            row->text = (label != NULL) ? label : choice;
             row->depth = 3u;
             break;
         }
@@ -377,6 +439,15 @@ int cli_job_runs_row_read(const CliJobRunsRowCfg *args)
                                      .text_u32 = param->fallback);
             row->second_length = cellul.len(&(CatenaFinitaCfg){.src = row->second, .cap = CLI_JOB_RUNS_FIELD_MAX});
             row->flags |= (row->second_length != 0ULL) ? CLI_JOB_RUN_DEFAULTED : 0u;
+        }
+        // the value of a choice of one shows its label where it has one
+        const int one = cellul.eq(&(CatenaFinitaCfg){.src = param->type, .other = "choice", .cap = CLI_NAME_MAX_LEN});
+        const char *const label =
+            one ? EMBED_CALL(choice_label, RowsCtx, .text = row->second, .length = row->second_length) : NULL;
+        if (label != NULL)
+        {
+            row->second = label;
+            row->second_length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_POOL_BYTES});
         }
         row->depth = 2u;
         break;

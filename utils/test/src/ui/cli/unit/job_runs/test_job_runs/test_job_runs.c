@@ -31,7 +31,7 @@ static void catalog_positioned(const char *script)
     EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 16u, .params = s_params, .params_max = 32u, .steps = s_steps, .steps_max = 16u, .request = s_args, .args_max = 32u, .lists = s_lists, .lists_max = 64u, .text_out = s_text, .text_max = sizeof(s_text));
     (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = "build/alpha", .group = "build", .title = "Alpha build", .file = "src/alpha.sh", .about = "builds the alpha", .opens = "");
     EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "target", .type = "choice", .required = 0);
-    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "x86");
+    EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "this machine");
     EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "arm");
     EMBED_CALL(cli_catalog_key_type.param, CliCatalogKeyTypeCfg, .catalog = &s_catalog, .key = "parts", .type = "many", .required = 0);
     EMBED_CALL(cli_catalog_choice_table.choice, CliCatalogChoiceCfg, .catalog = &s_catalog, .choice = "one");
@@ -183,7 +183,7 @@ void test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_fo
     CLI_TEST_ASSERT_TEXT("builds the alpha", row(2u).second, row(2u).second_length);
     TEST_ASSERT_EQUAL_UINT(3u, first);
     CLI_TEST_ASSERT_TEXT("target", row(3u).text, row(3u).text_length);
-    CLI_TEST_ASSERT_TEXT("x86", row(3u).second, row(3u).second_length);
+    CLI_TEST_ASSERT_TEXT("Host", row(3u).second, row(3u).second_length);
     TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_DEFAULTED, row(3u).flags & CLI_JOB_RUN_DEFAULTED);
     CLI_TEST_ASSERT_TEXT("name", row(5u).text, row(5u).text_length);
     TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_REQUIRED, row(5u).flags & CLI_JOB_RUN_REQUIRED);
@@ -191,6 +191,8 @@ void test_a_job_chosen_lists_its_file_and_params_and_the_choices_of_the_param_fo
     TEST_ASSERT_EQUAL_INT(0, pressed(3u));
     TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_FOCUSED, row(3u).flags & CLI_JOB_RUN_FOCUSED);
     TEST_ASSERT_EQUAL_UINT(4u, row_of(CLI_JOB_RUN_CHOICE, 0u));
+    // a choice with a label in the message catalog shows the label, and a choice of none shows its value
+    CLI_TEST_ASSERT_TEXT("Host", row(4u).text, row(4u).text_length);
     CLI_TEST_ASSERT_TEXT("arm", row(5u).text, row(5u).text_length);
     // every row agrees with a walk of the types in order, the sections' starts sorted
     const unsigned int types[] = {CLI_JOB_RUN_GROUP, CLI_JOB_RUN_JOB, CLI_JOB_RUN_ABOUT, CLI_JOB_RUN_PARAM, CLI_JOB_RUN_CHOICE, CLI_JOB_RUN_CHOICE, CLI_JOB_RUN_PARAM, CLI_JOB_RUN_PARAM, CLI_JOB_RUN_JOB, CLI_JOB_RUN_GROUP, CLI_JOB_RUN_GROUP};
@@ -249,6 +251,11 @@ void test_the_form_takes_typed_values_and_choices_and_fills_the_defaults(void)
     (void)pressed(5u);
     CLI_TEST_ASSERT_TEXT("arm", row(3u).second, row(3u).second_length);
     TEST_ASSERT_EQUAL_UINT(0u, row(3u).flags & CLI_JOB_RUN_DEFAULTED);
+    // a choice of one value with a space in it is lit where it is the value, and the param shows its label
+    (void)pressed(4u);
+    TEST_ASSERT_EQUAL_UINT(CLI_JOB_RUN_CHOSEN, row(4u).flags & CLI_JOB_RUN_CHOSEN);
+    TEST_ASSERT_EQUAL_UINT(0u, row(5u).flags & CLI_JOB_RUN_CHOSEN);
+    CLI_TEST_ASSERT_TEXT("Host", row(3u).second, row(3u).second_length);
     EMBED_CALL(cli_job_runs_field.filter_focus, CliJobRunsFieldCfg, .length_out = NULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_job_runs_field.focused, CliJobRunsFieldCfg, .length_out = NULL));
     TEST_ASSERT_EQUAL_UINT(0u, row(3u).flags & CLI_JOB_RUN_FOCUSED);

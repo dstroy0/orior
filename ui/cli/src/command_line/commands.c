@@ -91,6 +91,20 @@ static int cli_commands_read_run(const CliCommandsCfg *args)
             string_left -= used;
         }
     }
+    // A label, a title, an input, a hint and a label of a scheme are catalog IDs in the list. Each string of them
+    // takes the text of its ID in the message catalog, once
+    static const char *const s_texts[6] = {"label", "title", "input", "hint", "dark", "light"};
+    for (unsigned int at = 0u; at < g_commands_count; at += 1u)
+    {
+        for (unsigned int name = 0u; (g_commands_tokens[at].type == CFG_JSON_OBJECT) && (name < 6u); name += 1u)
+        {
+            const unsigned int value = cfg_json_member(g_commands_text, g_commands_tokens, at, s_texts[name]);
+            if ((value != 0u) && (g_commands_tokens[value].type == CFG_JSON_STRING))
+            {
+                g_commands_string[value] = cli_message(g_commands_string[value]);
+            }
+        }
+    }
     const unsigned int menus = cfg_json_member(g_commands_text, g_commands_tokens, 0u, "menus");
     if ((menus == 0u) || (g_commands_tokens[menus].type != CFG_JSON_ARRAY))
     {
@@ -200,7 +214,8 @@ EMBED_INLINE void cli_member_text(const CommandsCtx *args)
     args->out[0] = '\0';
     if ((value != 0u) && (g_commands_tokens[value].type == CFG_JSON_STRING))
     {
-        cfg_json_string(g_commands_text, &g_commands_tokens[value], args->out, args->capacity);
+        // the string as the read holds it, the text of its catalog ID where it is one
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->out, .src = g_commands_string[value], .cap = args->capacity});
     }
 }
 
@@ -234,12 +249,26 @@ void cli_menu_title(const CliCommandsMenuTitleCfg *args)
     cli_job_ring_run(&g_commands_menus_jobs, cli_menu_title_job, &job);
 }
 
+// The word of a menu is the catalog ID of its title past its "menu." part. The word is thus the same in each language
+// of the catalog
 static void cli_menu_word_run(const CliCommandsMenuWordCfg *args)
 {
-    EMBED_CALL(cli_commands_menu_title.menu_title, CliCommandsMenuTitleCfg, .menu = args->menu,
-               .title = args->word_out);
-    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = args->word_out,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = args->word_out, .cap = CLI_POOL_BYTES}));
+    unsigned int menu_token = 0u;
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = g_commands_menu,
+                            .offset = (embed_word)args->menu * sizeof(unsigned int),
+                            .dst = &menu_token,
+                            .bytes = sizeof(menu_token)});
+    static const char s_part[] = "menu.";
+    char ident[CLI_LABEL_MAX_LEN] = "";
+    const unsigned int value = cfg_json_member(g_commands_text, g_commands_tokens, menu_token, "title");
+    if ((value != 0u) && (g_commands_tokens[value].type == CFG_JSON_STRING))
+    {
+        cfg_json_string(g_commands_text, &g_commands_tokens[value], ident, sizeof(ident));
+    }
+    const int part = cellul.starts(&(CatenaFinitaCfg){.src = ident, .other = s_part, .cap = sizeof(ident)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = args->word_out, .src = ident + (part ? (sizeof(s_part) - 1u) : 0u), .cap = CLI_LABEL_MAX_LEN});
 }
 
 // One cli_menu_word as a job: what the caller asks
