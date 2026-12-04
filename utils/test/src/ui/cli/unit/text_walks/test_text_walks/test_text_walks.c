@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_text_walks.c: the scans over a text's bytes answer as a scan of one byte at a time does, from every position and
-// over every length around a lane's and a word's width, and read nothing past their bounds
+// test_text_walks.c: the scans over the bytes of a text give the answer of a scan of one byte at a time. They do so
+// from every position and over every length around the width of a lane and of a word. They read nothing past their
+// bounds
 #include "embed_types.h"
 #include "ui/cli/src/text/measured.h"
 #include "ui/cli/src/text/text.h"
@@ -18,7 +19,7 @@ static int byte_in_set(char byte, const char *set)
            (cellul.chr(&(CatenaFinitaCfg){.src = set, .cap = CLI_POOL_BYTES, .byte = (embed_u8)byte}) != NULL);
 }
 
-// the text filled with a newline every `every` bytes, 0 for none, a word's and a lane's scan turning on them
+// the text filled with a newline every `every` bytes, 0 for none. The scans of a word and of a lane turn on them
 static void text_filled(unsigned int every)
 {
     for (unsigned int at = 0u; at < WALK_BYTES; at += 1u)
@@ -256,7 +257,7 @@ void test_a_text_is_sorted_searched_trimmed_lowered_and_measured(void)
                                 .text_bytes = (const unsigned char *)"a\xc3\xa9", .size = 3ULL));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_text_size_type.utf8_valid, CliTextSizeTypeCfg,
                                  .text_bytes = (const unsigned char *)"a\xc3", .size = 2ULL));
-    // a quote at 2 runs to the quote that closes it, the backslash carrying the quote after it
+    // a quote at 2 runs to the quote that closes it. The backslash carries the quote after it
     TEST_ASSERT_TRUE(EMBED_CALL(cli_text_at_size.quoted_end, CliTextAtSizeCfg, .text = "x 'a\\'b' y", .at = 2ULL,
                                 .size = 10ULL, .end = &end));
     TEST_ASSERT_EQUAL_UINT64(8ULL, end);
@@ -266,8 +267,8 @@ void test_a_text_is_sorted_searched_trimmed_lowered_and_measured(void)
 
 void test_the_byte_of_a_utf16_unit_is_found_across_words(void)
 {
-    // ten ASCII bytes, then a two, a three and a four byte character: the units start at bytes 0 to 9, 10, 12, 15,
-    // and the four byte character's second unit is inside it: the next character's byte is 19, the end
+    // ten ASCII bytes, then a two, a three and a four byte character. The units start at bytes 0 to 9, 10, 12 and 15.
+    // The second unit of the four byte character is inside it. The byte of the next character is 19, the end
     const char text[] = "abcdefghij\xc3\xa9\xe2\x82\xac\xf0\x9f\x98\x80";
     const unsigned long long size = sizeof(text) - 1u;
     TEST_ASSERT_EQUAL_UINT64(
@@ -350,8 +351,8 @@ void test_a_control_byte_is_found_by_its_class(void)
 
 void test_the_folded_compare_agrees_across_words(void)
 {
-    // the capitals alone fold to their small characters: a byte past ASCII that differs in the same bit stays
-    // different, as do a bracket and a brace
+    // the capitals alone fold to their small characters. A byte past ASCII that differs in the same bit stays
+    // different. A bracket and a brace also stay different
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_text_size_one.same_folded, CliTextSizeOneCfg, .one = "HelloWorldABC",
                                         .size = 13ULL, .other_pointer = "helloworldabc"));
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_text_size_one.same_folded, CliTextSizeOneCfg, .one = "HelloWorldABD",
@@ -389,4 +390,16 @@ void test_a_measured_line_counts_what_is_written_and_stores_none_of_it(void)
     mmgr_line_put(&line, "x");
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
     TEST_ASSERT_EQUAL_UINT64(25ULL, EMBED_CALL(cli_measured_table.measure, CliMeasuredCfg, .line_read = &line));
+}
+
+void test_paths_sort_in_byte_order_and_keep_each_path(void)
+{
+    // five paths with a pair the same and a path that is the start of another: the sort puts the shorter one first
+    static char s_paths[5][CLI_PATH_MAX_LEN] = {"src/b.c", "src/a.c", "lib", "src/a.c", "lib/x"};
+    EMBED_CALL(cli_text_paths.paths_sort, CliTextPathsCfg, .paths = s_paths, .count = 5u);
+    TEST_ASSERT_EQUAL_STRING("lib", s_paths[0]);
+    TEST_ASSERT_EQUAL_STRING("lib/x", s_paths[1]);
+    TEST_ASSERT_EQUAL_STRING("src/a.c", s_paths[2]);
+    TEST_ASSERT_EQUAL_STRING("src/a.c", s_paths[3]);
+    TEST_ASSERT_EQUAL_STRING("src/b.c", s_paths[4]);
 }

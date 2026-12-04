@@ -877,35 +877,39 @@ int cli_text_find_last(const CliTextSizeAtCfg *args)
 int cli_text_order(const CliTextSizeOneCfg *args)
 {
     const char *other = args->other_pointer;
-    // `one` with its terminator: `other` differs from it there at the latest, so the first difference is the order
+    // `one` with its terminator: `other` differs from it there at the latest. The first difference is thus the order
     const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = CLI_POOL_BYTES}) + 1u;
     const embed_iword order = memor.cmp(&(MemoriaCfg){.src = args->one, .other = other, .bytes = length});
     return (order > 0) - (order < 0);
 }
 
+// the order of two path records for memor.sort, as cli_text_order gives it
+static int cli_paths_order(const void *left, const void *right)
+{
+    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = (const char *)left, .other_pointer = right);
+}
+
+// The paths are records of CLI_PATH_MAX_LEN bytes. memor.sort merges them through room for each record on the
+// temporary tier. The call gives the room back before it returns. Where the pool has no room, the paths keep their
+// order
 void cli_paths_sort(const CliTextPathsCfg *args)
 {
-    for (unsigned int at = 1u; at < args->count; at += 1u)
+    if (args->count < 2u)
     {
-        char pivot[CLI_PATH_MAX_LEN];
-        memor.cpy(
-            &(MemoriaCfg){.dst = pivot,
-                          .src = args->paths[at],
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->paths[at], .cap = CLI_POOL_BYTES}) + 1u});
-        unsigned int place = at;
-        while ((place > 0u) && (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->paths[place - 1u],
-                                           .other_pointer = pivot) > 0))
-        {
-            memor.cpy(&(MemoriaCfg){
-                .dst = args->paths[place],
-                .src = args->paths[place - 1u],
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->paths[place - 1u], .cap = CLI_POOL_BYTES}) + 1u});
-            place -= 1u;
-        }
-        memor.cpy(&(MemoriaCfg){.dst = args->paths[place],
-                                .src = pivot,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = pivot, .cap = CLI_POOL_BYTES}) + 1u});
+        return;
     }
+    const unsigned long long bytes = (unsigned long long)args->count * CLI_PATH_MAX_LEN;
+    char *const room = g_platform_guard->temporary_buf_alloc(bytes, g_cli_text_owner);
+    if (room == NULL)
+    {
+        return;
+    }
+    (void)memor.sort(&(MemoriaCfg){.dst = args->paths,
+                                   .scratch = room,
+                                   .count = args->count,
+                                   .bytes = CLI_PATH_MAX_LEN,
+                                   .order = cli_paths_order});
+    g_platform_guard->persistent_buf_release(room, g_cli_text_owner);
 }
 
 int cli_text_utf8_valid(const CliTextSizeTypeCfg *args)
@@ -1013,7 +1017,8 @@ const char *cli_text_last(const CliTextByteCfg *args)
     {
         return NULL;
     }
-    // Explicit casts read the addresses as integers, so a word's place and the text's bounds compare as numbers
+    // Explicit casts read the addresses as integers. The place of a word and the bounds of the text then compare as
+    // numbers
     const embed_word first = (embed_word)args->text;
     const embed_word end = first + (embed_word)args->length_value;
     const embed_word every = mask.lanes_below(&(ScrutMaskCfg){.bytes = MMGR_SWAR_BYTES});

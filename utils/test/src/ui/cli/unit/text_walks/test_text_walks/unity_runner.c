@@ -37,6 +37,7 @@ extern void test_a_control_byte_is_found_by_its_class(void);
 extern void test_the_folded_compare_agrees_across_words(void);
 extern void test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is(void);
 extern void test_a_measured_line_counts_what_is_written_and_stores_none_of_it(void);
+extern void test_paths_sort_in_byte_order_and_keep_each_path(void);
 
 
 /*=======Mock Management=====*/
@@ -162,40 +163,43 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_measured_line_counts_what_is_written_and_stores_none_of_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_paths_sort_in_byte_order_and_keep_each_path");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/text_walks/test_text_walks/test_text_walks.c");
-  run_test(test_a_byte_the_text_does_not_contain_scans_to_each_end, "test_a_byte_the_text_does_not_contain_scans_to_each_end", 81);
-  run_test(test_one_byte_is_found_at_its_first_and_last_position, "test_one_byte_is_found_at_its_first_and_last_position", 86);
-  run_test(test_one_byte_is_found_end_a_lanes_width, "test_one_byte_is_found_end_a_lanes_width", 91);
-  run_test(test_a_set_of_two_scans_to_the_first_and_end_the_run, "test_a_set_of_two_scans_to_the_first_and_end_the_run", 96);
-  run_test(test_the_whitespace_set_agrees, "test_the_whitespace_set_agrees", 101);
-  run_test(test_a_position_end_the_bound_stays_for_the_forward_scan, "test_a_position_end_the_bound_stays_for_the_forward_scan", 106);
-  run_test(test_a_position_end_the_bound_stays_for_the_end_scan, "test_a_position_end_the_bound_stays_for_the_end_scan", 112);
-  run_test(test_a_line_stops_at_its_newline_and_cuts_before_its_carriage_return, "test_a_line_stops_at_its_newline_and_cuts_before_its_carriage_return", 118);
-  run_test(test_a_line_with_no_carriage_return_cuts_where_it_stops, "test_a_line_with_no_carriage_return_cuts_where_it_stops", 127);
-  run_test(test_an_empty_line_has_no_characters, "test_an_empty_line_has_no_characters", 136);
-  run_test(test_a_last_line_with_no_newline_stops_at_the_end, "test_a_last_line_with_no_newline_stops_at_the_end", 145);
-  run_test(test_utf16_units_are_counted_across_words, "test_utf16_units_are_counted_across_words", 154);
-  run_test(test_characters_are_counted_across_words, "test_characters_are_counted_across_words", 166);
-  run_test(test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them, "test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them", 176);
-  run_test(test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped, "test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped", 192);
-  run_test(test_a_text_is_sorted_searched_trimmed_lowered_and_measured, "test_a_text_is_sorted_searched_trimmed_lowered_and_measured", 229);
-  run_test(test_the_byte_of_a_utf16_unit_is_found_across_words, "test_the_byte_of_a_utf16_unit_is_found_across_words", 267);
-  run_test(test_a_text_is_copied, "test_a_text_is_copied", 289);
-  run_test(test_the_fallback_is_copied_where_the_text_is_null, "test_the_fallback_is_copied_where_the_text_is_null", 296);
-  run_test(test_characters_are_raised_to_upper_case, "test_characters_are_raised_to_upper_case", 303);
-  run_test(test_a_number_reads_its_digits_and_reports_where_they_stop, "test_a_number_reads_its_digits_and_reports_where_they_stop", 310);
-  run_test(test_a_pair_is_found_where_it_is, "test_a_pair_is_found_where_it_is", 318);
-  run_test(test_a_pair_that_is_absent_reports_the_end, "test_a_pair_that_is_absent_reports_the_end", 324);
-  run_test(test_a_scan_end_classes_stops_at_the_first_byte_of_neither, "test_a_scan_end_classes_stops_at_the_first_byte_of_neither", 330);
-  run_test(test_a_control_byte_is_found_by_its_class, "test_a_control_byte_is_found_by_its_class", 337);
-  run_test(test_the_folded_compare_agrees_across_words, "test_the_folded_compare_agrees_across_words", 351);
-  run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 369);
-  run_test(test_a_measured_line_counts_what_is_written_and_stores_none_of_it, "test_a_measured_line_counts_what_is_written_and_stores_none_of_it", 382);
+  run_test(test_a_byte_the_text_does_not_contain_scans_to_each_end, "test_a_byte_the_text_does_not_contain_scans_to_each_end", 82);
+  run_test(test_one_byte_is_found_at_its_first_and_last_position, "test_one_byte_is_found_at_its_first_and_last_position", 87);
+  run_test(test_one_byte_is_found_end_a_lanes_width, "test_one_byte_is_found_end_a_lanes_width", 92);
+  run_test(test_a_set_of_two_scans_to_the_first_and_end_the_run, "test_a_set_of_two_scans_to_the_first_and_end_the_run", 97);
+  run_test(test_the_whitespace_set_agrees, "test_the_whitespace_set_agrees", 102);
+  run_test(test_a_position_end_the_bound_stays_for_the_forward_scan, "test_a_position_end_the_bound_stays_for_the_forward_scan", 107);
+  run_test(test_a_position_end_the_bound_stays_for_the_end_scan, "test_a_position_end_the_bound_stays_for_the_end_scan", 113);
+  run_test(test_a_line_stops_at_its_newline_and_cuts_before_its_carriage_return, "test_a_line_stops_at_its_newline_and_cuts_before_its_carriage_return", 119);
+  run_test(test_a_line_with_no_carriage_return_cuts_where_it_stops, "test_a_line_with_no_carriage_return_cuts_where_it_stops", 128);
+  run_test(test_an_empty_line_has_no_characters, "test_an_empty_line_has_no_characters", 137);
+  run_test(test_a_last_line_with_no_newline_stops_at_the_end, "test_a_last_line_with_no_newline_stops_at_the_end", 146);
+  run_test(test_utf16_units_are_counted_across_words, "test_utf16_units_are_counted_across_words", 155);
+  run_test(test_characters_are_counted_across_words, "test_characters_are_counted_across_words", 167);
+  run_test(test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them, "test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them", 177);
+  run_test(test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped, "test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped", 193);
+  run_test(test_a_text_is_sorted_searched_trimmed_lowered_and_measured, "test_a_text_is_sorted_searched_trimmed_lowered_and_measured", 230);
+  run_test(test_the_byte_of_a_utf16_unit_is_found_across_words, "test_the_byte_of_a_utf16_unit_is_found_across_words", 268);
+  run_test(test_a_text_is_copied, "test_a_text_is_copied", 290);
+  run_test(test_the_fallback_is_copied_where_the_text_is_null, "test_the_fallback_is_copied_where_the_text_is_null", 297);
+  run_test(test_characters_are_raised_to_upper_case, "test_characters_are_raised_to_upper_case", 304);
+  run_test(test_a_number_reads_its_digits_and_reports_where_they_stop, "test_a_number_reads_its_digits_and_reports_where_they_stop", 311);
+  run_test(test_a_pair_is_found_where_it_is, "test_a_pair_is_found_where_it_is", 319);
+  run_test(test_a_pair_that_is_absent_reports_the_end, "test_a_pair_that_is_absent_reports_the_end", 325);
+  run_test(test_a_scan_end_classes_stops_at_the_first_byte_of_neither, "test_a_scan_end_classes_stops_at_the_first_byte_of_neither", 331);
+  run_test(test_a_control_byte_is_found_by_its_class, "test_a_control_byte_is_found_by_its_class", 338);
+  run_test(test_the_folded_compare_agrees_across_words, "test_the_folded_compare_agrees_across_words", 352);
+  run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 370);
+  run_test(test_a_measured_line_counts_what_is_written_and_stores_none_of_it, "test_a_measured_line_counts_what_is_written_and_stores_none_of_it", 383);
+  run_test(test_paths_sort_in_byte_order_and_keep_each_path, "test_paths_sort_in_byte_order_and_keep_each_path", 395);
 
   return UNITY_END();
 }
