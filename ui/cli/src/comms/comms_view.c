@@ -18,6 +18,8 @@
 #define COMMS_NONE 0xffffffffu
 #define COMMS_GROUPS 2u
 #define COMMS_COUNTING 64u
+// the bytes of one value in a row's message: a count with its word, or a list of grants or listeners
+#define COMMS_SEGMENT CLI_ERR_MSG_MAX_LEN
 
 // An item of the Channels view: its type, and the part's or the channel's place in the layer's tables. Also its name,
 // status and detail as offsets into the text, with their bytes. Last, the first of its messages, how many are under it,
@@ -88,6 +90,7 @@ typedef struct
     unsigned int *messages_out;
     unsigned long long count;
     const char *word;
+    const char *words;
     const CliCommsPart *part;
     unsigned int grants_from;
     unsigned int grants_count;
@@ -112,16 +115,14 @@ EMBED_INLINE unsigned long long comms_place(const CommsViewCtx *args)
     return args->line->flushed + args->line->at;
 }
 
-// `count` written with `word` after it. The word takes an s where the count is not one
+// `count` written in its message: the message `word` where the count is one, else the message `words`
 EMBED_INLINE void comms_plural(const CommsViewCtx *args)
 {
-    mmgr_line_decimal(args->line, args->count, 1u);
-    mmgr_line_ch(args->line, ' ');
-    mmgr_line_put(args->line, args->word);
-    if (args->count != 1ULL)
-    {
-        mmgr_line_ch(args->line, 's');
-    }
+    cli_message_put(&(CliMessageCfg){.id = (args->count == 1ULL) ? args->word : args->words,
+                                     .out = args->line,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){args->count},
+                                     .number_count = 1u});
 }
 
 // `part`'s grants from `grants_from`, `grants_count` of them, written joined by a comma, the word nothing where there
@@ -130,7 +131,7 @@ EMBED_INLINE void comms_grants_put(const CommsViewCtx *args)
 {
     if (args->grants_count == 0u)
     {
-        mmgr_line_put(args->line, "nothing");
+        mmgr_line_put(args->line, cli_message("comms-view.nothing"));
         return;
     }
     for (unsigned int at = 0u; at < args->grants_count; at += 1u)
@@ -295,31 +296,33 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             mmgr_line_put(line, part.name);
             positioned.name_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.name;
             positioned.status = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-            mmgr_line_decimal(line, part.sent_count, 1u);
-            mmgr_line_put(line, " sent");
-            if (part.refused != 0ULL)
-            {
-                mmgr_line_put(line, ", ");
-                mmgr_line_decimal(line, part.refused, 1u);
-                mmgr_line_put(line, " refused");
-            }
+            cli_message_put(
+                &(CliMessageCfg){.id = (part.refused != 0ULL) ? "comms-view.sent-refused" : "comms-view.sent",
+                                 .out = line,
+                                 .number_names = (const char *const[]){"sent", "refused"},
+                                 .numbers = (const unsigned long long[]){part.sent_count, part.refused},
+                                 .number_count = 2u});
             positioned.status_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.status;
             positioned.detail = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-            if (part.has_process)
-            {
-                mmgr_line_put(line, "process ");
-                mmgr_line_decimal(line, part.process, 1u);
-            }
-            else
-            {
-                mmgr_line_put(line, cli_message("comms-view.orior"));
-            }
-            mmgr_line_put(line, "; listens on ");
-            EMBED_CALL(comms_grants_put, CommsViewCtx, .line = line, .part = &part, .grants_from = 0u,
+            char listens[COMMS_SEGMENT];
+            char speaks[COMMS_SEGMENT];
+            VerbaLinea listens_line = {listens, sizeof(listens), 0ULL};
+            VerbaLinea speaks_line = {speaks, sizeof(speaks), 0ULL};
+            EMBED_CALL(comms_grants_put, CommsViewCtx, .line = &listens_line, .part = &part, .grants_from = 0u,
                        .grants_count = part.listens);
-            mmgr_line_put(line, "; speaks on ");
-            EMBED_CALL(comms_grants_put, CommsViewCtx, .line = line, .part = &part, .grants_from = part.listens,
+            EMBED_CALL(comms_grants_put, CommsViewCtx, .line = &speaks_line, .part = &part, .grants_from = part.listens,
                        .grants_count = part.send_grants);
+            (void)mmgr_line_finish(&listens_line);
+            (void)mmgr_line_finish(&speaks_line);
+            cli_message_put(
+                &(CliMessageCfg){.id = part.has_process ? "comms-view.process-grants" : "comms-view.orior-grants",
+                                 .out = line,
+                                 .names = (const char *const[]){"listens", "speaks"},
+                                 .values = (const char *const[]){listens, speaks},
+                                 .count = 2u,
+                                 .number_names = (const char *const[]){"process"},
+                                 .numbers = (const unsigned long long[]){(unsigned long long)part.process},
+                                 .number_count = 1u});
             positioned.detail_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.detail;
             positioned.refused = part.refused != 0ULL;
         }
@@ -334,24 +337,40 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             mmgr_line_put(line, traffic.name);
             positioned.name_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.name;
             positioned.status = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-            EMBED_CALL(comms_plural, CommsViewCtx, .line = line, .count = traffic.messages, .word = "message");
-            if (traffic.refused != 0ULL)
-            {
-                mmgr_line_put(line, ", ");
-                mmgr_line_decimal(line, traffic.refused, 1u);
-                mmgr_line_put(line, " refused");
-            }
+            char messages_said[COMMS_SEGMENT];
+            char bytes[COMMS_SEGMENT];
+            char listeners[COMMS_SEGMENT];
+            VerbaLinea messages_line = {messages_said, sizeof(messages_said), 0ULL};
+            VerbaLinea bytes_line = {bytes, sizeof(bytes), 0ULL};
+            VerbaLinea listeners_line = {listeners, sizeof(listeners), 0ULL};
+            EMBED_CALL(comms_plural, CommsViewCtx, .line = &messages_line, .count = traffic.messages,
+                       .word = "comms-view.message", .words = "comms-view.messages");
+            EMBED_CALL(comms_plural, CommsViewCtx, .line = &bytes_line, .count = traffic.bytes,
+                       .word = "comms-view.byte", .words = "comms-view.bytes");
+            EMBED_CALL(comms_listeners_put, CommsViewCtx, .line = &listeners_line, .channel = traffic.name);
+            (void)mmgr_line_finish(&messages_line);
+            (void)mmgr_line_finish(&bytes_line);
+            (void)mmgr_line_finish(&listeners_line);
+            cli_message_put(&(CliMessageCfg){.id = (traffic.refused != 0ULL) ? "comms-view.messages-refused"
+                                                                             : "comms-view.messages-sent",
+                                             .out = line,
+                                             .names = (const char *const[]){"messages"},
+                                             .values = (const char *const[]){messages_said},
+                                             .count = 1u,
+                                             .number_names = (const char *const[]){"refused"},
+                                             .numbers = (const unsigned long long[]){traffic.refused},
+                                             .number_count = 1u});
             positioned.status_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.status;
             positioned.detail = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-            EMBED_CALL(comms_plural, CommsViewCtx, .line = line, .count = traffic.bytes, .word = "byte");
-            if (traffic.transferred != 0ULL)
-            {
-                mmgr_line_put(line, ", ");
-                EMBED_CALL(comms_plural, CommsViewCtx, .line = line, .count = traffic.transferred, .word = "byte");
-                mmgr_line_put(line, " of them through the transfer layer");
-            }
-            mmgr_line_put(line, "; heard by ");
-            EMBED_CALL(comms_listeners_put, CommsViewCtx, .line = line, .channel = traffic.name);
+            cli_message_put(&(CliMessageCfg){.id = (traffic.transferred != 0ULL) ? "comms-view.bytes-transferred-heard"
+                                                                                 : "comms-view.bytes-heard",
+                                             .out = line,
+                                             .names = (const char *const[]){"bytes", "listeners"},
+                                             .values = (const char *const[]){bytes, listeners},
+                                             .count = 2u,
+                                             .number_names = (const char *const[]){"transferred"},
+                                             .numbers = (const unsigned long long[]){traffic.transferred},
+                                             .number_count = 1u});
             positioned.detail_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - positioned.detail;
             positioned.refused = traffic.refused != 0ULL;
             // the messages stored under an open channel, the oldest first, no more than the size of the cell. The call
@@ -410,9 +429,11 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
     }
     *args->messages_out = messages;
     s_pane.summary = EMBED_CALL(comms_place, CommsViewCtx, .line = line);
-    EMBED_CALL(comms_plural, CommsViewCtx, .line = line, .count = args->parts, .word = "part");
+    EMBED_CALL(comms_plural, CommsViewCtx, .line = line, .count = args->parts, .word = "comms-view.part",
+               .words = "comms-view.parts");
     mmgr_line_put(line, ", ");
-    EMBED_CALL(comms_plural, CommsViewCtx, .line = line, .count = args->channels, .word = "channel");
+    EMBED_CALL(comms_plural, CommsViewCtx, .line = line, .count = args->channels, .word = "comms-view.channel",
+               .words = "comms-view.channels");
     s_pane.summary_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - s_pane.summary;
 }
 

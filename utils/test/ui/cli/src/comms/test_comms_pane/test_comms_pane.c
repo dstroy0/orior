@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_comms_pane.c: the Comms pane's Channels view as the CLI lists it: no parts and no channels list two empty groups;
-// two parts and a channel list by name under their groups, each with its counts and its grants as the page writes
-// them; a part whose message was refused is marked and one with none is not; a channel opened lists its stored
-// messages under it, the oldest first, and closes again; the layer is listed again only as its stamp moves; the
-// deadline is a second on while the view is in sight and none while it is not; a view chosen is the view displayed; the
-// head's labels; and the catalog's eight Comms commands are run by name and no other. The cases share the one comms
-// layer a process has, run in order
+// test_comms_pane.c: the Channels view of the Comms pane, as the CLI lists it. With no parts and no channels, the view
+// lists two empty groups. Two parts and a channel list by name under their groups, each with its counts and grants.
+// A part with a refused message has a mark, and a part with none has no mark.
+//
+// An open channel lists its stored messages under it, the oldest first, and then closes again. The view lists the
+// layer again only when its stamp moves. The deadline is one second while the view is in sight, and none otherwise.
+// The chosen view is the view on the screen. The checks also read the labels of the head.
+//
+// The checks run the eight Comms commands of the catalog by name, and no other. The cases share the one comms layer of
+// the process, and run in order
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/machine/net.h"
 #include "utils/test/ui/cli/support/cli_unity.h"
@@ -30,13 +33,13 @@ static void row_at(unsigned int at, CliCommsRow *row)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_comms_pane.row, CliCommsPaneCfg, .at = at, .row = row));
 }
 
-// the view read with its stamp looked at, in sight: 1 where it was listed again
+// the view read in sight, with its stamp compared: 1 where the view lists the layer again
 static int stepped(int force)
 {
     return EMBED_CALL(cli_comms_pane.step, CliCommsPaneCfg, .displayed = 1, .force = force, .now_ms = 5000ULL);
 }
 
-// a part `name` registered listening on and sending on `grant`, its key into `key`
+// a part `name` that listens and sends on `grant`, with its key into `key`
 static void part_registered(const char *name, const char *grant, char *key)
 {
     const char *const grants[1] = {grant};
@@ -57,7 +60,7 @@ static int sent(const char *key, const char *channel, const char *body)
                       .body = body, .size = CLI_UNITY_LENGTH(body), .delivered = &delivered, .err_msg = &err_msg);
 }
 
-// a message's receiving, which takes it and does nothing
+// the receiver of a message, which takes it and does nothing
 static int received(const CliCommsRecvCfg *args)
 {
     (void)args;
@@ -110,14 +113,14 @@ void test_two_parts_and_a_channel_list_by_name_with_their_counts(void)
     TEST_ASSERT_EQUAL_UINT(CLI_COMMS_ROW_PART, alpha.type);
     CLI_TEST_ASSERT_TEXT("alpha", alpha.name, alpha.name_length);
     CLI_TEST_ASSERT_TEXT("1 sent", alpha.status, alpha.status_length);
-    CLI_TEST_ASSERT_TEXT("in orior; listens on demo/*; speaks on demo/*", alpha.detail, alpha.detail_length);
+    CLI_TEST_ASSERT_TEXT("in orior; listens on demo/*; sends on demo/*", alpha.detail, alpha.detail_length);
     CLI_TEST_ASSERT_TEXT("zeta", zeta.name, zeta.name_length);
     CLI_TEST_ASSERT_TEXT("0 sent", zeta.status, zeta.status_length);
     CLI_TEST_ASSERT_TEXT("1", channels.status, channels.status_length);
     TEST_ASSERT_EQUAL_UINT(CLI_COMMS_ROW_CHANNEL, channel.type);
     CLI_TEST_ASSERT_TEXT("demo/one", channel.name, channel.name_length);
     CLI_TEST_ASSERT_TEXT("1 message", channel.status, channel.status_length);
-    CLI_TEST_ASSERT_TEXT("7 bytes; heard by zeta", channel.detail, channel.detail_length);
+    CLI_TEST_ASSERT_TEXT("7 bytes; listeners: zeta", channel.detail, channel.detail_length);
     unsigned long long length = 0ULL;
     const char *const summary = EMBED_CALL(cli_comms_pane.summary, CliCommsPaneCfg, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("2 parts, 1 channel", summary, length);

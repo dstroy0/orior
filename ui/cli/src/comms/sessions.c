@@ -858,14 +858,18 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     {
         mmgr_line_ch(out, '\n');
     }
-    mmgr_line_put(out, session->address);
+    const char *const no_answer[1] = {session->address};
     const unsigned long long size = (session->got >= SESSIONS_HEAD)
                                         ? EMBED_CALL(sessions_head_read, SessionsOpCtx, .bytes_read = session->answer)
                                         : 0ULL;
     const int whole = (size != 0ULL) && (size <= SESSIONS_ANSWER) && (session->got >= SESSIONS_HEAD + size);
     if (!whole)
     {
-        mmgr_line_put(out, " gave no answer");
+        cli_message_put(&(CliMessageCfg){.id = "sessions.no-answer",
+                                         .out = out,
+                                         .names = (const char *const[]){"address"},
+                                         .values = no_answer,
+                                         .count = 1u});
         s_sessions.done = 0;
         // no answer is an error on the link. The overseer's tick finds a far end that ended
         EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session->address, .event = CLI_OVERSEER_LINK_ERROR);
@@ -876,7 +880,11 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     const unsigned long long id = cellul.len(&(CatenaFinitaCfg){.src = body, .cap = size});
     if (id + 1ULL >= size)
     {
-        mmgr_line_put(out, " gave no answer");
+        cli_message_put(&(CliMessageCfg){.id = "sessions.no-answer",
+                                         .out = out,
+                                         .names = (const char *const[]){"address"},
+                                         .values = no_answer,
+                                         .count = 1u});
         s_sessions.done = 0;
         return;
     }
@@ -885,8 +893,12 @@ EMBED_INLINE void session_reported(const SessionsOpCtx *args)
     // a whole answer is a connected link, and a refusal through it is an error on it
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = session->address,
                .event = ran ? CLI_OVERSEER_READY : CLI_OVERSEER_LINK_ERROR);
-    mmgr_line_put(out, ran ? ": " : " refused: ");
-    mmgr_line_put_n(out, body + id + 2ULL, size - id - 2ULL);
+    cli_message_put(&(CliMessageCfg){.id = ran ? "sessions.answered" : "sessions.refused",
+                                     .out = out,
+                                     .names = (const char *const[]){"address", "answer"},
+                                     .values = (const char *const[]){session->address, body + id + 2ULL},
+                                     .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, size - id - 2ULL},
+                                     .count = 2u});
 }
 
 static int cli_sessions_step_run(const CliSessionsCfg *args)
