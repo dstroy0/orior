@@ -48,7 +48,7 @@ unsigned int cli_toolchains_file_read(const CliToolchainsJsonCtx *args)
     {
         (void)EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json,
                          .nodes_max = args->nodes_more + 1u, .text_max = args->text_more,
-                         .what = "the reader's toolchains", .owner = g_cli_toolchains_owner);
+                         .owner = g_cli_toolchains_owner);
     }
     return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = read,
                       .type = CFG_JSON_OBJECT)
@@ -511,7 +511,7 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
     const char *refused = NULL;
     if (json.node[programs].count == 0u)
     {
-        refused = " needs the name of at least one program to look for";
+        refused = "toolchains-added.needs-program";
     }
     else if (EMBED_CALL(cli_list_contains, ToolchainsAddedCtx, .json_read = &bundled, .list = tools, .key = "id",
                         .text = args->id_out) ||
@@ -537,8 +537,11 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
                                              .count = 1u});
             return 0;
         }
-        mmgr_line_put(args->err_msg, name);
-        mmgr_line_put(args->err_msg, refused);
+        cli_message_put(&(CliMessageCfg){.id = refused,
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         return 0;
     }
     // the tool written as its struct is, the given members past the five made here copied across

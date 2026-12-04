@@ -43,7 +43,7 @@ EMBED_INLINE int findings_file_get(const ServersFindingsCtx *args)
 
 // the findings `items` of the checker `id` stored for the file of `key` and `uri`. 1 where they changed. The call reads
 // the file's entry into a tree with capacity over for the findings copied in, their key, and an object. It makes that
-// object where the store held none. Then it writes the entry into a cell of the max that the tree writes to
+// object where the store has none. Then it writes the entry into a cell of the max that the tree writes to
 EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
 {
     const char *key = args->key_read;
@@ -84,8 +84,7 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
                            .err_msg = &err_msg, .owner = g_cli_servers_owner);
     }
     else if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &json,
-                         .nodes_max = nodes_more, .text_max = text_more, .what = "a file's findings",
-                         .owner = g_cli_servers_owner))
+                         .nodes_max = nodes_more, .text_max = text_more, .owner = g_cli_servers_owner))
     {
         return 0;
     }

@@ -402,8 +402,7 @@ EMBED_INLINE int cli_backup_saved(const StateSaveCtx *args)
     CliJson backup;
     const unsigned long long key_length = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES});
     if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &backup, .nodes_max = 8u,
-                    .text_max = key_length + args->length + 16ULL, .what = "a change not saved",
-                    .owner = g_cli_state_owner))
+                    .text_max = key_length + args->length + 16ULL, .owner = g_cli_state_owner))
     {
         cli_message_put(&(CliMessageCfg){.id = "state-save.not-enough-memory-write",
                                          .out = args->err_msg,

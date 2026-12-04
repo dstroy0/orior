@@ -1003,7 +1003,7 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     }
     else if (hit->hit == CLI_HIT_TERMINAL_TAB_CLOSE)
     {
-        label = "End the shell and close its tab";
+        label = cli_message("window-notice.close-terminal-tip");
     }
     return EMBED_CALL(gui_tip_pointer.point, GuiTipPointCfg, .tip = &window->tip, .label = label, .keys = keys,
                       .anchor = anchor, .beside = beside, .time_ms = cli_clock_milliseconds());

@@ -486,7 +486,7 @@ void cli_remote_views_taken(const unsigned char *bytes, unsigned long long size)
         else
         {
             (void)cellul.copy(&(CatenaFinitaCfg){
-                .dst = wait->why, .src = "not enough memory for the text of the remote file", .cap = sizeof(wait->why)});
+                .dst = wait->why, .src = cli_message("remote-views.no-memory"), .cap = sizeof(wait->why)});
         }
         EMBED_ATOMIC_STORE(&wait->state, (wait->cell != NULL) ? VIEW_CAME : VIEW_REFUSED);
     }

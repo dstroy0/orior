@@ -295,7 +295,8 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args, .index = 3u}, &key))
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = (args->root == NULL) ? "no project is open" : "the start names no program or no key");
+                   .text = cli_message((args->root == NULL) ? "scripts-processes.no-project-open"
+                                                            : "scripts-processes.no-program-or-key"));
         return;
     }
     // the program, then each word of the list, then the NULL that ends the words
@@ -411,7 +412,7 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
         return;
     }
     EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-               .text = !decoded ? "the bytes are no base64" : "the program does not take the bytes");
+               .text = cli_message(!decoded ? "scripts-processes.not-base64" : "scripts-processes.input-refused"));
 }
 
 // the program of the call's key: its input closed where `kill` is 0, else its whole group ended. null, or the reason

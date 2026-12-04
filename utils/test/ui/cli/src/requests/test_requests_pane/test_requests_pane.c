@@ -1,12 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_requests_pane.c: the Requests view as the CLI positions it, over a file of requests of the suite's own with two
-// answers stored for its first request: a request with no answer positions the one row that reads so; the line the cursor
-// is on reads the answers of its request, the last first, the status in the tone of its class with its time and
-// size, the groups closed but the last answers, the answers each a row and Compare inert; the same request is not read
-// again unless forced; a group opened positions its headers; an answer displayed positions its JSON body arranged; two answers
-// checked light Compare and a comparison positions its lines with their signs; the environments are the head's choices
-// with the one chosen lit; the curl line of the request; and a send runs on its worker, Send reading Sending until the
+// test_requests_pane.c: the Requests view as the CLI positions it, over a file of requests of the suite's own. The
+// file has two answers stored for its first request. A request with no answer positions the one row that says so. The
+// line of the cursor reads the answers of its request, the last first. The status has the tone of its class, with its
+// time and size. The groups stay closed except the last answers, each answer is a row, and Compare is inert.
+//
+// The call reads the same request again only where the test forces it. A group that opens positions its headers. An
+// answer on display positions its JSON body in order. Two checked answers light Compare, and a comparison positions
+// its lines with their signs. The environments are the choices of the head, with the chosen one lit.
+//
+// The test reads the curl line of the request. A send runs on its worker, and Send shows its busy label until the
 // step takes its answers in
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/requests/requests_internal.h"
@@ -89,7 +92,7 @@ void tearDown(void)
 {
 }
 
-// the row `at`, in a row of the suite's own whose text stays until the next is read; the test failed where there is
+// the row `at`, in a row of the suite's own whose text stays until the next read. The test fails where there is
 // none
 static const CliRequestsRow *row_at(unsigned int at)
 {
@@ -209,7 +212,8 @@ void test_two_answers_checked_light_compare_and_position_the_comparison(void)
     const unsigned int signs = row_of(CLI_REQUESTS_ROW_SIGN, 0u);
     const unsigned int rows = EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u);
     TEST_ASSERT_TRUE(signs < rows);
-    // the older answer's status line is taken out first, the newer's put in after, the blank line both have once
+    // the comparison takes out the status line of the older answer first, then puts in the status line of the newer.
+    // The blank line of the two comes once
     const CliRequestsRow *const gone = row_at(signs);
     TEST_ASSERT_EQUAL_CHAR('-', gone->sign);
     CLI_TEST_ASSERT_TEXT("HTTP/1.1 200 OK", gone->text, gone->text_length);
@@ -240,7 +244,7 @@ void test_the_environments_are_the_heads_choices_the_one_chosen_lit(void)
     CliRequestsRow choice;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_pane.choice, CliRequestsPaneCfg, .at = CLI_REQUESTS_CHOICE_CURL,
                                 .row = &choice));
-    CLI_TEST_ASSERT_TEXT("Copy as curl", choice.text, choice.text_length);
+    CLI_TEST_ASSERT_TEXT("Copy as cURL", choice.text, choice.text_length);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_pane.choice, CliRequestsPaneCfg, .at = CLI_REQUESTS_CHOICE_ENV,
                                 .row = &choice));
     CLI_TEST_ASSERT_TEXT("No environment", choice.text, choice.text_length);

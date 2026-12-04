@@ -163,7 +163,7 @@ static int tessera_service_built(const CliTesseraServiceCfg *args)
     {
         return 0;
     }
-    args->say(args->context, "tessera: the daemon builds in orior's tree, with the reader's own rights");
+    args->say(args->context, cli_message("tessera-service.building"));
     const char *const words[3] = {bash, script, NULL};
     if (EMBED_CALL(cli_tessera_service_ran, CliTesseraServiceRunCfg, .job = args, .words = words) != 0LL)
     {
@@ -183,15 +183,17 @@ static void tessera_service_account_said(const CliTesseraServiceCfg *args, const
     {
         return;
     }
+    char *const text = s_tessera_service_account.text;
     unsigned long long start = 0ULL;
-    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
+    const char *end = cellul.chr(&(CatenaFinitaCfg){.src = text, .cap = size, .byte = '\n'});
+    while (end != NULL)
     {
-        if (s_tessera_service_account.text[at] == '\n')
-        {
-            s_tessera_service_account.text[at] = '\0';
-            args->say(args->context, s_tessera_service_account.text + start);
-            start = at + 1ULL;
-        }
+        // a line end that chr finds lies inside the account
+        const unsigned long long at = (unsigned long long)(end - text);
+        text[at] = '\0';
+        args->say(args->context, text + start);
+        start = at + 1ULL;
+        end = cellul.chr(&(CatenaFinitaCfg){.src = text + start, .cap = size - start, .byte = '\n'});
     }
 }
 
@@ -223,11 +225,10 @@ static int tessera_service_raised_run(const CliTesseraServiceCfg *args)
         mmgr_line_put(args->err_msg, cli_message("tessera-service.file-raised-job-s"));
         return 0;
     }
-    args->say(args->context, "tessera: the system asks for its rights");
+    args->say(args->context, cli_message("tessera-service.elevating"));
     if (!tessera_service_is(args->job, "start") && !tessera_service_is(args->job, "install"))
     {
-        args->say(args->context, "tessera: the daemon admits no new job, and the call waits for the jobs that it "
-                                 "holds to end");
+        args->say(args->context, cli_message("tessera-service.draining"));
     }
     const char *const words[6] = {program, "tessera-raised", args->job, args->root, account, NULL};
     long long code = 1LL;
@@ -323,7 +324,17 @@ int cli_tessera_service_program(const char *const *words, unsigned int count)
                                              .values = (const char *const[]){CLI_TESSERA_SERVICE_JOBS},
                                              .count = 1u});
         }
-        tessera_service_account_line(NULL, (mmgr_line_finish(&err_msg) != 0ULL) ? why : "the job failed");
+        if (mmgr_line_finish(&err_msg) == 0ULL)
+        {
+            err_msg.at = 0ULL;
+            cli_message_put(&(CliMessageCfg){.id = "tessera-service.tessera-failed",
+                                             .out = &err_msg,
+                                             .names = (const char *const[]){"job"},
+                                             .values = (const char *const[]){words[1]},
+                                             .count = 1u});
+            (void)mmgr_line_finish(&err_msg);
+        }
+        tessera_service_account_line(NULL, why);
     }
     return done ? 0 : 1;
 }

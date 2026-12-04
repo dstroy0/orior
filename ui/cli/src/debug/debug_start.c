@@ -669,8 +669,7 @@ int cli_debug_plan(const CliDebugStartCfg *args)
     // the tree built in a cell of this call, then stored in a movable cell that the place owns until the call frees it
     CliJson made;
     if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &made,
-                    .nodes_max = CLI_DEBUG_START_NODES, .text_max = CLI_DEBUG_START_TEXT,
-                    .what = "the tree a debug session starts with", .owner = g_cli_debug_owner))
+                    .nodes_max = CLI_DEBUG_START_NODES, .text_max = CLI_DEBUG_START_TEXT, .owner = g_cli_debug_owner))
     {
         mmgr_line_put(args->err_msg, cli_message("debug-start.not-enough-memory-start"));
         return 0;

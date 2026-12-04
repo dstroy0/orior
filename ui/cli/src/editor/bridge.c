@@ -715,10 +715,9 @@ unsigned int cli_bridge_read(const CliBridgeCfg *args)
         }
     }
     // a tree's node count is an unsigned int's, and a bridge past it reads as full
-    const int swap =
-        (nodes < CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg,
-                                              .json = args->json, .nodes_max = (unsigned int)nodes, .text_max = text,
-                                              .what = "the bridge read", .owner = g_cli_editor_owner);
+    const int swap = (nodes < CLI_JSON_NONE) &&
+                     EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json,
+                                .nodes_max = (unsigned int)nodes, .text_max = text, .owner = g_cli_editor_owner);
     const unsigned int bridge =
         swap ? EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json, .type = CFG_JSON_OBJECT)
              : CLI_JSON_NONE;

@@ -3,6 +3,7 @@
 // checkers_read.c: the findings that a checker wrote, read as the protocol's diagnostics, by file. That is a finding a
 // line, or the JSON of ruff, ESLint and ShellCheck
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -283,7 +284,7 @@ EMBED_INLINE void cli_ruff_read(const CheckersReadCtx *args)
             unsigned long long length = 0ULL;
             const char *const title =
                 EMBED_CALL(cli_text, CheckersReadCtx, .read = args->read, .node = fix, .key = "message",
-                           .otherwise_text = "Fix it as ruff does", .length = &length);
+                           .otherwise_text = cli_message("checkers-read.ruff-fix"), .length = &length);
             mmgr_line_put(&fixes, "[{\"title\":");
             EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &fixes, .text = title,
                        .length = length);

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_bridge.c: a pair stores its verdict and every line under it, a map reads a name and its key separately, and the tree's files
-// are read into the bridge
+// test_bridge.c: a pair stores its verdict and every line under it, and a map reads a name and its key separately.
+// The bridge reads the files of the tree
 #include "ui/cli/src/editor/bridge.h"
 #include "utils/test/ui/cli/support/cli_unity.h"
 
@@ -45,7 +45,7 @@ static unsigned int map_names(void)
     return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json, .object = EMBED_CALL(cli_bridge_path.klm, CliBridgePathCfg, .json = &s_json, .path = "cu.klm", .text = s_klm, .size = sizeof(s_klm) - 1u), .name = "names");
 }
 
-// the tree's bridge read: its node, the test ignored where no tree is found
+// the bridge that the call reads from the tree: its node. The call ignores the test where it finds no tree
 static unsigned int tree_bridge(void)
 {
     char root[CLI_PATH_MAX_LEN];
@@ -63,7 +63,8 @@ static unsigned int tree_bridge(void)
 void setUp(void)
 {
     cli_unity_begun();
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &s_json, .nodes_max = 1024u, .text_max = 1ULL << 16u, .what = "a bridge test's tree", .owner = g_checks_owner));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &s_json,
+                                .nodes_max = 1024u, .text_max = 1ULL << 16u, .owner = g_checks_owner));
 }
 
 void tearDown(void)

@@ -503,8 +503,15 @@ int window_theme_run(const GuiWindowCtx *args)
     // the rest change the theme displayed, and the scheme's own colors are no theme of the reader's
     if (window->theme_chosen >= window->themes.count)
     {
-        cli_notice_post(&(CliNoticesCfg){
-            .text = GUI_THEME_BASE_NAME " is the scheme's own colors; choose or make a theme first.", .failed = 1});
+        char said[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea line = {said, sizeof(said), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = "window-themes.base-theme",
+                                         .out = &line,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){GUI_THEME_BASE_NAME},
+                                         .count = 1u});
+        (void)mmgr_line_finish(&line);
+        cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 1});
         return 0;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "theme-delete"))

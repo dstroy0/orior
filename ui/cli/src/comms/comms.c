@@ -11,6 +11,7 @@
 #include "../command_line/rings.h"
 
 #include "../messages/messages.h"
+#include "../text/json_tree.h"
 #include "../text/text.h"
 
 // The parts, the listeners and the traffic. Only a job of the comms reads and writes them, but `stamp`, an atomic
@@ -822,11 +823,21 @@ EMBED_INLINE void comms_store(const CommsCtx *args)
     const char *from = args->from_name;
     const char *body = args->body;
     unsigned long long size = args->size;
-    char sized[64];
+    // in place of a body past the bound, its size from the catalog as a JSON text
+    char said[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea said_line = {said, sizeof(said), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = "comms.body-bytes",
+                                     .out = &said_line,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){size},
+                                     .number_count = 1u});
+    char sized[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea sized_line = {sized, sizeof(sized), 0ULL};
-    mmgr_line_put(&sized_line, "\"a body of ");
-    mmgr_line_decimal(&sized_line, size, 1u);
-    mmgr_line_put(&sized_line, " bytes\"");
+    mmgr_line_ch(&sized_line, '"');
+    // Explicit cast reads the text as its bytes, the same width and sign as the escape reads
+    EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = &sized_line,
+               .text_bytes = (const unsigned char *)said, .length = mmgr_line_finish(&said_line));
+    mmgr_line_ch(&sized_line, '"');
     const int whole = size < CLI_COMMS_STORED_BODY_MAX;
     const char *const stored = whole ? body : sized;
     const unsigned long long stored_size = whole ? size : sized_line.at;

@@ -131,7 +131,7 @@ EMBED_INLINE unsigned int cli_settings(const ReportCtx *args)
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         (void)EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = json,
                          .nodes_max = CLI_REPORT_ANSWER_NODES, .text_max = CLI_REPORT_ANSWER_TEXT,
-                         .what = "the settings", .owner = g_cli_machine_owner);
+                         .owner = g_cli_machine_owner);
     }
     return root;
 }

@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// notebook_cells.c: the open notebooks as models: each read from its file's text into a tree of its own, its cells'
-// sources and its outputs' texts stored in the document store, written back through the notebook writer, and its
-// kernel's messages copied by the receiver into the model's ring on the kernel's thread and applied by the step on the
-// view's thread to the cell whose run each answers
+// notebook_cells.c: the open notebooks as models. The call reads each notebook from the text of its file into a tree
+// of its own. The document store keeps the sources of its cells and the texts of its outputs, and the notebook writer
+// writes them back. On the thread of the kernel, the receiver copies each message of the kernel into the ring of the
+// model. On the thread of the view, the step applies each message to the cell whose run it answers
 #include "../command_line/command_line.h"
 #include "../messages/messages.h"
 #include "../plugins/plugins.h"
@@ -13,9 +13,9 @@
 #include "notebook_cells_internal.h"
 #include "notebook_internal.h"
 
-// the nodes and text bytes a notebook's tree has past what its text counts, the max times a read is tried again in a
-// tree twice as large, the milliseconds a kernel has to stop as its notebook closes, and the nodes and bytes a
-// message's tree has for its output's type put into it
+// The nodes and text bytes that the tree of a notebook has past the count of its text. The most times that the call
+// reads again into a tree twice as large. The milliseconds that a kernel has to stop when its notebook closes. The
+// nodes and bytes that the tree of a message has for the type of its output
 #define CELLS_NODES_MORE 64u
 #define CELLS_NODES_LINE 16u
 #define CELLS_TEXT_MORE 4096ULL
@@ -100,8 +100,9 @@ EMBED_INLINE unsigned int number_of(const NotebookCellsCtx *args)
     return (value < CLI_NOTEBOOK_NONE) ? (unsigned int)value : CLI_NOTEBOOK_NONE;
 }
 
-// the ring's movable cell taken anew at `capacity` bytes, the messages pending carried into it through a cell of
-// this call and the cell they was in given back: 1, or 0 where the cells cannot meet it, the ring as it was
+// The call takes the movable cell of the ring again at `capacity` bytes. It carries the pending messages into it
+// through a cell of this call, and gives back their old cell. 1, or 0 where the cells cannot meet it, with the ring as
+// it was
 EMBED_INLINE int ring_grown(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -372,7 +373,7 @@ int cli_notebook_model_source_stored(const CliNotebookModelCtx *args)
                                 : (cell.type == CLI_NOTEBOOK_MARKDOWN) ? "markdown"
                                                                        : "";
     EMBED_CALL(text_colored, NotebookCellsCtx, .name = grammar, .text = key);
-    // a cell's lines are bounded by the document store's lines, far below the 32-bit place no count reaches
+    // the lines of the document store bound the lines of a cell, far below the 32-bit place that no count reaches
     cell.lines = (shape.lines != 0ULL) ? (unsigned int)shape.lines : 1u;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                   .offset = CLI_NOTEBOOK_CELL_AT(args->cell),
@@ -394,7 +395,7 @@ void cli_notebook_model_lines_read(const CliNotebookModelCtx *args)
                                                                  .offset = CLI_NOTEBOOK_CELL_AT(args->cell),
                                                                  .dst = &cell,
                                                                  .bytes = sizeof(CliNotebookCell)});
-    // a cell's lines are bounded by the document store's lines, far below the 32-bit place no count reaches
+    // the lines of the document store bound the lines of a cell, far below the 32-bit place that no count reaches
     cell.lines = (shape.lines != 0ULL) ? (unsigned int)shape.lines : 1u;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                   .offset = CLI_NOTEBOOK_CELL_AT(args->cell),
@@ -408,8 +409,8 @@ int cli_notebook_model_cells_positioned(const CliNotebookModelCtx *args)
     const unsigned int count = args->count;
     const unsigned long long cell_bytes = CLI_NOTEBOOK_CELL_AT(count);
     const unsigned long long bytes = cell_bytes + ((count + 1ULL) * sizeof(unsigned int));
-    // the cells positioned in a cell of this call, the cells before and after the change read out of the cell they are
-    // in, then written once into a movable cell sized to them with the rows' starts after them
+    // The call positions the cells in a cell of this call. It reads the cells before and after the change out of
+    // their cell. Then it writes them once into a movable cell sized to them, with the starts of the rows after them
     unsigned char *const positioned = g_platform_guard->temporary_buf_alloc(bytes, g_cli_notebook_open_owner);
     if (positioned == NULL)
     {
@@ -467,16 +468,16 @@ void cli_notebook_model_bound(const CliNotebookModelCtx *args)
                                                                   .bytes = sizeof(CliNotebookCell)});
 }
 
-// the output texts positioned anew in a movable cell sized to them, the output `output` taking `json_size` bytes of
-// `json_text` in place of its own, every other output's located, each output's place in them written: 1, or 0 where
-// the cells cannot meet it, the texts as they were
+// The call positions the output texts again in a movable cell sized to them. The output `output` takes `json_size`
+// bytes of `json_text` in place of its own, and the call finds the text of every other output. It writes the place of
+// each output in them. 1, or 0 where the cells cannot meet it, with the texts as they were
 EMBED_INLINE int texts_positioned(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
     const unsigned long long records = CLI_NOTEBOOK_OUTPUT_AT(model->outputs);
     unsigned long long bytes = 0ULL;
-    // the outputs read into a cell of this call, their places moved as the texts are positioned, then written back
-    // whole
+    // The call reads the outputs into a cell of this call, and moves their places as it positions the texts. Then it
+    // writes them back whole
     CliNotebookOutput *const output =
         (model->outputs != 0u) ? g_platform_guard->temporary_buf_alloc(records, g_cli_notebook_open_owner) : NULL;
     if ((model->outputs != 0u) && (output == NULL))
@@ -597,8 +598,8 @@ EMBED_INLINE void outputs_shifted(const NotebookCellsCtx *args)
     }
 }
 
-// `size` bytes of `text` stored as the text of the output `output`, its last line end left off, colored by the xterm
-// grammar, its lines counted: 1, or 0 where the store refused it
+// The call stores `size` bytes of `text` as the text of the output `output`, without its last line end. The xterm
+// grammar colors it, and the call counts its lines. 1, or 0 where the store refused it
 EMBED_INLINE int output_text_stored(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -619,7 +620,8 @@ EMBED_INLINE int output_text_stored(const NotebookCellsCtx *args)
                                                                  .offset = CLI_NOTEBOOK_OUTPUT_AT(args->output),
                                                                  .dst = &output,
                                                                  .bytes = sizeof(CliNotebookOutput)});
-    // an output's lines are bounded by the document store's lines, far below the 32-bit place no count reaches
+    // the lines of the document store bound the lines of an output, far below the 32-bit place that no count
+    // reaches
     output.lines = (shape.lines != 0ULL) ? (unsigned int)shape.lines : 1u;
     output.line_ended = size != args->size;
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->outputs_cell,
@@ -629,9 +631,9 @@ EMBED_INLINE int output_text_stored(const NotebookCellsCtx *args)
     return 1;
 }
 
-// the outputs positioned anew in a movable cell of `tokens` records, the records before the place `output` as they are,
-// `node` records at the place left out and the records after them following, after a gap of the records the
-// change puts in: 1, or 0 where the cells cannot meet it, the outputs as they were
+// The call positions the outputs again in a movable cell of `tokens` records. The records before the place `output`
+// stay as they are, and the call leaves out `node` records at the place. The records after them come after a gap of
+// the records that the change puts in. 1, or 0 where the cells cannot meet it, with the outputs as they were
 EMBED_INLINE int outputs_positioned(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -684,8 +686,9 @@ EMBED_INLINE int outputs_positioned(const NotebookCellsCtx *args)
     return 1;
 }
 
-// an output of `type` put after the outputs of the cell `cell`, its text `size` bytes of `text` and its JSON
-// `json_size` bytes of `json_text`, the outputs taken anew one more: 1, or 0 where the cells cannot meet it
+// The call puts an output of `type` after the outputs of the cell `cell`, and takes the outputs again with one more.
+// Its text is `size` bytes of `text`, and its JSON is `json_size` bytes of `json_text`. 1, or 0 where the cells cannot
+// meet it
 EMBED_INLINE int output_put(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -815,8 +818,8 @@ static void cells_stream_located(const CliEachTextLengthCfg *args)
     cells_stream_scratch(stream, args->text, args->length);
 }
 
-// the stream `name` of `size` bytes of `text` put after the outputs of the cell `cell`, joined to its last output
-// where that is a stream of the same name: 1, or 0 where the cells cannot meet it
+// The call puts the stream `name` of `size` bytes of `text` after the outputs of the cell `cell`. It joins the stream
+// to the last output where that is a stream of the same name. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int stream_put(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -879,9 +882,9 @@ EMBED_INLINE int stream_put(const NotebookCellsCtx *args)
     return put;
 }
 
-// the output node `node` of the tree, a notebook's or a message's content, put after the outputs of the cell `cell`
-// as `type`, its text the stream's, the error's traceback, or the text/plain of its data, and its JSON the node
-// written: 1, or 0 where the cells cannot meet it
+// The call puts the output node `node` of the tree after the outputs of the cell `cell` as `type`. The tree is the
+// content of a notebook or of a message. Its text is the text of the stream, the traceback of the error, or the
+// text/plain of its data. Its JSON is the node as the call writes it. 1, or 0 where the cells cannot meet it
 EMBED_INLINE int node_output_put(const NotebookCellsCtx *args)
 {
     const CliJson *const json = args->json_read;
@@ -1090,8 +1093,8 @@ EMBED_INLINE int cells_read(const NotebookCellsCtx *args)
     return 1;
 }
 
-// the notebook in the model's text read into a tree of its own, the tree taken anew twice as large while the text
-// does not fit it: its root, or CLI_JSON_NONE with why written
+// The call reads the notebook in the text of the model into a tree of its own. While the text does not fit, it takes
+// the tree again twice as large. Its root, or CLI_JSON_NONE with why written
 EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -1100,7 +1103,8 @@ EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
     const unsigned int tokens = EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg, .text = args->text,
                                            .size = args->size, .out = NULL) +
                                 1u;
-    // a notebook's lines and tokens are bounded by the document store's, far below the 32-bit place no count reaches
+    // the lines and tokens of the document store bound those of a notebook, far below the 32-bit place that no count
+    // reaches
     unsigned int nodes = tokens + (CELLS_NODES_LINE * (unsigned int)lines) + CELLS_NODES_MORE;
     unsigned long long text_max = (2ULL * args->size) + CELLS_TEXT_MORE;
     CfgJsonToken *const token = g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(CfgJsonToken),
@@ -1111,8 +1115,7 @@ EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
         g_platform_guard->persistent_buf_release(model->json.node, g_cli_notebook_open_owner);
         model->json = (CliJson){0};
         if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &model->json,
-                        .nodes_max = nodes, .text_max = text_max, .what = "a notebook open in the window",
-                        .owner = g_cli_notebook_open_owner))
+                        .nodes_max = nodes, .text_max = text_max, .owner = g_cli_notebook_open_owner))
         {
             break;
         }
@@ -1210,8 +1213,8 @@ int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args)
                                          .count = 1u});
         return 0;
     }
-    // a model holds the ring that its kernel's receiver pushes on, so the models are fixed outside the pool, one place
-    // for each notebook open at once, where they punch no hole in the persistent tier
+    // A model holds the ring that the receiver of its kernel pushes on. The models stay at a fixed place outside the
+    // pool, one place for each notebook open at once. There they punch no hole in the persistent tier
     static CliNotebookModel s_places[CLI_NOTEBOOK_MODELS_MAX];
     CliNotebookModel *model = NULL;
     for (unsigned int at = 0u; (model == NULL) && (at < CLI_NOTEBOOK_MODELS_MAX); at += 1u)
@@ -1316,8 +1319,8 @@ static void cells_source_written(const CliEachTextLengthCfg *args)
                                    .json = source->json, .text = args->text, .length = args->length));
 }
 
-// the cell `cell` of the model written into the save's tree `json` as a notebook stores it: its node, CLI_JSON_NONE
-// where the tree or the cells cannot meet it
+// The call writes the cell `cell` of the model into the tree `json` of the save, as a notebook stores it. Its node,
+// or CLI_JSON_NONE where the tree or the cells cannot meet it
 EMBED_INLINE unsigned int cell_written(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -1444,8 +1447,8 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
                                          .count = 1u});
         return 0;
     }
-    // the outputs' texts copied out of their cell for the save, and the save's tree sized to the tree read, the sources
-    // as they are and the outputs' texts
+    // The call copies the texts of the outputs out of their cell for the save. It sizes the tree of the save to the
+    // tree that it read, the sources as they are and the texts of the outputs
     char *const texts = g_platform_guard->temporary_buf_alloc(model->output_used + 1ULL, g_cli_notebook_open_owner);
     if (texts == NULL)
     {
@@ -1493,9 +1496,8 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     CliJson json = {0};
     CfgJsonToken *const token = g_platform_guard->temporary_buf_alloc((unsigned long long)tokens * sizeof(CfgJsonToken),
                                                                       g_cli_notebook_open_owner);
-    if ((token == NULL) ||
-        !EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &json, .nodes_max = nodes,
-                    .text_max = text, .what = "a notebook being saved", .owner = g_cli_notebook_open_owner))
+    if ((token == NULL) || !EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &json,
+                                       .nodes_max = nodes, .text_max = text, .owner = g_cli_notebook_open_owner))
     {
         g_platform_guard->persistent_buf_release(token, g_cli_notebook_open_owner);
         g_platform_guard->persistent_buf_release(texts, g_cli_notebook_open_owner);
@@ -1589,8 +1591,8 @@ EMBED_INLINE unsigned int cell_answered(const NotebookCellsCtx *args)
     return CLI_NOTEBOOK_NONE;
 }
 
-// the type of a message `name` of a cell's run, the output types, then one more for each of the run's other messages,
-// CLI_NOTEBOOK_NONE for a message of no run
+// The type of a message `name` of the run of a cell: the output types, then one more for each other message of the
+// run. CLI_NOTEBOOK_NONE for a message of no run
 #define CELLS_INPUT 4u
 #define CELLS_CLEAR 5u
 #define CELLS_REPLY 6u
@@ -1621,8 +1623,9 @@ EMBED_INLINE void status_read(const NotebookCellsCtx *args)
                                                                                          : model->state;
 }
 
-// one message of `size` bytes of `text` applied to the model: 1 where it changed it, 0 where it is of no run or of no
-// type a cell takes, and 2 where the run it answers is not yet bound, the message to be in the ring
+// The call applies one message of `size` bytes of `text` to the model. 1 where it changed it, and 0 where it is of no
+// run or of no type that a cell takes. 2 where the run that it answers has no binding yet, and the message stays in
+// the ring
 EMBED_INLINE unsigned int message_applied(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;

@@ -83,7 +83,7 @@ unsigned int cli_toolchains_manifest(const CliToolchainsJsonNodesMoreCfg *args)
         EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json_out,
                    .nodes_max = bundled_tokens + added_tokens + 1u + args->nodes_more,
                    .text_max = g_cli_toolchains_json_size + added_size + 1ULL + args->text_more,
-                   .what = "the toolchains' manifest", .owner = g_cli_toolchains_owner);
+                   .owner = g_cli_toolchains_owner);
     char why[CLI_PATH_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int bundled =

@@ -277,7 +277,8 @@ EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
     if (!applied)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot make the edit.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-edit"),
+            .failed = 1});
         return 1;
     }
     // the block stands after the text typed, or where its spans went
@@ -369,7 +370,8 @@ EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
                     .language = language, .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot format the file.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-format"),
+            .failed = 1});
         err_msg.at = 0ULL;
     }
     const int markdown = known && EMBED_CALL(window_is, GuiWindowCtx, .name = language, .key = "markdown");
@@ -378,7 +380,8 @@ EMBED_INLINE void window_save_tidy(const GuiWindowCtx *args)
                     .final_newline = window->final_newline, .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot clean up the text.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-clean-up"),
+            .failed = 1});
     }
 }
 
@@ -430,7 +433,8 @@ void window_tab_save(const GuiWindowCtx *args)
     else
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the file.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-save-file"),
+            .failed = 1});
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)before, g_cli_view_owner);
     args->window->pending = 1;
@@ -604,7 +608,8 @@ void window_file_open(const GuiWindowCtx *args)
     if (opened < 0)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the file.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-open-file"),
+            .failed = 1});
         return;
     }
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
@@ -639,7 +644,7 @@ void window_settings_file_open(const GuiWindowCtx *args)
                                                          CliPathErrMsgTypeCtx, .path_out = path, .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the settings file.",
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-open-settings"),
             .failed = 1});
         return;
     }
@@ -652,7 +657,7 @@ void window_settings_file_open(const GuiWindowCtx *args)
                     .err_msg = &err_msg))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open the settings file.",
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-open-settings"),
             .failed = 1});
     }
 }
@@ -1031,8 +1036,9 @@ void window_files_pasted(const GuiWindowCtx *args)
     if (!EMBED_CALL(cli_files_paste, CliFilesPasteCfg, .root = root, .into = into, .from = from, .count = 1u,
                     .moving = g_window_files_clipboard_moves, .out = &out, .err_msg = &err_msg))
     {
-        cli_notice_post(
-            &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The paste failed.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.paste-failed"),
+            .failed = 1});
         return;
     }
     g_window_files_clipboard[0] = g_window_files_clipboard_moves ? '\0' : g_window_files_clipboard[0];
@@ -1062,6 +1068,6 @@ void window_files_compared(const GuiWindowCtx *args)
         args->window->pending = 1;
         return;
     }
-    cli_notice_post(
-        &(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The comparison failed.", .failed = 1});
+    cli_notice_post(&(CliNoticesCfg){
+        .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.compare-failed"), .failed = 1});
 }

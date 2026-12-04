@@ -461,7 +461,7 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     int put = EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &to,
                          .nodes_max = from.nodes + 2u, .text_max = from.used + value_length + name_length + 2ULL,
-                         .what = "a plugin's settings", .owner = g_cli_plugins_owner);
+                         .owner = g_cli_plugins_owner);
     const unsigned int root = put ? EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .node = retained.root,
                                                .to = &to, .from = &from)
                                   : CLI_JSON_NONE;

@@ -16,7 +16,6 @@ typedef struct
     CliJson *json;
     unsigned int nodes_max;
     unsigned long long text_max;
-    const char *what;
     const CellOwner *owner;
     const char *text;
     unsigned long long size;
@@ -81,7 +80,6 @@ EMBED_INLINE int json_reserved_in(const JsonTakenCtx *args)
     CliJson *json = args->json;
     unsigned int nodes_max = args->nodes_max;
     unsigned long long text_max = args->text_max;
-    const char *what = args->what;
     const unsigned long long nodes_bytes = (unsigned long long)nodes_max * sizeof(CliJsonNode);
     const unsigned long long bytes = nodes_bytes + text_max + 1ULL;
     unsigned char *const cell = g_platform_guard->temporary_buf_alloc(bytes, args->owner);
@@ -96,14 +94,13 @@ EMBED_INLINE int json_reserved_in(const JsonTakenCtx *args)
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
-    json->what = what;
     return cell != NULL;
 }
 
 int cli_json_reserve(const CliJsonTreeNodesMaxCfg *args)
 {
     return EMBED_CALL(json_reserved_in, JsonTakenCtx, .json = args->json, .nodes_max = args->nodes_max,
-                      .text_max = args->text_max, .what = args->what, .owner = args->owner);
+                      .text_max = args->text_max, .owner = args->owner);
 }
 
 int cli_json_stored(const CliJsonTreeStoredCfg *args)
@@ -139,7 +136,7 @@ int cli_json_pinned(const CliJsonTreeStoredCfg *args)
     const CliJsonStored *const stored = args->stored_read;
     if ((stored->cell == NULL) ||
         !EMBED_CALL(json_reserved_in, JsonTakenCtx, .json = args->json, .nodes_max = stored->nodes,
-                    .text_max = stored->used, .what = "a stored tree", .owner = stored->owner))
+                    .text_max = stored->used, .owner = stored->owner))
     {
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -200,7 +197,7 @@ EMBED_INLINE unsigned int json_alloc_in(const JsonTakenCtx *args)
         g_platform_guard->temporary_buf_alloc((unsigned long long)tokens_max * sizeof(CfgJsonToken), args->owner);
     if ((tokens == NULL) ||
         !EMBED_CALL(json_reserved_in, JsonTakenCtx, .json = json, .nodes_max = tokens_max + args->nodes_more,
-                    .text_max = size + args->text_more, .what = "a tree's nodes and texts", .owner = args->owner))
+                    .text_max = size + args->text_more, .owner = args->owner))
     {
         g_platform_guard->persistent_buf_release(tokens, args->owner);
         mmgr_line_put(err_msg, cli_message("json-taken.not-enough-memory-read"));

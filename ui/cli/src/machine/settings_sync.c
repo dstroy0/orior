@@ -65,7 +65,6 @@ typedef struct
     CliSettingsSyncWorkState *work_state;
     const char *text;
     unsigned long long size;
-    const char *what;
     int fresh;
     unsigned int nodes_more;
     unsigned long long text_more;
@@ -125,13 +124,12 @@ int cli_transferred_append(const CliSettingsSyncTransferredPositionCtx *args)
     {
         return 0;
     }
-    char *const pooled_value = EMBED_CALL(cli_transferred_cell, SettingsSyncCtx, .text = args->value,
-                                          .size = args->size, .what = "a synced file's text");
+    char *const pooled_value =
+        EMBED_CALL(cli_transferred_cell, SettingsSyncCtx, .text = args->value, .size = args->size);
     char *const pooled_position =
         there ? args->transferred_out->place[at]
               : EMBED_CALL(cli_transferred_cell, SettingsSyncCtx, .text = args->place,
-                           .size = cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_POOL_BYTES}),
-                           .what = "a synced place");
+                           .size = cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_POOL_BYTES}));
     if ((pooled_position == NULL) || (pooled_value == NULL))
     {
         g_platform_guard->persistent_buf_release(pooled_value, g_cli_machine_owner);
@@ -199,7 +197,7 @@ static unsigned int settings_sync_plain_read(const SettingsSyncCtx *args)
         {
             (void)EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg,
                              .json = &args->work_state->json, .nodes_max = nodes_more, .text_max = text_more,
-                             .what = "a settings tree", .owner = g_cli_machine_owner);
+                             .owner = g_cli_machine_owner);
         }
     }
     else if (plain_text != NULL)

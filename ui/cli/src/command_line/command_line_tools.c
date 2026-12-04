@@ -237,8 +237,7 @@ EMBED_INLINE int tools_tree_reserve(const CommandLineToolsCtx *args)
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &args->scratch->json,
                       .nodes_max = (unsigned int)bytes + (4u * args->count) + CLI_TOOLS_NODES_MORE,
-                      .text_max = (2ULL * bytes) + CLI_TOOLS_TEXT_MORE, .what = "a tree made of a command's words",
-                      .owner = g_cli_command_line_owner);
+                      .text_max = (2ULL * bytes) + CLI_TOOLS_TEXT_MORE, .owner = g_cli_command_line_owner);
 }
 
 // `text` split at commas into its parts, each trimmed, the empty ones left out

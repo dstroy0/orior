@@ -797,8 +797,12 @@ static void far_started(CliRemoteFarPrograms *far, CliRemoteLink *link, unsigned
     }
     if ((program == NULL) || (size < (PROGRAMS_HEAD + 6ULL)))
     {
-        static const char s_full[] = "the far host runs no more programs at once\n";
-        far_refused(link, key, s_full, sizeof(s_full) - 1u);
+        // the refusal from the catalog, with the line end that the near host reads it to
+        char full[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea full_line = {full, sizeof(full), 0ULL};
+        mmgr_line_put(&full_line, cli_message("remote-programs.host-busy"));
+        mmgr_line_ch(&full_line, '\n');
+        far_refused(link, key, full, mmgr_line_finish(&full_line));
         return;
     }
     const unsigned int flags = bytes[PROGRAMS_HEAD];

@@ -126,7 +126,8 @@ static void calls_files_read(const ScriptsCallsCtx *args)
     if ((text == NULL) || (size > CLI_SCRIPTS_FILE_MAX))
     {
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-                   .why = (text == NULL) ? "the file could not be read" : "the file is too large to read");
+                   .why =
+                       cli_message((text == NULL) ? "scripts-calls.cannot-read-file" : "scripts-calls.file-too-large"));
     }
     else
     {
@@ -219,8 +220,7 @@ static void calls_tree_files(const ScriptsCallsCtx *args)
     {
         args->answer->at = before;
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-                   .why = whole ? "the project's files do not fit in one answer"
-                                : "the project has more files than one list holds");
+                   .why = cli_message(whole ? "scripts-calls.files-answer-too-large" : "scripts-calls.too-many-files"));
     }
 }
 
@@ -399,7 +399,8 @@ static void calls_server_start(const ScriptsCallsCtx *args)
         mmgr_line_put(args->answer, "null");
         return;
     }
-    EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = !s_rooted ? "no project is open" : why);
+    EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+               .why = !s_rooted ? cli_message("scripts-calls.no-project-open") : why);
 }
 
 // server.stop(): the plugin's server stopped, where it runs
@@ -442,7 +443,7 @@ EMBED_INLINE void calls_server_sent(const ScriptsCallsCtx *args)
     {
         args->answer->at = before;
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-                   .why = (method == NULL) ? "the call names no method" : why);
+                   .why = (method == NULL) ? cli_message("scripts-calls.no-method") : why);
     }
 }
 
@@ -592,16 +593,19 @@ EMBED_INLINE int calls_later(const ScriptsCallsCtx *args)
     {
         return 0;
     }
-    static const char s_no_room[] = "{\"oriorError\":\"no room for the call\"}";
-    static const char s_no_thread[] = "{\"oriorError\":\"no thread for the call\"}";
+    // the answer of a refusal, its reason from the catalog
+    char refusal[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea refusal_line = {refusal, sizeof(refusal), 0ULL};
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     ScriptsLater *const later = (ScriptsLater *)g_platform_guard->persistent_buf_alloc(
         sizeof(ScriptsLater) + args->size + 1ULL, g_cli_scripts_owner);
     if (later == NULL)
     {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = &refusal_line,
+                   .why = cli_message("scripts-calls.no-memory-call"));
         (void)EMBED_CALL(cli_lsp_answered_table.answered, CliLspAnsweredCfg, .lsp = args->lsp, .id = request,
-                         .result = s_no_room, .size = sizeof(s_no_room) - 1u, .err_msg = &err_msg);
+                         .result = refusal, .size = refusal_line.at, .err_msg = &err_msg);
         return 1;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = later->id, .src = args->id, .cap = CLI_NAME_MAX_LEN});
@@ -616,8 +620,10 @@ EMBED_INLINE int calls_later(const ScriptsCallsCtx *args)
     {
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = args->lsp);
         g_platform_guard->persistent_buf_release(later, g_cli_scripts_owner);
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = &refusal_line,
+                   .why = cli_message("scripts-calls.no-thread-call"));
         (void)EMBED_CALL(cli_lsp_answered_table.answered, CliLspAnsweredCfg, .lsp = args->lsp, .id = request,
-                         .result = s_no_thread, .size = sizeof(s_no_thread) - 1u, .err_msg = &err_msg);
+                         .result = refusal, .size = refusal_line.at, .err_msg = &err_msg);
     }
     return 1;
 }
@@ -809,21 +815,22 @@ int cli_scripts_question(const CliScriptsQuestionCfg *args)
     {
         return 0;
     }
+    // the catalog IDs of the title and of the body of each right
     static const char *const s_titles[CLI_SCRIPTS_RIGHTS] = {
-        " reads files of the project", " writes files of the project", " reaches hosts on the network",
-        " keeps secrets in the system's keychain", " starts programs"};
+        "scripts-calls.right-reads", "scripts-calls.right-writes", "scripts-calls.right-reaches",
+        "scripts-calls.right-secrets", "scripts-calls.right-starts"};
     static const char *const s_bodies[CLI_SCRIPTS_RIGHTS] = {
-        "The plugin can read the files that its plugin.json lists in reads.",
-        "The plugin can write the files that its plugin.json lists in writes.",
-        "The plugin can send requests to the hosts that its plugin.json lists in reaches.",
-        "The plugin can keep the secrets that its plugin.json lists in secrets. The system keychain holds them.",
-        "orior starts the programs that its plugin.json names in starts, and their bytes go through orior."};
-    mmgr_line_put(args->title, s_asking_id);
-    mmgr_line_put(args->title, s_titles[s_asking_right]);
+        "scripts-calls.right-reads-body", "scripts-calls.right-writes-body", "scripts-calls.right-reaches-body",
+        "scripts-calls.right-secrets-body", "scripts-calls.right-starts-body"};
+    cli_message_put(&(CliMessageCfg){.id = s_titles[s_asking_right],
+                                     .out = args->title,
+                                     .names = (const char *const[]){"plugin"},
+                                     .values = (const char *const[]){s_asking_id},
+                                     .count = 1u});
     cli_message_put(&(CliMessageCfg){.id = "scripts-calls.until-you-allow-each",
                                      .out = args->body,
                                      .names = (const char *const[]){"bodies"},
-                                     .values = (const char *const[]){s_bodies[s_asking_right]},
+                                     .values = (const char *const[]){cli_message(s_bodies[s_asking_right])},
                                      .count = 1u});
     return 1;
 }

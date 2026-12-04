@@ -27,7 +27,7 @@ CliSchemaWork *cli_schema_work_taken(void)
     memor.set(&(MemoriaCfg){.dst = work, .val = 0, .bytes = (embed_word)((char *)&work->texts - (char *)work)});
     if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &work->store.json,
                     .nodes_max = CLI_SCHEMA_STORE_NODES_CAPACITY, .text_max = CLI_SCHEMA_STORE_TEXT_CAPACITY,
-                    .what = "the schemas reached", .owner = g_cli_code_owner))
+                    .owner = g_cli_code_owner))
     {
         g_platform_guard->persistent_buf_release(work, g_cli_code_owner);
         return NULL;

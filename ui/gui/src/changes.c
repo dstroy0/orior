@@ -326,7 +326,9 @@ EMBED_INLINE void changes_committed(const ChangesCtx *args)
     }
     const int push = args->which == CLI_CHANGES_COMMIT_PUSH;
     const int committed = EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = pane->root, .push = push);
-    EMBED_CALL(changes_noticed, ChangesCtx, .text = committed ? (push ? "The commit and the push are complete." : "The commit is complete.") : NULL,
+    EMBED_CALL(changes_noticed, ChangesCtx,
+               .text = committed ? (push ? cli_message("changes.committed-pushed") : cli_message("changes.committed"))
+                                 : NULL,
                .failed = !committed);
 }
 
@@ -393,12 +395,14 @@ static void changes_action(const GuiPaneCfg *args)
         return;
     case CLI_CHANGES_PULL: {
         const int pulled = EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = args->root);
-        EMBED_CALL(changes_noticed, ChangesCtx, .text = pulled ? "The pull is complete." : NULL, .failed = !pulled);
+        EMBED_CALL(changes_noticed, ChangesCtx, .text = pulled ? cli_message("changes.pulled") : NULL,
+                   .failed = !pulled);
         return;
     }
     case CLI_CHANGES_PUSH: {
         const int pushed = EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = args->root);
-        EMBED_CALL(changes_noticed, ChangesCtx, .text = pushed ? "The push is complete." : NULL, .failed = !pushed);
+        EMBED_CALL(changes_noticed, ChangesCtx, .text = pushed ? cli_message("changes.pushed") : NULL,
+                   .failed = !pushed);
         return;
     }
     case CLI_CHANGES_ALL:

@@ -21,7 +21,6 @@ void cli_json_begin(const CliJsonTreeNodeNodeCfg *args)
     args->json->used = 0ULL;
     args->json->text_max = text_max;
     args->json->full = 0;
-    args->json->what = NULL;
 }
 
 typedef struct

@@ -183,12 +183,11 @@ EMBED_INLINE void keyed_reject(const KeyedCtx *args)
 {
     char msg_buf[CLI_PATH_MAX_LEN + 256u];
     VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
-    mmgr_line_put(&line, "orior: ");
-    mmgr_line_put(&line, args->keyed->name);
-    mmgr_line_put(&line, ": ");
-    mmgr_line_put(&line, args->key);
-    mmgr_line_put(&line, " is not stored: ");
-    mmgr_line_put(&line, args->why);
+    cli_message_put(&(CliMessageCfg){.id = "keyed.not-stored",
+                                     .out = &line,
+                                     .names = (const char *const[]){"store", "key", "reason"},
+                                     .values = (const char *const[]){args->keyed->name, args->key, args->why},
+                                     .count = 3u});
     mmgr_line_ch(&line, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = msg_buf, .length = line.at);
 }

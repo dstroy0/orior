@@ -532,8 +532,8 @@ EMBED_INLINE int cli_step_program(const RunnerCommandCtx *args)
     default:
         EMBED_CALL(cli_displayed_set, RunnerCommandCtx, .displayed_out = args->out, .word_text = ".");
         EMBED_CALL(cli_displayed_set, RunnerCommandCtx, .displayed_out = args->displayed_out,
-                   .word_text = args->step->system ? "PATH=<the system's PATH> <the program the build made>"
-                                                   : "<the program the build made>");
+                   .word_text = cli_message(args->step->system ? "runner-command.built-program-system-path"
+                                                               : "runner-command.built-program"));
         return 1;
     }
 }

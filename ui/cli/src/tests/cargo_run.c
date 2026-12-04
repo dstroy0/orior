@@ -283,8 +283,8 @@ EMBED_INLINE void run_build_fail(const CargoRunCtx *args)
         path[0] = '\0';
         line = -1LL;
         EMBED_CALL(cli_cargo_report_size_text.cargo_last_line, CliCargoReportSizeTextCfg, .text = args->errors,
-                   .size = size, .none = "cargo test ran no test", .out_out = message, .capacity = sizeof(message),
-                   .length = &length);
+                   .size = size, .none = cli_message("cargo-run.no-tests"), .out_out = message,
+                   .capacity = sizeof(message), .length = &length);
     }
     char file[CLI_PATH_MAX_LEN];
     if (path[0] != '\0')

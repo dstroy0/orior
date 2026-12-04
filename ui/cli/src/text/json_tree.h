@@ -69,7 +69,6 @@ typedef struct
     unsigned long long used;
     unsigned long long text_max;
     int full;
-    const char *what;
 } CliJson;
 
 // a tree made empty over `node`, sized for `nodes_max`, and `text`, sized for `text_max`
@@ -250,7 +249,6 @@ struct CliJsonTreeNodesMaxCfg
     CliJson *json;
     unsigned int nodes_max;
     unsigned long long text_max;
-    const char *what;
     const CellOwner *owner;
 };
 

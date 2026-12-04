@@ -4,12 +4,8 @@
 #include "runs.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/runs/qry.h"
-
-// what the pane reads where the tree has no run
-#define RUNS_EMPTY_TEXT                                                                                                \
-    "No query runs in this project. A run's .qry shows here from the moment its writer creates it, wherever its script "  \
-    "was started."
 
 typedef struct
 {
@@ -111,8 +107,9 @@ static void runs_row_draw(const GuiPaneCfg *args)
     {
     case CLI_RUNS_ROW_EMPTY:
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
-                         .size = GUI_RUNS_TEXT_SIZE, .x_f32 = (float)left, .text = RUNS_EMPTY_TEXT,
-                         .length = cellul.len(&(CatenaFinitaCfg){.src = RUNS_EMPTY_TEXT, .cap = 256ULL}),
+                         .size = GUI_RUNS_TEXT_SIZE, .x_f32 = (float)left, .text = cli_message("runs.no-runs"),
+                         .length =
+                             cellul.len(&(CatenaFinitaCfg){.src = cli_message("runs.no-runs"), .cap = CLI_POOL_BYTES}),
                          .color = palette->text_3);
         break;
     case CLI_RUNS_ROW_FOLDER:
@@ -187,14 +184,19 @@ static void runs_row_draw(const GuiPaneCfg *args)
         break;
     }
     case CLI_RUNS_ROW_COUNT:
-        mmgr_line_decimal(&line, row.number, 1u);
-        mmgr_line_put(&line, (row.number == 1ULL) ? " blob" : " blobs");
-        mmgr_line_put(&line, row.live ? " so far" : "");
+        cli_message_put(&(CliMessageCfg){.id = (row.number == 1ULL) ? (row.live ? "runs.blob-so-far" : "runs.blob")
+                                                                    : (row.live ? "runs.blobs-so-far" : "runs.blobs"),
+                                         .out = &line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){row.number},
+                                         .number_count = 1u});
         if (row.size != 0ULL)
         {
-            mmgr_line_put(&line, ", ");
-            mmgr_line_decimal(&line, row.size, 1u);
-            mmgr_line_put(&line, " bytes after the last whole record");
+            cli_message_put(&(CliMessageCfg){.id = "runs.partial-record",
+                                             .out = &line,
+                                             .number_names = (const char *const[]){"count"},
+                                             .numbers = (const unsigned long long[]){row.size},
+                                             .number_count = 1u});
         }
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD,
                          .size = GUI_RUNS_SMALL_SIZE, .x_f32 = (float)detail, .text = digits, .length = line.at,

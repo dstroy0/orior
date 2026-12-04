@@ -450,8 +450,7 @@ unsigned int cli_plugins_draft_tree(const CliPluginsErrMsgJsonSpecCfg *args)
     // lists the draft makes besides
     if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->draft,
                     .nodes_max = (2u * nodes) + work_state.nodes + CLI_DRAFT_NODES_MORE,
-                    .text_max = (2ULL * text) + work_state.text + CLI_DRAFT_TEXT_MORE, .what = "a plugin's draft",
-                    .owner = g_cli_plugins_owner))
+                    .text_max = (2ULL * text) + work_state.text + CLI_DRAFT_TEXT_MORE, .owner = g_cli_plugins_owner))
     {
         mmgr_line_put(args->err_msg, cli_message("plugins-draft.not-enough-memory-plugin"));
         return CLI_JSON_NONE;

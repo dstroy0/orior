@@ -118,18 +118,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/editor/test_bridge/test_bridge.c");
-  run_test(test_a_pair_reads_its_two_names, "test_a_pair_reads_its_two_names", 77);
-  run_test(test_a_pair_reads_its_verdict, "test_a_pair_reads_its_verdict", 84);
-  run_test(test_every_other_line_under_a_pair_is_a_note, "test_every_other_line_under_a_pair_is_a_note", 91);
-  run_test(test_a_key_with_no_pair_has_none, "test_a_key_with_no_pair_has_none", 100);
-  run_test(test_a_line_under_no_pair_belongs_to_the_key, "test_a_line_under_no_pair_belongs_to_the_key", 108);
-  run_test(test_a_map_names_its_language, "test_a_map_names_its_language", 114);
-  run_test(test_a_name_and_its_key_are_read_separately, "test_a_name_and_its_key_are_read_separately", 119);
-  run_test(test_a_name_stores_its_type, "test_a_name_stores_its_type", 124);
-  run_test(test_a_name_stores_what_it_breaks, "test_a_name_stores_what_it_breaks", 130);
-  run_test(test_the_trees_lstar_file_contains_lane_open, "test_the_trees_lstar_file_contains_lane_open", 136);
-  run_test(test_the_trees_cu_map_names_lane_open, "test_the_trees_cu_map_names_lane_open", 142);
-  run_test(test_the_trees_cu_ruleset_writes_lane_open, "test_the_trees_cu_ruleset_writes_lane_open", 154);
+  run_test(test_a_pair_reads_its_two_names, "test_a_pair_reads_its_two_names", 78);
+  run_test(test_a_pair_reads_its_verdict, "test_a_pair_reads_its_verdict", 85);
+  run_test(test_every_other_line_under_a_pair_is_a_note, "test_every_other_line_under_a_pair_is_a_note", 92);
+  run_test(test_a_key_with_no_pair_has_none, "test_a_key_with_no_pair_has_none", 101);
+  run_test(test_a_line_under_no_pair_belongs_to_the_key, "test_a_line_under_no_pair_belongs_to_the_key", 109);
+  run_test(test_a_map_names_its_language, "test_a_map_names_its_language", 115);
+  run_test(test_a_name_and_its_key_are_read_separately, "test_a_name_and_its_key_are_read_separately", 120);
+  run_test(test_a_name_stores_its_type, "test_a_name_stores_its_type", 125);
+  run_test(test_a_name_stores_what_it_breaks, "test_a_name_stores_what_it_breaks", 131);
+  run_test(test_the_trees_lstar_file_contains_lane_open, "test_the_trees_lstar_file_contains_lane_open", 137);
+  run_test(test_the_trees_cu_map_names_lane_open, "test_the_trees_cu_map_names_lane_open", 143);
+  run_test(test_the_trees_cu_ruleset_writes_lane_open, "test_the_trees_cu_ruleset_writes_lane_open", 155);
 
   return UNITY_END();
 }

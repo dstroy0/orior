@@ -243,18 +243,34 @@ EMBED_INLINE int window_rename_applied(const GuiWindowCtx *args)
     if (written <= 0)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The cursor is not on a known symbol.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.no-symbol"), .failed = 1});
         return 0;
     }
     char said[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea line = {said, sizeof(said), 0ULL};
-    // an int that is positive counts the places written
-    mmgr_line_decimal(&line, (unsigned long long)written, 1u);
-    mmgr_line_put(&line, (written == 1) ? " place in " : " places in ");
-    mmgr_line_decimal(&line, files, 1u);
-    mmgr_line_put(&line, (files == 1u) ? " file renamed to " : " files renamed to ");
-    mmgr_line_put(&line, args->name);
-    mmgr_line_ch(&line, '.');
+    // each count with its own singular and plural, then the two and the new name in one sentence
+    char places[CLI_NAME_MAX_LEN];
+    char renamed[CLI_NAME_MAX_LEN];
+    VerbaLinea places_line = {places, sizeof(places), 0ULL};
+    VerbaLinea renamed_line = {renamed, sizeof(renamed), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = (written == 1) ? "window-commands.place" : "window-commands.places",
+                                     .out = &places_line,
+                                     .number_names = (const char *const[]){"count"},
+                                     // an int that is positive counts the places written
+                                     .numbers = (const unsigned long long[]){(unsigned long long)written},
+                                     .number_count = 1u});
+    cli_message_put(&(CliMessageCfg){.id = (files == 1u) ? "window-commands.file" : "window-commands.files",
+                                     .out = &renamed_line,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){files},
+                                     .number_count = 1u});
+    (void)mmgr_line_finish(&places_line);
+    (void)mmgr_line_finish(&renamed_line);
+    cli_message_put(&(CliMessageCfg){.id = "window-commands.renamed",
+                                     .out = &line,
+                                     .names = (const char *const[]){"places", "files", "name"},
+                                     .values = (const char *const[]){places, renamed, args->name},
+                                     .count = 3u});
     (void)mmgr_line_finish(&line);
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
@@ -345,7 +361,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
         if (found != 1)
         {
             const char *const none =
-                callers ? "The cursor is not on a known function." : "The cursor is not on a known symbol.";
+                callers ? cli_message("window-notice.no-function") : cli_message("window-notice.no-symbol");
             cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : none, .failed = 1});
             return 0;
         }
@@ -629,9 +645,10 @@ int window_command_run(const GuiWindowCtx *args)
         }
         else
         {
-            cli_notice_post(&(CliNoticesCfg){
-                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot open Maven's settings.",
-                .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL)
+                                                         ? why
+                                                         : cli_message("window-notice.cannot-open-maven-settings"),
+                                             .failed = 1});
         }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "back") ||

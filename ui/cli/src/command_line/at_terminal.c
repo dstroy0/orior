@@ -347,7 +347,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "branch-rename", .cap = CLI_POOL_BYTES}))
     {
         name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                          .count = count, .what = "a branch", .err_msg = err_msg);
+                          .count = count, .what = cli_message("at-terminal.branch"), .err_msg = err_msg);
         if ((name != NULL) && (count < 2u))
         {
             mmgr_line_put(err_msg, cli_message("at-terminal.branch-rename-needs-branch"));
@@ -378,7 +378,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_stashes[act][0], .cap = CLI_POOL_BYTES}))
         {
             name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                              .count = count, .what = "a stash", .err_msg = err_msg);
+                              .count = count, .what = cli_message("at-terminal.stash"), .err_msg = err_msg);
             return (name != NULL) && EMBED_CALL(cli_git_root_out_message.stash_act, CliGitRootOutMessageCfg,
                                                 .root = root, .act = s_stashes[act][1], .name_read = name,
                                                 .message = "", .out = out, .err_msg = err_msg);

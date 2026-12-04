@@ -268,9 +268,9 @@ EMBED_INLINE void cli_chain_read(const SettingsCtx *args)
     }
     CfgJsonToken *const tokens =
         g_platform_guard->temporary_buf_alloc((unsigned long long)max * sizeof(CfgJsonToken), g_cli_settings_owner);
-    if ((tokens == NULL) || !EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg,
-                                        .json = &args->chain->json, .nodes_max = nodes, .text_max = text,
-                                        .what = "a chain of settings files", .owner = g_cli_settings_owner))
+    if ((tokens == NULL) ||
+        !EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &args->chain->json,
+                    .nodes_max = nodes, .text_max = text, .owner = g_cli_settings_owner))
     {
         g_platform_guard->persistent_buf_release(tokens, g_cli_settings_owner);
         EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = args->walk->file[0].named,

@@ -318,7 +318,7 @@ static void test_end(void *context)
     EMBED_CALL(cli_json_tree_out_value.json_double, CliJsonTreeOutValueCfg, .out = &out,
                .value_f64 = (double)(cli_clock_milliseconds() - run->started) / 1000.0);
     mmgr_line_put(&out, ",\"message\":");
-    const char *const message = stopped ? "The run was stopped" : run->message;
+    const char *const message = stopped ? cli_message("test-runs.stopped") : run->message;
     EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
                .text_bytes = (const unsigned char *)message,
                .length = cellul.len(&(CatenaFinitaCfg){.src = message, .cap = CLI_POOL_BYTES}));
@@ -529,9 +529,26 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     mmgr_line_decimal(&out, python_count + rust_count, 1u);
     mmgr_line_put(&out, ",\"workers\":");
     mmgr_line_decimal(&out, run->shares + cargo_runs, 1u);
-    mmgr_line_put(&out, ",\"runner\":\"");
-    mmgr_line_put(&out, (run->shares == 0u) ? "cargo test" : python_runner);
-    mmgr_line_put(&out, ((run->shares > 0u) && (cargo_runs > 0u)) ? " and cargo test\"}" : "\"}");
+    // the runners: the Python one, cargo test, or the two joined by the catalog
+    char runner[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea runner_line = {runner, sizeof(runner), 0ULL};
+    if ((run->shares > 0u) && (cargo_runs > 0u))
+    {
+        cli_message_put(&(CliMessageCfg){.id = "test-runs.two-runners",
+                                         .out = &runner_line,
+                                         .names = (const char *const[]){"first", "second"},
+                                         .values = (const char *const[]){python_runner, "cargo test"},
+                                         .count = 2u});
+    }
+    else
+    {
+        mmgr_line_put(&runner_line, (run->shares == 0u) ? "cargo test" : python_runner);
+    }
+    mmgr_line_put(&out, ",\"runner\":");
+    // Explicit cast reads the text as its bytes, the same width and sign as the quote reads
+    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out,
+               .text_bytes = (const unsigned char *)runner, .length = mmgr_line_finish(&runner_line));
+    mmgr_line_ch(&out, '}');
     EMBED_CALL(sink.emit, CliEachJsonSizeCfg, .context = sink.context, .json = out.out, .size = out.at);
     char temporary[CLI_PATH_MAX_LEN];
     char name[96];

@@ -182,7 +182,7 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
 {
     unsigned long long *entry = args->entry;
     unsigned long long *length = args->length;
-    static const char s_ends[] = "the program ends inside its own headers";
+    const char *const s_ends = cli_message("sea.truncated");
     unsigned long long pe = 0ULL;
     if ((args->size < 2ULL) || (args->program[0] != 'M') || (args->program[1] != 'Z'))
     {
@@ -238,7 +238,7 @@ int cli_sea_signature(const CliSeaErrMsgProgramCfg *args)
 
 int cli_sea_note(const CliSeaErrMsgCfg *args)
 {
-    static const char s_ends[] = "the program ends inside its own headers";
+    const char *const s_ends = cli_message("sea.truncated");
     const unsigned long long page = 0x1000ULL;
     if ((args->size < 6ULL) ||
         (memor.cmp(&(MemoriaCfg){.src = args->program,

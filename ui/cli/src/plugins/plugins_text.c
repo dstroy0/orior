@@ -162,8 +162,13 @@ void cli_plugins_sample_get(const CliPluginsJsonOutCfg *args)
     {
         mmgr_line_put(args->out, line);
         mmgr_line_ch(args->out, ' ');
-        mmgr_line_put(args->out, (name != NULL) ? name : "this file");
-        mmgr_line_put(args->out, " opens in this plugin\n");
+        cli_message_put(
+            &(CliMessageCfg){.id = (name != NULL) ? "plugins-text.sample-opens-named" : "plugins-text.sample-opens",
+                             .out = args->out,
+                             .names = (const char *const[]){"name"},
+                             .values = (const char *const[]){(name != NULL) ? name : ""},
+                             .count = 1u});
+        mmgr_line_ch(args->out, '\n');
     }
     const unsigned int block = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                           .json_read = args->json, .object = comments, .name = "block");
@@ -180,7 +185,9 @@ void cli_plugins_sample_get(const CliPluginsJsonOutCfg *args)
     if ((open != NULL) && (close != NULL))
     {
         mmgr_line_put(args->out, open);
-        mmgr_line_put(args->out, " a block comment ");
+        mmgr_line_ch(args->out, ' ');
+        mmgr_line_put(args->out, cli_message("plugins-text.sample-block-comment"));
+        mmgr_line_ch(args->out, ' ');
         mmgr_line_put(args->out, close);
         mmgr_line_ch(args->out, '\n');
     }
@@ -215,7 +222,7 @@ void cli_plugins_sample_get(const CliPluginsJsonOutCfg *args)
     mmgr_line_put(args->out, keyword);
     mmgr_line_put(args->out, " text = ");
     mmgr_line_put(args->out, quote);
-    mmgr_line_put(args->out, "a string");
+    mmgr_line_put(args->out, cli_message("plugins-text.sample-string"));
     mmgr_line_put(args->out, quote);
     mmgr_line_put(args->out, ", count = 0x2a + 1.5e3;\n");
 }

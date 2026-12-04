@@ -702,11 +702,11 @@ EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
     const unsigned int answer = EMBED_CALL(requests_answer, RequestsPaneCtx, .at = s_requests.displayed);
     if (answer == CLI_JSON_NONE)
     {
-        static const char s_none[] = "No response yet. Press Ctrl+Enter to send the request at the cursor.";
+        const char *const s_none = cli_message("requests-pane.no-response");
         EMBED_CALL(requests_text_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
                    .count = args->count,
                    .positioned = (RequestsLaid){.type = CLI_REQUESTS_ROW_NOTE, .tone = CLI_REQUESTS_TONE_QUIET},
-                   .text = s_none, .length = sizeof(s_none) - 1ULL);
+                   .text = s_none, .length = cellul.len(&(CatenaFinitaCfg){.src = s_none, .cap = CLI_POOL_BYTES}));
         return;
     }
     EMBED_CALL(requests_answer_positioned, RequestsPaneCtx, .line = args->line, .row = args->row, .count = args->count,
@@ -1842,29 +1842,25 @@ int cli_requests_pane_choice(const CliRequestsPaneCfg *args)
     CliRequestsRow *const row = args->row;
     *row = (CliRequestsRow){0};
     const int sending = s_out;
-    static const char s_send_text[] = "Send";
-    static const char s_sending_text[] = "Sending";
-    static const char s_curl_text[] = "Copy as curl";
-    static const char s_none_text[] = "No environment";
     if (args->at == CLI_REQUESTS_CHOICE_SEND)
     {
-        row->text = sending ? s_sending_text : s_send_text;
-        row->text_length = sending ? sizeof(s_sending_text) - 1ULL : sizeof(s_send_text) - 1ULL;
+        row->text = cli_message(sending ? "requests-pane.sending" : "requests-pane.send");
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_POOL_BYTES});
         row->inert = sending;
         return 1;
     }
     if (args->at == CLI_REQUESTS_CHOICE_CURL)
     {
-        row->text = s_curl_text;
-        row->text_length = sizeof(s_curl_text) - 1ULL;
+        row->text = cli_message("requests-pane.copy-as-curl");
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_POOL_BYTES});
         return 1;
     }
     const unsigned int env = args->at - CLI_REQUESTS_CHOICE_ENV;
     row->open = env == s_requests.env_chosen;
     if (env == 0u)
     {
-        row->text = s_none_text;
-        row->text_length = sizeof(s_none_text) - 1ULL;
+        row->text = cli_message("requests-pane.no-environment");
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_POOL_BYTES});
         return 1;
     }
     unsigned long long length = 0ULL;

@@ -473,7 +473,7 @@ EMBED_INLINE int emit_input_names(const ServersEmitCtx *args)
     return call.result;
 }
 
-// the diagnostics of an array of `json` at `array`: its count, 0 where it is no array
+// the diagnostics in the array `array` of `json`: its count, 0 where it is no array
 EMBED_INLINE unsigned int emit_array_count(const ServersEmitCtx *args)
 {
     return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
@@ -696,9 +696,9 @@ void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
                                             (unsigned long long)tokens_max * sizeof(CfgJsonToken), g_cli_servers_owner)
                                       : NULL;
     const int reserved =
-        (nodes == 0u) || ((scanned != NULL) && EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg,
-                                                          .json = &json, .nodes_max = nodes, .text_max = bytes,
-                                                          .what = "a file's report", .owner = g_cli_servers_owner));
+        (nodes == 0u) ||
+        ((scanned != NULL) && EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &json,
+                                         .nodes_max = nodes, .text_max = bytes, .owner = g_cli_servers_owner));
     unsigned int roots[SERVERS_EMIT_STORES] = {CLI_JSON_NONE, CLI_JSON_NONE};
     for (unsigned int store = 0u; reserved && (store < SERVERS_EMIT_STORES); store += 1u)
     {

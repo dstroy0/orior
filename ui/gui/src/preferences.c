@@ -1405,8 +1405,8 @@ EMBED_INLINE void preferences_field_draw(const PreferencesCtx *args)
 }
 
 // A button in the row `row`: its text in a box with a line about it, as wide as the text and its insets. A row of keys
-// is such a button with the keys in the code's face. It says "Set" where it has none, and "Press the keys" while it
-// takes them
+// is such a button with the keys in the code's face. It says "Set" where it has none, and
+// cli_message("preferences.press-keys") while it takes them
 EMBED_INLINE void preferences_button_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *const preferences = args->preferences;
@@ -1419,7 +1419,7 @@ EMBED_INLINE void preferences_button_draw(const PreferencesCtx *args)
     unsigned int face = keys ? GUI_FACE_CODE : GUI_FACE_HEAD;
     if (keys && marked && preferences->capturing)
     {
-        text = "Press the keys";
+        text = cli_message("preferences.press-keys");
         face = GUI_FACE_HEAD;
     }
     else if (row->value[0] == '\0')

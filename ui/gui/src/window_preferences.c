@@ -53,10 +53,13 @@ int window_words_ask(const GuiWindowCtx *args)
     {
         char said[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea line = {said, sizeof(said), 0ULL};
-        mmgr_line_put(&line, args->name);
-        mmgr_line_put(&line, " needs its words: ");
-        mmgr_line_put(&line, (named && (item.input != NULL) && (item.input[0] != '\0')) ? item.input
-                                                                                        : (named ? item.args : ""));
+        const char *const wanted =
+            (named && (item.input != NULL) && (item.input[0] != '\0')) ? item.input : (named ? item.args : "");
+        cli_message_put(&(CliMessageCfg){.id = "window-preferences.needs-arguments",
+                                         .out = &line,
+                                         .names = (const char *const[]){"command", "arguments"},
+                                         .values = (const char *const[]){args->name, wanted},
+                                         .count = 2u});
         cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&line) != 0ULL) ? said : args->name, .failed = 1});
         return 0;
     }
@@ -87,7 +90,8 @@ void window_setting_save(const GuiWindowCtx *args)
             &(CliStateValueCfg){.folder = folder, .key = args->key, .value = args->value, .err_msg = &err_msg}))
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot save the setting.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-save-setting"),
+            .failed = 1});
     }
 }
 

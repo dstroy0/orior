@@ -330,17 +330,14 @@ int cli_validate_axioms_get(const CliValidateTextCtx *args)
         return 1;
     }
     static const char s_mark[] = "depends on axioms:";
-    unsigned long long at = 0ULL;
-    while ((at + sizeof(s_mark) - 1ULL <= args->size) &&
-           (memor.cmp(&(MemoriaCfg){.src = args->text + at, .other = s_mark, .bytes = sizeof(s_mark) - 1ULL}) != 0))
-    {
-        at += 1ULL;
-    }
-    if (at + sizeof(s_mark) - 1ULL > args->size)
+    const char *const marked = cellul.find(
+        &(CatenaFinitaCfg){.src = args->text, .cap = args->size, .other = s_mark, .other_cap = sizeof(s_mark)});
+    if (marked == NULL)
     {
         return 0;
     }
-    unsigned long long start = at + sizeof(s_mark) - 1ULL;
+    // a mark that find finds lies inside the text
+    unsigned long long start = (unsigned long long)(marked - args->text) + sizeof(s_mark) - 1ULL;
     unsigned long long length = args->size - start;
     EMBED_CALL(messages_trim, ValidateMessagesCtx, .work = args->work, .text = args->text, .start = &start,
                .length_pointer = &length);

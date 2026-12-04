@@ -185,7 +185,7 @@ int window_actions_open(const GuiWindowCtx *args)
     {
         why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
         cli_notice_post(
-            &(CliNoticesCfg){.text = (count < 0) ? why : "No quick fix or refactoring is here.", .failed = 1});
+            &(CliNoticesCfg){.text = (count < 0) ? why : cli_message("window-notice.no-code-actions"), .failed = 1});
         return 0;
     }
     // each title ended in place at its line end, a row of the menu
@@ -673,7 +673,8 @@ EMBED_INLINE int window_history_reverted(const GuiWindowCtx *args)
     if (!read)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot read the snapshot.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-read-snapshot"),
+            .failed = 1});
     }
     return read;
 }
@@ -770,8 +771,9 @@ int window_edit_run(const GuiWindowCtx *args)
                        .frame = &window->frame);
             return 1;
         }
-        cli_notice_post(&(CliNoticesCfg){.text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The comparison failed.",
-                                         .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.compare-failed"),
+            .failed = 1});
         return 0;
     }
     // A file's save in Local History against the file, or written over the file's view as one step
@@ -920,8 +922,10 @@ int window_edit_run(const GuiWindowCtx *args)
         }
         if ((text == NULL) || (size == 0ULL))
         {
-            cli_notice_post(&(CliNoticesCfg){
-                .text = (retained_name != NULL) ? "No macro has this name." : "Record a macro first.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = (retained_name != NULL)
+                                                         ? cli_message("window-notice.no-macro-named")
+                                                         : cli_message("window-notice.no-macro"),
+                                             .failed = 1});
             cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
             return 0;
         }

@@ -314,7 +314,8 @@ int window_breakpoint_run(const GuiWindowCtx *args)
     if (!done)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot set the breakpoint.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-set-breakpoint"),
+            .failed = 1});
     }
     args->window->pending = 1;
     return 1;
@@ -400,7 +401,8 @@ int window_debug_begin(const GuiWindowCtx *args)
     if (!begun)
     {
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The debug session did not start.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.debug-not-started"),
+            .failed = 1});
         return 0;
     }
     // the session's number follows `{"id":`, the first member that its record writes
@@ -462,8 +464,8 @@ int window_debug_started(const GuiWindowCtx *args)
         (args->key != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = args->key, .other = "record", .cap = 8ULL});
     if ((record || args->on) && !cellul.eq(&(CatenaFinitaCfg){.src = language, .other = "python", .cap = 8ULL}))
     {
-        cli_notice_post(&(CliNoticesCfg){.text = record ? "Record and Debug File debugs a Python file."
-                                                        : "Debug File with Its C debugs a Python file.",
+        cli_notice_post(&(CliNoticesCfg){.text = record ? cli_message("window-notice.record-debug-python")
+                                                        : cli_message("window-notice.debug-c-python"),
                                          .failed = 1});
         return 0;
     }
@@ -760,7 +762,8 @@ int window_marks_run(const GuiWindowCtx *args)
                                  .err_msg = &err_msg) < 0))
         {
             cli_notice_post(&(CliNoticesCfg){
-                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot mark the file.", .failed = 1});
+                .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-mark-file"),
+                .failed = 1});
         }
         return 1;
     }
@@ -852,9 +855,10 @@ int window_print_run(const GuiWindowCtx *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int printed = EMBED_CALL(gui_printform_print, GuiPrintformCfg, .err_msg = &err_msg);
-    cli_notice_post(
-        &(CliNoticesCfg){.text = printed ? whole : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : "The print failed."),
-                         .failed = !printed});
+    cli_notice_post(&(CliNoticesCfg){
+        .text =
+            printed ? whole : ((mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.print-failed")),
+        .failed = !printed});
     return 1;
 }
 
@@ -1449,15 +1453,11 @@ void window_runs_ended_step(const GuiWindowCtx *args)
 int window_trust_ask(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
-    static const char *const s_labels[2] = {"Trust", "Do not trust"};
+    const char *const s_labels[2] = {cli_message("window-runs.trust"), cli_message("window-runs.do-not-trust")};
     int trusted = 0;
     const int answered = cli_trust_answer(&(CliTrustTreeCfg){.tree = cli_command_line_root(), .trusted = &trusted});
-    const char *const body =
-        !answered
-            ? "Its tools run the project's own code as they read it: build scripts, procedural macros, JavaScript "
-              "configurations and git hooks. Until you trust it, that code stays off."
-        : trusted ? "You trust this project. Its code can run when its tools read it."
-                  : "You do not trust this project. Its code does not run when its tools read it.";
+    const char *const body = !answered ? cli_message("window-runs.trust-ask")
+                                       : cli_message(trusted ? "window-runs.trust-on" : "window-runs.trust-off");
     if (!EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
                     .owner = (window->preferences.displayed && window->preferences.focused) ? CLI_VIEW_PREFERENCES
                                                                                             : CLI_VIEW_MAIN,
@@ -1495,8 +1495,9 @@ void window_trust_answered(const GuiWindowCtx *args)
         EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.answer-could-not-retained", .name = why);
         return;
     }
-    cli_notice_post(&(CliNoticesCfg){
-        .text = (answer.button == 0u) ? "You trust this project." : "You do not trust this project.", .failed = 0});
+    cli_notice_post(&(CliNoticesCfg){.text = (answer.button == 0u) ? cli_message("window-notice.trusted")
+                                                                   : cli_message("window-notice.not-trusted"),
+                                     .failed = 0});
     window->pending = 1;
 }
 
@@ -1519,7 +1520,7 @@ void window_rights_ask(const GuiWindowCtx *args)
     }
     (void)mmgr_line_finish(&titled);
     (void)mmgr_line_finish(&bodied);
-    static const char *const s_labels[2] = {"Allow", "Do not allow"};
+    const char *const s_labels[2] = {cli_message("window-runs.allow"), cli_message("window-runs.do-not-allow")};
     window->rights_asked = EMBED_CALL(
         gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
         .owner = (window->preferences.displayed && window->preferences.focused) ? CLI_VIEW_PREFERENCES : CLI_VIEW_MAIN,

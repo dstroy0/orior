@@ -243,7 +243,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
     if (EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = body, .size_value = size, .name = "error", .start = &at,
                    .length_pointer = &length))
     {
-        char error[1024] = "the server refused";
+        char error[1024];
         unsigned long long message = 0ULL;
         unsigned long long message_size = 0ULL;
         if (!EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = body + at, .size_value = length, .name = "message",
@@ -251,10 +251,8 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
             !EMBED_CALL(cli_lsp_capacity.string, CliLspCapacityCfg, .text = body + at + message, .length = message_size,
                         .out_capacity = error, .capacity = sizeof(error)))
         {
-            memor.cpy(&(MemoriaCfg){
-                .dst = error,
-                .src = "the server refused",
-                .bytes = cellul.len(&(CatenaFinitaCfg){.src = "the server refused", .cap = CLI_POOL_BYTES}) + 1u});
+            (void)cellul.copy(
+                &(CatenaFinitaCfg){.dst = error, .src = cli_message("lsp.server-refused"), .cap = sizeof(error)});
         }
         // The error has its copy. The call releases the body before the answer wakes the request. A woken request
         // then reads no cell of this message in the pool
@@ -326,7 +324,7 @@ static void lsp_read(void *context)
         if (lsp->waiters[at].waiting)
         {
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = lsp->waiters[at].error,
-                                                 .src = was_refused ? refusal : "the server stopped",
+                                                 .src = was_refused ? refusal : cli_message("lsp.server-stopped"),
                                                  .cap = sizeof(lsp->waiters[at].error)});
             lsp->waiters[at].answered = 1;
             lsp->waiters[at].waiting = 0;

@@ -18,7 +18,7 @@ static int gather_cells_alloc(CliGathering *gather)
 {
     const int entries = EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &gather->json,
                                    .nodes_max = CLI_GATHER_NODES_CAPACITY, .text_max = CLI_GATHER_TEXT_CAPACITY,
-                                   .what = "the compile entries gathered", .owner = g_cli_build_owner);
+                                   .owner = g_cli_build_owner);
     platform_text_begun(&gather->flags_text, CLI_GATHER_FLAGS_CAPACITY, platform_place_g_cli_build_owner,
                         PLATFORM_TIER_TEMPORARY);
     const int reserved = entries && (gather->flags_text.cell != NULL);

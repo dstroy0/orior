@@ -588,7 +588,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     {
         s_running = 0;
         cli_notice_post(&(CliNoticesCfg){
-            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : "The window cannot run the tests.", .failed = 1});
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("tests-pane.cannot-run"), .failed = 1});
         return 0;
     }
     return 1;

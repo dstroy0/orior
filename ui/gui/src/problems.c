@@ -75,10 +75,28 @@ static void problems_head_draw(const GuiPaneCfg *args)
     }
     else if (problems->items > 0u)
     {
-        mmgr_line_decimal(&line, problems->items, 1u);
-        mmgr_line_put(&line, (problems->items == 1u) ? " problem in " : " problems in ");
-        mmgr_line_decimal(&line, problems->files, 1u);
-        mmgr_line_put(&line, (problems->files == 1u) ? " file" : " files");
+        // each count with its own singular and plural, then the two in one sentence
+        char found[CLI_NAME_MAX_LEN];
+        char files[CLI_NAME_MAX_LEN];
+        VerbaLinea found_line = {found, sizeof(found), 0ULL};
+        VerbaLinea files_line = {files, sizeof(files), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = (problems->items == 1u) ? "problems.problem" : "problems.problems",
+                                         .out = &found_line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){problems->items},
+                                         .number_count = 1u});
+        cli_message_put(&(CliMessageCfg){.id = (problems->files == 1u) ? "problems.file" : "problems.files",
+                                         .out = &files_line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){problems->files},
+                                         .number_count = 1u});
+        (void)mmgr_line_finish(&found_line);
+        (void)mmgr_line_finish(&files_line);
+        cli_message_put(&(CliMessageCfg){.id = "problems.in-files",
+                                         .out = &line,
+                                         .names = (const char *const[]){"found", "files"},
+                                         .values = (const char *const[]){found, files},
+                                         .count = 2u});
     }
     else
     {
@@ -89,8 +107,8 @@ static void problems_head_draw(const GuiPaneCfg *args)
                      .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)(head.x + pad), .y = baseline, .text = text,
                      .length = line.at, .color = GUI_FRAME_FADED(args->palette->text_2, args->frame->side_share),
                      .clip = args->clip);
-    const char *const action = running ? "Stop" : "Check the project";
-    const unsigned long long action_length = cellul.len(&(CatenaFinitaCfg){.src = action, .cap = 32ULL});
+    const char *const action = cli_message(running ? "problems.stop" : "problems.check-project");
+    const unsigned long long action_length = cellul.len(&(CatenaFinitaCfg){.src = action, .cap = CLI_POOL_BYTES});
     const float action_width = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs,
                                           .face = GUI_FACE_HEAD, .size = size, .text = action, .length = action_length);
     (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,

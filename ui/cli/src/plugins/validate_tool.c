@@ -368,12 +368,12 @@ static void tool_look(const CliEachPluginCfg *args)
     const int readable = (retained != NULL) && (args->plugin->root != CLI_JSON_NONE) &&
                          EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = args->plugin->text,
                                     .size = args->plugin->size);
-    const unsigned int root = (readable && EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg,
-                                                      .json = json, .nodes_max = retained->nodes, .text_max = retained->used,
-                                                      .what = "a tool's plugin", .owner = g_cli_plugins_owner))
-                                  ? EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg,
-                                               .node = args->plugin->root, .to = json, .from = retained)
-                                  : CLI_JSON_NONE;
+    const unsigned int root =
+        (readable && EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = json,
+                                .nodes_max = retained->nodes, .text_max = retained->used, .owner = g_cli_plugins_owner))
+            ? EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .node = args->plugin->root, .to = json,
+                         .from = retained)
+            : CLI_JSON_NONE;
     GuiTool *const tool = &work->tool;
     if ((root == CLI_JSON_NONE) ||
         !EMBED_CALL(tool_read, ValidateToolCtx, .work = work, .json = json, .root = root, .tool = tool))

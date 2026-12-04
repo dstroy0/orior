@@ -94,8 +94,7 @@ unsigned int cli_state_map_read(const CliStateJsonCtx *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json,
-                      .nodes_max = args->nodes_more + 1u, .text_max = args->text_more,
-                      .what = "an empty stored file's tree", .owner = g_cli_state_owner)
+                      .nodes_max = args->nodes_more + 1u, .text_max = args->text_more, .owner = g_cli_state_owner)
                ? EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = args->json,
                             .type = CFG_JSON_OBJECT)
                : CLI_JSON_NONE;
@@ -264,7 +263,7 @@ int cli_state_read(const CliStateOutCfg *args)
     CliJson entries;
     if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &entries,
                     .nodes_max = (unsigned int)bytes + 16u, .text_max = (2ULL * bytes) + 64ULL,
-                    .what = "the changes stored read", .owner = g_cli_state_owner))
+                    .owner = g_cli_state_owner))
     {
         g_platform_guard->persistent_buf_release(backup_files.name, g_cli_state_owner);
         backup_files.name = NULL;
