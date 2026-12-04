@@ -211,8 +211,8 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
 }
 
 // A message the server sent, `size` bytes of `body`, ended by a 0: what it sends unprompted received, an answer passed
-// to its request. 1 where `body` went with the answer. The reader drops and logs a message with no method and no id
-// of orior's. It also drops and logs an answer that no request waits on
+// to its request. 1 where `body` went with the answer, or where the call released it. The reader drops and logs a
+// message with no method and no id of orior's. It also drops and logs an answer that no request waits on
 EMBED_INLINE int lsp_message(const LspCtx *args)
 {
     int waited = 0;
@@ -256,13 +256,16 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
                 .src = "the server refused",
                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = "the server refused", .cap = CLI_POOL_BYTES}) + 1u});
         }
+        // The error has its copy. The call releases the body before the answer wakes the request. A woken request
+        // then reads no cell of this message in the pool
+        g_platform_guard->persistent_buf_release(body, g_cli_servers_owner);
         (void)EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = NULL, .result = NULL,
                          .length = 0ULL, .error = error, .waited = &waited);
         if (!waited)
         {
             EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "an error that no request waits on");
         }
-        return 0;
+        return 1;
     }
     const int has_result = EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = body, .size_value = size,
                                       .name = "result", .start = &at, .length_pointer = &length);

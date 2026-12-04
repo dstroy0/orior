@@ -620,6 +620,9 @@ int platform_program_interrupted(const PlatformProgram *program)
     return kernel_kill((kernel_pid)program->process, KERNEL_SIGINT) == 0;
 }
 
+// The pause in milliseconds between the two signals to a group. A fork in progress completes in less time
+#define PLATFORM_TREE_END_PAUSE_MS 10ULL
+
 void platform_program_tree_ended(unsigned long long id)
 {
     // The call asks the group that the process leads to end. An id of 0 names no program, and a kill of group 0 ends
@@ -627,7 +630,16 @@ void platform_program_tree_ended(unsigned long long id)
     if (id != 0ULL)
     {
         // the id kept is the number of the child, which leads its group
-        kernel_kill(-(kernel_pid)id, KERNEL_SIGTERM);
+        const kernel_pid group = -(kernel_pid)id;
+        kernel_kill(group, KERNEL_SIGTERM);
+        // A child that a member forks while the first signal goes out can miss it on some systems, as XNU does.
+        // The member that forks gets the signal and forks no more. Thus a second signal reaches each child that the
+        // first did not reach
+        platform_paused(PLATFORM_TREE_END_PAUSE_MS);
+        if (kernel_kill(group, 0) == 0)
+        {
+            kernel_kill(group, KERNEL_SIGTERM);
+        }
     }
 }
 
