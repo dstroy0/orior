@@ -69,7 +69,6 @@ jobs:
       # the language servers that the server suites start in their boxes: rust-analyzer through the runner's rustup,
       # and Pyright from npm
       - name: The language servers
-        if: runner.os == 'Linux'
         run: |
           rustup component add rust-analyzer
           npm install -g pyright

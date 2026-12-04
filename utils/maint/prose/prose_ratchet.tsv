@@ -1386,7 +1386,6 @@ utils/test/src/ui/cli/unit/db/test_db/test_db.c	6
 utils/test/src/ui/cli/unit/db_grid/test_db_grid/test_db_grid.c	4
 utils/test/src/ui/cli/unit/db_pane/test_db_pane/test_db_pane.c	6
 utils/test/src/ui/cli/unit/db_servers/test_db_servers/test_db_servers.c	4
-utils/test/src/ui/cli/unit/debug/test_debug/test_debug.c	8
 utils/test/src/ui/cli/unit/deploy/test_deploy/test_deploy.c	2
 utils/test/src/ui/cli/unit/devcontainer/test_devcontainer/test_devcontainer.c	2
 utils/test/src/ui/cli/unit/diff/test_diff/test_diff.c	7

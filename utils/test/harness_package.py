@@ -72,6 +72,10 @@ def libraries_resolved(into, cli_name, gui_name):
         for line in lines:
             print("  " + line, flush=True)
         lost = [line for line in lines if "not found" in line]
+        # ldd fails on a static program, which loads no shared library and thus misses none
+        static = any(("not a dynamic executable" in line) or ("statically linked" in line) for line in lines)
+        if static and not lost:
+            continue
         if read.returncode != 0 or lost:
             print("%s: libraries not found: %s" % (program, ", ".join(lost) or "the reader failed"), flush=True)
             whole = 0

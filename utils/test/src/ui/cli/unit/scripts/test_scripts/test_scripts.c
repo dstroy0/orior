@@ -7,8 +7,8 @@
 // reads names, and a refused reads refuses them. A whole path in the tree gives its path from the top, and a path
 // outside gives null. A secret that the plugin keeps reads back, a secret that it forgets reads null, and a key that
 // secrets does not list fails. A program that starts lists runs, and its input and output pass through orior. A
-// child of such a program runs in the program's box. A program that starts does not list is refused. A host past its memory ends, and the next ask starts it again. A quiet
-// stops the host
+// child of such a program runs in the program's box, and on macOS the start refuses it. A program that starts does
+// not list is refused. A host past its memory ends, and the next ask starts it again. A quiet stops the host
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/scripts/scripts.h"
@@ -208,7 +208,12 @@ void test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box(vo
 {
     counter_answered(CLI_SCRIPTS_STARTS, CLI_SCRIPTS_ALLOWED);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("spawnChild", "\"node\""), s_why);
+    // macOS builds no box, and the start refuses each child as a start with no box does (platform.h)
+#if defined(__APPLE__)
+    TEST_ASSERT_EQUAL_STRING("\"refused:0\"", s_answer);
+#else
     TEST_ASSERT_EQUAL_STRING("\"ran:0\"", s_answer);
+#endif
 }
 
 void test_a_program_that_starts_does_not_list_is_refused(void)
