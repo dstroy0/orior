@@ -42,7 +42,7 @@ OUTSIDE = ("includes/mmgr/", "includes/embedded_types/", "ui/test/", "ui/docs/",
 HEAD = ("// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n"
         "// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n")
 # the support of the CLI's suites, which sets up MMgr's cells before each case
-CLI_SUPPORT = "utils/test/src/ui/cli/unit/support/cli_unity.h"
+CLI_SUPPORT = "utils/test/ui/cli/support/cli_unity.h"
 
 
 def outside(path):

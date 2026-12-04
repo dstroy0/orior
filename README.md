@@ -21,7 +21,7 @@ Memory use, CPU use and speed against other IDEs, Vim and Neovim: measurement pe
 
 How the build is checked:
 
-1. Unity unit tests cover each CLI module, in the suites under [`utils/test/src/ui/cli/unit/`](utils/test/src/ui/cli/unit).
+1. Unity unit tests cover each CLI module. Each suite is under [`utils/test/ui/`](utils/test/ui), at the path of the module it tests.
 2. Hot paths are compared across toolchains (Clang/LLVM, GCC, cc) through the IR, the toolchain dumps and Ghidra.
 3. Static analysis puts a binary into flat binary relations.
 4. An empty vendor container is the sandbox for hardware execution. Any part of a binary can go into it, to check how the platform runs it.

@@ -16,7 +16,8 @@ The coverage build builds the library, the suites, the program and the window wi
 the suites built for coverage. The coverage report merges their counts through gcovr into
 build/sonarqube/coverage.xml.
 
-A suite is a directory, utils/test/src/ui/cli/unit/<module>/test_<module>/. It holds one test_<module>.c with
+A suite is a directory test_<module>/ under utils/test, at the place of its source, as harness_mirror.py places it.
+The suite of ui/cli/src/editor/pages.c is utils/test/ui/cli/src/editor/test_pages/. It holds one test_<module>.c with
 file-scope `void test_<name>(void)` cases, and the generated unity_runner.c beside it. The generator reads case names out
 of the source text: a function it does not collect never runs and the suite still passes. The command reports a near
 miss, which fails the run. It fetches Unity once into build/unity at the tag that MMgr's suites pin.
@@ -38,9 +39,11 @@ ROOT = None
 UNITY_REPOSITORY = "https://github.com/ThrowTheSwitch/Unity.git"
 UNITY_TAG = "v2.6.1"
 GENERATED_RUNNER = "unity_runner.c"
-SUITES = os.path.join("utils", "test", "src", "ui", "cli", "unit")
-SUPPORT = os.path.join(SUITES, "support", "cli_unity.c")
-RUNNER_OPTIONS = os.path.join(SUITES, "support", "unity_runner.yml")
+# The suites mirror their sources under utils/test, and their support is beside the CLI's mirror
+SUITES = os.path.join("utils", "test")
+SUPPORT_FOLDER = os.path.join(SUITES, "ui", "cli", "support")
+SUPPORT = os.path.join(SUPPORT_FOLDER, "cli_unity.c")
+RUNNER_OPTIONS = os.path.join(SUPPORT_FOLDER, "unity_runner.yml")
 # The suffix of a coverage build's folders, as ORIOR_COVERAGE names them in ui/cli/build.sh.
 COVERAGE = "-coverage"
 
@@ -151,7 +154,11 @@ def suite_dirs(root, names, suites=SUITES, extension=".c"):
         for folder, _, files in os.walk(os.path.join(root, base)):
             leaf = os.path.basename(folder)
             if leaf.startswith("test_") and (leaf + extension) in files:
-                found[leaf[len("test_"):]] = folder
+                # a suite runs by its name, and two suites of one name would leave one of them unrun
+                name = leaf[len("test_"):]
+                if name in found:
+                    raise SystemExit("unit: two suites named %s, in %s and %s" % (name, found[name], folder))
+                found[name] = folder
     if not names:
         return [found[name] for name in sorted(found)]
     missing = [name for name in names if name not in found]
@@ -274,7 +281,7 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
     if target.endswith("-linux-gnu") or target.endswith("-linux-musl"):
         no_library = ["-DUNITY_EXCLUDE_SETJMP_H", "-DUNITY_EXCLUDE_MATH_H", "-DUNITY_OUTPUT_CHAR(a)=cli_unity_output_char(a)",
                       "-DUNITY_OUTPUT_CHAR_HEADER_DECLARATION=cli_unity_output_char(int)",
-                      "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
+                      "-include", os.path.join(root, SUPPORT_FOLDER, "cli_unity_jump.h"),
                       "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame) == 0)",
                       "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame, 1)"]
     command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root),
