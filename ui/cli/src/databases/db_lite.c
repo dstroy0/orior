@@ -55,7 +55,7 @@ EMBED_INLINE int lite_write(const DbLiteCtx *args)
     if (!written)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the connection broke: SQLite's process takes no more");
+                   .message = cli_message("db-lite.connection-broke-sqlite-s"));
     }
     return written;
 }
@@ -77,7 +77,7 @@ EMBED_INLINE int lite_line(const DbLiteCtx *args)
             if (got == 0ULL)
             {
                 EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                           .message = "the connection broke: SQLite's process ended");
+                           .message = cli_message("db-lite.connection-broke-sqlite-s-2"));
                 return 0;
             }
             args->lite->start = 0ULL;
@@ -107,7 +107,7 @@ EMBED_INLINE int lite_line(const DbLiteCtx *args)
     if (!fits)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "SQLite's process printed more in one line than impero reads");
+                   .message = cli_message("db-lite.sqlite-s-process-printed"));
     }
     return fits;
 }
@@ -140,7 +140,7 @@ EMBED_INLINE int lite_query(const DbLiteCtx *args)
                     .size = args->lite->size, .out = &(VerbaLinea){NULL, 0ULL, 0ULL}))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "SQLite's process printed what impero cannot read");
+                   .message = cli_message("db-lite.sqlite-s-process-printed-2"));
         return 0;
     }
     args->lite->in_transaction =
@@ -225,7 +225,7 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
     if (!EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "no Python is found to read SQLite with");
+                   .message = cli_message("db-lite.no-python-found-read"));
         memor.cpy(&(MemoriaCfg){
             .dst = args->failure->hint,
             .src = "Use File > Toolchains to find Python or to set its folder.",
@@ -237,7 +237,7 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
     if (!EMBED_CALL(lite_shim, DbLiteCtx, .path = shim))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "orior's SQLite shim could not be written to the temporary folder");
+                   .message = cli_message("db-lite.orior-s-sqlite-shim"));
         return NULL;
     }
     CliDbLite *lite = NULL;
@@ -253,7 +253,7 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
     if (lite == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "impero has as many SQLite databases open as it can");
+                   .message = cli_message("db-lite.impero-many-sqlite-databases"));
         return NULL;
     }
     lite->start = 0ULL;

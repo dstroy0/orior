@@ -4,6 +4,7 @@
 // start, stop or restart a container. A container's or a pod's logs, a terminal in it and a command in it each run in a
 // tab of the terminal. A folder of a container opens in a window of its own. The command lines are the Containers pane
 // module's (deploy/containers_pane.h). Its shape is the profiler's commands (window_profile.c)
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // the Containers pane's commands that the window runs here
@@ -47,7 +48,7 @@ EMBED_INLINE int window_containers_terminal(const GuiWindowCtx *args)
                     .count = args->count, .line_out = &line))
     {
         cli_notice_post(
-            &(CliNoticesCfg){.text = "The window cannot make that command for the container.", .failed = 1});
+            &(CliNoticesCfg){.text = cli_message("window-containers.window-cannot-make-command"), .failed = 1});
         return 0;
     }
     if (!cli_terminal_tabs_run(

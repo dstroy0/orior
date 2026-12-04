@@ -8,6 +8,7 @@
 // A word that names a file of the tree opens in the window
 #include "../machine/reach.h"
 #include "../machine/report.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "at_terminal.h"
 #include "command_line_internal.h"
@@ -166,7 +167,8 @@ static void run_window_with(const CommandLineRunCtx *args, CliRunWindowCell *cel
         if (!found && !EMBED_CALL(cli_path_capacity_internal.folder_current, CliPathCapacityCtx, .path_out = found_text,
                                   .capacity_bytes = sizeof(found_text)))
         {
-            EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "impero finds no folder to run in");
+            EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                       .text = cli_message("command-line-programs.impero-finds-no-folder"));
             EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = CLI_WRONG);
             return;
         }
@@ -534,7 +536,8 @@ static void cli_command_line_run_with(const CliCommandLineInputCfg *args, CliRun
         {
             if (at + 1u >= args->count)
             {
-                EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "--root needs a folder");
+                EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                           .text = cli_message("command-line-run.root-needs-folder"));
                 EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = CLI_WRONG);
                 return;
             }

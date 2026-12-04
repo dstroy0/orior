@@ -18,6 +18,8 @@ typedef struct
 } CliSchemaReader;
 // how deep the call reads nested values
 #define CLI_SCHEMA_NESTED 512u
+// the bytes of the text that a fault names, a key or a value of the file
+#define CLI_SCHEMA_NAME_TEXT 1024u
 
 typedef struct
 {
@@ -28,9 +30,8 @@ typedef struct
     CliSchemaReader *reader;
     unsigned long long from;
     unsigned long long to;
-    const char *before;
+    const char *message;
     const char *middle;
-    const char *after;
     const char *stops;
     VerbaLinea *out;
     unsigned char type;
@@ -61,14 +62,24 @@ EMBED_INLINE unsigned int read_store(const SchemaReadCtx *args)
     return at;
 }
 
-// a fault stored with its span, what it reports written as `before`, `size` bytes of `middle`, and `after`
+// a fault stored with its span. Its text is the message of the ID `message`, with `size` bytes of `middle` in its place
+// {name}
 EMBED_INLINE void read_error(const SchemaReadCtx *args)
 {
     CliSchemaRead *const read = args->reader->read;
+    char name[CLI_SCHEMA_NAME_TEXT];
+    VerbaLinea name_line = {name, sizeof(name), 0ULL};
+    if (args->middle != NULL)
+    {
+        (void)mmgr_line_put_n(&name_line, args->middle, args->size);
+    }
+    (void)mmgr_line_finish(&name_line);
     VerbaLinea err_msg = {args->work->texts.read_error_err_buf, sizeof(args->work->texts.read_error_err_buf), 0ULL};
-    mmgr_line_put(&err_msg, args->before);
-    mmgr_line_put_n(&err_msg, args->middle, args->size);
-    mmgr_line_put(&err_msg, args->after);
+    cli_message_put(&(CliMessageCfg){.id = args->message,
+                                     .out = &err_msg,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){name},
+                                     .count = 1u});
     const unsigned int at = mmgr_line_ok(&err_msg)
                                 ? EMBED_CALL(read_store, SchemaReadCtx, .work = args->work, .read = read,
                                              .bytes = args->work->texts.read_error_err_buf, .size = err_msg.at)
@@ -195,8 +206,7 @@ static void read_string(const SchemaReadCtx *args)
         }
     }
     EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = start,
-               .to = args->reader->at, .before = "This string is not closed with `\"` on its line", .middle = "",
-               .size = 0u, .after = "");
+               .to = args->reader->at, .message = "schema-read.string-not-closed");
 }
 
 static unsigned int read_value(const SchemaReadCtx *args);
@@ -245,8 +255,7 @@ static unsigned int read_members(const SchemaReadCtx *args)
         if (here == -1)
         {
             EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = open,
-                       .to = open + 1u, .before = "This `{` is not closed with `}`", .middle = "", .size = 0u,
-                       .after = "");
+                       .to = open + 1u, .message = "schema-read.brace-not-closed");
             return count;
         }
         if (here != '"')
@@ -254,8 +263,7 @@ static unsigned int read_members(const SchemaReadCtx *args)
             const unsigned long long end =
                 EMBED_CALL(read_stop, SchemaReadCtx, .work = args->work, .reader_read = args->reader, .stops = ",}\n");
             EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = args->reader->at,
-                       .to = end, .before = "A key is a string in double quotes", .middle = "", .size = 0u,
-                       .after = "");
+                       .to = end, .message = "schema-read.key-not-string");
             args->reader->at = end;
             args->reader->at +=
                 (EMBED_CALL(read_peek, SchemaReadCtx, .work = args->work, .reader_read = args->reader) == ',') ? 1u
@@ -279,19 +287,19 @@ static unsigned int read_members(const SchemaReadCtx *args)
                 (EMBED_CALL(read_peek, SchemaReadCtx, .work = args->work, .reader_read = args->reader) != -1))
             {
                 EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = from,
-                           .to = to, .before = "`",
+                           .to = to, .message = "schema-read.key-no-value",
                            .middle = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx,
                                                 .work = args->work, .read = read, .at = key_at),
-                           .size = key_size, .after = "` is given no value");
+                           .size = key_size);
             }
         }
         else
         {
             EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = from, .to = to,
-                       .before = "`",
+                       .message = "schema-read.colon-expected",
                        .middle = EMBED_CALL(cli_schema_read_at_internal.text, CliSchemaReadAtCtx, .work = args->work,
                                             .read = read, .at = key_at),
-                       .size = key_size, .after = "` is followed by `:` and its value");
+                       .size = key_size);
         }
         for (unsigned int earlier = *first; earlier != CLI_SCHEMA_NONE; earlier = read->member[earlier].next)
         {
@@ -304,8 +312,8 @@ static unsigned int read_members(const SchemaReadCtx *args)
                                          .bytes = (embed_word)key_size}) == 0))
             {
                 EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = from,
-                           .to = to, .before = "", .middle = text + one->from, .size = one->to - one->from,
-                           .after = " is a key of this object above it");
+                           .to = to, .message = "schema-read.duplicate-key", .middle = text + one->from,
+                           .size = one->to - one->from);
                 break;
             }
         }
@@ -339,21 +347,18 @@ static unsigned int read_members(const SchemaReadCtx *args)
             if (EMBED_CALL(read_peek, SchemaReadCtx, .work = args->work, .reader_read = args->reader) == '}')
             {
                 EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = comma,
-                           .to = comma + 1u, .before = "No member follows this `,`", .middle = "", .size = 0u,
-                           .after = "");
+                           .to = comma + 1u, .message = "schema-read.trailing-comma");
             }
         }
         else if (after == '"')
         {
             EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = args->reader->at,
-                       .to = args->reader->at + 1u, .before = "Members are parted by `,`", .middle = "", .size = 0u,
-                       .after = "");
+                       .to = args->reader->at + 1u, .message = "schema-read.comma-expected");
         }
         else if (after != '}')
         {
             EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = open,
-                       .to = open + 1u, .before = "This `{` is not closed with `}`", .middle = "", .size = 0u,
-                       .after = "");
+                       .to = open + 1u, .message = "schema-read.brace-not-closed");
             return count;
         }
     }
@@ -380,8 +385,7 @@ static unsigned int read_items(const SchemaReadCtx *args)
         if (here == -1)
         {
             EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = open,
-                       .to = open + 1u, .before = "This `[` is not closed with `]`", .middle = "", .size = 0u,
-                       .after = "");
+                       .to = open + 1u, .message = "schema-read.bracket-not-closed");
             return count;
         }
         const unsigned long long before = args->reader->at;
@@ -409,8 +413,7 @@ static unsigned int read_items(const SchemaReadCtx *args)
             if (EMBED_CALL(read_peek, SchemaReadCtx, .work = args->work, .reader_read = args->reader) == ']')
             {
                 EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = comma,
-                           .to = comma + 1u, .before = "No item follows this `,`", .middle = "", .size = 0u,
-                           .after = "");
+                           .to = comma + 1u, .message = "schema-read.trailing-comma");
             }
         }
         else if ((after != ']') && (after != -1))
@@ -422,8 +425,8 @@ static unsigned int read_items(const SchemaReadCtx *args)
             else
             {
                 EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader,
-                           .from = args->reader->at, .to = args->reader->at + 1u, .before = "Items are parted by `,`",
-                           .middle = "", .size = 0u, .after = "");
+                           .from = args->reader->at, .to = args->reader->at + 1u,
+                           .message = "schema-read.comma-expected");
             }
         }
     }
@@ -445,9 +448,8 @@ EMBED_INLINE unsigned int read_word(const SchemaReadCtx *args)
         !((size == 4u) && (memor.cmp(&(MemoriaCfg){.src = text + args->from, .other = "null", .bytes = 4u}) == 0)))
     {
         EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = args->from,
-                   .to = args->reader->at, .before = "`", .middle = text + args->from, .size = size,
-                   .after =
-                       "` is no value: a value is a string, a number, an object, an array, `true`, `false` or `null`");
+                   .to = args->reader->at, .message = "schema-read.invalid-value", .middle = text + args->from,
+                   .size = size);
     }
     const unsigned int node =
         EMBED_CALL(read_node, SchemaReadCtx, .work = args->work, .reader = args->reader,
@@ -481,8 +483,8 @@ EMBED_INLINE unsigned int read_number(const SchemaReadCtx *args)
     if (!read)
     {
         EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = args->from,
-                   .to = args->reader->at, .before = "`", .middle = text + args->from, .size = size,
-                   .after = "` is no number");
+                   .to = args->reader->at, .message = "schema-read.invalid-number", .middle = text + args->from,
+                   .size = size);
     }
     const unsigned int node = EMBED_CALL(read_node, SchemaReadCtx, .work = args->work, .reader = args->reader,
                                          .type = read ? CLI_SCHEMA_NUMBER : CLI_SCHEMA_NULL, .from = args->from);
@@ -505,7 +507,7 @@ static unsigned int read_value(const SchemaReadCtx *args)
     if (args->reader->depth > CLI_SCHEMA_NESTED)
     {
         EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = from, .to = from + 1u,
-                   .before = "The values nest too deep to read", .middle = "", .size = 0u, .after = "");
+                   .message = "schema-read.nested-too-deep");
         args->reader->at = args->reader->read->size;
         return CLI_SCHEMA_NONE;
     }
@@ -555,8 +557,7 @@ static unsigned int read_value(const SchemaReadCtx *args)
     const unsigned long long end =
         EMBED_CALL(read_stop, SchemaReadCtx, .work = args->work, .reader_read = args->reader, .stops = ",}]\n");
     EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = args->reader, .from = from, .to = end,
-               .before = "A value is here: a string, a number, an object, an array, `true`, `false` or `null`",
-               .middle = "", .size = 0u, .after = "");
+               .message = "schema-read.value-expected");
     args->reader->at = end;
     return CLI_SCHEMA_NONE;
 }
@@ -617,8 +618,6 @@ void cli_schema_read(const CliSchemaReadTextCtx *args)
     if ((reader.at < size) && (args->read_out->root != CLI_SCHEMA_NONE))
     {
         EMBED_CALL(read_error, SchemaReadCtx, .work = args->work, .reader = &reader, .from = reader.at,
-                   .to = (reader.at + 1u < size) ? reader.at + 1u : size,
-                   .before = "The file contains one value, and more is after it", .middle = "", .size = 0u,
-                   .after = "");
+                   .to = (reader.at + 1u < size) ? reader.at + 1u : size, .message = "schema-read.end-expected");
     }
 }

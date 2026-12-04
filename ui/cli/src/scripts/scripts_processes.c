@@ -11,6 +11,7 @@
 //
 // Each program starts confined in its box (cli_box_made), and each child of it runs in the same box
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../servers/lsp.h"
 #include "../text/base64.h"
 #include "../text/json_tree.h"
@@ -310,7 +311,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         if (words[count] == NULL)
         {
             EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                       .text = "an argument of the start is not a string");
+                       .text = cli_message("scripts-processes.argument-start-not-string"));
             return;
         }
         node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = args->json,
@@ -320,7 +321,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     if (node != CLI_JSON_NONE)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = "the start has too many arguments");
+                   .text = cli_message("scripts-processes.start-too-many-arguments"));
         return;
     }
     words[count] = NULL;
@@ -328,7 +329,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     if (process == NULL)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = "no more programs run for the plugins at once");
+                   .text = cli_message("scripts-processes.no-more-programs-run"));
         return;
     }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = process->id, .src = args->id, .cap = CLI_NAME_MAX_LEN});
@@ -393,7 +394,7 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
     if ((data == NULL) || !processes_key(&(ScriptsProcessesCtx){.json = args->json, .args = args->args}, &key))
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
-                   .text = "the write has no key or no bytes");
+                   .text = cli_message("scripts-processes.write-no-key-no"));
         return;
     }
     const unsigned long long capacity = ((length / 4ULL) + 1ULL) * 3ULL;
@@ -421,7 +422,8 @@ static void processes_handled(const CliScriptsProcessCtx *args, int kill)
                      processes_used(args->lsp, key, NULL, 0ULL, kill);
     if (!done)
     {
-        EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer, .text = "no such program runs");
+        EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
+                   .text = cli_message("scripts-processes.no-such-program-runs"));
         return;
     }
     mmgr_line_put(args->answer, "null");

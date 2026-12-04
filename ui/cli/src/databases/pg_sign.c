@@ -65,14 +65,15 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
     if (!EMBED_CALL(sign_field, PgSignCtx, .server_first = args->server_first, .name = "r=", .out = server_nonce,
                     .capacity = sizeof(server_nonce)))
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = "the server gave no nonce");
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+                   .message = cli_message("pg-sign.server-gave-no-nonce"));
         return 0;
     }
     if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = server_nonce, .other_pointer = args->nonce,
                     .size = cellul.len(&(CatenaFinitaCfg){.src = args->nonce, .cap = CLI_POOL_BYTES})))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the server's nonce is not the one requested");
+                   .message = cli_message("pg-sign.server-s-nonce-not"));
         return 0;
     }
     if (!EMBED_CALL(sign_field, PgSignCtx, .server_first = args->server_first, .name = "s=", .out = salt_text,
@@ -81,7 +82,8 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
                     .length = cellul.len(&(CatenaFinitaCfg){.src = salt_text, .cap = CLI_POOL_BYTES}),
                     .out_bytes = salt, .capacity = sizeof(salt), .size_pointer = &salt_size))
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = "the server gave no salt");
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+                   .message = cli_message("pg-sign.server-gave-no-salt"));
         return 0;
     }
     unsigned long long rounds = 0ULL;
@@ -101,7 +103,7 @@ int cli_pg_scram_final(const CliPgFailureCtx *args)
     if (!counted || (rounds > 0xffffffffULL))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the server gave no count of rounds");
+                   .message = cli_message("pg-sign.server-gave-no-count"));
         return 0;
     }
     unsigned char salted[32];
@@ -182,7 +184,7 @@ EMBED_INLINE int sign_startup(const PgSignCtx *args)
     if (!mmgr_line_ok(&body))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the user's and the database's names are longer than impero sends");
+                   .message = cli_message("mysql-sign.user-s-database-s"));
         return 0;
     }
     for (unsigned int byte = 0u; byte < 4u; byte += 1u)
@@ -193,7 +195,7 @@ EMBED_INLINE int sign_startup(const PgSignCtx *args)
                     .size = body.at))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the connection broke: the server closed it");
+                   .message = cli_message("mysql.connection-broke-server-closed-2"));
         return 0;
     }
     return 1;
@@ -273,7 +275,7 @@ EMBED_INLINE int sign_scram_first(const PgSignCtx *args)
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = random, .size = sizeof(random)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "the system did not give a secret");
+                   .message = cli_message("comms.system-did-not-give"));
         return 0;
     }
     VerbaLinea nonce_line = {args->nonce, CLI_PG_SIGN_TEXT, 0ULL};
@@ -309,7 +311,7 @@ EMBED_INLINE int sign_scram_final_sent(const PgSignCtx *args)
     if (!*args->begun)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "the server went on with a sign-in that was not begun");
+                   .message = cli_message("pg-sign.server-went-sign-not"));
         return 0;
     }
     char server_first[CLI_PG_SIGN_TEXT];
@@ -361,7 +363,7 @@ EMBED_INLINE int sign_scram_proved(const PgSignCtx *args)
     if (!proved)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "the server did not prove it has the password: the sign-in is not trusted");
+                   .message = cli_message("pg-sign.server-did-not-prove"));
     }
     return proved;
 }

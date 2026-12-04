@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_edit.c: the runs of SQL, the actions of the language servers and the steps through the problems. Also the
 // macros, the status bar's layout, and the Edit and File menus' commands.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // One run of SQL from the editor. It holds the place of the cursor and the anchor, and whether the whole text runs.
@@ -129,10 +130,10 @@ int window_act(const GuiWindowCtx *args)
     if (!done)
     {
         why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The quick fix did not apply: ", .name = why);
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.quick-fix-did-not", .name = why);
         return 0;
     }
-    EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "Applied: ", .name = args->name, .on = 0);
+    EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "window-edit.applied", .name = args->name, .on = 0);
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = window);
     return 1;
 }
@@ -1081,7 +1082,7 @@ int window_file_run(const GuiWindowCtx *args)
                         .root = cli_command_line_root(), .file = first, .err_msg = &err_msg))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The file could not be made: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.file-could-not-made", .name = why);
             return 0;
         }
         cli_files_explorer_refresh();
@@ -1097,7 +1098,7 @@ int window_file_run(const GuiWindowCtx *args)
         EMBED_CALL(window_path_whole, GuiWindowCtx, .name = first, .value_out = path);
         if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = path))
         {
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The folder could not be made: ", .name = path);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.folder-could-not-made", .name = path);
             return 0;
         }
         cli_files_explorer_refresh();
@@ -1121,11 +1122,11 @@ int window_file_run(const GuiWindowCtx *args)
         if (!EMBED_CALL(cli_git_out.init, CliGitOutCfg, .folder_read = path, .out = &out, .err_msg = &err_msg))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "No repository was made: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.no-repository-made", .name = why);
             return 0;
         }
         cli_files_explorer_refresh();
-        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "A repository is at ", .name = path, .on = 0);
+        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "window-edit.repository", .name = path, .on = 0);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "open-file"))
@@ -1180,7 +1181,7 @@ int window_file_run(const GuiWindowCtx *args)
                         .name_out = mounted))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window cannot add it: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.window-cannot-add", .name = why);
             return 0;
         }
         cli_files_explorer_refresh();
@@ -1201,7 +1202,7 @@ int window_file_run(const GuiWindowCtx *args)
         char folder[CLI_PATH_MAX_LEN];
         if (!EMBED_CALL(window_workspace_folder, GuiWindowCtx, .name = path, .at = 0u, .value_out = folder))
         {
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The workspace file names no folder: ", .name = path);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.workspace-file-names-no", .name = path);
             return 0;
         }
         return EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = folder, .value = path);
@@ -1218,7 +1219,7 @@ int window_file_run(const GuiWindowCtx *args)
         EMBED_CALL(cli_err_msg_name_internal.unmount, CliErrMsgNameCtx, .name = mount_name, .err_msg = &err_msg);
         if (cli_capacity_names_internal.mounts().count == before)
         {
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "No file or folder is added under ", .name = first);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.no-file-folder-added", .name = first);
             return 0;
         }
         cli_files_explorer_refresh();
@@ -1258,7 +1259,7 @@ int window_file_run(const GuiWindowCtx *args)
                         .parent = parent, .name = args->words[1], .made = path, .err_msg = &err_msg))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "No project was made: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.no-project-made", .name = why);
             return 0;
         }
         return EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = path);
@@ -1274,12 +1275,12 @@ int window_file_run(const GuiWindowCtx *args)
                 .name = (first[0] != '\0') ? first : root + cut, .root = root, .made = path, .err_msg = &err_msg}))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(window_failed_notice, GuiWindowCtx,
-                       .key = "The window cannot save the project as a template: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-edit.window-cannot-save-project",
+                       .name = why);
             return 0;
         }
-        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "The window saved the project as a template at ",
-                   .name = path, .on = 0);
+        EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "window-edit.window-saved-project-template", .name = path,
+                   .on = 0);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trust-tree"))

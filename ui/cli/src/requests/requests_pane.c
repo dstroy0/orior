@@ -17,6 +17,7 @@
 #include "../command_line/command_line.h"
 #include "../editor/document.h"
 #include "../editor/view.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -560,7 +561,8 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
             EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "headers");
         EMBED_CALL(requests_group_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
                    .count = args->count, .positioned = (RequestsLaid){.group = CLI_REQUESTS_GROUP_HEADERS},
-                   .name = "Headers", .value = (headers != CLI_JSON_NONE) ? json->node[headers].count : 0u);
+                   .name = cli_message("requests-pane.headers"),
+                   .value = (headers != CLI_JSON_NONE) ? json->node[headers].count : 0u);
         if (s_requests.open[CLI_REQUESTS_GROUP_HEADERS] && (headers != CLI_JSON_NONE))
         {
             EMBED_CALL(requests_pairs_positioned, RequestsPaneCtx, .line = args->line, .row = args->row,
@@ -572,7 +574,8 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
     const unsigned int sent =
         EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "sent");
     EMBED_CALL(requests_group_positioned, RequestsPaneCtx, .line = args->line, .row = args->row, .count = args->count,
-               .positioned = (RequestsLaid){.group = CLI_REQUESTS_GROUP_SENT}, .name = "Sent", .value = 0ULL);
+               .positioned = (RequestsLaid){.group = CLI_REQUESTS_GROUP_SENT},
+               .name = cli_message("requests-pane.sent"), .value = 0ULL);
     if (s_requests.open[CLI_REQUESTS_GROUP_SENT] && (sent != CLI_JSON_NONE))
     {
         RequestsLaid request_line = {.type = CLI_REQUESTS_ROW_SENT};
@@ -703,8 +706,8 @@ EMBED_INLINE void requests_rows_written(const RequestsPaneCtx *args)
         return;
     }
     EMBED_CALL(requests_group_positioned, RequestsPaneCtx, .line = args->line, .row = args->row, .count = args->count,
-               .positioned = (RequestsLaid){.group = CLI_REQUESTS_GROUP_ANSWERS}, .name = "Last answers",
-               .value = 0ULL);
+               .positioned = (RequestsLaid){.group = CLI_REQUESTS_GROUP_ANSWERS},
+               .name = cli_message("requests-pane.last-answers"), .value = 0ULL);
     if (!s_requests.open[CLI_REQUESTS_GROUP_ANSWERS])
     {
         return;

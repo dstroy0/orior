@@ -6,6 +6,7 @@
 #include "containers.h"
 
 #include "../../cli/src/deploy/containers_pane.h"
+#include "../../cli/src/messages/messages.h"
 
 typedef struct
 {
@@ -61,11 +62,12 @@ static void containers_head_draw(const GuiPaneCfg *args)
     const int pointed = args->pane_read->action == GUI_CONTAINERS_READ;
     EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = read, .radius = GUI_PANE_RADIUS,
                .color = pointed ? palette->hover : palette->line);
-    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
-                     .size = GUI_PANE_CHOICE_SIZE,
-                     .x_f32 = (float)(read.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
-                                                          .x = GUI_PANE_FIELD_PAD)),
-                     .text = "Read Again", .length = 10ULL, .color = palette->text_2, .clip = read);
+    (void)EMBED_CALL(
+        gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+        .size = GUI_PANE_CHOICE_SIZE,
+        .x_f32 =
+            (float)(read.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_FIELD_PAD)),
+        .text = cli_message("containers.read-again"), .length = 10ULL, .color = palette->text_2, .clip = read);
 }
 
 // the action at x, y: Read Again while no read runs

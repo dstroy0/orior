@@ -10,11 +10,9 @@ typedef struct
 {
     CliSchemaCheck *check;
     unsigned long long from;
-    const char *before;
+    const char *message;
     unsigned long long count;
-    const char *middle;
     unsigned long long bound;
-    const char *after;
     const char *code;
     unsigned int node;
     unsigned int map;
@@ -23,17 +21,18 @@ typedef struct
     struct CliSchemaWork *work;
 } SchemaArrayCtx;
 
-// a finding over an array's opening bracket: `before`, its count, `middle`, the bound and `after`
+// a finding over the opening bracket of an array. Its text is the message of the ID `message`. The count of the array
+// goes in its place {count}, and the bound in its place {bound}
 EMBED_INLINE void array_finding_append(const SchemaArrayCtx *args)
 {
     unsigned long long from = args->from;
     const char *code = args->code;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_put(&msg, args->before);
-    mmgr_line_decimal(&msg, args->count, 1u);
-    mmgr_line_put(&msg, args->middle);
-    mmgr_line_decimal(&msg, args->bound, 1u);
-    mmgr_line_put(&msg, args->after);
+    cli_message_put(&(CliMessageCfg){.id = args->message,
+                                     .out = &msg,
+                                     .number_names = (const char *const[]){"count", "bound"},
+                                     .numbers = (const unsigned long long[]){args->count, args->bound},
+                                     .number_count = 2u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = from, .to = from + 1u, .severity = CLI_BUILD_WARNING,
                      .code = code);
@@ -141,8 +140,7 @@ void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
         (count < bound))
     {
         EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
-                   .before = "This array contains ", .count = count, .middle = ", fewer than the ", .bound = bound,
-                   .after = " items the schema requires", .code = "schema-items");
+                   .message = "schema-array.too-few-items", .count = count, .bound = bound, .code = "schema-items");
     }
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -151,8 +149,7 @@ void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
         (count > bound))
     {
         EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
-                   .before = "This array contains ", .count = count, .middle = ", more than the ", .bound = bound,
-                   .after = " items the schema allows", .code = "schema-items");
+                   .message = "schema-array.too-many-items", .count = count, .bound = bound, .code = "schema-items");
     }
     if (EMBED_CALL(cli_schema_json_node_internal.schema_true, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -184,8 +181,7 @@ void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
     if (matched < min)
     {
         EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
-                   .before = "This array contains ", .count = matched,
-                   .middle = " of the items the schema's `contains` requires, fewer than ", .bound = min, .after = "",
+                   .message = "schema-array.too-few-contains", .count = matched, .bound = min,
                    .code = "schema-contains");
     }
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
@@ -195,8 +191,7 @@ void cli_schema_array_check(const CliSchemaBaseMapCtx *args)
         (matched > bound))
     {
         EMBED_CALL(array_finding_append, SchemaArrayCtx, .work = args->work, .check = args->check, .from = from,
-                   .before = "This array contains ", .count = matched,
-                   .middle = " of the items the schema's `contains` requires, more than ", .bound = bound, .after = "",
+                   .message = "schema-array.too-many-contains", .count = matched, .bound = bound,
                    .code = "schema-contains");
     }
 }

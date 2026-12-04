@@ -5,6 +5,7 @@
 // themselves go in pages, each a movable cell. The call finds an entry by its key's hash and then its key
 #include "keyed.h"
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 
 // the bytes of a text that crosses from one cell to another at a time
 #define KEYED_WINDOW 1024u
@@ -300,7 +301,8 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
     if ((args->keyed_out->entries == args->keyed_out->entries_max) || (args->keyed_out->page[page] == NULL))
     {
         (void)g_platform_guard->movable_buf_release(retained, g_cli_text_owner);
-        EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key, .why = "every entry is taken");
+        EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
+                   .why = cli_message("keyed.every-entry-taken"));
         EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
         return 0;
     }
@@ -309,7 +311,7 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
     if (place == NULL)
     {
         EMBED_CALL(keyed_reject, KeyedCtx, .keyed = args->keyed_out, .key = args->key,
-                   .why = "not enough memory for it");
+                   .why = cli_message("keyed.not-enough-memory"));
         EMBED_CALL(keyed_ordered, KeyedCtx, .keyed_out = args->keyed_out);
         return 0;
     }

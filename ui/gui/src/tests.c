@@ -5,6 +5,7 @@
 
 #include "../../../includes/glass/glass.h"
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/tests/testing.h"
 #include "../../cli/src/text/text.h"
 #include "explorer.h"
@@ -176,7 +177,7 @@ static void tests_head_draw(const GuiPaneCfg *args)
         gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .face = GUI_FACE_HEAD, .size = GUI_TESTS_ACTION_SIZE,
         .x_f32 = (float)(square.x + box +
                          EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_TESTS_ACTION_GAP)),
-        .text = "Parallel", .length = 8ULL, .color = args->palette->text_3, .clipped = 1,
+        .text = cli_message("tests.parallel"), .length = 8ULL, .color = args->palette->text_3, .clipped = 1,
         .clip = (GuiRect){args->clip.x, parallel.y, args->clip.width, parallel.height});
     char summary[CLI_TESTS_SUMMARY];
     int failed = 0;

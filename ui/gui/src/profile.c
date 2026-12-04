@@ -5,6 +5,7 @@
 #include "profile.h"
 
 #include "../../cli/src/debug/profile_pane.h"
+#include "../../cli/src/messages/messages.h"
 
 typedef struct
 {
@@ -64,7 +65,7 @@ static void profile_head_draw(const GuiPaneCfg *args)
                      .size = GUI_PANE_CHOICE_SIZE,
                      .x_f32 = (float)(stop.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                           .x = GUI_PANE_FIELD_PAD)),
-                     .text = "Stop", .length = 4ULL, .color = palette->text_2, .clip = stop);
+                     .text = cli_message("profile.stop"), .length = 4ULL, .color = palette->text_2, .clip = stop);
 }
 
 // the action at x, y: Stop while a profile runs

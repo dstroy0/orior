@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_themes.c: the themes. It reads and saves the list of themes, draws the chosen theme over the scheme's
 // colors, and runs the theme commands.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // The themes: the entry's list in the window's cell, and the theme chosen drawn over the scheme's colors and the color
@@ -236,9 +237,11 @@ EMBED_INLINE void window_theme_unnamed(const GuiWindowCtx *args)
 {
     char said[GUI_PREFERENCES_TEXT * 2u];
     VerbaLinea line = {said, sizeof(said), 0ULL};
-    mmgr_line_put(&line, args->key);
-    mmgr_line_put(&line, args->name);
-    mmgr_line_ch(&line, '.');
+    cli_message_put(&(CliMessageCfg){.id = args->key,
+                                     .out = &line,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
     (void)mmgr_line_finish(&line);
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 1});
 }
@@ -260,7 +263,7 @@ EMBED_INLINE int window_theme_chosen_run(const GuiWindowCtx *args)
     }
     if (!base && (at == window->themes.count))
     {
-        EMBED_CALL(window_theme_unnamed, GuiWindowCtx, .key = "No theme is named ", .name = name);
+        EMBED_CALL(window_theme_unnamed, GuiWindowCtx, .key = "window-themes.no-theme-named", .name = name);
         return 0;
     }
     EMBED_CALL(window_theme_choose, GuiWindowCtx, .window = window, .at = at);
@@ -388,7 +391,7 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
     const unsigned int place = EMBED_CALL(window_palette_place, GuiWindowCtx, .window = window, .name = name);
     if (place == EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = window->palette))
     {
-        EMBED_CALL(window_theme_unnamed, GuiWindowCtx, .key = "No color is named ", .name = name);
+        EMBED_CALL(window_theme_unnamed, GuiWindowCtx, .key = "window-themes.no-color-named", .name = name);
         return 0;
     }
     const char *const value = (args->count > 1u) ? args->words[1] : "";
@@ -398,7 +401,7 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
                     .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = GUI_PREFERENCES_TEXT}),
                     .current = color, .color_pointer = &color))
     {
-        EMBED_CALL(window_theme_unnamed, GuiWindowCtx, .key = "No color reads as ", .name = value);
+        EMBED_CALL(window_theme_unnamed, GuiWindowCtx, .key = "window-themes.no-color-reads", .name = value);
         return 0;
     }
     if (window->theme_chosen < window->themes.count)

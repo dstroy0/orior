@@ -6,6 +6,7 @@
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 #include "../machine/net.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -68,7 +69,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = head, .size = sizeof(head)))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the connection broke: the server closed it or did not answer");
+                   .message = cli_message("mysql.connection-broke-server-closed"));
         return 0;
     }
     const unsigned long long length = ((unsigned long long)head[1] << 24u) | ((unsigned long long)head[2] << 16u) |
@@ -90,7 +91,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = args->pg->message, .size = size))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the connection broke: the server closed it or did not answer");
+                   .message = cli_message("mysql.connection-broke-server-closed"));
         return 0;
     }
     *type = head[0];
@@ -119,7 +120,7 @@ int cli_pg_send(const CliPgFailureTypeCtx *args)
     if (!sent)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the connection broke: the server closed it");
+                   .message = cli_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;
 }
@@ -273,7 +274,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     if (pg == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "impero has as many PostgreSQL connections as it can");
+                   .message = cli_message("pg.impero-many-postgresql-connections"));
         return NULL;
     }
     pg->start = 0ULL;

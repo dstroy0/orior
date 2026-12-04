@@ -798,7 +798,8 @@ MESSAGES = os.path.join(ROOT, "ui", "cli", "messages")
 # The ID of a cli_message call, or the expression of the id of a CliMessageCfg. A choice between two IDs has each of
 # its literals read as an ID
 MESSAGE_NAMED = re.compile(r'cli_message\(\s*"([^"]+)"|CliMessageCfg\)\{\s*\.id = ([^,]+),', re.S)
-MESSAGE_LITERAL = re.compile(r'"([^"\\]+)"')
+# a string literal on one line. A quote in a character literal starts no string
+MESSAGE_LITERAL = re.compile(r'(?<!\')"((?:[^"\\\n]|\\.)*)"')
 MESSAGE_VALUE = re.compile(r"\{([^{}]+)\}")
 
 

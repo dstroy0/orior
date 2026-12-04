@@ -22,9 +22,8 @@ typedef struct
     unsigned long long from;
     unsigned long long to;
     unsigned long long count;
-    const char *middle;
+    const char *message;
     unsigned long long bound;
-    const char *after;
     unsigned int map;
     const char *base;
     CliSchemaKey key;
@@ -79,17 +78,18 @@ EMBED_INLINE unsigned int object_missing(const SchemaObjectCtx *args)
     return count;
 }
 
-// a count of members past a bound reported over `from` to `to`
+// a count of members past a bound, over `from` to `to`. Its text is the message of the ID `message`. The count goes
+// in its place {count}, and the bound in its place {bound}
 EMBED_INLINE void object_count_finding_append(const SchemaObjectCtx *args)
 {
     unsigned long long from = args->from;
     unsigned long long to = args->to;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_put(&msg, "This object contains ");
-    mmgr_line_decimal(&msg, args->count, 1u);
-    mmgr_line_put(&msg, args->middle);
-    mmgr_line_decimal(&msg, args->bound, 1u);
-    mmgr_line_put(&msg, args->after);
+    cli_message_put(&(CliMessageCfg){.id = args->message,
+                                     .out = &msg,
+                                     .number_names = (const char *const[]){"count", "bound"},
+                                     .numbers = (const unsigned long long[]){args->count, args->bound},
+                                     .number_count = 2u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = from, .to = to, .severity = CLI_BUILD_WARNING,
                      .code = "schema-properties");
@@ -261,8 +261,7 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
         (count < bound))
     {
         EMBED_CALL(object_count_finding_append, SchemaObjectCtx, .work = args->work, .check = args->check, .from = from,
-                   .to = to, .count = count, .middle = ", fewer than the ", .bound = bound,
-                   .after = " properties the schema requires");
+                   .to = to, .count = count, .message = "schema-object.too-few-properties", .bound = bound);
     }
     if (EMBED_CALL(cli_schema_json_node_value_u_64s_internal.u64, CliSchemaJsonNodeValueU64sCtx, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -271,8 +270,7 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
         (count > bound))
     {
         EMBED_CALL(object_count_finding_append, SchemaObjectCtx, .work = args->work, .check = args->check, .from = from,
-                   .to = to, .count = count, .middle = ", more than the ", .bound = bound,
-                   .after = " properties the schema allows");
+                   .to = to, .count = count, .message = "schema-object.too-many-properties", .bound = bound);
     }
     const unsigned int required = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work,
                                              .json = json, .map = args->map, .name = "required");

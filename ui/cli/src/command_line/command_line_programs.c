@@ -114,7 +114,8 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
                                           "system_path", "orior_path", "build_path",      "missing"};
     if (args->count < 2u)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "libraries needs the program to read");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-programs.libraries-needs-program-read"));
         return CLI_WRONG;
     }
     CliProgramsReadState *const read_state =
@@ -122,7 +123,7 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
     if (read_state == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "not enough memory to read the libraries of the program");
+                   .text = cli_message("binary-elf.not-enough-memory-read"));
         return CLI_WRONG;
     }
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = read_state->path,
@@ -197,7 +198,7 @@ static int cli_line_program_with(const CliCommandLineWordsCtx *args, CliPrograms
         if (args->count < 3u)
         {
             EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                       .text = "write-raised needs the staged file and the file to write");
+                       .text = cli_message("command-line-programs.write-raised-needs-staged"));
             *code = CLI_WRONG;
             return 1;
         }
@@ -213,7 +214,7 @@ static int cli_line_program_with(const CliCommandLineWordsCtx *args, CliPrograms
         if (args->count < 4u)
         {
             EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                       .text = "tessera-raised needs the job, orior's tree and the file of its account");
+                       .text = cli_message("command-line-programs.tessera-raised-needs-job"));
             *code = CLI_WRONG;
             return 1;
         }

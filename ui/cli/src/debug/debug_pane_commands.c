@@ -11,6 +11,7 @@
 // - Show Bytecode or Instructions writes the code of the chosen frame, or of a Python file's line with no session.
 // - Retain Value keeps a variable's value, and Compare with Retained writes it beside the value now.
 // - Stop When It Changes, Show Memory and Values Through the Run act on a variable by its name.
+#include "../messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
@@ -188,7 +189,8 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_cli_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = "The pane cannot get the memory for the answer.");
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = cli_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -219,7 +221,7 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     if (!valued)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                          .text = "The adapter cannot evaluate that name.");
+                          .text = cli_message("debug-pane-commands.adapter-cannot-evaluate-name"));
     }
     return 1;
 }
@@ -230,7 +232,8 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_cli_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = "The pane cannot get the memory for the answer.");
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = cli_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -294,7 +297,7 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
     if (!addressed || (at == 0u))
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                          .text = "The adapter reads no memory at that address.");
+                          .text = cli_message("debug-pane-commands.adapter-reads-no-memory"));
     }
     return 1;
 }
@@ -364,7 +367,8 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_cli_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = "The pane cannot get the memory for the answer.");
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = cli_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -432,7 +436,7 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     if (!written)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                          .text = "The adapter gives no code for that frame.");
+                          .text = cli_message("debug-pane-commands.adapter-gives-no-code"));
     }
     return 1;
 }
@@ -527,7 +531,8 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
         if ((at >= CLI_DEBUG_FILTERS) ||
             (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN}) >= CLI_NAME_MAX_LEN))
         {
-            return EMBED_CALL(commands_refused, CommandsCtx, .text = "The set of exceptions is full.");
+            return EMBED_CALL(commands_refused, CommandsCtx,
+                              .text = cli_message("debug-pane-commands.set-exceptions-full"));
         }
         (void)cellul.copy(
             &(CatenaFinitaCfg){.dst = s_commands.exception[at], .src = args->name, .cap = CLI_NAME_MAX_LEN});
@@ -569,7 +574,7 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
     if (!sent)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                          .text = "The adapter refused the set of exceptions.");
+                          .text = cli_message("debug-pane-commands.adapter-refused-set-exceptions"));
     }
     EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = CLI_DEBUG_LINE_CONSOLE);
     return 1;
@@ -585,17 +590,20 @@ EMBED_INLINE int commands_stepping(const CommandsCtx *args)
         const int mine = cellul.eq(&(CatenaFinitaCfg){.src = words[0], .other = "mine", .cap = 8ULL});
         if (!mine && !cellul.eq(&(CatenaFinitaCfg){.src = words[0], .other = "all", .cap = 8ULL}))
         {
-            return EMBED_CALL(commands_refused, CommandsCtx, .text = "Stepping takes mine or all, then patterns.");
+            return EMBED_CALL(commands_refused, CommandsCtx,
+                              .text = cli_message("debug-pane-commands.stepping-takes-mine-all"));
         }
         if ((args->at - 1u) > COMMANDS_SKIPS)
         {
-            return EMBED_CALL(commands_refused, CommandsCtx, .text = "Stepping skips 16 patterns at most.");
+            return EMBED_CALL(commands_refused, CommandsCtx,
+                              .text = cli_message("debug-pane-commands.stepping-skips-16-patterns"));
         }
         for (unsigned int at = 1u; at < args->at; at += 1u)
         {
             if (cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = CLI_NAME_MAX_LEN}) >= CLI_NAME_MAX_LEN)
             {
-                return EMBED_CALL(commands_refused, CommandsCtx, .text = "A pattern is too long.");
+                return EMBED_CALL(commands_refused, CommandsCtx,
+                                  .text = cli_message("debug-pane-commands.pattern-too-long"));
             }
         }
         s_commands.others_too = !mine;
@@ -664,7 +672,8 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
     const unsigned int kept = EMBED_CALL(commands_retained_at, CommandsCtx, .name = kept_name);
     if (kept == COMMANDS_RETAINED)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = "No value of that name is retained.");
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = cli_message("debug-pane-commands.no-value-name-retained"));
     }
     const int same = cellul.eq(
         &(CatenaFinitaCfg){.src = value, .other = s_commands.retained[kept].value, .cap = CLI_DEBUG_ROW_TEXT});
@@ -688,7 +697,8 @@ EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
     if (EMBED_CALL(commands_variable, CommandsCtx, .name = args->name, .reference_out = &holder) ==
         CLI_DEBUG_PANE_NO_ENTRY)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = "No variable of that name shows in Variables.");
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = cli_message("debug-pane-commands.no-variable-name-shows"));
     }
     char answer[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea out = {answer, sizeof(answer), 0ULL};
@@ -701,7 +711,8 @@ EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
                                                                  .name = args->name,
                                                                  .has_reference = 1}))
     {
-        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg, .text = "The adapter cannot watch that.");
+        return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+                          .text = cli_message("debug-pane-commands.adapter-cannot-watch"));
     }
     char text[CLI_DEBUG_ROW_TEXT];
     VerbaLinea said = {text, sizeof(text), 0ULL};
@@ -722,7 +733,8 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
     char *const scratch = g_platform_guard->temporary_buf_alloc(COMMANDS_ANSWER, g_cli_debug_pane_owner);
     if (scratch == NULL)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = "The pane cannot get the memory for the answer.");
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = cli_message("debug-pane-commands.pane-cannot-get-memory"));
     }
     VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -779,11 +791,11 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
     if (root == CLI_JSON_NONE)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                          .text = "Values Through the Run acts on a recorded run.");
+                          .text = cli_message("debug-pane-commands.values-through-run-acts"));
     }
     if (at == 0u)
     {
-        EMBED_CALL(commands_said, CommandsCtx, .text = "The run gave that name no value.",
+        EMBED_CALL(commands_said, CommandsCtx, .text = cli_message("debug-pane-commands.run-gave-name-no"),
                    .type = CLI_DEBUG_LINE_CONSOLE);
     }
     return 1;
@@ -837,7 +849,8 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
     EMBED_CALL(commands_asked, CommandsCtx, .name = name, .at = args->count, .words = args->words);
     if (args->count < s_named[at].least)
     {
-        return EMBED_CALL(commands_refused, CommandsCtx, .text = "The command needs a word to act on.");
+        return EMBED_CALL(commands_refused, CommandsCtx,
+                          .text = cli_message("debug-pane-commands.command-needs-word-act"));
     }
     const char *const first = (args->count != 0u) ? args->words[0] : NULL;
     switch (at)
@@ -848,7 +861,7 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
         if (!g_cli_debug_pane.enabled[step])
         {
             return EMBED_CALL(commands_refused, CommandsCtx,
-                              .text = "Step Back and Run Backward act on a recorded run that waits at a stop.");
+                              .text = cli_message("debug-pane-commands.step-back-run-backward"));
         }
         return EMBED_CALL(cli_debug_pane_bar.run, CliDebugPaneBarCfg, .root = args->root, .at = step);
     }
@@ -867,7 +880,8 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
             (!EMBED_CALL(commands_number, CommandsCtx, .text = args->words[1], .reference_out = &bytes) ||
              (bytes <= 0LL)))
         {
-            return EMBED_CALL(commands_refused, CommandsCtx, .text = "The count of bytes is no number.");
+            return EMBED_CALL(commands_refused, CommandsCtx,
+                              .text = cli_message("debug-pane-commands.count-bytes-no-number"));
         }
         if (!EMBED_CALL(commands_paused, CommandsCtx, .root = args->root))
         {
@@ -885,9 +899,10 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
                                                                      .has_bytes = 1,
                                                                      .bytes = (unsigned long long)bytes}))
         {
-            return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg, .text = "The adapter cannot watch that.");
+            return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
+                              .text = cli_message("debug-pane-commands.adapter-cannot-watch"));
         }
-        EMBED_CALL(commands_said, CommandsCtx, .text = "The program stops where those bytes change.",
+        EMBED_CALL(commands_said, CommandsCtx, .text = cli_message("debug-pane-commands.program-stops-where-those"),
                    .type = CLI_DEBUG_LINE_CONSOLE);
         return 1;
     }
@@ -900,7 +915,7 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
             if (scratch == NULL)
             {
                 return EMBED_CALL(commands_refused, CommandsCtx,
-                                  .text = "The pane cannot get the memory for the answer.");
+                                  .text = cli_message("debug-pane-commands.pane-cannot-get-memory"));
             }
             VerbaLinea out = {scratch, COMMANDS_ANSWER, 0ULL};
             char why[CLI_ERR_MSG_MAX_LEN];
@@ -912,12 +927,13 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
             g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
             return written ? 1
                            : EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
-                                        .text = "That line has no bytecode.");
+                                        .text = cli_message("debug-pane-commands.line-no-bytecode"));
         }
         long long frame = (long long)g_cli_debug_pane.frame_at;
         if ((first != NULL) && !EMBED_CALL(commands_number, CommandsCtx, .text = first, .reference_out = &frame))
         {
-            return EMBED_CALL(commands_refused, CommandsCtx, .text = "The frame is no number.");
+            return EMBED_CALL(commands_refused, CommandsCtx,
+                              .text = cli_message("debug-pane-commands.frame-no-number"));
         }
         return EMBED_CALL(commands_paused, CommandsCtx, .root = args->root) &&
                // a frame's place is far inside an unsigned int
@@ -944,7 +960,8 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
         }
         if (address[0] == '\0')
         {
-            return EMBED_CALL(commands_refused, CommandsCtx, .text = "The adapter gives that variable no address.");
+            return EMBED_CALL(commands_refused, CommandsCtx,
+                              .text = cli_message("debug-pane-commands.adapter-gives-variable-no"));
         }
         return EMBED_CALL(commands_memory, CommandsCtx, .text = address);
     }

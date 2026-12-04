@@ -5,6 +5,7 @@
 // Also one key displayed whole: its pairs with their verdicts and notes, the name that each .klm gives it, and each
 // ruleset's entries of it. Every line has the file and line that the call reads it from
 #include "../editor/bridge.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "command_line_internal.h"
@@ -349,7 +350,15 @@ EMBED_INLINE int bridge_words(const CommandLineBridgeCtx *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &args->work_state->json,
                     .node = klq, .type = CFG_JSON_OBJECT))
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "no Lstar.klq in " CLI_BRIDGE_DIR);
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea why_line = {why, sizeof(why), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = "command-line-bridge.no-klq",
+                                         .out = &why_line,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){CLI_BRIDGE_DIR},
+                                         .count = 1u});
+        (void)mmgr_line_finish(&why_line);
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = why);
         return CLI_NO_CODE;
     }
     const unsigned int keys = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
@@ -392,7 +401,8 @@ EMBED_INLINE int bridge_words(const CommandLineBridgeCtx *args)
     }
     if (count == 0u)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "no key contains that word");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-bridge.no-key-contains-word"));
         return CLI_NO_CODE;
     }
     for (unsigned int key = first; key != CLI_JSON_NONE; key = args->work_state->json.node[key].next)
@@ -425,7 +435,8 @@ int cli_bridge_words(const CliCommandLineWordCtx *args)
         g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_cli_command_line_owner);
     if (work_state == NULL)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "not enough memory to show the bridge");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-bridge.not-enough-memory-show"));
         return CLI_NO_CODE;
     }
     const int code = EMBED_CALL(bridge_words, CommandLineBridgeCtx, .work_state = work_state, .root = args->root,

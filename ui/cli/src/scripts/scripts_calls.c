@@ -6,6 +6,7 @@
 // answer waits. The window asks the reader, and the answer goes back to the host when the reader answers
 #include "../command_line/pool.h"
 #include "../editor/files.h"
+#include "../messages/messages.h"
 #include "../servers/lsp.h"
 #include "../servers/servers.h"
 #include "../text/json_tree.h"
@@ -115,7 +116,8 @@ static void calls_files_read(const ScriptsCallsCtx *args)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .name = name, .path_out = path))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.no-project-open"));
         return;
     }
     unsigned long long size = 0ULL;
@@ -147,16 +149,19 @@ static void calls_files_write(const ScriptsCallsCtx *args)
     char path[CLI_PATH_MAX_LEN];
     if (text == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the text to write is not a string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.text-write-not-string"));
     }
     else if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .name = name, .path_out = path))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.no-project-open"));
     }
     else if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                          .size = length))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "cannot write the file");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.cannot-write-file"));
     }
     else
     {
@@ -199,7 +204,8 @@ static void calls_tree_files(const ScriptsCallsCtx *args)
 {
     if (!s_rooted)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.no-project-open"));
         return;
     }
     const unsigned long long before = args->answer->at;
@@ -226,12 +232,14 @@ static void calls_tree_relative(const ScriptsCallsCtx *args)
         EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
     if (path == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the path is not a string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.path-not-string"));
         return;
     }
     if (!s_rooted)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "no project is open");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.no-project-open"));
         return;
     }
     char relative[CLI_PATH_MAX_LEN];
@@ -264,7 +272,8 @@ static void calls_secrets_read(const ScriptsCallsCtx *args)
         EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
     if (key == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the key is not a string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.key-not-string"));
         return;
     }
     char service[CLI_NAME_MAX_LEN * 2u];
@@ -295,12 +304,14 @@ static void calls_secrets_write(const ScriptsCallsCtx *args)
                                                     .json_read = args->json, .node = node, .length_pointer = NULL);
     if (key == NULL)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the key is not a string");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.key-not-string"));
         return;
     }
     if (!forgets && (secret == NULL))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the secret is not a string or null");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.secret-not-string-null"));
         return;
     }
     char service[CLI_NAME_MAX_LEN * 2u];
@@ -632,7 +643,8 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
     }
     if ((name == NULL) || (at == count))
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the window answers no such call");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.window-answers-no-such"));
         return 1;
     }
     const unsigned int right = s_calls[at].right;
@@ -652,12 +664,13 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
         if (!named)
         {
             EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-                       .why = "the plugin's plugin.json does not list this file, host or key");
+                       .why = cli_message("scripts-calls.plugin-s-plugin-json"));
             return 1;
         }
         if (answer == CLI_SCRIPTS_REFUSED)
         {
-            EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the user refused this permission");
+            EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                       .why = cli_message("scripts-calls.user-refused-permission"));
             return 1;
         }
         if ((answer == CLI_SCRIPTS_UNASKED) && args->may_wait &&
@@ -669,7 +682,7 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
         if (answer == CLI_SCRIPTS_UNASKED)
         {
             EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-                       .why = "the user did not answer for this permission");
+                       .why = cli_message("scripts-calls.user-did-not-answer"));
             return 1;
         }
     }
@@ -697,7 +710,8 @@ EMBED_INLINE int calls_read_run(const ScriptsCallsCtx *args)
                                          .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_scripts_owner);
     if (root == CLI_JSON_NONE)
     {
-        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = "the call is not JSON");
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.call-not-json"));
         return 1;
     }
     const int answered =

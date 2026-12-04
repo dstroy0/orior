@@ -3,6 +3,7 @@
 // command_line_search.c: `imp edit search`, every line in the tree's files that contains a text, written as grep
 // writes it
 #include "../editor/files.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "command_line_internal.h"
@@ -95,7 +96,7 @@ static int cli_console_search_with(const CliCommandLineWordsCountCtx *args, CliC
     if (mmgr_line_finish(&query) == 0ULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "search needs text: imp edit search <text>");
+                   .text = cli_message("command-line-search.search-needs-text-imp"));
         return CLI_WRONG;
     }
     char root_text[CLI_PATH_MAX_LEN];
@@ -114,7 +115,7 @@ static int cli_console_search_with(const CliCommandLineWordsCountCtx *args, CliC
     if (found.cell == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "not enough memory for the search results");
+                   .text = cli_message("command-line-search.not-enough-memory-search"));
         return CLI_WRONG;
     }
     if (!EMBED_CALL(cli_files_root_out_err_msg.search, CliFilesRootOutErrMsgCfg, .root = root_text, .query = query_text,

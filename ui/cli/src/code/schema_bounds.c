@@ -10,22 +10,31 @@ typedef struct
 {
     VerbaLinea *msg;
     double number;
-    const char *between;
+    const char *message;
     double bound;
-    const char *after;
     struct CliSchemaWork *work;
 } SchemaBoundsCtx;
 
-// a bound the number passes reported: the number, `between`, the bound, and `after`
+// a bound that the number passes: the message of the ID `message`, with the number in its place {number} and the
+// bound in its place {bound}
 EMBED_INLINE void bounds_msg_write(const SchemaBoundsCtx *args)
 {
-    args->msg->at = 0ULL;
+    char number[64];
+    char bound[64];
+    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    VerbaLinea bound_line = {bound, sizeof(bound), 0ULL};
     EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .work = args->work, .value_f64 = args->number,
-               .out = args->msg);
-    mmgr_line_put(args->msg, args->between);
+               .out = &number_line);
     EMBED_CALL(cli_schema_out_internal.number_show, CliSchemaOutCtx, .work = args->work, .value_f64 = args->bound,
-               .out = args->msg);
-    mmgr_line_put(args->msg, args->after);
+               .out = &bound_line);
+    (void)mmgr_line_finish(&number_line);
+    (void)mmgr_line_finish(&bound_line);
+    args->msg->at = 0ULL;
+    cli_message_put(&(CliMessageCfg){.id = args->message,
+                                     .out = args->msg,
+                                     .names = (const char *const[]){"number", "bound"},
+                                     .values = (const char *const[]){number, bound},
+                                     .count = 2u});
 }
 
 void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
@@ -50,8 +59,8 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
         ((number < bound) || (draft4_min && (number == bound))))
     {
         EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
-                   .between = " is below the least the schema allows, ", .bound = bound,
-                   .after = draft4_min ? ", itself left out" : "");
+                   .message = draft4_min ? "schema-bounds.below-minimum-exclusive" : "schema-bounds.below-minimum",
+                   .bound = bound);
     }
     if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -60,8 +69,8 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
         ((number > bound) || (draft4_max && (number == bound))))
     {
         EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
-                   .between = " is above the max the schema allows, ", .bound = bound,
-                   .after = draft4_max ? ", itself left out" : "");
+                   .message = draft4_max ? "schema-bounds.above-maximum-exclusive" : "schema-bounds.above-maximum",
+                   .bound = bound);
     }
     if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -70,7 +79,7 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
         (number <= bound))
     {
         EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
-                   .between = " is not above ", .bound = bound, .after = ", as the schema requires");
+                   .message = "schema-bounds.not-above", .bound = bound);
     }
     if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -79,7 +88,7 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
         (number >= bound))
     {
         EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
-                   .between = " is not below ", .bound = bound, .after = ", as the schema requires");
+                   .message = "schema-bounds.not-below", .bound = bound);
     }
     if (EMBED_CALL(cli_schema_json_node_internal.number, CliSchemaJsonNodeCtx, .work = args->work, .json = json,
                    .node = EMBED_CALL(cli_schema_json_internal.get, CliSchemaJsonCtx, .work = args->work, .json = json,
@@ -91,7 +100,7 @@ void cli_schema_number_check(const CliSchemaBaseMapCtx *args)
         if (arith_abs(ratio - arith_round(ratio)) > 1e-9)
         {
             EMBED_CALL(bounds_msg_write, SchemaBoundsCtx, .work = args->work, .msg = &msg, .number = number,
-                       .between = " is no multiple of ", .bound = bound, .after = "");
+                       .message = "schema-bounds.not-multiple", .bound = bound);
         }
     }
     if (msg.at > 0u)

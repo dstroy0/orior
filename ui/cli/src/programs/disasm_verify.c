@@ -469,9 +469,8 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = ghidra_text,
                     .parts = (const char *const[]){folder, "/ghidra.txt", NULL}))
     {
-        EMBED_CALL(
-            cli_command_line_internal.err, CliCommandLineCtx,
-            .text = "the paths of the loop are too long, or the loop cannot make its folder under build/harness/disasm_verify");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("disasm-verify.paths-loop-too-long"));
         return CLI_NO_CODE;
     }
     const int built = EMBED_CALL(cli_disasm_verify_compiler.disasm_build, CliDisasmVerifyCompilerCfg, .top = top,
@@ -496,7 +495,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     if (names == NULL)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "not enough memory for the function names");
+                   .text = cli_message("disasm-verify.not-enough-memory-function"));
         return CLI_NO_CODE;
     }
     char (*const symbols)[CLI_NAME_MAX_LEN] = names + counted;

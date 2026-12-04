@@ -321,7 +321,7 @@ EMBED_INLINE int window_symbol_run(const GuiWindowCtx *args)
                                                                 .col_out = &col}))
         {
             cli_notice_post(
-                &(CliNoticesCfg){.text = "The window cannot find a declaration of this symbol.", .failed = 1});
+                &(CliNoticesCfg){.text = cli_message("window-commands.window-cannot-find-declaration"), .failed = 1});
             return 0;
         }
         const CliPosition place = {line, col};

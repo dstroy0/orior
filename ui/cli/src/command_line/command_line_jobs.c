@@ -64,7 +64,7 @@ int cli_tests_list(const CliCommandLineRootCtx *args)
         if (work_state == NULL)
         {
             EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                       .text = "not enough memory for the list of tests");
+                       .text = cli_message("command-line-jobs.not-enough-memory-list"));
             return CLI_NO_CODE;
         }
         VerbaLinea found = {work_state->found, sizeof(work_state->found), 0ULL};
@@ -99,7 +99,7 @@ int cli_tests_list(const CliCommandLineRootCtx *args)
     if (list_entries == 0u)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "the project contains no test that pytest or unittest finds");
+                   .text = cli_message("command-line-jobs.project-contains-no-test"));
         return CLI_NO_CODE;
     }
     return 0;
@@ -145,7 +145,8 @@ static int cli_jobs_list_with(const CliCommandLineWordCtx *args, CliJobsListCell
     }
     if (count == 0u)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "no job contains that word");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-jobs.no-job-contains-word"));
         return CLI_NO_CODE;
     }
     pad = (pad < 48ULL) ? pad : 48ULL;

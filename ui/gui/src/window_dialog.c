@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_dialog.c: the dialog's system window on the view's thread. It holds the dialog's raster and lattice, and
-// passes each input to the dialog part (parts/dialog.c). It sends the answer to the interface's held command, or keeps
-// it for the caller. The view opens the window modal over its owner while the dialog shows, and closes it after
+// passes each input to the dialog part (parts/dialog.c). It sends the answer to the kept command of the interface, or
+// keeps it for the caller. The view opens the window modal over its owner while the dialog shows, and closes it after
 // (thread.c)
 #include "../../cli/src/machine/reach.h"
+#include "../../cli/src/messages/messages.h"
 #include "window.h"
 
 typedef struct
@@ -58,7 +59,8 @@ EMBED_INLINE void window_dialog_answered(const WindowDialogCtx *args)
         }
         else
         {
-            cli_reach_held_answer(&(CliReachCfg){.done = 0, .text = "the dialog closed with no answer"});
+            cli_reach_held_answer(
+                &(CliReachCfg){.done = 0, .text = cli_message("window-dialog.dialog-closed-no-answer")});
         }
     }
     EMBED_CALL(gui_background.pause, GuiBackgroundCfg, .background_fill = &window->dialog_ground, .paused = 1,

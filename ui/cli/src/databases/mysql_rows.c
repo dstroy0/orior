@@ -3,6 +3,7 @@
 // mysql_rows.c: a MySQL statement sent by COM_QUERY, and how it began, read from its first packet. Also its rows read a
 // packet at a time, and a binary value written as MySQL writes a binary literal. Then the results after a procedure's
 // first, read past. Last, a running statement stopped by KILL QUERY on a connection of its own
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "mysql_internal.h"
@@ -233,7 +234,7 @@ static int rows_head(const MysqlRowsCtx *args)
                          .size = 0ULL, .failure = failure);
         (void)EMBED_CALL(cli_mysql_failure_internal.packet, CliMysqlFailureCtx, .mysql = mysql, .failure = failure);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "impero sends no file to LOAD DATA LOCAL INFILE");
+                   .message = cli_message("mysql-rows.impero-sends-no-file"));
         return 0;
     }
     unsigned long long at = 0ULL;
@@ -282,7 +283,7 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
     if (!sent)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the connection broke: the server closed it");
+                   .message = cli_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;
 }

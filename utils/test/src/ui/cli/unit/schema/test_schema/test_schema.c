@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_schema.c: JSON schemas: JSON reads with its positions and faults, a file is checked against the schema it names, a schema is checked
-// against its own schema, a schema not stored offers its fetch, and keys and values complete from the schema
+// test_schema.c: JSON schemas. The reader gives the positions and faults of JSON. The check compares a file with the
+// schema that it names, and a schema with its own schema. A schema that the store does not hold offers its fetch. Keys
+// and values complete from the schema
 #include "ui/cli/src/code/schema_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -136,9 +137,9 @@ void test_json_reads_with_its_faults(void)
 {
     EMBED_CALL(cli_schema_read_text_internal.read, CliSchemaReadTextCtx, .work = s_work, .text = s_faulty_text, .size = sizeof(s_faulty_text) - 1u, .read_out = &s_read);
     TEST_ASSERT_EQUAL_UINT(3u, s_read.errors);
-    TEST_ASSERT_TRUE(error_contains("No item follows"));
-    TEST_ASSERT_TRUE(error_contains("`tru` is no value"));
-    TEST_ASSERT_TRUE(error_contains("\"a\" is a key of this object above it"));
+    TEST_ASSERT_TRUE(error_contains("Trailing comma"));
+    TEST_ASSERT_TRUE(error_contains("`tru` is not a valid value"));
+    TEST_ASSERT_TRUE(error_contains("Duplicate key \"a\""));
     g_platform_guard->persistent_buf_release(s_read.node, g_cli_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
@@ -194,7 +195,7 @@ void test_a_file_is_checked_against_the_schema_it_names(void)
 {
     static const char *const s_faults[9][2] = {{"schema-length", "shorter than the 2"},
                                                {"schema-pattern", "pattern"},
-                                               {"schema-range", "12 is above the max the schema allows, 10"},
+                                               {"schema-range", "12 is greater than the maximum of 10"},
                                                {"schema-enum", "`\"loud\"`"},
                                                {"schema-unique", "above it"},
                                                {"schema-deprecated", "\"old\" is deprecated"},
@@ -233,7 +234,8 @@ void test_a_type_no_schema_knows_is_found(void)
 
 void test_a_bound_below_its_min_is_found(void)
 {
-    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(findings_of("/t", "s.json", s_own_text), NULL, "-1 is below the least"));
+    TEST_ASSERT_NOT_EQUAL(CLI_JSON_NONE, cli_unity_finding(findings_of("/t", "s.json", s_own_text), NULL,
+                                                           "-1 is less than the minimum of"));
 }
 
 void test_a_name_required_twice_is_found(void)

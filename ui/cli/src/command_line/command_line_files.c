@@ -6,6 +6,7 @@
 // `imp edit format`: each file formatted in place with its language's formatter. With --check, it names each that would
 // change
 #include "../code/git.h"
+#include "../messages/messages.h"
 #include "../plugins/validate.h"
 #include "../runs/run_file.h"
 #include "../runs/runner.h"
@@ -36,7 +37,8 @@ static CliFilesWorkState *files_work_state_take(void)
         g_platform_guard->temporary_buf_alloc(sizeof(*work_state), g_cli_command_line_owner);
     if (work_state == NULL)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "not enough memory for the file command");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-files.not-enough-memory-file"));
     }
     return work_state;
 }
@@ -120,7 +122,8 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
     unsigned int count = args->count;
     if (count != 1u)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "run-file needs one file to run");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-files.run-file-needs-one"));
         return CLI_WRONG;
     }
     char root_text[CLI_PATH_MAX_LEN];
@@ -448,7 +451,7 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
                     .count = args->count, .flag = "--json", .flagged = &json))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "validate needs [--json] and the files to validate");
+                   .text = cli_message("command-line-files.validate-needs-json-files"));
         return CLI_WRONG;
     }
     int code = 0;
@@ -584,7 +587,7 @@ EMBED_INLINE int files_format(const CommandLineFilesCtx *args)
                     .count = args->count, .flag = "--check", .flagged = &check))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "format needs [--check] and the files to format");
+                   .text = cli_message("command-line-files.format-needs-check-files"));
         return CLI_WRONG;
     }
     int code = 0;

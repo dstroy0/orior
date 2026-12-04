@@ -9,6 +9,7 @@
 #define SCHEMA_INTERNAL_H
 #include "../../../../includes/regexp/regexp.h"
 #include "../builds/builds.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "embed_dispatch_layout.h"

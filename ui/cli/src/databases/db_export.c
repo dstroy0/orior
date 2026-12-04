@@ -7,6 +7,7 @@
 #include "../servers/lsp.h"
 #include "db_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // The write of an export: its connection, its file and format, and the bytes not yet written to it. Also whether a
@@ -296,7 +297,7 @@ int cli_db_export(const CliDbOutCfg *args)
     if (!results->has_columns)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "no statement has given rows to export");
+                   .message = cli_message("db-export.no-statement-given-rows"));
         return 0;
     }
     // a row's values, the columns' order, then the bytes not yet written, each list on its type's boundary
@@ -308,7 +309,7 @@ int cli_db_export(const CliDbOutCfg *args)
     if (cell == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the cells cannot meet an export");
+                   .message = cli_message("db-export.cells-cannot-meet-export"));
         return 0;
     }
     CliDbExport results_export = {args->open,

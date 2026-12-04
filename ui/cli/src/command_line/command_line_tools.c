@@ -163,7 +163,8 @@ int cli_plugins_list(void)
     // where the cells cannot meet the listing, it ends as a step that could not start
     if (listing == NULL)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = "not enough memory to list the plugins");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-tools.not-enough-memory-list"));
         return CLI_NO_CODE;
     }
     listing->count = 0u;
@@ -300,7 +301,7 @@ EMBED_INLINE unsigned int tools_block_comment(const CommandLineToolsCtx *args)
     if (args->at + 2u >= args->count)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "--block-comment needs two words: the start and the end of a comment");
+                   .text = cli_message("command-line-tools.block-comment-needs-two"));
         return CLI_TOOLS_REFUSED;
     }
     const unsigned int block = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg,
@@ -439,7 +440,7 @@ static int cli_new_plugin_with(const CliCommandLineWordsCountCtx *args, CliTools
                     .count = args->count))
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = "not enough memory for the words of the plugin");
+                   .text = cli_message("command-line-tools.not-enough-memory-words-2"));
         return CLI_WRONG;
     }
     const int written = EMBED_CALL(tools_new_plugin, CommandLineToolsCtx, .scratch = scratch, .words = args->words,

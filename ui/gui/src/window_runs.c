@@ -278,8 +278,7 @@ int window_breakpoint_run(const GuiWindowCtx *args)
         const int placed = (stop != NULL) && (stop != words[1]) && (line > 0ULL);
         if (!placed)
         {
-            cli_notice_post(
-                &(CliNoticesCfg){.text = "Type the file path and the line number. The first line is 1.", .failed = 1});
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("window-runs.type-file-path-line"), .failed = 1});
             return 1;
         }
         // the words' line counts from 1, and a line of a file is far inside what an unsigned int counts
@@ -561,8 +560,7 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
     char *const listed = g_platform_guard->temporary_buf_alloc(WINDOW_DEBUG_LISTED, g_cli_view_owner);
     if (listed == NULL)
     {
-        cli_notice_post(
-            &(CliNoticesCfg){.text = "The window cannot get the memory to list the processes.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("window-runs.window-cannot-get-memory"), .failed = 1});
         return 0;
     }
     VerbaLinea out = {listed, WINDOW_DEBUG_LISTED, 0ULL};
@@ -1024,18 +1022,21 @@ void window_path_whole(const GuiWindowCtx *args)
     (void)mmgr_line_finish(&line);
 }
 
-// a notice of `key` with `name` after it, a failure where `on` is 1
+// a notice of the message with the ID `key`, with `name` in its place {name}. The notice is a failure where `on` is 1
 void window_joined_notice(const GuiWindowCtx *args)
 {
-    char said[CLI_ERR_MSG_MAX_LEN + 64u];
+    char said[CLI_ERR_MSG_MAX_LEN + 256u];
     VerbaLinea line = {said, sizeof(said), 0ULL};
-    mmgr_line_put(&line, args->key);
-    mmgr_line_put(&line, args->name);
+    cli_message_put(&(CliMessageCfg){.id = args->key,
+                                     .out = &line,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
     (void)mmgr_line_finish(&line);
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = args->on});
 }
 
-// a notice of the failure `key` with why, `name`, after it
+// a notice of the failure with the message ID `key`, with why, `name`, in its place {name}
 void window_failed_notice(const GuiWindowCtx *args)
 {
     EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = args->key, .name = args->name, .on = 1);
@@ -1109,8 +1110,8 @@ void window_workspace_mounted(void)
                         .name_out = mounted))
         {
             why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-            EMBED_CALL(window_failed_notice, GuiWindowCtx,
-                       .key = "The window cannot add the workspace's folder: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-cannot-add-workspace",
+                       .name = why);
         }
     }
 }
@@ -1136,7 +1137,7 @@ int window_folder_window_open(const GuiWindowCtx *args)
                     .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window could not open: ", .name = why);
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-could-not-open", .name = why);
         return 0;
     }
     return 1;
@@ -1175,7 +1176,7 @@ int window_remote_window_open(const GuiWindowCtx *args)
                     .count = 1u, .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window could not open: ", .name = why);
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-could-not-open", .name = why);
         return 0;
     }
     return 1;
@@ -1206,7 +1207,7 @@ void window_own_file_open(const GuiWindowCtx *args)
                     .name_out = mounted + 1))
     {
         why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window cannot open the file: ", .name = why);
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-cannot-open-file", .name = why);
         return;
     }
     EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = mounted, .place = NULL);
@@ -1328,7 +1329,8 @@ int window_clone_open(const GuiWindowCtx *args)
                     .folder = s_clone.target, .err_msg = &err_msg))
     {
         why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The window cannot clone the repository: ", .name = why);
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-cannot-clone-repository",
+                   .name = why);
         return 0;
     }
     char git[CLI_PATH_MAX_LEN];
@@ -1353,7 +1355,7 @@ int window_clone_open(const GuiWindowCtx *args)
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("git.clone-not-started"), .failed = 1});
         return 0;
     }
-    EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "The window clones the repository into ",
+    EMBED_CALL(window_joined_notice, GuiWindowCtx, .key = "window-runs.window-clones-repository-into",
                .name = s_clone.target, .on = 0);
     return 1;
 }
@@ -1390,8 +1392,7 @@ int window_pick_open(const GuiWindowCtx *args)
 {
     if (s_pick.out)
     {
-        cli_notice_post(
-            &(CliNoticesCfg){.text = "The system's picker is open. Choose in it or close it.", .failed = 1});
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("window-runs.system-s-picker-open"), .failed = 1});
         return 0;
     }
     if (cellul.copy(&(CatenaFinitaCfg){.dst = s_pick.name, .src = args->name, .cap = sizeof(s_pick.name)}) == 0u)
@@ -1424,8 +1425,8 @@ void window_runs_ended_step(const GuiWindowCtx *args)
             }
             else
             {
-                EMBED_CALL(window_failed_notice, GuiWindowCtx,
-                           .key = "The window cannot clone the repository: ", .name = s_clone.why);
+                EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-cannot-clone-repository",
+                           .name = s_clone.why);
             }
         }
         // The picker's end runs its command on the path that the user chose. A picker that the user closed with no
@@ -1460,7 +1461,7 @@ int window_trust_ask(const GuiWindowCtx *args)
     if (!EMBED_CALL(gui_window_dialog_asking.ask, GuiWindowDialogAskCfg, .window = window,
                     .owner = (window->preferences.displayed && window->preferences.focused) ? CLI_VIEW_PREFERENCES
                                                                                             : CLI_VIEW_MAIN,
-                    .title = "Trust this project?", .body = body, .labels = s_labels, .count = 2u,
+                    .title = cli_message("window-runs.trust-project"), .body = body, .labels = s_labels, .count = 2u,
                     .preferred = (answered && !trusted) ? 1u : 0u, .held = 0, .error = 0))
     {
         return 0;
@@ -1491,7 +1492,7 @@ void window_trust_answered(const GuiWindowCtx *args)
                     .trusted_value = answer.button == 0u, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
-        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "The answer could not be retained: ", .name = why);
+        EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.answer-could-not-retained", .name = why);
         return;
     }
     cli_notice_post(&(CliNoticesCfg){

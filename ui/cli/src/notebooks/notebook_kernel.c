@@ -623,7 +623,7 @@ int cli_notebook_kernel_end(const CliNotebookKernelStopCfg *args)
     }
     if (EMBED_CALL(kernel_stopped, NotebookKernelCtx, .model = model))
     {
-        EMBED_CALL(notice_posted, NotebookKernelCtx, .name = "the kernel did not stop when asked and was ended",
+        EMBED_CALL(notice_posted, NotebookKernelCtx, .name = cli_message("notebook-kernel.kernel-did-not-stop"),
                    .at = 1u);
     }
     EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = 0u);

@@ -124,7 +124,7 @@ CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
     if (open == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "impero has as many database connections open as it can");
+                   .message = cli_message("db-open.impero-many-database-connections"));
         return NULL;
     }
     open->config = *config;

@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// runner_run.c: a job's steps run one after another on a thread of their own, each step's process started, its lines
-// carried and its exit read; the program a build made found, signed and run; and a run stopped with all it started
+// runner_run.c: the steps of a job, which run one after another on a thread of their own. The code starts the process
+// of each step, carries its lines and reads its exit. It finds, signs and runs the program that a build made. It also
+// stops a run with all that the run started
 #include "../../../../includes/arith/arith.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
@@ -10,10 +11,12 @@
 #include "../toolchains/toolchains.h"
 #include "runner_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
-// The program the build made, found once from the lines the steps before printed, and what it loads and how it compares
-// reported as it is found: 1, its path in `file`, or 0 with why given into `why`
+// The program that the build made. The code finds it one time, from the lines of the steps before. When the code finds
+// it, the report tells what it loads and how it compares. The result is 1 with its path in `file`, or 0 with why in
+// `why`
 typedef struct
 {
     int looked;
@@ -73,7 +76,7 @@ typedef struct
     char *displayed_out;
     char *created_out;
 } RunnerRunCtx;
-// whether a reader has stopped the run
+// whether a reader stopped the run
 EMBED_INLINE int cli_stopping(const RunnerRunCtx *args)
 {
     const int stopped = (int)EMBED_ATOMIC_LOAD(&args->run_read->stopped);
@@ -191,9 +194,9 @@ static int cli_find_init(const RunnerRunCtx *args)
     return args->made->found;
 }
 
-// One step's command run: its line printed, its process started in its own group where the run is detached, its lines
-// carried, its exit read into `code` and when it began into `step_began`: 1 where it ran, 0 where it could not start or
-// was stopped first
+// The run of the command of one step. The code prints its line and starts its process, in a group of its own where the
+// run has no terminal. It carries the lines, reads the exit into `code` and the start time into `step_began`. The
+// result is 1 where the command ran, or 0 where it did not start or a stop came first
 static int cli_step(const RunnerRunCtx *args)
 {
     CliRun *run = args->run;
@@ -251,8 +254,8 @@ static int cli_step(const RunnerRunCtx *args)
     VerbaLinea named = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&named, run->run, 1u);
     mmgr_line_finish(&named);
-    // the run's number in the step's environment: a command that would reach a window open on the tree sees it is a
-    // job's own and runs where it is
+    // the number of the run goes in the environment of the step. A command that can reach a window on the tree sees
+    // that it belongs to a job, and runs in place
     EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command,
                .name = CLI_RUN_VARIABLE, .value = number);
     *step_began = EMBED_CALL(cli_runner_internal.run_since, CliRunnerCtx, .run_read = run);
@@ -302,8 +305,8 @@ enum
     CLI_READY_SIGN
 };
 
-// After a step ran: what is reported of the program it ran where it ran the program the build made, and whether the run
-// goes on. 1 where it goes on
+// The end of a step. Where the step ran the program of the build, the code reports on that program. The result is 1
+// where the run goes on
 EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
 {
     int has_code = args->has_code_value;
@@ -408,7 +411,7 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
     if (signing == NULL)
     {
         EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = args->run,
-                   .text = "the signing could not be given its cell");
+                   .text = cli_message("runner-run.signing-could-not-given"));
         *args->has_code = 0;
         *args->built = 0;
         return 0;
@@ -420,8 +423,8 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
     return goes;
 }
 
-// a run's end reported, with the code of its last step, the pages it wrote and the program it made, its cells given
-// back and its end reported to those waiting on it
+// The end of a run. The report gives the code of its last step, the pages that it wrote and the program that it made.
+// The code gives back its cells and tells each waiter that the run ended
 EMBED_INLINE void cli_run_end(const RunnerRunCtx *args)
 {
     CliRun *run = args->run;
@@ -448,9 +451,9 @@ EMBED_INLINE void cli_run_end(const RunnerRunCtx *args)
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &g_cli_runs_wake);
 }
 
-// the steps of the run's job that run with its values into `ready`, each its type and the place of its step, and the
-// signing put before the first that runs the made program where the job opens a `program` and the system signs: how
-// many
+// The steps of the job of the run that run with its values, into `ready`, each with its type and the place of its step.
+// Where the job opens a `program` and the system signs, a sign step goes before the first step that runs the program.
+// The result is the count of steps
 EMBED_INLINE unsigned int cli_steps_ready(const RunnerRunCtx *args)
 {
     // the job read out of the run's cell for the steps' choice
@@ -493,14 +496,14 @@ EMBED_INLINE unsigned int cli_steps_ready(const RunnerRunCtx *args)
     return count;
 }
 
-// the job's step at `step` taken: its command written into `command` and its line into `displayed_out`, for the
-// program the build made, `made`, where it is a `created_step`, then run, and what follows it read; 1 where the run
+// The step of the job at `step`. Its command goes into `command` and its line into `displayed_out`. A `created_step`
+// takes the program of the build, `made`. Then the step runs, and the code reads its end. The result is 1 where the run
 // goes on
 EMBED_INLINE int cli_job_step(const RunnerRunCtx *args)
 {
     CliRun *const run = args->run;
     VerbaLinea displayed = {args->displayed_out, CLI_COMMAND_TEXT, 0ULL};
-    // the job read out of the run's cell while the step's command is made
+    // the code reads the job out of the cell of the run while it makes the command of the step
     CliRunPinned pinned;
     if (!EMBED_CALL(cli_runner_run_internal.run_pinned, CliRunnerRunCtx, .run = run, .pinned = &pinned))
     {
@@ -583,8 +586,8 @@ static void cli_run_steps_within(CliRun *run)
         (void)cellul.copy(&(CatenaFinitaCfg){.dst = opens, .src = pinned.catalog.job[0].opens, .cap = sizeof(opens)});
         EMBED_CALL(cli_runner_run_internal.run_unpinned, CliRunnerRunCtx, .pinned = &pinned);
     }
-    // the command a step runs and the line it is displayed as, a cell of the run's allocated while it runs; and the
-    // pages it wrote, a cell taken as it ends
+    // the command of a step and its shown line, in a cell of the run while the step runs. Also the pages that the step
+    // wrote, in a cell that the code takes at the end of the step
     typedef struct
     {
         CliCommand command;
@@ -593,7 +596,8 @@ static void cli_run_steps_within(CliRun *run)
     CliRunCommand *const run_command = g_platform_guard->temporary_buf_alloc(sizeof(CliRunCommand), g_cli_runs_owner);
     if (run_command == NULL)
     {
-        EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = run, .text = "not enough memory for the command of the run");
+        EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = run,
+                   .text = cli_message("runner-run.not-enough-memory-command"));
         EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = 0, .code_value = 0LL, .pages_found = NULL,
                    .pages = 0u, .created_text = NULL);
         return;

@@ -305,7 +305,7 @@ static int cli_sea_build_with(const CliSeaNodeCfg *args, CliSeaBuildCell *cell)
     g_platform_guard->persistent_buf_release((void *)(embed_word)data, g_cli_sea_owner);
     if (done)
     {
-        EMBED_CALL(cli_print, SeaBuildCtx, .sink = args->sink, .text = "turned the fuse to 1");
+        EMBED_CALL(cli_print, SeaBuildCtx, .sink = args->sink, .text = cli_message("sea-build.turned-fuse-1"));
     }
     return done;
 }

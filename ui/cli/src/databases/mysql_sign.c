@@ -79,7 +79,7 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
     if (at + 1u + 4u + 9u + 2u + 5u + 1u + 10u > size)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the server's greeting is cut short");
+                   .message = cli_message("mysql-sign.server-s-greeting-cut"));
         return 0;
     }
     VerbaLinea version = {args->mysql->version, sizeof(args->mysql->version), 0ULL};
@@ -195,7 +195,7 @@ EMBED_INLINE int sign_reply(const MysqlSignCtx *args)
     if (!mmgr_line_ok(&out))
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "the user's and the database's names are longer than impero sends");
+                   .message = cli_message("mysql-sign.user-s-database-s"));
         return 0;
     }
     return EMBED_CALL(cli_mysql_failure_internal.send, CliMysqlFailureCtx, .mysql = mysql,
@@ -357,7 +357,7 @@ int cli_mysql_signed_in(const CliMysqlFailurePasswordCtx *args)
         else if (first != 0x01u)
         {
             EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                       .message = "the server answered the sign-in with what impero cannot read");
+                       .message = cli_message("mysql-sign.server-answered-sign-what"));
             return 0;
         }
         if (!going)
@@ -400,7 +400,7 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     if (mysql == NULL)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
-                   .message = "impero has as many MySQL connections as it can");
+                   .message = cli_message("mysql-sign.impero-many-mysql-connections"));
         return NULL;
     }
     mysql->start = 0ULL;

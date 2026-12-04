@@ -15,7 +15,7 @@
 
 // how long a command line waits for the window's answer in milliseconds
 #define CLI_REACH_WAIT 10000ULL
-// the milliseconds that a command line waits for a held command's answer: a week
+// the milliseconds that a command line waits for a kept command's answer: a week
 #define CLI_REACH_HELD_WAIT 604800000ULL
 
 // A window stored: its process, the tree it has open, its interface's address, and its key
@@ -329,7 +329,7 @@ EMBED_INLINE int reach_window(const ReachCtx *args)
                                          .number_count = 1u});
         return 0;
     }
-    // a held command's answer comes when a person answers in the window. Thus the wait has no short bound
+    // a kept command's answer comes when a person answers in the window. Thus the wait has no short bound
     if ((body.at != 0ULL) && (body.out[0] == CLI_REACH_HELD))
     {
         body.at = 0ULL;
@@ -434,9 +434,9 @@ struct CliReachCommand
 };
 
 // The interface: the ticket ring. The interface's threads push their commands on it, and the window's thread pops them
-// off in the order of their tickets. Also its turnstiles, and its slots, the interface's part of the rings block. Also
-// the next ticket that an interface's thread takes, and the next that the window pops. Also the wake that an
-// interface's thread sleeps on while every slot is in flight, and whether the interface closed. Also what wakes the
+// off in the order of their tickets. Also its turnstiles, and its entries, the interface's part of the rings block.
+// Also the next ticket that an interface's thread takes, and the next that the window pops. Also the wake that an
+// interface's thread sleeps on while every entry is in flight, and whether the interface closed. Also what wakes the
 // window's thread, and this window's key, in a cell of its own
 typedef struct
 {
@@ -463,14 +463,14 @@ EMBED_INLINE void (*reach_woken(embed_atomic_uptr_value stored))(void)
     return (void (*)(void))(embed_word)stored;
 }
 
-// a command's thread woken: its command done, or its answer held
+// a command's thread woken: its command done, or its answer kept
 static void reach_wake(const ReachCtx *args)
 {
     EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &args->message->done, .value = 1u);
     EMBED_CALL(embed_word_wake, EmbedWordWakeCfg, .word = &args->message->done);
 }
 
-// The next command popped off the ring, into `command_out`, with its stamp into `stamp_out`. Returns 1 where the slot
+// The next command popped off the ring, into `command_out`, with its stamp into `stamp_out`. Returns 1 where the entry
 // of the next ticket carries that ticket, its push landed, and this pass popped it. Returns 0 where no command waits,
 // or where another pass popped it first. It also returns 0 where the ring granted the next ticket and its push did not
 // land yet
@@ -494,7 +494,7 @@ static int reach_popped(CliReachCommand **command_out, embed_word *stamp_out)
     return 1;
 }
 
-// a popped command's slot released when every pass that began before it ends. Also the window's next ticket moved past
+// a popped command's entry released when every pass that began before it ends. Also the window's next ticket moved past
 // it, and an interface's thread that waits for room woken
 static void reach_released(const ReachCtx *args)
 {
@@ -522,7 +522,7 @@ static void reach_refused_all(void)
 }
 
 // From an interface's thread: a command read where that thread received it, and its ticket taken. The ring grants the
-// slot of the ticket when the window releases the command CLI_REACH_RING_SLOTS tickets back. Then the command goes on
+// entry of the ticket when the window releases the command CLI_REACH_RING_SLOTS tickets back. Then the command goes on
 // the ring, and the window's thread wakes. This thread sleeps on the command's done word until the window runs and
 // answers it. The code lets go a command not ended by a 0, short of a command, or past CLI_REACH_WORDS words
 static int reach_received(const CliCommsRecvCfg *args)
@@ -685,13 +685,13 @@ int cli_reach_take(const CliReachCfg *args)
     int taken = 0;
     CliReachCommand *command = NULL;
     embed_word stamp = 0u;
-    // each command runs in the order of its ticket, and its slot goes back before its thread wakes. That is because the
-    // command's stack frame ends when its thread wakes
+    // each command runs in the order of its ticket, and its entry goes back before its thread wakes. That is because
+    // the command's stack frame ends when its thread wakes
     while (reach_popped(&command, &stamp))
     {
         taken = 1;
         command->ran = args->run(command->command, command->word_list, command->words);
-        // A held command keeps its id, and the held byte tells its requester to wait on. Its thread wakes at once,
+        // A kept command keeps its id, and the byte `held` tells its requester to wait on. Its thread wakes at once,
         // because the interface's answer to the process that sent it waits on that thread. The window holds one command
         // at a time, and thus it refuses a second hold
         if ((command->ran == CLI_REACH_HOLD) && !s_interface.held)
@@ -701,7 +701,7 @@ int cli_reach_take(const CliReachCfg *args)
             s_interface.held = mmgr_line_finish(&id_line) != 0ULL;
             EMBED_CALL(reach_answer_text, ReachCtx, .id = command->id,
                        .mark = s_interface.held ? CLI_REACH_HELD : CLI_REACH_REFUSED,
-                       .text = s_interface.held ? NULL : "the command's id does not fit what the window retains");
+                       .text = s_interface.held ? NULL : cli_message("reach.command-id-too-long"));
         }
         else
         {
@@ -728,7 +728,7 @@ void cli_reach_close(void)
 {
     EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_interface.closed, .value = 1u);
     EMBED_ATOMIC_ORDERED();
-    cli_reach_held_answer(&(CliReachCfg){.done = 0, .text = "the window closed before an answer"});
+    cli_reach_held_answer(&(CliReachCfg){.done = 0, .text = cli_message("reach.window-closed-before-answer")});
     reach_refused_all();
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_interface.woken, .value = 0u);
     s_interface.key[0] = '\0';

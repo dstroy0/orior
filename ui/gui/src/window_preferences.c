@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_preferences.c: Preferences and the settings. It lays out the rows of Preferences and takes their input.
 // It applies each setting as it changes, and reads the settings that orior's folder saved.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // whether `name` is `key`
@@ -352,7 +353,8 @@ EMBED_INLINE void window_preference_notices_add(const GuiWindowCtx *args)
             (void)mmgr_line_finish(&type_line);
             added = EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = args->window,
                                .section = GUI_PREFERENCES_NOTIFICATIONS, .at = GUI_PREFERENCE_TYPE_ACTION, .name = type,
-                               .key = "notice-show-again", .value = "Show Again", .value_out = type) ||
+                               .key = "notice-show-again", .value = cli_message("window-preferences.show-again"),
+                               .value_out = type) ||
                     added;
         }
         at = end + 1ULL;
@@ -362,7 +364,7 @@ EMBED_INLINE void window_preference_notices_add(const GuiWindowCtx *args)
     {
         (void)EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = args->window,
                          .section = GUI_PREFERENCES_NOTIFICATIONS, .at = GUI_PREFERENCE_TYPE_LINE,
-                         .name = "No notice is put away", .key = "", .value = "");
+                         .name = cli_message("window-preferences.no-notice-put-away"), .key = "", .value = "");
     }
 }
 
@@ -418,7 +420,7 @@ EMBED_INLINE void window_preference_force_add(const GuiWindowCtx *args)
     {
         (void)EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = args->window,
                          .section = GUI_PREFERENCES_MODIFIED, .at = GUI_PREFERENCE_TYPE_LINE,
-                         .name = "No settings file sets a setting", .key = "", .value = "");
+                         .name = cli_message("window-preferences.no-settings-file-sets"), .key = "", .value = "");
     }
     if (read->layers.text != NULL)
     {

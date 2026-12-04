@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_step.c: the keys, the start and the step of the window, and the frame that it draws.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // The key `name` taken, `on` where the name's pane is and no view takes it. The menu key and Shift+F10 open the
@@ -530,8 +531,7 @@ static void window_step_called(const GuiWindowCfg *args)
         if (written < 0)
         {
             why[(mmgr_line_finish(&err_msg) != 0ULL) ? err_msg.at : 0ULL] = '\0';
-            EMBED_CALL(window_failed_notice, GuiWindowCtx,
-                       .key = "The language server's edits did not apply: ", .name = why);
+            EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-step.language-server-s-edits", .name = why);
         }
         else if (written > 0)
         {

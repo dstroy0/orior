@@ -5,6 +5,7 @@
 // link, with its first page of rows buffered and written. Also what it did, what the server noted, the transaction's
 // state, and the session's zone. Last, the object that it shapes, and how long it took
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "db_internal.h"
 #include "sql.h"
@@ -198,7 +199,7 @@ int cli_db_run(const CliDbOutFailureCfg *args)
     if (start == end)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = "there is no statement to run");
+                   .message = cli_message("db-run.no-statement-run"));
         return 0;
     }
     const char *const text = args->statement + start;
