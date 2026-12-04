@@ -47,7 +47,7 @@ EXACT_TYPES_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}" -I "$EXACT_TYPES_TOP/integers" -
 # gets it there
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*) EXACT_TYPES_LIBRARIES=(-lsynchronization) ;;
-Linux) EXACT_TYPES_LIBRARIES=("${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}") ;;
+Linux) EXACT_TYPES_LIBRARIES=("${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}" "${PLATFORM_GCOV[@]+"${PLATFORM_GCOV[@]}"}") ;;
 *) EXACT_TYPES_LIBRARIES=(-lpthread -ldl) ;;
 esac
 
@@ -57,7 +57,7 @@ esac
 # MMgr. On Linux it also holds the words of a program with no C library. One command compiles every source with
 # them, and so no atomic of the command calls into libgcc
 EXACT_TYPES_PLATFORM_PROGRAM=("${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$PLATFORM_TOP" "${FILE_DEFS_LINEA[@]}"
-    "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "${PLATFORM_GCOV[@]+"${PLATFORM_GCOV[@]}"}" "${EXACT_TYPES_LIBRARIES[@]}")
+    "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "${EXACT_TYPES_LIBRARIES[@]}")
 
 source "$EXACT_TYPES_REPO/utils/maint/engine/shared_objects.sh"
 
@@ -75,7 +75,7 @@ exact_types_compile()
         words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics"
             "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}")
         ;;
-    *) words=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
+    *) words=("${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
     esac
     shared_objects_built words "$@" || return 1
     EXACT_TYPES_OBJECTS=("${SHARED_OBJECTS[@]}")

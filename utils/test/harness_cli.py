@@ -248,8 +248,13 @@ def cmd_cli_coverage_test(a):
 
     with open(os.path.join(ROOT, "utils", "test", "test_matrix.json"), encoding="utf-8") as matrix:
         envs = json.load(matrix)["envs"]
-    hosts_failing = [name for name in harness_unity.HOST_COVERAGE if streamed([bash(), envs[name]["script"]], env=env) != 0]
-    print("host coverage: %d suites, %d failing%s" % (len(harness_unity.HOST_COVERAGE), len(hosts_failing),
+    runs = harness_unity.host_coverage_runs(ROOT)
+    hosts_failing = []
+    for name, folder, adds in runs:
+        os.makedirs(folder, exist_ok=True)
+        if streamed([bash(), envs[name]["script"]], env=dict(env, **adds)) != 0:
+            hosts_failing.append(name)
+    print("host coverage: %d suites, %d failing%s" % (len(runs), len(hosts_failing),
                                                        (": " + ", ".join(hosts_failing)) if hosts_failing else ""), flush=True)
     return code or ran or (1 if (failed or failing or hosts_failing) else 0)
 

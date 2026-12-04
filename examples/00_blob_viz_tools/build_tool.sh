@@ -25,7 +25,7 @@ case "$(uname -s)" in
     *)
         BINARY="$OUT/$NAME"
         HOST_FLAGS=(-Xcompiler -fPIC)
-        C_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -fPIC "${EXACT_TYPES_FLAGS[@]}")
+        C_WORDS=("${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -fPIC "${EXACT_TYPES_FLAGS[@]}")
         ;;
 esac
 CU_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -std=c++20 -O3 -rdc=true "${EXACT_TYPES_FLAGS[@]}")

@@ -64,6 +64,7 @@ FILE_DEFS_LTO_CC=(-flto)
 # them (platform.sh)
 if [ -n "${ORIOR_COVERAGE:-}" ]; then
     FILE_DEFS_LTO_CC=("${PLATFORM_COVERAGE_WORDS[@]}")
+    FILE_DEFS_CXX="${CXX:-clang++}"
 fi
 # FILE_DEFS_LTO_KEY names the LTO flags. A script that keeps its objects between builds names their folder with it.
 # The script then takes no object that other flags built as current

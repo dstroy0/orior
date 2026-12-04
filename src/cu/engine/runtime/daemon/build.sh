@@ -52,7 +52,7 @@ else
     {
         local source="$1"
         local object="$OUT/$(basename "$source" .c).o"
-        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 "${INCLUDES[@]}" -c "$source" -o "$object" || return 1
+        "${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 "${INCLUDES[@]}" -c "$source" -o "$object" || return 1
         echo "$object"
     }
     SHARED=()

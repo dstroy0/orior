@@ -114,7 +114,7 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
         PORTABLE_WORDS=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics" "${INCLUDES[@]}" "${EXACT_FLAGS[@]}") ;;
     *)
-        PORTABLE_WORDS=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -fPIC "${INCLUDES[@]}" "${EXACT_FLAGS[@]}") ;;
+        PORTABLE_WORDS=("${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -fPIC "${INCLUDES[@]}" "${EXACT_FLAGS[@]}") ;;
 esac
 # Each source compiles one time for its words (shared_objects.sh). The line of MMgr, the cellblock and the device hooks
 # compile as CUDA (exact_types_device_line). The driver and the tessera daemon link them with nvcc's device link

@@ -31,7 +31,7 @@ tessera_words()
             tessera_words_set=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}"
                                "${TESSERA_INCLUDES[@]}") ;;
         *)
-            tessera_words_set=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${INCLUDES[@]}" "${TESSERA_INCLUDES[@]}") ;;
+            tessera_words_set=("${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${INCLUDES[@]}" "${TESSERA_INCLUDES[@]}") ;;
     esac
 }
 
