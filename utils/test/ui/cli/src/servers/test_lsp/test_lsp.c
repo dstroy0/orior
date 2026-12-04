@@ -348,6 +348,7 @@ void test_a_request_the_server_refuses_returns_nothing_and_records_its_reason(vo
     CliLspAnswer answer;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = server, .method = "orior/refuse", .params = "null", .length = 4ULL, .wait = 5000ULL, .answer = &answer, .err_msg = &err_msg));
     TEST_ASSERT_NULL(answer.message);
+    TEST_ASSERT_FALSE(answer.timed_out);
     (void)mmgr_line_finish(&err_msg);
     // the failure names the last line of the server's errors
     char complaint_text[CLI_LSP_COMPLAINT];
@@ -356,6 +357,25 @@ void test_a_request_the_server_refuses_returns_nothing_and_records_its_reason(vo
     (void)mmgr_line_finish(&complaint);
     TEST_ASSERT_EQUAL_STRING_MESSAGE("refused", why, complaint_text);
     TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_cli_servers_owner));
+    EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = server);
+    EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
+}
+
+// a method that the server does not answer: the request ends at its wait, and its answer marks the time out
+void test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out(void)
+{
+    char dir[CLI_PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliLsp *const server = server_started("lsp_passed", request_answered_null, NULL, dir);
+    TEST_ASSERT_NOT_NULL(server);
+    CliLspAnswer answer;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = server,
+                                 .method = "orior/unanswered", .params = "null", .length = 4ULL, .wait = 300ULL,
+                                 .answer = &answer, .err_msg = &err_msg));
+    TEST_ASSERT_NULL(answer.message);
+    TEST_ASSERT_TRUE(answer.timed_out);
+    TEST_ASSERT_GREATER_THAN_UINT64(0ULL, err_msg.at);
     EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = server);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
 }

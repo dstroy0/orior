@@ -516,6 +516,7 @@ int cli_lsp_request(const CliLspErrMsgLengthCfg *args)
                              .number_names = (const char *const[]){"ull"},
                              .numbers = (const unsigned long long[]){(unsigned long long)(args->wait / 1000ULL)},
                              .number_count = 1u});
+        answer->timed_out = 1;
         return 0;
     }
     if (error[0] != '\0')

@@ -55,12 +55,14 @@ typedef struct CliLspSizeTypeCfg CliLspSizeTypeCfg;
 typedef struct CliLsp CliLsp;
 
 // A request's answer: the message it came in, in a cell of the message's length. The request gives the cell back to the
-// owner it counts against. Also the part of it that answers, with a 0 at its end, and that part's size
+// owner it counts against. Also the part of it that answers, with a 0 at its end, and that part's size. `timed_out` is
+// 1 where the server did not answer in the wait, and 0 otherwise
 typedef struct
 {
     char *message;
     const char *text;
     unsigned long long size;
+    int timed_out;
 } CliLspAnswer;
 
 // what the server sends unprompted: the method, and `size` bytes of its params as JSON. The answer to a request goes

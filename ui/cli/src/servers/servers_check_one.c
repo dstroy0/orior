@@ -659,9 +659,8 @@ static void check_one_request(const ServersCheckOneCtx *args)
                     .method = "textDocument/diagnostic", .params = &params, .wait = CLI_SERVERS_PATIENCE,
                     .answer = &reply, .err_msg = &err_msg))
     {
-        unsigned long long at = 0ULL;
-        if (!EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = why, .length_value = err_msg.at,
-                        .required = "had no answer", .size = 13ULL, .at_pointer = &at))
+        // a server that did not answer in the wait stays, and a refusal rejects it
+        if (!reply.timed_out)
         {
             (void)EMBED_CALL(check_one_reject, ServersCheckOneCtx, .pid = pid, .record = 1);
             check_one_wait(args);
@@ -824,7 +823,7 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
                         PLATFORM_TIER_TEMPORARY);
     const int made = (gathered_cell != NULL) && (sliced.all.cell != NULL);
     mmgr_line_ch(&sliced.all.line, '[');
-    // the server stays held while the call slices the file, from its first window until the call lets the file go
+    // the call keeps the server while it slices the file, from its first window until the call lets the file go
     EMBED_CALL(cli_servers_internal.request_begin, CliServersCtx, .server_read = args->one->server);
     const int cut =
         made && EMBED_CALL(cli_servers_path_size_root_err_msg_internal.slices_cut, CliServersPathSizeRootErrMsgCtx,

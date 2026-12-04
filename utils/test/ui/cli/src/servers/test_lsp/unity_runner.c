@@ -20,6 +20,7 @@ extern void test_a_file_open_stores_its_uri_in_a_cell_released_as_the_server_is(
 extern void test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0(void);
 extern void test_an_answers_cell_stays_allocated_until_the_caller_releases_it(void);
 extern void test_a_request_the_server_refuses_returns_nothing_and_records_its_reason(void);
+extern void test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out(void);
 extern void test_a_message_is_read_by_its_length_and_the_next_after_it(void);
 extern void test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read(void);
 extern void test_a_head_with_no_length_or_a_body_that_is_not_json_is_refused(void);
@@ -114,6 +115,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_request_the_server_refuses_returns_nothing_and_records_its_reason");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_message_is_read_by_its_length_and_the_next_after_it");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read");
@@ -143,13 +146,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0, "test_a_requests_answer_is_the_message_returned_its_result_ended_by_a_0", 305);
   run_test(test_an_answers_cell_stays_allocated_until_the_caller_releases_it, "test_an_answers_cell_stays_allocated_until_the_caller_releases_it", 323);
   run_test(test_a_request_the_server_refuses_returns_nothing_and_records_its_reason, "test_a_request_the_server_refuses_returns_nothing_and_records_its_reason", 340);
-  run_test(test_a_message_is_read_by_its_length_and_the_next_after_it, "test_a_message_is_read_by_its_length_and_the_next_after_it", 363);
-  run_test(test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read, "test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read", 405);
-  run_test(test_a_head_with_no_length_or_a_body_that_is_not_json_is_refused, "test_a_head_with_no_length_or_a_body_that_is_not_json_is_refused", 414);
-  run_test(test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found, "test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found", 423);
-  run_test(test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network, "test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network", 501);
-  run_test(test_a_server_writes_a_folder_that_its_box_lists_beside_its_own, "test_a_server_writes_a_folder_that_its_box_lists_beside_its_own", 515);
-  run_test(test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other, "test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other", 530);
+  run_test(test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out, "test_a_request_the_server_does_not_answer_returns_nothing_and_marks_its_time_out", 365);
+  run_test(test_a_message_is_read_by_its_length_and_the_next_after_it, "test_a_message_is_read_by_its_length_and_the_next_after_it", 383);
+  run_test(test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read, "test_a_message_past_its_bound_is_refused_with_its_size_before_a_byte_of_it_is_read", 425);
+  run_test(test_a_head_with_no_length_or_a_body_that_is_not_json_is_refused, "test_a_head_with_no_length_or_a_body_that_is_not_json_is_refused", 434);
+  run_test(test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found, "test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_method_not_found", 443);
+  run_test(test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network, "test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_network", 521);
+  run_test(test_a_server_writes_a_folder_that_its_box_lists_beside_its_own, "test_a_server_writes_a_folder_that_its_box_lists_beside_its_own", 535);
+  run_test(test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other, "test_a_message_read_into_a_cell_counts_to_the_owner_named_and_no_other", 550);
 
   return UNITY_END();
 }

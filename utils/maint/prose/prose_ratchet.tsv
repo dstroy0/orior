@@ -698,7 +698,6 @@ ui/cli/src/runs/job_runs.c	29
 ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/runner.c	2
 ui/cli/src/servers/lsp_files.c	15
-ui/cli/src/servers/servers_check_one.c	1
 ui/cli/src/servers/servers_check_room.c	2
 ui/cli/src/servers/servers_internal.h	7
 ui/cli/src/servers/servers_jobs.c	5
