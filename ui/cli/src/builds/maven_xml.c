@@ -6,6 +6,7 @@
 // itself. Each closing tag closes the nearest open element of its name, and those open inside it, which stay unclosed.
 // Also an element's text, with its CDATA's markers and its entities read. The call does not store elements past
 // CLI_XML_ELEMENTS, comments past CLI_XML_COMMENTS, and what prevented the file from reading past CLI_XML_ERRORS
+#include "../messages/messages.h"
 #include "maven_internal.h"
 
 // what the call passes over whole: its opening and its closing
@@ -296,19 +297,20 @@ void cli_xml_error_write(const CliMavenXmlErrorCtx *args)
 {
     if (args->error->type < 4u)
     {
-        mmgr_line_put(args->out, "This `");
-        mmgr_line_put(args->out, s_skip_open[args->error->type]);
-        mmgr_line_put(args->out, "` is not closed with `");
-        mmgr_line_put(args->out, s_skip_close[args->error->type]);
-        mmgr_line_ch(args->out, '`');
+        cli_message_put(&(CliMessageCfg){
+            .id = "maven-xml.not-closed",
+            .out = args->out,
+            .names = (const char *const[]){"skip_open", "skip_close"},
+            .values = (const char *const[]){s_skip_open[args->error->type], s_skip_close[args->error->type]},
+            .count = 2u});
     }
     else if (args->error->type == CLI_XML_TAG_OPEN)
     {
-        mmgr_line_put(args->out, "This tag is not closed with `>`");
+        mmgr_line_put(args->out, cli_message("maven-xml.tag-not-closed"));
     }
     else if (args->error->type == CLI_XML_NO_ELEMENT)
     {
-        mmgr_line_put(args->out, "This `<` starts no element");
+        mmgr_line_put(args->out, cli_message("maven-xml.starts-no-element"));
     }
     else if (args->error->type == CLI_XML_NOT_CLOSED)
     {

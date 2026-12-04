@@ -4,6 +4,7 @@
 // catalog's aliases. The chain of words after the accessor, less the call it ends in, names an alias of the section
 // that its first word names. A chain that names none is a finding, with the aliases near it as its fixes
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "gradle_internal.h"
 #include "version_catalog_internal.h"
 
@@ -211,9 +212,11 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-        mmgr_line_put(&title, "Change to ");
-        mmgr_line_put(&title, name);
-        mmgr_line_ch(&title, '.');
+        cli_message_put(&(CliMessageCfg){.id = "gradle-references.change",
+                                         .out = &title,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
         if (path_from == 1u)
         {
             mmgr_line_put_n(&title, text + from[0], to[0] - from[0]);

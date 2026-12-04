@@ -5,6 +5,7 @@
 #include "overseer.h"
 #include "../command_line/command_line.h"
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 
 // the records that the cell grows by at once
@@ -302,29 +303,35 @@ EMBED_INLINE int overseer_past(const OverseerCtx *args)
         ((record->cpu_percent != 0u) && (record->cpu_now > record->cpu_percent)) ? record->cpu_over + 1u : 0u;
     if ((record->memory_bytes != 0ULL) && (record->working > record->memory_bytes))
     {
-        mmgr_line_put(line, "memory ");
-        mmgr_line_decimal(line, record->working >> 20u, 1u);
-        mmgr_line_put(line, " MiB, past its limit of ");
-        mmgr_line_decimal(line, record->memory_bytes >> 20u, 1u);
-        mmgr_line_put(line, " MiB");
+        cli_message_put(
+            &(CliMessageCfg){.id = "overseer.memory-mib-past-limit",
+                             .out = line,
+                             .number_names = (const char *const[]){"u", "u2"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(record->working >> 20u),
+                                                                     (unsigned long long)(record->memory_bytes >> 20u)},
+                             .number_count = 2u});
         return 1;
     }
     if (record->cpu_over >= CLI_OVERSEER_CPU_TICKS)
     {
-        mmgr_line_put(line, "processor ");
-        mmgr_line_decimal(line, record->cpu_now, 1u);
-        mmgr_line_put(line, "%, past its limit of ");
-        mmgr_line_decimal(line, record->cpu_percent, 1u);
-        mmgr_line_put(line, "%");
+        cli_message_put(
+            &(CliMessageCfg){.id = "overseer.processor-past-limit",
+                             .out = line,
+                             .number_names = (const char *const[]){"cpu_now", "cpu_percent"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(record->cpu_now),
+                                                                     (unsigned long long)(record->cpu_percent)},
+                             .number_count = 2u});
         return 1;
     }
     if ((record->ask_ms != 0ULL) && (record->asked_ms != 0ULL) && (args->now_ms > record->asked_ms + record->ask_ms))
     {
-        mmgr_line_put(line, "an ask of ");
-        mmgr_line_decimal(line, args->now_ms - record->asked_ms, 1u);
-        mmgr_line_put(line, " ms, past its limit of ");
-        mmgr_line_decimal(line, record->ask_ms, 1u);
-        mmgr_line_put(line, " ms");
+        cli_message_put(&(CliMessageCfg){
+            .id = "overseer.ask-ms-past-limit",
+            .out = line,
+            .number_names = (const char *const[]){"asked_ms", "ask_ms"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(args->now_ms - record->asked_ms),
+                                                    (unsigned long long)(record->ask_ms)},
+            .number_count = 2u});
         return 1;
     }
     return 0;

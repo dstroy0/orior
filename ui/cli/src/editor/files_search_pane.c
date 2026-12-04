@@ -5,8 +5,8 @@
 // lines it found in its own cells, with the files it found them in and each file's first line. Every row points into
 // them, with the lines of one file under one file row.
 //
-// What the search adds is in one movable cell with the size of that search, read and written a record at a time. It is
-// each file's first row with its name's place, and whether its lines are out of view. It is also the bytes that a
+// The results of the search are in one movable cell with the size of that search, read and written a record at a time.
+// It is each file's first row with its name's place, and whether its lines are out of view. It is also the bytes that a
 // regular expression matched in each line. The call releases that cell as the next search begins, and the report is in
 // the pane's own bytes.
 //
@@ -16,6 +16,7 @@
 
 #include "../../../../includes/regexp/regexp.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../text/typed.h"
 #include "embed_atomic.h"
@@ -392,7 +393,7 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     }
     else if (hits == 0u)
     {
-        mmgr_line_put(&report, "No results found.");
+        mmgr_line_put(&report, cli_message("files-search-pane.no-results-found"));
     }
     else
     {

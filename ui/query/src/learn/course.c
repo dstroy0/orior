@@ -141,10 +141,14 @@ int query_course_run(const QueryLoopCfg *args)
             continue;
         }
         print_line.at = 0ULL;
-        mmgr_line_put(&print_line, "course: stopped at step ");
-        mmgr_line_decimal(&print_line, number, 0u);
-        mmgr_line_put(&print_line, ", ");
-        mmgr_line_put(&print_line, s_steps[index].name);
+        cli_message_put(&(CliMessageCfg){.id = "course.course-stopped-step",
+                                         .out = &print_line,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){s_steps[index].name},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"number"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(number)},
+                                         .number_count = 1u});
         if (code > 0)
         {
             mmgr_line_put(&print_line, ", exit ");

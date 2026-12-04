@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// changes.c: the Changes pane's rows as the git module lists the changed files, each with its taken box; its head, the
-// bar of tools, the all box with the taken count, the commit's message box, Commit and Commit and Push, with git's
-// refusal under; and the changed file's row every pane draws the same
+// changes.c: the rows of the Changes pane, in the order of the changed files of the git module, each with its box. The
+// head of the pane holds the tool bar, the box for all files with the count, and the message box of the commit. Then
+// Commit, Commit and Push, and the refusal of git below them. Also the row of a changed file, the same in each pane
 #include "changes.h"
 
 #include "../../../includes/window/icons.h"
@@ -10,6 +10,7 @@
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_line.h"
 #include "../../cli/src/editor/document.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/text/text.h"
 #include "explorer.h"
 
@@ -100,8 +101,8 @@ EMBED_INLINE GuiRect changes_report_rect(const ChangesCtx *args)
                      EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args->pane, .x = GUI_CHANGES_REPORT)};
 }
 
-// the square of the bar's tool `which`: the tree read again and the roll back from the left, the pull and the push
-// from the right, each of the latter with the width of its count after it
+// The square of the tool `which` of the bar. The tools that read the tree again and roll back start from the left. The
+// pull and the push start from the right, and each has the width of its count after it
 EMBED_INLINE GuiRect changes_tool_rect(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -172,10 +173,10 @@ EMBED_INLINE void changes_count_draw(const ChangesCtx *args)
                      .clip = (GuiRect){tool.x + tool.width, tool.y, count, tool.height});
 }
 
-// the head drawn: the bar, its tools quieter where they can do nothing, the pull and the push with how far the branch
-// is from its remote; the all box lit while every file is taken, its inside the line's while some are, beside how
-// many are taken of how many; the message box with the message typed; Commit and Commit and Push; and git's refusal
-// under them where it is
+// The head of the pane. A tool of the bar shows quieter where it can do nothing. The pull and the push show the
+// distance of the branch from its remote. The box for all files lights while the commit takes each file. It shows the
+// line color while the commit takes some, with the count beside it. Then the message box with its text, Commit, and
+// Commit and Push, with the refusal of git below them
 static void changes_head_draw(const GuiPaneCfg *args)
 {
     const GuiPalette *const palette = args->palette;
@@ -214,10 +215,12 @@ static void changes_head_draw(const GuiPaneCfg *args)
     }
     else
     {
-        mmgr_line_decimal(&line, taken, 1u);
-        mmgr_line_put(&line, " of ");
-        mmgr_line_decimal(&line, count, 1u);
-        mmgr_line_put(&line, (count == 1u) ? " file taken" : " files taken");
+        cli_message_put(&(CliMessageCfg){
+            .id = ((count == 1u)) ? "changes.file-taken" : "changes.files-taken",
+            .out = &line,
+            .number_names = (const char *const[]){"taken", "count"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(taken), (unsigned long long)(count)},
+            .number_count = 2u});
     }
     (void)EMBED_CALL(
         gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
@@ -257,8 +260,8 @@ EMBED_INLINE int changes_tool_holds(const ChangesCtx *args)
                       .x = args->pane->x, .y = args->pane->y);
 }
 
-// the action at x, y: the message box where the pixel is in it, Commit or Commit and Push where it is in
-// their halves, the bar's tool it is on, or the all box's row where files are listed
+// The action at x, y. It is the message box where the pixel is in it, or Commit or Commit and Push in their halves.
+// It can also be a tool of the bar, or the row of the box for all files where the pane lists files
 static unsigned int changes_head_hit(const GuiPaneCfg *args)
 {
     if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
@@ -327,8 +330,8 @@ EMBED_INLINE void changes_committed(const ChangesCtx *args)
                .failed = !committed);
 }
 
-// the files taken rolled back on the second press: each open view on one read again from the disk, the changes read
-// again, and the refusal posted where a file was refused
+// The roll back of the taken files on the second press. Each open view of one of them reads again from the disk, and
+// the changes read again. Where git refused a file, a notice tells why
 EMBED_INLINE void changes_rolled(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -355,16 +358,19 @@ EMBED_INLINE void changes_rolled(const ChangesCtx *args)
     const unsigned long long refused = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = NULL);
     char words[64];
     VerbaLinea line = {words, sizeof(words), 0ULL};
-    mmgr_line_put(&line, "Rolled ");
-    mmgr_line_decimal(&line, taken, 1u);
-    mmgr_line_put(&line, (taken == 1u) ? " file back to the last commit." : " files back to the last commit.");
+    cli_message_put(
+        &(CliMessageCfg){.id = ((taken == 1u)) ? "changes.rolled-file-back-last" : "changes.rolled-files-back-last",
+                         .out = &line,
+                         .number_names = (const char *const[]){"taken"},
+                         .numbers = (const unsigned long long[]){(unsigned long long)(taken)},
+                         .number_count = 1u});
     (void)mmgr_line_finish(&line);
     EMBED_CALL(changes_noticed, ChangesCtx, .text = (refused == 0ULL) ? words : NULL, .failed = refused != 0ULL);
 }
 
-// an action taken: the message box takes the keys; Commit and Commit and Push commit the files taken; the tree is
-// read again; the roll back arms, then rolls; the branch is pulled or pushed; and every file is taken where some is
-// left out, else every file is left out
+// An action. The message box takes the keys. Commit and Commit and Push commit the taken files. The code reads the tree
+// again, or the roll back arms and then rolls back. The code pulls or pushes the branch. The box for all files takes
+// each file where the commit leaves out some, and otherwise leaves out each file
 static void changes_action(const GuiPaneCfg *args)
 {
     switch (args->which)
@@ -478,8 +484,8 @@ EMBED_INLINE int changes_file_x(const ChangesCtx *args)
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX_GAP);
 }
 
-// a row's taken box drawn from `x`: lit in signal while the next commit takes all of the row, its inside the line's
-// while it takes some lines of it, else clear
+// The box of a row from `x`. It lights in the signal color while the next commit takes all of the row. It shows the
+// line color while the commit takes some lines of the row, and otherwise it is clear
 EMBED_INLINE void changes_box_draw(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -493,8 +499,8 @@ EMBED_INLINE void changes_box_draw(const ChangesCtx *args)
                .inside = whole ? palette->signal : (read->part ? palette->line : palette->editor_background));
 }
 
-// a changed file's row: its taken box, then where its changes can open the arrow, down while they are, then its name
-// in the state's color
+// The row of a changed file: its box, then the arrow where its changes can open, down while they are open. Then its
+// name in the color of its state
 EMBED_INLINE void changes_file_row_draw(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -543,8 +549,8 @@ EMBED_INLINE void changes_hunk_row_draw(const ChangesCtx *args)
                      .color = pane->palette->text_2, .clip = pane->clip);
 }
 
-// a line's row, two guides in: its taken box, its sign, a minus for a line taken out in the first mark's color and a
-// plus for one put in in the second's, then the line's text in the code face
+// The row of a line, two guides in: its box, then its sign. A removed line has a minus in the color of the first mark.
+// An added line has a plus in the color of the second mark. Then the text of the line in the code face
 EMBED_INLINE void changes_line_row_draw(const ChangesCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
@@ -604,8 +610,9 @@ EMBED_INLINE int changes_box_end(const ChangesCtx *args)
            EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_CHANGES_BOX_GAP);
 }
 
-// the row pressed, where the frame is known: on its taken box, the row is left out or taken again; on a file's arrow,
-// its changes open or close; elsewhere its file opens, at the change's first line from a change's or a line's row
+// The pressed row, where the frame has its place. A press on the box leaves out the row or takes it again. A press on
+// the arrow of a file opens or closes its changes. Elsewhere the file opens, at the first line of the change for the
+// row of a change or a line
 static int changes_press(const GuiPaneCfg *args)
 {
     CliChangedRow changed;
@@ -639,7 +646,7 @@ static int changes_press(const GuiPaneCfg *args)
     return 1;
 }
 
-// the changes read anew of the tree as the pane shows and as a file is saved
+// the changes of the tree, read again when the pane shows and when a save writes a file
 static void changes_read(const GuiPaneCfg *args)
 {
     if ((args->event == GUI_PANE_DISPLAYED) || (args->event == GUI_PANE_SAVED))

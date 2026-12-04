@@ -820,8 +820,11 @@ int cli_scripts_question(const CliScriptsQuestionCfg *args)
         "orior starts the programs that its plugin.json names in starts, and their bytes go through orior."};
     mmgr_line_put(args->title, s_asking_id);
     mmgr_line_put(args->title, s_titles[s_asking_right]);
-    mmgr_line_put(args->body, s_bodies[s_asking_right]);
-    mmgr_line_put(args->body, " Until you allow it, each such call fails. Preferences can change the answer later.");
+    cli_message_put(&(CliMessageCfg){.id = "scripts-calls.until-you-allow-each",
+                                     .out = args->body,
+                                     .names = (const char *const[]){"bodies"},
+                                     .values = (const char *const[]){s_bodies[s_asking_right]},
+                                     .count = 1u});
     return 1;
 }
 

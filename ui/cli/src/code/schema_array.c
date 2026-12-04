@@ -4,6 +4,7 @@
 // item once where `uniqueItems` requires. Each item goes against its place in `prefixItems`, or in draft 7's array
 // `items`. Those past them go against `items` or `additionalItems`, where `false` allows none. Last, how many fit
 // `contains`, against `minContains`, one where it gives none, and `maxContains`
+#include "../messages/messages.h"
 #include "schema_internal.h"
 
 typedef struct
@@ -51,7 +52,7 @@ EMBED_INLINE void array_unique(const SchemaArrayCtx *args)
             {
                 VerbaLinea msg =
                     EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-                mmgr_line_put(&msg, "This item is in the array above it, where the schema requires each once");
+                mmgr_line_put(&msg, cli_message("schema-array.item-array-above-where"));
                 (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                                  .message = &msg, .lines = args->check->lines, .from = read->node[item].from,
                                  .to = read->node[item].to, .severity = CLI_BUILD_WARNING, .code = "schema-unique");
@@ -113,9 +114,13 @@ EMBED_INLINE void array_items(const SchemaArrayCtx *args)
                        .json = json, .node = rest))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            mmgr_line_put(&msg, "The schema allows ");
-            mmgr_line_decimal(&msg, (tuple != CLI_JSON_NONE) ? json->node[tuple].count : 0u, 1u);
-            mmgr_line_put(&msg, " items here, and no more");
+            cli_message_put(
+                &(CliMessageCfg){.id = "schema-array.schema-allows-items-here",
+                                 .out = &msg,
+                                 .number_names = (const char *const[]){"u"},
+                                 .numbers = (const unsigned long long[]){(
+                                     unsigned long long)((tuple != CLI_JSON_NONE) ? json->node[tuple].count : 0u)},
+                                 .number_count = 1u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = read->node[item].from, .to = read->node[item].to,
                              .severity = CLI_BUILD_WARNING, .code = "schema-items");

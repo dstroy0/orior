@@ -71,8 +71,11 @@ EMBED_INLINE int console_auto_report(const CommandLineConsoleCtx *args)
         (!cellul.eq(&(CatenaFinitaCfg){.src = args->word_text, .other = "off", .cap = CLI_POOL_BYTES})))
     {
         VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-        mmgr_line_put(&line, args->word_text);
-        mmgr_line_put(&line, " is neither on nor off");
+        cli_message_put(&(CliMessageCfg){.id = "command-line-console.neither-nor-off",
+                                         .out = &line,
+                                         .names = (const char *const[]){"word"},
+                                         .values = (const char *const[]){args->word_text},
+                                         .count = 1u});
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         return CLI_WRONG;
@@ -598,8 +601,11 @@ EMBED_INLINE int console_setting_value(const CommandLineConsoleCtx *args)
         if (!on && !cellul.eq(&(CatenaFinitaCfg){.src = args->words[0], .other = "off", .cap = CLI_POOL_BYTES}))
         {
             VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-            mmgr_line_put(&line, args->words[0]);
-            mmgr_line_put(&line, " is neither on nor off");
+            cli_message_put(&(CliMessageCfg){.id = "command-line-console.neither-nor-off-2",
+                                             .out = &line,
+                                             .names = (const char *const[]){"words"},
+                                             .values = (const char *const[]){args->words[0]},
+                                             .count = 1u});
             EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx,
                        .text = args->scratch->line, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
             return 0;
@@ -773,8 +779,11 @@ static int cli_console_with(const CliCommandLineWordsCountCtx *args, CliConsoleS
         !cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "show", .cap = CLI_POOL_BYTES}))
     {
         VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
-        mmgr_line_put(&line, args->command);
-        mmgr_line_put(&line, " has no part in imp");
+        cli_message_put(&(CliMessageCfg){.id = "at-terminal.no-part-imp",
+                                         .out = &line,
+                                         .names = (const char *const[]){"command"},
+                                         .values = (const char *const[]){args->command},
+                                         .count = 1u});
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         scratch->none = 1;
@@ -783,8 +792,11 @@ static int cli_console_with(const CliCommandLineWordsCountCtx *args, CliConsoleS
     if (first == NULL)
     {
         VerbaLinea line = {scratch->line, sizeof(scratch->line), 0ULL};
-        mmgr_line_put(&line, args->command);
-        mmgr_line_put(&line, " needs a job: imp run list names them");
+        cli_message_put(&(CliMessageCfg){.id = "command-line-console.needs-job-imp-run",
+                                         .out = &line,
+                                         .names = (const char *const[]){"command"},
+                                         .values = (const char *const[]){args->command},
+                                         .count = 1u});
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         return CLI_WRONG;

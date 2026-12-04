@@ -8,6 +8,7 @@
 // run a tool from a folder, and `forget` drops that folder. The word `where` prints the path of a tool's program alone,
 // for a script to run it. The words `add` and `add-group` add a toolchain or a group of the reader's, and `remove` and
 // `remove-group` take one out again
+#include "../messages/messages.h"
 #include "../runs/runner.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
@@ -302,8 +303,11 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
     if ((args->count == 2u) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "add-group", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(&out, "added the group ");
-        mmgr_line_put(&out, second);
+        cli_message_put(&(CliMessageCfg){.id = "command-line-toolchains.added-group",
+                                         .out = &out,
+                                         .names = (const char *const[]){"second"},
+                                         .values = (const char *const[]){second},
+                                         .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
                           .done = EMBED_CALL(cli_toolchains_err_msg_name.add_group, CliToolchainsErrMsgNameCfg,
                                              .name = second, .err_msg = &err_msg),
@@ -311,8 +315,11 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
     }
     if ((args->count == 2u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "remove", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(&out, "took out ");
-        mmgr_line_put(&out, second);
+        cli_message_put(&(CliMessageCfg){.id = "command-line-toolchains.took-out",
+                                         .out = &out,
+                                         .names = (const char *const[]){"second"},
+                                         .values = (const char *const[]){second},
+                                         .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
                           .done = EMBED_CALL(cli_toolchains_id_err_msg.remove, CliToolchainsIdErrMsgCfg, .id = second,
                                              .err_msg = &err_msg),
@@ -321,8 +328,11 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
     if ((args->count == 2u) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "remove-group", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(&out, "took out the group ");
-        mmgr_line_put(&out, second);
+        cli_message_put(&(CliMessageCfg){.id = "command-line-toolchains.took-out-group",
+                                         .out = &out,
+                                         .names = (const char *const[]){"second"},
+                                         .values = (const char *const[]){second},
+                                         .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
                           .done = EMBED_CALL(cli_toolchains_err_msg_name.remove_group, CliToolchainsErrMsgNameCfg,
                                              .name = second, .err_msg = &err_msg),
@@ -338,8 +348,11 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
     {
         const int added = EMBED_CALL(cli_toolchains_err_msg_folder.add_to_path, CliToolchainsErrMsgFolderCfg,
                                      .what = second, .folder = folder, .err_msg = &err_msg);
-        mmgr_line_put(&out, folder);
-        mmgr_line_put(&out, " is on your PATH for every terminal started from now");
+        cli_message_put(&(CliMessageCfg){.id = "command-line-toolchains.your-path-every-terminal",
+                                         .out = &out,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx, .done = added, .out = &out, .err_msg = &err_msg);
     }
     if ((args->count == 3u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "use", .cap = CLI_POOL_BYTES})))
@@ -347,8 +360,11 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
         char program[CLI_PATH_MAX_LEN] = "";
         const int chosen = EMBED_CALL(cli_toolchains_id.choose, CliToolchainsIdCfg, .id = second,
                                       .folder_read = args->words[2], .program = program, .err_msg = &err_msg);
-        mmgr_line_put(&out, "impero runs ");
-        mmgr_line_put(&out, program);
+        cli_message_put(&(CliMessageCfg){.id = "command-line-toolchains.impero-runs",
+                                         .out = &out,
+                                         .names = (const char *const[]){"program"},
+                                         .values = (const char *const[]){program},
+                                         .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx, .done = chosen, .out = &out,
                           .err_msg = &err_msg);
     }
@@ -364,9 +380,11 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
     }
     if ((args->count == 2u) && (cellul.eq(&(CatenaFinitaCfg){.src = first, .other = "forget", .cap = CLI_POOL_BYTES})))
     {
-        mmgr_line_put(&out, "impero looks for ");
-        mmgr_line_put(&out, second);
-        mmgr_line_put(&out, " on the PATH again");
+        cli_message_put(&(CliMessageCfg){.id = "command-line-toolchains.impero-looks-path-again",
+                                         .out = &out,
+                                         .names = (const char *const[]){"second"},
+                                         .values = (const char *const[]){second},
+                                         .count = 1u});
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx,
                           .done = EMBED_CALL(cli_toolchains_id_err_msg.forget, CliToolchainsIdErrMsgCfg, .id = second,
                                              .err_msg = &err_msg),

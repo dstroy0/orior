@@ -6,6 +6,7 @@
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/editor/view.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/text/text.h"
 
 typedef struct
@@ -65,11 +66,12 @@ static void problems_head_draw(const GuiPaneCfg *args)
     const int running = (problems->total != 0ULL) && (problems->done < problems->total);
     if (running)
     {
-        mmgr_line_put(&line, "Checking the project: ");
-        mmgr_line_decimal(&line, problems->done, 1u);
-        mmgr_line_put(&line, " of ");
-        mmgr_line_decimal(&line, problems->total, 1u);
-        mmgr_line_put(&line, " files");
+        cli_message_put(&(CliMessageCfg){.id = "problems.checking-project-files",
+                                         .out = &line,
+                                         .number_names = (const char *const[]){"done", "total"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(problems->done),
+                                                                                 (unsigned long long)(problems->total)},
+                                         .number_count = 2u});
     }
     else if (problems->items > 0u)
     {
@@ -80,7 +82,7 @@ static void problems_head_draw(const GuiPaneCfg *args)
     }
     else
     {
-        mmgr_line_put(&line, "No problems in the project");
+        mmgr_line_put(&line, cli_message("problems.no-problems-project"));
     }
     (void)mmgr_line_finish(&line);
     (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,

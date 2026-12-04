@@ -610,7 +610,7 @@ static void ssh_message_taken(CliRemoteSsh *ssh, const unsigned char *payload, u
         ssh_get_string(&reader, &reason, &reason_size);
         char why[256];
         VerbaLinea line = {why, sizeof(why), 0ULL};
-        mmgr_line_put(&line, "the far host ended the connection: ");
+        mmgr_line_put(&line, cli_message("remote-ssh.far-host-ended-connection"));
         mmgr_line_put_n(&line, (const char *)reason, (reason_size < 200ULL) ? reason_size : 200ULL);
         (void)mmgr_line_finish(&line);
         ssh_failed(ssh, why);

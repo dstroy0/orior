@@ -8,6 +8,7 @@
 // The call notes a version that is a snapshot with the fix that fetches its newest build. Each value gets the
 // properties that it names. The call holds the dependencies listed so far in cells of its own, grown as the list fills
 // them
+#include "../messages/messages.h"
 #include "maven_internal.h"
 
 // A movable cell of the call and its bytes
@@ -245,7 +246,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
                     .out = &key))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, "A dependency names its `<groupId>` and its `<artifactId>`");
+        mmgr_line_put(&msg, cli_message("maven-dependencies.dependency-names-groupid-artifactid"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = element->from, .to = element->to, .severity = CLI_BUILD_ERROR,
                          .code = "pom-dependency");
@@ -256,7 +257,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
                     .name = "artifactId", .out = &key))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, "A dependency names its `<groupId>` and its `<artifactId>`");
+        mmgr_line_put(&msg, cli_message("maven-dependencies.dependency-names-groupid-artifactid"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = element->from, .to = element->to, .severity = CLI_BUILD_ERROR,
                          .code = "pom-dependency");
@@ -279,7 +280,7 @@ EMBED_INLINE void dependencies_one(const MavenDependenciesCtx *args)
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         mmgr_line_ch(&msg, '`');
         mmgr_line_put_n(&msg, key_text, key.at);
-        mmgr_line_put(&msg, "` is listed above it in these dependencies");
+        mmgr_line_put(&msg, cli_message("maven-dependencies.listed-above-these-dependencies"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = element->from, .to = element->to, .severity = CLI_BUILD_WARNING,
                          .code = "pom-duplicate");

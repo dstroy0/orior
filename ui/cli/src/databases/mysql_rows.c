@@ -67,8 +67,12 @@ EMBED_INLINE void rows_ok(const MysqlRowsCtx *args)
     args->mysql->warnings =
         ((at + 2u < size) ? payload[at + 2u] : 0u) | ((at + 3u < size) ? ((unsigned int)payload[at + 3u] << 8u) : 0u);
     VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
-    mmgr_line_decimal(&out, affected, 1u);
-    mmgr_line_put(&out, (affected == 1ULL) ? " row affected" : " rows affected");
+    cli_message_put(
+        &(CliMessageCfg){.id = ((affected == 1ULL)) ? "mysql-rows.row-affected" : "mysql-rows.rows-affected",
+                         .out = &out,
+                         .number_names = (const char *const[]){"affected"},
+                         .numbers = (const unsigned long long[]){(unsigned long long)(affected)},
+                         .number_count = 1u});
     if (inserted > 0ULL)
     {
         mmgr_line_put(&out, ", last insert id ");
@@ -400,8 +404,11 @@ int cli_mysql_rows(const CliMysqlFailureCfg *args)
                 return 0;
             }
             VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
-            mmgr_line_decimal(&out, read, 1u);
-            mmgr_line_put(&out, (read == 1ULL) ? " row read" : " rows read");
+            cli_message_put(&(CliMessageCfg){.id = ((read == 1ULL)) ? "mysql-rows.row-read" : "mysql-rows.rows-read",
+                                             .out = &out,
+                                             .number_names = (const char *const[]){"read"},
+                                             .numbers = (const unsigned long long[]){(unsigned long long)(read)},
+                                             .number_count = 1u});
             mmgr_line_finish(&out);
             *done = 1;
             return 1;

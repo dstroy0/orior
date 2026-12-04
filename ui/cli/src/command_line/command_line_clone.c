@@ -3,6 +3,7 @@
 // command_line_clone.c: `imp file clone`, a repository cloned into a new folder, git's progress written over one
 // line as git writes it
 #include "../code/git.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "callback_cfg.h"
 #include "command_line_internal.h"
@@ -87,9 +88,11 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
         return CLI_NO_CODE;
     }
     VerbaLinea line = {displayed.line, CLI_CLONE_LINE, 0ULL};
-    mmgr_line_put(&line, "Cloned into ");
-    mmgr_line_put(&line, target);
-    mmgr_line_ch(&line, '.');
+    cli_message_put(&(CliMessageCfg){.id = "command-line-clone.cloned-into",
+                                     .out = &line,
+                                     .names = (const char *const[]){"target"},
+                                     .values = (const char *const[]){target},
+                                     .count = 1u});
     EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     line.at = 0ULL;

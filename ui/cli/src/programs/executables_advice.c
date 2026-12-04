@@ -6,6 +6,7 @@
 // in it. That is one that PyInstaller found nowhere, or one that the program imports by its name as it runs, which
 // PyInstaller cannot see
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -156,7 +157,7 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
             mmgr_line_put_n(&line, target, target_length);
             mmgr_line_put(&line, " is not installed: `rustup target add ");
             mmgr_line_put_n(&line, target, target_length);
-            mmgr_line_put(&line, "` installs it");
+            mmgr_line_put(&line, cli_message("executables-advice.installs"));
             mmgr_line_finish(&line);
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);
         }
@@ -500,12 +501,11 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
             mmgr_line_finish(&best);
             EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder,
                        .each = cli_fullest_each, .context_bytess = &cell->fullest);
-            mmgr_line_put(&line, cell->fullest.best);
-            mmgr_line_put(&line, " is a module the frozen program imports by its name as it runs, which PyInstaller "
-                                 "cannot see: add '");
-            mmgr_line_put(&line, cell->fullest.best);
-            mmgr_line_put(&line, "' to hiddenimports in ");
-            mmgr_line_put(&line, spec);
+            cli_message_put(&(CliMessageCfg){.id = "executables-advice.module-frozen-program-imports",
+                                             .out = &line,
+                                             .names = (const char *const[]){"best", "spec"},
+                                             .values = (const char *const[]){cell->fullest.best, spec},
+                                             .count = 2u});
         }
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);

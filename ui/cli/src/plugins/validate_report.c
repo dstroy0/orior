@@ -5,6 +5,7 @@
 // theorem rests on past the trusted ones, and the verdict
 #include "validate_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 void cli_validate_finding_append(const CliValidateLengthCtx *args)
@@ -95,12 +96,16 @@ static void report_barriers(CliValidateWorkState *work)
         VerbaLinea lifted_line = {lifted, sizeof(lifted), 0ULL};
         if (work->stuck[key])
         {
-            mmgr_line_put(&lifted_line, "still stops the check at its ceiling, ");
-            mmgr_line_decimal(&lifted_line, work->stuck_at[key], 1u);
+            cli_message_put(
+                &(CliMessageCfg){.id = "validate-report.still-stops-check-ceiling",
+                                 .out = &lifted_line,
+                                 .number_names = (const char *const[]){"stuck_at"},
+                                 .numbers = (const unsigned long long[]){(unsigned long long)(work->stuck_at[key])},
+                                 .number_count = 1u});
         }
         else if (still)
         {
-            mmgr_line_put(&lifted_line, "still stops the check once the other limits are lifted");
+            mmgr_line_put(&lifted_line, cli_message("validate-report.still-stops-check-once"));
         }
         else
         {
@@ -116,10 +121,11 @@ static void report_barriers(CliValidateWorkState *work)
         first_line -= bounds.stop - bounds.cut;
         char msg_buf[8192];
         VerbaLinea msg = {msg_buf, sizeof(msg_buf), 0ULL};
-        mmgr_line_put(&msg, stopping->name);
-        mmgr_line_put(&msg, ": ");
-        mmgr_line_put(&msg, stopping->about);
-        mmgr_line_put(&msg, " stopped the check here: ");
+        cli_message_put(&(CliMessageCfg){.id = "validate-report.stopped-check-here",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"name", "about"},
+                                         .values = (const char *const[]){stopping->name, stopping->about},
+                                         .count = 2u});
         mmgr_line_put_n(&msg, text, first_line);
         const CliFinding finding = {
             message->line, message->col, message->end_line, message->end_col, still ? 1u : 3u, "barrier", barrier,
@@ -209,18 +215,24 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
     const CliJson *const json = &args->work->json;
     if (args->work->late)
     {
-        mmgr_line_put(args->out, "the check ran past ");
-        mmgr_line_decimal(args->out, tool->patience, 1u);
-        mmgr_line_put(args->out, " seconds and was stopped");
+        cli_message_put(&(CliMessageCfg){.id = "validate-report.check-ran-past-seconds",
+                                         .out = args->out,
+                                         .number_names = (const char *const[]){"patience"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(tool->patience)},
+                                         .number_count = 1u});
     }
     else if (args->passed && (args->work->theorem_count == 0u))
     {
-        mmgr_line_put(args->out, "it checks");
+        mmgr_line_put(args->out, cli_message("validate-report.checks"));
     }
     else if (args->passed)
     {
-        mmgr_line_decimal(args->out, args->work->theorem_count, 1u);
-        mmgr_line_put(args->out, " theorems check");
+        cli_message_put(
+            &(CliMessageCfg){.id = "validate-report.theorems-check",
+                             .out = args->out,
+                             .number_names = (const char *const[]){"theorem_count"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(args->work->theorem_count)},
+                             .number_count = 1u});
     }
     if (args->math > 0ULL)
     {

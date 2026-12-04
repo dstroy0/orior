@@ -562,7 +562,7 @@ EMBED_INLINE void window_preference_reduce_add(const GuiWindowCtx *args)
         GuiPreferenceRow *const row = &values->row[values->rows];
         memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
         VerbaLinea label = {row->label, sizeof(row->label), 0ULL};
-        mmgr_line_put(&label, "Reduce Motion");
+        mmgr_line_put(&label, cli_message("window-preferences.reduce-motion"));
         (void)mmgr_line_finish(&label);
         VerbaLinea key = {row->key, sizeof(row->key), 0ULL};
         mmgr_line_put(&key, GUI_WINDOW_REDUCE_KEY);
@@ -859,9 +859,11 @@ EMBED_INLINE void window_preference_acted(const GuiWindowCtx *args)
     {
         char said[GUI_PREFERENCES_TEXT * 2u];
         VerbaLinea line = {said, sizeof(said), 0ULL};
-        mmgr_line_put(&line, "The window has no part for ");
-        mmgr_line_put(&line, row->label);
-        mmgr_line_put(&line, " yet.");
+        cli_message_put(&(CliMessageCfg){.id = "window-preferences.window-no-part-yet",
+                                         .out = &line,
+                                         .names = (const char *const[]){"label"},
+                                         .values = (const char *const[]){row->label},
+                                         .count = 1u});
         (void)mmgr_line_finish(&line);
         cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 1});
         return;

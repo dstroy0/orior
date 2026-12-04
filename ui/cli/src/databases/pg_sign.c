@@ -405,9 +405,11 @@ EMBED_INLINE int sign_answer(const PgSignCtx *args)
     }
     char text[CLI_PG_SIGN_TEXT * 2u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&line, "the server requests a sign-in impero does not support (");
-    mmgr_line_decimal(&line, code, 1u);
-    mmgr_line_put(&line, "): SCRAM-SHA-256, md5 and a password in the clear are supported");
+    cli_message_put(&(CliMessageCfg){.id = "pg-sign.server-requests-sign-impero",
+                                     .out = &line,
+                                     .number_names = (const char *const[]){"code"},
+                                     .numbers = (const unsigned long long[]){(unsigned long long)(code)},
+                                     .number_count = 1u});
     mmgr_line_finish(&line);
     EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = text);
     return 0;

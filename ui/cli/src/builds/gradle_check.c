@@ -10,6 +10,7 @@
 // aliases (gradle_references.c). The call does not read a catalog larger than CLI_GRADLE_CATALOG_TEXT
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "gradle_internal.h"
@@ -61,7 +62,7 @@ EMBED_INLINE void check_snapshot(const GradleCheckCtx *args)
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_ch(&msg, '`');
     mmgr_line_put_n(&msg, args->supplied, args->size);
-    mmgr_line_put(&msg, "` is a snapshot, whose newest build Gradle fetches when it refreshes its dependencies");
+    mmgr_line_put(&msg, cli_message("gradle-check.snapshot-whose-newest-build"));
     const unsigned int finding =
         EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                    .lines = args->check->lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "snapshot");
@@ -213,16 +214,21 @@ static void check_dependency(const CliGradleStatementCfg *args)
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
         mmgr_line_put(&msg, "Gradle 7 and later have no configuration `");
         mmgr_line_put_n(&msg, name, args->word_size);
-        mmgr_line_put(&msg, "`: `");
-        mmgr_line_put(&msg, s_removed[removed][1]);
-        mmgr_line_put(&msg, "` is in its place");
+        cli_message_put(&(CliMessageCfg){.id = "gradle-check.place",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"removed"},
+                                         .values = (const char *const[]){s_removed[removed][1]},
+                                         .count = 1u});
         const unsigned int finding =
             EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                        .lines = check->lines, .from = word_text, .to = word_text + args->word_size,
                        .severity = CLI_BUILD_WARNING, .code = "gradle-configuration");
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&title, "Change to ");
-        mmgr_line_put(&title, s_removed[removed][1]);
+        cli_message_put(&(CliMessageCfg){.id = "gradle-check.change",
+                                         .out = &title,
+                                         .names = (const char *const[]){"removed"},
+                                         .values = (const char *const[]){s_removed[removed][1]},
+                                         .count = 1u});
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = check->found, .finding = finding,
                    .title = &title, .lines = check->lines, .from = word_text, .to = word_text + args->word_size,
                    .text = s_removed[removed][1],
@@ -237,9 +243,9 @@ static void check_dependency(const CliGradleStatementCfg *args)
                     .word_text = name, .size = args->word_size))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, "No configuration `");
+        mmgr_line_put(&msg, cli_message("gradle-check.no-configuration"));
         mmgr_line_put_n(&msg, name, args->word_size);
-        mmgr_line_put(&msg, "` is declared here, by Gradle or the script");
+        mmgr_line_put(&msg, cli_message("gradle-check.declared-here-gradle-script"));
         const unsigned int finding =
             EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                        .lines = check->lines, .from = word_text, .to = word_text + args->word_size,
@@ -292,7 +298,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
     for (unsigned int at = 0u; at < script->strays; at += 1u)
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-        mmgr_line_put(&msg, "This `}` closes no block");
+        mmgr_line_put(&msg, cli_message("gradle-check.closes-no-block"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg,
                          .lines = lines, .from = script->stray[at], .to = script->stray[at] + 1u,
                          .severity = CLI_BUILD_ERROR, .code = "gradle-brace");
@@ -305,7 +311,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-        mmgr_line_put(&msg, "The block");
+        mmgr_line_put(&msg, cli_message("gradle-check.block"));
         if (block->name_size > 0u)
         {
             mmgr_line_put(&msg, " `");

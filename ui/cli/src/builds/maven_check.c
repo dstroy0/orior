@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_check.c: a POM checked. That is what prevented its XML from reading, each element that it leaves open, and its
+// maven_check.c: a POM checked: the faults that stopped the read of its XML, each element that it leaves open, and its
 // model version. Also each element where its parent may not contain it, with the elements near its name, outside a
 // `configuration` and a `properties`. Then each property that it names outside its comments that neither it, its
 // parents nor Maven set, where the call read every parent. Last, its dependencies, a parent that is a snapshot, and
 // each execution's phase that no lifecycle has
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "maven_internal.h"
 
@@ -174,9 +175,9 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "No property `");
+        mmgr_line_put(&msg, cli_message("maven-check.no-property"));
         mmgr_line_put_n(&msg, text + at, end - at);
-        mmgr_line_put(&msg, "` is set, by the POM, its parents or Maven");
+        mmgr_line_put(&msg, cli_message("maven-check.set-pom-parents-maven"));
         const unsigned int finding =
             EMBED_CALL(check_finding_append, MavenCheckCtx, .check = args->check, .msg = &msg, .from = at, .to = end,
                        .severity = CLI_BUILD_WARNING, .code = "pom-property");
@@ -242,7 +243,7 @@ EMBED_INLINE void check_parent_with(const MavenCheckCtx *args, CliCheckParentCel
         mmgr_line_put_n(&coordinates, cell->texts[one], sizes[one]);
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    mmgr_line_put(&msg, "The parent `");
+    mmgr_line_put(&msg, cli_message("maven-check.parent"));
     mmgr_line_put_n(&msg, coordinates_text, coordinates.at);
     mmgr_line_put(&msg, "` is a snapshot, whose newest build Maven fetches with `-U`");
     const unsigned int finding =
@@ -294,7 +295,7 @@ EMBED_INLINE void check_phase(const MavenCheckCtx *args)
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_ch(&msg, '`');
     mmgr_line_put_n(&msg, phase_text, phase.at);
-    mmgr_line_put(&msg, "` is no phase of Maven's lifecycles");
+    mmgr_line_put(&msg, cli_message("maven-check.no-phase-maven-s"));
     const unsigned int finding =
         EMBED_CALL(check_finding_append, MavenCheckCtx, .check = args->check, .msg = &msg, .from = element->inner_from,
                    .to = element->inner_to, .severity = CLI_BUILD_WARNING, .code = "pom-phase");

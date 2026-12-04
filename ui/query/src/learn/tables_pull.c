@@ -64,10 +64,14 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     if (missing == 0u)
     {
         line.at = 0ULL;
-        mmgr_line_put(&line, "tables: every one of ");
-        mmgr_line_decimal(&line, required, 0u);
-        mmgr_line_put(&line, " architectures is under ");
-        mmgr_line_put(&line, tables);
+        cli_message_put(&(CliMessageCfg){.id = "tables-pull.tables-every-one-architectures",
+                                         .out = &line,
+                                         .names = (const char *const[]){"tables"},
+                                         .values = (const char *const[]){tables},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"required"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(required)},
+                                         .number_count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line_text);
         return 0;
@@ -202,12 +206,15 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line_text);
     }
     line.at = 0ULL;
-    mmgr_line_put(&line, "tables: ");
-    mmgr_line_decimal(&line, written, 0u);
-    mmgr_line_put(&line, " of ");
-    mmgr_line_decimal(&line, missing, 0u);
-    mmgr_line_put(&line, " architectures written under ");
-    mmgr_line_put(&line, tables);
+    cli_message_put(&(CliMessageCfg){
+        .id = "tables-pull.tables-architectures-written-under",
+        .out = &line,
+        .names = (const char *const[]){"tables"},
+        .values = (const char *const[]){tables},
+        .count = 1u,
+        .number_names = (const char *const[]){"written", "missing"},
+        .numbers = (const unsigned long long[]){(unsigned long long)(written), (unsigned long long)(missing)},
+        .number_count = 2u});
     mmgr_line_finish(&line);
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line_text);
     return (written == missing) ? 0 : 1;
@@ -320,11 +327,11 @@ int query_tables_run(const QueryLoopCfg *args)
         static char s_reader[QUERY_PATH_MAX_LEN];
         if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = instructions))
         {
-            mmgr_line_put(&failed, "no table for ");
-            mmgr_line_put(&failed, words[1]);
-            mmgr_line_put(&failed, ": run imp protocol tables ");
-            mmgr_line_put(&failed, words[1]);
-            mmgr_line_put(&failed, " first");
+            cli_message_put(&(CliMessageCfg){.id = "tables-pull.no-table-run-imp",
+                                             .out = &failed,
+                                             .names = (const char *const[]){"words"},
+                                             .values = (const char *const[]){words[1]},
+                                             .count = 1u});
         }
         else if (EMBED_CALL(query_loops_err_msg_context.context_tool, QueryLoopsErrMsgContextCfg,
                             .context_read = context, .name = "orior_tables_read", .binary = s_reader,

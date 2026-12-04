@@ -380,8 +380,11 @@ static int cli_report_error_run(const CliReportCategoryCfg *args)
     const char *err_text = "";
     if (what.cell != NULL)
     {
-        mmgr_line_put(&what.line, "impero reported this error on its own.\n\n");
-        mmgr_line_put(&what.line, args->message);
+        cli_message_put(&(CliMessageCfg){.id = "report-file.impero-reported-error-own",
+                                         .out = &what.line,
+                                         .names = (const char *const[]){"message"},
+                                         .values = (const char *const[]){args->message},
+                                         .count = 1u});
         err_text = (mmgr_line_finish(&what.line) != 0ULL) ? what.cell : "";
     }
     const CliReport report = {args->category, title, err_text, "", args->detail};

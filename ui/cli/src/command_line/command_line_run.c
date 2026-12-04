@@ -284,9 +284,11 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
             return;
         }
         VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
-        mmgr_line_put(&line, "impero takes no ");
-        mmgr_line_put(&line, first);
-        mmgr_line_put(&line, ": imp help names what it takes");
+        cli_message_put(&(CliMessageCfg){.id = "command-line-run.impero-takes-no-imp",
+                                         .out = &line,
+                                         .names = (const char *const[]){"first"},
+                                         .values = (const char *const[]){first},
+                                         .count = 1u});
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx,
                    .text = args->scratch->msg_buf, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = CLI_WRONG);
@@ -417,12 +419,11 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
     char title[CLI_LABEL_MAX_LEN];
     EMBED_CALL(cli_commands_menu_title.menu_title, CliCommandsMenuTitleCfg, .menu = menu, .title = title);
     VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
-    mmgr_line_put(&line, title);
-    mmgr_line_put(&line, " has no ");
-    mmgr_line_put(&line, words[1]);
-    mmgr_line_put(&line, ": imp ");
-    mmgr_line_put(&line, first);
-    mmgr_line_put(&line, " names what it has");
+    cli_message_put(&(CliMessageCfg){.id = "command-line-run.no-imp-names-what",
+                                     .out = &line,
+                                     .names = (const char *const[]){"title", "words", "first"},
+                                     .values = (const char *const[]){title, words[1], first},
+                                     .count = 3u});
     EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->msg_buf,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     EMBED_CALL(run_exit, CommandLineRunCtx, .outcome = args->outcome, .code = CLI_WRONG);

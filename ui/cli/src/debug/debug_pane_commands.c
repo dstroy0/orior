@@ -547,9 +547,12 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
     }
     char text[CLI_DEBUG_ROW_TEXT];
     VerbaLinea said = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&said, args->on ? "The session stops on " : "The session does not stop on ");
-    mmgr_line_put(&said, args->name);
-    mmgr_line_ch(&said, '.');
+    cli_message_put(&(CliMessageCfg){.id = (args->on) ? "debug-pane-commands.session-stops"
+                                                      : "debug-pane-commands.session-does-not-stop",
+                                     .out = &said,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
     (void)mmgr_line_finish(&said);
     if (!g_cli_debug_pane.has_session)
     {
@@ -616,7 +619,8 @@ EMBED_INLINE int commands_stepping(const CommandsCtx *args)
     }
     char text[CLI_DEBUG_ROW_TEXT];
     VerbaLinea said = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&said, s_commands.others_too ? "A step goes into all code" : "A step stays in your own code");
+    mmgr_line_put(&said, (s_commands.others_too) ? cli_message("debug-pane-commands.step-goes-into-all")
+                                                 : cli_message("debug-pane-commands.step-stays-your-own"));
     for (unsigned int at = 0u; at < s_commands.skips; at += 1u)
     {
         mmgr_line_put(&said, (at == 0u) ? ", and skips " : ", ");
@@ -716,9 +720,11 @@ EMBED_INLINE int commands_variable_watch(const CommandsCtx *args)
     }
     char text[CLI_DEBUG_ROW_TEXT];
     VerbaLinea said = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&said, "The program stops where ");
-    mmgr_line_put(&said, args->name);
-    mmgr_line_put(&said, " changes.");
+    cli_message_put(&(CliMessageCfg){.id = "debug-pane-commands.program-stops-where-changes",
+                                     .out = &said,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
     (void)mmgr_line_finish(&said);
     EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = CLI_DEBUG_LINE_CONSOLE);
     return 1;

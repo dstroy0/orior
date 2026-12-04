@@ -207,12 +207,15 @@ EMBED_INLINE void verify_row(const DisasmVerifyCtx *args)
     }
     else if (args->ghidra->count == 0u)
     {
-        mmgr_line_put(&line, "Ghidra found no function");
+        mmgr_line_put(&line, cli_message("disasm-verify.ghidra-found-no-function"));
     }
     else
     {
-        mmgr_line_put(&line, "differ at ");
-        mmgr_line_decimal(&line, args->at, 1u);
+        cli_message_put(&(CliMessageCfg){.id = "disasm-verify.differ",
+                                         .out = &line,
+                                         .number_names = (const char *const[]){"at"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(args->at)},
+                                         .number_count = 1u});
         if (args->at < args->llvm->count)
         {
             mmgr_line_put(&line, ": 0x");

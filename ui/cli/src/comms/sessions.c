@@ -641,7 +641,7 @@ static void cli_sessions_list_run(const CliSessionsCfg *args)
     }
     if (s_sessions.count == 0u)
     {
-        mmgr_line_put(out, "no sessions");
+        mmgr_line_put(out, cli_message("sessions.no-sessions"));
         return;
     }
     CliSession session;
@@ -1251,7 +1251,7 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
     int done = 0;
     if (!framed)
     {
-        mmgr_line_put(&errors, "the request's fields are not whole");
+        mmgr_line_put(&errors, cli_message("sessions.request-s-fields-not"));
     }
     else
     {
@@ -1263,7 +1263,7 @@ EMBED_INLINE void relay_answered_with(const SessionsOpCtx *args, CliRelayAnswere
         EMBED_CALL(query_errors_internal.terminal_sink, QueryErrorsCtx, .sink = NULL);
         if (cell->outcome.window)
         {
-            mmgr_line_put(&errors, "the command acts in a window, and no window is open on the tree");
+            mmgr_line_put(&errors, cli_message("sessions.command-acts-window-no"));
         }
         done = !cell->outcome.window && (cell->outcome.code == 0);
     }

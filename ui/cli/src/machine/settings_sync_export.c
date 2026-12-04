@@ -179,8 +179,11 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
     if (EMBED_CALL(cli_git_in, SettingsSyncExportCtx, .folder = args->to, .request = s_diff, .count = 3u,
                    .err_msg = &quiet))
     {
-        mmgr_line_put(out, args->to);
-        mmgr_line_put(out, " contains these settings already");
+        cli_message_put(&(CliMessageCfg){.id = "settings-sync-export.contains-these-settings-already",
+                                         .out = out,
+                                         .names = (const char *const[]){"to"},
+                                         .values = (const char *const[]){args->to},
+                                         .count = 1u});
         return 1;
     }
     char name[CLI_NAME_MAX_LEN];
@@ -188,8 +191,12 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
                                  .name = g_cli_system_facts.host_variable, .value_out = name, .capacity = sizeof(name));
     char message[CLI_NAME_MAX_LEN * 2u];
     VerbaLinea line = {message, sizeof(message), 0ULL};
-    mmgr_line_put(&line, "orior's settings from ");
-    mmgr_line_put(&line, named ? name : "a machine");
+    cli_message_put(
+        &(CliMessageCfg){.id = "settings-sync-export.orior-s-settings",
+                         .out = &line,
+                         .names = (const char *const[]){"name"},
+                         .values = (const char *const[]){(named) ? name : cli_message("settings-sync-export.machine")},
+                         .count = 1u});
     mmgr_line_finish(&line);
     const char *const commit[3] = {"commit", "-m", message};
     if (!EMBED_CALL(cli_git_in, SettingsSyncExportCtx, .folder = args->to, .request = commit, .count = 3u,

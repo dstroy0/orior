@@ -10,6 +10,7 @@
 // list. Thus a frame reads numbers already in place, and a row is a binary search over the rows that the items start
 // at.
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../requests/requests.h"
 #include "comms_internal.h"
 
@@ -195,12 +196,12 @@ EMBED_INLINE void comms_listeners_put(const CommsViewCtx *args)
     }
     if (written == 0u)
     {
-        mmgr_line_put(args->line, "no part");
+        mmgr_line_put(args->line, cli_message("comms-view.no-part"));
     }
 }
 
 // the name of the table place `at`, read into `name_out`: a part's where `key` is 1, else a channel's. Each name is in
-// an array of CLI_NAME_MAX_LEN bytes, cleared at its register. Thus two names compare whole
+// CLI_NAME_MAX_LEN bytes, cleared at its register. Thus two names compare whole
 EMBED_INLINE void comms_name_of(const CommsViewCtx *args)
 {
     if (args->key != 0u)
@@ -311,7 +312,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
             }
             else
             {
-                mmgr_line_put(line, "in orior");
+                mmgr_line_put(line, cli_message("comms-view.orior"));
             }
             mmgr_line_put(line, "; listens on ");
             EMBED_CALL(comms_grants_put, CommsViewCtx, .line = line, .part = &part, .grants_from = 0u,

@@ -336,7 +336,7 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
     }
     else if (!met)
     {
-        mmgr_line_put(&reason, "the cells cannot meet its options or its environment");
+        mmgr_line_put(&reason, cli_message("servers-launch.cells-cannot-meet-options"));
     }
     CliLsp *const server =
         met ? EMBED_CALL(cli_lsp_err_msg.start, CliLspErrMsgCfg, .program = program, .request = words->word_text,

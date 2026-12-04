@@ -668,13 +668,19 @@ static void reach_answer(const ReachCtx *args)
     VerbaLinea line = {why, sizeof(why), 0ULL};
     if (args->message_read->ran == CLI_REACH_NONE)
     {
-        mmgr_line_put(&line, args->message_read->command);
-        mmgr_line_put(&line, " is not a command of the window's");
+        cli_message_put(&(CliMessageCfg){.id = "reach.not-command-window-s",
+                                         .out = &line,
+                                         .names = (const char *const[]){"command"},
+                                         .values = (const char *const[]){args->message_read->command},
+                                         .count = 1u});
     }
     else
     {
-        mmgr_line_put(&line, "the window refused ");
-        mmgr_line_put(&line, args->message_read->command);
+        cli_message_put(&(CliMessageCfg){.id = "reach.window-refused",
+                                         .out = &line,
+                                         .names = (const char *const[]){"command"},
+                                         .values = (const char *const[]){args->message_read->command},
+                                         .count = 1u});
     }
     (void)mmgr_line_finish(&line);
     EMBED_CALL(reach_answer_text, ReachCtx, .id = args->message_read->id, .mark = CLI_REACH_REFUSED, .text = why);

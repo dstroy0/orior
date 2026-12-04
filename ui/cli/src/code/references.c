@@ -252,7 +252,8 @@ EMBED_INLINE void references_report(const ReferencesCtx *args)
     VerbaLinea line = {s_references.report, sizeof(s_references.report), 0ULL};
     if (s_references.references == 0u)
     {
-        mmgr_line_put(&line, s_references.callers ? "No callers" : "No references");
+        mmgr_line_put(&line, (s_references.callers) ? cli_message("references.no-callers")
+                                                    : cli_message("references.no-references"));
     }
     else if (s_references.callers)
     {
@@ -519,7 +520,7 @@ EMBED_INLINE int references_file_rename(const ReferencesCtx *args)
                       ? written + 1
                       : -1;
     }
-    // the code writes a file that no tab held and closes its view again, as VS Code saves the files that a refactor
+    // the code writes a file that no tab had open and closes its view again, as VS Code saves the files that a refactor
     // changes
     if (opened_here)
     {

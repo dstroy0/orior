@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// version_catalog_check.c: a version catalog checked against itself. That is what prevented it from reading, and a
+// version_catalog_check.c: a version catalog checked against itself: the faults that stopped its read, and a
 // section that it has no place for. Also an alias that is none, or whose accessor another above it has. Then a
 // library's alias that starts with a section of the catalog's accessor.
 //
@@ -8,6 +8,7 @@
 // that it names by `version.ref`, and the libraries that a bundle lists there. Last, each snapshot, with the line that
 // refreshes the build's dependencies. The call does not store the accessors of more versions or libraries than
 // CLI_VERSIONS_NAMES
+#include "../messages/messages.h"
 #include "version_catalog_internal.h"
 
 // the keys of a version's table
@@ -39,7 +40,7 @@ int cli_versions_names_get(const CliVersionCatalogNameCtx *args)
             bytes += args->versions->parsed.field[entry].key_size;
         }
     }
-    // each is under its max, so it fits an unsigned int
+    // each is under its maximum. Thus it fits an unsigned int
     args->names_out->max = (unsigned int)((count < CLI_VERSIONS_NAMES) ? count : CLI_VERSIONS_NAMES);
     args->names_out->capacity =
         (unsigned int)((bytes < CLI_VERSIONS_NAMES_TEXT) ? bytes : CLI_VERSIONS_NAMES_TEXT) + 1u;
@@ -147,7 +148,7 @@ void cli_versions_snapshot(const CliVersionCatalogTextSizeCtx *args)
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
     mmgr_line_ch(&msg, '`');
     mmgr_line_put_n(&msg, args->text, args->size);
-    mmgr_line_put(&msg, "` is a snapshot, whose newest build Gradle fetches when it refreshes its dependencies");
+    mmgr_line_put(&msg, cli_message("gradle-check.snapshot-whose-newest-build"));
     const unsigned int finding =
         EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                    .lines = args->check->lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "snapshot");
@@ -196,8 +197,11 @@ void cli_versions_adjacent(const CliVersionCatalogSizeCtx *args)
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&title, "Change to ");
-        mmgr_line_put(&title, args->open);
+        cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.change",
+                                         .out = &title,
+                                         .names = (const char *const[]){"open"},
+                                         .values = (const char *const[]){args->open},
+                                         .count = 1u});
         mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
         mmgr_line_put(&title, args->close);
         EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found, .finding = finding,
@@ -213,8 +217,11 @@ EMBED_INLINE void check_unknown_key(const VersionCatalogCheckCtx *args)
     const char *const *known = args->known;
     unsigned int count = args->count;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    mmgr_line_put(&msg, args->of);
-    mmgr_line_put(&msg, " has no key `");
+    cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.no-key",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"of"},
+                                     .values = (const char *const[]){args->of},
+                                     .count = 1u});
     const char *const key = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                        .versions = args->versions, .at = args->field->key_at);
     for (unsigned int at = 0u; at < args->field->key_size; at += 1u)
@@ -352,7 +359,7 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "The catalog's `[versions]` has no `");
+        mmgr_line_put(&msg, cli_message("version-catalog-check.catalog-s-versions-no"));
         mmgr_line_put_n(&msg, name, named->text_size);
         mmgr_line_ch(&msg, '`');
         const unsigned int finding =

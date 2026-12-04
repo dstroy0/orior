@@ -271,7 +271,7 @@ EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
     mmgr_line_put_n(&print_line, place, position_line.at);
     mmgr_line_put(&print_line, " and no longer in the project, and is ");
     const char *const removed = args->releases ? "left out of the new release" : "deleted";
-    mmgr_line_put(&print_line, !args->remove ? "retained" : removed);
+    mmgr_line_put(&print_line, !args->remove ? cli_message("deploy-standing.retained") : removed);
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 

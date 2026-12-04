@@ -108,11 +108,11 @@ EMBED_INLINE void view_files_uncolored(const ViewFilesCtx *args)
 {
     char text[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&line, "grammar ");
-    mmgr_line_put(&line, args->id);
-    mmgr_line_put(&line, " not stored for ");
-    mmgr_line_put(&line, args->path);
-    mmgr_line_put(&line, ": ");
+    cli_message_put(&(CliMessageCfg){.id = "view-files.grammar-not-stored",
+                                     .out = &line,
+                                     .names = (const char *const[]){"id", "path"},
+                                     .values = (const char *const[]){args->id, args->path},
+                                     .count = 2u});
     mmgr_line_put_n(&line, args->why->out, args->why->at);
     mmgr_line_ch(&line, '\n');
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = text,

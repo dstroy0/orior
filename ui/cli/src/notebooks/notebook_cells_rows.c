@@ -5,6 +5,7 @@
 // frame with their texts, runs and sentences. The top moves by a wheel or to a place. Last, the sentences that the rows
 // show, each written into a cell with its size
 #include "../command_line/cli_internal.h"
+#include "../messages/messages.h"
 #include "notebook_cells_internal.h"
 
 // The max bytes a row's sentence takes, a count or a cut line. Then the bytes the out of date sentence takes past each
@@ -428,9 +429,11 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         {
             break;
         }
-        mmgr_line_put(out, "Show all ");
-        mmgr_line_decimal(out, lines, 1u);
-        mmgr_line_put(out, " lines");
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.show-all-lines",
+                                         .out = out,
+                                         .number_names = (const char *const[]){"lines"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(lines)},
+                                         .number_count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_PLACEHOLDER: {

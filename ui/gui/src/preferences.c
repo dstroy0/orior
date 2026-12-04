@@ -11,6 +11,7 @@
 #include "tabs.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
 // the zoom's steps in percent, and the sections' names
@@ -72,7 +73,7 @@ EMBED_INLINE unsigned long long preferences_length(const PreferencesCtx *args)
     return cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = GUI_PREFERENCES_TEXT});
 }
 
-// whether a key is the one named
+// whether a key has the given name
 EMBED_INLINE int preferences_key(const PreferencesCtx *args)
 {
     return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = args->key, .cap = GUI_PREFERENCES_TEXT});
@@ -185,9 +186,12 @@ void gui_preference_sentence(const GuiPreferencesValuesCfg *args)
     {
         // the row's label and its value as the window wrote it; a row that nothing sets says so
         const GuiPreferenceRow *const row = &args->values->row[args->row];
-        mmgr_line_put(&words, row->label);
-        mmgr_line_put(&words, " is ");
-        mmgr_line_put(&line, (row->value[0] != '\0') ? row->value : "not set");
+        cli_message_put(&(CliMessageCfg){.id = "preferences.row-value-lead",
+                                         .out = &words,
+                                         .names = (const char *const[]){"label"},
+                                         .values = (const char *const[]){row->label},
+                                         .count = 1u});
+        mmgr_line_put(&line, (row->value[0] != '\0') ? row->value : cli_message("preferences.not-set"));
     }
     (void)mmgr_line_finish(&words);
     (void)mmgr_line_finish(&line);
@@ -1072,8 +1076,8 @@ int gui_preferences_release(const GuiPreferencesPaletteChangeCfg *args)
 int gui_preferences_move(const GuiPreferencesPaletteChangeCfg *args)
 {
     const GuiPalette *palette = args->palette;
-    // The system sends a move with no change of place after a frame shows. Such a move marks nothing, so the mark the
-    // keys moved stays
+    // The system sends a move with no change of place after a frame shows. Such a move marks nothing. Thus the mark of
+    // the keys stays
     if ((args->x == args->preferences->pointer_x) && (args->y == args->preferences->pointer_y))
     {
         return 0;
@@ -1294,7 +1298,7 @@ EMBED_INLINE void preferences_slider_draw(const PreferencesCtx *args)
     // the thumb's place along the track is far inside what an int represents
     const int along = (int)(((unsigned int)track.width * thousandths) / 1000u);
     // The line, its ends rounded: the part before the thumb in the signal and the part after it in the line's color.
-    // Each part stops the ring's width short of the thumb, so the glass shows about the thumb between the two
+    // Each part stops the ring's width short of the thumb. Thus the glass shows about the thumb between the two
     const int thick = preferences->pixels.track;
     const int line_top = track.y + ((track.height - thick) / 2);
     // a mask's side is no more than GUI_SCROLLBAR_SIDE_MAX
@@ -1382,8 +1386,9 @@ EMBED_INLINE void preferences_field_draw(const PreferencesCtx *args)
     {
         (void)EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences, .raster = args->raster,
                          .glyphs = args->glyphs, .face = GUI_FACE_HEAD,
-                         .text = (row->value[0] != '\0') ? row->value : "not set", .rect = inside,
-                         .color = (row->value[0] != '\0') ? args->color : args->palette->text_3, .clip = inside_clip);
+                         .text = (row->value[0] != '\0') ? row->value : cli_message("preferences.not-set"),
+                         .rect = inside, .color = (row->value[0] != '\0') ? args->color : args->palette->text_3,
+                         .clip = inside_clip);
         return;
     }
     const float end = EMBED_CALL(preferences_text_draw, PreferencesCtx, .preferences = preferences,
@@ -1688,9 +1693,11 @@ EMBED_INLINE void preferences_contrasts_draw(const PreferencesCtx *args)
                .size = sizeof(min));
     char output[GUI_PREFERENCES_CONTRASTS];
     VerbaLinea line = {output, sizeof(output), 0ULL};
-    mmgr_line_put(&line, "Under ");
-    mmgr_line_put(&line, min);
-    mmgr_line_put(&line, ", the contrast WCAG 2 asks of text: ");
+    cli_message_put(&(CliMessageCfg){.id = "preferences.under-contrast-wcag-2",
+                                     .out = &line,
+                                     .names = (const char *const[]){"min"},
+                                     .values = (const char *const[]){min},
+                                     .count = 1u});
     const unsigned long long head = line.at;
     const unsigned int count =
         EMBED_CALL(preferences_color_count, PreferencesCtx, .preferences = args->preferences, .palette = palette);

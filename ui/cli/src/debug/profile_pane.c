@@ -612,8 +612,11 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
         {
             char text[CLI_ERR_MSG_MAX_LEN];
             VerbaLinea line = {text, sizeof(text), 0ULL};
-            mmgr_line_put(&line, profile_file_name());
-            mmgr_line_put(&line, " ended with an error");
+            cli_message_put(&(CliMessageCfg){.id = "profile-pane.ended-error",
+                                             .out = &line,
+                                             .names = (const char *const[]){"profile_file_name"},
+                                             .values = (const char *const[]){profile_file_name()},
+                                             .count = 1u});
             if (s_pane.error_line[0] != '\0')
             {
                 mmgr_line_put(&line, ": ");

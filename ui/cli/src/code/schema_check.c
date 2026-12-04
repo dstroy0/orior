@@ -14,6 +14,7 @@
 // it reads from on a stack of pieces. It takes a piece as it goes deeper, and gives it back as it ends. A base that the
 // cells refuse reads as the one before.
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "schema_internal.h"
 
@@ -210,9 +211,11 @@ EMBED_INLINE void check_choose(const SchemaCheckCtx *args)
         EMBED_CALL(check_span, SchemaCheckCtx, .work = args->work, .check_read = check, .node = node, .key = args->key,
                    .from = &from, .to = &to);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, "This value fits ");
-        mmgr_line_decimal(&msg, fitting, 1u);
-        mmgr_line_put(&msg, " of the shapes the schema allows, where it requires exactly one");
+        cli_message_put(&(CliMessageCfg){.id = "schema-check.value-fits-shapes-schema",
+                                         .out = &msg,
+                                         .number_names = (const char *const[]){"fitting"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(fitting)},
+                                         .number_count = 1u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                          .lines = check->lines, .from = from, .to = to, .severity = CLI_BUILD_WARNING,
                          .code = "schema-one-of");
@@ -434,7 +437,7 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
         EMBED_CALL(check_span, SchemaCheckCtx, .work = args->work, .check_read = args->check, .node = args->node,
                    .key = args->key_schema_key, .from = &from, .to = &to);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "The schema allows no value here");
+        mmgr_line_put(&msg, cli_message("schema-check.schema-allows-no-value"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                          .message = &msg, .lines = args->check->lines, .from = from, .to = to,
                          .severity = CLI_BUILD_WARNING, .code = "schema");
@@ -556,7 +559,7 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
             const CliSchemaNode *const value = &args->check->read->node[args->node];
             VerbaLinea msg =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-            mmgr_line_put(&msg, "The schema rules this value out");
+            mmgr_line_put(&msg, cli_message("schema-check.schema-rules-value-out"));
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                              .message = &msg, .lines = args->check->lines, .from = value->from, .to = value->to,
                              .severity = CLI_BUILD_WARNING, .code = "schema-not");

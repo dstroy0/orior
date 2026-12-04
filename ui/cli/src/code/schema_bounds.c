@@ -4,6 +4,7 @@
 // `multipleOf`, with draft 4's boolean exclusive bounds read beside them. The call reports the last bound that it
 // passes. Also a string checked against `minLength` and `maxLength`, counted in characters, and `pattern`
 #include "../../../../includes/arith/arith.h"
+#include "../messages/messages.h"
 #include "schema_internal.h"
 
 typedef struct
@@ -127,11 +128,12 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
         (length < bound))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "This string is ");
-        mmgr_line_decimal(&msg, length, 1u);
-        mmgr_line_put(&msg, " long, shorter than the ");
-        mmgr_line_decimal(&msg, bound, 1u);
-        mmgr_line_put(&msg, " the schema requires");
+        cli_message_put(&(CliMessageCfg){
+            .id = "schema-bounds.string-long-shorter-than",
+            .out = &msg,
+            .number_names = (const char *const[]){"length", "bound"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(length), (unsigned long long)(bound)},
+            .number_count = 2u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                          .message = &msg, .lines = args->check->lines, .from = one->from, .to = one->to,
                          .severity = CLI_BUILD_WARNING, .code = "schema-length");
@@ -143,11 +145,12 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
         (length > bound))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "This string is ");
-        mmgr_line_decimal(&msg, length, 1u);
-        mmgr_line_put(&msg, " long, longer than the ");
-        mmgr_line_decimal(&msg, bound, 1u);
-        mmgr_line_put(&msg, " the schema allows");
+        cli_message_put(&(CliMessageCfg){
+            .id = "schema-bounds.string-long-longer-than",
+            .out = &msg,
+            .number_names = (const char *const[]){"length", "bound"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(length), (unsigned long long)(bound)},
+            .number_count = 2u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                          .message = &msg, .lines = args->check->lines, .from = one->from, .to = one->to,
                          .severity = CLI_BUILD_WARNING, .code = "schema-length");
@@ -160,7 +163,7 @@ void cli_schema_text_check(const CliSchemaBaseMapCtx *args)
                     .pattern_size = size, .text = text, .size = one->text_size) == 0))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "This string does not match the schema's pattern `");
+        mmgr_line_put(&msg, cli_message("schema-bounds.string-does-not-match"));
         mmgr_line_put_n(&msg, pattern, size);
         mmgr_line_ch(&msg, '`');
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,

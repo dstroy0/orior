@@ -6,6 +6,7 @@
 // the status line. A continue, an exit and an end go into the rows and the status line.
 //
 // Here too are the stores' cells, the status line's, and the shown view
+#include "../messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
@@ -451,7 +452,7 @@ EMBED_INLINE void pane_exited(const DebugPaneCtx *args)
     }
     else
     {
-        mmgr_line_put(&line, "The program");
+        mmgr_line_put(&line, cli_message("debug-pane.program"));
     }
     mmgr_line_put(&line, " ended with exit code ");
     if (coded)

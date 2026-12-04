@@ -580,8 +580,12 @@ int cli_db_lite_rows(const CliDbFailureCtx *args)
         {
             args->lite->read_state = 0;
             VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
-            mmgr_line_decimal(&out, args->lite->count, 1u);
-            mmgr_line_put(&out, (args->lite->count == 1ULL) ? " row read" : " rows read");
+            cli_message_put(
+                &(CliMessageCfg){.id = ((args->lite->count == 1ULL)) ? "db-lite.row-read" : "db-lite.rows-read",
+                                 .out = &out,
+                                 .number_names = (const char *const[]){"count"},
+                                 .numbers = (const unsigned long long[]){(unsigned long long)(args->lite->count)},
+                                 .number_count = 1u});
             mmgr_line_finish(&out);
             *done = 1;
             return 1;

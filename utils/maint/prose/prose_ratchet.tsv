@@ -646,19 +646,14 @@ ui/ROADMAP.md	2
 ui/cli/sanitize_ignore.txt	1
 ui/cli/src/builds/compile_db_internal.h	22
 ui/cli/src/builds/gradle.c	3
-ui/cli/src/builds/maven_check.c	1
 ui/cli/src/builds/maven_internal.h	24
 ui/cli/src/builds/version_catalog_aliases.c	1
 ui/cli/src/builds/version_catalog_cells.c	2
-ui/cli/src/builds/version_catalog_check.c	2
-ui/cli/src/builds/version_catalog_entries.c	1
 ui/cli/src/code/git.h	1
 ui/cli/src/code/git_internal.h	19
 ui/cli/src/code/git_written.c	1
 ui/cli/src/code/python_paths.c	1
 ui/cli/src/code/python_paths_internal.h	24
-ui/cli/src/code/references.c	1
-ui/cli/src/code/schema.c	1
 ui/cli/src/code/schema.h	1
 ui/cli/src/code/schema_complete.c	1
 ui/cli/src/code/shape.c	1
@@ -671,7 +666,6 @@ ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/cli_internal.h	2
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1
-ui/cli/src/comms/comms_view.c	1
 ui/cli/src/comms/interface_client.c	5
 ui/cli/src/comms/interface_internal.h	24
 ui/cli/src/comms/interface_serve.c	7
@@ -692,7 +686,6 @@ ui/cli/src/editor/archive_internal.h	1
 ui/cli/src/editor/document.h	1
 ui/cli/src/editor/editorconfig_names.c	1
 ui/cli/src/editor/files_fuzzy.c	1
-ui/cli/src/editor/files_search_pane.c	1
 ui/cli/src/editor/highlight_line.c	2
 ui/cli/src/editor/highlight_store.c	1
 ui/cli/src/editor/vim_commands.c	2
@@ -708,7 +701,6 @@ ui/cli/src/print/page.c	19
 ui/cli/src/print/raster.c	21
 ui/cli/src/programs/disasm_verify_read.c	1
 ui/cli/src/programs/executables_cmake.c	1
-ui/cli/src/programs/executables_steps.c	1
 ui/cli/src/requests/requests_history.c	1
 ui/cli/src/requests/requests_internal.h	1
 ui/cli/src/runs/job_runs.c	29
@@ -730,9 +722,7 @@ ui/cli/src/text/text.c	3
 ui/cli/src/text/text.h	21
 ui/cli/src/toolchains/toolchains.h	2
 ui/cli/src/toolchains/toolchains_path.c	1
-ui/gui/src/changes.c	22
 ui/gui/src/orior.rc	2
-ui/gui/src/preferences.c	3
 ui/gui/src/terminal.c	22
 ui/plugins/ghidra/FunctionsDisassembled.java	10
 ui/plugins/sonarqube/bindings.js	1

@@ -13,6 +13,7 @@
 #include "../text/json_tree.h"
 #include "scons_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // The max names a file imports, and the max names exported matched to them with the bytes they take. Then the max
@@ -178,9 +179,9 @@ static void check_script(const CliSconsScriptCfg *args)
         return;
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    mmgr_line_put(&msg, "No file is at `");
+    mmgr_line_put(&msg, cli_message("scons-check.no-file"));
     mmgr_line_put_n(&msg, args->written, size);
-    mmgr_line_put(&msg, "`, the SConscript this call reads");
+    mmgr_line_put(&msg, cli_message("scons-check.sconscript-call-reads"));
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                      .lines = check->lines, .from = from, .to = to, .severity = CLI_BUILD_ERROR,
                      .code = "scons-script");
@@ -332,7 +333,7 @@ EMBED_INLINE void check_read_file(const SconsCheckCtx *args)
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
         mmgr_line_ch(&msg, '`');
         mmgr_line_put_n(&msg, name, name_size);
-        mmgr_line_put(&msg, "` is imported here, and no SConstruct or SConscript of the project exports it");
+        mmgr_line_put(&msg, cli_message("scons-check.imported-here-no-sconstruct"));
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg,
                          .lines = lines, .from = check->import[at].from, .to = check->import[at].to,
                          .severity = CLI_BUILD_WARNING, .code = "scons-import");

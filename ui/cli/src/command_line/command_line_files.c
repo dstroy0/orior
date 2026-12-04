@@ -278,7 +278,7 @@ EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
     if (EMBED_CALL(files_first, CommandLineFilesCtx, .work_state = args->work_state, .node = check,
                    .name = "settings") == CLI_JSON_NONE)
     {
-        mmgr_line_put(&line, "as it is");
+        mmgr_line_put(&line, cli_message("command-line-files.message"));
     }
     EMBED_CALL(files_join, CommandLineFilesCtx, .work_state = args->work_state, .out = &line, .node = check,
                .name = "settings", .between = " ");

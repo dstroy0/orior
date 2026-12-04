@@ -453,7 +453,8 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         }
         else
         {
-            mmgr_line_put(&line, docker ? "Reading Docker's containers" : "Reading the cluster's pods");
+            mmgr_line_put(&line, (docker) ? cli_message("containers-pane.reading-docker-s-containers")
+                                          : cli_message("containers-pane.reading-cluster-s-pods"));
         }
     }
     else if (s_pane.failed)
@@ -547,7 +548,7 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
                               .cell = cell, .offset = 0ULL, .dst = &report, .bytes = sizeof(report)}))
     {
         VerbaLinea why = {report.why, sizeof(report.why), 0ULL};
-        mmgr_line_put(&why, "The pool has no room for the list.");
+        mmgr_line_put(&why, cli_message("containers-pane.pool-no-room-list"));
         report.why_length = why.at;
         report.kind = s_pane.kind;
     }

@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schema.c: a JSON file checked. That is what prevented it from reading, then its root against the schema that it names
+// schema.c: a JSON file checked: the faults that stopped its read, then its root against the schema that it names
 // or goes by. Also a schema that it names by a URL that impero stores nowhere, noted with the line that fetches it to
 // orior's own folder. The call does not check a file larger than CLI_SCHEMA_LARGEST. One check or completion runs at a
 // time
@@ -8,6 +8,7 @@
 #include "embed_types.h"
 #include "schema_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
@@ -108,8 +109,11 @@ EMBED_INLINE void schema_missing(const SchemaCtx *args)
     EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = place,
                .size = cellul.len(&(CatenaFinitaCfg){.src = place, .cap = CLI_POOL_BYTES}), .from = '\\', .to = '/');
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &args->work->found);
-    mmgr_line_put(&title, "Fetch the schema to ");
-    mmgr_line_put(&title, place);
+    cli_message_put(&(CliMessageCfg){.id = "schema.fetch-schema",
+                                     .out = &title,
+                                     .names = (const char *const[]){"place"},
+                                     .values = (const char *const[]){place},
+                                     .count = 1u});
     char line[CLI_PATH_MAX_LEN * 3u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, "curl -fsSL --create-dirs -o '");

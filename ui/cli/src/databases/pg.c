@@ -81,9 +81,11 @@ int cli_pg_message(const CliPgTypeCtx *args)
         (void)EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = NULL, .size = size);
         char msg_buf[160];
         VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
-        mmgr_line_put(&line, "a message of ");
-        mmgr_line_decimal(&line, size, 1u);
-        mmgr_line_put(&line, " bytes is past the capacity of the buffer impero reads one in");
+        cli_message_put(&(CliMessageCfg){.id = "pg.message-bytes-past-capacity",
+                                         .out = &line,
+                                         .number_names = (const char *const[]){"size"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(size)},
+                                         .number_count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = msg_buf);
         return 0;

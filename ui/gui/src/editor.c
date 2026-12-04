@@ -10,6 +10,7 @@
 #include "../../cli/src/code/symbols.h"
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/editor/document_changes.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/text/text.h"
 #include "gutter.h"
 
@@ -862,7 +863,7 @@ EMBED_INLINE void editor_find_draw(const EditorCtx *args)
     VerbaLinea count = {count_text, sizeof(count_text), 0ULL};
     if (args->editor->frame->find.count == 0ULL)
     {
-        mmgr_line_put(&count, "No results");
+        mmgr_line_put(&count, cli_message("editor.no-results"));
     }
     else
     {

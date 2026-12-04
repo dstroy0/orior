@@ -1049,21 +1049,27 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
             const unsigned int outcome = *TESTS_OUTCOME(at);
             done += (test.given && (outcome != CLI_TESTS_RUNNING) && (outcome != CLI_TESTS_NONE)) ? 1u : 0u;
         }
-        mmgr_line_put(&line, "Running with ");
-        mmgr_line_put(&line, s_tests.runner);
-        mmgr_line_put(&line, " over ");
-        mmgr_line_decimal(&line, s_tests.workers, 1u);
-        mmgr_line_put(&line, (s_tests.workers == 1u) ? " process: " : " processes: ");
-        mmgr_line_decimal(&line, done, 1u);
-        mmgr_line_put(&line, " done.");
+        cli_message_put(&(CliMessageCfg){
+            .id = ((s_tests.workers == 1u)) ? "tests-pane.running-over-process-done"
+                                            : "tests-pane.running-over-processes-done",
+            .out = &line,
+            .names = (const char *const[]){"runner"},
+            .values = (const char *const[]){s_tests.runner},
+            .count = 1u,
+            .number_names = (const char *const[]){"workers", "done"},
+            .numbers = (const unsigned long long[]){(unsigned long long)(s_tests.workers), (unsigned long long)(done)},
+            .number_count = 2u});
     }
     else if (s_ended)
     {
         *args->failed_out = s_tests.failed > 0ULL;
         if ((s_tests.message[0] != '\0') && (s_tests.passed == 0ULL) && (s_tests.failed == 0ULL))
         {
-            mmgr_line_put(&line, "No test ran: ");
-            mmgr_line_put(&line, s_tests.message);
+            cli_message_put(&(CliMessageCfg){.id = "tests-pane.no-test-ran",
+                                             .out = &line,
+                                             .names = (const char *const[]){"message"},
+                                             .values = (const char *const[]){s_tests.message},
+                                             .count = 1u});
         }
         else
         {

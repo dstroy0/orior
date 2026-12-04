@@ -537,8 +537,11 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     g_platform_guard->persistent_buf_release(cell, g_cli_view_owner);
     char said[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea line = {said, sizeof(said), 0ULL};
-    mmgr_line_put(&line, "Language servers stopped: ");
-    mmgr_line_decimal(&line, stopped, 1u);
+    cli_message_put(&(CliMessageCfg){.id = "window-commands.language-servers-stopped",
+                                     .out = &line,
+                                     .number_names = (const char *const[]){"stopped"},
+                                     .numbers = (const unsigned long long[]){(unsigned long long)(stopped)},
+                                     .number_count = 1u});
     (void)mmgr_line_finish(&line);
     cli_notice_post(&(CliNoticesCfg){.text = said, .failed = 0});
 }

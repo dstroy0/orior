@@ -306,11 +306,11 @@ static void profile_output_read(void *context)
     mmgr_line_put(&out, ",\"message\":\"");
     if (!has_code)
     {
-        mmgr_line_put(&out, "The run stopped.");
+        mmgr_line_put(&out, cli_message("profile.run-stopped"));
     }
     else if (code == 0LL)
     {
-        mmgr_line_put(&out, "The run ended.");
+        mmgr_line_put(&out, cli_message("profile.run-ended"));
     }
     else
     {

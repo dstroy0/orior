@@ -275,10 +275,11 @@ EMBED_INLINE int sign_switch(const MysqlSignCtx *args)
     {
         char why[CLI_NAME_MAX_LEN * 2u];
         VerbaLinea line = {why, sizeof(why), 0ULL};
-        mmgr_line_put(&line, "the account signs in by ");
-        mmgr_line_put(&line, plugin);
-        mmgr_line_put(&line, ", which impero does not support: mysql_native_password and caching_sha2_password are "
-                             "supported");
+        cli_message_put(&(CliMessageCfg){.id = "mysql-sign.account-signs-which-impero",
+                                         .out = &line,
+                                         .names = (const char *const[]){"plugin"},
+                                         .values = (const char *const[]){plugin},
+                                         .count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         return 0;

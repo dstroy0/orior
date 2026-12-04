@@ -1102,7 +1102,7 @@ static void requests_send_run(void *context)
     else
     {
         VerbaLinea why = {send->why, sizeof(send->why), 0ULL};
-        mmgr_line_put(&why, "the pool refused the send a pass");
+        mmgr_line_put(&why, cli_message("requests-pane.pool-refused-send-pass"));
         send->why_length = mmgr_line_finish(&why);
     }
     requests_end_pushed(send);
@@ -1502,10 +1502,15 @@ EMBED_INLINE void requests_answer_text(const RequestsPaneCtx *args)
                        EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = args->node, .name = "binary"),
                    .type = CFG_JSON_TRUE))
     {
-        mmgr_line_decimal(
-            line,
-            EMBED_CALL(requests_tenths, RequestsPaneCtx, .json = json, .node = args->node, .name = "size") / 10ULL, 1u);
-        mmgr_line_put(line, " bytes, not text");
+        cli_message_put(
+            &(CliMessageCfg){.id = "requests-pane.bytes-not-text",
+                             .out = line,
+                             .number_names = (const char *const[]){"ull"},
+                             .numbers = (const unsigned long long[]){(
+                                 unsigned long long)(EMBED_CALL(requests_tenths, RequestsPaneCtx, .json = json,
+                                                                .node = args->node, .name = "size") /
+                                                     10ULL)},
+                             .number_count = 1u});
         return;
     }
     const char *const body = EMBED_CALL(requests_string, RequestsPaneCtx, .json = json, .node = args->node,

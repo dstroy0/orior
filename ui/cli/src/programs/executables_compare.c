@@ -5,6 +5,7 @@
 #include "../code/git.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -173,9 +174,11 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
                    .now_size = now_size, .found = &found);
         if (found.count == 0ULL)
         {
-            mmgr_line_put(&print_line, name);
-            mmgr_line_put(&print_line, " is the same, byte for byte, as the last build of commit ");
-            mmgr_line_put(&print_line, short_commit);
+            cli_message_put(&(CliMessageCfg){.id = "executables-compare.same-byte-byte-last",
+                                             .out = &print_line,
+                                             .names = (const char *const[]){"name", "short_commit"},
+                                             .values = (const char *const[]){name, short_commit},
+                                             .count = 2u});
         }
         else
         {

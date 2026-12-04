@@ -380,7 +380,7 @@ static void cli_door_macro_list_run(const CliDoorMacroCfg *args)
     }
     if (listed == 0u)
     {
-        mmgr_line_put(out, "no macros");
+        mmgr_line_put(out, cli_message("macro.no-macros"));
     }
 }
 
@@ -465,7 +465,7 @@ EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
     (void)args;
     if (fields < 2u)
     {
-        mmgr_line_put(&s_macros.line, "\na step has no command");
+        mmgr_line_put(&s_macros.line, cli_message("macro.step-no-command"));
         s_macros.done = 0;
         return 0;
     }
@@ -491,10 +491,15 @@ EMBED_INLINE int macro_step_sent(const DoorMacroOpCtx *args)
                     .count = count, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
-        mmgr_line_put(&s_macros.line, "\nstep ");
-        mmgr_line_decimal(&s_macros.line, s_macros.step + 1u, 1u);
-        mmgr_line_put(&s_macros.line, " not sent: ");
-        mmgr_line_put(&s_macros.line, why);
+        cli_message_put(
+            &(CliMessageCfg){.id = "macro.step-not-sent",
+                             .out = &s_macros.line,
+                             .names = (const char *const[]){"why"},
+                             .values = (const char *const[]){why},
+                             .count = 1u,
+                             .number_names = (const char *const[]){"u"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.step + 1u)},
+                             .number_count = 1u});
         s_macros.done = 0;
         return 0;
     }
@@ -647,8 +652,12 @@ static int cli_door_macro_step_run(const CliDoorMacroCfg *args)
         // the count goes before the gathered lines: the call moves the text up by the count's length
         char head[64];
         VerbaLinea count = {head, sizeof(head), 0ULL};
-        mmgr_line_decimal(&count, s_macros.ran, 1u);
-        mmgr_line_put(&count, (s_macros.ran == 1ULL) ? " step on every host" : " steps on every host");
+        cli_message_put(
+            &(CliMessageCfg){.id = ((s_macros.ran == 1ULL)) ? "macro.step-every-host" : "macro.steps-every-host",
+                             .out = &count,
+                             .number_names = (const char *const[]){"ran"},
+                             .numbers = (const unsigned long long[]){(unsigned long long)(s_macros.ran)},
+                             .number_count = 1u});
         (void)mmgr_line_finish(&count);
         char gathered[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea rest = {gathered, sizeof(gathered), 0ULL};

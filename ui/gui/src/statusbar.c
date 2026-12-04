@@ -6,6 +6,7 @@
 // draws it, or with no raster only lays it out. Thus a press finds what the drawing showed
 #include "statusbar.h"
 #include "../../cli/src/command_line/pool.h"
+#include "../../cli/src/messages/messages.h"
 #include "../../cli/src/text/text.h"
 #include "crumbs.h"
 #include "thread.h"
@@ -53,8 +54,11 @@ void gui_status_selection_text(const GuiStatusbarCfg *args)
                                               : args->status->col - args->status->anchor_col;
     if (lines != 0ULL)
     {
-        mmgr_line_decimal(&line, lines + 1ULL, 1u);
-        mmgr_line_put(&line, " lines selected");
+        cli_message_put(&(CliMessageCfg){.id = "statusbar.lines-selected",
+                                         .out = &line,
+                                         .number_names = (const char *const[]){"ull"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(lines + 1ULL)},
+                                         .number_count = 1u});
     }
     else if (characters != 0ULL)
     {

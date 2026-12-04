@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// version_catalog_entries.c: a version catalog's sections and entries checked. That is what prevented the call from
-// reading it, and a section that it has no place for, with the sections near its name. Also each alias's form and
+// version_catalog_entries.c: the check of the sections and entries of a version catalog. It finds the faults that
+// stopped the read, and a section that it has no place for, with the sections near its name. Also each alias's form and
 // accessor. Then each library, plugin and bundle in its form, against the versions and libraries that the catalog
 // contains. A catalog belongs to the build above its `gradle` folder
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "builds_internal.h"
@@ -247,7 +248,7 @@ EMBED_INLINE void entries_bundle(const VersionCatalogEntriesCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, "The catalog's `[libraries]` has no `");
+        mmgr_line_put(&msg, cli_message("version-catalog-entries.catalog-s-libraries-no"));
         mmgr_line_put_n(&msg, text, member->text_size);
         mmgr_line_ch(&msg, '`');
         const unsigned int finding =
@@ -334,9 +335,9 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
             (memor.cmp(&(MemoriaCfg){.src = s_reserved[at], .other = named, .bytes = (embed_word)head}) == 0))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            mmgr_line_put(&msg, "A library's alias cannot start with `");
+            mmgr_line_put(&msg, cli_message("version-catalog-entries.library-s-alias-cannot"));
             mmgr_line_put_n(&msg, named, head);
-            mmgr_line_put(&msg, "`, the name of a section of the catalog's accessor");
+            mmgr_line_put(&msg, cli_message("version-catalog-entries.name-section-catalog-s"));
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = args->entry->from, .to = args->entry->to,
                              .severity = CLI_BUILD_ERROR, .code = "catalog-alias");

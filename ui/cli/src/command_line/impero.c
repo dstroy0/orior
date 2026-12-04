@@ -4,6 +4,7 @@
 // window specifies which program opens it
 #include "../machine/host.h"
 #include "../machine/overseer.h"
+#include "../messages/messages.h"
 #include "../scripts/scripts.h"
 #include "command_line.h"
 #include "command_line_internal.h"
@@ -47,9 +48,11 @@ static int impero_with(const ImperoCtx *args)
                .out = &launch);
     (void)mmgr_line_finish(&launch);
     VerbaLinea msg = {scratch->msg_buf, sizeof(scratch->msg_buf), 0ULL};
-    mmgr_line_put(&msg, scratch->words);
-    mmgr_line_put(&msg, " acts in the window, which impero opens: imp ");
-    mmgr_line_put(&msg, scratch->words);
+    cli_message_put(&(CliMessageCfg){.id = "impero.acts-window-which-impero",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"words"},
+                                     .values = (const char *const[]){scratch->words},
+                                     .count = 1u});
     EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->msg_buf,
                .size = mmgr_line_ok(&msg) ? msg.at : 0ULL);
     return CLI_WRONG;

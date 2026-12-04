@@ -256,12 +256,16 @@ static void tests_event(const CliEachJsonSizeCfg *args)
                            .length_pointer = NULL);
             char line[CLI_PATH_MAX_LEN + 64u];
             VerbaLinea covered = {line, sizeof(line), 0ULL};
-            mmgr_line_put(&covered, (name != NULL) ? name : "");
-            mmgr_line_put(&covered, ": ");
-            mmgr_line_decimal(&covered, ran_count, 1u);
-            mmgr_line_put(&covered, " of ");
-            mmgr_line_decimal(&covered, ran_count + missed_count, 1u);
-            mmgr_line_put(&covered, " lines ran");
+            cli_message_put(&(CliMessageCfg){
+                .id = "at-terminal-tests.lines-ran",
+                .out = &covered,
+                .names = (const char *const[]){"name"},
+                .values = (const char *const[]){(name != NULL) ? name : ""},
+                .count = 1u,
+                .number_names = (const char *const[]){"ran_count", "missed_count"},
+                .numbers = (const unsigned long long[]){(unsigned long long)(ran_count),
+                                                        (unsigned long long)(ran_count + missed_count)},
+                .number_count = 2u});
             EMBED_CALL(tests_line_append, AtTerminalTestsCtx, .report = report, .lines = &report->covered, .text = line,
                        .size = mmgr_line_ok(&covered) ? covered.at : 0ULL);
         }
@@ -439,8 +443,11 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
     int done = 1;
     if (positions == 0u)
     {
-        mmgr_line_put(out, from);
-        mmgr_line_put(out, " contains the settings this machine has.");
+        cli_message_put(&(CliMessageCfg){.id = "at-terminal-tests.contains-settings-machine",
+                                         .out = out,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){from},
+                                         .count = 1u});
     }
     else
     {

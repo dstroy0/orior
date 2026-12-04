@@ -3,6 +3,7 @@
 // recording_replay.c: where the replay goes and what it stops at. That is a step forward or back, a stop at a
 // breakpoint or a raise, and a frame's last step. Also the reported stop, the paths that it compares, and a frame as a
 // stack frame
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -261,11 +262,11 @@ void cli_replay_stopped_send(const CliRecordingDapReasonCtx *args)
     mmgr_line_put(&out, "\",\"description\":\"");
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "end", .cap = CLI_POOL_BYTES}))
     {
-        mmgr_line_put(&out, "the end of the recording");
+        mmgr_line_put(&out, cli_message("recording-replay.end-recording"));
     }
     else if (cellul.eq(&(CatenaFinitaCfg){.src = args->reason, .other = "start", .cap = CLI_POOL_BYTES}))
     {
-        mmgr_line_put(&out, "the start of the recording");
+        mmgr_line_put(&out, cli_message("recording-replay.start-recording"));
     }
     else
     {

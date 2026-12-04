@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// executables_steps.c: the job that builds a program that the tree's scripts make. That is what it declares of itself,
+// executables_steps.c: the job that builds a program from the scripts of the tree. It holds its declaration of itself,
 // and its steps, each run with the build's own tool
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "executables_internal.h"
 
@@ -124,28 +125,29 @@ int cli_executables_job_begin(const CliExecutablesRootCtx *args)
     }
     else if (args->exe->type == CLI_TYPE_DOTNET)
     {
-        mmgr_line_put(&about, "dotnet builds ");
-        mmgr_line_put(&about, script);
-        mmgr_line_put(&about, " by the configuration chosen, as its files or published as one file with its native "
-                              "libraries inside it.");
+        cli_message_put(&(CliMessageCfg){.id = "executables-steps.dotnet-builds-configuration-chosen",
+                                         .out = &about,
+                                         .names = (const char *const[]){"script"},
+                                         .values = (const char *const[]){script},
+                                         .count = 1u});
     }
     else if (args->exe->type == CLI_TYPE_ZIG)
     {
-        mmgr_line_put(&about, "zig builds ");
-        mmgr_line_put(&about, script);
-        mmgr_line_put(&about, " into its zig-out, ");
-        mmgr_line_put(&about, args->exe->name);
-        mmgr_line_put(&about, " among the executables it installs.");
+        cli_message_put(&(CliMessageCfg){.id = "executables-steps.zig-builds-into-zig",
+                                         .out = &about,
+                                         .names = (const char *const[]){"script", "name"},
+                                         .values = (const char *const[]){script, args->exe->name},
+                                         .count = 2u});
     }
     else if (args->exe->type == CLI_TYPE_PYINSTALLER)
     {
         char made[CLI_PATH_MAX_LEN];
         EMBED_CALL(cli_under_folder, ExecutablesStepsCtx, .folder = folder, .inner = args->exe->detail, .out = made);
-        mmgr_line_put(&about, "PyInstaller, run by the project's Python, freezes ");
-        mmgr_line_put(&about, script);
-        mmgr_line_put(&about, " into ");
-        mmgr_line_put(&about, made);
-        mmgr_line_ch(&about, '.');
+        cli_message_put(&(CliMessageCfg){.id = "executables-steps.pyinstaller-run-project-s",
+                                         .out = &about,
+                                         .names = (const char *const[]){"script", "made"},
+                                         .values = (const char *const[]){script, made},
+                                         .count = 2u});
     }
     else if (args->exe->type == CLI_TYPE_NPM)
     {

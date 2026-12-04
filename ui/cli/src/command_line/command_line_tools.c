@@ -104,7 +104,7 @@ static void tools_plugin_row(const CliEachPluginCfg *args)
                          .err_msg = &err_msg, .owner = g_cli_command_line_owner);
         g_platform_guard->persistent_buf_release(unread.node, mmgr_owner_of_buf(platform_pool_series(), unread.node));
         VerbaLinea name = {row->name, sizeof(row->name), 0ULL};
-        mmgr_line_put(&name, "does not read: ");
+        mmgr_line_put(&name, cli_message("command-line-tools.does-not-read"));
         mmgr_line_put_n(&name, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         (void)mmgr_line_finish(&name);
         row->opens[0] = '\0';
@@ -210,8 +210,11 @@ int cli_plugins_list(void)
     if (EMBED_CALL(cli_folder_internal.home_plugins, CliFolderCtx, .folder_out = folder))
     {
         VerbaLinea line = {listing->line, sizeof(listing->line), 0ULL};
-        mmgr_line_put(&line, "\nthe reader's plugins: ");
-        mmgr_line_put(&line, folder);
+        cli_message_put(&(CliMessageCfg){.id = "command-line-tools.reader-s-plugins",
+                                         .out = &line,
+                                         .names = (const char *const[]){"folder"},
+                                         .values = (const char *const[]){folder},
+                                         .count = 1u});
         EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = listing->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
@@ -370,9 +373,11 @@ EMBED_INLINE void tools_flag_refused(const CommandLineToolsCtx *args)
         return;
     }
     VerbaLinea line = {args->scratch->line, sizeof(args->scratch->line), 0ULL};
-    mmgr_line_put(&line, "new-plugin takes no ");
-    mmgr_line_put(&line, args->name);
-    mmgr_line_put(&line, ": imp help names what it takes");
+    cli_message_put(&(CliMessageCfg){.id = "command-line-tools.new-plugin-takes-no",
+                                     .out = &line,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){args->name},
+                                     .count = 1u});
     EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->scratch->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
@@ -572,9 +577,11 @@ static int cli_toolchain_add_with(const CliCommandLineOutErrMsgCtx *args, CliToo
     {
         return 0;
     }
-    mmgr_line_put(args->out, "added ");
-    mmgr_line_put(args->out, id);
-    mmgr_line_put(args->out, ": imp file toolchains lists it");
+    cli_message_put(&(CliMessageCfg){.id = "command-line-tools.added-imp-file-toolchains",
+                                     .out = args->out,
+                                     .names = (const char *const[]){"id"},
+                                     .values = (const char *const[]){id},
+                                     .count = 1u});
     return 1;
 }
 

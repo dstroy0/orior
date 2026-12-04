@@ -370,8 +370,11 @@ int cli_db_export(const CliDbOutCfg *args)
     {
         char msg_buf[CLI_PATH_MAX_LEN + 64u];
         VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
-        mmgr_line_put(&line, path);
-        mmgr_line_put(&line, ": the file could not be written");
+        cli_message_put(&(CliMessageCfg){.id = "db-export.file-could-not-written",
+                                         .out = &line,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = msg_buf);
         return 0;

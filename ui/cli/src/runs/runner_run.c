@@ -280,8 +280,11 @@ static int cli_step(const RunnerRunCtx *args)
         mmgr_line_finish(&err_msg);
         char line_text[CLI_PATH_MAX_LEN + 32u];
         VerbaLinea could = {line_text, sizeof(line_text), 0ULL};
-        mmgr_line_put(&could, "could not start: ");
-        mmgr_line_put(&could, why);
+        cli_message_put(&(CliMessageCfg){.id = "runner-run.could-not-start",
+                                         .out = &could,
+                                         .names = (const char *const[]){"why"},
+                                         .values = (const char *const[]){why},
+                                         .count = 1u});
         mmgr_line_finish(&could);
         EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = run, .text = line_text);
         *has_code = 0;

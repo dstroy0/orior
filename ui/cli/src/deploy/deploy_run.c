@@ -70,7 +70,7 @@ static void run_send(void *context)
     CliDeployWork *const work = cli_deploy_work_taken();
     if (work == NULL)
     {
-        mmgr_line_put(&why, "the cells cannot meet what the place's send works in");
+        mmgr_line_put(&why, cli_message("deploy-run.cells-cannot-meet-what"));
     }
     const int sent =
         (work != NULL) && EMBED_CALL(cli_deploy_err_msg_internal.send_to, CliDeployErrMsgCtx, .work = work,
@@ -160,20 +160,24 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
     CliDeployRun *const run = args->run;
     char line[(4u * CLI_PATH_MAX_LEN) + 128u];
     VerbaLinea print_buf = {line, sizeof(line), 0ULL};
-    mmgr_line_decimal(&print_buf, run->sents, 1u);
-    mmgr_line_put(&print_buf, " files of ");
-    mmgr_line_put(&print_buf, run->deployment.from);
-    mmgr_line_put(&print_buf, " go to ");
-    mmgr_line_decimal(&print_buf, run->positions, 1u);
-    mmgr_line_put(&print_buf, " places");
+    cli_message_put(&(CliMessageCfg){
+        .id = "deploy-run.files-go-places",
+        .out = &print_buf,
+        .names = (const char *const[]){"from"},
+        .values = (const char *const[]){run->deployment.from},
+        .count = 1u,
+        .number_names = (const char *const[]){"sents", "positions"},
+        .numbers = (const unsigned long long[]){(unsigned long long)(run->sents), (unsigned long long)(run->positions)},
+        .number_count = 2u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_buf);
     for (unsigned int at = 0u; at < run->outs; at += 1u)
     {
         print_buf.at = 0ULL;
-        mmgr_line_put(&print_buf, "left out: ");
-        mmgr_line_put(&print_buf, run->out[at].path);
-        mmgr_line_put(&print_buf, ", by ");
-        mmgr_line_put(&print_buf, run->out[at].text);
+        cli_message_put(&(CliMessageCfg){.id = "deploy-run.left-out",
+                                         .out = &print_buf,
+                                         .names = (const char *const[]){"path", "text"},
+                                         .values = (const char *const[]){run->out[at].path, run->out[at].text},
+                                         .count = 2u});
         EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_buf);
     }
     for (unsigned int index = 0u; index < run->positions; index += 1u)
@@ -271,7 +275,7 @@ EMBED_INLINE int run_fail(const DeployRunCtx *args)
         ((unsigned long long)run->positions * (CLI_ERR_MSG_MAX_LEN + (2ULL * CLI_PATH_MAX_LEN) + 8ULL)) + 128ULL;
     char *const print_text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_deploy_owner);
     VerbaLinea print_buf = mmgr_line_over(print_text, capacity);
-    mmgr_line_put(&print_buf, "no machine was turned to the new release, and each runs the release it had: ");
+    mmgr_line_put(&print_buf, cli_message("deploy-run.no-machine-turned-new"));
     for (unsigned int index = 0u; index < run->positions; index += 1u)
     {
         if (args->run->sending[index].sent &&
