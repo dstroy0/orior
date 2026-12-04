@@ -106,13 +106,12 @@ int cli_executables_job_begin(const CliExecutablesRootCtx *args)
         const int cmake = args->exe->type == CLI_TYPE_CMAKE;
         EMBED_CALL(cli_executables_out_internal.build_folder, CliExecutablesOutCtx, .root = args->root,
                    .script = args->exe->script, .tool = cmake ? "cmake" : "meson", .out = build);
-        mmgr_line_put(&about, cmake ? "CMake configures " : "Meson sets up ");
-        mmgr_line_put(&about, script);
-        mmgr_line_put(&about, cmake ? " into " : " in ");
-        mmgr_line_put(&about, build);
-        mmgr_line_put(&about, cmake ? "<config> and builds its " : "<buildtype> and compiles its ");
-        mmgr_line_put(&about, args->exe->name);
-        mmgr_line_put(&about, cmake ? " target." : " executable.");
+        cli_message_put(
+            &(CliMessageCfg){.id = cmake ? "executables-steps.cmake-builds" : "executables-steps.meson-builds",
+                             .out = &about,
+                             .names = (const char *const[]){"script", "folder", "name"},
+                             .values = (const char *const[]){script, build, args->exe->name},
+                             .count = 3u});
     }
     else if (args->exe->type == CLI_TYPE_GO)
     {

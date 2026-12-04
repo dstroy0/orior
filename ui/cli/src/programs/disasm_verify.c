@@ -371,7 +371,7 @@ EMBED_INLINE int verify_readings_run(const DisasmVerifyCtx *args)
     {
         (void)mmgr_line_finish(err_msg);
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = (ghidra == NULL) ? err_msg->out : "the readings' cells could not be taken");
+                   .text = (ghidra == NULL) ? err_msg->out : cli_message("disasm-verify.no-memory"));
     }
     else
     {
@@ -403,9 +403,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
                                           .required = required, .requested_out = &requested_count);
     if (module == NULL)
     {
-        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text =
-                       "disasm-verify takes the module to verify, and --function, --toolchain and --target after it");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = cli_message("disasm-verify.usage"));
         return CLI_NO_CODE;
     }
     const CliDisasmToolchain *const toolchain =
@@ -417,9 +415,7 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     {
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = (err_msg.at > 0ULL)
-                               ? err_buf
-                               : "no orior project contains the working folder, and ORIOR_ROOT names none");
+                   .text = (err_msg.at > 0ULL) ? err_buf : cli_message("disasm-verify.no-project"));
         return CLI_NO_CODE;
     }
     const char *const relative = EMBED_CALL(verify_relative, DisasmVerifyCtx, .module = module, .top = top);
@@ -516,9 +512,8 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
     {
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text = mmgr_line_ok(&err_msg) && (err_msg.at > 0ULL)
-                               ? err_buf
-                               : "the program contains none of the module's functions");
+                   .text = mmgr_line_ok(&err_msg) && (err_msg.at > 0ULL) ? err_buf
+                                                                         : cli_message("disasm-verify.no-functions"));
     }
     else
     {

@@ -47,7 +47,6 @@ typedef struct
     unsigned long long count;
     const char *one;
     const char *many;
-    const char *after;
     int passed;
     unsigned long long math;
     unsigned long long blocked;
@@ -207,14 +206,31 @@ static void report_sort(const ValidateReportCtx *args)
         .dst = found + args->from, .src = sorting + args->from, .bytes = (args->to - args->from) * sizeof(found[0])});
 }
 
-// a count and its noun, `one` where it is 1 and `many` otherwise, a "; " before it where the verdict reports something
+// a count in its sentence, from the catalog ID `one` where it is 1 and `many` otherwise. A "; " goes before it where
+// the verdict reports something
 EMBED_INLINE void report_on_count(const ValidateReportCtx *args)
 {
     mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
-    mmgr_line_decimal(args->out, args->count, 1u);
-    mmgr_line_ch(args->out, ' ');
-    mmgr_line_put(args->out, (args->count == 1ULL) ? args->one : args->many);
-    mmgr_line_put(args->out, args->after);
+    cli_message_put(&(CliMessageCfg){.id = (args->count == 1ULL) ? args->one : args->many,
+                                     .out = args->out,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){args->count},
+                                     .number_count = 1u});
+}
+
+// A raised barrier: its name, and its key in the barriers of the tool
+typedef struct
+{
+    const char *name;
+    unsigned int key;
+} ValidateRaised;
+
+// the order of two raised barriers, by name: below 0, 0 or above 0
+static int report_raised_order(const void *left, const void *right)
+{
+    const ValidateRaised *const one = (const ValidateRaised *)left;
+    const ValidateRaised *const other = (const ValidateRaised *)right;
+    return EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = one->name, .other_pointer = other->name);
 }
 
 // the verdict: whether the check ran out of time or passes, the errors, and the places that a limit stops. Also the
@@ -247,56 +263,63 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
     if (args->math > 0ULL)
     {
         EMBED_CALL(report_on_count, ValidateReportCtx, .work = args->work, .out = args->out, .count = args->math,
-                   .one = "error", .many = "errors", .after = " in the mathematics");
+                   .one = "validate-report.math-error", .many = "validate-report.math-errors");
     }
     if (args->blocked > 0ULL)
     {
         EMBED_CALL(report_on_count, ValidateReportCtx, .work = args->work, .out = args->out, .count = args->blocked,
-                   .one = "place", .many = "places", .after = " a limit stops past its ceiling");
+                   .one = "validate-report.limit-place", .many = "validate-report.limit-places");
     }
-    unsigned int keys[CLI_VALIDATE_BARRIERS];
+    // the raised barriers, collected and then sorted once by name
+    ValidateRaised raised[CLI_VALIDATE_BARRIERS];
+    ValidateRaised room[CLI_VALIDATE_BARRIERS];
     unsigned int lifted = 0u;
     for (unsigned int key = 0u; key < tool->barrier_count; key += 1u)
     {
-        if (!args->work->lifted[key])
+        if (args->work->lifted[key])
         {
-            continue;
+            raised[lifted] = (ValidateRaised){tool->barriers[key].name, key};
+            lifted += 1u;
         }
-        unsigned int place = lifted;
-        while ((place > 0u) &&
-               (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = tool->barriers[keys[place - 1u]].name,
-                           .other_pointer = tool->barriers[key].name) > 0))
-        {
-            keys[place] = keys[place - 1u];
-            place -= 1u;
-        }
-        keys[place] = key;
-        lifted += 1u;
     }
+    (void)memor.sort(&(MemoriaCfg){
+        .dst = raised, .scratch = room, .count = lifted, .bytes = sizeof(raised[0]), .order = report_raised_order});
     if (lifted > 0u)
     {
-        mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; once lifted to " : "once lifted to ");
-        int printed = 0;
+        char settings[VALIDATE_REPORT_SETTING * CLI_VALIDATE_BARRIERS];
+        VerbaLinea settings_line = {settings, sizeof(settings), 0ULL};
         for (unsigned int at = 0u; at < lifted; at += 1u)
         {
-            if (args->work->has_grown[keys[at]])
+            if (args->work->has_grown[raised[at].key])
             {
-                mmgr_line_put(args->out, printed ? ", " : "");
-                EMBED_CALL(report_setting, ValidateReportCtx, .work = args->work, .out = args->out, .key = keys[at]);
-                printed = 1;
+                mmgr_line_put(&settings_line, (settings_line.at > 0ULL) ? ", " : "");
+                EMBED_CALL(report_setting, ValidateReportCtx, .work = args->work, .out = &settings_line,
+                           .key = raised[at].key);
             }
         }
+        (void)mmgr_line_finish(&settings_line);
+        mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
+        cli_message_put(&(CliMessageCfg){.id = "validate-report.raised-to",
+                                         .out = args->out,
+                                         .names = (const char *const[]){"settings"},
+                                         .values = (const char *const[]){settings},
+                                         .count = 1u});
     }
     if (args->work->own_size > 0ULL)
     {
-        mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; the file's own " : "the file's own ");
-        mmgr_line_put_n(args->out, args->work->own, args->work->own_size);
+        mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
+        cli_message_put(&(CliMessageCfg){.id = "validate-report.own-settings",
+                                         .out = args->out,
+                                         .names = (const char *const[]){"settings"},
+                                         .values = (const char *const[]){args->work->own},
+                                         .sizes = (const unsigned long long[]){args->work->own_size},
+                                         .count = 1u});
     }
     if (args->untrusted->at > 0ULL)
     {
-        mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
-        mmgr_line_put_n(args->out, args->untrusted->out, args->untrusted->at);
-        mmgr_line_put(args->out, " rest on axioms past ");
+        // the trusted axioms as one list, then the sentence that names them and the theorems
+        char axioms[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea axioms_line = {axioms, sizeof(axioms), 0ULL};
         for (unsigned int index = 0u;
              EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = json,
                         .array = tool->trusted, .index = index) != CLI_JSON_NONE;
@@ -307,9 +330,17 @@ EMBED_INLINE void report_verdict(const ValidateReportCtx *args)
                            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                               .json_read = json, .array = tool->trusted, .index = index),
                            .length_pointer = NULL);
-            mmgr_line_put(args->out, (index > 0u) ? ", " : "");
-            mmgr_line_put(args->out, axiom);
+            mmgr_line_put(&axioms_line, (index > 0u) ? ", " : "");
+            mmgr_line_put(&axioms_line, axiom);
         }
+        (void)mmgr_line_finish(&axioms_line);
+        mmgr_line_put(args->out, (args->out->at > 0ULL) ? "; " : "");
+        cli_message_put(&(CliMessageCfg){.id = "validate-report.untrusted-axioms",
+                                         .out = args->out,
+                                         .names = (const char *const[]){"theorems", "axioms"},
+                                         .values = (const char *const[]){args->untrusted->out, axioms},
+                                         .sizes = (const unsigned long long[]){args->untrusted->at, CLI_MESSAGE_WHOLE},
+                                         .count = 2u});
     }
 }
 
