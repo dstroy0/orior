@@ -492,8 +492,12 @@ static void symbols_far_job(const CliServersJobCfg *args)
         const unsigned long long path_bytes =
             cellul.len(&(CatenaFinitaCfg){.src = path, .cap = job->size - 8ULL}) + 1ULL;
         const char *const state = path + path_bytes;
+        // A path whose 0 is not in the fields ends at the 0 past them. Its state then starts past the cell, and so the
+        // call measures none, and the text's place past the fields refuses the ask
         const unsigned long long state_bytes =
-            cellul.len(&(CatenaFinitaCfg){.src = state, .cap = job->size - 8ULL - path_bytes}) + 1ULL;
+            (path_bytes <= (job->size - 8ULL))
+                ? (cellul.len(&(CatenaFinitaCfg){.src = state, .cap = job->size - 8ULL - path_bytes}) + 1ULL)
+                : 1ULL;
         const unsigned long long text_at = 8ULL + path_bytes + state_bytes;
         // the store holds pointers, and so it lies in a cell of its own, aligned there, and goes into the message after
         CliSignatureStore *const store =
