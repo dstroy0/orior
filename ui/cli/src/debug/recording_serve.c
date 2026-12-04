@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// recording_serve.c: the run a replay steps through: the program run under the shim, its output reported as it comes,
-// the recording read when the run ends and what it contains reported, and the run ended
+// recording_serve.c: the run that a replay steps through. The shim runs the program and reports its output as it
+// comes. When the run ends, the file reads the recording, reports what it holds, and ends the run
 #include "../messages/messages.h"
 #include "../tests/test_runs.h"
 #include "../toolchains/toolchains.h"
@@ -11,8 +11,8 @@
 
 // the bytes of one line of the run's output reported
 #define CLI_RECORDING_OUTPUT_LINE 65536u
-// One reader of the run's output or errors: the pipe, the category its lines are reported as, the line so far, and the
-// event that reports it
+// One reader of the output or the errors of the run: the pipe, and the category of its lines in the report. Then the
+// line so far, and the event that reports it
 typedef struct
 {
     unsigned long long pipe;
@@ -22,9 +22,9 @@ typedef struct
     CliThread thread;
 } CliRecordingReader;
 
-// the run being recorded: its process, whether it goes on not ended by the adapter, whether its readers go on, the
-// adapter they report to, its out file, the readers, its words and PATH, and the count of runs recorded, which names
-// each out file
+// The run under the recorder: its process, and whether it continues while the adapter has not ended it. Then whether
+// its readers continue, and the adapter that they report to. Then its out file, the readers, its words and PATH. Last,
+// the count of recorded runs, which gives the name of each out file
 static PlatformProgram s_running;
 static int s_has_running;
 static embed_atomic_u32 s_going;
@@ -162,8 +162,8 @@ static void serve_read(void *context)
         mmgr_line_put(&out, "null");
     }
     mmgr_line_ch(&out, '}');
-    // the run is let go before the adapter is passed its recording, so that a record that waits on this end, on the
-    // adapter's own thread, does not wait on the adapter taking the message
+    // The call lets the run go before it gives the recording to the adapter. A record that waits on this end, on the
+    // thread of the adapter, then does not wait while the adapter takes the message
     CliDap *const dap = s_dap;
     EMBED_ATOMIC_STORE(&s_going, 0u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
@@ -173,7 +173,7 @@ static void serve_read(void *context)
 }
 
 // the program run under the recorder, the shim given it as its input, its output sent as it comes: 1, or 0 with why
-// given. A run the replay was recording before is ended first
+// given. The call first ends a run that the replay recorded before
 int cli_recording_run(const CliRecordingDapCtx *args)
 {
     CliDap *dap = args->dap;
@@ -262,8 +262,8 @@ int cli_recording_run(const CliRecordingDapCtx *args)
     return 1;
 }
 
-// the recording the recorder wrote read, what it contains sent, and the replay stopped at the first breakpoint it
-// reaches, or the first raise where raises stop it, or at its first step
+// The call reads the recording from the recorder and sends what it holds. The replay stops at the first breakpoint
+// that it reaches, or at the first raise where raises stop it. Otherwise it stops at its first step
 void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
 {
     CliDap *dap = args->dap;
@@ -306,31 +306,23 @@ void cli_recording_on_record(const CliRecordingDapJsonCtx *args)
     }
     char line_buf[512];
     VerbaLinea line = {line_buf, sizeof(line_buf), 0ULL};
-    if (recording->step_count == 0u)
-    {
-        mmgr_line_put(&line, "The run did not run a line of the project's own code. There is nothing to step through.\n");
-    }
-    else if (recording->cut)
-    {
-        mmgr_line_put(&line, "The recording contains the first ");
-        mmgr_line_decimal(&line, recording->step_count, 1u);
-        mmgr_line_put(&line, " lines the run ran, and stops there.\n");
-    }
-    else
-    {
-        mmgr_line_put(&line, "The recording contains the ");
-        mmgr_line_decimal(&line, recording->step_count, 1u);
-        mmgr_line_put(&line, " lines the run ran; it ended with exit code ");
-        if (has_code)
-        {
-            mmgr_line_decimal_signed(&line, code);
-        }
-        else
-        {
-            mmgr_line_put(&line, "unknown");
-        }
-        mmgr_line_put(&line, ".\n");
-    }
+    char number[32];
+    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    mmgr_line_decimal_signed(&number_line, code);
+    (void)mmgr_line_finish(&number_line);
+    const char *const whole = has_code ? "recording-serve.recorded-exit-code" : "recording-serve.recorded-exit-unknown";
+    const char *const said = (recording->step_count == 0u) ? "recording-serve.nothing-recorded"
+                             : recording->cut              ? "recording-serve.recorded-first"
+                                                           : whole;
+    cli_message_put(&(CliMessageCfg){.id = said,
+                                     .out = &line,
+                                     .names = (const char *const[]){"code"},
+                                     .values = (const char *const[]){number},
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){recording->step_count},
+                                     .number_count = 1u});
+    mmgr_line_ch(&line, '\n');
     char event_buf[1024];
     VerbaLinea event = {event_buf, sizeof(event_buf), 0ULL};
     mmgr_line_put(&event, "{\"type\":\"event\",\"event\":\"output\",\"body\":{\"category\":\"console\",\"output\":");

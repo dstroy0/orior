@@ -1,18 +1,23 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_notebook_cells.c: an open notebook's model: a Jupyter notebook and a percent script read as the same rows, a row
-// found among the cells' starts, a kernel's messages applied by the step to the cell their run is bound to and to the
-// model their context is, one located until its run is bound, the ring sized to the bytes pending and released
-// drained, the out of date marks and their sentence, the sentences the rows show, the save and the changed mark, and the
-// frame positioned and released with the owner's bytes back where they began, the top moved and stopped at the last row
+// test_notebook_cells.c: the model of an open notebook. A Jupyter notebook and a percent script read as the same rows.
+// The checks find a row among the starts of the cells.
+//
+// The step applies the messages of a kernel to the cell of their run, and to the model of their context. A message
+// stays in place until its run has a cell. The ring takes the size of the pending bytes, and the step releases it when
+// it is empty.
+//
+// The checks also read the out of date marks and their sentence, the sentences of the rows, the save and the changed
+// mark. The frame takes its place and the step releases it, with the bytes of the owner back at their start. The top
+// moves and stops at the last row
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_edit.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
 #include "utils/test/ui/cli/support/cli_unity.h"
 #include "utils/test/ui/cli/support/notebook_model_unity.h"
 
-// a notebook of three cells, code, markdown and code, the first with a stream printed, and the same cells as a
-// percent script and as a notebook with no outputs
+// A notebook of three cells, code, markdown and code, where the first prints a stream. Then the same cells as a percent
+// script, and as a notebook with no outputs
 static const char s_notebook[] =
     "{\"cells\":[{\"cell_type\":\"code\",\"execution_count\":1,\"id\":\"a\",\"metadata\":{},\"outputs\":[{\"name\":"
     "\"stdout\",\"output_type\":\"stream\",\"text\":[\"hi\\n\"]}],\"source\":[\"x = 1\\n\",\"print(x)\"]},{\"cell_type\":"
@@ -58,7 +63,8 @@ static CliNotebookRow row_of(const char *key, unsigned int at)
     return row;
 }
 
-// a kernel's message of `msg_type` answering `parent` with `content` passed to the receiver as the model's kernel
+// a message of `msg_type` from the kernel, the answer to `parent` with `content`, given to the receiver as the kernel
+// of the model
 static void received(CliNotebookModel *model, const char *msg_type, const char *parent, const char *content)
 {
     char message[1u << 15u];
@@ -217,7 +223,7 @@ void test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared(void)
 {
     CliNotebookModel *const model = opened("nb:a", "one.ipynb", s_notebook);
     TEST_ASSERT_NULL(model->ring_cell);
-    // a text past the ring's least capacity, so the second message grows it
+    // a text past the least capacity of the ring: the second message makes the ring larger
     static char s_long[CLI_NOTEBOOK_RING_LEAST + 4096u];
     VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
     mmgr_line_put(&line, "{\"name\":\"stdout\",\"text\":\"");
@@ -267,12 +273,12 @@ void test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes
                                         .input = &typed, .err_msg = &err_msg));
     TEST_ASSERT_EQUAL_INT(1, notebook_cell_at(model, 2u).stale);
     sentence_is("nb:a", CLI_NOTEBOOK_TEXT_STALE, 2u, CLI_NOTEBOOK_NONE,
-                "Out of date: it is on cell 1, changed, run again or deleted since this cell ran");
+                "Out of date: cell 1 changed, ran again or was deleted after this cell ran");
     TEST_ASSERT_EQUAL_INT(1,
                           EMBED_CALL(cli_notebook_edit_cell.remove, CliNotebookEditCellCfg, .key = "nb:a", .cell = 0u));
     TEST_ASSERT_EQUAL_INT(1, notebook_cell_at(model, 1u).stale);
     sentence_is("nb:a", CLI_NOTEBOOK_TEXT_STALE, 1u, CLI_NOTEBOOK_NONE,
-                "Out of date: it is on a cell since deleted, changed, run again or deleted since this cell ran");
+                "Out of date: a deleted cell changed, ran again or was deleted after this cell ran");
     (void)EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = "nb:a", .err_msg = &err_msg);
     TEST_ASSERT_EQUAL_INT(0, notebook_cell_at(model, 1u).stale);
     TEST_ASSERT_EQUAL_UINT(0u, model->gone_count);
@@ -291,7 +297,7 @@ void test_the_sentences_the_rows_show(void)
     sentence_is("nb:a", CLI_NOTEBOOK_TEXT_COUNT, 2u, CLI_NOTEBOOK_NONE, "[*]");
     third.running = 0;
     notebook_cell_set(model, 2u, &third);
-    sentence_is("nb:a", CLI_NOTEBOOK_TEXT_STATE, CLI_NOTEBOOK_NONE, CLI_NOTEBOOK_NONE, "no kernel");
+    sentence_is("nb:a", CLI_NOTEBOOK_TEXT_STATE, CLI_NOTEBOOK_NONE, CLI_NOTEBOOK_NONE, "No kernel");
     sentence_is("nb:a", CLI_NOTEBOOK_TEXT_PLACEHOLDER, 1u, CLI_NOTEBOOK_NONE, "Markdown");
     // an output of a hundred lines cut to its first and last forty
     EMBED_CALL(cli_notebook_model_internal.bound, CliNotebookModelCtx, .model = model, .cell = 2u, .id = "long");
@@ -310,7 +316,7 @@ void test_the_sentences_the_rows_show(void)
     const unsigned int output = notebook_cell_at(model, 2u).output_first;
     TEST_ASSERT_EQUAL_UINT(100u, notebook_output_at(model, output).lines);
     TEST_ASSERT_EQUAL_UINT((2u * CLI_NOTEBOOK_CUT_LINES) + 1u, notebook_output_at(model, output).rows);
-    sentence_is("nb:a", CLI_NOTEBOOK_TEXT_CUT, 2u, output, "... 20 lines ...");
+    sentence_is("nb:a", CLI_NOTEBOOK_TEXT_CUT, 2u, output, "... 20 lines hidden ...");
     sentence_is("nb:a", CLI_NOTEBOOK_TEXT_MORE, 2u, output, "Show all 100 lines");
     const unsigned int rows = EMBED_CALL(cli_notebook_cells_row.rows, CliNotebookCellsRowCfg, .key = "nb:a");
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_edit_menu.command, CliNotebookEditMenuCfg, .key = "nb:a",

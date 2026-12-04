@@ -136,7 +136,7 @@ void test_docker_lists_each_container_with_its_image_status_and_run(void)
     docker_read();
     const CliContainersPaneStatus status = status_read();
     TEST_ASSERT_FALSE(status.failed);
-    TEST_ASSERT_EQUAL_STRING("Docker: 2 containers, 1 runs, 1 out of the list, a text past its bytes", status.text);
+    TEST_ASSERT_EQUAL_STRING("Docker: 2 containers, 1 running, 1 dropped (text too long)", status.text);
     TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_containers_pane.rows, CliContainersPaneCfg, .kind = 0u));
     CliContainersPaneRow row;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 0u, .row = &row));
@@ -157,7 +157,7 @@ void test_kubectl_lists_each_pod_with_its_containers_and_phase(void)
     EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg, .kind = CLI_CONTAINERS_PODS);
     TEST_ASSERT_TRUE(run_taken());
     const CliContainersPaneStatus status = status_read();
-    TEST_ASSERT_EQUAL_STRING("Kubernetes: 2 pods, 1 runs", status.text);
+    TEST_ASSERT_EQUAL_STRING("Kubernetes: 2 pods, 1 running", status.text);
     TEST_ASSERT_EQUAL_UINT(CLI_CONTAINERS_PODS, status.kind);
     CliContainersPaneRow row;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 0u, .row = &row));
@@ -184,7 +184,7 @@ void test_a_start_runs_before_the_list_comes_again(void)
     TEST_ASSERT_TRUE(run_taken());
     status = status_read();
     TEST_ASSERT_FALSE(status.failed);
-    TEST_ASSERT_EQUAL_STRING("Docker: 2 containers, 2 run, 1 out of the list, a text past its bytes", status.text);
+    TEST_ASSERT_EQUAL_STRING("Docker: 2 containers, 2 running, 1 dropped (text too long)", status.text);
     CliContainersPaneRow row;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 1u, .row = &row));
     TEST_ASSERT_EQUAL_STRING("db", row.text);

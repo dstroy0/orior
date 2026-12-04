@@ -4,6 +4,7 @@
 // a job's `do` names
 #include "../command_line/catalog.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "deploy_internal.h"
 
@@ -71,21 +72,30 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
         const CliDeployment *const deployment = &deployments[index];
         char id_read[CLI_PATH_MAX_LEN];
         VerbaLinea id = {id_read, sizeof(id_read), 0ULL};
-        // the folder it sends from and each place, and the words around them
-        const unsigned long long capacity = ((unsigned long long)deployment->tos + 2ULL) * CLI_PATH_MAX_LEN;
+        // the description: the folder it sends from and each place, and the words around them. The places, joined by
+        // commas, take the second half of the same cell
+        const unsigned long long capacity = 2ULL * ((unsigned long long)deployment->tos + 2ULL) * CLI_PATH_MAX_LEN;
         char *const about_text = g_platform_guard->temporary_buf_alloc(capacity, g_cli_deploy_owner);
-        VerbaLinea about = mmgr_line_over(about_text, capacity);
+        if (about_text == NULL)
+        {
+            continue;
+        }
         mmgr_line_put(&id, "deploy/");
         mmgr_line_put(&id, deployment->name);
-        mmgr_line_put(&about, "sends the files of ");
-        mmgr_line_put(&about, deployment->from);
-        mmgr_line_put(&about, " to ");
+        const unsigned long long half = capacity / 2ULL;
+        VerbaLinea places = mmgr_line_over(about_text + half, capacity - half);
         for (unsigned int at = 0u; at < deployment->tos; at += 1u)
         {
-            mmgr_line_put(&about, (at > 0u) ? ", " : "");
-            mmgr_line_put(&about, deployment->to[at]);
+            mmgr_line_put(&places, (at > 0u) ? ", " : "");
+            mmgr_line_put(&places, deployment->to[at]);
         }
-        mmgr_line_put(&about, ", a new release at each turned to once every place has it.");
+        (void)mmgr_line_finish(&places);
+        VerbaLinea about = mmgr_line_over(about_text, half);
+        cli_message_put(&(CliMessageCfg){.id = "deploy-jobs.about",
+                                         .out = &about,
+                                         .names = (const char *const[]){"from", "places"},
+                                         .values = (const char *const[]){deployment->from, places.out},
+                                         .count = 2u});
         const int list_entries =
             (mmgr_line_finish(&id) != 0ULL) && mmgr_line_ok(&about) &&
             (EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = args->catalog, .id = id_read,

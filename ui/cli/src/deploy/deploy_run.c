@@ -31,8 +31,7 @@ void cli_deploy_print(const CliDeployCtx *args)
 typedef struct
 {
     unsigned int index;
-    const char *before;
-    const char *after;
+    const char *message;
     const char *root;
     VerbaLinea *err_msg;
     int act;
@@ -49,15 +48,22 @@ EMBED_INLINE int run_in_release(const DeployRunCtx *args)
     return !args->run->deployment.in_position && !args->run->place[args->index].here;
 }
 
-// a line printed: `before`, the place's name, `after`
+// a line printed: the message `message`, with the name of the place and the release `release` in their places
 EMBED_INLINE void run_line_print(const DeployRunCtx *args)
 {
+    char place[2u * CLI_PATH_MAX_LEN];
+    VerbaLinea place_line = {place, sizeof(place), 0ULL};
+    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
+               .place = &args->run->place[args->index], .out = &place_line);
+    (void)mmgr_line_finish(&place_line);
     char line[(3u * CLI_PATH_MAX_LEN) + 256u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
-    mmgr_line_put(&print_line, args->before);
-    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
-               .place = &args->run->place[args->index], .out = &print_line);
-    mmgr_line_put(&print_line, args->after);
+    cli_message_put(
+        &(CliMessageCfg){.id = args->message,
+                         .out = &print_line,
+                         .names = (const char *const[]){"place", "release"},
+                         .values = (const char *const[]){place, (args->release != NULL) ? args->release : ""},
+                         .count = 2u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 
@@ -193,12 +199,8 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
         mmgr_line_finish(&folder_line);
         if (args->act == CLI_DEPLOY_PREVIEW)
         {
-            EMBED_CALL(
-                run_line_print, DeployRunCtx, .work = args->work, .run = args->run, .before = "", .index = index,
-                .after =
-                    releases
-                        ? " takes a new release, turned to once every place has one"
-                        : " takes the files into its folder itself, and retains some of them where it fails part way");
+            EMBED_CALL(run_line_print, DeployRunCtx, .work = args->work, .run = args->run, .index = index,
+                       .message = releases ? "deploy-run.place-new-release" : "deploy-run.place-in-position");
             for (unsigned int at = 0u; at < run->sents; at += 1u)
             {
                 print_buf.at = 0ULL;
@@ -222,10 +224,17 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
             why[error_line.at] = '\0';
             VerbaLinea *const into = (args->act == CLI_DEPLOY_PREVIEW) ? &print_buf : err_msg;
             print_buf.at = 0ULL;
+            char place[2u * CLI_PATH_MAX_LEN];
+            VerbaLinea place_line = {place, sizeof(place), 0ULL};
             EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
-                       .place = &run->place[index], .out = into);
-            mmgr_line_put(into, " is not reached: ");
-            mmgr_line_put_n(into, why, error_line.at);
+                       .place = &run->place[index], .out = &place_line);
+            (void)mmgr_line_finish(&place_line);
+            cli_message_put(&(CliMessageCfg){.id = "deploy-run.place-not-reached",
+                                             .out = into,
+                                             .names = (const char *const[]){"place", "why"},
+                                             .values = (const char *const[]){place, why},
+                                             .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, error_line.at},
+                                             .count = 2u});
             if (args->act != CLI_DEPLOY_PREVIEW)
             {
                 return 0;
@@ -356,13 +365,8 @@ EMBED_INLINE int run_turn(const DeployRunCtx *args)
             }
             EMBED_CALL(cli_deploy_index_internal.prune, CliDeployIndexCtx, .work = args->work, .run = args->run,
                        .index = index, .retain = run->deployment.retain);
-            char print_buf[64];
-            VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
-            mmgr_line_put(&print_line, " now runs release ");
-            mmgr_line_put(&print_line, release);
-            (void)mmgr_line_finish(&print_line);
-            EMBED_CALL(run_line_print, DeployRunCtx, .work = args->work, .run = args->run, .before = "", .index = index,
-                       .after = print_buf);
+            EMBED_CALL(run_line_print, DeployRunCtx, .work = args->work, .run = args->run, .index = index,
+                       .message = "deploy-run.place-runs-release", .release = release);
         }
         else
         {
@@ -371,8 +375,8 @@ EMBED_INLINE int run_turn(const DeployRunCtx *args)
             {
                 return 0;
             }
-            EMBED_CALL(run_line_print, DeployRunCtx, .work = args->work, .run = args->run, .before = "", .index = index,
-                       .after = " has the files sent");
+            EMBED_CALL(run_line_print, DeployRunCtx, .work = args->work, .run = args->run, .index = index,
+                       .message = "deploy-run.place-files-sent");
         }
         EMBED_CALL(cli_deploy_err_msg_index_internal.record, CliDeployErrMsgIndexCtx, .work = args->work,
                    .run = args->run, .index = index, .replace = replace);

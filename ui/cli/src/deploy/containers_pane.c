@@ -20,6 +20,9 @@
 #define PANE_KUBECTL_WAIT "--request-timeout=10s"
 #define PANE_REPORTS_SHIFT 2u
 
+// the bytes of a count of containers or pods with its word, in the status line
+#define CONTAINERS_PANE_COUNT_TEXT 64u
+
 // The report at the start of a job's cell: the kind it read, and whether it read. Then the count of its records after
 // the report, and the count out of the list. Last, why it did not read, with its length
 typedef struct
@@ -473,18 +476,28 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
                 running += 1u;
             }
         }
-        mmgr_line_put(&line, docker ? "Docker: " : "Kubernetes: ");
-        mmgr_line_decimal(&line, count, 1u);
-        mmgr_line_put(&line, docker ? ((count == 1u) ? " container, " : " containers, ")
-                                    : ((count == 1u) ? " pod, " : " pods, "));
-        mmgr_line_decimal(&line, running, 1u);
-        mmgr_line_put(&line, (running == 1u) ? " runs" : " run");
-        if (s_pane.taken.refused != 0u)
-        {
-            mmgr_line_put(&line, ", ");
-            mmgr_line_decimal(&line, s_pane.taken.refused, 1u);
-            mmgr_line_put(&line, " out of the list, a text past its bytes");
-        }
+        // the count of containers or pods with its own singular and plural, then the count that runs
+        char counted[CONTAINERS_PANE_COUNT_TEXT];
+        VerbaLinea counted_line = {counted, sizeof(counted), 0ULL};
+        const char *const containers = (count == 1u) ? "containers-pane.container" : "containers-pane.containers";
+        const char *const pods = (count == 1u) ? "containers-pane.pod" : "containers-pane.pods";
+        cli_message_put(&(CliMessageCfg){.id = docker ? containers : pods,
+                                         .out = &counted_line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){count},
+                                         .number_count = 1u});
+        (void)mmgr_line_finish(&counted_line);
+        const char *const listed = docker ? "containers-pane.docker-running" : "containers-pane.kubernetes-running";
+        const char *const dropped =
+            docker ? "containers-pane.docker-running-dropped" : "containers-pane.kubernetes-running-dropped";
+        cli_message_put(&(CliMessageCfg){.id = (s_pane.taken.refused != 0u) ? dropped : listed,
+                                         .out = &line,
+                                         .names = (const char *const[]){"counted"},
+                                         .values = (const char *const[]){counted},
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"running", "dropped"},
+                                         .numbers = (const unsigned long long[]){running, s_pane.taken.refused},
+                                         .number_count = 2u});
     }
     s_pane.status_length = line.at;
     (void)mmgr_line_finish(&line);
