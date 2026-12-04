@@ -24,7 +24,7 @@ import harness_unity  # noqa: E402
 
 ROOT = findroot.root()
 CLI_BUILD = "ui/cli/build.sh"
-CLI_BENCH = "utils/test/ui/cli/bench/cli_bench.sh"
+CLI_BENCH = "utils/test/src/ui/cli/cli_bench.sh"
 # the lines a suite's checks print as the harness reads them: "N checks, M failed" and "test exit N"
 CHECKS_LINE = re.compile(r"(\d+) checks, (\d+) failed")
 EXIT_LINE = re.compile(r"test exit (\d+)")
@@ -255,7 +255,7 @@ def cmd_cli_bench(a):
     # the tree's sources copied into the container's own filesystem first; the rows therefore measure the code and not the
     # mount; the rows the run retains are appended to the host's bench.tsv under a label that says where they ran
     inside = ("mkdir -p /work /usr/src/build/harness/bench && cp -r /usr/src/ui /usr/src/src /usr/src/utils /usr/src/bin_names.tsv /work/"
-              " && cd /work && bash utils/test/ui/cli/bench/cli_bench.sh %s %d"
+              " && cd /work && bash utils/test/src/ui/cli/cli_bench.sh %s %d"
               " && cat build/harness/bench/bench.tsv >> /usr/src/build/harness/bench/bench.tsv") % ("docker-" + a.label, a.repeat)
     return streamed(["docker", "run", "--rm", "-v", ROOT + ":/usr/src", "-w", "/usr/src", "orior-test-window", "sh", "-c", inside], stall=None,
                     env=dict(os.environ, MSYS_NO_PATHCONV="1"))

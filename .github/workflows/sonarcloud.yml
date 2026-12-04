@@ -70,13 +70,6 @@ jobs:
       - name: Install gcovr
         run: pip install --upgrade gcovr
 
-      # the language servers that the server suites start in their boxes, as ui.yml installs them: rust-analyzer through
-      # the runner's rustup, and Pyright from npm
-      - name: The language servers
-        run: |
-          rustup component add rust-analyzer
-          npm install -g pyright
-
       - name: Install build wrapper
         uses: SonarSource/sonarqube-scan-action/install-build-wrapper@4d1dc0c91ee400dcf8a6dddf2f705ac36542e304 # v8
 

@@ -743,11 +743,11 @@ def cmd_pointer(a):
     return code
 
 
-GUI_CHECKS = os.path.join(ROOT, "utils", "test", "ui", "gui", "gui_test.sh")
+GUI_CHECKS = os.path.join(ROOT, "utils", "test", "src", "ui", "gui", "gui_test.sh")
 
 
 def cmd_check(a):
-    """The window's C checked without a display: every *_test.c of gui_test.sh's folders, or those named."""
+    """The window's C checked without a display: every *_test.c under utils/test/src/ui/gui, or those named."""
     import harness_cli
 
     if a.docker or (a.on is not None):
@@ -767,7 +767,7 @@ def cmd_check(a):
 
 
 def cmd_icon(a):
-    """The program's icon file. The run builds utils/test/ui/gui/icon_file.c as it builds a check, and runs it. Its
+    """The program's icon file. The run builds utils/test/src/ui/gui/icon_file.c as it builds a check, and runs it. Its
     orior.ico goes to ui/gui/src beside orior.rc, which the window's build on Windows compiles into the program."""
     import harness_cli
     import shutil
@@ -1599,7 +1599,7 @@ def register(sub):
     p.add_argument("--id", type=int, default=0, help="the window's process, the started one where 0")
     p.set_defaults(fn=cmd_raw)
     p = window.add_parser("check", help="the window's C checked without a display, every check where none is named")
-    p.add_argument("names", nargs="*", help="checks by name, raster or glyphs, each a *_test.c of gui_test.sh's folders")
+    p.add_argument("names", nargs="*", help="checks by name, raster or glyphs, each a *_test.c under utils/test/src/ui/gui")
     p.add_argument("--sanitize", choices=("address", "thread"), default="", help="the checks built and run under this sanitizer, a report failing its check")
     p.add_argument("--owners", action="store_true", help="each check's end prints MMgr's owner table, every owner's bytes now and its peak")
     p.add_argument("--only", default="", help="of window_test.c, the checks named here alone, separated by commas, as table or saves,closes")
