@@ -152,19 +152,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_read_that_the_reader_allowed_reads_the_file, "test_a_read_that_the_reader_allowed_reads_the_file", 193);
   run_test(test_a_program_that_starts_lists_runs_with_each_byte_through_orior, "test_a_program_that_starts_lists_runs_with_each_byte_through_orior", 200);
   run_test(test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box, "test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box", 207);
-  run_test(test_a_program_that_starts_does_not_list_is_refused, "test_a_program_that_starts_does_not_list_is_refused", 214);
-  run_test(test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it, "test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it", 221);
-  run_test(test_the_files_of_the_tree_are_those_that_reads_names_from_its_top, "test_the_files_of_the_tree_are_those_that_reads_names_from_its_top", 234);
-  run_test(test_the_files_of_the_tree_that_the_reader_refused_are_refused, "test_the_files_of_the_tree_that_the_reader_refused_are_refused", 241);
-  run_test(test_a_whole_path_in_the_tree_gives_its_path_from_the_top, "test_a_whole_path_in_the_tree_gives_its_path_from_the_top", 247);
-  run_test(test_a_path_outside_the_tree_gives_null, "test_a_path_outside_the_tree_gives_null", 261);
-  run_test(test_a_secret_that_the_plugin_stores_reads_back, "test_a_secret_that_the_plugin_stores_reads_back", 281);
-  run_test(test_a_secret_that_the_plugin_forgets_reads_null, "test_a_secret_that_the_plugin_forgets_reads_null", 289);
-  run_test(test_a_secret_of_a_key_that_secrets_does_not_list_is_refused, "test_a_secret_of_a_key_that_secrets_does_not_list_is_refused", 298);
-  run_test(test_a_write_that_the_reader_allowed_writes_the_file, "test_a_write_that_the_reader_allowed_writes_the_file", 305);
-  run_test(test_an_unknown_command_fails, "test_an_unknown_command_fails", 321);
-  run_test(test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again, "test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again", 326);
-  run_test(test_a_quiet_stops_the_host, "test_a_quiet_stops_the_host", 333);
+  run_test(test_a_program_that_starts_does_not_list_is_refused, "test_a_program_that_starts_does_not_list_is_refused", 219);
+  run_test(test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it, "test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it", 226);
+  run_test(test_the_files_of_the_tree_are_those_that_reads_names_from_its_top, "test_the_files_of_the_tree_are_those_that_reads_names_from_its_top", 239);
+  run_test(test_the_files_of_the_tree_that_the_reader_refused_are_refused, "test_the_files_of_the_tree_that_the_reader_refused_are_refused", 246);
+  run_test(test_a_whole_path_in_the_tree_gives_its_path_from_the_top, "test_a_whole_path_in_the_tree_gives_its_path_from_the_top", 252);
+  run_test(test_a_path_outside_the_tree_gives_null, "test_a_path_outside_the_tree_gives_null", 266);
+  run_test(test_a_secret_that_the_plugin_stores_reads_back, "test_a_secret_that_the_plugin_stores_reads_back", 286);
+  run_test(test_a_secret_that_the_plugin_forgets_reads_null, "test_a_secret_that_the_plugin_forgets_reads_null", 294);
+  run_test(test_a_secret_of_a_key_that_secrets_does_not_list_is_refused, "test_a_secret_of_a_key_that_secrets_does_not_list_is_refused", 303);
+  run_test(test_a_write_that_the_reader_allowed_writes_the_file, "test_a_write_that_the_reader_allowed_writes_the_file", 310);
+  run_test(test_an_unknown_command_fails, "test_an_unknown_command_fails", 326);
+  run_test(test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again, "test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again", 331);
+  run_test(test_a_quiet_stops_the_host, "test_a_quiet_stops_the_host", 338);
 
   return UNITY_END();
 }

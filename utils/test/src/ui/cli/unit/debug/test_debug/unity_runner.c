@@ -173,8 +173,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_all_of_a_position_is_released_as_it_is_freed, "test_all_of_a_position_is_released_as_it_is_freed", 460);
   run_test(test_c_rust_and_python_each_have_a_debugger, "test_c_rust_and_python_each_have_a_debugger", 470);
   run_test(test_c_and_rust_have_a_build_and_python_does_not, "test_c_and_rust_have_a_build_and_python_does_not", 486);
-  run_test(test_a_profile_reports_what_the_program_wrote_and_then_its_end, "test_a_profile_reports_what_the_program_wrote_and_then_its_end", 517);
-  run_test(test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing, "test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing", 564);
+  run_test(test_a_profile_reports_what_the_program_wrote_and_then_its_end, "test_a_profile_reports_what_the_program_wrote_and_then_its_end", 596);
+  run_test(test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing, "test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing", 644);
 
   return UNITY_END();
 }
