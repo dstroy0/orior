@@ -587,7 +587,8 @@ void test_validate_prints_each_check_each_finding_and_a_failing_verdict(void)
         "{\"seconds\": 0.04, \"errors\": 3, \"barriers\": [\"timeout\", 7, \"memory\"]},"
         "{\"settings\": [\"-g\"], \"seconds\": \"x\", \"errors\": 1, \"barriers\": [\"stop\"]},"
         "{\"settings\": [\"-c\"], \"seconds\": 1234567890123456789012345678901234567890123456789012345678901234567"
-        "890, \"errors\": 0}],"
+        "890, \"errors\": 0},"
+        "{\"settings\": [\"-s\"], \"seconds\": -2, \"errors\": -3}],"
         "\"findings\": ["
         "{\"line\": 4, \"col\": 2, \"type\": \"warning\", \"message\": \"unused x\", \"lifted\": \"int x;\"},"
         "{\"line\": 0, \"col\": 0, \"message\": \"first\\r\\n\\n  second  \\nthird\"},"
@@ -601,6 +602,8 @@ void test_validate_prints_each_check_each_finding_and_a_failing_verdict(void)
     CLI_TEST_ASSERT_CONTAINS("a.c:1:1: : first\n      second  \n    third\n", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("a.c:1:1: note: \n", s_out_text);
     CLI_TEST_ASSERT_CONTAINS("a.c: fails: \n", s_out_text);
+    // a negative count reads as none
+    CLI_TEST_ASSERT_CONTAINS("checked -s: 0.0 s, 0 errors", s_out_text);
 }
 
 void test_validate_with_json_prints_each_report_whole(void)

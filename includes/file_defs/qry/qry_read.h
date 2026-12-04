@@ -13,7 +13,8 @@ extern "C"
 
     // The record at `*at` of the `size` bytes at `bytes`, checked whole and against its CRC. The record where it lies
     // goes in `*record`, with its name after its head and its blob after its name, and `*at` moves past it. The return
-    // is 1, or 0 where no record is at `*at` or its bytes do not match their CRC
+    // is 1, or 0 where no record is at `*at` or its bytes do not match their CRC. `bytes` begins on a whole word, as
+    // each record does in the container. The reader takes the record's head where it lies
     int qry_record_read(const unsigned char *bytes, unsigned long long size, unsigned long long *at,
                         const QryRecord **record);
 

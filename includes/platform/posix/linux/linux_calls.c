@@ -363,15 +363,17 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
         // Explicit cast takes the count of the bytes read, which the size of the bytes bounds
         folder->held = (size_t)read;
     }
-    // Explicit cast reads the head of the entry at its place in the bytes
-    const LinuxEntryHead *const head = (const LinuxEntryHead *)(folder->bytes + folder->at);
+    // The call copies the head out of the bytes, which hold no type and keep no alignment of their own. Every entry
+    // is at least as long as the head, with its name and the name's terminator
+    LinuxEntryHead head;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &head, .src = folder->bytes + folder->at, .bytes = sizeof(head));
     const char *const name = (const char *)(folder->bytes + folder->at + 19u);
-    folder->entry.d_type = head->kind;
+    folder->entry.d_type = head.kind;
     const size_t length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = sizeof(folder->entry.d_name) - 1u);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = folder->entry.d_name, .src = name, .bytes = length);
     folder->entry.d_name[length] = '\0';
-    folder->at += head->length;
+    folder->at += head.length;
     return &folder->entry;
 }
 

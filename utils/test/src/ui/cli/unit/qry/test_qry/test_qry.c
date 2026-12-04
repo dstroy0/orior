@@ -7,7 +7,8 @@
 #include "ui/cli/src/runs/qry.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-static unsigned char s_run[4096];
+// a run's bytes begin on a whole word, as qry_record_read takes them
+static EMBED_ALIGN(8) unsigned char s_run[4096];
 static char s_out[1u << 16u];
 static char s_error[512];
 static char s_path[CLI_PATH_MAX_LEN];

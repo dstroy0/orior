@@ -1609,8 +1609,9 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
     const char *const side_text[2] = {texts, texts + bytes[0] + 1ULL};
     const unsigned long long side_bytes[2] = {older_line.at, newer_line.at};
     // the lines of each set out as the diff reads them, with the starts of the texts' own lines. Also the changes
-    // found, at max a change for each line of either, in one cell for this compare
-    const unsigned long long units_bytes = (bytes[0] + bytes[1] + 2ULL) * sizeof(unsigned short);
+    // found, at max a change for each line of either, in one cell for this compare. The units' bytes round up to a
+    // whole word, as the changes after them begin on one
+    const unsigned long long units_bytes = (((bytes[0] + bytes[1] + 2ULL) * sizeof(unsigned short)) + 7ULL) & ~7ULL;
     const unsigned long long lines_bytes = (newlines_max + 2ULL) * sizeof(unsigned long long);
     const unsigned long long hunks_bytes = (newlines_max + 2ULL) * sizeof(CliEachHunkCfg);
     unsigned char *const work =

@@ -331,8 +331,12 @@ int cli_db_rows(const CliDbOutFailureOpenCfg *args)
         }
         (void)EMBED_CALL(results_flush, DbResultsCtx, .results = results);
         results->has_done = read_state.done;
+        // the tag and its terminator, or the empty text where the run goes on: the bytes of the source alone
+        const char *const done_tag = read_state.done ? read_state.tag : "";
         memor.cpy(&(MemoriaCfg){
-            .dst = results->done, .bytes = sizeof(results->done), .src = read_state.done ? read_state.tag : ""});
+            .dst = results->done,
+            .src = done_tag,
+            .bytes = cellul.len(&(CatenaFinitaCfg){.src = done_tag, .cap = sizeof(read_state.tag) - 1u}) + 1u});
         if (!read_state.done && (results->rows < args->from + args->count_u64) && (read_state.want > 0u))
         {
             // a run that gave fewer rows than requested and did not end gives no more now

@@ -410,12 +410,20 @@ int cli_pages_change(const CliPagesPathCfg *args)
     return call.result;
 }
 
+// the bytes of a block's units, a unit for each byte of the lines read at max, rounded up to a whole word. The starts
+// and lengths after the units begin on that word
+EMBED_INLINE unsigned long long cli_block_unit_bytes(const PagesEditCtx *args)
+{
+    return ((args->lines->used * sizeof(unsigned short)) + 7ULL) & ~7ULL;
+}
+
 // the bytes that a block of UTF-16 lines for find takes over the lines read. That is a unit for each byte at max. A
 // character of one to three bytes is one unit, and one of four bytes is two. Also each line's start and length
 EMBED_INLINE unsigned long long cli_block_bytes(const PagesEditCtx *args)
 {
     const unsigned long long count = (args->lines->count < CLI_PAGE_BLOCK) ? args->lines->count : CLI_PAGE_BLOCK;
-    return (args->lines->used * sizeof(unsigned short)) + (2ULL * count * sizeof(unsigned long long));
+    return EMBED_CALL(cli_block_unit_bytes, PagesEditCtx, .lines = args->lines) +
+           (2ULL * count * sizeof(unsigned long long));
 }
 
 // the lines read made a block of UTF-16 lines for find, in `storage` of cli_block_bytes
@@ -423,7 +431,8 @@ EMBED_INLINE CliLines cli_block_get(const PagesEditCtx *args)
 {
     const CliPageLines *lines = args->lines;
     const unsigned long long count = (lines->count < CLI_PAGE_BLOCK) ? lines->count : CLI_PAGE_BLOCK;
-    unsigned long long *const start = (unsigned long long *)(args->storage + (lines->used * sizeof(unsigned short)));
+    unsigned long long *const start =
+        (unsigned long long *)(void *)(args->storage + EMBED_CALL(cli_block_unit_bytes, PagesEditCtx, .lines = lines));
     CliLines block = {
         (unsigned short *)args->storage, lines->used, 0ULL, start, start + count, (unsigned int)count, 0u, 0};
     for (unsigned long long line = 0ULL; line < count; line += 1ULL)

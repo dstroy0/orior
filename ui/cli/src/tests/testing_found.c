@@ -155,8 +155,10 @@ EMBED_INLINE unsigned int found_indent(const TestingFoundCtx *args)
     unsigned long long size = args->size;
     int *blank = args->blank;
     const unsigned long long start = args->work->line_start[args->line];
+    // The text gives where the line stops: at its "\n", or at the text's end. Where the text ends in a "\n",
+    // found_bodies writes one start fewer than the room holds, and no start follows the last line
     const unsigned long long end =
-        (args->line + 1u < args->work->lines) ? args->work->line_start[args->line + 1u] - 1u : size;
+        EMBED_CALL(cli_text_at.line_at, CliTextAtCfg, .text = text, .at = start, .size = size).stop;
     unsigned long long at = start;
     at = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = text, .at = at, .size = end,
                     .set = " \t\r\f\v");

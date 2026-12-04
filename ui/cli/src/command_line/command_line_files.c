@@ -255,6 +255,18 @@ EMBED_INLINE double files_number(const CommandLineFilesCtx *args)
     return cellul.to_double(&(TransfiguroCfg){.src = text});
 }
 
+// `value` as a whole number, its fraction dropped. A report may write any number, and C leaves undefined a conversion
+// outside an unsigned long long's range. Thus a value below 0, or one that is not a number, gives 0. One of 2^64 or
+// more gives the greatest whole number
+static unsigned long long files_whole(double value)
+{
+    if (!(value >= 0.0))
+    {
+        return 0ULL;
+    }
+    return (value >= 18446744073709551616.0) ? ~0ULL : (unsigned long long)value;
+}
+
 // the text member of `node` named `name`, or NULL where it has none
 EMBED_INLINE const char *files_member_text(const CommandLineFilesCtx *args)
 {
@@ -291,8 +303,8 @@ EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
     (void)mmgr_line_finish(&settings_line);
     const double seconds =
         EMBED_CALL(files_number, CommandLineFilesCtx, .work_state = args->work_state, .node = check, .name = "seconds");
-    // the seconds to a tenth, rounded; a check's seconds are not negative
-    const unsigned long long tenths = (unsigned long long)(seconds * 10.0 + 0.5);
+    // the seconds to a tenth, rounded
+    const unsigned long long tenths = files_whole(seconds * 10.0 + 0.5);
     const double errors =
         EMBED_CALL(files_number, CommandLineFilesCtx, .work_state = args->work_state, .node = check, .name = "errors");
     const int stopped = EMBED_CALL(files_first, CommandLineFilesCtx, .work_state = args->work_state, .node = check,
@@ -309,15 +321,15 @@ EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
         stopped ? "command-line-files.checked-errors-stopped" : "command-line-files.checked-errors";
     VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
     // a count of errors is a whole number
-    cli_message_put(&(CliMessageCfg){
-        .id = (errors == 1.0) ? one_error : errors_id,
-        .out = &line,
-        .names = (const char *const[]){"settings", "barriers"},
-        .values = (const char *const[]){settings, barriers},
-        .count = 2u,
-        .number_names = (const char *const[]){"seconds", "tenths", "errors"},
-        .numbers = (const unsigned long long[]){tenths / 10ULL, tenths % 10ULL, (unsigned long long)errors},
-        .number_count = 3u});
+    cli_message_put(
+        &(CliMessageCfg){.id = (errors == 1.0) ? one_error : errors_id,
+                         .out = &line,
+                         .names = (const char *const[]){"settings", "barriers"},
+                         .values = (const char *const[]){settings, barriers},
+                         .count = 2u,
+                         .number_names = (const char *const[]){"seconds", "tenths", "errors"},
+                         .numbers = (const unsigned long long[]){tenths / 10ULL, tenths % 10ULL, files_whole(errors)},
+                         .number_count = 3u});
     EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
 }
 
