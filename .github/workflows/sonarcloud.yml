@@ -8,8 +8,8 @@
 # invocation. Without it the C files are skipped.
 #
 # Coverage comes from gcov. `cli coverage build` compiles with --coverage, each object writing .gcno as it compiles and
-# .gcda when a program linking it ends. `cli coverage test` runs every Unity suite and the window's checks to write the
-# .gcda, and `cli coverage report` merges them through gcovr. No .gcda exists until the tests have run.
+# .gcda when a program linking it ends. `cli coverage test` runs every Unity suite to write the .gcda, and
+# `cli coverage report` merges them through gcovr. No .gcda exists until the tests have run.
 #
 # Three settings are made by hand once. The project at sonarcloud.io is created from this repository in the organization
 # dstroy0 with the key dstroy0_orior. Its Automatic Analysis is off, since it and this workflow cannot both run. Its token
@@ -54,7 +54,7 @@ jobs:
       - name: Linux libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libssl-dev build-essential clang clangd lld llvm cmake ninja-build ruby xvfb fonts-dejavu-core
+          sudo apt-get install -y libssl-dev build-essential clang lld llvm cmake ninja-build ruby
 
       # The CUDA compiler and headers from NVIDIA's repository. The scanner reads each .cu of src as clang reads CUDA,
       # and clang finds the headers and libdevice under CUDA_PATH.
@@ -85,11 +85,10 @@ jobs:
         run: python -I utils/maint/engine/clangd_database.py --under src --under includes --under ui --under examples --under evidence --merge build/sonarqube/bw-output/compile_commands.json --out build/sonarqube/compile_commands.json
 
       # The suites write the .gcda. A test that fails still lets the scan report, and fails this job at its last step.
-      # The window's checks run on a virtual display, as in ui.yml.
       - name: Test
         id: suites
         continue-on-error: true
-        run: xvfb-run -a -s '-screen 0 1920x1080x24 -dpi 96' python utils/test/harness.py cli coverage test
+        run: python utils/test/harness.py cli coverage test
 
       - name: Coverage report
         continue-on-error: true

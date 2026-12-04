@@ -424,9 +424,8 @@ def run_suites(root, names, library_built, sanitize=""):
 
 
 def coverage_folders(root, target):
-    """The folders that hold a coverage build's objects and programs, where each writes its .gcno and .gcda. They are
-    the CLI's, its suites' and the window's checks' (utils/test/src/ui/gui/gui_test.sh)."""
-    return [os.path.join(root, "build", "cli", target + COVERAGE), run_folder(root, COVERAGE), os.path.join(root, "build", "gui_test" + COVERAGE)]
+    """The folders that hold a coverage build's objects and programs, where each writes its .gcno and .gcda."""
+    return [os.path.join(root, "build", "cli", target + COVERAGE), run_folder(root, COVERAGE)]
 
 
 def coverage_built(root, names, library_built):
@@ -496,7 +495,7 @@ def coverage_report(root):
     os.makedirs(os.path.join(root, "build", "sonarqube"), exist_ok=True)
     command = [sys.executable, "-m", "gcovr", "--root", ".", "--gcov-executable", "llvm-cov gcov", "--sonarqube", "build/sonarqube/coverage.xml",
                "--exclude", "utils/test/", "--exclude", "build/", "--exclude", "includes/mmgr/", "--exclude", "includes/embedded_types/",
-               "--print-summary", "-j", str(os.cpu_count() or 1), *[folder for folder in coverage_folders(root, target) if os.path.isdir(folder)]]
+               "--print-summary", "-j", str(os.cpu_count() or 1), *coverage_folders(root, target)]
     return subprocess.run(command, cwd=root, check=False).returncode
 
 
