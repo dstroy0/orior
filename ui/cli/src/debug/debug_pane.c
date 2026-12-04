@@ -339,15 +339,17 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
 // the words a stop's reason reads as in the status line, the reason itself where it is none of the adapters' own
 EMBED_INLINE const char *pane_why(const DebugPaneCtx *args)
 {
+    // each stop reason of the protocol, and the catalog ID of its words
     static const char *const s_reasons[6][2] = {
-        {"breakpoint", "at a breakpoint"}, {"step", "after a step"},  {"pause", "paused"},
-        {"exception", "on an exception"},  {"entry", "at the start"}, {"data breakpoint", "where its data changed"},
+        {"breakpoint", "debug-pane.stopped-breakpoint"}, {"step", "debug-pane.stopped-step"},
+        {"pause", "debug-pane.stopped-pause"},           {"exception", "debug-pane.stopped-exception"},
+        {"entry", "debug-pane.stopped-entry"},           {"data breakpoint", "debug-pane.stopped-data-breakpoint"},
     };
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_reasons[at][0], .cap = 32ULL}))
         {
-            return s_reasons[at][1];
+            return cli_message(s_reasons[at][1]);
         }
     }
     return args->name;

@@ -724,7 +724,7 @@ void test_stepping_sets_how_a_step_goes_from_the_next_start(void)
 {
     const char *const words[3] = {"all", "lib/*", "vendor/*"};
     TEST_ASSERT_EQUAL_INT(1, command_run("stepping", words, 3u));
-    CLI_TEST_ASSERT_TEXT("A step goes into all code, and skips lib/*, vendor/*. This acts from the next start.",
+    CLI_TEST_ASSERT_TEXT("A step goes into all code, and skips lib/*, vendor/*. This takes effect on the next start.",
                          console_back(0u)->text, console_back(0u)->text_length);
     char text[256];
     VerbaLinea options = {text, sizeof(text), 0ULL};
@@ -743,7 +743,8 @@ void test_a_value_retained_compares_with_the_value_now(void)
     TEST_ASSERT_EQUAL_INT(1, command_run("variable-retain", words, 1u));
     CLI_TEST_ASSERT_TEXT("Retained count = 3", console_back(0u)->text, console_back(0u)->text_length);
     TEST_ASSERT_EQUAL_INT(1, command_run("variable-compare", words, 1u));
-    CLI_TEST_ASSERT_TEXT("count = 3, the same as retained", console_back(0u)->text, console_back(0u)->text_length);
+    CLI_TEST_ASSERT_TEXT("count = 3, the same as the retained value", console_back(0u)->text,
+                         console_back(0u)->text_length);
     const char *const other[2] = {"count", "items"};
     TEST_ASSERT_EQUAL_INT(0, command_run("variable-compare", other, 2u));
     CLI_TEST_ASSERT_TEXT("No value of that name is retained.", console_back(0u)->text, console_back(0u)->text_length);

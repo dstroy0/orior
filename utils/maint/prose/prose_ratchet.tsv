@@ -672,7 +672,6 @@ ui/cli/src/databases/db_children.c	4
 ui/cli/src/databases/db_grid.h	21
 ui/cli/src/databases/db_pane_internal.h	19
 ui/cli/src/databases/db_pane_tree.c	2
-ui/cli/src/databases/db_wire.h	1
 ui/cli/src/debug/dap_internal.h	2
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	1
@@ -1413,7 +1412,6 @@ utils/test/ui/cli/src/comms/test_link/test_link.c	1
 utils/test/ui/cli/src/comms/test_transfer/test_transfer.c	10
 utils/test/ui/cli/src/databases/test_db/test_db.c	6
 utils/test/ui/cli/src/databases/test_db_grid/test_db_grid.c	4
-utils/test/ui/cli/src/databases/test_db_pane/test_db_pane.c	6
 utils/test/ui/cli/src/databases/test_db_servers/test_db_servers.c	4
 utils/test/ui/cli/src/databases/test_mysql/test_mysql.c	12
 utils/test/ui/cli/src/databases/test_pg/test_pg.c	3

@@ -225,8 +225,21 @@ int cli_containers_run_in(const CliContainersOutLineCfg *args)
                .text_bytes = (const unsigned char *)run_result->err, .length = run_result->err_size);
     if (run_result->code != 0LL)
     {
-        mmgr_line_put(args->out, "\\nexit code ");
-        mmgr_line_decimal_signed(args->out, run_result->code);
+        // the exit line from the catalog, escaped as JSON text after a JSON newline
+        char code[32];
+        VerbaLinea code_line = {code, sizeof(code), 0ULL};
+        mmgr_line_decimal_signed(&code_line, run_result->code);
+        (void)mmgr_line_finish(&code_line);
+        char exit_text[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea exit_line = {exit_text, sizeof(exit_text), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = "containers.exit-code",
+                                         .out = &exit_line,
+                                         .names = (const char *const[]){"code"},
+                                         .values = (const char *const[]){code},
+                                         .count = 1u});
+        mmgr_line_put(args->out, "\\n");
+        EMBED_CALL(cli_json_tree_length_out.json_escaped_lossy, CliJsonTreeLengthOutCfg, .out = args->out,
+                   .text_bytes = (const unsigned char *)exit_text, .length = mmgr_line_finish(&exit_line));
     }
     mmgr_line_ch(args->out, '"');
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);

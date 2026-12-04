@@ -6,9 +6,9 @@
 void cli_db_failure_set(const CliDbWireCfg *args)
 {
     memor.set(&(MemoriaCfg){.dst = args->failure, .val = 0, .bytes = sizeof(*args->failure)});
-    memor.cpy(&(MemoriaCfg){.dst = args->failure->message,
-                            .src = args->message,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->message, .cap = CLI_POOL_BYTES}) + 1u});
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = args->failure->message, .src = args->message, .cap = sizeof(args->failure->message)});
+    args->failure->broken = args->broken;
 }
 
 void cli_db_failure_write(const CliDbWireOutCfg *args)

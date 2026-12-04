@@ -296,10 +296,15 @@ EMBED_INLINE void sentence_positioned(const GridCtx *args)
         char text[CLI_ERR_MSG_MAX_LEN];
         if (s_grid.zone_length != 0ULL)
         {
-            (void)mmgr_line_put(&line, " \xC2\xB7 times in ");
-            (void)mmgr_line_put_n(&line, text,
-                                  EMBED_CALL(head_text_read, GridCtx, .from = s_grid.zone, .size = s_grid.zone_length,
-                                             .dst = text, .capacity = sizeof(text)));
+            const unsigned long long zone =
+                EMBED_CALL(head_text_read, GridCtx, .from = s_grid.zone, .size = s_grid.zone_length, .dst = text,
+                           .capacity = sizeof(text));
+            cli_message_put(&(CliMessageCfg){.id = "db-grid.time-zone",
+                                             .out = &line,
+                                             .names = (const char *const[]){"zone"},
+                                             .values = (const char *const[]){text},
+                                             .sizes = (const unsigned long long[]){zone},
+                                             .count = 1u});
         }
         if (s_grid.done && (s_grid.tag_length != 0ULL))
         {

@@ -282,7 +282,7 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
     }
     if (!sent)
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;

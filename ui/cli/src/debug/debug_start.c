@@ -191,10 +191,9 @@ EMBED_INLINE int start_adapter(const DebugStartCtx *args)
             cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = to, .object = args->plan->spec,
             .name = "launch",
             .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = to, .type = CFG_JSON_OBJECT));
-        memor.cpy(&(MemoriaCfg){
-            .dst = args->plan->tool,
-            .src = "orior's recorder",
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "orior's recorder", .cap = CLI_POOL_BYTES}) + 1u});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->plan->tool,
+                                             .src = cli_message("debug-start.orior-recorder"),
+                                             .cap = sizeof(args->plan->tool)});
         args->plan->tool_id[0] = '\0';
         args->plan->program[0] = '\0';
         return 1;
@@ -399,8 +398,12 @@ EMBED_INLINE int start_process(const DebugStartCtx *args)
     args->plan->arguments = EMBED_CALL(cli_debug_json_internal.fill, CliDebugJsonCtx, .to = to, .json = to,
                                        .from = template, .names = names, .withs = withs, .count = 2u, .numbered = 1);
     VerbaLinea name = {args->plan->name, sizeof(args->plan->name), 0ULL};
-    mmgr_line_put(&name, args->plan->has_parent ? "the native code of process " : "process ");
-    mmgr_line_put(&name, number);
+    cli_message_put(
+        &(CliMessageCfg){.id = args->plan->has_parent ? "debug-start.process-native" : "debug-start.process",
+                         .out = &name,
+                         .names = (const char *const[]){"pid"},
+                         .values = (const char *const[]){number},
+                         .count = 1u});
     mmgr_line_finish(&name);
     return 1;
 }

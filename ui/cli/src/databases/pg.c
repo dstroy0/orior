@@ -68,7 +68,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     unsigned char head[5];
     if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = head, .size = sizeof(head)))
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("mysql.connection-broke-server-closed"));
         return 0;
     }
@@ -92,7 +92,7 @@ int cli_pg_message(const CliPgTypeCtx *args)
     }
     if (!EMBED_CALL(pg_read, PgCtx, .pg = args->pg, .out = args->pg->message, .size = size))
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("mysql.connection-broke-server-closed"));
         return 0;
     }
@@ -121,7 +121,7 @@ int cli_pg_send(const CliPgFailureTypeCtx *args)
     }
     if (!sent)
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;

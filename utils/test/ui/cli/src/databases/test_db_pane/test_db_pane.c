@@ -1,12 +1,17 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_db_pane.c: the Database pane over a tree of the suite's own with a SQLite connection: the connections read with
-// none chosen are as one sentence; the one chosen is not connected until Connect opens it and its schema's top
-// level is the rows; a node pressed reads its level once and a second press closes it; Commit and Roll Back act only
-// while a transaction is open; a DELETE of every row asks first with its count and runs only on Run It; a refused
-// connection is as its failure; a node's menu and the pane's own are the catalog's commands; the form adds a
-// connection to databases.json and removes it; and Show Its First Rows passes its rows to the grid. The cases need the
-// tree's Python, which runs SQLite, and are ignored on a machine with none
+// test_db_pane.c: the Database pane over a tree of the suite with a SQLite connection. With no connection chosen,
+// the pane shows the connections as one sentence. The chosen connection stays closed until Connect opens it. Then the
+// top level of its schema gives the rows.
+//
+// A press on a node reads its level once, and a second press closes it. Commit and Roll Back act only while a
+// transaction is open. A DELETE of every row asks first with its count, and runs only on Run It. A refused connection
+// shows its failure.
+//
+// The menu of a node and the menu of the pane are the commands of the catalog. The form adds a connection to
+// databases.json and removes it. Show Its First Rows gives its rows to the grid.
+//
+// The cases need the Python of the tree, which runs SQLite. A machine with no Python skips them
 #include "ui/cli/src/databases/db_grid.h"
 #include "ui/cli/src/databases/db_internal.h"
 #include "ui/cli/src/databases/db_pane.h"
@@ -175,8 +180,8 @@ void test_a_node_pressed_reads_its_level_once_and_a_second_press_closes_it(void)
     CLI_TEST_ASSERT_CONTAINS("TEXT", column->detail);
     TEST_ASSERT_FALSE(column->opens);
     const unsigned int open_rows = EMBED_CALL(cli_db_pane.rows, CliDbPaneCfg, .at = 0u);
-    // the level is stored: opened again it is read from the store, no cell taken for it, the owner's bytes in use
-    // back where the first open left them
+    // the store keeps the level. A second open reads it from the store and takes no cell. The bytes in use of the
+    // owner go back to the count after the first open
     const unsigned long long open_use = mmgr_owner_in_use(g_cli_db_pane_owner);
     (void)EMBED_CALL(cli_db_pane_tree.press, CliDbPaneTreeCfg, .at = table_row, .root = s_root);
     TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_NONE, row_of("name"));
@@ -207,7 +212,7 @@ void test_a_delete_of_every_row_asks_first_and_runs_only_on_run_it(void)
     ran("DELETE FROM t");
     TEST_ASSERT_EQUAL_UINT(CLI_DB_PANE_ROW_PROMPT, row_at(0u)->type);
     const CliDbPaneRow *sentence = row_at(0u);
-    CLI_TEST_ASSERT_TEXT("This DELETE reaches every row on lite: 3 rows.", sentence->prompt.text,
+    CLI_TEST_ASSERT_TEXT("This DELETE affects every row on lite: 3 rows.", sentence->prompt.text,
                          sentence->prompt.length);
     const CliDbPaneRow *const statement = row_at(1u);
     CLI_TEST_ASSERT_TEXT("DELETE FROM t", statement->prompt.text, statement->prompt.length);

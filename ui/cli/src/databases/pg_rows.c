@@ -3,6 +3,7 @@
 // pg_rows.c: a PostgreSQL statement started by the simple query protocol, and its rows read a page at a time. The rest
 // waits in the server. Also what the server reported and noted, read back. Last, a statement stopped by a cancel
 // request on a connection of its own
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "pg_internal.h"
@@ -193,9 +194,11 @@ int cli_pg_start(const CliPgFailureSqlCfg *args)
             break;
         }
         case 'G': {
-            static const char s_reason[] = "impero sends no data to COPY FROM STDIN";
-            const void *const reason[1] = {s_reason};
-            const unsigned long long reason_size[1] = {sizeof(s_reason)};
+            // the reason that the server reports as the failure of the COPY, with its zero at the end
+            const char *const text = cli_message("pg-rows.copy-from-stdin-unsupported");
+            const void *const reason[1] = {text};
+            const unsigned long long reason_size[1] = {
+                cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_DB_FIELD}) + 1u};
             if (!EMBED_CALL(cli_pg_failure_type_internal.send, CliPgFailureTypeCtx, .pg = args->pg, .type_value = 'f',
                             .parts = reason, .sizes = reason_size, .count = 1u, .failure = failure))
             {

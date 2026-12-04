@@ -652,8 +652,8 @@ int cli_containers_pane_row(const CliContainersPaneCfg *args)
     row->type = CLI_CONTAINERS_ROW_NOTICE;
     row->running = 0;
     VerbaLinea text = {row->text, sizeof(row->text), 0ULL};
-    mmgr_line_put(&text,
-                  (s_pane.kind == CLI_CONTAINERS_DOCKER) ? "Docker lists no container." : "kubectl lists no pod.");
+    mmgr_line_put(&text, cli_message((s_pane.kind == CLI_CONTAINERS_DOCKER) ? "containers-pane.no-containers"
+                                                                            : "containers-pane.no-pods"));
     row->text_length = text.at;
     (void)mmgr_line_finish(&text);
     row->second[0] = '\0';

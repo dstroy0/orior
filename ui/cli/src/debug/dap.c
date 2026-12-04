@@ -191,10 +191,8 @@ EMBED_INLINE int dap_response(const DapCtx *args)
     if (!formatted && !EMBED_CALL(dap_member_string, DapCtx, .object = args->message, .length = size, .name = "message",
                                   .out = error, .capacity = sizeof(error)))
     {
-        memor.cpy(&(MemoriaCfg){
-            .dst = error,
-            .src = "the adapter refused",
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "the adapter refused", .cap = CLI_POOL_BYTES}) + 1u});
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = error, .src = cli_message("dap.adapter-refused"), .cap = sizeof(error)});
     }
     return EMBED_CALL(dap_answer, DapCtx, .dap = args->dap, .seq = seq, .message = NULL, .body = NULL, .length = 0ULL,
                       .error = error);
@@ -304,7 +302,7 @@ static void dap_read(void *context)
         if (dap->waiters[at].waiting && !dap->waiters[at].answered)
         {
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = dap->waiters[at].error,
-                                                 .src = was_refused ? refusal : "the adapter stopped",
+                                                 .src = was_refused ? refusal : cli_message("dap.adapter-stopped"),
                                                  .cap = sizeof(dap->waiters[at].error)});
             dap->waiters[at].answered = 1;
         }

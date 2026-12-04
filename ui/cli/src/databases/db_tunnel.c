@@ -123,18 +123,9 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
             EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &message,
                        .text_bytes = (const unsigned char *)errors + start, .length = used - start);
             mmgr_line_finish(&message);
-            memor.cpy(&(MemoriaCfg){
-                .dst = args->failure->hint,
-                .src = "The tunnel signs in with the keys ssh's agent has and the reader's ~/.ssh/config, "
-                       "as the terminal's ssh does; a machine that prompts for a password needs a key put on "
-                       "it.",
-                .bytes =
-                    cellul.len(&(CatenaFinitaCfg){
-                        .src = "The tunnel signs in with the keys ssh's agent has and the reader's ~/.ssh/config, "
-                               "as the terminal's ssh does; a machine that prompts for a password needs a key put on "
-                               "it.",
-                        .cap = CLI_POOL_BYTES}) +
-                    1u});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->failure->hint,
+                                                 .src = cli_message("db-tunnel.key-hint"),
+                                                 .cap = sizeof(args->failure->hint)});
             return 0;
         }
         CliSocket probe;
@@ -152,13 +143,16 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
             EMBED_CALL(cli_cols_internal.spawn_kill, CliColsCtx, .spawned_read = &args->tunnel->child);
             (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &args->tunnel->child);
             EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &args->tunnel->child);
-            char message[CLI_NAME_MAX_LEN + 64u];
+            char message[CLI_DB_FIELD];
             VerbaLinea line = {message, sizeof(message), 0ULL};
-            mmgr_line_put(&line, "ssh ");
-            mmgr_line_put(&line, args->through);
-            mmgr_line_put(&line, " made no tunnel in ");
-            mmgr_line_decimal(&line, CLI_DB_WAIT / 1000ULL, 1u);
-            mmgr_line_put(&line, " s");
+            cli_message_put(&(CliMessageCfg){.id = "db-tunnel.timed-out",
+                                             .out = &line,
+                                             .names = (const char *const[]){"host"},
+                                             .values = (const char *const[]){args->through},
+                                             .count = 1u,
+                                             .number_names = (const char *const[]){"seconds"},
+                                             .numbers = (const unsigned long long[]){CLI_DB_WAIT / 1000ULL},
+                                             .number_count = 1u});
             mmgr_line_finish(&line);
             EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = message);
             return 0;

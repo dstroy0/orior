@@ -56,7 +56,7 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args)
         unsigned char head[4];
         if (!EMBED_CALL(mysql_read, MysqlCtx, .mysql = args->mysql, .out = head, .size = sizeof(head)))
         {
-            EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+            EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                        .message = cli_message("mysql.connection-broke-server-closed"));
             return 0;
         }
@@ -67,7 +67,7 @@ int cli_mysql_packet(const CliMysqlFailureCtx *args)
         if (!EMBED_CALL(mysql_read, MysqlCtx, .mysql = args->mysql,
                         .out = fits ? args->mysql->packet + args->mysql->size : NULL, .size = length))
         {
-            EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+            EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                        .message = cli_message("mysql.connection-broke-server-closed"));
             return 0;
         }
@@ -118,7 +118,7 @@ int cli_mysql_send(const CliMysqlFailureCtx *args)
     }
     if (!sent)
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;
