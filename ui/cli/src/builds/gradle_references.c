@@ -175,15 +175,14 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
         }
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-    mmgr_line_ch(&msg, '`');
-    mmgr_line_put(&msg, name);
-    mmgr_line_ch(&msg, '.');
-    mmgr_line_put_n(&msg, text + from[0], to[args->count - 1u] - from[0]);
-    mmgr_line_put(&msg, "` names no ");
-    mmgr_line_put(&msg, type);
-    mmgr_line_put(&msg, " of `");
-    mmgr_line_put(&msg, args->displayed);
-    mmgr_line_ch(&msg, '`');
+    cli_message_put(&(CliMessageCfg){
+        .id = "gradle-references.names-no",
+        .out = &msg,
+        .names = (const char *const[]){"name", "from", "type", "displayed"},
+        .values = (const char *const[]){name, text + from[0], type, args->displayed},
+        .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, (unsigned long long)(to[args->count - 1u] - from[0]),
+                                              CLI_MESSAGE_WHOLE, CLI_MESSAGE_WHOLE},
+        .count = 4u});
     const unsigned int finding = EMBED_CALL(
         cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg, .lines = lines,
         .from = from[path_from], .to = to[args->count - 1u], .severity = CLI_BUILD_ERROR, .code = "gradle-catalog");

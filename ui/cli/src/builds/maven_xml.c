@@ -315,16 +315,23 @@ void cli_xml_error_write(const CliMavenXmlErrorCtx *args)
     else if (args->error->type == CLI_XML_NOT_CLOSED)
     {
         const CliXmlElement *const element = &args->xml->element[args->error->element];
-        mmgr_line_put(args->out, "`<");
-        mmgr_line_put_n(args->out, args->xml->text + element->from, element->to - element->from);
-        mmgr_line_put(args->out, ">` is not closed");
+        cli_message_put(
+            &(CliMessageCfg){.id = "maven-xml.not-closed-2",
+                             .out = args->out,
+                             .names = (const char *const[]){"from"},
+                             .values = (const char *const[]){args->xml->text + element->from},
+                             .sizes = (const unsigned long long[]){(unsigned long long)(element->to - element->from)},
+                             .count = 1u});
     }
     else
     {
-        mmgr_line_put(args->out, "`</");
-        mmgr_line_put_n(args->out, args->xml->text + args->error->name_from,
-                        args->error->name_to - args->error->name_from);
-        mmgr_line_put(args->out, ">` closes no element");
+        cli_message_put(&(CliMessageCfg){
+            .id = "maven-xml.closes-no-element",
+            .out = args->out,
+            .names = (const char *const[]){"name_from"},
+            .values = (const char *const[]){args->xml->text + args->error->name_from},
+            .sizes = (const unsigned long long[]){(unsigned long long)(args->error->name_to - args->error->name_from)},
+            .count = 1u});
     }
 }
 

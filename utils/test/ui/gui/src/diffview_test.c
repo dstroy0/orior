@@ -1,13 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// diffview_test.c: the compare over the editor on a repository of the check's own: a file changed in two places
-// opens against the last commit with the CLI's label, sides and where sentences, its first change in sight; a changed
-// row is tinted on both halves, a line put in has a gap on the left and a tinted right half, a row both share is
-// tinted on neither; the wheel scrolls no further than the CLI's rows fill the body; the next and previous tools and
-// F7 and Shift+F7 step through the changes as the CLI answers them, wrapping, the where sentence following; the white
-// space box sets white space aside through the CLI and the rows are read again, while the structure box, which the CLI
-// answers cannot be pressed, turns nothing; a file that does not differ draws the CLI's sentence and no row; and Escape
-// closes the view through the host. Every sentence is read from the CLI
+// diffview_test.c: the compare view over the editor, on a repository that the check makes. A file with two changes
+// opens against the last commit, with the sentences of the CLI and its first change in sight.
+// A changed row has a tint on both halves. An added line has a gap on the left and a tint on the right half. A row
+// that both sides share has no tint.
+//
+// The wheel scrolls no further than the rows of the CLI fill the body. The next and previous tools, F7 and Shift+F7
+// step through the changes as the CLI gives them, and wrap. The where sentence changes with each step.
+//
+// The white space box sets white space aside through the CLI, and the view reads the rows again. The structure box
+// does nothing, as the CLI tells that it is not available. A file with no change shows the sentence of the CLI and no
+// row. Escape closes the view through the host. The CLI gives each sentence
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/code/diff_view.h"
 #include "../../../../../ui/cli/src/code/git.h"
@@ -170,9 +173,9 @@ int program_main(int word_count, char **words)
     const char *const sides =
         EMBED_CALL(cli_diff_view_at_row_length.bar, CliDiffViewAtRowLengthCfg, .part = CLI_DIFF_VIEW_BAR_SIDES,
                    .length_out = &length, .text_out = sides_text);
-    cli_check(sentence_is(sides, length, "last commit, then as it is"), "the sides sentence is the CLI's");
+    cli_check(sentence_is(sides, length, "last commit, then working copy"), "the sides sentence is the CLI's");
 
-    // the rows as they are drawn: the bar over the body, a row each 20 pixels at the frame's scale
+    // the rows as the frame shows them: the bar over the body, a row each 20 pixels at the scale of the frame
     drawn(&raster, &work, &frame, &glyphs, &icons, palette, ground);
     const int body_y = frame.editor.y + GUI_DIFFVIEW_BAR;
     const int left_end = frame.editor.x + (frame.editor.width / 2) - 4;
@@ -226,7 +229,7 @@ int program_main(int word_count, char **words)
             EMBED_CALL(gui_work.text, GuiWorkCfg, .work = &work, .frame = &frame, .text = "x", .length = 1ULL),
         "a key that edits and text typed are taken, the editor under the view left as it is");
 
-    // the boxes: white space set aside through the CLI, the rows read again; structure cannot be pressed
+    // the boxes: white space set aside through the CLI, and the rows read again. The structure box does nothing
     const unsigned int space = EMBED_CALL(
         gui_work.hit, GuiWorkCfg, .work_read = &work, .frame = &frame,
         .x = right - (3 * GUI_DIFFVIEW_TOOL) - GUI_DIFFVIEW_PAD - (2 * GUI_DIFFVIEW_BOX_WIDTH) + 4, .y = tools_y);
@@ -267,7 +270,7 @@ int program_main(int word_count, char **words)
             sentence_drawn = sentence_drawn || (pixel(&raster, x, y) != ground);
         }
     }
-    cli_check(sentence_is(empty, length, "There are no changes since the last commit.") && sentence_drawn &&
+    cli_check(sentence_is(empty, length, "No changes since the last commit.") && sentence_drawn &&
                   (pixel(&raster, right_end, body_y + (3 * GUI_DIFFVIEW_ROW)) == ground),
               "the CLI's sentence is drawn in place of rows");
 

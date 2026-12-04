@@ -267,11 +267,12 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
         return 1;
     }
     const CliSchemaNode *const value = &args->check->read->node[node];
-    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_put(&msg, "A value of type ");
+    char found_text[CLI_SCHEMA_NAME_TEXT];
+    char expected_text[CLI_SCHEMA_NAME_TEXT];
+    VerbaLinea found_line = {found_text, sizeof(found_text), 0ULL};
+    VerbaLinea expected = {expected_text, sizeof(expected_text), 0ULL};
     EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .work = args->work, .type = type,
-               .size = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = CLI_POOL_BYTES}), .out = &msg);
-    mmgr_line_put(&msg, " is here, where the schema requires ");
+               .size = cellul.len(&(CatenaFinitaCfg){.src = type, .cap = CLI_POOL_BYTES}), .out = &found_line);
     int first_listing = 1;
     for (unsigned int one = first; one != CLI_JSON_NONE;
          one = (single != CLI_JSON_NONE) ? CLI_JSON_NONE : json->node[one].next)
@@ -281,12 +282,20 @@ EMBED_INLINE int check_type(const SchemaCheckCtx *args)
                                                .json_read = json, .node = one, .length_pointer = &size);
         if (allowed != NULL)
         {
-            mmgr_line_put(&msg, first_listing ? "" : " or ");
+            mmgr_line_put(&expected, first_listing ? "" : cli_message("list.or"));
             EMBED_CALL(cli_schema_size_out_internal.type_write, CliSchemaSizeOutCtx, .work = args->work,
-                       .type = allowed, .size = size, .out = &msg);
+                       .type = allowed, .size = size, .out = &expected);
             first_listing = 0;
         }
     }
+    (void)mmgr_line_finish(&found_line);
+    (void)mmgr_line_finish(&expected);
+    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
+    cli_message_put(&(CliMessageCfg){.id = "schema-check.type-incorrect",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"type", "expected"},
+                                     .values = (const char *const[]){found_text, expected_text},
+                                     .count = 2u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = value->from, .to = value->to, .severity = CLI_BUILD_WARNING,
                      .code = "schema-type");
@@ -350,11 +359,18 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
         }
         if (!any)
         {
+            char value_text[CLI_SCHEMA_NAME_TEXT];
+            VerbaLinea value_line = {value_text, sizeof(value_text), 0ULL};
+            EMBED_CALL(cli_schema_read_node_internal.displayed_value, CliSchemaReadNodeCtx, .work = args->work,
+                       .read = args->check->read, .node = node, .out = &value_line);
+            (void)mmgr_line_finish(&value_line);
             VerbaLinea msg =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-            EMBED_CALL(cli_schema_read_node_internal.displayed_value, CliSchemaReadNodeCtx, .work = args->work,
-                       .read = args->check->read, .node = node, .out = &msg);
-            mmgr_line_put(&msg, " is none of the values the schema allows: ");
+            cli_message_put(&(CliMessageCfg){.id = "schema-check.value-not-accepted",
+                                             .out = &msg,
+                                             .names = (const char *const[]){"value"},
+                                             .values = (const char *const[]){value_text},
+                                             .count = 1u});
             unsigned int displayed = 0u;
             for (unsigned int one = json->node[choices].first; (one != CLI_JSON_NONE) && (displayed < 12u);
                  one = json->node[one].next)
@@ -381,11 +397,17 @@ EMBED_INLINE void check_values(const SchemaCheckCtx *args)
         !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .work = args->work,
                     .read = args->check->read, .node = node, .json = json, .value = required))
     {
-        VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "The schema requires ");
+        char value_text[CLI_SCHEMA_NAME_TEXT];
+        VerbaLinea value_line = {value_text, sizeof(value_text), 0ULL};
         EMBED_CALL(cli_schema_json_value_internal.show, CliSchemaJsonValueCtx, .work = args->work, .json = json,
-                   .value = required, .out = &msg);
-        mmgr_line_put(&msg, " here");
+                   .value = required, .out = &value_line);
+        (void)mmgr_line_finish(&value_line);
+        VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
+        cli_message_put(&(CliMessageCfg){.id = "schema-check.value-must-be",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"value"},
+                                         .values = (const char *const[]){value_text},
+                                         .count = 1u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                          .message = &msg, .lines = args->check->lines, .from = value->from, .to = value->to,
                          .severity = CLI_BUILD_WARNING, .code = "schema-const");
@@ -479,9 +501,13 @@ void cli_schema_node(const CliSchemaBaseCtx *args)
             EMBED_CALL(cli_schema_json_internal.string, CliSchemaJsonCtx, .work = args->work, .json = json,
                        .map = args->schema, .name = "deprecationMessage", .size_pointer = &message_size);
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put_n(&msg, args->check->text + args->key_schema_key.from,
-                        args->key_schema_key.to - args->key_schema_key.from);
-        mmgr_line_put(&msg, " is deprecated");
+        cli_message_put(&(CliMessageCfg){.id = "schema-check.deprecated",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->check->text + args->key_schema_key.from},
+                                         .sizes = (const unsigned long long[]){(
+                                             unsigned long long)(args->key_schema_key.to - args->key_schema_key.from)},
+                                         .count = 1u});
         if (message != NULL)
         {
             mmgr_line_put(&msg, ": ");

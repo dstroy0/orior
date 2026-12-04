@@ -18,8 +18,6 @@ typedef struct
 } CliSchemaReader;
 // how deep the call reads nested values
 #define CLI_SCHEMA_NESTED 512u
-// the bytes of the text that a fault names, a key or a value of the file
-#define CLI_SCHEMA_NAME_TEXT 1024u
 
 typedef struct
 {

@@ -11,6 +11,9 @@
 #include "../messages/messages.h"
 #include "version_catalog_internal.h"
 
+// the bytes of a key that a fault names
+#define VERSION_CATALOG_KEY_TEXT 1024u
+
 // the keys of a version's table
 static const char *const s_version_keys[5] = {"strictly", "require", "prefer", "reject", "rejectAll"};
 
@@ -128,8 +131,12 @@ EMBED_INLINE void check_update(const VersionCatalogCheckCtx *args)
 {
     unsigned int finding = args->finding;
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_put(&title, "Update the snapshot ");
-    mmgr_line_put_n(&title, args->coordinates, args->size);
+    cli_message_put(&(CliMessageCfg){.id = "maven-check.update-snapshot",
+                                     .out = &title,
+                                     .names = (const char *const[]){"coordinates"},
+                                     .values = (const char *const[]){args->coordinates},
+                                     .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
+                                     .count = 1u});
     char line[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
@@ -216,22 +223,25 @@ EMBED_INLINE void check_unknown_key(const VersionCatalogCheckCtx *args)
     CliVersionsCheck *check = args->check;
     const char *const *known = args->known;
     unsigned int count = args->count;
-    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.no-key",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"of"},
-                                     .values = (const char *const[]){args->of},
-                                     .count = 1u});
     const char *const key = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                        .versions = args->versions, .at = args->field->key_at);
+    // the key without its backticks, which would end the mark around it
+    char key_text[VERSION_CATALOG_KEY_TEXT];
+    VerbaLinea key_line = {key_text, sizeof(key_text), 0ULL};
     for (unsigned int at = 0u; at < args->field->key_size; at += 1u)
     {
         if (key[at] != '`')
         {
-            mmgr_line_ch(&msg, key[at]);
+            mmgr_line_ch(&key_line, key[at]);
         }
     }
-    mmgr_line_put(&msg, "`: its keys are ");
+    (void)mmgr_line_finish(&key_line);
+    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
+    cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.no-key",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"of", "key"},
+                                     .values = (const char *const[]){args->of, key_text},
+                                     .count = 2u});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&msg, (at > 0u) ? ", `" : "`");

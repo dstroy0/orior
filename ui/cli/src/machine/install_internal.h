@@ -10,12 +10,17 @@
 
 typedef struct InstallCtx InstallCtx;
 
-// What an install's step works on. First the install's words and its account, and up to three texts to say. Then the
-// folder the programs come from, the folder they go into, a name and a path. Then the line to write, the record, a
-// program's place among the names, each program found, and whether a name reached the PATH
+// What an install's step works on. First the install's words and its account. Then the ID of the message to say, with
+// the names of its places and their values. Then two texts, the folder the programs come from, the folder they go into,
+// a name and a path. Then the line to write, the record, a program's place among the names, each program found, and
+// whether a name reached the PATH
 struct InstallCtx
 {
     const CliInstallCfg *cfg;
+    const char *message;
+    const char *const *names;
+    const char *const *values;
+    unsigned int count;
     const char *text;
     const char *other;
     const char *folder;
@@ -29,9 +34,9 @@ struct InstallCtx
     int placed;
 };
 
-// A line of the account passed to the caller, made of up to three texts. Then `folder`/`name` written into `line`,
-// with its length. Then a line of the record, its type `text`, a tab and its value `other`. Then whether `folder` and
-// `other` name one folder, each compared by its key (install.c)
+// A line of the account passed to the caller, the message `message` with its values in their places. Then
+// `folder`/`name` written into `line`, with its length. Then a line of the record, its type `text`, a tab and its value
+// `other`. Then whether `folder` and `other` name one folder, each compared by its key (install.c)
 void cli_install_said(const InstallCtx *args);
 unsigned long long cli_install_joined(const InstallCtx *args);
 void cli_install_recorded(const InstallCtx *args);

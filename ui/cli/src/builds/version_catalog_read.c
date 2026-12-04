@@ -6,6 +6,7 @@
 //
 // The call passes over a line whose entry it could not read, and reads the line after it as its own. It does not store
 // parts of the catalog past what its storage holds, and marks the catalog full.
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "version_catalog_internal.h"
 
@@ -449,9 +450,12 @@ static unsigned int read_field(const VersionCatalogReadCtx *args)
         const unsigned long long end = EMBED_CALL(read_find, VersionCatalogReadCtx, .versions = args->versions,
                                                   .read_read = args->read, .stops = "\n");
         VerbaLinea msg = {parsed->line + parsed->longest + 1u, parsed->longest + CLI_VERSIONS_MSG_MAX_LEN, 0ULL};
-        mmgr_line_ch(&msg, '`');
-        mmgr_line_put_n(&msg, parsed->line, key.at);
-        mmgr_line_put(&msg, "` is given its value with `=`");
+        cli_message_put(&(CliMessageCfg){.id = "version-catalog-read.given-value",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"line"},
+                                         .values = (const char *const[]){parsed->line},
+                                         .sizes = (const unsigned long long[]){(unsigned long long)(key.at)},
+                                         .count = 1u});
         EMBED_CALL(read_error, VersionCatalogReadCtx, .versions = args->versions, .from = from,
                    .to = (end > to) ? end : to, .bytes = msg.out, .size = msg.at);
         return CLI_VERSIONS_NONE;

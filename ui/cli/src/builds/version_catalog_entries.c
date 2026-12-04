@@ -293,11 +293,14 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
             (memor.cmp(&(MemoriaCfg){.src = other_named, .other = named, .bytes = line.at}) == 0))
         {
             VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            mmgr_line_ch(&msg, '`');
-            mmgr_line_put_n(&msg, alias, args->entry->key_size);
-            mmgr_line_put(&msg, "` has the accessor of an alias above it, `");
-            mmgr_line_put_n(&msg, named, line.at);
-            mmgr_line_ch(&msg, '`');
+            cli_message_put(
+                &(CliMessageCfg){.id = "version-catalog-entries.accessor-alias-above",
+                                 .out = &msg,
+                                 .names = (const char *const[]){"alias", "named"},
+                                 .values = (const char *const[]){alias, named},
+                                 .sizes = (const unsigned long long[]){(unsigned long long)(args->entry->key_size),
+                                                                       (unsigned long long)(line.at)},
+                                 .count = 2u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
                              .lines = check->lines, .from = args->entry->from, .to = args->entry->to,
                              .severity = CLI_BUILD_ERROR, .code = "catalog-alias");
@@ -353,9 +356,13 @@ EMBED_INLINE void entries_unknown_section(const VersionCatalogEntriesCtx *args)
         EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx, .versions = args->versions,
                    .at = args->section_versions_section_pointer->name_at);
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    mmgr_line_put(&msg, "A catalog has no section `[");
-    mmgr_line_put_n(&msg, name, args->section_versions_section_pointer->name_size);
-    mmgr_line_put(&msg, "]`: its sections are `[versions]`, `[libraries]`, `[bundles]` and `[plugins]`");
+    cli_message_put(&(CliMessageCfg){
+        .id = "version-catalog-entries.catalog-no-section-sections",
+        .out = &msg,
+        .names = (const char *const[]){"name"},
+        .values = (const char *const[]){name},
+        .sizes = (const unsigned long long[]){(unsigned long long)(args->section_versions_section_pointer->name_size)},
+        .count = 1u});
     const unsigned int finding = EMBED_CALL(
         cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found, .message = &msg,
         .lines = check->lines, .from = args->section_versions_section_pointer->from,

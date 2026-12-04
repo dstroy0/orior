@@ -121,6 +121,19 @@ void test_a_name_with_no_text_value_takes_its_number(void)
     TEST_ASSERT_TRUE(same(said, "main.c has 12 problems"));
 }
 
+void test_a_value_with_a_size_takes_that_many_bytes(void)
+{
+    char said[256];
+    VerbaLinea out = {said, sizeof(said), 0ULL};
+    static const char *const names[2] = {"key", "file"};
+    static const char *const values[2] = {"version = 1", "main.c"};
+    static const unsigned long long sizes[2] = {7ULL, CLI_MESSAGE_WHOLE};
+    cli_message_put(&(CliMessageCfg){
+        .id = "{file} has no {key}", .out = &out, .names = names, .values = values, .sizes = sizes, .count = 2u});
+    (void)mmgr_line_finish(&out);
+    TEST_ASSERT_TRUE(same(said, "main.c has no version"));
+}
+
 void test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english(void)
 {
     char why[256];

@@ -1,13 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_diff_view.c: two texts of a file side by side: the file against the last commit positions a row each line, a
-// line changed on both sides, a line put in across from a gap, the lines both share level, with the bar's sentences and
-// the steps wrapping at the ends and found by the row in view; a file the last commit lacks puts every line in; a file
-// that does not differ positions no row and answers its sentence; a commit against the file, two commits the older
-// first, a commit against its first parent, the clipboard against the file and two files each pair their texts and
-// sentences; a snapshot not stored is refused with why; white space set aside positions lines that differ only in it
-// level, its box pressed off while structure is on, the setting saved in orior's folder; and texts too far apart answer
-// their sentence
+// test_diff_view.c: two texts of a file side by side. The file against the last commit positions a row for each line.
+// A changed line shows on both sides, an added line sits across from a gap, and shared lines stay level. The checks
+// read the sentences of the bar, and the steps that wrap at the ends and start at the row in view.
+//
+// A file that the last commit lacks shows each line as added. A file with no change positions no row and gives its
+// sentence. Each pair gives its texts and sentences: a commit and the file, and two commits with the older first.
+// Also a commit and its first parent, the clipboard and the file, and two files. The view refuses a snapshot that the
+// history lacks, and tells why.
+//
+// With white space set aside, lines that differ only in white space stay level. Its box goes off while structure is
+// on, and orior's folder keeps the setting. Texts that differ too much give their sentence
 #include "ui/cli/src/code/diff_view.h"
 #include "ui/cli/src/code/git.h"
 #include "utils/test/ui/cli/support/cli_unity.h"
@@ -156,7 +159,7 @@ static void commit_sides(char *into, const char *older, const char *newer)
     }
     else
     {
-        mmgr_line_put(&line, "as it is");
+        mmgr_line_put(&line, "working copy");
     }
     (void)mmgr_line_finish(&line);
 }
@@ -176,7 +179,7 @@ void test_the_file_against_the_last_commit_positions_a_row_each_line(void)
     CliDiffViewRow past;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_at_row_length.row, CliDiffViewAtRowLengthCfg, .at = 7u, .row = &past));
     bar_is(CLI_DIFF_VIEW_BAR_LABEL, "a.txt");
-    bar_is(CLI_DIFF_VIEW_BAR_SIDES, "last commit, then as it is");
+    bar_is(CLI_DIFF_VIEW_BAR_SIDES, "last commit, then working copy");
     bar_is(CLI_DIFF_VIEW_BAR_SPACE, "Set white space aside");
     bar_is(CLI_DIFF_VIEW_BAR_STRUCTURE, "Compare by structure");
     where_is("change 1 of 2");
@@ -223,7 +226,7 @@ void test_a_file_that_does_not_differ_positions_no_row(void)
     repository_created("diff_view_same", "one\ntwo\n");
     TEST_ASSERT_TRUE(opened(CLI_DIFF_VIEW_HEAD, "a.txt", NULL, NULL, NULL));
     TEST_ASSERT_EQUAL_UINT(0u, rows());
-    empty_is("There are no changes since the last commit.");
+    empty_is("No changes since the last commit.");
     where_is("");
     TEST_ASSERT_EQUAL_UINT(0u, stepped(1, 0u));
 }
@@ -262,8 +265,8 @@ void test_commits_parents_the_clipboard_and_files_pair_their_texts(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_diff_view_source_err_msg.open, CliDiffViewSourceErrMsgCfg, .root = s_root,
                                 .source = CLI_DIFF_VIEW_CLIPBOARD, .path = "a.txt", .text = "three\n", .size = 6ULL,
                                 .err_msg = &err_msg));
-    bar_is(CLI_DIFF_VIEW_BAR_SIDES, "the clipboard, then the file");
-    empty_is("The two texts are the same.");
+    bar_is(CLI_DIFF_VIEW_BAR_SIDES, "clipboard, then file");
+    empty_is("The two texts are identical.");
 
     cli_unity_file(s_root, "b.txt", "three\nmore\n");
     TEST_ASSERT_TRUE(opened(CLI_DIFF_VIEW_FILES, "a.txt", "b.txt", NULL, NULL));
@@ -304,7 +307,7 @@ void test_white_space_set_aside_positions_lines_level_and_saves_its_setting(void
                .enabled_out = &enabled);
     TEST_ASSERT_TRUE(on);
     TEST_ASSERT_EQUAL_UINT(0u, rows());
-    empty_is("There are no changes since the last commit.");
+    empty_is("No changes since the last commit.");
     CliStateEntries entries =
         cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = s_home, .owner = g_cli_diff_view_owner});
     TEST_ASSERT_NOT_NULL(entries.cell);

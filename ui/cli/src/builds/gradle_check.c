@@ -67,8 +67,12 @@ EMBED_INLINE void check_snapshot(const GradleCheckCtx *args)
         EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                    .lines = args->check->lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "snapshot");
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_put(&title, "Update the snapshot ");
-    mmgr_line_put_n(&title, args->supplied, args->size);
+    cli_message_put(&(CliMessageCfg){.id = "gradle-check.update-snapshot",
+                                     .out = &title,
+                                     .names = (const char *const[]){"supplied"},
+                                     .values = (const char *const[]){args->supplied},
+                                     .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
+                                     .count = 1u});
     char line[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
@@ -169,9 +173,12 @@ EMBED_INLINE void check_notation(const GradleCheckCtx *args)
     if ((parts < 2u) || (parts > 4u))
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_ch(&msg, '`');
-        mmgr_line_put_n(&msg, supplied, input_size);
-        mmgr_line_put(&msg, "` is no dependency: a dependency is written `group:name:version`");
+        cli_message_put(&(CliMessageCfg){.id = "gradle-check.no-dependency-dependency-written",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"supplied"},
+                                         .values = (const char *const[]){supplied},
+                                         .sizes = (const unsigned long long[]){(unsigned long long)(input_size)},
+                                         .count = 1u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                          .message = &msg, .lines = args->check->lines, .from = inner_from, .to = inner_to,
                          .severity = CLI_BUILD_WARNING, .code = "gradle-notation");
@@ -268,8 +275,13 @@ static void check_dependency(const CliGradleStatementCfg *args)
         for (unsigned int at = 0u; at < adjacent.count; at += 1u)
         {
             VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            mmgr_line_put(&title, "Change to ");
-            mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
+            cli_message_put(&(CliMessageCfg){
+                .id = "gradle-check.change-2",
+                .out = &title,
+                .names = (const char *const[]){"adjacent"},
+                .values = (const char *const[]){adjacent.adjacent[at]},
+                .sizes = (const unsigned long long[]){(unsigned long long)(adjacent.adjacent_size[at])},
+                .count = 1u});
             EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = check->found, .finding = finding,
                        .title = &title, .lines = check->lines, .from = word_text, .to = word_text + args->word_size,
                        .text = adjacent.adjacent[at], .size = adjacent.adjacent_size[at]);
@@ -311,14 +323,13 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = found);
-        mmgr_line_put(&msg, cli_message("gradle-check.block"));
-        if (block->name_size > 0u)
-        {
-            mmgr_line_put(&msg, " `");
-            mmgr_line_put_n(&msg, args->text + block->name, block->name_size);
-            mmgr_line_ch(&msg, '`');
-        }
-        mmgr_line_put(&msg, " this `{` opens is not closed");
+        cli_message_put(&(CliMessageCfg){.id = (block->name_size > 0u) ? "gradle-check.block-named-not-closed"
+                                                                       : "gradle-check.block-not-closed",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){args->text + block->name},
+                                         .sizes = (const unsigned long long[]){block->name_size},
+                                         .count = 1u});
         (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = found, .message = &msg,
                          .lines = lines, .from = block->open, .to = block->open + 1u, .severity = CLI_BUILD_ERROR,
                          .code = "gradle-brace");

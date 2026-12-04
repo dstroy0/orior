@@ -72,8 +72,9 @@ int cli_install_place(InstallCtx *args)
         return 0;
     }
     EMBED_CALL(cli_install_shared.recorded, InstallCtx, .record = args->record, .text = "shim", .other = path);
-    EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .text = args->name, .other = " answers through ",
-               .path = path);
+    EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.answers-through",
+               .names = (const char *const[]){"name", "path"}, .values = (const char *const[]){args->name, path},
+               .count = 2u);
     args->placed = 1;
     return 1;
 }
@@ -135,8 +136,8 @@ int cli_install_removed_later(const InstallCtx *args)
         mmgr_line_put(args->cfg->err_msg, "the shell that removes the folder could not be started");
         return -1;
     }
-    EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .text = args->into,
-               .other = " is removed a moment after this program ends");
+    EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.removed-later",
+               .names = (const char *const[]){"folder"}, .values = (const char *const[]){args->into}, .count = 1u);
     return 1;
 }
 #endif

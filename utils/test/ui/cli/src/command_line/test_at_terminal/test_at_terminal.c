@@ -280,7 +280,7 @@ void test_settings_sent_are_read_in(void)
     char between[CLI_PATH_MAX_LEN];
     settings_sent(base, there, between);
     TEST_ASSERT_TRUE(settings_read(there, between));
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "Took 1 file", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_out, .other = "Imported 1 file", .cap = CLI_POOL_BYTES}));
     TEST_ASSERT_EQUAL_STRING("body { color: red; }\n", file_text(there, "user.css"));
 }
 

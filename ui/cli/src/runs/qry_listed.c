@@ -14,6 +14,7 @@
 #include "../command_line/command_line.h"
 #include "../command_line/pool.h"
 #include "../editor/files.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "embed_atomic.h"
 
@@ -535,9 +536,15 @@ EMBED_INLINE void runs_panic_notice(const QryListedCtx *args)
     noticed->panicked = run->panicked;
     char text[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    mmgr_line_put_n(&line, runs->text + run->name, run->name_length);
-    mmgr_line_put(&line, " panicked at blob ");
-    mmgr_line_decimal(&line, run->panicked, 1u);
+    cli_message_put(&(CliMessageCfg){.id = "qry-listed.panicked-blob",
+                                     .out = &line,
+                                     .names = (const char *const[]){"name"},
+                                     .values = (const char *const[]){runs->text + run->name},
+                                     .sizes = (const unsigned long long[]){(unsigned long long)(run->name_length)},
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"panicked"},
+                                     .numbers = (const unsigned long long[]){(unsigned long long)(run->panicked)},
+                                     .number_count = 1u});
     if (mmgr_line_finish(&line) != 0ULL)
     {
         cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1});
