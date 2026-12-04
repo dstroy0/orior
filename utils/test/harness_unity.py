@@ -40,6 +40,9 @@ UNITY_REPOSITORY = "https://github.com/ThrowTheSwitch/Unity.git"
 UNITY_TAG = "v2.6.1"
 GENERATED_RUNNER = "unity_runner.c"
 SUITES = os.path.join("utils", "test", "src", "ui", "cli", "unit")
+# The folder that holds every suite: the unit folder, and each suite that harness_mirror.py writes at the place of
+# its source
+SUITES_FOUND = os.path.join("utils", "test")
 SUPPORT = os.path.join(SUITES, "support", "cli_unity.c")
 RUNNER_OPTIONS = os.path.join(SUITES, "support", "unity_runner.yml")
 # The suffix of a coverage build's folders, as ORIOR_COVERAGE names them in ui/cli/build.sh.
@@ -144,7 +147,7 @@ def compile_words(root):
     return words
 
 
-def suite_dirs(root, names, suites=SUITES, extension=".c"):
+def suite_dirs(root, names, suites=SUITES_FOUND, extension=".c"):
     """Each suite's folder, sorted: those named, or every one under `suites`, one folder or a tuple of folders."""
     bases = (suites,) if isinstance(suites, str) else tuple(suites)
     found = {}
@@ -202,7 +205,7 @@ def run_folder(root, build_suffix):
 
 
 # The folders under the top of the tree whose files a suite's build reads, which git's object ids key
-KEYED_TOPS = ("ui", "includes", "src", SUITES.replace("\\", "/"))
+KEYED_TOPS = ("ui", "includes", "src", SUITES_FOUND.replace("\\", "/"))
 
 
 def tree_ids(root):
