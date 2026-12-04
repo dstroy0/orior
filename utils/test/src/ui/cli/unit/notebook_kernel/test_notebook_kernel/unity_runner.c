@@ -101,11 +101,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/notebook_kernel/test_notebook_kernel/test_notebook_kernel.c");
-  run_test(test_the_tools_and_the_kernel_box_with_no_kernel, "test_the_tools_and_the_kernel_box_with_no_kernel", 120);
-  run_test(test_the_kernels_the_machine_has_are_a_row_each, "test_the_kernels_the_machine_has_are_a_row_each", 139);
-  run_test(test_a_code_cell_runs_on_a_kernel_started_for_it, "test_a_code_cell_runs_on_a_kernel_started_for_it", 160);
-  run_test(test_restart_and_stop_leave_no_cell_running, "test_restart_and_stop_leave_no_cell_running", 185);
-  run_test(test_a_message_is_written_whole_as_the_wire_carries_it, "test_a_message_is_written_whole_as_the_wire_carries_it", 216);
+  run_test(test_the_tools_and_the_kernel_box_with_no_kernel, "test_the_tools_and_the_kernel_box_with_no_kernel", 122);
+  run_test(test_the_kernels_the_machine_has_are_a_row_each, "test_the_kernels_the_machine_has_are_a_row_each", 141);
+  run_test(test_a_code_cell_runs_on_a_kernel_started_for_it, "test_a_code_cell_runs_on_a_kernel_started_for_it", 162);
+  run_test(test_restart_and_stop_leave_no_cell_running, "test_restart_and_stop_leave_no_cell_running", 187);
+  run_test(test_a_message_is_written_whole_as_the_wire_carries_it, "test_a_message_is_written_whole_as_the_wire_carries_it", 218);
 
   return UNITY_END();
 }

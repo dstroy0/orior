@@ -122,19 +122,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/binary/test_binary/test_binary.c");
-  run_test(test_a_windows_program_releases_its_machine_imports_and_delayed_imports, "test_a_windows_program_releases_its_machine_imports_and_delayed_imports", 173);
-  run_test(test_windows_a_system_library_is_the_systems, "test_windows_a_system_library_is_the_systems", 186);
-  run_test(test_windows_a_library_in_oriors_folders_is_found_through_them, "test_windows_a_library_in_oriors_folders_is_found_through_them", 196);
-  run_test(test_windows_a_library_a_library_loads_found_nowhere_is_missing, "test_windows_a_library_a_library_loads_found_nowhere_is_missing", 206);
-  run_test(test_windows_a_library_two_files_load_is_reported_once_by_the_first, "test_windows_a_library_two_files_load_is_reported_once_by_the_first", 216);
-  run_test(test_windows_a_delayed_import_found_nowhere_is_missing, "test_windows_a_delayed_import_found_nowhere_is_missing", 227);
-  run_test(test_windows_the_library_only_impero_finds_is_reported, "test_windows_the_library_only_impero_finds_is_reported", 237);
-  run_test(test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program, "test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program", 251);
-  run_test(test_a_linux_program_releases_the_libraries_it_needs, "test_a_linux_program_releases_the_libraries_it_needs", 266);
-  run_test(test_a_linux_program_releases_its_run_paths, "test_a_linux_program_releases_its_run_paths", 275);
-  run_test(test_a_linux_program_releases_the_newest_glibc_it_requires, "test_a_linux_program_releases_the_newest_glibc_it_requires", 282);
-  run_test(test_a_programs_libraries_are_read_each_once_with_the_builders_run_paths, "test_a_programs_libraries_are_read_each_once_with_the_builders_run_paths", 290);
-  run_test(test_the_linux_loaders_folders_end_with_the_systems_own, "test_the_linux_loaders_folders_end_with_the_systems_own", 300);
+  run_test(test_a_windows_program_releases_its_machine_imports_and_delayed_imports, "test_a_windows_program_releases_its_machine_imports_and_delayed_imports", 175);
+  run_test(test_windows_a_system_library_is_the_systems, "test_windows_a_system_library_is_the_systems", 188);
+  run_test(test_windows_a_library_in_oriors_folders_is_found_through_them, "test_windows_a_library_in_oriors_folders_is_found_through_them", 198);
+  run_test(test_windows_a_library_a_library_loads_found_nowhere_is_missing, "test_windows_a_library_a_library_loads_found_nowhere_is_missing", 208);
+  run_test(test_windows_a_library_two_files_load_is_reported_once_by_the_first, "test_windows_a_library_two_files_load_is_reported_once_by_the_first", 218);
+  run_test(test_windows_a_delayed_import_found_nowhere_is_missing, "test_windows_a_delayed_import_found_nowhere_is_missing", 229);
+  run_test(test_windows_the_library_only_impero_finds_is_reported, "test_windows_the_library_only_impero_finds_is_reported", 239);
+  run_test(test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program, "test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program", 254);
+  run_test(test_a_linux_program_releases_the_libraries_it_needs, "test_a_linux_program_releases_the_libraries_it_needs", 269);
+  run_test(test_a_linux_program_releases_its_run_paths, "test_a_linux_program_releases_its_run_paths", 278);
+  run_test(test_a_linux_program_releases_the_newest_glibc_it_requires, "test_a_linux_program_releases_the_newest_glibc_it_requires", 285);
+  run_test(test_a_programs_libraries_are_read_each_once_with_the_builders_run_paths, "test_a_programs_libraries_are_read_each_once_with_the_builders_run_paths", 293);
+  run_test(test_the_linux_loaders_folders_end_with_the_systems_own, "test_the_linux_loaders_folders_end_with_the_systems_own", 303);
 
   return UNITY_END();
 }
