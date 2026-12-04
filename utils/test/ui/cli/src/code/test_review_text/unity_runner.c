@@ -13,6 +13,7 @@ extern void test_a_text_with_a_character_past_ascii_keeps_it_whole(void);
 extern void test_two_texts_share_the_lines_that_they_contain_alike(void);
 extern void test_a_line_of_one_text_matches_one_line_of_the_other_alone(void);
 extern void test_a_carriage_return_before_a_newline_is_no_part_of_a_line(void);
+extern void test_a_share_whose_cell_the_pool_refuses_fails(void);
 extern void test_the_longer_text_counts_the_lines_of_either_order(void);
 extern void test_two_texts_of_no_lines_contain_all_alike(void);
 extern void test_a_text_calls_a_name_before_an_opening_parenthesis(void);
@@ -102,6 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_carriage_return_before_a_newline_is_no_part_of_a_line");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_share_whose_cell_the_pool_refuses_fails");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_longer_text_counts_the_lines_of_either_order");
       UNITY_PRINT_EOL();
       UnityPrint("  test_two_texts_of_no_lines_contain_all_alike");
@@ -130,14 +133,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_two_texts_share_the_lines_that_they_contain_alike, "test_two_texts_share_the_lines_that_they_contain_alike", 64);
   run_test(test_a_line_of_one_text_matches_one_line_of_the_other_alone, "test_a_line_of_one_text_matches_one_line_of_the_other_alone", 69);
   run_test(test_a_carriage_return_before_a_newline_is_no_part_of_a_line, "test_a_carriage_return_before_a_newline_is_no_part_of_a_line", 74);
-  run_test(test_the_longer_text_counts_the_lines_of_either_order, "test_the_longer_text_counts_the_lines_of_either_order", 79);
-  run_test(test_two_texts_of_no_lines_contain_all_alike, "test_two_texts_of_no_lines_contain_all_alike", 84);
-  run_test(test_a_text_calls_a_name_before_an_opening_parenthesis, "test_a_text_calls_a_name_before_an_opening_parenthesis", 89);
-  run_test(test_a_name_inside_a_longer_name_is_no_call, "test_a_name_inside_a_longer_name_is_no_call", 95);
-  run_test(test_a_later_place_of_the_name_is_a_call_where_the_first_is_not, "test_a_later_place_of_the_name_is_a_call_where_the_first_is_not", 101);
-  run_test(test_a_name_with_no_parenthesis_after_it_is_no_call, "test_a_name_with_no_parenthesis_after_it_is_no_call", 106);
-  run_test(test_a_name_after_a_character_past_ascii_reads_that_character_whole, "test_a_name_after_a_character_past_ascii_reads_that_character_whole", 113);
-  run_test(test_an_empty_name_is_no_call, "test_an_empty_name_is_no_call", 119);
+  run_test(test_a_share_whose_cell_the_pool_refuses_fails, "test_a_share_whose_cell_the_pool_refuses_fails", 110);
+  run_test(test_the_longer_text_counts_the_lines_of_either_order,
+           "test_the_longer_text_counts_the_lines_of_either_order", 122);
+  run_test(test_two_texts_of_no_lines_contain_all_alike, "test_two_texts_of_no_lines_contain_all_alike", 127);
+  run_test(test_a_text_calls_a_name_before_an_opening_parenthesis,
+           "test_a_text_calls_a_name_before_an_opening_parenthesis", 132);
+  run_test(test_a_name_inside_a_longer_name_is_no_call, "test_a_name_inside_a_longer_name_is_no_call", 138);
+  run_test(test_a_later_place_of_the_name_is_a_call_where_the_first_is_not,
+           "test_a_later_place_of_the_name_is_a_call_where_the_first_is_not", 144);
+  run_test(test_a_name_with_no_parenthesis_after_it_is_no_call, "test_a_name_with_no_parenthesis_after_it_is_no_call",
+           149);
+  run_test(test_a_name_after_a_character_past_ascii_reads_that_character_whole,
+           "test_a_name_after_a_character_past_ascii_reads_that_character_whole", 156);
+  run_test(test_an_empty_name_is_no_call, "test_an_empty_name_is_no_call", 162);
 
   return UNITY_END();
 }

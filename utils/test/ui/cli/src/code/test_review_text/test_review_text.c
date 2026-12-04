@@ -76,6 +76,49 @@ void test_a_carriage_return_before_a_newline_is_no_part_of_a_line(void)
     assert_shared("a\r\nb\r\n", "a\nb\n", 2ULL, 2ULL);
 }
 
+// the cells that fill the temporary tier, and their count
+static void *s_filled[1u << 16u];
+static unsigned int s_fills;
+
+// the temporary tier filled: cells taken, each half the size of the last that it refused, down to one word
+static void pool_filled(void)
+{
+    s_fills = 0u;
+    for (unsigned long long size = 1ULL << 32u; (size >= 8ULL) && (s_fills < (1u << 16u));)
+    {
+        void *const cell = g_platform_guard->temporary_buf_alloc(size, g_cli_review_owner);
+        if (cell == NULL)
+        {
+            size /= 2ULL;
+            continue;
+        }
+        s_filled[s_fills] = cell;
+        s_fills += 1u;
+    }
+}
+
+// each cell that filled the temporary tier given back
+static void pool_emptied(void)
+{
+    for (unsigned int at = 0u; at < s_fills; at += 1u)
+    {
+        g_platform_guard->persistent_buf_release(s_filled[at], g_cli_review_owner);
+    }
+    s_fills = 0u;
+}
+
+void test_a_share_whose_cell_the_pool_refuses_fails(void)
+{
+    unsigned long long same = 9ULL;
+    unsigned long long longest = 9ULL;
+    pool_filled();
+    const int shared = EMBED_CALL(cli_review_one_internal.share, CliReviewOneCtx, .review = &s_review, .one = "a\nb",
+                                  .other = "a", .same = &same, .longest = &longest);
+    pool_emptied();
+    TEST_ASSERT_FALSE(shared);
+    assert_shared("a\nb", "a", 1ULL, 2ULL);
+}
+
 void test_the_longer_text_counts_the_lines_of_either_order(void)
 {
     assert_shared("a\nb\nc", "a", 1ULL, 3ULL);
