@@ -44,8 +44,8 @@ JOBS="${JOBS:-2}"
 source "$HERE/lto_words.sh"
 # the folder a build's objects and programs go in, beside the target's name
 BUILD_SUFFIX=""
-# ORIOR_SANITIZE=address or thread builds every object and link under that sanitizer, into
-# build/cli/<target>-<sanitizer> beside the plain build. It keeps frame pointers for its stacks, and builds
+# ORIOR_SANITIZE=address, thread, undefined, memory, leak or hwaddress builds every object and link under that
+# sanitizer, into build/cli/<target>-<sanitizer> beside the plain build. It keeps frame pointers for its stacks, and builds
 # position-independent code. That is because the sanitizer's constructors keep every object's sections in the window's
 # shared library. The window's build links the same. Every report is recoverable: a program run with halting off tells
 # each one and goes on, and the bundler here runs with halting off
@@ -76,6 +76,9 @@ if [[ -n "$SANITIZE" ]]; then
     esac
     export ASAN_OPTIONS="halt_on_error=0${ASAN_OPTIONS:+:$ASAN_OPTIONS}"
     export TSAN_OPTIONS="halt_on_error=0${TSAN_OPTIONS:+:$TSAN_OPTIONS}"
+    export MSAN_OPTIONS="halt_on_error=0${MSAN_OPTIONS:+:$MSAN_OPTIONS}"
+    export HWASAN_OPTIONS="halt_on_error=0${HWASAN_OPTIONS:+:$HWASAN_OPTIONS}"
+    export UBSAN_OPTIONS="halt_on_error=0:print_stacktrace=1${UBSAN_OPTIONS:+:$UBSAN_OPTIONS}"
 fi
 # ORIOR_COVERAGE=1 builds the tree's own objects at -O0 with gcov's counters, updated atomically across threads, into
 # build/cli/<target>-coverage beside the plain build. The compiler writes each object's .gcno beside it, and a program

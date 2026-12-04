@@ -3,7 +3,7 @@
 """harness.py cli test: impero's Unity suites generated, built and run.
 
     harness.py cli test [name...]
-    harness.py cli test --sanitize address|thread
+    harness.py cli test --sanitize address|thread|undefined|memory|leak|hwaddress
     harness.py cli test --cases name
 
     harness.py cli coverage build
@@ -186,9 +186,11 @@ def sanitize_env(sanitize, report_path, env):
     runtime, which lies beside the compiler's libraries, on the PATH. `env` as it is where the call names no sanitizer."""
     if not sanitize:
         return env
-    for name in ("ASAN_OPTIONS", "TSAN_OPTIONS"):
+    # the leak sanitizer reports at the end and has no halt to turn off; the undefined behavior's report names its stack
+    for name, words in (("ASAN_OPTIONS", "halt_on_error=0"), ("TSAN_OPTIONS", "halt_on_error=0"), ("MSAN_OPTIONS", "halt_on_error=0"),
+                        ("HWASAN_OPTIONS", "halt_on_error=0"), ("UBSAN_OPTIONS", "halt_on_error=0:print_stacktrace=1"), ("LSAN_OPTIONS", "")):
         given = os.environ.get(name, "")
-        env[name] = "halt_on_error=0:log_path=" + report_path + ((":" + given) if given else "")
+        env[name] = words + (":" if words else "") + "log_path=" + report_path + ((":" + given) if given else "")
     if sys.platform == "win32":
         found = subprocess.run([os.environ.get("CC", "clang"), "-print-file-name=clang_rt.asan_dynamic-x86_64.dll"], capture_output=True, text=True, check=False)
         env["PATH"] = os.path.dirname(found.stdout.strip()) + os.pathsep + env.get("PATH", "")
