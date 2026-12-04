@@ -217,6 +217,17 @@ words_of() {
     WORDS=("$CC" "--target=$target" -std=c11 "$OPTIMIZE_WORD" -g -c "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}" ${VECTOR_WORDS[@]+"${VECTOR_WORDS[@]}"} "${LTO_WORDS[@]}"
            ${ATOMIC_WORDS[@]+"${ATOMIC_WORDS[@]}"} ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"}
            ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"})
+    # A sanitizer's runtime needs the C library, and the sanitized program of Linux links it. The C library's start
+    # takes the place of the platform's _start, and sanitize_main.c enters the program as that _start does. Its
+    # object goes ahead of the archive, so that its thread calls come first. The production link stays as it is
+    ENTRY_WORDS=()
+    if [[ -n "$SANITIZE" ]] && [[ "$target" == *linux* ]]; then
+        local entry="$TOP/build/cli/$target$BUILD_SUFFIX/sanitize_main.o"
+        mkdir -p "${entry%/*}"
+        "${WORDS[@]}" -o "$entry" "$HERE/sanitize_main.c" || exit 1
+        LIBRARIES=()
+        ENTRY_WORDS=("$entry" -Wl,--allow-multiple-definition)
+    fi
 }
 
 # MMgr, built for `target` by the CMake of orior, src/cu, into build/orior_cmake/<target>, as orior builds it, with no
@@ -405,7 +416,8 @@ words_of "$HOST"
 mkdir -p "$BUNDLE"
 archived "$BUNDLE/library.a" "${HOST_OBJECTS[@]}" || { echo "  build failed: the library was not archived"; exit 1; }
 "${WORDS[@]}" -o "$BUNDLE/plugins_bundle.o" "$HERE/src/bundle/plugins_bundle.c" || exit 1
-"$CC" "--target=$HOST" "${LINK_WORDS[@]}" -o "$BUNDLE/$BUNDLE_NAME$SUFFIX" "$BUNDLE/plugins_bundle.o" "$BUNDLE/library.a" \
+"$CC" "--target=$HOST" "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} -o "$BUNDLE/$BUNDLE_NAME$SUFFIX" \
+    "$BUNDLE/plugins_bundle.o" "$BUNDLE/library.a" \
     "${LIBRARIES[@]}" || { echo "  build failed: the bundler did not link"; exit 1; }
 "$BUNDLE/$BUNDLE_NAME$SUFFIX" "$TOP/ui/plugins" "$HERE/toolchains.json" "$HERE/commands.json" \
     "$HERE/src/scripts/host.js" "$HERE/release_notes.md" "$HERE/messages" "$OUT/plugins_bundled.c" || { echo "  build failed: the bundler did not write plugins_bundled.c"; exit 1; }
@@ -466,7 +478,8 @@ if [[ "$WINDOW" = 1 ]]; then
         *) ;;
     esac
     listed_into "$OUT/$GUI_NAME.objects" "${OBJECTS[@]}" "$OUT/plugins_bundled.o" "${TARGET_OBJECTS[@]}" ${RESOURCES[@]+"${RESOURCES[@]}"}
-    ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" -o "${OUT#"$TOP/"}/$GUI_NAME$SUFFIX" \
+    ( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} \
+        -o "${OUT#"$TOP/"}/$GUI_NAME$SUFFIX" \
         "@${OUT#"$TOP/"}/$GUI_NAME.objects" "${LIBRARIES[@]}" ${GUI_LIBRARIES[@]+"${GUI_LIBRARIES[@]}"} ) \
         || { echo "  build failed: $GUI_NAME did not link"; exit 1; }
     debug_split "$OUT/$GUI_NAME$SUFFIX"
@@ -474,7 +487,8 @@ if [[ "$WINDOW" = 1 ]]; then
     exit 0
 fi
 listed_into "$OUT/$CLI_NAME.objects" "$OUT/impero.o" "$OUT/plugins_bundled.o" "${TARGET_OBJECTS[@]}"
-( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" -o "${OUT#"$TOP/"}/$CLI_NAME$SUFFIX" "@${OUT#"$TOP/"}/$CLI_NAME.objects" \
+( cd "$TOP" && "$CC" "--target=$TARGET" -g "${LINK_WORDS[@]}" ${ENTRY_WORDS[@]+"${ENTRY_WORDS[@]}"} \
+    -o "${OUT#"$TOP/"}/$CLI_NAME$SUFFIX" "@${OUT#"$TOP/"}/$CLI_NAME.objects" \
     "${LIBRARIES[@]}" ) || { echo "  build failed: $CLI_NAME did not link"; exit 1; }
 debug_split "$OUT/$CLI_NAME$SUFFIX"
 echo "  built ${OUT#"$TOP/"}/$CLI_NAME$SUFFIX"

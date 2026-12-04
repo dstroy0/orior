@@ -390,6 +390,12 @@ def run_suites(root, names, library_built, sanitize=""):
     and answers its archive, or None. Prints a line for each suite and the totals, and answers the process's exit code."""
     lowered_priority()
     target, suffix, libraries = host_target()
+    # A sanitized suite of Linux links the C library that the sanitizer's runtime needs. It takes the entry that
+    # ui/cli/build.sh compiles for its sanitized programs, ahead of the library, so that its thread calls come first.
+    # The plain and coverage links stay as they are
+    hosted = bool(sanitize) and (target.endswith("-linux-gnu") or target.endswith("-linux-musl"))
+    if hosted:
+        libraries = []
     library = library_built(target)
     if library is None:
         return 1
@@ -397,6 +403,8 @@ def run_suites(root, names, library_built, sanitize=""):
     run = run_folder(root, ("-" + sanitize) if sanitize else "")
     os.makedirs(run, exist_ok=True)
     flags = sanitize_words(root, sanitize) if sanitize else plain_words(root)
+    if hosted:
+        flags = [*flags, os.path.join(root, "build", "cli", target + "-" + sanitize, "sanitize_main.o"), "-Wl,--allow-multiple-definition"]
     env = sanitize_env(sanitize, "sanitizer", suite_env())
     # impero as built beside the library, which the sessions suite starts as a session's far end
     imp = os.path.join(root, "build", "cli", target + (("-" + sanitize) if sanitize else ""), "imp" + suffix)

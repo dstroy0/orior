@@ -1,0 +1,95 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// sanitize_main.c: the entry of a program that a sanitizer builds on Linux, and of a suite that a sanitizer runs there.
+// The sanitizer's runtime needs the C library, and so the C library's start runs first. Its _start takes the place of
+// the platform's, which the link lets go. This main reads what the platform's _start reads, and then enters the
+// program as that _start does. Only a build under ORIOR_SANITIZE, or a suite under --sanitize, compiles it.
+//
+// The C library lays the storage of each thread, and the sanitizer follows only the threads that it starts. Thus a
+// thread starts here through pthread_create, in the place of the platform's own clone. The link keeps this file's
+// kernel_thread_started and kernel_thread_joined ahead of the library's, as this object comes first
+#include <pthread.h>
+#include <stdlib.h>
+#include <sys/auxv.h>
+
+#include "../../includes/platform/posix/linux/linux_runtime.h"
+#include "../../includes/platform/posix/posix_kernel.h"
+
+// a thread that pthread_create started: what it runs, and whether it frees this record as it ends
+struct KernelThread
+{
+    pthread_t thread;
+    void (*run)(void *context);
+    void *context;
+    int detached;
+};
+
+// the least stack of a thread here: the sanitizer's checks take more stack than the plain build's frames
+#define SANITIZE_STACK_BYTES (4u << 20u)
+
+static void *sanitize_thread_began(void *record)
+{
+    KernelThread *const thread = record;
+    thread->run(thread->context);
+    if (thread->detached)
+    {
+        free(thread);
+    }
+    return NULL;
+}
+
+int kernel_thread_started(KernelThread **thread, void (*run)(void *context), void *context, size_t stack_bytes,
+                          int detached)
+{
+    KernelThread *const record = malloc(sizeof(*record));
+    if (record == NULL)
+    {
+        return -1;
+    }
+    record->run = run;
+    record->context = context;
+    record->detached = (detached != 0);
+    pthread_attr_t attributes;
+    pthread_attr_init(&attributes);
+    pthread_attr_setstacksize(&attributes, (stack_bytes > SANITIZE_STACK_BYTES) ? stack_bytes : SANITIZE_STACK_BYTES);
+    if (detached != 0)
+    {
+        pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+    }
+    const int started = pthread_create(&record->thread, &attributes, sanitize_thread_began, record);
+    pthread_attr_destroy(&attributes);
+    if (started != 0)
+    {
+        free(record);
+        return -1;
+    }
+    *thread = record;
+    return 0;
+}
+
+void kernel_thread_joined(KernelThread *thread)
+{
+    pthread_join(thread->thread, NULL);
+    free(thread);
+}
+
+int main(int count, char **words, char **environment)
+{
+    g_linux_start.count = count;
+    g_linux_start.words = words;
+    g_linux_start.environment = environment;
+    // the vector of the kernel follows the environment, as the platform's _start reads it
+    char **after = environment;
+    while (*after != NULL)
+    {
+        after += 1;
+    }
+    g_linux_start.vector = (const unsigned long *)(after + 1);
+    g_linux_start.segments = (const void *)getauxval(AT_PHDR);
+    g_linux_start.segment_count = getauxval(AT_PHNUM);
+    g_linux_start.page_bytes = getauxval(AT_PAGESZ);
+    g_linux_start.hardware_caps = getauxval(AT_HWCAP);
+    g_linux_start.random = (const unsigned char *)getauxval(AT_RANDOM);
+    g_linux_start.vdso = (const void *)getauxval(AT_SYSINFO_EHDR);
+    return linux_program_run(count, words);
+}
