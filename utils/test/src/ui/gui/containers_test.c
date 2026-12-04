@@ -95,7 +95,7 @@ int program_main(int word_count, char **words)
                          .glyphs = &glyphs, .x = frame.terminal.x + frame.terminal.width - GUI_PANE_PAD_LEFT - 20,
                          .y = head_y) == GUI_CONTAINERS_READ,
               "with no read that runs Read Again is at the head's right");
-    cli_check(table->action_named(&(GuiPaneCfg){.table = table, .name = "Read Again"}) == GUI_CONTAINERS_READ,
+    cli_check(table->action_named(&(GuiPaneCfg){.table = table, .name = "Refresh"}) == GUI_CONTAINERS_READ,
               "the action by its label is Read Again");
     cli_check(table->menu(&(GuiPaneCfg){.table = table, .row = 0u, .root = CHECK_ROOT}),
               "the pane's own menu opens past its rows");

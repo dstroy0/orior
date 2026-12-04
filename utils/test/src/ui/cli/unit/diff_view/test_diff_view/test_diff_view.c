@@ -180,7 +180,7 @@ void test_the_file_against_the_last_commit_positions_a_row_each_line(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_diff_view_at_row_length.row, CliDiffViewAtRowLengthCfg, .at = 7u, .row = &past));
     bar_is(CLI_DIFF_VIEW_BAR_LABEL, "a.txt");
     bar_is(CLI_DIFF_VIEW_BAR_SIDES, "last commit, then working copy");
-    bar_is(CLI_DIFF_VIEW_BAR_SPACE, "Set white space aside");
+    bar_is(CLI_DIFF_VIEW_BAR_SPACE, "Ignore whitespace");
     bar_is(CLI_DIFF_VIEW_BAR_STRUCTURE, "Compare by structure");
     where_is("change 1 of 2");
     empty_is("");

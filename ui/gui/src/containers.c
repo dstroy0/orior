@@ -67,7 +67,9 @@ static void containers_head_draw(const GuiPaneCfg *args)
         .size = GUI_PANE_CHOICE_SIZE,
         .x_f32 =
             (float)(read.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_FIELD_PAD)),
-        .text = cli_message("containers.read-again"), .length = 10ULL, .color = palette->text_2, .clip = read);
+        .text = cli_message("containers.read-again"),
+        .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("containers.read-again"), .cap = 256ULL}),
+        .color = palette->text_2, .clip = read);
 }
 
 // the action at x, y: Read Again while no read runs
@@ -162,11 +164,13 @@ static const char *containers_row_text(const GuiPaneCfg *args)
     return s_named.text;
 }
 
-// Return the head action with the label `name`: Read Again. Return 0 if there is none.
+// Return the head action with the label `name`: the catalog's containers.read-again. Return 0 if there is none.
 static unsigned int containers_action_named(const GuiPaneCfg *args)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Read Again", .cap = 16ULL}) ? GUI_CONTAINERS_READ
-                                                                                                 : 0u;
+    return cellul.eq(
+               &(CatenaFinitaCfg){.src = args->name, .other = cli_message("containers.read-again"), .cap = 256ULL})
+               ? GUI_CONTAINERS_READ
+               : 0u;
 }
 
 const GuiPaneTable gui_containers_table = {

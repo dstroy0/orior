@@ -212,7 +212,7 @@ void test_the_heads_labels_are_the_views_and_read_again(void)
     CLI_TEST_ASSERT_TEXT("Requests", requests, length);
     const char *const again =
         EMBED_CALL(cli_comms_pane.label, CliCommsPaneCfg, .at = CLI_COMMS_READ, .length_out = &length);
-    CLI_TEST_ASSERT_TEXT("Read Again", again, length);
+    CLI_TEST_ASSERT_TEXT("Refresh", again, length);
     const char *const none = EMBED_CALL(cli_comms_pane.label, CliCommsPaneCfg, .at = 0u, .length_out = &length);
     CLI_TEST_ASSERT_TEXT("", none, length);
 }

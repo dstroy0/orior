@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// side_menu.h: the tool side_menu down the window's left edge: an icon a tool window, the top group from the side_menu's head,
-// Explorer, Search, Structure, Commit and the more menu, and the foot group up from its foot, Run, Debug, Terminal,
-// Profile, Containers, Database, Comms, Problems, Tests, Git and Runs, the tools as listed here. Each tool is a bead
-// of water on the side_menu's glass over its icon. The icon of a window that shows is drawn in signal, and the one under
-// the pointer bright. A press on a tool flattens its bead and the release springs it back (side_menu.c)
+// side_menu.h: the tool side_menu down the left edge of the window, with one icon for each tool window.
+//
+// The top group goes down from the head of the side_menu: Explorer, Search, Structure, Commit and the more menu. The
+// foot group goes up from its foot: Run, Debug, Terminal, Profile, Containers, Database, Comms, Problems, Tests, Git
+// and Runs. Each tool is a bead of water on the glass of the side_menu over its icon. The side_menu draws the icon of
+// a window that shows in signal, and the icon under the pointer bright. A press on a tool flattens its bead, and the
+// release springs it back (side_menu.c)
 #ifndef GUI_WINDOW_STRIP_H
 #define GUI_WINDOW_STRIP_H
 #include "frame.h"
@@ -44,9 +46,9 @@ _Static_assert((3 * GUI_SIDE_MENU_ICON) <= (2 * GUI_SIDE_MENU_BUTTON),
 #define GUI_TOOL_TOP 0u
 #define GUI_TOOL_FOOTER 1u
 
-// A tool of the side_menu: its name, the name of its icon, its label, and its keys, empty where it has none. Then its
-// group, and whether it opens a menu in place of a window of its own. Last, whether its window is the side pane beside
-// the editor
+// A tool of the side_menu: its name, the name of its icon, the catalog ID of its label, and its keys. The keys are
+// empty where it has none. Then its group, and whether it opens a menu in place of a window of its own. Last, whether
+// its window is the side pane beside the editor
 typedef struct
 {
     const char *name;

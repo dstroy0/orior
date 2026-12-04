@@ -863,7 +863,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
                    .pane_read = EMBED_CALL(window_pane, GuiWindowCtx, .window = args->window), .frame = &slid,
                    .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette,
-                   .title = tool->label, .tree = (args->window->title != NULL) ? args->window->title : "",
+                   .title = cli_message(tool->label), .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }
@@ -879,7 +879,7 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = foot,
                    .pane_read = EMBED_CALL(window_foot_pane_read, GuiWindowCtx, .window_read = args->window),
                    .frame = &arriving, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
-                   .palette = palette, .title = g_gui_tools[args->window->side_menu.foot].label,
+                   .palette = palette, .title = cli_message(g_gui_tools[args->window->side_menu.foot].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);

@@ -65,7 +65,9 @@ static void profile_head_draw(const GuiPaneCfg *args)
                      .size = GUI_PANE_CHOICE_SIZE,
                      .x_f32 = (float)(stop.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                           .x = GUI_PANE_FIELD_PAD)),
-                     .text = cli_message("profile.stop"), .length = 4ULL, .color = palette->text_2, .clip = stop);
+                     .text = cli_message("profile.stop"),
+                     .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("profile.stop"), .cap = 256ULL}),
+                     .color = palette->text_2, .clip = stop);
 }
 
 // the action at x, y: Stop while a profile runs
@@ -175,7 +177,9 @@ static const char *profile_row_text(const GuiPaneCfg *args)
 // Return the head action with the label `name`: Stop. Return 0 if there is none.
 static unsigned int profile_action_named(const GuiPaneCfg *args)
 {
-    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Stop", .cap = 8ULL}) ? GUI_PROFILE_STOP : 0u;
+    return cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = cli_message("profile.stop"), .cap = 256ULL})
+               ? GUI_PROFILE_STOP
+               : 0u;
 }
 
 const GuiPaneTable gui_profile_table = {

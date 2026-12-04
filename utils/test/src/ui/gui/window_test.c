@@ -30,6 +30,7 @@
 #include "../../../../../ui/cli/src/machine/settings_sync.h"
 #include "../../../../../ui/cli/src/machine/state.h"
 #include "../../../../../ui/cli/src/machine/trust.h"
+#include "../../../../../ui/cli/src/messages/messages.h"
 #include "../../../../../ui/cli/src/plugins/templates.h"
 #include "../../../../../ui/cli/src/runs/job_runs.h"
 #include "../../../../../ui/cli/src/servers/servers.h"
@@ -1616,7 +1617,7 @@ static void tips_checked(void)
     cli_check(!s_window.tip.displayed, "a tip waits for the rest on the button");
     stepped_for(GUI_TIP_REST_MS + 100ULL);
     cli_check(s_window.tip.displayed, "the rest on a tool shows its tip");
-    cli_check((s_window.tip.label != NULL) && same(s_window.tip.label, g_gui_tools[0].label),
+    cli_check((s_window.tip.label != NULL) && same(s_window.tip.label, cli_message(g_gui_tools[0].label)),
               "the tip carries the tool's label");
     cli_check((s_window.tip.keys != NULL) && same(s_window.tip.keys, g_gui_tools[0].keys),
               "the tip carries the tool's keys");

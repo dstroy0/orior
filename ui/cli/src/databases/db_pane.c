@@ -21,11 +21,11 @@
 // the max bytes of the connections' list, and the sentences of the pane with no connection and of one not connected.
 // Also the open mark, and the buttons of the ask before a guarded statement
 #define PANE_LIST (1ULL << 18u)
-#define PANE_NONE_CHOSEN "No connection"
+#define PANE_NONE_CHOSEN cli_message("db-pane.no-connection")
 #define PANE_NOT_CONNECTED " is not connected: Connect reads its schema."
 #define PANE_OPEN_MARK " \xE2\x97\x8F"
 
-static const char *const s_run_choices[2] = {"Run It", "Do Not Run It"};
+static const char *const s_run_choices[2] = {"db-pane.run", "db-pane.cancel"};
 
 // The pane's state. Only a job of the pane reads and writes it, but the run's thread, which reads its own run and the
 // wake
@@ -549,7 +549,7 @@ static const char *cli_db_pane_title_run(const CliDbPaneCfg *args)
     const CliDbPaneState *const pane = &g_cli_db_pane_state;
     if ((pane->chosen == CLI_DB_PANE_NONE) || (pane->labels == NULL))
     {
-        *args->length_out = sizeof(PANE_NONE_CHOSEN) - 1ULL;
+        *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = PANE_NONE_CHOSEN, .cap = 256ULL});
         return PANE_NONE_CHOSEN;
     }
     *args->length_out = EMBED_CALL(cli_db_pane_internal.label_read, CliDbPaneCtx, .at = pane->chosen);
@@ -950,9 +950,11 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
     pane->confirming = s_confirming;
     pane->confirming_size = run->size;
     run->statement = NULL;
+    // the ask copies the labels of its buttons. The texts of the catalog thus serve for this call alone
+    const char *const choices[2] = {cli_message(s_run_choices[0]), cli_message(s_run_choices[1])};
     pane->asking = EMBED_CALL(cli_prompt.open, CliPromptCfg, .mode = CLI_PROMPT_CONFIRM, .sentence = sentence,
                               .statement = pane->confirming, .statement_size = pane->confirming_size,
-                              .choices = s_run_choices, .count = 2u, .then = pane_confirmed, .context = pane);
+                              .choices = choices, .count = 2u, .then = pane_confirmed, .context = pane);
 }
 
 static int cli_db_pane_step_run(const CliDbPaneCfg *args)

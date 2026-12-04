@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// top_menu.h: the top menu, the row across the window's head: its pane tinted with the ink over the ground, the
-// tree's name, and its four tools, Preferences, Notifications, Toolchains and Definitions, each a bead of water over
-// its icon; and which tool the pointer is on (top_menu.c). The menu bar's titles on the row are the menu bar's
-// (menubar.h) and the window controls at its right end are their own (controls.h)
+// top_menu.h: the top menu, the row across the head of the window.
+//
+// Its pane has the tint of the ink over the ground. It shows the name of the tree and four tools: Preferences,
+// Notifications, Toolchains and Definitions. Each tool is a bead of water over its icon. The part also tells which tool
+// the pointer is on (top_menu.c). The titles of the menu bar on the row belong to the menu bar (menubar.h). The window
+// controls at its right end belong to the controls (controls.h)
 #ifndef GUI_WINDOW_TOP_MENU_H
 #define GUI_WINDOW_TOP_MENU_H
 #include "frame.h"
@@ -37,7 +39,7 @@ _Static_assert((3 * GUI_TOP_MENU_TOOL_ICON) <= (2 * GUI_TOP_MENU_TOOL),
 #define GUI_TOP_MENU_TOOL_MARK_IN 5
 
 // A tool of the top menu: the command that it runs, and its icon name, or a character where the name is one
-// character. Then its label and its keys, empty where it has none
+// character. Then the catalog ID of its label and its keys, empty where it has none
 typedef struct
 {
     const char *name;

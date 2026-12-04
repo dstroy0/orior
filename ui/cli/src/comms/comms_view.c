@@ -963,9 +963,11 @@ const char *cli_comms_pane_summary(const CliCommsPaneCfg *args)
 
 const char *cli_comms_pane_label(const CliCommsPaneCfg *args)
 {
-    static const char *const s_labels[CLI_COMMS_READ] = {"Channels", "Requests", "Network", "Report", "Read Again"};
+    static const char *const s_labels[CLI_COMMS_READ] = {"comms.channels", "comms.requests", "comms.network",
+                                                         "comms.report", "comms.refresh"};
     const unsigned int place = args->at - CLI_COMMS_CHOOSE;
-    const char *const label = ((args->at >= CLI_COMMS_CHOOSE) && (place < CLI_COMMS_READ)) ? s_labels[place] : "";
-    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 16ULL});
+    const char *const label =
+        ((args->at >= CLI_COMMS_CHOOSE) && (place < CLI_COMMS_READ)) ? cli_message(s_labels[place]) : "";
+    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 256ULL});
     return label;
 }

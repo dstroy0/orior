@@ -14,9 +14,9 @@
 #include "../../cli/src/text/text.h"
 #include "explorer.h"
 
-#define CHANGES_PLACEHOLDER "Commit message"
-#define CHANGES_COMMIT "Commit"
-#define CHANGES_COMMIT_PUSH "Commit and Push"
+#define CHANGES_PLACEHOLDER cli_message("changes.commit-message")
+#define CHANGES_COMMIT cli_message("changes.commit")
+#define CHANGES_COMMIT_PUSH cli_message("changes.commit-and-push")
 #define CHANGES_NONE "There are no changes since the last commit."
 #define CHANGES_ARMED "Click again to revert the selected files to the last commit."
 
@@ -236,10 +236,11 @@ static void changes_head_draw(const GuiPaneCfg *args)
                .text = message, .length = length, .placeholder = CHANGES_PLACEHOLDER, .keys = args->pane_read->keys);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(changes_commit_rect, ChangesCtx, .pane = args), .text = CHANGES_COMMIT,
-               .length = sizeof(CHANGES_COMMIT) - 1ULL, .pointed = args->pane_read->action == CLI_CHANGES_COMMIT);
+               .length = cellul.len(&(CatenaFinitaCfg){.src = CHANGES_COMMIT, .cap = 256ULL}),
+               .pointed = args->pane_read->action == CLI_CHANGES_COMMIT);
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(changes_commit_push_rect, ChangesCtx, .pane = args), .text = CHANGES_COMMIT_PUSH,
-               .length = sizeof(CHANGES_COMMIT_PUSH) - 1ULL,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = CHANGES_COMMIT_PUSH, .cap = 256ULL}),
                .pointed = args->pane_read->action == CLI_CHANGES_COMMIT_PUSH);
     char refusal[CLI_CHANGES_REFUSAL_MAX];
     const unsigned long long refused = EMBED_CALL(cli_changes.refusal, CliGitChangesCfg, .text_out = refusal);

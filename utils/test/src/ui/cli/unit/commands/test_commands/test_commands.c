@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_commands.c: the command catalog: menu words and commands are unique, a command is one word, a job menu's
-// commands are not job paths, and an item requires each <argument> outside brackets; and the menus open: a menu's
-// serial, new as it opens and the same while it is open
+// test_commands.c: the checks of the command catalog and of the menus.
+//
+// Menu words and commands are unique, and a command is one word. The commands of a job menu are not job paths. An item
+// requires each <argument> outside brackets. A menu gets a new serial as it opens, and keeps it while it is open.
 #include "ui/cli/src/command_line/commands.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -147,7 +148,7 @@ void test_a_menu_opened_anew_takes_a_new_serial_and_retains_it_while_it_is_open(
     cli_menus_title_press(&(CliMenusCfg){.at = title_at("View")});
     TEST_ASSERT_EQUAL_UINT(1u, cli_menus_levels());
     const unsigned int serial = cli_menus_level_serial(&(CliMenusCfg){.level = 0});
-    // the View menu's second row is a line, which no pointer marks: its third is marked
+    // the second row of the View menu is a line, which no pointer marks. The pointer marks its third row
     cli_menus_row_move(&(CliMenusCfg){.level = 0u, .at = 1u});
     TEST_ASSERT_NOT_EQUAL_MESSAGE(1, cli_menus_level_pointed(&(CliMenusCfg){.level = 0}), "a line is never marked");
     cli_menus_row_move(&(CliMenusCfg){.level = 0u, .at = 2u});
@@ -403,9 +404,9 @@ void test_a_parts_own_rows_take_a_popup_and_a_row_relabeled(void)
 {
     CliItem row;
     cli_menus_own_begin();
-    TEST_ASSERT_TRUE(cli_menus_popup(&(CliMenusCfg){.title = "Files", .item_args = ""}));
+    TEST_ASSERT_TRUE(cli_menus_popup(&(CliMenusCfg){.word = "files", .item_args = ""}));
     TEST_ASSERT_GREATER_THAN_UINT(0u, cli_menus_own_count());
-    TEST_ASSERT_FALSE(cli_menus_popup(&(CliMenusCfg){.title = "Nonesuch", .item_args = ""}));
+    TEST_ASSERT_FALSE(cli_menus_popup(&(CliMenusCfg){.word = "nonesuch", .item_args = ""}));
     TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 0u, .item = &row}));
     cli_menus_own_relabel(&(CliMenusCfg){.at = 0u, .label = "Renamed"});
     TEST_ASSERT_TRUE(cli_menus_own_read(&(CliMenusCfg){.at = 0u, .item = &row}));

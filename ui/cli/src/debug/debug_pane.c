@@ -13,7 +13,7 @@
 // the opening sentence, the status line once the followed session ends, and the bytes of a scratch that the code writes
 // a session's answer into
 #define PANE_OPENING "Debug File (Shift+F9) starts the debugger for the file in the editor."
-#define PANE_ENDED "Ended"
+#define PANE_ENDED cli_message("debug-pane.ended")
 #define PANE_ANSWER (1ULL << 20u)
 
 CliDebugPaneState g_cli_debug_pane;
@@ -33,7 +33,8 @@ typedef struct
 } DebugPaneCtx;
 
 // the views' labels, in the order of CLI_DEBUG_VIEW_FRAMES and the rest
-static const char *const s_labels[CLI_DEBUG_VIEWS] = {"Frames", "Variables", "Console"};
+static const char *const s_labels[CLI_DEBUG_VIEWS] = {"debug-pane.frames", "debug-pane.variables",
+                                                      "debug-pane.console"};
 
 // the places of the ring of the events as a shift, also the max events in flight
 #define PANE_EVENTS_SHIFT 10u
@@ -518,7 +519,7 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
              (follows || followed))
     {
         EMBED_CALL(cli_debug_pane_internal.ended, CliDebugPaneCtx, .text = PANE_ENDED,
-                   .length = sizeof(PANE_ENDED) - 1ULL);
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = PANE_ENDED, .cap = 256ULL}));
         changed = 1;
     }
     g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
@@ -697,7 +698,7 @@ void cli_debug_pane_view_set(const CliDebugPaneViewCfg *args)
 
 const char *cli_debug_pane_label(const CliDebugPaneViewCfg *args)
 {
-    const char *const label = (args->view < CLI_DEBUG_VIEWS) ? s_labels[args->view] : "";
-    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 16ULL});
+    const char *const label = (args->view < CLI_DEBUG_VIEWS) ? cli_message(s_labels[args->view]) : "";
+    *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = 256ULL});
     return label;
 }

@@ -833,10 +833,11 @@ static int cli_menus_popup_run(const CliMenusCfg *args)
 {
     for (unsigned int menu = 0u; menu < g_commands_menus; menu += 1u)
     {
+        // the word of the menu comes from the catalog ID of its title, and the word is the same in each language
+        char word[CLI_LABEL_MAX_LEN];
+        EMBED_CALL(cli_commands_menu_word.menu_word, CliCommandsMenuWordCfg, .menu = menu, .word_out = word);
         if (cli_menu_displayed(&(CliMenusCfg){.menu = menu}) ||
-            !cellul.eq(&(CatenaFinitaCfg){.src = cli_menu_title_text(&(CliMenusCfg){.menu = menu}),
-                                          .other = args->title,
-                                          .cap = CLI_LABEL_MAX_LEN}))
+            !cellul.eq(&(CatenaFinitaCfg){.src = word, .other = args->word, .cap = CLI_LABEL_MAX_LEN}))
         {
             continue;
         }

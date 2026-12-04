@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // search.c: the Search pane's field, choices, set, report and rows as the search pane lists them
 #include "search.h"
+#include "../../cli/src/messages/messages.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/editor/files.h"
 #include "explorer.h"
 
 // what the field reads while the query is empty
-#define SEARCH_PLACEHOLDER "Search in files"
+#define SEARCH_PLACEHOLDER cli_message("search-pane.search-in-files")
 
 // A choice beside the field: its action and its label
 typedef struct

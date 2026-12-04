@@ -10,6 +10,7 @@
 //
 // Each runs on the stopped thread, and a Python session's Step Into goes through the step across. The field takes a
 // watch's expression in Variables, and an expression to evaluate in the chosen frame in Console.
+#include "../messages/messages.h"
 #include "debug_internal.h"
 #include "debug_pane_internal.h"
 
@@ -26,7 +27,7 @@
 #define BAR_NONE "Nothing is being debugged.\n"
 #define BAR_WATCH "Add a watch: an expression, then Enter"
 #define BAR_EVALUATE "Evaluate in the chosen frame, then Enter"
-#define BAR_ENDED "Ended"
+#define BAR_ENDED cli_message("debug-pane.ended")
 
 // A step: its command as the catalog lists it, its label, its keys, and what it needs to act. Also the request it
 // sends, NULL for Restart and Stop
@@ -140,7 +141,7 @@ int cli_debug_pane_run(const CliDebugPaneBarCfg *args)
     {
         g_cli_debug_pane.requests->stop(&(CliDebugCfg){.id = g_cli_debug_pane.session});
         EMBED_CALL(cli_debug_pane_internal.ended, CliDebugPaneCtx, .text = BAR_ENDED,
-                   .length = sizeof(BAR_ENDED) - 1ULL, .root = args->root);
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = BAR_ENDED, .cap = 256ULL}), .root = args->root);
         EMBED_CALL(cli_debug_pane_internal.bar_settle, CliDebugPaneCtx, .root = args->root);
         return 1;
     }

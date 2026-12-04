@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// top_menu.c: the bar across the top, on the pane the frame's base positions: the tree's name in the interface face at
-// its right before the bar's tools, as the page's bar ends with it; the tools, Preferences, Notifications, Toolchains
-// and Definitions, each its icon in a button, before the controls; and the controls at its right end; the menu bar's
-// titles are drawn over it by the menu bar part
+// top_menu.c: the bar across the top, on the pane that the base of the frame positions.
+//
+// The name of the tree in the interface face sits at its right before the tools, as the page's bar ends
+// with it. The tools Preferences, Notifications, Toolchains and Definitions come next, each its icon in a button. The
+// controls sit at the right end. The menu bar part draws the titles of the menu bar over it.
 #include "../arith/arith.h"
 #include "block.h"
 #include "top_menu.h"
@@ -15,10 +16,10 @@
 #define GUI_TOP_MENU_NAME_WIDTH 256
 
 const GuiTopMenuTool g_gui_top_menu_tools[GUI_TOP_MENU_TOOLS] = {
-    {"preferences", "gear", "Preferences", "Ctrl+,"},
-    {"notifications", "bell", "Notifications", ""},
-    {"toolchains", "wrench", "Toolchains", ""},
-    {"definitions", "m", "Definitions", ""},
+    {"preferences", "gear", "tool.preferences", "Ctrl+,"},
+    {"notifications", "bell", "tool.notifications", ""},
+    {"toolchains", "wrench", "tool.toolchains", ""},
+    {"definitions", "m", "tool.definitions", ""},
 };
 
 typedef struct
@@ -165,7 +166,7 @@ EMBED_INLINE void top_menu_tools_draw(const TopMenuCtx *args)
         if ((which == GUI_TOP_MENU_TOOL_NOTIFICATIONS) && drawn->unread)
         {
             const GuiRect dot = {button.x + button.width - mark_in - mark, button.y + mark_in, mark, mark};
-            // the mark's side is a few pixels, so its half is its radius
+            // the side of the mark is a few pixels. Its half is thus its radius
             EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = drawn->raster, .rect = dot,
                        .radius = (unsigned int)mark / 2u, .color = drawn->palette->signal);
         }

@@ -27,7 +27,7 @@
 #define SEARCH_CHARACTERS (CLI_HIT_TEXT + 1u)
 #define SEARCH_SET_KEY "search.set"
 #define SEARCH_SETS_KEY "search.sets"
-#define SEARCH_WHOLE "Whole project"
+#define SEARCH_WHOLE cli_message("search-pane.whole-project")
 // a part of a cell rounded up to the alignment every part of it has
 #define SEARCH_ALIGNED(bytes_) ((((unsigned long long)(bytes_)) + 15ULL) & ~15ULL)
 
@@ -117,7 +117,7 @@ EMBED_INLINE unsigned int search_sets_read(const FilesSearchPaneCtx *args)
     unsigned long long lines_from = 0ULL;
     unsigned long long lines_to = 0ULL;
     search->set_name = SEARCH_WHOLE;
-    search->set_name_length = sizeof(SEARCH_WHOLE) - 1ULL;
+    search->set_name_length = cellul.len(&(CatenaFinitaCfg){.src = SEARCH_WHOLE, .cap = 256ULL});
     if (args->name != NULL)
     {
         *args->count_out = 0u;
@@ -574,7 +574,9 @@ unsigned long long cli_search_pane_query(const CliSearchPaneCfg *args)
 const char *cli_search_pane_set(const CliSearchPaneCfg *args)
 {
     *args->count_out = s_search.sets;
-    *args->length_out = (s_search.set_name != NULL) ? s_search.set_name_length : sizeof(SEARCH_WHOLE) - 1ULL;
+    *args->length_out = (s_search.set_name != NULL)
+                            ? s_search.set_name_length
+                            : cellul.len(&(CatenaFinitaCfg){.src = SEARCH_WHOLE, .cap = 256ULL});
     return (s_search.set_name != NULL) ? s_search.set_name : SEARCH_WHOLE;
 }
 

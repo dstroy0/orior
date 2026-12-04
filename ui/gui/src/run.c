@@ -4,12 +4,13 @@
 // and flags, and a line in the pieces that its spans cut it into. Also its head: the filter's field, and Start and Stop
 // with the refusal under them. Last, every press, key and text passed to the CLI, which decides what each does
 #include "run.h"
+#include "../../cli/src/messages/messages.h"
 
 #include "../../cli/src/runs/job_runs.h"
 
-#define RUN_PLACEHOLDER "Filter jobs"
-#define RUN_START "Start"
-#define RUN_STOP "Stop"
+#define RUN_PLACEHOLDER cli_message("run-pane.filter-jobs")
+#define RUN_START cli_message("run-pane.start")
+#define RUN_STOP cli_message("run-pane.stop")
 
 typedef struct
 {
@@ -91,12 +92,14 @@ static void run_head_draw(const GuiPaneCfg *args)
                        EMBED_CALL(cli_job_runs_field.focused, CliJobRunsFieldCfg, .length_out = NULL));
     EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args,
                .rect = EMBED_CALL(run_start_rect, RunCtx, .pane = args), .text = RUN_START,
-               .length = sizeof(RUN_START) - 1ULL, .pointed = args->pane_read->action == GUI_RUN_START);
+               .length = cellul.len(&(CatenaFinitaCfg){.src = RUN_START, .cap = 256ULL}),
+               .pointed = args->pane_read->action == GUI_RUN_START);
     const GuiRect stop = EMBED_CALL(run_stop_rect, RunCtx, .pane = args);
     if (EMBED_CALL(cli_job_runs_run.live, CliJobRunsRunCfg, .root = args->root))
     {
         EMBED_CALL(gui_pane_field.choice_draw, GuiPaneFieldCfg, .pane = args, .rect = stop, .text = RUN_STOP,
-                   .length = sizeof(RUN_STOP) - 1ULL, .pointed = args->pane_read->action == GUI_RUN_STOP);
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = RUN_STOP, .cap = 256ULL}),
+                   .pointed = args->pane_read->action == GUI_RUN_STOP);
     }
     else
     {
@@ -110,7 +113,8 @@ static void run_head_draw(const GuiPaneCfg *args)
                          .size = GUI_PANE_CHOICE_SIZE,
                          .x_f32 = (float)(box.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
                                                              .x = GUI_PANE_FIELD_PAD)),
-                         .text = RUN_STOP, .length = sizeof(RUN_STOP) - 1ULL, .color = palette->text_3, .clip = box);
+                         .text = RUN_STOP, .length = cellul.len(&(CatenaFinitaCfg){.src = RUN_STOP, .cap = 256ULL}),
+                         .color = palette->text_3, .clip = box);
     }
     unsigned long long refused = 0ULL;
     const char *const refusal = EMBED_CALL(cli_job_runs_run.refusal, CliJobRunsRunCfg, .length_out = &refused);

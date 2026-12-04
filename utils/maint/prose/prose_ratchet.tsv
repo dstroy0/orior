@@ -575,14 +575,10 @@ includes/window/pointer.c	2
 includes/window/pointer.h	5
 includes/window/scrollbar.c	1
 includes/window/scrollbar.h	1
-includes/window/side_menu.c	1
-includes/window/side_menu.h	2
 includes/window/sides.c	4
 includes/window/sides.h	9
 includes/window/tip.c	1
 includes/window/tip.h	2
-includes/window/top_menu.c	3
-includes/window/top_menu.h	1
 includes/window/wordmark.c	3
 includes/window/wordmark.h	7
 includes/window/work.c	1
@@ -1358,7 +1354,6 @@ utils/test/src/ui/cli/unit/catalog/test_catalog/test_catalog.c	3
 utils/test/src/ui/cli/unit/changes/test_changes/test_changes.c	2
 utils/test/src/ui/cli/unit/checkers/test_checkers/test_checkers.c	4
 utils/test/src/ui/cli/unit/command_line/test_command_line/test_command_line.c	4
-utils/test/src/ui/cli/unit/commands/test_commands/test_commands.c	2
 utils/test/src/ui/cli/unit/comms/test_comms/test_comms.c	18
 utils/test/src/ui/cli/unit/compile_db/test_compile_db/test_compile_db.c	3
 utils/test/src/ui/cli/unit/container/test_container/test_container.c	6

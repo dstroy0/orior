@@ -152,10 +152,10 @@ unsigned int cli_menu_titles(void);
 // `displayed` titles, `folded`, and a title or a row opened, `marked`. Also the part's own `rows`, `count` of them,
 // opened at `place`, `x`, `y`.
 //
-// Also an own row `item` added, named `command` with `item_args`, the popup `title`, the row `at` relabeled `label`,
-// read into `item`, and the word of `item_args`. Also the key `name`, `chose` where it chose, and `keys` named `name`.
-// Also the menu `menu`'s items, its `list`'s rows into `items` of `capacity`, `count` items taken and released, its
-// list, and whether the bar shows it. Also the command `command`'s own `keys`
+// Also an own row `item` added, named `command` with `item_args`, the popup of the menu word `word`, the row `at`
+// relabeled `label`, read into `item`, and the word of `item_args`. Also the key `name`, `chose` where it chose, and
+// `keys` named `name`. Also the menu `menu`'s items, its `list`'s rows into `items` of `capacity`, `count` items taken
+// and released, its list, and whether the bar shows it. Also the command `command`'s own `keys`
 typedef struct
 {
     unsigned int at;
@@ -173,7 +173,7 @@ typedef struct
     int y;
     const char *command;
     const char *item_args;
-    const char *title;
+    const char *word;
     const char *label;
     const char *name;
     int *chose;

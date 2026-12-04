@@ -868,17 +868,17 @@ int cli_files_explorer_menu(const CliFilesExplorerCfg *args)
     if (!cli_files_explorer_row(&(CliFilesExplorerCfg){.at = args->at, .row = &row}))
     {
         // off the rows the pane's own, the list's Explorer popup
-        return cli_menus_popup(&(CliMenusCfg){.title = "Explorer", .item_args = ""});
+        return cli_menus_popup(&(CliMenusCfg){.word = "explorer", .item_args = ""});
     }
     // The rows the list's Files popup gives, each run with the row's path, which is in the listing while the menu
     // is open. An open folder's first row closes it
-    if (!cli_menus_popup(&(CliMenusCfg){.title = "Files", .item_args = row.path}))
+    if (!cli_menus_popup(&(CliMenusCfg){.word = "files", .item_args = row.path}))
     {
         return 0;
     }
     if (row.dir && row.open)
     {
-        cli_menus_own_relabel(&(CliMenusCfg){.at = 0u, .label = "Close"});
+        cli_menus_own_relabel(&(CliMenusCfg){.at = 0u, .label = cli_message("files-menu.close")});
     }
     return 1;
 }

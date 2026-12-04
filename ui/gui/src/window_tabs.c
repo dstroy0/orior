@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_tabs.c: the panels, the views' input, the tabs and their saves, and the places that Back and Forward go
 // to. Also the file that opens, the tools that show, and the menus' items.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 // The panels read again from the servers' panels: the hover, the completion and the signature. A panel that came or
@@ -746,7 +747,7 @@ void window_menus_fill(const char *name)
         {
             if (!g_gui_tools[at].menu)
             {
-                cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = g_gui_tools[at].label,
+                cli_menus_own_row(&(CliMenusCfg){.item = &(CliItem){.label = cli_message(g_gui_tools[at].label),
                                                                     .command = "pane-open",
                                                                     .keys = g_gui_tools[at].keys,
                                                                     .args = g_gui_tools[at].name,

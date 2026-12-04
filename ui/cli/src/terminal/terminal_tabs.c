@@ -24,6 +24,7 @@
 // window ends. The place is whether the panel is open, the tab displayed and the one beside it, the height, and each
 // tab's number and folder. The terminal reads it back as the window starts.
 #include "terminal_tabs.h"
+#include "../messages/messages.h"
 #include "embed_types.h"
 
 #include "../command_line/pool.h"
@@ -1222,18 +1223,38 @@ int cli_terminal_tabs_command(const CliTerminalTabsCfg *args)
 // the panel's menu: Copy, which needs chosen text, Paste, a line, Clear, and New Terminal. Then Split Terminal, on
 // while a shell is beside the one displayed, and Close
 static const CliItem s_terminal_menu[CLI_TERMINAL_MENU_ROWS] = {
-    {.label = "Copy",
+    {.label = "terminal-menu.copy",
      .command = "terminal-copy",
      .keys = "Ctrl+Shift+C",
      .args = "",
      .needs = "terminal-chosen",
      .checks = ""},
-    {.label = "Paste", .command = "terminal-paste", .keys = "Ctrl+Shift+V", .args = "", .needs = "", .checks = ""},
+    {.label = "terminal-menu.paste",
+     .command = "terminal-paste",
+     .keys = "Ctrl+Shift+V",
+     .args = "",
+     .needs = "",
+     .checks = ""},
     {.label = "", .command = "", .keys = "", .args = "", .needs = "", .checks = "", .line = 1},
-    {.label = "Clear", .command = "clear", .keys = "Ctrl+L", .args = "", .needs = "", .checks = ""},
-    {.label = "New Terminal", .command = "new", .keys = "Ctrl+Shift+`", .args = "", .needs = "", .checks = ""},
-    {.label = "Split Terminal", .command = "split", .keys = "", .args = "", .needs = "", .checks = "terminal-split"},
-    {.label = "Close", .command = "terminal-close", .keys = "Ctrl+`", .args = "", .needs = "", .checks = ""}};
+    {.label = "terminal-menu.clear", .command = "clear", .keys = "Ctrl+L", .args = "", .needs = "", .checks = ""},
+    {.label = "terminal-menu.new-terminal",
+     .command = "new",
+     .keys = "Ctrl+Shift+`",
+     .args = "",
+     .needs = "",
+     .checks = ""},
+    {.label = "terminal-menu.split-terminal",
+     .command = "split",
+     .keys = "",
+     .args = "",
+     .needs = "",
+     .checks = "terminal-split"},
+    {.label = "terminal-menu.close",
+     .command = "terminal-close",
+     .keys = "Ctrl+`",
+     .args = "",
+     .needs = "",
+     .checks = ""}};
 
 // whether the pane of the tab `tab` holds chosen text: its view's cursor and anchor apart
 EMBED_INLINE int terminal_chosen(const TerminalCtx *args)
@@ -1263,7 +1284,14 @@ int cli_terminal_tabs_checked(const CliTerminalTabsCfg *args)
 
 const CliItem *cli_terminal_tabs_menu(void)
 {
-    return s_terminal_menu;
+    // the rows as the menu shows them, each label the text of its catalog ID in the language of the moment
+    static CliItem s_shown[CLI_TERMINAL_MENU_ROWS];
+    for (unsigned int at = 0u; at < CLI_TERMINAL_MENU_ROWS; at += 1u)
+    {
+        s_shown[at] = s_terminal_menu[at];
+        s_shown[at].label = s_terminal_menu[at].line ? "" : cli_message(s_terminal_menu[at].label);
+    }
+    return s_shown;
 }
 
 int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)

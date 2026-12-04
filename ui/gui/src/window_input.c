@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_input.c: the input of the pointer and of the keys, which goes to the part of the window that it is for.
 // It also holds the bars of the editor and of the tabs.
+#include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
 EMBED_INLINE void window_tabs_slide(const GuiWindowCtx *args);
@@ -957,7 +958,7 @@ static void window_press(const GuiInputHandlerCfg *args)
 // No tip shows elsewhere. The controls are on no hit, and this asks for their rectangles
 EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
 {
-    static const char *const s_control_labels[GUI_CONTROLS] = {"Minimize", "Maximize", "Close"};
+    static const char *const s_control_labels[GUI_CONTROLS] = {"window.minimize", "window.maximize", "window.close"};
     GuiWindow *const window = args->window;
     const GuiFrame *const frame = &window->frame;
     const GuiWindowHit *const hit = args->hit;
@@ -970,20 +971,20 @@ EMBED_INLINE int window_tip_point(const GuiWindowCtx *args)
     if ((hit->hit == CLI_HIT_TOOL) && (hit->index < g_gui_tools_count))
     {
         // a side_menu tool's tip is at its right, off the side_menu, where it covers no tool
-        label = g_gui_tools[hit->index].label;
+        label = cli_message(g_gui_tools[hit->index].label);
         keys = g_gui_tools[hit->index].keys;
         anchor = EMBED_CALL(gui_side_menu.button, GuiSideMenuCfg, .frame = frame, .at = hit->index);
         beside = 1;
     }
     else if ((hit->hit == CLI_HIT_BAR_TOOL) && (hit->index < GUI_TOP_MENU_TOOLS))
     {
-        label = g_gui_top_menu_tools[hit->index].label;
+        label = cli_message(g_gui_top_menu_tools[hit->index].label);
         keys = g_gui_top_menu_tools[hit->index].keys;
         anchor = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = frame, .which = hit->index);
     }
     else if (control < GUI_CONTROLS)
     {
-        label = s_control_labels[control];
+        label = cli_message(s_control_labels[control]);
         anchor = EMBED_CALL(gui_controls.rect, GuiControlsCfg, .frame = frame, .which = control);
     }
     else if (hit->hit == CLI_HIT_WORDMARK)
@@ -1356,7 +1357,7 @@ EMBED_INLINE int window_tab_menu(const GuiWindowCtx *args)
     }
     // the rows the list's Tab popup gives, each run with the view's key
     cli_menus_own_begin();
-    return cli_menus_popup(&(CliMenusCfg){.title = "Tab", .item_args = key});
+    return cli_menus_popup(&(CliMenusCfg){.word = "tab", .item_args = key});
 }
 
 // The editor's menu built as the menus' own rows from the catalog's items. First Go to Definition, Peek Definition,

@@ -33,11 +33,11 @@
 #define QUICK_OPENED "recently opened"
 #define QUICK_USED "recently used"
 #define QUICK_LINE_AT ", line "
-#define QUICK_NO_COMMANDS "No matching commands"
-#define QUICK_NO_RESULTS "No matching results"
-#define QUICK_FILES "Files"
-#define QUICK_SYMBOLS "Symbols"
-#define QUICK_ACTIONS "Actions"
+#define QUICK_NO_COMMANDS cli_message("quick.no-matching-commands")
+#define QUICK_NO_RESULTS cli_message("quick.no-matching-results")
+#define QUICK_FILES cli_message("quick.files")
+#define QUICK_SYMBOLS cli_message("quick.symbols")
+#define QUICK_ACTIONS cli_message("quick.actions")
 
 // The max bytes of one row's texts, the max commands the menus carry, and the max lists of rows a read holds at once.
 // Then the score a command run lately has over one run before it, with nothing typed
@@ -866,13 +866,13 @@ EMBED_INLINE void quick_tree(const QuickCtx *args)
 EMBED_INLINE void quick_everywhere(const QuickCtx *args)
 {
     QuickBuild *const build = args->build;
-    static const char *const s_headings[3] = {QUICK_FILES, QUICK_SYMBOLS, QUICK_ACTIONS};
+    const char *const headings[3] = {QUICK_FILES, QUICK_SYMBOLS, QUICK_ACTIONS};
     for (unsigned int group = 0u; group < 3u; group += 1u)
     {
         const unsigned int rows = build->rows;
         const unsigned int marks = build->marks;
         const unsigned long long text = build->text.at;
-        EMBED_CALL(quick_said, QuickCtx, .build = build, .type = CLI_QUICK_ROW_HEADING, .text = s_headings[group]);
+        EMBED_CALL(quick_said, QuickCtx, .build = build, .type = CLI_QUICK_ROW_HEADING, .text = headings[group]);
         if (group == 0u)
         {
             EMBED_CALL(quick_files, QuickCtx, .build = build, .text = args->text, .length = args->length,

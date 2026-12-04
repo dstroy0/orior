@@ -4,6 +4,7 @@
 // rows. Also the step from change to change, by a binary search over the changes' first rows, and its sentences. The
 // file diff_view_open.c opens the view and lays it out
 #include "../machine/state.h"
+#include "../messages/messages.h"
 #include "diff_view_internal.h"
 
 // the settings the options are under and the words each reads while on and while off, as the page stores them
@@ -14,8 +15,8 @@
 #define DIFF_VIEW_STRUCTURE_ON "on"
 
 // the boxes' words and the sentence for two texts the diff will not set side by side, as the page shows them
-#define DIFF_VIEW_SPACE_WORDS "Set white space aside"
-#define DIFF_VIEW_STRUCTURE_WORDS "Compare by structure"
+#define DIFF_VIEW_SPACE_WORDS cli_message("diff-view.ignore-whitespace")
+#define DIFF_VIEW_STRUCTURE_WORDS cli_message("diff-view.compare-structure")
 #define DIFF_VIEW_FAR "The two files are too different to show side by side."
 
 typedef struct
@@ -472,9 +473,11 @@ static const char *cli_diff_view_bar_run(const CliDiffViewAtRowLengthCfg *args)
     case CLI_DIFF_VIEW_BAR_SIDES:
         return diff_view_text_copied(args, view->sides, view->open ? view->sides_length : 0ULL);
     case CLI_DIFF_VIEW_BAR_SPACE:
-        return diff_view_text_copied(args, DIFF_VIEW_SPACE_WORDS, sizeof(DIFF_VIEW_SPACE_WORDS) - 1ULL);
+        return diff_view_text_copied(args, DIFF_VIEW_SPACE_WORDS,
+                                     cellul.len(&(CatenaFinitaCfg){.src = DIFF_VIEW_SPACE_WORDS, .cap = 256ULL}));
     default:
-        return diff_view_text_copied(args, DIFF_VIEW_STRUCTURE_WORDS, sizeof(DIFF_VIEW_STRUCTURE_WORDS) - 1ULL);
+        return diff_view_text_copied(args, DIFF_VIEW_STRUCTURE_WORDS,
+                                     cellul.len(&(CatenaFinitaCfg){.src = DIFF_VIEW_STRUCTURE_WORDS, .cap = 256ULL}));
     }
 }
 

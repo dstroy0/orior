@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // git.c: the Git pane's repository choice, field and rows as the Git pane lists them
 #include "git.h"
+#include "../../cli/src/messages/messages.h"
 
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/command_line/cli_internal.h"
@@ -9,7 +10,7 @@
 #include "explorer.h"
 
 // what the field reads while the query is empty
-#define GIT_PLACEHOLDER "Search commits"
+#define GIT_PLACEHOLDER cli_message("git-pane.search-commits")
 
 // the palette's mark a line of the graph takes, by the line's number: the page's tones t4, t2, t5, t3, t6 and t1 in
 // turn

@@ -99,11 +99,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/src/ui/cli/unit/notebook_edit/test_notebook_edit/test_notebook_edit.c");
-  run_test(test_one_cell_at_a_time_has_a_view, "test_one_cell_at_a_time_has_a_view", 74);
-  run_test(test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not, "test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not", 90);
-  run_test(test_the_notebooks_keys_are_taken_and_others_are_not, "test_the_notebooks_keys_are_taken_and_others_are_not", 108);
-  run_test(test_cells_added_changed_moved_cleared_and_deleted, "test_cells_added_changed_moved_cleared_and_deleted", 130);
-  run_test(test_the_cell_menu_refuses_a_move_past_either_end, "test_the_cell_menu_refuses_a_move_past_either_end", 175);
+  run_test(test_one_cell_at_a_time_has_a_view, "test_one_cell_at_a_time_has_a_view", 76);
+  run_test(test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not,
+           "test_a_line_put_in_grows_the_cells_rows_and_a_character_typed_does_not", 92);
+  run_test(test_the_notebooks_keys_are_taken_and_others_are_not, "test_the_notebooks_keys_are_taken_and_others_are_not",
+           110);
+  run_test(test_cells_added_changed_moved_cleared_and_deleted, "test_cells_added_changed_moved_cleared_and_deleted",
+           132);
+  run_test(test_the_cell_menu_refuses_a_move_past_either_end, "test_the_cell_menu_refuses_a_move_past_either_end", 177);
 
   return UNITY_END();
 }

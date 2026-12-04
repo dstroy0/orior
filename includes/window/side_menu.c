@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// side_menu.c: the tool side_menu and the frame's gap down the right, each tinted with the ink; the top group's buttons are
-// down from the side_menu's head and the foot group's up from its foot, each as the page's side_menu positions them out
+// side_menu.c: the tool side_menu and the frame's gap down the right, each tinted with the ink.
+//
+// The buttons of the top group go down from the head of the side_menu. The buttons of the foot group go up from its
+// foot. The page's side_menu gives the position of each button.
 #include "side_menu.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -20,23 +22,23 @@ typedef struct
 
 // the tools, the top group then the foot group
 const GuiTool g_gui_tools[] = {
-    {"explorer", "folder", "Explorer", "Ctrl+Shift+E", GUI_TOOL_TOP, 0, 1},
-    {"search", "search", "Search", "Ctrl+Shift+F", GUI_TOOL_TOP, 0, 1},
-    {"references", "references", "References", "", GUI_TOOL_TOP, 0, 1},
-    {"structure", "structure", "Structure", "", GUI_TOOL_TOP, 0, 1},
-    {"commit", "commit", "Commit", "", GUI_TOOL_TOP, 0, 1},
-    {"more", "more", "More Tool Windows", "", GUI_TOOL_TOP, 1, 0},
-    {"run", "run", "Run", "Ctrl+Shift+D", GUI_TOOL_FOOTER, 0, 0},
-    {"debug", "debug", "Debug", "Alt+5", GUI_TOOL_FOOTER, 0, 0},
-    {"terminal", "terminal", "Terminal", "Ctrl+`", GUI_TOOL_FOOTER, 0, 0},
-    {"profile", "profile", "Profile", "", GUI_TOOL_FOOTER, 0, 0},
-    {"containers", "containers", "Containers", "", GUI_TOOL_FOOTER, 0, 0},
-    {"database", "database", "Database", "", GUI_TOOL_FOOTER, 0, 0},
-    {"comms", "comms", "Comms", "", GUI_TOOL_FOOTER, 0, 0},
-    {"problems", "problems", "Problems", "", GUI_TOOL_FOOTER, 0, 1},
-    {"tests", "tests", "Tests", "", GUI_TOOL_FOOTER, 0, 1},
-    {"git", "git", "Git", "", GUI_TOOL_FOOTER, 0, 1},
-    {"runs", "runs", "Runs", "", GUI_TOOL_FOOTER, 0, 1},
+    {"explorer", "folder", "tool.explorer", "Ctrl+Shift+E", GUI_TOOL_TOP, 0, 1},
+    {"search", "search", "tool.search", "Ctrl+Shift+F", GUI_TOOL_TOP, 0, 1},
+    {"references", "references", "tool.references", "", GUI_TOOL_TOP, 0, 1},
+    {"structure", "structure", "tool.structure", "", GUI_TOOL_TOP, 0, 1},
+    {"commit", "commit", "tool.commit", "", GUI_TOOL_TOP, 0, 1},
+    {"more", "more", "tool.more-tool-windows", "", GUI_TOOL_TOP, 1, 0},
+    {"run", "run", "tool.run", "Ctrl+Shift+D", GUI_TOOL_FOOTER, 0, 0},
+    {"debug", "debug", "tool.debug", "Alt+5", GUI_TOOL_FOOTER, 0, 0},
+    {"terminal", "terminal", "tool.terminal", "Ctrl+`", GUI_TOOL_FOOTER, 0, 0},
+    {"profile", "profile", "tool.profile", "", GUI_TOOL_FOOTER, 0, 0},
+    {"containers", "containers", "tool.containers", "", GUI_TOOL_FOOTER, 0, 0},
+    {"database", "database", "tool.database", "", GUI_TOOL_FOOTER, 0, 0},
+    {"comms", "comms", "tool.comms", "", GUI_TOOL_FOOTER, 0, 0},
+    {"problems", "problems", "tool.problems", "", GUI_TOOL_FOOTER, 0, 1},
+    {"tests", "tests", "tool.tests", "", GUI_TOOL_FOOTER, 0, 1},
+    {"git", "git", "tool.git", "", GUI_TOOL_FOOTER, 0, 1},
+    {"runs", "runs", "tool.runs", "", GUI_TOOL_FOOTER, 0, 1},
 };
 const unsigned int g_gui_tools_count = sizeof(g_gui_tools) / sizeof(g_gui_tools[0]);
 _Static_assert(sizeof(g_gui_tools) / sizeof(g_gui_tools[0]) <= GUI_BEAD_TOOLS_MAX, "the bead's atlas holds frames a tool");
