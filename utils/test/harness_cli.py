@@ -270,7 +270,7 @@ def register(sub):
     p = cli.add_parser("build", help="the CLI library and programs, through ui/cli/build.sh")
     p.set_defaults(fn=cmd_cli_build)
     p = cli.add_parser("test", help="the CLI's Unity suites generated, built and run, every one where none is named")
-    p.add_argument("names", nargs="*", help="suite names, the module of each test_<module> folder under utils/test")
+    p.add_argument("names", nargs="*", help="suite names, the module of utils/test/src/ui/cli/unit/<module>/test_<module>")
     p.add_argument("--cases", default="", help="print what the generator registers in this suite and what it would skip")
     p.add_argument("--sanitize", choices=("address", "thread"), default="", help="the suites built and run under this sanitizer, a report failing its suite")
     p.add_argument("--owners", action="store_true", help="each suite's end prints MMgr's owner table, every owner's bytes now and its peak")

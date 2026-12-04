@@ -42,7 +42,7 @@ Checks: the app's harness holding that the line's nodes are reached from a recor
 ## How a feature is made
 
 1. The feature is built.
-2. Its check goes in `utils/test/src/ui/gui/window_test.c`, the window's checks, and a command line module's Unity suite under `utils/test/ui/cli/src/`, at the path of the module.
+2. Its check goes in `utils/test/src/ui/gui/window_test.c`, the window's checks, and a command line module's Unity suite under `utils/test/src/ui/cli/unit/`.
 3. A feature of the window is checked every way it can be used: each press, key, menu item, drag, hover and wheel sent to the window through its door, each state it can be in, and each error it can give, checked for what it shows and what it does.
 4. `python utils/test/harness.py window check` runs the window's checks, and `python utils/test/harness.py window test` sweeps every command and option of the command line over a window of its own.
 5. The feature is committed and pushed once all of it passes.
