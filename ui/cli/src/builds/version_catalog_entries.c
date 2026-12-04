@@ -26,7 +26,7 @@ typedef struct
     CliVersionsCheck *check;
     const CliVersionsField *field;
     const char *code;
-    const char *rest;
+    const char *message;
     const CliVersionsField *table;
     const char *key;
     int *present;
@@ -63,17 +63,19 @@ EMBED_INLINE int entries_parts(const VersionCatalogEntriesCtx *args)
     return parts == args->count;
 }
 
-// an error over the span inside a string's quotes: the string between backticks, then `rest`
+// an error over the span inside the quotes of a string: the message `message`, with the string as `{name}`
 EMBED_INLINE void entries_text_error(const VersionCatalogEntriesCtx *args)
 {
     const char *code = args->code;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_ch(&msg, '`');
-    mmgr_line_put_n(&msg,
-                    EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
-                               .versions = args->versions, .at = args->field->text_at),
-                    args->field->text_size);
-    mmgr_line_put(&msg, args->rest);
+    cli_message_put(&(CliMessageCfg){
+        .id = args->message,
+        .out = &msg,
+        .names = (const char *const[]){"name"},
+        .values = (const char *const[]){EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
+                                                   .versions = args->versions, .at = args->field->text_at)},
+        .sizes = (const unsigned long long[]){args->field->text_size},
+        .count = 1u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = args->field->value_from, .to = args->field->value_to,
                      .severity = CLI_BUILD_ERROR, .code = code);
@@ -108,7 +110,7 @@ EMBED_INLINE void entries_library(const VersionCatalogEntriesCtx *args)
         {
             EMBED_CALL(entries_text_error, VersionCatalogEntriesCtx, .versions = args->versions, .check = check,
                        .field = args->entry, .code = "catalog-library",
-                       .rest = "` is no library: a library's string is `group:name:version`");
+                       .message = "version-catalog-entries.library-invalid");
         }
         else if (EMBED_CALL(cli_builds_size_version.build_snapshot, CliBuildsSizeVersionCfg, .version = text + last,
                             .size = args->entry->text_size - last))
@@ -123,11 +125,12 @@ EMBED_INLINE void entries_library(const VersionCatalogEntriesCtx *args)
     {
         EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
                    .versions = args->versions, .check = check, .field = args->entry, .code = "catalog-library",
-                   .rest = "` is a library written as a string, `group:name:version`, or a table");
+                   .message = "version-catalog-entries.library-shape");
         return;
     }
     EMBED_CALL(cli_version_catalog_check_internal.versions_keys, CliVersionCatalogCheckCtx, .versions = args->versions,
-               .check = check, .table = args->entry, .known = s_library_keys, .count = 5u, .of = "A library's table");
+               .check = check, .table = args->entry, .known = s_library_keys, .count = 5u,
+               .of = cli_message("version-catalog-entries.library-table"));
     int module_present = 0;
     int group_present = 0;
     int name_present = 0;
@@ -149,7 +152,7 @@ EMBED_INLINE void entries_library(const VersionCatalogEntriesCtx *args)
                         .size = module->text_size, .count = 2u))
         {
             EMBED_CALL(entries_text_error, VersionCatalogEntriesCtx, .versions = args->versions, .check = check,
-                       .field = module, .code = "catalog-library", .rest = "` is no module: a module is `group:name`");
+                       .field = module, .code = "catalog-library", .message = "version-catalog-entries.module-invalid");
         }
         mmgr_line_put_n(&coordinates,
                         EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
@@ -172,7 +175,7 @@ EMBED_INLINE void entries_library(const VersionCatalogEntriesCtx *args)
     {
         EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
                    .versions = args->versions, .check = check, .field = args->entry, .code = "catalog-library",
-                   .rest = "` names its library by `module`, or by `group` and `name`");
+                   .message = "version-catalog-entries.library-coordinates");
     }
     EMBED_CALL(cli_version_catalog_check_table_internal.versions_version, CliVersionCatalogCheckTableCtx,
                .versions = args->versions, .check = check, .table = args->entry, .coordinates = check->coordinates,
@@ -192,7 +195,7 @@ EMBED_INLINE void entries_plugin(const VersionCatalogEntriesCtx *args)
         {
             EMBED_CALL(entries_text_error, VersionCatalogEntriesCtx, .versions = args->versions, .check = check,
                        .field = args->entry, .code = "catalog-plugin",
-                       .rest = "` is no plugin: a plugin's string is `id:version`");
+                       .message = "version-catalog-entries.plugin-invalid");
         }
         return;
     }
@@ -200,11 +203,12 @@ EMBED_INLINE void entries_plugin(const VersionCatalogEntriesCtx *args)
     {
         EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
                    .versions = args->versions, .check = check, .field = args->entry, .code = "catalog-plugin",
-                   .rest = "` is a plugin written as a string, `id:version`, or a table");
+                   .message = "version-catalog-entries.plugin-shape");
         return;
     }
     EMBED_CALL(cli_version_catalog_check_internal.versions_keys, CliVersionCatalogCheckCtx, .versions = args->versions,
-               .check = check, .table = args->entry, .known = s_plugin_keys, .count = 3u, .of = "A plugin's table");
+               .check = check, .table = args->entry, .known = s_plugin_keys, .count = 3u,
+               .of = cli_message("version-catalog-entries.plugin-table"));
     int present = 0;
     const CliVersionsField *const id =
         EMBED_CALL(entries_text_get, VersionCatalogEntriesCtx, .versions = args->versions, .table = args->entry,
@@ -213,7 +217,7 @@ EMBED_INLINE void entries_plugin(const VersionCatalogEntriesCtx *args)
     {
         EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
                    .versions = args->versions, .check = check, .field = args->entry, .code = "catalog-plugin",
-                   .rest = "` names its plugin by `id`");
+                   .message = "version-catalog-entries.plugin-id");
         return;
     }
     EMBED_CALL(cli_version_catalog_check_table_internal.versions_version, CliVersionCatalogCheckTableCtx,
@@ -231,7 +235,7 @@ EMBED_INLINE void entries_bundle(const VersionCatalogEntriesCtx *args)
     {
         EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
                    .versions = args->versions, .check = check, .field = args->entry, .code = "catalog-bundle",
-                   .rest = "` is a bundle written as a list of libraries' aliases");
+                   .message = "version-catalog-entries.bundle-shape");
         return;
     }
     for (unsigned int at = 0u; at < args->entry->count; at += 1u)
@@ -324,8 +328,7 @@ EMBED_INLINE void entries_alias(const VersionCatalogEntriesCtx *args)
     {
         EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
                    .versions = args->versions, .check = check, .field = args->entry, .code = "catalog-alias",
-                   .rest = "` is no alias: an alias starts with a lowercase character and goes on in characters, "
-                           "digits, `-`, `_` and `.`");
+                   .message = "version-catalog-entries.alias-invalid");
     }
     const char *const dot = memor.chr(&(MemoriaCfg){.src = named, .val = '.', .bytes = line.at});
     const unsigned long long head = (dot != NULL) ? (unsigned long long)(dot - named) : line.at;

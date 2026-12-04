@@ -602,8 +602,7 @@ int cli_versions_parse(const CliVersionCatalogTextCtx *args)
         if (parsed->sections == 0u)
         {
             EMBED_CALL(read_error_text, VersionCatalogReadCtx, .versions = args->versions, .from = start, .to = read.at,
-                       .message =
-                           "An entry is under a section: `[versions]`, `[libraries]`, `[bundles]` or `[plugins]`");
+                       .message = cli_message("version-catalog-read.entry-outside-table"));
         }
         else
         {

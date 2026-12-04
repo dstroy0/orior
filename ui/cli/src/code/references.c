@@ -20,6 +20,9 @@
 // the max bytes the paths, the texts and the records each grow to as the tree answers
 #define CLI_REFERENCES_CAPACITY (8ULL << 20u)
 
+// the bytes of a count with its word, in the report
+#define REFERENCES_COUNT_TEXT 64u
+
 // One file of the table: where its path starts among the table's bytes, the path's bytes, and the place of its name in
 // the path. Also its first reference among the references, how many it has, and whether its rows show closed
 typedef struct
@@ -255,21 +258,35 @@ EMBED_INLINE void references_report(const ReferencesCtx *args)
         mmgr_line_put(&line, (s_references.callers) ? cli_message("references.no-callers")
                                                     : cli_message("references.no-references"));
     }
-    else if (s_references.callers)
-    {
-        mmgr_line_decimal(&line, s_references.references, 1u);
-        mmgr_line_put(&line, (s_references.references == 1u) ? " caller in " : " callers in ");
-        mmgr_line_decimal(&line, s_references.files, 1u);
-        mmgr_line_put(&line, (s_references.files == 1u) ? " file" : " files");
-    }
     else
     {
-        mmgr_line_decimal(&line, s_references.references, 1u);
-        mmgr_line_put(&line, (s_references.references == 1u) ? " reference of " : " references of ");
-        (void)mmgr_line_put_n(&line, s_references.name, s_references.name_length);
-        mmgr_line_put(&line, " in ");
-        mmgr_line_decimal(&line, s_references.files, 1u);
-        mmgr_line_put(&line, (s_references.files == 1u) ? " file" : " files");
+        // each count with its own singular and plural, then the two in one sentence
+        const int one = s_references.references == 1u;
+        const char *const references = one ? "references.reference" : "references.references";
+        char found[REFERENCES_COUNT_TEXT];
+        char files[REFERENCES_COUNT_TEXT];
+        VerbaLinea found_line = {found, sizeof(found), 0ULL};
+        VerbaLinea files_line = {files, sizeof(files), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = s_references.callers ? (one ? "references.caller" : "references.callers")
+                                                                    : references,
+                                         .out = &found_line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){s_references.references},
+                                         .number_count = 1u});
+        cli_message_put(&(CliMessageCfg){.id = (s_references.files == 1u) ? "references.file" : "references.files",
+                                         .out = &files_line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){s_references.files},
+                                         .number_count = 1u});
+        (void)mmgr_line_finish(&found_line);
+        (void)mmgr_line_finish(&files_line);
+        cli_message_put(&(CliMessageCfg){
+            .id = s_references.callers ? "references.callers-in-files" : "references.references-in-files",
+            .out = &line,
+            .names = (const char *const[]){"found", "name", "files"},
+            .values = (const char *const[]){found, s_references.name, files},
+            .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, s_references.name_length, CLI_MESSAGE_WHOLE},
+            .count = 3u});
     }
     s_references.report_length = mmgr_line_finish(&line);
 }

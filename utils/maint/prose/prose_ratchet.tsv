@@ -645,7 +645,6 @@ ui/ROADMAP.md	2
 ui/cli/sanitize_ignore.txt	1
 ui/cli/src/builds/compile_db_internal.h	22
 ui/cli/src/builds/gradle.c	3
-ui/cli/src/builds/maven_internal.h	24
 ui/cli/src/builds/version_catalog_aliases.c	1
 ui/cli/src/builds/version_catalog_cells.c	2
 ui/cli/src/code/git.h	1

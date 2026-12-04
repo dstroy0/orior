@@ -95,7 +95,7 @@ void test_the_references_of_a_name_are_listed_by_file(void)
     unsigned long long length = 0ULL;
     char copied[CLI_ERR_MSG_MAX_LEN];
     const char *const report = cli_references_report(&(CliReferencesLengthCfg){.length_out = &length, .text_out = copied});
-    CLI_TEST_ASSERT_TEXT("4 references of area in 3 files", report, length);
+    CLI_TEST_ASSERT_TEXT("4 references to area in 3 files", report, length);
     TEST_ASSERT_FALSE(cli_references_row(&(CliReferencesAtRowCfg){.at = 7u, .row = &row}));
 }
 

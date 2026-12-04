@@ -328,7 +328,7 @@ struct CliVersionCatalogFieldCtx
     const CliVersionsField *field;
     CliVersionsCheck *check;
     const char *code;
-    const char *rest;
+    const char *message;
     CliVersionsRead *versions;
 };
 

@@ -346,15 +346,23 @@ EMBED_INLINE void run_menus_with(const CommandLineRunCtx *args, CliRunMenusCell 
                 (under != NULL)
                     ? cli_menu_rows(&(CliMenusCfg){.list = cell->item.list, .items = under, .capacity = under_count})
                     : 0u;
+            // the command as `<word>.<chain>`, then the sentence that names it
+            char command[CLI_PATH_MAX_LEN];
+            VerbaLinea command_line = {command, sizeof(command), 0ULL};
+            mmgr_line_put(&command_line, word_text);
+            mmgr_line_ch(&command_line, '.');
+            mmgr_line_put(&command_line, cell->chain);
+            (void)mmgr_line_finish(&command_line);
             VerbaLinea line = {args->scratch->msg_buf, sizeof(args->scratch->msg_buf), 0ULL};
-            mmgr_line_put(&line, word_text);
-            mmgr_line_ch(&line, '.');
-            mmgr_line_put(&line, cell->chain);
-            mmgr_line_put(&line, (used < count) ? " has no " : " takes one of:");
-            mmgr_line_put(&line, (used < count) ? words[used] : "");
+            cli_message_put(&(CliMessageCfg){
+                .id = (used < count) ? "command-line-run.no-subcommand" : "command-line-run.expects-one-of",
+                .out = &line,
+                .names = (const char *const[]){"command", "word"},
+                .values = (const char *const[]){command, (used < count) ? words[used] : ""},
+                .count = 2u});
             for (unsigned int row = 0u; (used >= count) && (row < rows); row += 1u)
             {
-                mmgr_line_ch(&line, ' ');
+                mmgr_line_put(&line, (row > 0u) ? ", " : "");
                 mmgr_line_put(&line, under[row].command);
             }
             cli_items_release(&(CliMenusCfg){.items = under});

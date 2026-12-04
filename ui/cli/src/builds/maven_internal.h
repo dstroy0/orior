@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// maven_internal.h: Maven's POM as its reader reads it: an XML file's elements, each its name, its tags and what it
-// contains, its comments, and what prevented it from reading; what a POM and its parents give its children, their
-// properties and the dependencies their management gives a version; the local repository; and the program that runs a
-// build (maven_xml.c, maven_schema.c, maven_model.c, maven_check.c, maven_dependencies.c, maven_complete.c,
-// maven_settings.c, maven_set.c)
+// maven_internal.h: the POM of Maven as its reader reads it. An XML file has elements, each with its name, its tags and
+// its contents. It also has comments, and the reason that stopped the read.
+//
+// A POM and its parents give properties to its children, and their dependency management gives versions. The header
+// also holds the local repository, and the program that runs a build (maven_xml.c, maven_schema.c, maven_model.c,
+// maven_check.c, maven_dependencies.c, maven_complete.c, maven_settings.c, maven_set.c)
 #ifndef MAVEN_INTERNAL_H
 #define MAVEN_INTERNAL_H
 #include "../text/text.h"
@@ -36,8 +37,9 @@ typedef struct CliMavenCtx CliMavenCtx;
 #define CLI_XML_ERRORS 1024u
 #define CLI_XML_NONE 0xffffffffu
 
-// An element: its name's span in its opening tag, what it contains, the span of the name in its closing tag where it
-// has one, CLI_XML_NONE where it is not closed, and its parent and children, the first, the last and each one's next
+// An element: the span of its name in its opening tag, and its contents. Then the span of the name in its closing tag,
+// or CLI_XML_NONE where it has no closing tag. Last, its parent and its children: the first, the last and the next of
+// each
 typedef struct
 {
     unsigned long long from;
@@ -75,9 +77,9 @@ typedef struct
     unsigned long long name_to;
 } CliXmlError;
 
-// An XML file as read: its text, its elements, its comments' spans, what prevented it from reading, and the elements
-// its text leaves open, the outermost first; each list's capacity in one cell sized to the tags the text can contain,
-// no more than its max, released through persistent_buf_release
+// An XML file after a read: its text, its elements, the spans of its comments, and the reason that stopped the read.
+// Then the elements that its text leaves open, the outermost first. All the lists share one cell. Its size comes from
+// the tags that the text can hold, up to the max. persistent_buf_release releases it
 typedef struct
 {
     const char *text;
@@ -96,17 +98,19 @@ typedef struct
     unsigned int opens;
 } CliXml;
 
-// the cell of an XML file read given back, the file left read as empty; each read is given back before `xml` is read
-// again or let go
-// `size` bytes of an XML file's text read into `xml`, as far as it goes, in a cell of its own, whatever `xml` contained
-// before not looked at; the message of what prevented it from reading
-// written; the root element, CLI_XML_NONE where there is none; the first child of `of` named `name`, CLI_XML_NONE
-// where it has none; whether an element is named `name`; the text an element contains where it contains no elements,
-// its entities read, into `out`: 1, or 0 where it contains elements or is not closed; the text of the child `name` of
-// `of`; the element at the end of `path`, `count` names, under `of`, each step the first child of its name; whether an
-// element is inside a `configuration` or `properties`, whose children its plugin or its reader makes of it
-// (maven_xml.c); and the children the schema lets an element of `size` bytes of `name` contain, into `count`: NULL
-// where it gives none (maven_schema.c)
+// The parse reads `size` bytes of the text of an XML file into `xml`, as far as it can, in a cell of its own. It does
+// not read the old contents of `xml`. The error write writes the reason that stopped the read.
+//
+// The root element, or CLI_XML_NONE. The first child of `of` with the name `name`, or CLI_XML_NONE. Whether an element
+// has the name `name`. The text of an element with no child elements, with its entities decoded, into `out`: 1, or 0
+// where it has child elements or no closing tag.
+//
+// The text of the child `name` of `of`. The element at the end of `path`, `count` names under `of`, where each step is
+// the first child with that name. Whether an element is inside a `configuration` or `properties`: its plugin or its
+// reader sets what its children mean (maven_xml.c).
+//
+// The children that the schema lets an element of `size` bytes of `name` hold, into `count`: NULL where the schema
+// gives none (maven_schema.c)
 void cli_xml_parse(const CliMavenXmlTextCtx *args);
 void cli_xml_error_write(const CliMavenXmlErrorCtx *args);
 unsigned int cli_xml_root(const CliMavenXmlProjectCtx *args);
@@ -121,9 +125,9 @@ const char *const *cli_maven_schema(const CliMavenSizeNameCtx *args);
 // whether a character goes in an element's name
 int cli_xml_name_character(const CliMavenCtx *args);
 
-// the scopes a dependency takes, the phases of Maven's lifecycles, the packagings and types, the booleans, the
-// properties a POM's `<properties>` usually sets, the first words of the properties Maven, Java and the system give
-// a POM, and those it can name of its project (maven_schema.c)
+// The scopes of a dependency, the phases of the lifecycles of Maven, the packagings and types, and the booleans. Then
+// the properties that the `<properties>` of a POM usually sets. Last, the first words of the properties that Maven,
+// Java and the system give a POM, and the properties of its project (maven_schema.c)
 extern const char *const g_cli_maven_scopes[6];
 extern const char *const g_cli_maven_phases[29];
 extern const char *const g_cli_maven_packagings[8];
@@ -139,10 +143,11 @@ extern const char *const g_cli_maven_project_properties[11];
 #define CLI_MAVEN_MANAGED 4096u
 #define CLI_MAVEN_MODEL_TEXT (1u << 20u)
 
-// What a POM gives its children: its properties, each a name and a value, the dependencies its management gives a
-// version, by `group:artifact`, and whether it and each parent above it were read and one of its managed dependencies
-// imports a POM, each a text of the model's. Its lists and its texts are in one cell taken at their max as it is
-// read, released through persistent_buf_release
+// What a POM gives its children: its properties, each with a name and a value. Then the dependencies that its
+// management gives a version, by `group:artifact`. Then whether the read reached it and each parent above it, and
+// whether a managed dependency imports a POM. Each is a text of the model.
+//
+// The lists and the texts share one cell, which the read takes at the max. persistent_buf_release releases it
 typedef struct
 {
     unsigned int *name_at;
@@ -162,19 +167,22 @@ typedef struct
     unsigned int text_capacity;
 } CliMavenModel;
 
-// the cells the models read are allocated in, counted; a model's cell given back, the model left empty, a model given
-// back before it is read again or let go; a model's cell taken, its capacities none where it is refused; and `size`
-// bytes of `bytes` stored in the model's text: where they start, CLI_MAVEN_MODEL_TEXT where they do not fit
+// The alloc takes the cell of a model, with no capacities where the pool refuses it. The text store puts `size` bytes
+// of `bytes` in the text of the model: their start, or CLI_MAVEN_MODEL_TEXT where they do not fit
 void cli_maven_model_alloc(const CliMavenTextSizeModelCtx *args);
 unsigned int cli_maven_model_text_store(const CliMavenSizeModelCtx *args);
 
-// what the POM at `path`, `size` bytes of its text, gives its children, its parents read up to eight above it, into
-// `model`; the value of the property `name` the model sets, NULL where it sets none; `value` with each property it
-// names given, as far as the model gives them, eight at max, into `out`; whether Maven, Java or the system give a
-// property of `size` bytes of `name`; the local repository, the one the user's settings name or `~/.m2/repository`,
-// into `out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where no home folder is known; the user's `settings.xml`, the same;
-// and the program that runs the Maven build at `folder` of the tree at `root`, its wrapper, the nearest above it in the
-// tree, where one is, into `out`, sized for CLI_PATH_MAX_LEN (maven_model.c)
+// What the POM at `path`, with `size` bytes of text, gives its children, into `model`. The read goes up to eight
+// parents above it. The value of the property `name` of the model, or NULL where the model does not set it.
+//
+// The resolve writes `value` into `out`, with each property that it names replaced, up to eight, as far as the model
+// gives them. Whether Maven, Java or the system give a property of `size` bytes of `name`.
+//
+// The local repository into `out`, which holds CLI_PATH_MAX_LEN bytes: the one that the settings of the user name, or
+// `~/.m2/repository`. 1, or 0 where the call knows no home folder. The `settings.xml` of the user, the same way.
+//
+// The program that runs the Maven build at `folder` of the tree at `root`, into `out`, which holds CLI_PATH_MAX_LEN
+// bytes. Where a wrapper exists, it is the nearest wrapper above the folder in the tree (maven_model.c)
 void cli_maven_model_get(const CliMavenTextSizeModelCtx *args);
 const char *cli_maven_property(const CliMavenSizeCtx *args);
 void cli_maven_resolve(const CliMavenSizeOutCtx *args);
@@ -183,8 +191,8 @@ int cli_maven_local_repository(const CliMavenOutCtx *args);
 int cli_maven_user_settings(const CliMavenOutCtx *args);
 void cli_maven_program(const CliMavenOutCtx *args);
 
-// What a POM's check works with: its XML, its model, the lines, the findings, its folder in the tree and the program
-// that runs its build
+// The data of the check of a POM: its XML, its model, the lines and the findings. Then its folder in the tree, and the
+// program that runs its build
 typedef struct
 {
     const CliXml *xml;
@@ -195,25 +203,22 @@ typedef struct
     char program[CLI_PATH_MAX_LEN];
 } CliMavenCheck;
 
-// the findings of the POM at `path` of the tree at `root`, `size` bytes of its text; the fix that fetches the newest
-// build of the snapshot `coordinates` (maven_check.c); and the findings of the dependencies of the `<dependencies>` at
+// The findings of the POM at `path` of the tree at `root`, with `size` bytes of text. The fix that gets the newest
+// build of the snapshot `coordinates` (maven_check.c). The findings of the dependencies in the `<dependencies>` at
 // `list` (maven_dependencies.c)
 void cli_maven_check(const CliMavenTextCtx *args);
 void cli_maven_update(const CliMavenSizeCheckCtx *args);
 void cli_maven_dependencies(const CliMavenCheckCtx *args);
 
-// the properties that set each of the compiler's settings, each its key, its label, its property and the element of the
-// compiler plugin's configuration that sets it there; the `maven-compiler-plugin` of a POM's build or its plugin
-// management, CLI_XML_NONE where it has none; and Maven's home folder, the one `MAVEN_HOME` or `M2_HOME` names or the
-// one above the `bin` that contains `mvn`, into `out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where none is known
-// (maven_settings.c)
-extern const char *const g_cli_maven_compiler[4][4];
+// The `maven-compiler-plugin` of the build of a POM or of its plugin management, CLI_XML_NONE where it has none. Then
+// the home folder of Maven into `out`, which holds CLI_PATH_MAX_LEN bytes: the folder that `MAVEN_HOME` or `M2_HOME`
+// names, or the folder above the `bin` that contains `mvn`. 1, or 0 where the call knows none (maven_settings.c)
 unsigned int cli_maven_compiler_plugin(const CliMavenXmlProjectCtx *args);
 int cli_maven_home(const CliMavenOutCtx *args);
 
-// what completes the word before byte `at` of the POM at `path`: an element's name after `<`, the name of the element
-// left open after `</`, a property's after `${`, and in an element's text the values it takes, the local repository's
-// groups, artifacts and versions among them (maven_complete.c)
+// The completions of the word before byte `at` of the POM at `path`. After `<`, the name of an element. After `</`, the
+// name of the open element. After `${`, the name of a property. In the text of an element, its values, which include
+// the groups, artifacts and versions of the local repository (maven_complete.c)
 void cli_maven_complete(const CliMavenTextSizeCtx *args);
 
 struct CliMavenTextCtx

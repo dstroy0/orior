@@ -336,7 +336,8 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = s_acts[act][0], .cap = CLI_POOL_BYTES}))
         {
             name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                              .count = count, .what = (act == 0u) ? "the new branch's name" : "a branch",
+                              .count = count,
+                              .what = cli_message((act == 0u) ? "at-terminal.new-branch-name" : "at-terminal.branch"),
                               .err_msg = err_msg);
             return (name != NULL) &&
                    EMBED_CALL(cli_git_root_out.branch_act, CliGitRootOutCfg, .root = root, .act = s_acts[act][1],

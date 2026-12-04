@@ -63,15 +63,17 @@ EMBED_INLINE const char *toolchains_text(const CommandLineToolchainsCtx *args)
 // a toolchain written: its id, its state as the reader reads it, and its version and program, else its install page
 EMBED_INLINE void toolchains_print(const CommandLineToolchainsCtx *args)
 {
-    static const char *const s_states[4][2] = {
-        {"env", "named"}, {"chosen", "chosen"}, {"path", "on PATH"}, {"found", "not on PATH"}};
+    static const char *const s_states[4][2] = {{"env", "command-line-toolchains.state-named"},
+                                               {"chosen", "command-line-toolchains.state-chosen"},
+                                               {"path", "command-line-toolchains.state-on-path"},
+                                               {"found", "command-line-toolchains.state-not-on-path"}};
     const char *const state =
         EMBED_CALL(toolchains_text, CommandLineToolchainsCtx, .json = args->json, .tool = args->tool, .name = "state");
-    const char *displayed = "missing";
+    const char *displayed = cli_message("command-line-toolchains.state-missing");
     for (unsigned int at = 0u; (at < 4u) && (state != NULL); at += 1u)
     {
         displayed = (cellul.eq(&(CatenaFinitaCfg){.src = state, .other = s_states[at][0], .cap = CLI_POOL_BYTES}))
-                        ? s_states[at][1]
+                        ? cli_message(s_states[at][1])
                         : displayed;
     }
     const char *const id =
@@ -145,7 +147,8 @@ static void toolchains_group(const CliEachGroupCfg *args)
     }
     if (!any)
     {
-        EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx, .text = "  no toolchain yet");
+        EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx,
+                   .text = cli_message("command-line-toolchains.none-yet"));
     }
 }
 
@@ -203,9 +206,13 @@ static int toolchains_list(void)
     }
     char text[CLI_TOOLCHAINS_LINE];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&line, on_path ? "\nimp is on PATH: "
-                                 : "\nimpero is not on PATH: imp file toolchains add-path impero adds ");
-    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '\n');
+    cli_message_put(&(CliMessageCfg){.id = on_path ? "command-line-toolchains.imp-on-path"
+                                                   : "command-line-toolchains.impero-not-on-path",
+                                     .out = &line,
+                                     .names = (const char *const[]){"folder"},
+                                     .values = (const char *const[]){folder},
+                                     .count = 1u});
     EMBED_CALL(toolchains_line_out, CommandLineToolchainsCtx, .line = &line);
     return 0;
 }
@@ -390,11 +397,6 @@ int cli_toolchains_words(const CliCommandLineWordsCountCtx *args)
                                              .err_msg = &err_msg),
                           .out = &out, .err_msg = &err_msg);
     }
-    EMBED_CALL(
-        cli_command_line_internal.err, CliCommandLineCtx,
-        .text =
-            "toolchains takes check, install <tool>, add-path <tool|orior>, use <tool> <folder>, where <tool> "
-            "[program], forget <tool>, add "
-            "<name> --group <group> --program <name,...>, add-group <group>, remove <tool> or remove-group <group>");
+    EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx, .text = cli_message("command-line-toolchains.usage"));
     return CLI_WRONG;
 }

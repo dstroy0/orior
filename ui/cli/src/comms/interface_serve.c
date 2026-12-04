@@ -428,9 +428,12 @@ static void serve_accept(void *context)
         }
         if (joined == NULL)
         {
-            static const char s_full[] = "Rthe interface has as many processes as it can";
-            (void)EMBED_CALL(cli_ipc_end_internal.frame_write, CliIpcEndCtx, .end = &end, .bytes = s_full,
-                             .size = sizeof(s_full) - 1u, .region = NULL);
+            char full[CLI_ERR_MSG_MAX_LEN + 8u];
+            VerbaLinea full_line = {full, sizeof(full), 0ULL};
+            mmgr_line_ch(&full_line, CLI_IPC_TYPE_REFUSED);
+            mmgr_line_put(&full_line, cli_message("interface-serve.process-limit"));
+            (void)EMBED_CALL(cli_ipc_end_internal.frame_write, CliIpcEndCtx, .end = &end, .bytes = full,
+                             .size = full_line.at, .region = NULL);
             EMBED_CALL(cli_ipc_internal.close, CliIpcCtx, .end = &end);
             continue;
         }

@@ -13,12 +13,6 @@
 // the max bytes of a settings file read
 #define CLI_MAVEN_SETTINGS_TEXT (1ULL << 20u)
 
-const char *const g_cli_maven_compiler[4][4] = {
-    {"release", "Java release", "maven.compiler.release", "release"},
-    {"source", "Java source", "maven.compiler.source", "source"},
-    {"target", "Java target", "maven.compiler.target", "target"},
-    {"encoding", "Source encoding", "project.build.sourceEncoding", "encoding"}};
-
 unsigned int cli_maven_compiler_plugin(const CliMavenXmlProjectCtx *args)
 {
     static const char *const s_build[2] = {"build", "plugins"};

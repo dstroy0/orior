@@ -72,11 +72,8 @@ EMBED_INLINE int programs_deploy(const CommandLineProgramsCtx *args)
         (args->count > 2u) ? EMBED_CALL(cli_deploy_table.act_get, CliDeployCfg, .word_text = args->words[2]) : -1;
     if (act < 0)
     {
-        EMBED_CALL(
-            cli_command_line_internal.err, CliCommandLineCtx,
-            .text =
-                "deploy takes a deployment's name and what to do, preview, send or roll back, and then what to do of "
-                "files changed there and of files gone from the project");
+        EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
+                   .text = cli_message("command-line-programs.deploy-usage"));
         return CLI_WRONG;
     }
     char root_text[CLI_PATH_MAX_LEN];
@@ -164,8 +161,7 @@ EMBED_INLINE int programs_sea(const CommandLineProgramsCtx *args)
     if (args->count < 3u)
     {
         EMBED_CALL(cli_command_line_internal.err, CliCommandLineCtx,
-                   .text =
-                       "sea takes the script and the program to make of it, and module after them for an ES module");
+                   .text = cli_message("command-line-programs.sea-usage"));
         return CLI_WRONG;
     }
     const int module = (args->count > 3u) &&
