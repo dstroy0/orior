@@ -4,7 +4,59 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/code/review_compare.c
 #include "ui/cli/src/code/review_internal.h"
+#include "ui/cli/src/code/symbols.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/editor/files_internal.h"
+#include "ui/cli/src/text/json_tree.h"
+#include "ui/cli/src/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// The test's share: the review's, refused while s_refused holds, as where the pool refuses its cell
+static int s_refused;
+
+static int share_given(const CliReviewOneCtx *args)
+{
+    return !s_refused && cli_review_share(args);
+}
+
+static const CliReviewOneNs s_test_review_one = {.share = share_given};
+
+// One declaration that the test's reader gives: its name, its type and its line
+typedef struct
+{
+    const char *name;
+    const char *type;
+    unsigned int line;
+} TestDeclared;
+
+// the declarations that the test's reader gives for a text of some bytes, and their count. With none, it reads as
+// the tree reads
+static const TestDeclared *s_declared;
+static unsigned int s_declareds;
+
+static void declared_given(const CliSymbolsPathTextSizeCfg *args)
+{
+    if (s_declared == NULL)
+    {
+        cli_symbols_declare(args);
+        return;
+    }
+    for (unsigned int at = 0u; (args->size > 0ULL) && (at < s_declareds); at += 1u)
+    {
+        EMBED_CALL(args->each_declared, CliDeclaredCfg, .context = args->context, .name = s_declared[at].name,
+                   .length = CLI_UNITY_LENGTH(s_declared[at].name), .type = s_declared[at].type,
+                   .line = s_declared[at].line);
+    }
+}
+
+static const CliSymbolsPathTextSizeNs s_test_symbols = {.declare = declared_given, .complete = cli_symbols_complete};
+
+// the source compiled here, its share and its reader the test's
+#define cli_review_one_internal s_test_review_one
+#define cli_symbols_path_text_size s_test_symbols
+#include "ui/cli/src/code/review_compare.c"
+#undef cli_review_one_internal
+#undef cli_symbols_path_text_size
 
 // the review, its texts and calls, and the comparison's capacity, all of the suite's own
 static CliReview s_review;
@@ -12,8 +64,6 @@ static char s_text[1u << 24u];
 static char s_texts[1u << 21u];
 // a text that a case builds, past what a literal holds
 static char s_long[(1u << 22u) + (1u << 21u)];
-// the max declarations of a side, as review_compare.c sets them
-#define TEST_REVIEW_DECLS 16384u
 static unsigned int s_calls[CLI_REVIEW_CALLS];
 static unsigned long long s_compared[(1u << 21u) / sizeof(unsigned long long)];
 
@@ -88,6 +138,9 @@ static void assert_others(const char *required)
 void setUp(void)
 {
     cli_unity_begun();
+    s_refused = 0;
+    s_declared = NULL;
+    s_declareds = 0u;
     memor.set(&(MemoriaCfg){.dst = &s_review, .val = 0, .bytes = sizeof(s_review)});
     TEST_ASSERT_TRUE(cli_review_compared_bytes() <= sizeof(s_compared));
     s_review.compared = s_compared;
@@ -276,7 +329,7 @@ void test_a_text_with_no_newline_at_its_end_reads_its_last_line(void)
 
 void test_a_file_of_more_lines_than_the_declarations_it_holds_reads_each_declaration(void)
 {
-    long_written("def one():\n    return 1\n", "\n", TEST_REVIEW_DECLS + 1u, "def two():\n    return 2\n");
+    long_written("def one():\n    return 1\n", "\n", CLI_REVIEW_DECLS + 1u, "def two():\n    return 2\n");
     file_touched("a.py", NULL, NULL, s_long);
     assert_pieces("a.py one added|a.py two added");
 }
@@ -292,7 +345,7 @@ void test_constants_on_lines_side_by_side_are_each_one_line_with_no_body(void)
 void test_pieces_past_the_max_are_left_out(void)
 {
     VerbaLinea out = {s_long, sizeof(s_long), 0ULL};
-    for (unsigned int at = 0u; at <= TEST_REVIEW_DECLS; at += 1u)
+    for (unsigned int at = 0u; at <= CLI_REVIEW_DECLS; at += 1u)
     {
         mmgr_line_put(&out, "def f");
         mmgr_line_decimal(&out, at, 1u);
@@ -386,6 +439,34 @@ void test_calls_past_their_max_are_left_out(void)
     cli_review_compare(&s_review);
     TEST_ASSERT_EQUAL_UINT(513u, s_review.pieces);
     TEST_ASSERT_EQUAL_UINT(CLI_REVIEW_CALLS, s_review.calls);
+}
+
+void test_a_move_whose_share_the_pool_refuses_is_removed_and_added(void)
+{
+    file_touched("a.py", NULL, "def two():\n    return one()\n", NULL);
+    file_touched("b.py", NULL, NULL, "def two():\n    return one()\n");
+    s_refused = 1;
+    assert_pieces("a.py two removed|b.py two added");
+}
+
+void test_declarations_out_of_line_order_on_one_line_and_past_the_text_are_each_a_piece(void)
+{
+    static const TestDeclared s_out_of_order[4] = {
+        {"x", "function", 2u}, {"y", "function", 0u}, {"z", "function", 2u}, {"w", "function", 9u}};
+    s_declared = s_out_of_order;
+    s_declareds = 4u;
+    file_touched("a.py", NULL, "a\nb\nc\n", "");
+    assert_pieces("a.py y removed|a.py x removed|a.py z removed|a.py w removed");
+    TEST_ASSERT_EQUAL_STRING("", s_review.texts + s_review.piece[1].was);
+    TEST_ASSERT_EQUAL_STRING("c", s_review.texts + s_review.piece[2].was);
+    TEST_ASSERT_EQUAL_STRING("", s_review.texts + s_review.piece[3].was);
+}
+
+void test_a_file_past_the_max_of_those_named_apart_is_left_out(void)
+{
+    s_review.others = CLI_REVIEW_FILES;
+    EMBED_CALL(cli_other_append, ReviewCompareCtx, .review = &s_review, .path = 7u);
+    TEST_ASSERT_EQUAL_UINT(CLI_REVIEW_FILES, s_review.others);
 }
 
 void test_a_piece_lists_no_call_of_another_piece_of_its_own_name(void)
