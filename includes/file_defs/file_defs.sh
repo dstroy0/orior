@@ -60,12 +60,6 @@ MINGW* | MSYS* | CYGWIN*)
     ;;
 esac
 FILE_DEFS_LTO_CC=(-flto)
-# A build for coverage takes the counters of gcov in place of LTO, since gcov reads the objects as the compiler made
-# them (platform.sh)
-if [ -n "${ORIOR_COVERAGE:-}" ]; then
-    FILE_DEFS_LTO_CC=("${PLATFORM_COVERAGE_WORDS[@]}")
-    FILE_DEFS_CXX="${CXX:-clang++}"
-fi
 # FILE_DEFS_LTO_KEY names the LTO flags. A script that keeps its objects between builds names their folder with it.
 # The script then takes no object that other flags built as current
 FILE_DEFS_LTO_KEY="$(printf '%s\n' "${FILE_DEFS_LTO_NVCC[*]}" "${FILE_DEFS_LTO_NVCC_LINK[*]}" "${FILE_DEFS_LTO_CC[*]}" |

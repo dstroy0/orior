@@ -29,7 +29,7 @@ if command -v nvcc >/dev/null 2>&1 && [ -n "$MSVC_BIN" ] && [ -n "$CAP" ]; then
     STATUS=$?
 else
     echo "  portable engine only: no nvcc, no host compiler, or no device"
-    "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -std=c11 -I "$NO_ROUNDING" "${EXACT_TYPES_FLAGS[@]}" \
+    cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -std=c11 -I "$NO_ROUNDING" "${EXACT_TYPES_FLAGS[@]}" \
         -o "$OUT/cell_shift.exe" \
         "$ROOT/src/cell_shift.c" \
         "${EXACT_TYPES_ARITHMETIC[@]}" \

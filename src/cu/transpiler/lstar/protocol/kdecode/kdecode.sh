@@ -27,6 +27,6 @@ for source in "${SOURCES[@]}" "$HERE"/kdecode/*.h "$TOP/includes/file_defs/kqr/k
     [ "$source" -nt "$built" ] && stale=1
 done
 if [ "$stale" -eq 1 ]; then
-    "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra -o "$BINARY" "${SOURCES[@]}" || { echo "  build failed: orior_kdecode did not compile"; exit 2; }
+    cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 -Wall -Wextra -o "$BINARY" "${SOURCES[@]}" || { echo "  build failed: orior_kdecode did not compile"; exit 2; }
 fi
 "$BINARY" "$@"

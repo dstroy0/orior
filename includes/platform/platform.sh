@@ -70,27 +70,6 @@ Linux)
     ;;
 *) ;;
 esac
-# ORIOR_COVERAGE=1 builds a suite of the host for the scan's coverage, as ui/cli/build.sh builds the CLI for it.
-# Clang compiles the suite, because the counters of GCC call into libgcov, which needs the C library. Each source
-# takes the counters of gcov. A program of Linux links linux_gcov.o, the tree's runtime of the counters of clang.
-# The runtime compiles here with no counters of its own, into a file of its own name, then takes its place.
-#
-# The runtime compiles as a program with no C library. Clang at -O2 can turn a loop that counts the bytes of a text
-# into a call to strlen. The word below stops that, and the link then needs no strlen
-PLATFORM_COVERAGE_WORDS=()
-PLATFORM_GCOV=()
-if [ -n "${ORIOR_COVERAGE:-}" ]; then
-    CC="${CC:-clang}"
-    PLATFORM_COVERAGE_WORDS=(--coverage -fprofile-update=atomic)
-    if [ "$(uname -s)" = "Linux" ]; then
-        platform_gcov="$PLATFORM_TOP/../../build/coverage_runtime/$(uname -m)/linux_gcov.o"
-        mkdir -p "$(dirname "$platform_gcov")"
-        "$CC" -std=c11 -O2 -ffreestanding -c "${PLATFORM_LINUX_WORDS[@]}" -I "$PLATFORM_TOP/../embedded_types/include" \
-            -o "$platform_gcov.$$" "$PLATFORM_TOP/posix/linux/linux_gcov.c" && mv -f "$platform_gcov.$$" "$platform_gcov"
-        PLATFORM_GCOV=("$platform_gcov")
-        unset platform_gcov
-    fi
-fi
 # The same words for the host compiler that nvcc runs, each one passed to it through -Xcompiler. An nvcc line that
 # compiles host code takes them, and its atomics and its math call into no library
 PLATFORM_LINUX_NVCC_WORDS=()

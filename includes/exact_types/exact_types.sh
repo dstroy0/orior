@@ -47,7 +47,7 @@ EXACT_TYPES_FLAGS=("${FILE_DEFS_MMGR_FLAGS[@]}" -I "$EXACT_TYPES_TOP/integers" -
 # gets it there
 case "$(uname -s)" in
 MINGW* | MSYS* | CYGWIN*) EXACT_TYPES_LIBRARIES=(-lsynchronization) ;;
-Linux) EXACT_TYPES_LIBRARIES=("${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}" "${PLATFORM_GCOV[@]+"${PLATFORM_GCOV[@]}"}") ;;
+Linux) EXACT_TYPES_LIBRARIES=("${PLATFORM_LINUX_LINK[@]+"${PLATFORM_LINUX_LINK[@]}"}") ;;
 *) EXACT_TYPES_LIBRARIES=(-lpthread -ldl) ;;
 esac
 
@@ -75,7 +75,7 @@ exact_types_compile()
         words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2 /experimental:c11atomics"
             "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}")
         ;;
-    *) words=("${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
+    *) words=(cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" -O2 -fPIC "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${extra[@]}" "${EXACT_TYPES_FLAGS[@]}") ;;
     esac
     shared_objects_built words "$@" || return 1
     EXACT_TYPES_OBJECTS=("${SHARED_OBJECTS[@]}")

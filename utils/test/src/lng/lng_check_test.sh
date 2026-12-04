@@ -54,7 +54,7 @@ place=0
 for source in "${sources[@]}"; do
     # the place in front of the name keeps two sources with one name apart
     object="$OBJECTS/${place}_$(basename "${source%.c}").o"
-    "${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${flags[@]}" -c -o "$object" "$source" ||
+    cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${flags[@]}" -c -o "$object" "$source" ||
         { echo "  build failed: $(basename "$source") did not compile"; exit 2; }
     objects+=("$object")
     place=$((place + 1))

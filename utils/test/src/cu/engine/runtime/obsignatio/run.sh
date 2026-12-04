@@ -41,7 +41,7 @@ if ! command -v nvcc > /dev/null 2>&1; then
     for source in "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}"; do
         object="$OUT/$(basename "$source" .c)_test.$EXTENSION"
         rm -f "$object"
-        "${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${INCLUDES[@]}" -c "$source" -o "$object"
+        cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${INCLUDES[@]}" -c "$source" -o "$object"
         [ -f "$object" ] || { echo "  build failed: $(basename "$source") did not compile"; exit 1; }
         OBJECTS+=("$object")
     done

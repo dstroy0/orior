@@ -82,7 +82,7 @@ case "$(uname -s)" in
         OBJECT=o
         build_host()
         {
-            "${CC:-cc}" -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${INCLUDES[@]}" "$@"
+            cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra "${INCLUDES[@]}" "$@"
         }
         if command -v nvcc > /dev/null 2>&1; then
             build_device()

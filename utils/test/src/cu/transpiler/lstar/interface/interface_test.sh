@@ -47,7 +47,7 @@ for source in "$INTERFACE/interface.c" "${PLATFORM_PROBE[@]}" "$INTERFACE/interf
         MINGW*|MSYS*|CYGWIN*)
             nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" "${FILE_DEFS_LTO_NVCC[@]}" -Xcompiler "/std:c11 /O2" "${INCLUDES[@]}" -c "$source" -o "$object" ;;
         *)
-            "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 "${INCLUDES[@]}" -c "$source" -o "$object" ;;
+            cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O2 "${INCLUDES[@]}" -c "$source" -o "$object" ;;
     esac
     [ -f "$object" ] || { echo "  build failed: $(basename "$source") did not compile"; exit 1; }
     OBJECTS+=("$object")
@@ -59,8 +59,8 @@ case "$(uname -s)" in
         EXACT_TYPES_PROGRAM_FLAGS=(-Xcompiler "/std:c11 /Od" "${INCLUDES[@]}")
         exact_types_split_link "$PROBE" "$TEST/interface_probe.c" "${PLATFORM_LINK[@]}" ;;
     *)
-        "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINK[@]}"
-        "${CC:-cc}" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O0 "${INCLUDES[@]}" -o "$PROBE" "$TEST/interface_probe.c" "${PLATFORM_LINK[@]}" ;;
+        cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$BINARY" "${OBJECTS[@]}" "${PLATFORM_LINK[@]}"
+        cc "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c11 -O0 "${INCLUDES[@]}" -o "$PROBE" "$TEST/interface_probe.c" "${PLATFORM_LINK[@]}" ;;
 esac
 [ -f "$BINARY" ] || { echo "  build failed: the interface test did not link"; exit 1; }
 [ -f "$PROBE" ] || { echo "  build failed: the probe did not build"; exit 1; }

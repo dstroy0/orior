@@ -242,21 +242,7 @@ def cmd_cli_coverage_test(a):
     checks, failed, exits = output_read("".join(seen))
     failing = sum(1 for one in exits if one != 0) + (1 if ran == 124 else 0)
     print("window check: %d checks, %d failed, %d of %d files failing" % (checks, failed, failing, len(exits)), flush=True)
-    # The suites of the host run too, each by its script in the matrix. They give the lines of the modules of
-    # includes that they check
-    import json
-
-    with open(os.path.join(ROOT, "utils", "test", "test_matrix.json"), encoding="utf-8") as matrix:
-        envs = json.load(matrix)["envs"]
-    runs = harness_unity.host_coverage_runs(ROOT)
-    hosts_failing = []
-    for name, folder, adds in runs:
-        os.makedirs(folder, exist_ok=True)
-        if streamed([bash(), envs[name]["script"]], env=dict(env, **adds)) != 0:
-            hosts_failing.append(name)
-    print("host coverage: %d suites, %d failing%s" % (len(runs), len(hosts_failing),
-                                                       (": " + ", ".join(hosts_failing)) if hosts_failing else ""), flush=True)
-    return code or ran or (1 if (failed or failing or hosts_failing) else 0)
+    return code or ran or (1 if (failed or failing) else 0)
 
 
 def cmd_cli_coverage_report(a):
