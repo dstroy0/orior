@@ -87,20 +87,6 @@ typedef struct
     unsigned int answer;
 } ProblemsReportJob;
 
-// One call on the problems as a job: the call, what the caller asks, and what the call gives back
-typedef struct
-{
-    int (*call)(const CliServersProblemsCfg *args);
-    const CliServersProblemsCfg *args;
-    int out;
-} ProblemsJob;
-
-// The count of the problems as a job: what the job gives back
-typedef struct
-{
-    CliProblemsCounts counts;
-} ProblemsCountsJob;
-
 typedef struct
 {
     unsigned int at;
@@ -121,20 +107,6 @@ static ServersProblems s_problems = {.room = CLI_WAKE_INIT};
 
 // the job ring of the problems
 static CliJobRing s_problems_jobs = CLI_JOB_RING_INIT(s_problems_jobs);
-
-static void problems_job_run(void *context)
-{
-    ProblemsJob *const job = context;
-    job->out = job->call(job->args);
-}
-
-// `call` with `args` run as one job of the problems' ring: what it gives back
-static int problems_job(int (*call)(const CliServersProblemsCfg *args), const CliServersProblemsCfg *args)
-{
-    ProblemsJob job = {call, args, 0};
-    cli_job_ring_run(&s_problems_jobs, problems_job_run, &job);
-    return job.out;
-}
 
 // two diagnostics in the order displayed: the worse first, then the earlier
 static int problems_order(const void *one, const void *other)
@@ -415,9 +387,9 @@ CliServersSink cli_servers_problems_sink(const CliServersProblemsCfg *args)
 }
 
 // the job of the problems' start: no table, no report that waits, and the problems open to reports
-static int problems_begun(const CliServersProblemsCfg *args)
+static void problems_begin_job(void *context)
 {
-    (void)args;
+    (void)context;
     s_problems.waits = 0u;
     s_problems.table = NULL;
     s_problems.count = 0u;
@@ -425,7 +397,6 @@ static int problems_begun(const CliServersProblemsCfg *args)
     s_problems.done = 0ULL;
     s_problems.total = 0ULL;
     s_problems.open = 1;
-    return 1;
 }
 
 void cli_servers_problems_begin(void (*woken)(void))
@@ -435,7 +406,7 @@ void cli_servers_problems_begin(void (*woken)(void))
     // Explicit cast stores the function pointer as the word that holds it
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_problems.woken,
                .value = (embed_atomic_uptr_value)(embed_word)woken);
-    (void)problems_job(problems_begun, NULL);
+    cli_job_ring_run(&s_problems_jobs, problems_begin_job, NULL);
 }
 
 // In a job: every report that waits, in the order of its job, and the table built over it. The table's cell and the
@@ -481,10 +452,16 @@ static int problems_taken(void)
     return moved;
 }
 
-// the job of a step: the table built over the reports that wait, and the check's progress read. 1 where either moved
-static int problems_stepped(const CliServersProblemsCfg *args)
+// One cli_servers_problems_step as a job: what the job gives back
+typedef struct
 {
-    (void)args;
+    int out;
+} ProblemsStepJob;
+
+// the job of a step: the table built over the reports that wait, and the check's progress read. 1 where either moved
+static void problems_step_job(void *context)
+{
+    ProblemsStepJob *const job = context;
     int moved = problems_taken();
     const unsigned long long total =
         EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg, .word = &s_problems.check_total);
@@ -493,21 +470,22 @@ static int problems_stepped(const CliServersProblemsCfg *args)
     moved = moved || (done != s_problems.done) || (total != s_problems.total);
     s_problems.done = done;
     s_problems.total = total;
-    return moved;
+    job->out = moved;
 }
 
 int cli_servers_problems_step(void)
 {
-    const int moved = problems_job(problems_stepped, NULL);
+    ProblemsStepJob job = {0};
+    cli_job_ring_run(&s_problems_jobs, problems_step_job, &job);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_problems.room);
-    return moved;
+    return job.out;
 }
 
 // The job of the problems' end: the problems closed to reports, and the reports that wait taken. Then every report and
 // the table go back
-static int problems_ended(const CliServersProblemsCfg *args)
+static void problems_end_job(void *context)
 {
-    (void)args;
+    (void)context;
     s_problems.open = 0;
     (void)problems_taken();
     for (unsigned int at = 0u; at < s_problems.count; at += 1u)
@@ -522,18 +500,23 @@ static int problems_ended(const CliServersProblemsCfg *args)
     s_problems.table = NULL;
     s_problems.count = 0u;
     s_problems.errors = 0u;
-    return 1;
 }
 
 void cli_servers_problems_end(void)
 {
     cli_servers_stop_check();
-    (void)problems_job(problems_ended, NULL);
+    cli_job_ring_run(&s_problems_jobs, problems_end_job, NULL);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_problems.room);
     EMBED_CALL(embed_atomic_uptr_table.store, EmbedAtomicUptrStoreCfg, .word = &s_problems.woken, .value = 0u);
 }
 
-static void problems_counted(void *context)
+// One cli_servers_problems_counts as a job: what the job gives back
+typedef struct
+{
+    CliProblemsCounts counts;
+} ProblemsCountsJob;
+
+static void problems_counts_job(void *context)
 {
     ProblemsCountsJob *const job = context;
     CliProblemsCounts counts = {0u, 0u, s_problems.errors, s_problems.done, s_problems.total, 0u};
@@ -553,24 +536,32 @@ static void problems_counted(void *context)
 CliProblemsCounts cli_servers_problems_counts(void)
 {
     ProblemsCountsJob job = {{0u, 0u, 0u, 0ULL, 0ULL, 0u}};
-    cli_job_ring_run(&s_problems_jobs, problems_counted, &job);
+    cli_job_ring_run(&s_problems_jobs, problems_counts_job, &job);
     return job.counts;
 }
 
-// the job of the check's state: whether the tree's check runs, as the last step read it
-static int problems_checked(const CliServersProblemsCfg *args)
+// One cli_servers_problems_checking as a job: what the job gives back
+typedef struct
 {
-    (void)args;
-    return (s_problems.total != 0ULL) && (s_problems.done < s_problems.total);
+    int out;
+} ProblemsCheckingJob;
+
+// the job of the check's state: whether the tree's check runs, as the last step read it
+static void problems_checking_job(void *context)
+{
+    ProblemsCheckingJob *const job = context;
+    job->out = (s_problems.total != 0ULL) && (s_problems.done < s_problems.total);
 }
 
 int cli_servers_problems_checking(void)
 {
-    return problems_job(problems_checked, NULL);
+    ProblemsCheckingJob job = {0};
+    cli_job_ring_run(&s_problems_jobs, problems_checking_job, &job);
+    return job.out;
 }
 
-// the job of a row: the row `at` read into `row`
-static int problems_row_read(const CliServersProblemsCfg *args)
+// the row `at` read into `row`, in a job
+static int problems_row_run(const CliServersProblemsCfg *args)
 {
     // the row reads its texts out of the report's cell into the problems' own buffers, which last until the next row
     static char s_path[CLI_PATH_MAX_LEN];
@@ -620,13 +611,28 @@ static int problems_row_read(const CliServersProblemsCfg *args)
     return 0;
 }
 
-int cli_servers_problems_row(const CliServersProblemsCfg *args)
+// One cli_servers_problems_row as a job: what the caller asks, and what the job gives back
+typedef struct
 {
-    return problems_job(problems_row_read, args);
+    const CliServersProblemsCfg *args;
+    int out;
+} ProblemsRowJob;
+
+static void problems_row_job(void *context)
+{
+    ProblemsRowJob *const job = context;
+    job->out = problems_row_run(job->args);
 }
 
-// the job of a span: the span `at` of the file at `path` read into `span`
-static int problems_span_read(const CliServersProblemsCfg *args)
+int cli_servers_problems_row(const CliServersProblemsCfg *args)
+{
+    ProblemsRowJob job = {args, 0};
+    cli_job_ring_run(&s_problems_jobs, problems_row_job, &job);
+    return job.out;
+}
+
+// the span `at` of the file at `path` read into `span`, in a job
+static int problems_span_run(const CliServersProblemsCfg *args)
 {
     for (unsigned int place = 0u; (args->path != NULL) && (place < s_problems.count); place += 1u)
     {
@@ -650,13 +656,28 @@ static int problems_span_read(const CliServersProblemsCfg *args)
     return 0;
 }
 
-int cli_servers_problems_span(const CliServersProblemsCfg *args)
+// One cli_servers_problems_span as a job: what the caller asks, and what the job gives back
+typedef struct
 {
-    return problems_job(problems_span_read, args);
+    const CliServersProblemsCfg *args;
+    int out;
+} ProblemsSpanJob;
+
+static void problems_span_job(void *context)
+{
+    ProblemsSpanJob *const job = context;
+    job->out = problems_span_run(job->args);
 }
 
-// the job of a press on the row `at`
-static int problems_pressed(const CliServersProblemsCfg *args)
+int cli_servers_problems_span(const CliServersProblemsCfg *args)
+{
+    ProblemsSpanJob job = {args, 0};
+    cli_job_ring_run(&s_problems_jobs, problems_span_job, &job);
+    return job.out;
+}
+
+// a press on the row `at`, in a job
+static int problems_press_run(const CliServersProblemsCfg *args)
 {
     unsigned int first = 0u;
     for (unsigned int place = 0u; place < s_problems.count; place += 1u)
@@ -674,12 +695,27 @@ static int problems_pressed(const CliServersProblemsCfg *args)
             &(CarcerMovableCfg){.cell = file.report, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
         first += 1u + (file.closed ? 0u : head.count);
     }
-    return problems_row_read(&(CliServersProblemsCfg){.at = args->at, .row = args->row}) && !args->row->is_file;
+    return problems_row_run(&(CliServersProblemsCfg){.at = args->at, .row = args->row}) && !args->row->is_file;
+}
+
+// One cli_servers_problems_press as a job: what the caller asks, and what the job gives back
+typedef struct
+{
+    const CliServersProblemsCfg *args;
+    int out;
+} ProblemsPressJob;
+
+static void problems_press_job(void *context)
+{
+    ProblemsPressJob *const job = context;
+    job->out = problems_press_run(job->args);
 }
 
 int cli_servers_problems_press(const CliServersProblemsCfg *args)
 {
-    return problems_job(problems_pressed, args);
+    ProblemsPressJob job = {args, 0};
+    cli_job_ring_run(&s_problems_jobs, problems_press_job, &job);
+    return job.out;
 }
 
 // the tree's check run over every file of the tree, the problems pane its sink, with the check's args the context
