@@ -228,7 +228,21 @@ def cmd_cli_coverage_build(a):
 
 
 def cmd_cli_coverage_test(a):
-    return harness_unity.coverage_ran(ROOT, a.names)
+    code = harness_unity.coverage_ran(ROOT, a.names)
+    if a.names:
+        return code
+    # The window's checks run too, built for coverage, for the lines of the window and the view that no suite of the CLI
+    # reaches. They take the display that the caller gives, as `window check` does. The scan's job gives a virtual one
+    # through xvfb-run, as the job of ui.yml does
+    import harness_window
+
+    env = dict(harness_unity.suite_env(), ORIOR_COVERAGE="1")
+    seen = []
+    ran = streamed([bash(), harness_window.GUI_CHECKS], seen=seen, env=env)
+    checks, failed, exits = output_read("".join(seen))
+    failing = sum(1 for one in exits if one != 0) + (1 if ran == 124 else 0)
+    print("window check: %d checks, %d failed, %d of %d files failing" % (checks, failed, failing, len(exits)), flush=True)
+    return code or ran or (1 if (failed or failing) else 0)
 
 
 def cmd_cli_coverage_report(a):
@@ -266,7 +280,7 @@ def register(sub):
     q = coverage.add_parser("build", help="the library, the suites, the program and the window built with --coverage under build/cli/<target>-coverage")
     q.add_argument("names", nargs="*", help="suite names, every suite where none are named")
     q.set_defaults(fn=cmd_cli_coverage_build)
-    q = coverage.add_parser("test", help="the suites built for coverage run, the .gcda of any earlier run removed first")
+    q = coverage.add_parser("test", help="the suites built for coverage run, the .gcda of any earlier run removed first, and the window's checks where no suite is named")
     q.add_argument("names", nargs="*", help="suite names, every suite where none are named")
     q.set_defaults(fn=cmd_cli_coverage_test)
     q = coverage.add_parser("report", help="the .gcda merged through gcovr into build/sonarqube/coverage.xml")
