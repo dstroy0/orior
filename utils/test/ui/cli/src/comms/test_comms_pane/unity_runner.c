@@ -110,15 +110,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/comms/test_comms_pane/test_comms_pane.c");
-  run_test(test_no_parts_and_no_channels_list_two_empty_groups, "test_no_parts_and_no_channels_list_two_empty_groups", 67);
-  run_test(test_two_parts_and_a_channel_list_by_name_with_their_counts, "test_two_parts_and_a_channel_list_by_name_with_their_counts", 87);
-  run_test(test_a_part_refused_is_marked_and_one_with_none_is_not, "test_a_part_refused_is_marked_and_one_with_none_is_not", 126);
-  run_test(test_the_layer_is_listed_again_only_as_its_stamp_moves, "test_the_layer_is_listed_again_only_as_its_stamp_moves", 145);
-  run_test(test_a_channel_opened_lists_its_messages_the_oldest_first_and_closes, "test_a_channel_opened_lists_its_messages_the_oldest_first_and_closes", 154);
-  run_test(test_the_deadline_is_a_second_on_while_in_sight_and_none_while_not, "test_the_deadline_is_a_second_on_while_in_sight_and_none_while_not", 185);
-  run_test(test_a_view_chosen_is_the_view_displayed_and_channels_returns, "test_a_view_chosen_is_the_view_displayed_and_channels_returns", 192);
-  run_test(test_the_heads_labels_are_the_views_and_read_again, "test_the_heads_labels_are_the_views_and_read_again", 204);
-  run_test(test_the_eight_comms_commands_run_by_name_and_no_other, "test_the_eight_comms_commands_run_by_name_and_no_other", 217);
+  run_test(test_no_parts_and_no_channels_list_two_empty_groups, "test_no_parts_and_no_channels_list_two_empty_groups", 70);
+  run_test(test_two_parts_and_a_channel_list_by_name_with_their_counts, "test_two_parts_and_a_channel_list_by_name_with_their_counts", 90);
+  run_test(test_a_part_refused_is_marked_and_one_with_none_is_not, "test_a_part_refused_is_marked_and_one_with_none_is_not", 129);
+  run_test(test_the_layer_is_listed_again_only_as_its_stamp_moves, "test_the_layer_is_listed_again_only_as_its_stamp_moves", 148);
+  run_test(test_a_channel_opened_lists_its_messages_the_oldest_first_and_closes, "test_a_channel_opened_lists_its_messages_the_oldest_first_and_closes", 157);
+  run_test(test_the_deadline_is_a_second_on_while_in_sight_and_none_while_not, "test_the_deadline_is_a_second_on_while_in_sight_and_none_while_not", 188);
+  run_test(test_a_view_chosen_is_the_view_displayed_and_channels_returns, "test_a_view_chosen_is_the_view_displayed_and_channels_returns", 195);
+  run_test(test_the_heads_labels_are_the_views_and_read_again, "test_the_heads_labels_are_the_views_and_read_again", 207);
+  run_test(test_the_eight_comms_commands_run_by_name_and_no_other, "test_the_eight_comms_commands_run_by_name_and_no_other", 220);
 
   return UNITY_END();
 }
