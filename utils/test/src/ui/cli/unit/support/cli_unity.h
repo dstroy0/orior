@@ -51,6 +51,11 @@ void cli_unity_git(const char *root, const char *const *words, unsigned int coun
 const CliJson *cli_unity_parsed(const char *text, unsigned long long size, unsigned int *root);
 // that tree's memory released, for a test that needs no cell allocated
 void cli_unity_parsed_released(void);
+// The temporary tier of the pool filled with cells of `owner`, so that the pool refuses the next temporary cell. Each
+// cell is half the size of the last that the pool refused, down to one word. A case that fills the pool empties it
+void cli_unity_pool_filled(const CellOwner *owner);
+// each cell that cli_unity_pool_filled took given back
+void cli_unity_pool_emptied(void);
 // The frame of the view under `key`, built and read into the suite's own buffer, NULL for none. The next read
 // replaces it
 const CliViewFrame *cli_unity_frame(const char *key);

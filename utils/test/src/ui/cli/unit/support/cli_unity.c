@@ -207,6 +207,40 @@ void cli_unity_server(const char *name, unsigned int port, char *host, unsigned 
     }
 }
 
+// The cells that fill the temporary tier, their count and their owner
+static struct
+{
+    void *cell[1u << 16u];
+    unsigned int count;
+    const CellOwner *owner;
+} s_unity_fill;
+
+void cli_unity_pool_filled(const CellOwner *owner)
+{
+    s_unity_fill.count = 0u;
+    s_unity_fill.owner = owner;
+    for (unsigned long long size = 1ULL << 32u; (size >= 8ULL) && (s_unity_fill.count < (1u << 16u));)
+    {
+        void *const cell = g_platform_guard->temporary_buf_alloc(size, owner);
+        if (cell == NULL)
+        {
+            size /= 2ULL;
+            continue;
+        }
+        s_unity_fill.cell[s_unity_fill.count] = cell;
+        s_unity_fill.count += 1u;
+    }
+}
+
+void cli_unity_pool_emptied(void)
+{
+    for (unsigned int at = 0u; at < s_unity_fill.count; at += 1u)
+    {
+        g_platform_guard->persistent_buf_release(s_unity_fill.cell[at], s_unity_fill.owner);
+    }
+    s_unity_fill.count = 0u;
+}
+
 // the buffer a suite reads a view's frame into, larger than any frame a suite builds
 static _Alignas(16) unsigned char s_unity_frame[1u << 22u];
 
