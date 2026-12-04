@@ -60,14 +60,26 @@ WINDOW_WORDS=('-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)')
 
 source "$HERE/../sanitized.sh"
 source "$TOP/ui/cli/lto_words.sh"
+# ORIOR_COVERAGE=1 builds the checks for the scan, as ui/cli/build.sh builds its own objects for it. Each module
+# compiles with the counters of gcov, into build/gui_test-coverage. Each check links the library that build.sh
+# builds for coverage, which holds the runtime of the counters, linux_gcov.c, on Linux. No object is bitcode, as gcov
+# reads the objects as the compiler made them. A check that ends adds the counts of its modules to their .gcda
+COVERAGE_SUFFIX=""
+COVERAGE_WORDS=()
+if [ -n "${ORIOR_COVERAGE:-}" ]; then
+    COVERAGE_SUFFIX="-coverage"
+    COVERAGE_WORDS=(--coverage -fprofile-update=atomic)
+    LTO_WORDS=()
+    LINK_WORDS=(--coverage)
+fi
 
 bash "$TOP/ui/cli/build.sh" library "$HOST" || { echo "test exit 1"; exit 1; }
 # the program too, from the same objects: the sessions check starts it as a session's far end
 bash "$TOP/ui/cli/build.sh" "$HOST" || { echo "test exit 1"; exit 1; }
 CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
-LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX/lib$CLI_NAME.a"
-export ORIOR_IMP="$TOP/build/cli/$HOST$SANITIZE_SUFFIX/$CLI_NAME$SUFFIX"
-RUN="$TOP/build/gui_test$SANITIZE_SUFFIX"
+LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/lib$CLI_NAME.a"
+export ORIOR_IMP="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/$CLI_NAME$SUFFIX"
+RUN="$TOP/build/gui_test$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
 mkdir -p "$RUN"
 sanitized_checks_begin
 # Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check
@@ -102,7 +114,8 @@ for named in "$@"; do
 done
 [ "${#TESTS[@]}" -gt 0 ] || TESTS=("$HERE"/*_test.c)
 
-# A check takes -O1, which builds fast. A program of its own here, the bench, takes the window's own -O2
+# A check takes -O1, which builds fast. A program of its own here, the bench, takes the window's own -O2. A coverage
+# build keeps them. The checks of the window wait on the clock, and at -O0 they answer too slowly for their waits
 optimized_of() {
     case "$1" in
         *_test.c) echo -O1 ;;
@@ -110,7 +123,7 @@ optimized_of() {
     esac
 }
 COMPILE_WORDS=("--target=$HOST" -std=c11 -g ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
-    ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} -Dcli_clock_milliseconds=test_clock_milliseconds)
+    ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"} -Dcli_clock_milliseconds=test_clock_milliseconds)
 
 # The jobs that run at once: a compile for each processor, and fewer links, as each link optimizes the whole program on
 # all processors itself
