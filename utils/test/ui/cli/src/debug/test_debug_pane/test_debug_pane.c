@@ -627,7 +627,7 @@ void test_continued_exited_and_terminated_change_the_rows_and_the_status_line(vo
     CliDebugPaneRow exited;
     row_of(CLI_DEBUG_VIEW_CONSOLE, 0u, &exited);
     TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_LINE_CONSOLE, exited.line_type);
-    CLI_TEST_ASSERT_TEXT("prog.py ended with exit code 2.", exited.text, exited.text_length);
+    CLI_TEST_ASSERT_TEXT("prog.py exited with code 2.", exited.text, exited.text_length);
     TEST_ASSERT_EQUAL_INT(1, event_read("terminated", "{}"));
     const CliDebugPaneStatus ended = status_of();
     CLI_TEST_ASSERT_TEXT("Ended", ended.text, ended.length);

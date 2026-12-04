@@ -443,27 +443,24 @@ EMBED_INLINE void pane_exited(const DebugPaneCtx *args)
                                  .value = &code);
     char sentence[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
-    if ((g_cli_debug_pane.session_texts != NULL) && (g_cli_debug_pane.name_length != 0ULL))
+    char name[CLI_PATH_MAX_LEN];
+    const int named = (g_cli_debug_pane.session_texts != NULL) && (g_cli_debug_pane.name_length != 0ULL);
+    if (named)
     {
-        char name[CLI_PATH_MAX_LEN];
         EMBED_CALL(pane_session_text, DebugPaneCtx, .size = 0ULL, .session = g_cli_debug_pane.name_length,
                    .body = name);
-        mmgr_line_put(&line, name);
     }
-    else
-    {
-        mmgr_line_put(&line, cli_message("debug-pane.program"));
-    }
-    mmgr_line_put(&line, " ended with exit code ");
-    if (coded)
-    {
-        mmgr_line_decimal_signed(&line, code);
-    }
-    else
-    {
-        mmgr_line_put(&line, "unknown");
-    }
-    mmgr_line_put(&line, ".\n");
+    char number[32];
+    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    mmgr_line_decimal_signed(&number_line, code);
+    (void)mmgr_line_finish(&number_line);
+    cli_message_put(
+        &(CliMessageCfg){.id = coded ? "debug-pane.exited-code" : "debug-pane.exited-unknown",
+                         .out = &line,
+                         .names = (const char *const[]){"name", "code"},
+                         .values = (const char *const[]){named ? name : cli_message("debug-pane.program"), number},
+                         .count = 2u});
+    mmgr_line_ch(&line, '\n');
     EMBED_CALL(cli_debug_pane_internal.line_write, CliDebugPaneCtx, .text = sentence,
                .length = mmgr_line_ok(&line) ? line.at : 0ULL, .type = CLI_DEBUG_LINE_CONSOLE);
 }
