@@ -8,6 +8,9 @@
 #include "../messages/messages.h"
 #include "../text/text.h"
 
+// the bytes of a limit written as `<name> <value>`
+#define VALIDATE_REPORT_SETTING 256u
+
 void cli_validate_finding_append(const CliValidateLengthCtx *args)
 {
     const char *message = args->message_text;
@@ -110,8 +113,15 @@ static void report_barriers(CliValidateWorkState *work)
         else
         {
             work->lifted[key] = 1;
-            mmgr_line_put(&lifted_line, "goes through at ");
-            EMBED_CALL(report_setting, ValidateReportCtx, .work = work, .out = &lifted_line, .key = key);
+            char setting[VALIDATE_REPORT_SETTING];
+            VerbaLinea setting_line = {setting, sizeof(setting), 0ULL};
+            EMBED_CALL(report_setting, ValidateReportCtx, .work = work, .out = &setting_line, .key = key);
+            (void)mmgr_line_finish(&setting_line);
+            cli_message_put(&(CliMessageCfg){.id = "validate-report.passes-at",
+                                             .out = &lifted_line,
+                                             .names = (const char *const[]){"setting"},
+                                             .values = (const char *const[]){setting},
+                                             .count = 1u});
         }
         mmgr_line_finish(&lifted_line);
         const char *const text = first->text + message->text;

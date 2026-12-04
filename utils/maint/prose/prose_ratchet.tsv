@@ -667,11 +667,9 @@ ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1
 ui/cli/src/comms/interface_client.c	5
 ui/cli/src/comms/interface_internal.h	24
-ui/cli/src/comms/interface_serve.c	7
 ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/databases/db.h	1
 ui/cli/src/databases/db_children.c	4
-ui/cli/src/databases/db_grid.c	3
 ui/cli/src/databases/db_grid.h	21
 ui/cli/src/databases/db_pane_internal.h	19
 ui/cli/src/databases/db_pane_tree.c	2
@@ -1412,7 +1410,6 @@ utils/test/ui/cli/src/command_line/test_prompt/test_prompt.c	4
 utils/test/ui/cli/src/comms/test_comms/test_comms.c	18
 utils/test/ui/cli/src/comms/test_comms_pane/test_comms_pane.c	10
 utils/test/ui/cli/src/comms/test_container/test_container.c	6
-utils/test/ui/cli/src/comms/test_interface/test_interface.c	23
 utils/test/ui/cli/src/comms/test_link/test_link.c	1
 utils/test/ui/cli/src/comms/test_transfer/test_transfer.c	10
 utils/test/ui/cli/src/databases/test_db/test_db.c	6

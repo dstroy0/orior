@@ -326,9 +326,12 @@ EMBED_INLINE void check_values_adjacent(const SchemaCheckCtx *args)
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&title, "Change to \"");
-        mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
-        mmgr_line_ch(&title, '"');
+        cli_message_put(&(CliMessageCfg){.id = "schema-check.change-to-value",
+                                         .out = &title,
+                                         .names = (const char *const[]){"value"},
+                                         .values = (const char *const[]){adjacent.adjacent[at]},
+                                         .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
+                                         .count = 1u});
         VerbaLinea quoted = {args->work->texts.check_values_adjacent_quoted,
                              sizeof(args->work->texts.check_values_adjacent_quoted), 0ULL};
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &quoted,

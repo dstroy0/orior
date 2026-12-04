@@ -219,8 +219,12 @@ static void check_dependency(const CliGradleStatementCfg *args)
     if (removed < 5u)
     {
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&msg, "Gradle 7 and later have no configuration `");
-        mmgr_line_put_n(&msg, name, args->word_size);
+        cli_message_put(&(CliMessageCfg){.id = "gradle-check.configuration-removed",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .sizes = (const unsigned long long[]){args->word_size},
+                                         .count = 1u});
         cli_message_put(&(CliMessageCfg){.id = "gradle-check.place",
                                          .out = &msg,
                                          .names = (const char *const[]){"removed"},

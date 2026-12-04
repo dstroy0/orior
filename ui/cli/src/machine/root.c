@@ -340,7 +340,7 @@ int cli_inside(const CliRootCtx *args)
     else
     {
         // no folder is open. Thus a path in the tree has no place
-        mmgr_line_put(args->err_msg, "no folder is open in this window");
+        mmgr_line_put(args->err_msg, cli_message("root.no-folder-open"));
         return 0;
     }
     // each part a name or `.`. The call refuses one that climbs out, or a root of its own, before anything touches the

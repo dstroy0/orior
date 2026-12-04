@@ -55,7 +55,7 @@ int cli_pg_cancel_send(const CliPgCfg *args)
     mmgr_line_finish(&named);
     CliSocket socket;
     if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address,
-                    .purpose = "stopping a PostgreSQL statement", .err_msg = args->err_msg) ||
+                    .purpose = cli_message("pg-cancel.cancel-query"), .err_msg = args->err_msg) ||
         !EMBED_CALL(cli_err_msg_internal.socket_connect, CliErrMsgCtx, .sock_out = &socket,
                     .host = args->cancel_read->host, .port = args->cancel_read->port, .err_msg = args->err_msg))
     {

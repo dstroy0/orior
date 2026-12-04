@@ -95,11 +95,11 @@ int cli_executables_job_begin(const CliExecutablesRootCtx *args)
     VerbaLinea about = {about_text, sizeof(about_text), 0ULL};
     if (args->exe->type == CLI_TYPE_CARGO)
     {
-        mmgr_line_put(&about, "cargo builds the ");
-        mmgr_line_put(&about, args->exe->name);
-        mmgr_line_put(&about, " binary of ");
-        mmgr_line_put(&about, script);
-        mmgr_line_put(&about, ", by the profile chosen, for this machine or for the target chosen.");
+        cli_message_put(&(CliMessageCfg){.id = "executables-steps.cargo-builds",
+                                         .out = &about,
+                                         .names = (const char *const[]){"name", "script"},
+                                         .values = (const char *const[]){args->exe->name, script},
+                                         .count = 2u});
     }
     else if ((args->exe->type == CLI_TYPE_CMAKE) || (args->exe->type == CLI_TYPE_MESON))
     {
@@ -116,12 +116,12 @@ int cli_executables_job_begin(const CliExecutablesRootCtx *args)
     }
     else if (args->exe->type == CLI_TYPE_GO)
     {
-        mmgr_line_put(&about, "go builds the ");
-        mmgr_line_put(&about, (args->exe->detail[0] != '\0') ? args->exe->detail : ".");
-        mmgr_line_put(&about, " package of ");
-        mmgr_line_put(&about, script);
-        mmgr_line_put(&about, " into build/exe/<GOOS>-<GOARCH>/, for the system and processor chosen, with cgo as Go "
-                              "chooses or as chosen.");
+        cli_message_put(&(CliMessageCfg){
+            .id = "executables-steps.go-builds",
+            .out = &about,
+            .names = (const char *const[]){"package", "script"},
+            .values = (const char *const[]){(args->exe->detail[0] != '\0') ? args->exe->detail : ".", script},
+            .count = 2u});
     }
     else if (args->exe->type == CLI_TYPE_DOTNET)
     {
@@ -151,15 +151,11 @@ int cli_executables_job_begin(const CliExecutablesRootCtx *args)
     }
     else if (args->exe->type == CLI_TYPE_NPM)
     {
-        mmgr_line_put(&about, "builds the ");
-        mmgr_line_put(&about, args->exe->name);
-        mmgr_line_put(&about, " bin of ");
-        mmgr_line_put(&about, script);
-        mmgr_line_put(&about, " into build/exe/");
-        mmgr_line_put(&about, args->exe->name);
-        mmgr_line_put(&about,
-                      ": with Node's own single executable, which contains Node's modules alone, with bun build "
-                      "--compile, or with deno compile, given every permission a Node program has.");
+        cli_message_put(&(CliMessageCfg){.id = "executables-steps.npm-builds",
+                                         .out = &about,
+                                         .names = (const char *const[]){"name", "script"},
+                                         .values = (const char *const[]){args->exe->name, script},
+                                         .count = 2u});
     }
     mmgr_line_finish(&about);
     char id[CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN];

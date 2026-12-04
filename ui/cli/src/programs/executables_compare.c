@@ -413,7 +413,7 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
         g_platform_guard->persistent_buf_release(path, g_cli_programs_owner);
         mmgr_line_put(args->displayed_verba_linea_pointer,
                       (args->displayed_verba_linea_pointer->at != 0ULL) ? " " : "");
-        mmgr_line_put(args->displayed_verba_linea_pointer, "PATH=<the system's PATH>");
+        mmgr_line_put(args->displayed_verba_linea_pointer, cli_message("executables-compare.system-path"));
     }
     else
     {

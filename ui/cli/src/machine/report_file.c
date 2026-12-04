@@ -148,7 +148,7 @@ EMBED_INLINE int cli_file_by_gh(const ReportFileCtx *args)
     static const char *const s_auth[2] = {"auth", "status"};
     char unused[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = "https://github.com/" CLI_REPORT_REPOSITORY,
-                    .purpose = "an error report", .err_msg = &gh_err) ||
+                    .purpose = cli_message("report-file.error-report"), .err_msg = &gh_err) ||
         !EMBED_CALL(cli_gh, ReportFileCtx, .request = s_auth, .count = 2u, .input = NULL, .out = unused,
                     .capacity = sizeof(unused)))
     {

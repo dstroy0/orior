@@ -33,6 +33,9 @@
 #define REQUESTS_BODY_MAX (1ULL << 20u)
 #define REQUESTS_DAY_SECONDS 86400ULL
 
+// the bytes of a size with its unit, as 12.5 KB
+#define REQUESTS_SIZE_TEXT 32u
+
 // A row in the layout: its type, tone, group and answer, and its text as its offset into the rows' text, with its
 // bytes. Also its sign, and whether it is open, checked, inert, and the displayed answer
 typedef struct
@@ -626,23 +629,24 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
     {
         RequestsLaid note = {.type = CLI_REQUESTS_ROW_NOTE, .tone = CLI_REQUESTS_TONE_QUIET};
         note.offset = EMBED_CALL(requests_place, RequestsPaneCtx, .line = args->line);
-        EMBED_CALL(requests_bytes_put, RequestsPaneCtx, .line = args->line,
+        char size[REQUESTS_SIZE_TEXT];
+        VerbaLinea size_line = {size, sizeof(size), 0ULL};
+        EMBED_CALL(requests_bytes_put, RequestsPaneCtx, .line = &size_line,
                    .value = EMBED_CALL(requests_tenths, RequestsPaneCtx, .json = json, .node = answer, .name = "size") /
                             10ULL);
-        mmgr_line_put(args->line, " of ");
+        (void)mmgr_line_finish(&size_line);
         const char *const type = EMBED_CALL(
             requests_header, RequestsPaneCtx,
             .node = EMBED_CALL(requests_member, RequestsPaneCtx, .json = json, .node = answer, .name = "headers"),
             .name = "content-type", .length_out = &length_of);
-        if ((type != NULL) && (length_of != 0u))
-        {
-            (void)mmgr_line_put_n(args->line, type, length_of);
-        }
-        else
-        {
-            mmgr_line_put(args->line, "bytes");
-        }
-        mmgr_line_put(args->line, ", not text.");
+        const int typed = (type != NULL) && (length_of != 0u);
+        cli_message_put(
+            &(CliMessageCfg){.id = typed ? "requests-pane.body-binary-typed" : "requests-pane.body-binary",
+                             .out = args->line,
+                             .names = (const char *const[]){"size", "type"},
+                             .values = (const char *const[]){size, typed ? type : ""},
+                             .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, typed ? length_of : 0ULL},
+                             .count = 2u});
         note.length = EMBED_CALL(requests_place, RequestsPaneCtx, .line = args->line) - note.offset;
         EMBED_CALL(requests_positioned_put, RequestsPaneCtx, .row = args->row, .count = args->count,
                    .positioned = note);
@@ -658,9 +662,15 @@ EMBED_INLINE void requests_answer_positioned(const RequestsPaneCtx *args)
     {
         RequestsLaid note = {.type = CLI_REQUESTS_ROW_NOTE, .tone = CLI_REQUESTS_TONE_QUIET};
         note.offset = EMBED_CALL(requests_place, RequestsPaneCtx, .line = args->line);
-        mmgr_line_put(args->line, "Only the first ");
-        EMBED_CALL(requests_bytes_put, RequestsPaneCtx, .line = args->line, .value = s_requests.body_length);
-        mmgr_line_put(args->line, " of the body is displayed.");
+        char size[REQUESTS_SIZE_TEXT];
+        VerbaLinea size_line = {size, sizeof(size), 0ULL};
+        EMBED_CALL(requests_bytes_put, RequestsPaneCtx, .line = &size_line, .value = s_requests.body_length);
+        (void)mmgr_line_finish(&size_line);
+        cli_message_put(&(CliMessageCfg){.id = "requests-pane.body-truncated",
+                                         .out = args->line,
+                                         .names = (const char *const[]){"size"},
+                                         .values = (const char *const[]){size},
+                                         .count = 1u});
         note.length = EMBED_CALL(requests_place, RequestsPaneCtx, .line = args->line) - note.offset;
         EMBED_CALL(requests_positioned_put, RequestsPaneCtx, .row = args->row, .count = args->count,
                    .positioned = note);

@@ -113,9 +113,12 @@ EMBED_INLINE void check_elements(const MavenCheckCtx *args)
         {
             VerbaLinea title =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-            mmgr_line_put(&title, "Change to <");
-            mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
-            mmgr_line_ch(&title, '>');
+            cli_message_put(&(CliMessageCfg){.id = "maven-check.change-to-element",
+                                             .out = &title,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){adjacent.adjacent[at]},
+                                             .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
+                                             .count = 1u});
             if (element->closed && (element->close_from != element->from))
             {
                 EMBED_CALL(cli_builds_text.build_edit_fix_twice, CliBuildsTextCfg, .found = args->check->found,
@@ -200,9 +203,12 @@ EMBED_INLINE void check_properties(const MavenCheckCtx *args)
         {
             VerbaLinea title =
                 EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-            mmgr_line_put(&title, "Change to ${");
-            mmgr_line_put_n(&title, adjacent.adjacent[one], adjacent.adjacent_size[one]);
-            mmgr_line_ch(&title, '}');
+            cli_message_put(&(CliMessageCfg){.id = "maven-check.change-to-property",
+                                             .out = &title,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){adjacent.adjacent[one]},
+                                             .sizes = (const unsigned long long[]){adjacent.adjacent_size[one]},
+                                             .count = 1u});
             EMBED_CALL(cli_builds_text.build_edit_fix, CliBuildsTextCfg, .found = args->check->found,
                        .finding = finding, .title = &title, .lines = args->check->lines, .from = at, .to = end,
                        .text = adjacent.adjacent[one], .size = adjacent.adjacent_size[one]);

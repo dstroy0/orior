@@ -208,8 +208,11 @@ static unsigned int host_session_found(const unsigned char *hello)
     RemoteHostSession *const session = &s_host.sessions[free_place];
     char name[CLI_NAME_MAX_LEN];
     VerbaLinea named = {name, sizeof(name), 0ULL};
-    mmgr_line_put(&named, "remote session ");
-    mmgr_line_decimal(&named, free_place, 1u);
+    cli_message_put(&(CliMessageCfg){.id = "remote-host.session-name",
+                                     .out = &named,
+                                     .number_names = (const char *const[]){"number"},
+                                     .numbers = (const unsigned long long[]){free_place},
+                                     .number_count = 1u});
     (void)mmgr_line_finish(&named);
     char why[128];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};

@@ -159,7 +159,7 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
     if (!EMBED_CALL(cli_lsp_capacity.string, CliLspCapacityCfg, .text = body + args->method,
                     .length = args->method_size, .out_capacity = name, .capacity = sizeof(name)))
     {
-        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "a method past the max of its name");
+        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.method-name-too-long"));
         return;
     }
     if (!EMBED_CALL(lsp_method_taken, LspCtx, .lsp = args->lsp, .text = name))
@@ -235,7 +235,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
                     .length_pointer = &id_size) ||
         !EMBED_CALL(lsp_id, LspCtx, .text = body + id_at, .length = id_size, .value = &id))
     {
-        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "a message with no method and no id of orior's");
+        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.message-unknown"));
         return 0;
     }
     unsigned long long at = 0ULL;
@@ -263,7 +263,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
                          .length = 0ULL, .error = error, .waited = &waited);
         if (!waited)
         {
-            EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "an error that no request waits on");
+            EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.error-unmatched"));
         }
         return 1;
     }
@@ -279,7 +279,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
                                        .error = NULL, .waited = &waited);
     if (!waited)
     {
-        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "an answer that no request waits on");
+        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.answer-unmatched"));
     }
     return transferred;
 }

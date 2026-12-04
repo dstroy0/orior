@@ -71,9 +71,9 @@ EMBED_INLINE int serve_reject(const InterfaceServeCtx *args)
     return EMBED_CALL(serve_answer, InterfaceServeCtx, .joined = args->joined, .bytes = out.out, .size = out.at);
 }
 
-// a message sent on a channel that the process listens on, queued for it from any thread. The code takes a ticket, and
-// gets its slot before it writes and pushes the entry. Returns 1, 0 where the process no longer exists, or -1 where
-// every slot is in flight
+// A message on a channel that the process listens on, which any thread puts in its queue. The code takes a ticket and
+// gets its position before it writes and pushes the entry. Returns 1, 0 where the process no longer exists, or -1
+// where every position is in flight
 static int serve_recv(const CliCommsRecvCfg *args)
 {
     unsigned long long size = args->size;
@@ -97,8 +97,8 @@ static int serve_recv(const CliCommsRecvCfg *args)
     // Explicit cast carries the entry's address as the pass's entry
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)entry;
     embed_word seen = 0u;
-    // the queue grants the slot once it sends and releases the entry a lap before it. This thread sleeps on the queue's
-    // wake until then. The code lets go a message that comes once a thread of the place ended
+    // the queue grants the position once it sends and releases the entry a lap before it. This thread sleeps on the
+    // queue's wake until then. The code lets go a message that comes once a thread of the place ended
     for (;;)
     {
         const unsigned int room = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &joined->queue_wake);
@@ -195,7 +195,7 @@ EMBED_INLINE void serve_thread_end(const InterfaceServeCtx *args)
     cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[args->joined->place]);
 }
 
-// the process's end, which takes no more: the code lets its reader go, and writes nothing more
+// the end of the process, which takes no more messages: the code lets its reader go, and writes no more
 EMBED_INLINE void serve_end_broken(const InterfaceServeCtx *args)
 {
     EMBED_ATOMIC_STORE(&args->joined->sending, 0u);
@@ -225,7 +225,7 @@ static void serve_drain(void *context)
             EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &joined->queue_wake);
             continue;
         }
-        // the next entry pushed popped, in the order of the tickets, sent, and its slot released
+        // The code pops the next entry in the order of the tickets and sends it. Then it releases the position
         embed_word stamp = 0u;
         void *job = NULL;
         embed_word found = 0u;
@@ -247,7 +247,7 @@ static void serve_drain(void *context)
             (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &joined->turnstiles,
                              &joined->ring, stamp, &found);
             joined->taken += 1u;
-            // a reading thread asleep for the slot's room wakes to it
+            // a thread that reads and waits for room in the position wakes
             EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &joined->queue_wake);
             continue;
         }
@@ -335,8 +335,9 @@ static void serve_read(void *context)
         char name[CLI_NAME_MAX_LEN];
         if (!EMBED_CALL(cli_comms_key.name_get, CliCommsKeyCfg, .key = joined->key, .name_out = name))
         {
-            (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = joined, .why = "no part has that key",
-                             .size = 21ULL);
+            const char *const unknown = cli_message("interface-serve.unknown-key");
+            (void)EMBED_CALL(serve_reject, InterfaceServeCtx, .joined = joined, .why = unknown,
+                             .size = cellul.len(&(CatenaFinitaCfg){.src = unknown, .cap = CLI_ERR_MSG_MAX_LEN}));
         }
         else if (EMBED_CALL(serve_may_join, InterfaceServeCtx, .joined = joined, .key = joined->key, .name = name))
         {
@@ -412,7 +413,7 @@ static void serve_accept(void *context)
                     joined->frame + CLI_IPC_FRAME + ((unsigned long long)at * CLI_IPC_ENTRY_BODY);
             }
             memor.set(&(MemoriaCfg){.dst = &joined->turnstiles, .val = 0, .bytes = sizeof(joined->turnstiles)});
-            // the ring's slots, this place's run of the joined part of the rings block
+            // the positions of the ring: the run of this place in the joined part of the rings block
             EmbedTicketRingSlot *const slots =
                 (EmbedTicketRingSlot *)(void *)(EMBED_CALL(cli_rings.part, CliRingsPartCfg,
                                                            .part = CLI_RINGS_INTERFACE_JOINED) +

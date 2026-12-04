@@ -329,10 +329,16 @@ EMBED_INLINE int cli_after_step(const RunnerRunCtx *args)
         {
             char line[96];
             VerbaLinea line_out = {line, sizeof(line), 0ULL};
-            mmgr_line_put(&line_out, "the program wrote its first line ");
             const double after = args->run->first - args->step_began_value;
-            mmgr_line_decimal_signed(&line_out, arith_round_whole(after));
-            mmgr_line_put(&line_out, " ms after it started");
+            char milliseconds[32];
+            VerbaLinea milliseconds_line = {milliseconds, sizeof(milliseconds), 0ULL};
+            mmgr_line_decimal_signed(&milliseconds_line, arith_round_whole(after));
+            (void)mmgr_line_finish(&milliseconds_line);
+            cli_message_put(&(CliMessageCfg){.id = "runner-run.first-output",
+                                             .out = &line_out,
+                                             .names = (const char *const[]){"milliseconds"},
+                                             .values = (const char *const[]){milliseconds},
+                                             .count = 1u});
             mmgr_line_finish(&line_out);
             EMBED_CALL(cli_run_print_text, RunnerRunCtx, .run = args->run, .text = line);
         }

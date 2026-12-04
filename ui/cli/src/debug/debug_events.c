@@ -4,6 +4,7 @@
 // stop, which ends a step across. Also a stop at a breakpoint that the reader did not place, reported as the stop of a
 // data breakpoint, which it is. Then each event passed on with the session's number
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "debug_internal.h"
 
 // The start of the clear of a step across: the session, and whether a clear starts
@@ -155,7 +156,9 @@ EMBED_INLINE int stop_rewritten_run(const DebugEventsCtx *args)
     EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = args->root,
                .name = "description",
                .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init, CliJsonTreeTextLengthTypeCfg,
-                                   .json = json, .text = "data changed", .length = 12ULL));
+                                   .json = json, .text = cli_message("debug-events.data-changed"),
+                                   .length = cellul.len(&(CatenaFinitaCfg){
+                                       .src = cli_message("debug-events.data-changed"), .cap = CLI_ERR_MSG_MAX_LEN})));
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = args->root,
                .out = out, .indent = 0u, .sorted = 0);
     return !json->full && mmgr_line_ok(out);

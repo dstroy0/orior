@@ -651,9 +651,11 @@ int cli_uninstall_run(const CliInstallCfg *args)
         return 1;
     }
     VerbaLinea files_line = {question, sizeof(question), 0ULL};
-    mmgr_line_put(&files_line, "Remove your orior folder ");
-    mmgr_line_put(&files_line, files);
-    mmgr_line_put(&files_line, " with your settings, themes and terminal logs? [y/N]");
+    cli_message_put(&(CliMessageCfg){.id = "install.remove-folder-question",
+                                     .out = &files_line,
+                                     .names = (const char *const[]){"folder"},
+                                     .values = (const char *const[]){files},
+                                     .count = 1u});
     (void)mmgr_line_finish(&files_line);
     if (args->options->yes || args->asked(args->context, question))
     {

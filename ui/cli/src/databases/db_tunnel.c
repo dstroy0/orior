@@ -3,6 +3,7 @@
 // db_tunnel.c: a tunnel to a database's server through ssh. It is the system's ssh, or the one that ORIOR_SSH names,
 // with the reader's config, keys and agent. It forwards a port of this machine's loopback, and the call waits until the
 // port answers
+#include "../messages/messages.h"
 #include "../runs/runner.h"
 #include "../toolchains/toolchains.h"
 #include "db_internal.h"
@@ -74,8 +75,12 @@ static int cli_db_tunnel_open_with(const CliDbHostCtx *args, CliDbTunnelOpenCell
     {
         char message[CLI_ERR_MSG_MAX_LEN + 64u];
         VerbaLinea line = {message, sizeof(message), 0ULL};
-        mmgr_line_put(&line, "ssh, which the tunnel goes through: ");
-        mmgr_line_put_n(&line, err_msg.out, err_msg.at);
+        cli_message_put(&(CliMessageCfg){.id = "db-tunnel.ssh-failed",
+                                         .out = &line,
+                                         .names = (const char *const[]){"why"},
+                                         .values = (const char *const[]){err_msg.out},
+                                         .sizes = (const unsigned long long[]){err_msg.at},
+                                         .count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure, .message = message);
         return 0;

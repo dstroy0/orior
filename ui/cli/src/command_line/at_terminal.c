@@ -446,7 +446,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     if (sync_export)
     {
         name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request,
-                          .count = given, .what = "the file or folder the settings go to", .err_msg = err_msg);
+                          .count = given, .what = cli_message("at-terminal.settings-destination"), .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_settings_sync_home_to.send, CliSettingsSyncHomeToCfg, .home = home, .to = name,
                           .out = out, .err_msg = err_msg);
@@ -454,7 +454,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     if (sync_import)
     {
         name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = request,
-                          .count = given, .what = "the file or folder the settings come from", .err_msg = err_msg);
+                          .count = given, .what = cli_message("at-terminal.settings-source"), .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_at_terminal_count.take, CliAtTerminalCountCfg, .home = home, .from = name,
                           .chosen = request + 1, .count = given - 1u, .out = out, .err_msg = err_msg);
@@ -462,7 +462,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->command, .other = "sync.undo", .cap = CLI_POOL_BYTES}))
     {
         name = EMBED_CALL(at_terminal_by_name, AtTerminalCtx, .command = args->command, .request = args->request,
-                          .count = count, .what = "an import", .err_msg = err_msg);
+                          .count = count, .what = cli_message("at-terminal.import"), .err_msg = err_msg);
         return (name != NULL) && EMBED_CALL(at_terminal_home, AtTerminalCtx, .home = home, .err_msg = err_msg) &&
                EMBED_CALL(cli_at_terminal.undo, CliAtTerminalCfg, .home = home, .id = name, .out = out,
                           .err_msg = err_msg);
