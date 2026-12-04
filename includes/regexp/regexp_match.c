@@ -7,6 +7,35 @@
 // they outgrow it and then in a cell twice as large each time they fill theirs, given back as the match ends
 #include "regexp_match_internal.h"
 
+// The address sanitizer's check of a use after a return keeps each local in a frame off the stack. The depth that a
+// repeat measures between two locals then spans two unrelated mappings. Its manual has code that builds only under it
+// test __has_feature(address_sanitizer), which GCC and MSVC give as __SANITIZE_ADDRESS__. Every other build compiles
+// none of it
+#if defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define REGEXP_ADDRESS_SANITIZED 1
+#endif
+#endif
+#if defined(__SANITIZE_ADDRESS__)
+#define REGEXP_ADDRESS_SANITIZED 1
+#endif
+#if defined(REGEXP_ADDRESS_SANITIZED)
+#include <sanitizer/asan_interface.h>
+#endif
+
+// the address of a local on the real stack. Under the address sanitizer that is the frame the sanitizer keeps on the
+// stack for the frame it moved the local into. Elsewhere it is `address` as it is
+EMBED_INLINE embed_word regexp_stack_address(embed_word address)
+{
+#if defined(REGEXP_ADDRESS_SANITIZED)
+    void *const real =
+        __asan_addr_is_in_fake_stack(__asan_get_current_fake_stack(), (void *)address, (void **)0, (void **)0);
+    return (real != (void *)0) ? (embed_word)real : address;
+#else
+    return address;
+#endif
+}
+
 typedef struct
 {
     RegexpRun *run;
@@ -174,8 +203,9 @@ EMBED_INLINE int regexp_again(const RegexpMatchCtxState *args)
         return 0;
     }
     const char mark = 0;
-    const embed_word here = (embed_word)&mark;
-    const embed_word depth = (here > run->base) ? (here - run->base) : (run->base - here);
+    const embed_word here = regexp_stack_address((embed_word)&mark);
+    const embed_word base = regexp_stack_address(run->base);
+    const embed_word depth = (here > base) ? (here - base) : (base - here);
     if (depth > REGEXP_STACK_MAX)
     {
         // given up as STEPS gives up: no step after it goes on
