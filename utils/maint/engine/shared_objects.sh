@@ -77,7 +77,14 @@ shared_objects_compiled()
     shift 2
     local depend=-MMD
     [ "$(basename "$1")" = nvcc ] && depend=-MD
-    if "$@" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$object.log" 2>&1 &&
+    # GCC names the .gcno and the .gcda of an object after its -o. Under gcov's counters (platform.sh), -dumpbase names
+    # them after the object's place, so that they keep its name when the partial object moves into that place
+    local counted=()
+    if [ -n "${PLATFORM_COVERAGE_WORDS[*]+set}" ] && [ "${#PLATFORM_COVERAGE_WORDS[@]}" -gt 0 ]; then
+        counted=(-dumpbase "$object")
+        [ "$(basename "$1")" = nvcc ] && counted=(-Xcompiler -dumpbase -Xcompiler "$object")
+    fi
+    if "$@" "${counted[@]+"${counted[@]}"}" "$depend" -MF "$part.d" -MT object "${SHARED_OBJECTS_PHASE:--c}" "$source" -o "$part" > "$object.log" 2>&1 &&
         grep -F "$SHARED_OBJECTS_WRITTEN_TOP" "$part.d" > "$part.filtered" && mv -f "$part.filtered" "$object.d" &&
         mv -f "$part" "$object"; then
         rm -f "$object.log" "$part.d"

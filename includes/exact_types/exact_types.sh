@@ -133,6 +133,39 @@ exact_types_split_flags()
     done
 }
 
+# exact_types_uncounted WORDS: the words of gcov's counters (PLATFORM_COVERAGE_WORDS of platform.sh) taken out of the
+# array that WORDS names, alone or after -Xcompiler. The device pass of a coverage build takes its words through it.
+# Its objects reach the device link alone, and so no program runs their host code and none writes their counts
+exact_types_uncounted()
+{
+    local -n exact_types_uncounted_given="$1"
+    [ "${#PLATFORM_COVERAGE_WORDS[@]}" -gt 0 ] || return 0
+    local kept=()
+    local index=0
+    local count="${#exact_types_uncounted_given[@]}"
+    while [ "$index" -lt "$count" ]; do
+        local word="${exact_types_uncounted_given[$index]}"
+        local next="${exact_types_uncounted_given[$((index + 1))]-}"
+        if [ "$word" = -Xcompiler ] && exact_types_counted_word "$next"; then
+            index=$((index + 2))
+            continue
+        fi
+        exact_types_counted_word "$word" || kept+=("$word")
+        index=$((index + 1))
+    done
+    exact_types_uncounted_given=("${kept[@]+"${kept[@]}"}")
+}
+
+# 0 where $1 is a word of gcov's counters (PLATFORM_COVERAGE_WORDS), else 1
+exact_types_counted_word()
+{
+    local counted
+    for counted in "${PLATFORM_COVERAGE_WORDS[@]}"; do
+        [ "$1" = "$counted" ] && return 0
+    done
+    return 1
+}
+
 # exact_types_split_built WORDS SOURCE...: each .cu compiled in both passes with the includes and the defines of the
 # array that WORDS names. SHARED_OBJECTS holds the host objects in the order of the sources, as shared_objects_built
 # gives them, and EXACT_TYPES_SPLIT_DEVICE_OF their cubins. 0, or 1 where a source did not compile
@@ -157,6 +190,7 @@ exact_types_split_built()
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
         local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        exact_types_uncounted device_words
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
             EXACT_TYPES_SPLIT_DEVICE_OF["$arch|${objects[$index]}"]="${SHARED_OBJECTS[$index]}"
@@ -187,6 +221,7 @@ exact_types_split_device_added()
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
         local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        exact_types_uncounted device_words
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
             EXACT_TYPES_SPLIT_DEVICE_OF["$arch|${objects[$index]}"]="${SHARED_OBJECTS[$index]}"

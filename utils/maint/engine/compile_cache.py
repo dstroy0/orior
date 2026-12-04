@@ -228,8 +228,11 @@ def main():
             if not stale(source, target):
                 return 0
             partial = "%s.%d.part%s" % (target, os.getpid(), extension)
-            status = subprocess.run([real, "-c"] + compile_flags + ["-MD", "-MF", partial + ".d", source, "-o",
-                                                                     partial]).returncode
+            # The host compiler names the .gcno and the .gcda of an object after its -o. Under gcov's counters
+            # (includes/platform/platform.sh), -dumpbase names them after the target, which the partial object becomes
+            counted = ["-Xcompiler", "-dumpbase", "-Xcompiler", target] if "--coverage" in compile_flags else []
+            status = subprocess.run([real, "-c"] + compile_flags + counted + ["-MD", "-MF", partial + ".d", source,
+                                                                              "-o", partial]).returncode
             if status == 0 and os.path.isfile(partial) and os.path.isfile(partial + ".d"):
                 os.replace(partial + ".d", target + ".d")
                 os.replace(partial, target)

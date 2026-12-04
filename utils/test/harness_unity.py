@@ -27,6 +27,7 @@ import concurrent.futures
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -504,16 +505,111 @@ def coverage_ran(root, names):
     return totals_printed(len(suites), tests, failures, failing)
 
 
+# The folder of the streams of GCC's counters, under the top of the tree. Each program of a coverage run of the matrix
+# writes its stream there (includes/platform/posix/linux/linux_gcc_gcov.c)
+GCC_STREAMS = os.path.join("build", "coverage_streams")
+
+
+def gcc_tool(name):
+    """GCC's gcov or gcov-tool of the version of cc. Debian and Ubuntu name each with the major version after it. The
+    call takes that name where the system has it, else the name alone. None where neither is on the PATH."""
+    found = subprocess.run(["cc", "-dumpversion"], capture_output=True, text=True, check=False)
+    major = found.stdout.strip().split(".")[0]
+    for candidate in ([name + "-" + major] if major else []) + [name]:
+        path = shutil.which(candidate)
+        if path:
+            return path
+    return None
+
+
+def gcc_counts_folders(root):
+    """The folders under build/ that hold a .gcda of GCC's counters. They are each folder with a .gcda but those of
+    clang's (coverage_folders), whose counts llvm-cov reads."""
+    target = host_target()[0]
+    clang = [os.path.abspath(folder) for folder in coverage_folders(root, target)]
+    found = []
+    for top, folders, files in os.walk(os.path.join(root, "build")):
+        here = os.path.abspath(top)
+        if any(here == folder or here.startswith(folder + os.sep) for folder in clang):
+            folders[:] = []
+            continue
+        if any(name.endswith(".gcda") for name in files):
+            found.append(top)
+    return sorted(found)
+
+
+def gcc_coverage_cleared(root):
+    """The .gcda of GCC's counters and the streams of an earlier run removed. The counts of the next run then stand
+    alone, as coverage_ran does for clang's. Answers the folder of the streams, made empty."""
+    for folder in gcc_counts_folders(root):
+        for name in os.listdir(folder):
+            if name.endswith(".gcda"):
+                os.remove(os.path.join(folder, name))
+    streams = os.path.join(root, GCC_STREAMS)
+    shutil.rmtree(streams, ignore_errors=True)
+    os.makedirs(streams, exist_ok=True)
+    return streams
+
+
+def gcc_streams_merged(root):
+    """Each stream of the run added to the .gcda of its objects through gcov-tool merge-stream. GCC's manual merges the
+    stream of a program with no C library this way. The merges run one at a time, since two merges of one .gcda at once
+    would race. The call removes each stream that merged. Prints a line of the totals and answers the exit code."""
+    streams = os.path.join(root, GCC_STREAMS)
+    names = sorted(name for name in os.listdir(streams) if name.endswith(".gcfn")) if os.path.isdir(streams) else []
+    if not names:
+        print("coverage: no stream of GCC's counters in %s" % GCC_STREAMS, flush=True)
+        return 0
+    tool = gcc_tool("gcov-tool")
+    if tool is None:
+        print("coverage: gcov-tool is not on the PATH, and %d streams stay in %s" % (len(names), GCC_STREAMS), flush=True)
+        return 1
+    failed = []
+    for name in names:
+        path = os.path.join(streams, name)
+        merged = subprocess.run([tool, "merge-stream", path], capture_output=True, text=True, check=False)
+        if merged.returncode == 0:
+            os.remove(path)
+        else:
+            failed.append(name)
+            print("  %s: %s" % (name, (merged.stderr or merged.stdout).strip()), flush=True)
+    print("coverage: %d streams merged, %d did not" % (len(names) - len(failed), len(failed)), flush=True)
+    return 1 if failed else 0
+
+
 def coverage_report(root):
     """The .gcda merged through gcovr into build/sonarqube/coverage.xml, in SonarQube's generic coverage format. The call
-    prints the summary. llvm-cov reads the counts that clang's --coverage writes. The count leaves out test code, build
-    products and MMgr, which has its own scan."""
+    prints the summary. The count leaves out test code, build products and MMgr, which has its own scan.
+
+    The program gcovr runs one gcov to a pass, and its manual merges passes through their JSON. The gcov of llvm-cov
+    reads the counts of clang's --coverage: those of the CLI, its suites and the window's checks. GCC's gcov reads those of the suites of
+    the matrix, where a coverage run left any (gcc_counts_folders). A last pass merges the two into the report."""
     target = host_target()[0]
-    os.makedirs(os.path.join(root, "build", "sonarqube"), exist_ok=True)
-    command = [sys.executable, "-m", "gcovr", "--root", ".", "--gcov-executable", "llvm-cov gcov", "--sonarqube", "build/sonarqube/coverage.xml",
-               "--exclude", "utils/test/", "--exclude", "build/", "--exclude", "includes/mmgr/", "--exclude", "includes/embedded_types/",
-               "--print-summary", "-j", str(os.cpu_count() or 1), *[folder for folder in coverage_folders(root, target) if os.path.isdir(folder)]]
-    return subprocess.run(command, cwd=root, check=False).returncode
+    sonar = os.path.join("build", "sonarqube")
+    os.makedirs(os.path.join(root, sonar), exist_ok=True)
+    gcovr = [sys.executable, "-m", "gcovr", "--root", "."]
+    filters = ["--exclude", "utils/test/", "--exclude", "build/", "--exclude", "includes/mmgr/", "--exclude", "includes/embedded_types/",
+               "-j", str(os.cpu_count() or 1)]
+    passes = [("llvm-cov gcov", os.path.join(sonar, "coverage_clang.json"), [folder for folder in coverage_folders(root, target) if os.path.isdir(folder)])]
+    gcc_folders = gcc_counts_folders(root)
+    if gcc_folders:
+        gcov = gcc_tool("gcov")
+        if gcov is None:
+            print("coverage: gcov is not on the PATH, and the counts of the matrix are left out", flush=True)
+            return 1
+        passes.append((gcov, os.path.join(sonar, "coverage_gcc.json"), gcc_folders))
+    traces = []
+    for executable, trace, folders in passes:
+        if not folders:
+            continue
+        code = subprocess.run([*gcovr, "--gcov-executable", executable, "--json", trace, *filters, *folders], cwd=root, check=False).returncode
+        if code != 0:
+            return code
+        traces += ["--add-tracefile", trace]
+    if not traces:
+        print("coverage: no counts under build/, `cli coverage test` or `run --coverage` writes them", flush=True)
+        return 1
+    return subprocess.run([*gcovr, *traces, "--sonarqube", os.path.join(sonar, "coverage.xml"), "--print-summary"], cwd=root, check=False).returncode
 
 
 def show_cases(root, name):

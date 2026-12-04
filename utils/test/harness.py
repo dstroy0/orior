@@ -11,6 +11,8 @@ tessera_run, which admits it on the device's daemon, and the daemon decides what
     harness.py run                        every suite in the matrix
     harness.py run codegen_device cell    those suites alone
     harness.py run --report-out PATH      and write the run's summary as a Markdown table
+    harness.py run --coverage --host      each suite built with GCC's counters, its streams merged into the .gcda for
+                                          `cli coverage report`
     harness.py run --at HASH              the suites of orior as it was at a commit
     harness.py run --idle SECONDS         a suite silent this long once admitted is hung (1800; 0 never)
     harness.py run --host | --device      each job on the host, with the suites that measure the device left out, or on
@@ -103,6 +105,7 @@ import harness_mirror  # noqa: E402
 import harness_wsl  # noqa: E402
 import harness_package  # noqa: E402
 import harness_services  # noqa: E402
+import harness_unity  # noqa: E402
 import harness_sonarqube  # noqa: E402
 import harness_window  # noqa: E402
 
@@ -698,6 +701,13 @@ def cmd_run(a):
         print("not a suite in utils/test/test_matrix.json: " + " ".join(missing))
         return 1
     os.makedirs(script_build, exist_ok=True)
+    # A coverage run builds each suite with gcov's counters (includes/platform/platform.sh). Each program writes a
+    # stream of its counts into the folder that ORIOR_GCOV_STREAMS names, and tessera_run gives each job this
+    # environment. The counts of an earlier run go first, and the streams merge into the .gcda once every suite ends
+    if a.coverage:
+        streams = harness_unity.gcc_coverage_cleared(root)
+        os.environ["ORIOR_COVERAGE"] = "1"
+        os.environ["ORIOR_GCOV_STREAMS"] = streams.replace("\\", "/")
     # the suites that run under WSL run on the ext4 volume where WSL has it, and the harness copies the tree there first
     if (root == ROOT) and any(table[n].get("wsl") for n in names) and harness_wsl.mounted():
         print("wsl suites run on %s" % harness_wsl.TREE)
@@ -728,7 +738,8 @@ def cmd_run(a):
     if a.report_out:
         script_report(a.report_out, sorted(results), int(time.time() - t0))
         print("Report written: %s" % a.report_out)
-    return 1 if bad else 0
+    merged = harness_unity.gcc_streams_merged(root) if a.coverage else 0
+    return 1 if (bad or merged) else 0
 
 
 # ---------------------------------------------------------------------------
@@ -827,6 +838,7 @@ def build_parser():
     p.add_argument("--report-out", metavar="PATH", help="write the run's summary here")
     p.add_argument("--at", metavar="HASH", help="run the suites of orior as it was at this commit (fetched from origin if need be)")
     p.add_argument("--idle", type=int, default=IDLE_SECONDS, metavar="SECONDS", help="end a suite whose log has not grown this long once admitted (0: never)")
+    p.add_argument("--coverage", action="store_true", help="build each suite with GCC's counters and merge their counts into the .gcda that `cli coverage report` reads")
     place = p.add_mutually_exclusive_group()
     place.add_argument("--host", action="store_true", help="run each job on the host; a suite that measures the device is left out")
     place.add_argument("--device", action="store_true", help="run each job on the device, which the machine must have")
