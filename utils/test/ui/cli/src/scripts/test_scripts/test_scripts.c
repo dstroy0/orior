@@ -1,14 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // test_scripts.c: the hosts of the script plugins, with a plugin of the test's own in a fresh ORIOR_HOME. An ask starts
-// the host and answers. The state that the plugin keeps comes back after a stop, and an unknown command fails. A read
-// of a file outside reads, or of a right that the reader refused, fails. A read or a write that the reader allowed
-// reads or writes the file. A read of a right with no answer waits on the question. The tree's files are those that
-// reads names, and a refused reads refuses them. A whole path in the tree gives its path from the top, and a path
-// outside gives null. A secret that the plugin keeps reads back, a secret that it forgets reads null, and a key that
-// secrets does not list fails. A program that starts lists runs, and its input and output pass through orior. A
-// child of such a program runs in the program's box, and on macOS the start refuses it. A program that starts does
-// not list is refused. A host past its memory ends, and the next ask starts it again. A quiet stops the host
+// the host and answers. The state that the plugin keeps comes back after a stop, and an unknown command fails.
+//
+// A read of a file outside reads, or of a right that the reader refused, fails. A read or a write that the reader
+// allowed reads or writes the file. A read of a right with no answer waits on the question. The tree's files are those
+// that reads names, and a refused reads refuses them. A whole path in the tree gives its path from the top, and a path
+// outside gives null.
+//
+// A secret that the plugin keeps reads back, a secret that it forgets reads null, and a key that secrets does not list
+// fails. A program that starts lists runs, and its input and output pass through orior. A child of such a program runs
+// in the program's box. The host refuses a program that starts does not list.
+//
+// A host past its memory ends, and the next ask starts it again. A quiet stops the host
 #include "../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/scripts/scripts.h"
@@ -46,7 +50,8 @@ static const char s_code[] =
     "  child.stdin.end();\n"
     "}));\n"
     "orior.commands.on('spawnChild', (program) => new Promise((resolve) => {\n"
-    "  const child = orior.process.spawn(program, ['-e', \"try { require('child_process').execFileSync(process.execPath, "
+    "  const child = orior.process.spawn(program, ['-e', \"try { "
+    "require('child_process').execFileSync(process.execPath, "
     "['-e', '0']); process.stdout.write('ran'); } catch (error) { process.stdout.write('refused'); }\"]);\n"
     "  let out = '';\n"
     "  child.stdout.on('data', (piece) => { out += piece; });\n"
@@ -208,12 +213,7 @@ void test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box(vo
 {
     counter_answered(CLI_SCRIPTS_STARTS, CLI_SCRIPTS_ALLOWED);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("spawnChild", "\"node\""), s_why);
-    // macOS builds no box, and the start refuses each child as a start with no box does (platform.h)
-#if defined(__APPLE__)
-    TEST_ASSERT_EQUAL_STRING("\"refused:0\"", s_answer);
-#else
     TEST_ASSERT_EQUAL_STRING("\"ran:0\"", s_answer);
-#endif
 }
 
 void test_a_program_that_starts_does_not_list_is_refused(void)

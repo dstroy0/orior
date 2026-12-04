@@ -347,7 +347,13 @@ void test_a_request_the_server_refuses_returns_nothing_and_records_its_reason(vo
     CliLspAnswer answer;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = server, .method = "orior/refuse", .params = "null", .length = 4ULL, .wait = 5000ULL, .answer = &answer, .err_msg = &err_msg));
     TEST_ASSERT_NULL(answer.message);
-    CLI_TEST_ASSERT_TEXT("refused", why, err_msg.at);
+    (void)mmgr_line_finish(&err_msg);
+    // the failure names the last line of the server's errors
+    char complaint_text[CLI_LSP_COMPLAINT];
+    VerbaLinea complaint = {complaint_text, sizeof(complaint_text), 0ULL};
+    EMBED_CALL(cli_lsp_path_out.complaint, CliLspPathOutCfg, .lsp = server, .out = &complaint);
+    (void)mmgr_line_finish(&complaint);
+    TEST_ASSERT_EQUAL_STRING_MESSAGE("refused", why, complaint_text);
     TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_cli_servers_owner));
     EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = server);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
@@ -496,12 +502,9 @@ void test_a_server_and_its_child_run_in_its_box_with_no_write_outside_it_and_no_
     char complaint_text[CLI_LSP_COMPLAINT * 2u];
     int alive = 0;
     box_complaint_read("lsp_box", "lsp_box_outside", 0, complaint_text, sizeof(complaint_text), &alive);
-    // Linux holds the box to its folders and refuses the network. Windows holds it to its job, and macOS refuses each
-    // child (platform.h)
+    // Linux and macOS hold the box to its folders and refuse the network. Windows holds it to its job (platform.h)
 #if defined(_WIN32)
     CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network opened", complaint_text);
-#elif defined(__APPLE__)
-    CLI_TEST_ASSERT_CONTAINS("box: child refused, outside written, network opened", complaint_text);
 #else
     CLI_TEST_ASSERT_CONTAINS("box: child ran, outside refused, network refused", complaint_text);
 #endif
@@ -513,11 +516,10 @@ void test_a_server_writes_a_folder_that_its_box_lists_beside_its_own(void)
     char complaint_text[CLI_LSP_COMPLAINT * 2u];
     int alive = 0;
     box_complaint_read("lsp_box_more", "lsp_box_more_outside", 1, complaint_text, sizeof(complaint_text), &alive);
-    // Each system lets the server write the folder that the box lists. Linux still refuses the network (platform.h)
+    // Each system lets the server write the folder that the box lists. Linux and macOS still refuse the network
+    // (platform.h)
 #if defined(_WIN32)
     CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network opened", complaint_text);
-#elif defined(__APPLE__)
-    CLI_TEST_ASSERT_CONTAINS("box: child refused, outside written, network opened", complaint_text);
 #else
     CLI_TEST_ASSERT_CONTAINS("box: child ran, outside written, network refused", complaint_text);
 #endif

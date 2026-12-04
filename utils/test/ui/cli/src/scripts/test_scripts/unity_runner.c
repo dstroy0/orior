@@ -145,13 +145,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/scripts/test_scripts/test_scripts.c");
-  run_test(test_an_ask_starts_the_host_and_answers, "test_an_ask_starts_the_host_and_answers", 163);
-  run_test(test_the_stored_state_comes_back_after_a_stop, "test_the_stored_state_comes_back_after_a_stop", 170);
-  run_test(test_a_read_of_a_file_that_reads_does_not_list_is_refused, "test_a_read_of_a_file_that_reads_does_not_list_is_refused", 179);
-  run_test(test_a_read_that_the_reader_refused_is_refused, "test_a_read_that_the_reader_refused_is_refused", 186);
-  run_test(test_a_read_that_the_reader_allowed_reads_the_file, "test_a_read_that_the_reader_allowed_reads_the_file", 193);
-  run_test(test_a_program_that_starts_lists_runs_with_each_byte_through_orior, "test_a_program_that_starts_lists_runs_with_each_byte_through_orior", 200);
-  run_test(test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box, "test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box", 207);
+  run_test(test_an_ask_starts_the_host_and_answers, "test_an_ask_starts_the_host_and_answers", 168);
+  run_test(test_the_stored_state_comes_back_after_a_stop, "test_the_stored_state_comes_back_after_a_stop", 175);
+  run_test(test_a_read_of_a_file_that_reads_does_not_list_is_refused, "test_a_read_of_a_file_that_reads_does_not_list_is_refused", 184);
+  run_test(test_a_read_that_the_reader_refused_is_refused, "test_a_read_that_the_reader_refused_is_refused", 191);
+  run_test(test_a_read_that_the_reader_allowed_reads_the_file, "test_a_read_that_the_reader_allowed_reads_the_file", 198);
+  run_test(test_a_program_that_starts_lists_runs_with_each_byte_through_orior, "test_a_program_that_starts_lists_runs_with_each_byte_through_orior", 205);
+  run_test(test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box, "test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box", 212);
   run_test(test_a_program_that_starts_does_not_list_is_refused, "test_a_program_that_starts_does_not_list_is_refused", 219);
   run_test(test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it, "test_a_read_waits_on_the_question_and_gets_the_file_once_the_reader_allows_it", 226);
   run_test(test_the_files_of_the_tree_are_those_that_reads_names_from_its_top, "test_the_files_of_the_tree_are_those_that_reads_names_from_its_top", 239);

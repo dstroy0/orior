@@ -215,8 +215,9 @@ static int platform_ends_made(const PlatformStart *start, PlatformEnds *ends, in
 }
 
 // The child of a fork made ready, then its program run. The call sets its standard descriptors, its group and its
-// priority. Then it sets its processors, its environment, its folder and its confinement. It waits on `go` first where the start suspends it. A
-// confinement that the system refuses fails the start as a failed exec does. It does not return
+// priority. Then it sets its processors, its environment, its folder and its confinement. It waits on `go` first where
+// the start suspends it. A confinement that the system refuses fails the start as a failed exec does. It does not
+// return
 static void platform_child_run(const PlatformStart *start, const PlatformEnds *ends)
 {
     const int nothing = kernel_open("/dev/null", KERNEL_O_RDWR, 0u);
@@ -620,6 +621,21 @@ int platform_program_interrupted(const PlatformProgram *program)
     return kernel_kill((kernel_pid)program->process, KERNEL_SIGINT) == 0;
 }
 
+// the bound of the wait for the leader of a group between the two signals of the group
+#define PLATFORM_GROUP_LEADER_MICROSECONDS 200000ULL
+
+// The group that `leader` leads gets `signal`, and gets it again once the leader ends. On macOS a child that the leader
+// forks as the signal comes can miss it. A leader that ended forks no more, and the second signal reaches each process
+// of the group. `waited` is not 0 where a wait read the leader's end
+static void platform_group_signaled(kernel_pid leader, int signal, unsigned long long waited)
+{
+    kernel_kill(-leader, signal);
+    // the process number of a leader is positive, which the record's field holds
+    const PlatformProgram led = {.process = (unsigned long long)leader, .waited = waited};
+    (void)platform_program_ended_within(&led, PLATFORM_GROUP_LEADER_MICROSECONDS);
+    kernel_kill(-leader, signal);
+}
+
 void platform_program_tree_ended(unsigned long long id)
 {
     // The call asks the group that the process leads to end. An id of 0 names no program, and a kill of group 0 ends
@@ -627,7 +643,7 @@ void platform_program_tree_ended(unsigned long long id)
     if (id != 0ULL)
     {
         // the id kept is the number of the child, which leads its group
-        kernel_kill(-(kernel_pid)id, KERNEL_SIGTERM);
+        platform_group_signaled((kernel_pid)id, KERNEL_SIGTERM, 0ULL);
     }
 }
 
@@ -694,11 +710,11 @@ void platform_program_group_killed(const PlatformProgram *program)
 {
     // the process number kept is the child's, and its group's where it heads one
     const kernel_pid child = (kernel_pid)program->process;
-    kernel_kill(-child, KERNEL_SIGKILL);
     if (program->waited == 0ULL)
     {
         kernel_kill(child, KERNEL_SIGKILL);
     }
+    platform_group_signaled(child, KERNEL_SIGKILL, program->waited);
 }
 
 unsigned long long platform_program_read_ready(unsigned long long handle, void *piece, unsigned long long capacity,
