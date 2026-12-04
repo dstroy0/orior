@@ -704,8 +704,8 @@ typedef struct
 //
 // On Windows its job holds it and each child in one pool. The job ends them all as it closes, and lets nothing break
 // away. On macOS the sandbox holds its writes to the folders that the box writes and to the devices. It holds its runs
-// to the folders that the box runs and to the system's own programs. It refuses each socket of IPv4 and IPv6. Its
-// reads stay as those of this process.
+// to the folders that the box runs and to the system's own programs. It refuses each bind, connection and accept on an
+// address of IPv4 or IPv6. Its reads stay as those of this process.
 //
 // The return is 1, or 0 with the reason given
 int platform_program_started(const PlatformStart *start, PlatformProgram *program);

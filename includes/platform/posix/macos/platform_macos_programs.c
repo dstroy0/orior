@@ -85,8 +85,9 @@ static void platform_box_subpaths(VerbaLinea *profile, const char *const *paths,
 
 // The profile of the box `box` into s_platform_box_profile. It allows each operation of the process, and each fork. It
 // denies a write outside the folders that the box writes, and a run of a program outside the folders that it runs. It
-// also denies each socket of IPv4 and IPv6, whose families on macOS are 2 and 30. 1, or 0 with the number of the error
-// kept to E2BIG where the profile has no room
+// also denies each bind, connection and accept on an address of IPv4 or IPv6. The sandbox does not govern the call that
+// makes a socket, and a socket of a local file stays open. 1, or 0 with the number of the error kept to E2BIG where the
+// profile has no room
 static int platform_box_profiled(const PlatformBox *box)
 {
     VerbaLinea profile = mmgr_line_over(s_platform_box_profile, sizeof(s_platform_box_profile));
@@ -97,7 +98,8 @@ static int platform_box_profiled(const PlatformBox *box)
     mmgr_line_put(&profile, ")))(deny process-exec (require-not (require-any ");
     platform_box_subpaths(&profile, s_platform_box_runs, sizeof(s_platform_box_runs) / sizeof(s_platform_box_runs[0]));
     platform_box_subpaths(&profile, box->runs, box->run_count);
-    mmgr_line_put(&profile, ")))(deny system-socket (socket-domain 2) (socket-domain 30))");
+    mmgr_line_put(&profile, ")))(deny network-bind network-inbound (local ip \"*:*\"))"
+                            "(deny network-outbound (remote ip \"*:*\"))");
     (void)mmgr_line_finish(&profile);
     if (!mmgr_line_ok(&profile))
     {

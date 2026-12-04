@@ -70,7 +70,8 @@ static const char s_are_in[] = "import json, sys\n"
                                  "        except OSError:\n"
                                  "            done.append(\"outside refused\")\n"
                                  "        try:\n"
-                                 "            socket.socket(socket.AF_INET, socket.SOCK_STREAM).close()\n"
+                                 "            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as reach:\n"
+                                 "                reach.bind((\"127.0.0.1\", 0))\n"
                                  "            done.append(\"network opened\")\n"
                                  "        except OSError:\n"
                                  "            done.append(\"network refused\")\n"
@@ -460,8 +461,8 @@ void test_a_method_outside_the_servers_table_is_dropped_logged_and_refused_as_me
 }
 
 // The stand-in `name` started in its box, which also writes the folder `outside_name` where `listed`. It tries a child,
-// a write to that folder and a socket. The complaint that it writes on them comes into `complaint_text`, and whether it
-// still ran then into `alive`
+// a write to that folder and a bind of a socket. The complaint that it writes on them comes into `complaint_text`, and
+// whether it still ran then into `alive`
 static void box_complaint_read(const char *name, const char *outside_name, int listed, char *complaint_text, unsigned long long capacity, int *alive)
 {
     char dir[CLI_PATH_MAX_LEN];
