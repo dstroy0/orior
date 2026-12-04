@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_interface.c: a process joins by its key and receives and sends on its channels; a key sent to another process or
-// to no part is refused at the interface; a persistent key is accepted from any process and grants its own channels
-// alone; a key of a process is accepted from every process under it; a body past the max a frame accepts goes through
-// the transfer layer each way; a frame past the max is not read; and every place a process joined into is released to
-// the cellblock once its process is gone
-#include "ui/cli/src/comms/comms.h"
-#include "../../../../../../../ui/cli/src/command_line/callback_cfg.h"
+// test_interface.c: a process joins by its key, and receives and sends on its channels. The interface refuses a key
+// of another process, and a key of no part. It takes a persistent key from any process, and that key grants only its
+// own channels. It takes the key of a process from every process under it.
+//
+// A body past the max of a frame goes through the transfer layer each way. The interface does not read a frame past
+// the max. When a process ends, the cellblock gets back every place that the process joined
+#include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"
 #include "ui/cli/src/comms/interface_internal.h"
@@ -126,7 +126,7 @@ static unsigned int received_count(void)
     return count;
 }
 
-// a part registered: its key into `key`, which is sized for CLI_COMMS_KEY
+// a part that the call registers, with its key into `key`, which holds CLI_COMMS_KEY bytes
 static void part_registered(const char *name, int has_process, unsigned int process, const char *const *listen,
                             unsigned int listens, const char *const *send_grant, unsigned int send_grants, char *key)
 {
@@ -139,7 +139,7 @@ static void part_registered(const char *name, int has_process, unsigned int proc
                              name);
 }
 
-// the interface joined with `key`: the client, NULL with why into `why`, which is sized for 256
+// the call joins the interface with `key`: the client, or NULL with why into `why`, which holds 256 bytes
 static CliIpcClient *ipc_joined(const char *key, char *why)
 {
     VerbaLinea err_msg = {why, 256u, 0ULL};
@@ -149,7 +149,7 @@ static CliIpcClient *ipc_joined(const char *key, char *why)
     return client;
 }
 
-// `text` copied into `out`, which is sized for `capacity`
+// `text` copied into `out`, which holds `capacity` bytes
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
     VerbaLinea line = {out, capacity, 0ULL};
@@ -157,7 +157,7 @@ static void text_stored(char *out, unsigned long long capacity, const char *text
     (void)mmgr_line_finish(&line);
 }
 
-// a process joined, listening, receiving and sending on its channels, what each answered recorded, once for the process
+// A process joins, listens, receives and sends on its channels. The call records each answer, once for the process
 static void channels_run_result(void)
 {
     static const char *const s_runs[1] = {"runs/*"};
@@ -197,7 +197,7 @@ static void channels_run_result(void)
     s_next_size = body.at;
     memor.cpy(&(MemoriaCfg){
         .dst = s_next_body, .src = s_next, .bytes = (body.at < sizeof(s_next_body)) ? body.at : sizeof(s_next_body)});
-    // the tracker listens on runs/*, and so receives its own note beside the runner
+    // the tracker listens on every channel under runs/. Thus it receives its own note beside the note of the runner
     const unsigned int before = received_count();
     s_note_sent = EMBED_CALL(cli_ipc_err_msg.send, CliIpcErrMsgCfg, .client = client, .channel = "runs/notes",
                              .body = "\"seen\"", .size = 6ULL, .delivered = &s_note_delivered, .err_msg = &err_msg);
@@ -218,7 +218,7 @@ static void channels_run_result(void)
     EMBED_CALL(cli_ipc_client.leave, CliIpcClientCfg, .client = client);
 }
 
-// the keys the interface refuses tried, what each answered recorded, once for the process
+// the call tries the keys that the interface refuses, and records each answer, once for the process
 static void refused_run_result(void)
 {
     static const char *const s_all[1] = {"*"};
@@ -236,7 +236,7 @@ static void refused_run_result(void)
     s_window_joined = ipc_joined(window, s_window_error) != NULL;
 }
 
-// a persistent key joined and sending, what each answered recorded, once for the process
+// a persistent key joins and sends. The call records each answer, once for the process
 static void persistent_run_result(void)
 {
     static const char *const s_command[1] = {"command"};
@@ -294,7 +294,7 @@ static void persistent_run_result(void)
     EMBED_CALL(cli_ipc_client.leave, CliIpcClientCfg, .client = client);
 }
 
-// the other end of a frame case accepted on a thread of its own
+// the other end of a frame case, which a thread of its own accepts
 static void end_accepted(void *context)
 {
     CliIpcListener *const listener = context;
@@ -309,7 +309,7 @@ static void end_accepted(void *context)
                    .has_peer = &has_peer, .peer = &peer, .err_msg = &err_msg));
 }
 
-// a pair of ends joined over `listener`, the server's end in s_server
+// a pair of ends that join over `listener`, with the end of the server in s_server
 static void ends_joined(CliIpcListener *listener, CliThread *thread, CliIpcEnd *client)
 {
     char address[CLI_PATH_MAX_LEN];
@@ -409,7 +409,7 @@ void test_a_key_of_no_part_is_refused(void)
 {
     refused_run_result();
     TEST_ASSERT_FALSE(s_forged_joined);
-    CLI_TEST_ASSERT_CONTAINS("no part has that key", s_forged_error);
+    CLI_TEST_ASSERT_CONTAINS("No part has that key", s_forged_error);
 }
 
 void test_a_key_of_the_containers_own_is_refused(void)

@@ -167,9 +167,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_exceptions_go_to_the_session_and_into_the_next_start, "test_the_exceptions_go_to_the_session_and_into_the_next_start", 706);
   run_test(test_stepping_sets_how_a_step_goes_from_the_next_start, "test_stepping_sets_how_a_step_goes_from_the_next_start", 723);
   run_test(test_a_value_retained_compares_with_the_value_now, "test_a_value_retained_compares_with_the_value_now", 739);
-  run_test(test_a_variable_watched_goes_by_the_scope_that_holds_it, "test_a_variable_watched_goes_by_the_scope_that_holds_it", 752);
-  run_test(test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions, "test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions", 767);
-  run_test(test_the_values_through_a_run_go_a_line_each, "test_the_values_through_a_run_go_a_line_each", 781);
+  run_test(test_a_variable_watched_goes_by_the_scope_that_holds_it, "test_a_variable_watched_goes_by_the_scope_that_holds_it", 753);
+  run_test(test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions, "test_the_code_of_a_python_frame_is_its_bytecode_and_of_another_its_instructions", 768);
+  run_test(test_the_values_through_a_run_go_a_line_each, "test_the_values_through_a_run_go_a_line_each", 782);
 
   return UNITY_END();
 }

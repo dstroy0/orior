@@ -314,9 +314,15 @@ static void profile_output_read(void *context)
     }
     else
     {
-        mmgr_line_put(&out, "The run ended with exit code ");
-        mmgr_line_decimal_signed(&out, code);
-        mmgr_line_ch(&out, '.');
+        char number[32];
+        VerbaLinea number_line = {number, sizeof(number), 0ULL};
+        mmgr_line_decimal_signed(&number_line, code);
+        (void)mmgr_line_finish(&number_line);
+        cli_message_put(&(CliMessageCfg){.id = "profile.exit-code",
+                                         .out = &out,
+                                         .names = (const char *const[]){"code"},
+                                         .values = (const char *const[]){number},
+                                         .count = 1u});
     }
     mmgr_line_put(&out, "\"}");
     // the sink reports through the cells of its owner, and so the report takes a pass of the pool

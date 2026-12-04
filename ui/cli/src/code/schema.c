@@ -94,8 +94,12 @@ EMBED_INLINE void schema_missing(const SchemaCtx *args)
     unsigned long long to = args->to;
     const CliBuildLines *lines = args->lines;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = &args->work->found);
-    mmgr_line_put(&msg, "impero stores no schema at ");
-    mmgr_line_put_n(&msg, text + from, to - from);
+    cli_message_put(&(CliMessageCfg){.id = "schema.impero-stores-no-schema",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"from"},
+                                     .values = (const char *const[]){text + from},
+                                     .sizes = (const unsigned long long[]){(unsigned long long)(to - from)},
+                                     .count = 1u});
     const unsigned int finding =
         EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = &args->work->found, .message = &msg,
                    .lines = lines, .from = from, .to = to, .severity = CLI_BUILD_NOTE, .code = "schema-missing");

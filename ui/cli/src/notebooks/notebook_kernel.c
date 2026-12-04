@@ -301,7 +301,7 @@ const char *cli_notebook_kernel_label(const CliNotebookKernelStateCfg *args)
         EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key);
     const char *const label = ((model != NULL) && (model->kernel != NULL))
                                   ? EMBED_CALL(cli_jupyter.display_name, CliJupyterCfg, .kernel_read = model->kernel)
-                                  : "no kernel";
+                                  : cli_message("notebook-cells-rows.no-kernel");
     *args->length_out = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_NAME_MAX_LEN});
     return label;
 }

@@ -323,7 +323,7 @@ void test_a_relay_that_ended_gives_no_answer(void)
     TEST_ASSERT_TRUE_MESSAGE(about_sent(), s_error);
     TEST_ASSERT_TRUE(stepped(&done));
     TEST_ASSERT_FALSE(done);
-    TEST_ASSERT_EQUAL_STRING("gone gave no answer", s_text);
+    TEST_ASSERT_EQUAL_STRING("gone: no response", s_text);
     listed();
     TEST_ASSERT_EQUAL_STRING("gone ended", s_text);
 }

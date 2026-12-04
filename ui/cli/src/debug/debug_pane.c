@@ -339,15 +339,17 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
 // the words a stop's reason reads as in the status line, the reason itself where it is none of the adapters' own
 EMBED_INLINE const char *pane_why(const DebugPaneCtx *args)
 {
+    // each stop reason of the protocol, and the catalog ID of its words
     static const char *const s_reasons[6][2] = {
-        {"breakpoint", "at a breakpoint"}, {"step", "after a step"},  {"pause", "paused"},
-        {"exception", "on an exception"},  {"entry", "at the start"}, {"data breakpoint", "where its data changed"},
+        {"breakpoint", "debug-pane.stopped-breakpoint"}, {"step", "debug-pane.stopped-step"},
+        {"pause", "debug-pane.stopped-pause"},           {"exception", "debug-pane.stopped-exception"},
+        {"entry", "debug-pane.stopped-entry"},           {"data breakpoint", "debug-pane.stopped-data-breakpoint"},
     };
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
         if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = s_reasons[at][0], .cap = 32ULL}))
         {
-            return s_reasons[at][1];
+            return cli_message(s_reasons[at][1]);
         }
     }
     return args->name;
@@ -443,27 +445,24 @@ EMBED_INLINE void pane_exited(const DebugPaneCtx *args)
                                  .value = &code);
     char sentence[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
-    if ((g_cli_debug_pane.session_texts != NULL) && (g_cli_debug_pane.name_length != 0ULL))
+    char name[CLI_PATH_MAX_LEN];
+    const int named = (g_cli_debug_pane.session_texts != NULL) && (g_cli_debug_pane.name_length != 0ULL);
+    if (named)
     {
-        char name[CLI_PATH_MAX_LEN];
         EMBED_CALL(pane_session_text, DebugPaneCtx, .size = 0ULL, .session = g_cli_debug_pane.name_length,
                    .body = name);
-        mmgr_line_put(&line, name);
     }
-    else
-    {
-        mmgr_line_put(&line, cli_message("debug-pane.program"));
-    }
-    mmgr_line_put(&line, " ended with exit code ");
-    if (coded)
-    {
-        mmgr_line_decimal_signed(&line, code);
-    }
-    else
-    {
-        mmgr_line_put(&line, "unknown");
-    }
-    mmgr_line_put(&line, ".\n");
+    char number[32];
+    VerbaLinea number_line = {number, sizeof(number), 0ULL};
+    mmgr_line_decimal_signed(&number_line, code);
+    (void)mmgr_line_finish(&number_line);
+    cli_message_put(
+        &(CliMessageCfg){.id = coded ? "debug-pane.exited-code" : "debug-pane.exited-unknown",
+                         .out = &line,
+                         .names = (const char *const[]){"name", "code"},
+                         .values = (const char *const[]){named ? name : cli_message("debug-pane.program"), number},
+                         .count = 2u});
+    mmgr_line_ch(&line, '\n');
     EMBED_CALL(cli_debug_pane_internal.line_write, CliDebugPaneCtx, .text = sentence,
                .length = mmgr_line_ok(&line) ? line.at : 0ULL, .type = CLI_DEBUG_LINE_CONSOLE);
 }

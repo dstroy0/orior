@@ -159,7 +159,7 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
     if (!EMBED_CALL(cli_lsp_capacity.string, CliLspCapacityCfg, .text = body + args->method,
                     .length = args->method_size, .out_capacity = name, .capacity = sizeof(name)))
     {
-        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "a method past the max of its name");
+        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.method-name-too-long"));
         return;
     }
     if (!EMBED_CALL(lsp_method_taken, LspCtx, .lsp = args->lsp, .text = name))
@@ -211,8 +211,8 @@ EMBED_INLINE void lsp_server_message(const LspCtx *args)
 }
 
 // A message the server sent, `size` bytes of `body`, ended by a 0: what it sends unprompted received, an answer passed
-// to its request. 1 where `body` went with the answer. The reader drops and logs a message with no method and no id
-// of orior's. It also drops and logs an answer that no request waits on
+// to its request. 1 where `body` went with the answer, or where the call released it. The reader drops and logs a
+// message with no method and no id of orior's. It also drops and logs an answer that no request waits on
 EMBED_INLINE int lsp_message(const LspCtx *args)
 {
     int waited = 0;
@@ -235,7 +235,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
                     .length_pointer = &id_size) ||
         !EMBED_CALL(lsp_id, LspCtx, .text = body + id_at, .length = id_size, .value = &id))
     {
-        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "a message with no method and no id of orior's");
+        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.message-unknown"));
         return 0;
     }
     unsigned long long at = 0ULL;
@@ -256,13 +256,16 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
                 .src = "the server refused",
                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = "the server refused", .cap = CLI_POOL_BYTES}) + 1u});
         }
+        // The error has its copy. The call releases the body before the answer wakes the request. A woken request
+        // then reads no cell of this message in the pool
+        g_platform_guard->persistent_buf_release(body, g_cli_servers_owner);
         (void)EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = NULL, .result = NULL,
                          .length = 0ULL, .error = error, .waited = &waited);
         if (!waited)
         {
-            EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "an error that no request waits on");
+            EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.error-unmatched"));
         }
-        return 0;
+        return 1;
     }
     const int has_result = EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = body, .size_value = size,
                                       .name = "result", .start = &at, .length_pointer = &length);
@@ -276,7 +279,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
                                        .error = NULL, .waited = &waited);
     if (!waited)
     {
-        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = "an answer that no request waits on");
+        EMBED_CALL(lsp_dropped, LspCtx, .lsp = args->lsp, .line = cli_message("lsp.answer-unmatched"));
     }
     return transferred;
 }

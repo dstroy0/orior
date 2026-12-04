@@ -67,17 +67,13 @@ EMBED_INLINE void rows_ok(const MysqlRowsCtx *args)
     args->mysql->warnings =
         ((at + 2u < size) ? payload[at + 2u] : 0u) | ((at + 3u < size) ? ((unsigned int)payload[at + 3u] << 8u) : 0u);
     VerbaLinea out = {args->tag, CLI_DB_TAG, 0ULL};
-    cli_message_put(
-        &(CliMessageCfg){.id = ((affected == 1ULL)) ? "mysql-rows.row-affected" : "mysql-rows.rows-affected",
-                         .out = &out,
-                         .number_names = (const char *const[]){"affected"},
-                         .numbers = (const unsigned long long[]){(unsigned long long)(affected)},
-                         .number_count = 1u});
-    if (inserted > 0ULL)
-    {
-        mmgr_line_put(&out, ", last insert id ");
-        mmgr_line_decimal(&out, inserted, 1u);
-    }
+    const char *const one = (inserted > 0ULL) ? "mysql-rows.row-affected-inserted" : "mysql-rows.row-affected";
+    const char *const many = (inserted > 0ULL) ? "mysql-rows.rows-affected-inserted" : "mysql-rows.rows-affected";
+    cli_message_put(&(CliMessageCfg){.id = (affected == 1ULL) ? one : many,
+                                     .out = &out,
+                                     .number_names = (const char *const[]){"affected", "inserted"},
+                                     .numbers = (const unsigned long long[]){affected, inserted},
+                                     .number_count = 2u});
     unsigned long long start = at + 4u;
     unsigned long long end = size;
     while ((start < end) && (cellul.chr(&(CatenaFinitaCfg){
@@ -286,7 +282,7 @@ EMBED_INLINE int rows_query_send(const MysqlRowsCtx *args)
     }
     if (!sent)
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("mysql.connection-broke-server-closed-2"));
     }
     return sent;

@@ -166,7 +166,8 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
 {
     char usage_text[CLI_HELP_ROW];
     char desc_buf[CLI_HELP_ROW];
-    EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp", .desc = "open the window");
+    EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp",
+               .desc = cli_message("command-line-help.open-window"));
     for (unsigned int menu = 0u; menu < cli_menus(); menu += 1u)
     {
         char word_text[CLI_LABEL_MAX_LEN];
@@ -213,27 +214,34 @@ static void help_rows_with(const CommandLineHelpCtx *args, CliHelpRowsCell *cell
             }
             mmgr_line_put(&usage, " [job]");
             (void)mmgr_line_finish(&usage);
-            VerbaLinea desc = {desc_buf, sizeof(desc_buf), 0ULL};
-            mmgr_line_put(&desc, "the ");
+            char named[CLI_ERR_MSG_MAX_LEN];
+            VerbaLinea named_line = {named, sizeof(named), 0ULL};
             for (unsigned int group = 0u; group < groups; group += 1u)
             {
-                mmgr_line_put(&desc, (group > 0u) ? " and " : "");
-                mmgr_line_put(&desc, cell->groups[group]);
+                mmgr_line_put(&named_line, (group > 0u) ? cli_message("list.and") : "");
+                mmgr_line_put(&named_line, cell->groups[group]);
             }
-            mmgr_line_put(&desc, " jobs, or one of them");
+            (void)mmgr_line_finish(&named_line);
+            VerbaLinea desc = {desc_buf, sizeof(desc_buf), 0ULL};
+            cli_message_put(&(CliMessageCfg){.id = "command-line-help.group-jobs",
+                                             .out = &desc,
+                                             .names = (const char *const[]){"groups"},
+                                             .values = (const char *const[]){named},
+                                             .count = 1u});
             (void)mmgr_line_finish(&desc);
             EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = usage_text, .desc = desc_buf);
         }
     }
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp run <job> [key=value] [-- words]",
-               .desc = "start a job, as imp run start");
+               .desc = cli_message("command-line-help.run-job"));
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp list | show <job> | bridge [key]",
-               .desc = "as imp run list, run show and go bridge");
+               .desc = cli_message("command-line-help.list-show-bridge"));
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp <file>[:line[:column]]",
-               .desc = "* open a file of the project in the window, at a line and column");
+               .desc = cli_message("command-line-help.open-file"));
     EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp --completions <shell>",
-               .desc = "the completions for bash, zsh, fish or powershell");
-    EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp help", .desc = "this");
+               .desc = cli_message("command-line-help.completions"));
+    EMBED_CALL(help_row, CommandLineHelpCtx, .made = args->made, .usage = "imp help",
+               .desc = cli_message("command-line-help.help"));
 }
 
 // every row of the help, each passed to help_row
@@ -257,52 +265,9 @@ void cli_help(const CliCommandLineOutErrMsgShellCtx *args)
     EMBED_CALL(help_rows, CommandLineHelpCtx, .made = &made);
     made.pad = (made.pad > 0ULL) ? made.pad : CLI_HELP_COLUMN;
     made.out = out;
-    mmgr_line_put(out,
-                  "orior: the window, and every job it runs, from one program. A menu's title and one of its\n"
-                  "commands are the words for it here. A command marked * acts in the window, which it opens.\n\n");
+    mmgr_line_put(out, cli_message("command-line-help.intro"));
     EMBED_CALL(help_rows, CommandLineHelpCtx, .made = &made);
-    mmgr_line_put(out,
-                  "\n  --root <folder>  the orior project to work on; else ORIOR_ROOT, else the project the working\n"
-                  "                   folder or the program sits in\n\n"
-                  "Driving the window from here: a command marked * goes through the window's door to the window\n"
-                  "open on the project, which runs it as its menu does and answers; with no window open, impero runs\n"
-                  "it here where the terminal can, else opens the window. `imp <menu>` lists a menu's commands.\n"
-                  "  imp help pointer <x> <y>               the window's own pointer moved to a place\n"
-                  "  imp help pointer press|release|click [left|middle|right]\n"
-                  "  imp help pointer drag <x> <y> [<x> <y>...]    the left button down, each place, up at the last\n"
-                  "  imp help pointer wheel up|down [notches]\n"
-                  "  imp help pointer off                   the pointer given back to the system\n"
-                  "  imp help pointer --as <name> ...       the same words drive a hand of that name, a pointer of\n"
-                  "                                         its own with its own surface and mark; off takes it away\n"
-                  "  imp edit macro-record, macro-play [times] [name], macro-retain [name]\n"
-                  "                                         the window's keys recorded, played back and kept\n"
-                  "Over ssh, as text: a session is `imp sessions relay` started on the host, and one window holds\n"
-                  "any number of them. The far end is impero: where a window is open on the host the command goes\n"
-                  "to it, else impero runs it there.\n"
-                  "  imp sessions session-join user@host[:folder]     a host joined, the folder its window is on\n"
-                  "  imp sessions session-send <menu> <command> [words]\n"
-                  "                                         one command sent to every host, each answering on a\n"
-                  "                                         line under its address\n"
-                  "  imp sessions sessions                  the hosts joined\n"
-                  "  imp sessions session-leave <address>   a host left\n"
-                  "A door macro is a sequence of door commands recorded on this window and replayed on every host.\n"
-                  "  imp sessions door-record <name>        every command the door runs from now is a step\n"
-                  "  imp sessions door-stop                 the recording ends; door-macros lists them, door-forget\n"
-                  "                                         <name> drops one\n"
-                  "  imp sessions door-send <name> [times] [--as <sender>]\n"
-                  "                                         the steps sent to every host in order, as often as\n"
-                  "                                         asked; a pointer step moves the hand named for the\n"
-                  "                                         sender, this machine unless --as names another\n"
-                  "With `--git` on the join the project goes with the session: this window's project is served from a\n"
-                  "file server here, git daemon on the loopback, led to the host over ssh, and the far end clones\n"
-                  "it into the address's folder, or names the server as the remote `session` of the project there.\n"
-                  "  imp sessions session-join user@host:folder --git\n"
-                  "  imp sessions session-send sessions pull [ref]\n"
-                  "                                         every host fetches a state of the project, HEAD where\n"
-                  "                                         none is named, checks it out and answers the commit\n\n"
-                  "A job is named by its id, by the end of its id after a slash, or by its title, where that\n"
-                  "names only one. A run exits with the code of its last step. A key given twice gives two "
-                  "values.\n");
+    mmgr_line_put(out, cli_message("command-line-help.footer"));
 }
 
 void cli_keys(void)

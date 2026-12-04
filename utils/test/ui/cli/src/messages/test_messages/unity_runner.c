@@ -16,6 +16,7 @@ extern void test_an_id_that_no_catalog_holds_gives_the_id(void);
 extern void test_each_name_in_braces_takes_its_value_in_the_order_of_the_text(void);
 extern void test_a_brace_that_names_nothing_stays_as_it_is(void);
 extern void test_a_name_with_no_text_value_takes_its_number(void);
+extern void test_a_value_with_a_size_takes_that_many_bytes(void);
 extern void test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english(void);
 extern void test_the_system_locale_reads_a_catalog(void);
 
@@ -99,6 +100,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_name_with_no_text_value_takes_its_number");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_with_a_size_takes_that_many_bytes");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_system_locale_reads_a_catalog");
@@ -115,8 +118,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_each_name_in_braces_takes_its_value_in_the_order_of_the_text, "test_each_name_in_braces_takes_its_value_in_the_order_of_the_text", 74);
   run_test(test_a_brace_that_names_nothing_stays_as_it_is, "test_a_brace_that_names_nothing_stays_as_it_is", 90);
   run_test(test_a_name_with_no_text_value_takes_its_number, "test_a_name_with_no_text_value_takes_its_number", 104);
-  run_test(test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english, "test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english", 124);
-  run_test(test_the_system_locale_reads_a_catalog, "test_the_system_locale_reads_a_catalog", 135);
+  run_test(test_a_value_with_a_size_takes_that_many_bytes, "test_a_value_with_a_size_takes_that_many_bytes", 124);
+  run_test(test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english, "test_a_locale_with_no_catalog_falls_back_to_its_language_then_to_english", 137);
+  run_test(test_the_system_locale_reads_a_catalog, "test_the_system_locale_reads_a_catalog", 148);
 
   return UNITY_END();
 }

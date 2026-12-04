@@ -8,11 +8,8 @@
 #include "../messages/messages.h"
 #include "notebook_cells_internal.h"
 
-// The max bytes a row's sentence takes, a count or a cut line. Then the bytes the out of date sentence takes past each
-// cell's name
+// the max bytes of the sentence of a row, a count or a cut line
 #define ROWS_SENTENCE 64u
-#define ROWS_STALE_HEAD 160ULL
-#define ROWS_STALE_CELL 24ULL
 
 // A run of rows of one text's consecutive lines, as the frame's take gathers it. It holds the cell and the output whose
 // text it is, CLI_NOTEBOOK_NONE for the source. Then the first line and the last, and the first of its rows. Then
@@ -361,15 +358,20 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         break;
     }
     case CLI_NOTEBOOK_TEXT_STATE: {
-        static const char *const s_states[] = {"no kernel", "starting", "idle", "busy"};
+        static const char *const s_states[] = {"notebook-cells-rows.no-kernel", "notebook-cells-rows.kernel-starting",
+                                               "notebook-cells-rows.kernel-idle", "notebook-cells-rows.kernel-busy"};
         if ((model->kernel == NULL) || (model->state == CLI_NOTEBOOK_KERNEL_NONE))
         {
-            mmgr_line_put(out, s_states[CLI_NOTEBOOK_KERNEL_NONE]);
+            mmgr_line_put(out, cli_message(s_states[CLI_NOTEBOOK_KERNEL_NONE]));
             break;
         }
-        mmgr_line_put(out, (model->kernel_display[0] != '\0') ? model->kernel_display : model->kernel_name);
-        mmgr_line_put(out, ": ");
-        mmgr_line_put(out, s_states[model->state]);
+        cli_message_put(&(CliMessageCfg){
+            .id = s_states[model->state],
+            .out = out,
+            .names = (const char *const[]){"kernel"},
+            .values =
+                (const char *const[]){(model->kernel_display[0] != '\0') ? model->kernel_display : model->kernel_name},
+            .count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_STALE: {
@@ -377,7 +379,9 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         {
             break;
         }
-        mmgr_line_put(out, "Out of date: it is on ");
+        // the cells that this cell depends on, joined by commas, then put into the sentence
+        char cells[CLI_NOTEBOOK_SENTENCE];
+        VerbaLinea cells_line = {cells, sizeof(cells), 0ULL};
         int listed = 0;
         for (unsigned int other = 0u; other < model->cells; other += 1u)
         {
@@ -392,8 +396,12 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
             {
                 continue;
             }
-            mmgr_line_put(out, listed ? ", cell " : "cell ");
-            mmgr_line_decimal(out, other + 1ULL, 1u);
+            mmgr_line_put(&cells_line, listed ? ", " : "");
+            cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.cell-number",
+                                             .out = &cells_line,
+                                             .number_names = (const char *const[]){"number"},
+                                             .numbers = (const unsigned long long[]){other + 1ULL},
+                                             .number_count = 1u});
             listed = 1;
         }
         for (unsigned int gone = 0u; gone < model->gone_count; gone += 1u)
@@ -407,11 +415,17 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
             if (EMBED_CALL(is_on, NotebookRowsCtx, .model_read = model, .cell = args->cell,
                            .first_run = gone_cell.first_run, .last_run = gone_cell.last_run, .edited = 0u, .gone = 1))
             {
-                mmgr_line_put(out, listed ? ", a cell since deleted" : "a cell since deleted");
+                mmgr_line_put(&cells_line, listed ? ", " : "");
+                mmgr_line_put(&cells_line, cli_message("notebook-cells-rows.cell-deleted"));
                 listed = 1;
             }
         }
-        mmgr_line_put(out, ", changed, run again or deleted since this cell ran");
+        (void)mmgr_line_finish(&cells_line);
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.out-of-date",
+                                         .out = out,
+                                         .names = (const char *const[]){"cells"},
+                                         .values = (const char *const[]){cells},
+                                         .count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_CUT: {
@@ -419,9 +433,11 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         {
             break;
         }
-        mmgr_line_put(out, "... ");
-        mmgr_line_decimal(out, lines - (2u * CLI_NOTEBOOK_CUT_LINES), 1u);
-        mmgr_line_put(out, " lines ...");
+        cli_message_put(&(CliMessageCfg){.id = "notebook-cells-rows.lines-hidden",
+                                         .out = out,
+                                         .number_names = (const char *const[]){"lines"},
+                                         .numbers = (const unsigned long long[]){lines - (2u * CLI_NOTEBOOK_CUT_LINES)},
+                                         .number_count = 1u});
         break;
     }
     case CLI_NOTEBOOK_TEXT_MORE: {
@@ -437,7 +453,7 @@ EMBED_INLINE void sentence_written(const NotebookRowsCtx *args)
         break;
     }
     case CLI_NOTEBOOK_TEXT_PLACEHOLDER: {
-        mmgr_line_put(out, "Markdown");
+        mmgr_line_put(out, cli_message("notebook-cells-rows.markdown-placeholder"));
         break;
     }
     default: {

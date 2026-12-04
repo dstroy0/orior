@@ -34,20 +34,13 @@ typedef struct
 EMBED_INLINE void install_said_with(const InstallCtx *args, CliInstallSaidCell *cell)
 {
     VerbaLinea line = {cell->said, sizeof(cell->said), 0ULL};
-    mmgr_line_put(&line, args->text);
-    if (args->other != NULL)
-    {
-        mmgr_line_put(&line, args->other);
-    }
-    if (args->path != NULL)
-    {
-        mmgr_line_put(&line, args->path);
-    }
+    cli_message_put(&(CliMessageCfg){
+        .id = args->message, .out = &line, .names = args->names, .values = args->values, .count = args->count});
     (void)mmgr_line_finish(&line);
     args->cfg->say(args->cfg->context, cell->said);
 }
 
-// a line of the account passed to the caller, made of up to three texts
+// a line of the account passed to the caller, the message `message` with its values in their places
 EMBED_INLINE void install_said(const InstallCtx *args)
 {
     CliInstallSaidCell *const cell = g_platform_guard->temporary_buf_alloc(sizeof(*cell), g_cli_machine_owner);
@@ -243,14 +236,15 @@ EMBED_INLINE int install_license(const InstallCtx *args)
     }
     else
     {
-        EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .text = "orior comes under ",
-                   .other = INSTALL_LICENSE_LINE, .path = "; the texts are in LICENSES beside the sources");
+        EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.license",
+                   .names = (const char *const[]){"license"}, .values = (const char *const[]){INSTALL_LICENSE_LINE},
+                   .count = 1u);
     }
     if (args->cfg->options->accepted)
     {
         return 1;
     }
-    if (!args->cfg->asked(args->cfg->context, "Do you accept the license? [y/N]"))
+    if (!args->cfg->asked(args->cfg->context, cli_message("install.ask-accept-license")))
     {
         mmgr_line_put(args->cfg->err_msg, cli_message("install.license-not-accepted-accept"));
         return 0;
@@ -312,8 +306,7 @@ EMBED_INLINE int install_copied(InstallCtx *args)
                                                  .count = 1u});
                 return 0;
             }
-            EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg,
-                       .text = "tabvla is not beside impero: the command line alone is installed");
+            EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.window-program-absent");
             continue;
         }
         if (!same && !EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = from, .to = to))
@@ -382,10 +375,11 @@ EMBED_INLINE int install_placed(InstallCtx *args)
                                               .folder_count = count, .own = args->folder, .into = args->into);
         if (taken != 0u)
         {
-            EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .text = name,
-                       .other = " already answers to a program in ", .path = g_cli_toolchains_path[taken - 1u]);
-            EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .text = "  it is left to that program; --no-",
-                       .other = name, .path = " leaves it out without this note");
+            EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.name-taken",
+                       .names = (const char *const[]){"name", "folder"},
+                       .values = (const char *const[]){name, g_cli_toolchains_path[taken - 1u]}, .count = 2u);
+            EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.name-left",
+                       .names = (const char *const[]){"name"}, .values = (const char *const[]){name}, .count = 1u);
             continue;
         }
         args->name = name;
@@ -412,8 +406,9 @@ EMBED_INLINE int install_placed(InstallCtx *args)
             if (whole)
             {
                 EMBED_CALL(install_recorded, InstallCtx, .record = args->record, .text = "path", .other = answers);
-                EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .text = answers,
-                           .other = " is on your PATH for every terminal started from now");
+                EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.on-path",
+                           .names = (const char *const[]){"folder"}, .values = (const char *const[]){answers},
+                           .count = 1u);
             }
         }
     }
@@ -449,10 +444,12 @@ EMBED_INLINE int install_defaults(const InstallCtx *args)
         {
             return 0;
         }
-        EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .text = "the window's checks run on ",
-                   .other = args->cfg->options->checks_host, .path = "");
+        EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.checks-host",
+                   .names = (const char *const[]){"host"},
+                   .values = (const char *const[]){args->cfg->options->checks_host}, .count = 1u);
     }
-    EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .text = "your files are in ", .other = home, .path = "");
+    EMBED_CALL(install_said, InstallCtx, .cfg = args->cfg, .message = "install.files-in",
+               .names = (const char *const[]){"folder"}, .values = (const char *const[]){home}, .count = 1u);
     return 1;
 }
 
@@ -483,7 +480,8 @@ int cli_install_run(const CliInstallCfg *args)
     char home[CLI_PATH_MAX_LEN];
     VerbaLinea home_line = {home, sizeof(home), 0ULL};
     EMBED_CALL(cli_install_system.home, InstallCtx, .line = &home_line);
-    EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "orior is installed into ", .other = into);
+    EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.installed-into",
+               .names = (const char *const[]){"folder"}, .values = (const char *const[]){into}, .count = 1u);
     if (!install_copied(&ctx))
     {
         return 0;
@@ -516,7 +514,7 @@ int cli_install_run(const CliInstallCfg *args)
                                          .count = 1u});
         return 0;
     }
-    EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "done: imp file uninstall removes it");
+    EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.done");
     return 1;
 }
 
@@ -584,14 +582,15 @@ int cli_uninstall_run(const CliInstallCfg *args)
                      cellul.eq(&(CatenaFinitaCfg){.src = from, .other = "shim", .cap = CLI_POOL_BYTES}))
             {
                 (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = value);
-                EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = value, .other = " is removed");
+                EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.removed",
+                           .names = (const char *const[]){"path"}, .values = (const char *const[]){value}, .count = 1u);
             }
             else if (cellul.eq(&(CatenaFinitaCfg){.src = from, .other = "profile", .cap = CLI_POOL_BYTES}))
             {
                 (void)EMBED_CALL(cli_toolchains_err_msg_folder.profile_line_remove, CliToolchainsErrMsgFolderCfg,
                                  .what = value, .err_msg = args->err_msg);
-                EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = "the alias ", .other = value,
-                           .path = " is out of your shell profiles");
+                EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.alias-removed",
+                           .names = (const char *const[]){"name"}, .values = (const char *const[]){value}, .count = 1u);
             }
             else if (cellul.eq(&(CatenaFinitaCfg){.src = from, .other = "path", .cap = CLI_POOL_BYTES}))
             {
@@ -601,7 +600,9 @@ int cli_uninstall_run(const CliInstallCfg *args)
                 (void)mmgr_line_finish(&folder_line);
                 (void)EMBED_CALL(cli_toolchains_err_msg_folder.path_folder_remove, CliToolchainsErrMsgFolderCfg,
                                  .folder = folder, .err_msg = args->err_msg);
-                EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = value, .other = " is off your PATH");
+                EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.off-path",
+                           .names = (const char *const[]){"folder"}, .values = (const char *const[]){value},
+                           .count = 1u);
             }
         }
     }
@@ -612,9 +613,11 @@ int cli_uninstall_run(const CliInstallCfg *args)
     }
     char question[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea question_line = {question, sizeof(question), 0ULL};
-    mmgr_line_put(&question_line, "Remove ");
-    mmgr_line_put(&question_line, into);
-    mmgr_line_put(&question_line, " and everything in it? [y/N]");
+    cli_message_put(&(CliMessageCfg){.id = "install.ask-remove-folder",
+                                     .out = &question_line,
+                                     .names = (const char *const[]){"folder"},
+                                     .values = (const char *const[]){into},
+                                     .count = 1u});
     (void)mmgr_line_finish(&question_line);
     if (args->options->yes || args->asked(args->context, question))
     {
@@ -636,7 +639,8 @@ int cli_uninstall_run(const CliInstallCfg *args)
                                                  .count = 1u});
                 return 0;
             }
-            EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = into, .other = " is removed");
+            EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.removed",
+                       .names = (const char *const[]){"path"}, .values = (const char *const[]){into}, .count = 1u);
         }
     }
     if (!args->options->files)
@@ -649,9 +653,11 @@ int cli_uninstall_run(const CliInstallCfg *args)
         return 1;
     }
     VerbaLinea files_line = {question, sizeof(question), 0ULL};
-    mmgr_line_put(&files_line, "Remove your orior folder ");
-    mmgr_line_put(&files_line, files);
-    mmgr_line_put(&files_line, " with your settings, themes and terminal logs? [y/N]");
+    cli_message_put(&(CliMessageCfg){.id = "install.remove-folder-question",
+                                     .out = &files_line,
+                                     .names = (const char *const[]){"folder"},
+                                     .values = (const char *const[]){files},
+                                     .count = 1u});
     (void)mmgr_line_finish(&files_line);
     if (args->options->yes || args->asked(args->context, question))
     {
@@ -664,7 +670,8 @@ int cli_uninstall_run(const CliInstallCfg *args)
                                              .count = 1u});
             return 0;
         }
-        EMBED_CALL(install_said, InstallCtx, .cfg = args, .text = files, .other = " is removed");
+        EMBED_CALL(install_said, InstallCtx, .cfg = args, .message = "install.removed",
+                   .names = (const char *const[]){"path"}, .values = (const char *const[]){files}, .count = 1u);
     }
     return 1;
 }

@@ -536,7 +536,12 @@ void cli_message_put(const CliMessageCfg *args)
                                           ? EMBED_CALL(messages_named, MessagesNameCtx, .name = name, .size = name_size,
                                                        .names = args->number_names, .count = args->number_count)
                                           : args->number_count;
-        if (named != args->count)
+        if ((named != args->count) && (args->sizes != NULL) && (args->sizes[named] != CLI_MESSAGE_WHOLE))
+        {
+            (void)mmgr_line_put_n(args->out, args->values[named], (size_t)args->sizes[named]);
+            text = name + name_size + 1;
+        }
+        else if (named != args->count)
         {
             mmgr_line_put(args->out, args->values[named]);
             text = name + name_size + 1;

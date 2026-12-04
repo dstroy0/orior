@@ -27,14 +27,8 @@
 #define DIFF_VIEW_SHORT_ID 7ULL
 #define DIFF_VIEW_SENTENCE_MAX ((4ULL * CLI_PATH_MAX_LEN) + (4ULL * CLI_NAME_MAX_LEN) + 256ULL)
 
-// the sentences the bar and the body show, as the page shows them
-#define DIFF_VIEW_HEAD_SIDES "last commit, then as it is"
-#define DIFF_VIEW_UNTRACKED_SIDES "not in the last commit"
-#define DIFF_VIEW_HEAD_SAME "There are no changes since the last commit."
-#define DIFF_VIEW_SAME "The two texts are the same."
-#define DIFF_VIEW_CLIPBOARD_SIDES "the clipboard, then the file"
-#define DIFF_VIEW_NOTHING "nothing"
-#define DIFF_VIEW_NO_FILE "Open a file to compare."
+// the max bytes of one side of the sides sentence: a short id, and the name of who made the commit
+#define DIFF_VIEW_SIDE_MAX (CLI_NAME_MAX_LEN + 64u)
 
 CliDiffView g_cli_diff_view;
 
@@ -142,18 +136,21 @@ EMBED_INLINE unsigned long long text_retained(const DiffViewCtx *args)
 EMBED_INLINE void commit_by(const DiffViewCtx *args)
 {
     const unsigned long long length = EMBED_CALL(text_bytes, DiffViewCtx, .path = args->id);
-    mmgr_line_put_n(args->out, args->id, (length < DIFF_VIEW_SHORT_ID) ? length : DIFF_VIEW_SHORT_ID);
     char author[CLI_NAME_MAX_LEN];
     char subject[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea author_line = {author, sizeof(author), 0ULL};
     VerbaLinea subject_line = {subject, sizeof(subject), 0ULL};
-    if (EMBED_CALL(cli_git_root_id.new_by, CliGitRootIdCfg, .root = args->root, .id = args->id,
-                   .name_verba_linea_pointer = &author_line, .subject = &subject_line) &&
-        mmgr_line_ok(&author_line) && (author_line.at != 0ULL))
-    {
-        mmgr_line_put(args->out, " by ");
-        mmgr_line_put_n(args->out, author, author_line.at);
-    }
+    const int by = EMBED_CALL(cli_git_root_id.new_by, CliGitRootIdCfg, .root = args->root, .id = args->id,
+                              .name_verba_linea_pointer = &author_line, .subject = &subject_line) &&
+                   mmgr_line_ok(&author_line) && (author_line.at != 0ULL);
+    cli_message_put(&(CliMessageCfg){
+        .id = by ? "diff-view-open.commit-by" : "diff-view-open.commit",
+        .out = args->out,
+        .names = (const char *const[]){"commit", "author"},
+        .values = (const char *const[]){args->id, author},
+        .sizes = (const unsigned long long[]){(length < DIFF_VIEW_SHORT_ID) ? length : DIFF_VIEW_SHORT_ID,
+                                              by ? author_line.at : 0ULL},
+        .count = 2u});
 }
 
 // git run at `root` with the words of `request`, `count` of them, its words into `out`: 1, or 0 where git refuses
@@ -184,7 +181,7 @@ EMBED_INLINE void parent_put(const DiffViewCtx *args)
         answered - cellul.span_last(&(CatenaFinitaCfg){.src = answer, .cap = answered, .other = "\r\n"});
     if (length == 0ULL)
     {
-        mmgr_line_put(args->out, DIFF_VIEW_NOTHING);
+        mmgr_line_put(args->out, cli_message("diff-view-open.nothing"));
         return;
     }
     mmgr_line_put_n(args->out, answer, length);
@@ -231,55 +228,63 @@ EMBED_INLINE void sentences_written(const DiffViewCtx *args)
         mmgr_line_put(out, source->other_path);
     }
     mmgr_line_ch(out, '\0');
+    // the left side and the right side of the sides sentence, each a commit, a parent or a moment of a save
+    char left[DIFF_VIEW_SIDE_MAX];
+    char right[DIFF_VIEW_SIDE_MAX];
+    VerbaLinea left_line = {left, sizeof(left), 0ULL};
+    VerbaLinea right_line = {right, sizeof(right), 0ULL};
+    const char *sides = NULL;
+    const char *same = "diff-view-open.texts-same";
     switch (source->source)
     {
     case CLI_DIFF_VIEW_HEAD:
-        mmgr_line_put(out, args->on ? DIFF_VIEW_HEAD_SIDES : DIFF_VIEW_UNTRACKED_SIDES);
-        mmgr_line_ch(out, '\0');
-        mmgr_line_put(out, DIFF_VIEW_HEAD_SAME);
+        sides = args->on ? "diff-view-open.last-commit-then-working" : "diff-view-open.not-in-last-commit";
+        same = "diff-view-open.no-changes-since-commit";
         break;
     case CLI_DIFF_VIEW_COMMIT:
-        EMBED_CALL(commit_by, DiffViewCtx, .out = out, .root = source->root, .id = source->id);
-        mmgr_line_put(out, ", then as it is");
-        mmgr_line_ch(out, '\0');
-        mmgr_line_put(out, DIFF_VIEW_SAME);
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &left_line, .root = source->root, .id = source->id);
+        sides = "diff-view-open.commit-then-working";
         break;
     case CLI_DIFF_VIEW_COMMITS:
-        EMBED_CALL(commit_by, DiffViewCtx, .out = out, .root = source->root,
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &left_line, .root = source->root,
                    .id = args->on ? source->id : source->other_id);
-        mmgr_line_put(out, ", then ");
-        EMBED_CALL(commit_by, DiffViewCtx, .out = out, .root = source->root,
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &right_line, .root = source->root,
                    .id = args->on ? source->other_id : source->id);
-        mmgr_line_ch(out, '\0');
-        mmgr_line_put(out, DIFF_VIEW_SAME);
+        sides = "diff-view-open.then";
         break;
     case CLI_DIFF_VIEW_PARENT:
-        EMBED_CALL(parent_put, DiffViewCtx, .out = out, .root = source->root, .id = source->id);
-        mmgr_line_put(out, ", then ");
-        EMBED_CALL(commit_by, DiffViewCtx, .out = out, .root = source->root, .id = source->id);
-        mmgr_line_ch(out, '\0');
-        mmgr_line_put(out, DIFF_VIEW_SAME);
+        EMBED_CALL(parent_put, DiffViewCtx, .out = &left_line, .root = source->root, .id = source->id);
+        EMBED_CALL(commit_by, DiffViewCtx, .out = &right_line, .root = source->root, .id = source->id);
+        sides = "diff-view-open.then";
         break;
     case CLI_DIFF_VIEW_CLIPBOARD:
-        mmgr_line_put(out, DIFF_VIEW_CLIPBOARD_SIDES);
-        mmgr_line_ch(out, '\0');
-        mmgr_line_put(out, DIFF_VIEW_SAME);
+        sides = "diff-view-open.clipboard-then-file";
         break;
     case CLI_DIFF_VIEW_FILES:
         // the label names the two files in their order already, and the sides sentence is empty
-        mmgr_line_ch(out, '\0');
-        mmgr_line_put(out, DIFF_VIEW_SAME);
         break;
     default:
-        mmgr_line_put(out, "saved ");
-        EMBED_CALL(stamp_put, DiffViewCtx, .out = out, .source = source);
-        mmgr_line_put(out, ", then as it is");
-        mmgr_line_ch(out, '\0');
-        mmgr_line_put(out, "No change from the save at ");
-        EMBED_CALL(stamp_put, DiffViewCtx, .out = out, .source = source);
-        mmgr_line_ch(out, '.');
+        EMBED_CALL(stamp_put, DiffViewCtx, .out = &left_line, .source = source);
+        sides = "diff-view-open.save-then-working";
+        same = "diff-view-open.no-change-since-save";
         break;
     }
+    (void)mmgr_line_finish(&left_line);
+    (void)mmgr_line_finish(&right_line);
+    if (sides != NULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = sides,
+                                         .out = out,
+                                         .names = (const char *const[]){"left", "right"},
+                                         .values = (const char *const[]){left, right},
+                                         .count = 2u});
+    }
+    mmgr_line_ch(out, '\0');
+    cli_message_put(&(CliMessageCfg){.id = same,
+                                     .out = out,
+                                     .names = (const char *const[]){"left"},
+                                     .values = (const char *const[]){left},
+                                     .count = 1u});
     mmgr_line_ch(out, '\0');
 }
 
@@ -863,7 +868,7 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
          (args->id == NULL)) ||
         ((args->source == CLI_DIFF_VIEW_COMMITS) && (args->other_id == NULL)))
     {
-        mmgr_line_put(args->err_msg, DIFF_VIEW_NO_FILE);
+        mmgr_line_put(args->err_msg, cli_message("diff-view-open.open-file-compare"));
         EMBED_CALL(view_released, DiffViewCtx, .on = 0);
         return 0;
     }
@@ -908,9 +913,9 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
     // a file the last commit does not contain has no line on the left, and the sides sentence for such a file
     if ((g_cli_diff_view.source == CLI_DIFF_VIEW_HEAD) && (g_cli_diff_view.left.lines == 0u))
     {
-        g_cli_diff_view.sides_length =
-            EMBED_CALL(text_retained, DiffViewCtx, .dst = g_cli_diff_view.sides,
-                       .capacity = sizeof(g_cli_diff_view.sides), .path = DIFF_VIEW_UNTRACKED_SIDES);
+        g_cli_diff_view.sides_length = EMBED_CALL(text_retained, DiffViewCtx, .dst = g_cli_diff_view.sides,
+                                                  .capacity = sizeof(g_cli_diff_view.sides),
+                                                  .path = cli_message("diff-view-open.not-in-last-commit"));
     }
     g_cli_diff_view.open = 1;
     g_cli_diff_view.change_at = 0u;

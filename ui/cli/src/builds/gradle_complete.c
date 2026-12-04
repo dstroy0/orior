@@ -7,6 +7,7 @@
 // Nothing completes in a string or a comment
 #include "../command_line/callback_cfg.h"
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -163,9 +164,9 @@ EMBED_INLINE void complete_declare(const GradleCompleteCtx *args)
     {
         (void)EMBED_CALL(cli_edits_items.completion_append, CliEditsItemsCfg, .items = items,
                          .label = args->script->declared[at], .label_size = args->script->declared_size[at],
-                         .type = "function", .detail = "declared configuration", .detail_size = 22u,
-                         .insert = args->script->declared[at], .insert_size = args->script->declared_size[at],
-                         .snippet = 0);
+                         .type = "function", .detail = cli_message("gradle-complete.declared-configuration"),
+                         .detail_size = 22u, .insert = args->script->declared[at],
+                         .insert_size = args->script->declared_size[at], .snippet = 0);
     }
 }
 

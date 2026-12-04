@@ -11,10 +11,8 @@
 #include "../text/json_tree.h"
 #include "../text/sort.h"
 
-// the pane's sentences: before a profile, while the first counts do not come yet, and where nothing is below the chain
-#define PROFILE_PANE_OPENING "Profile File (Run menu) profiles the Python file in the editor."
-#define PROFILE_PANE_WAITS "The table fills as the program runs."
-#define PROFILE_PANE_NONE "No function runs below the zoom."
+// the bytes of a count with its word, in the status line of a profile
+#define PROFILE_PANE_COUNT_TEXT 64u
 
 // the places of the ring of the reports as a shift, also the max reports in flight
 #define PROFILE_PANE_EVENTS_SHIFT 8u
@@ -134,20 +132,33 @@ EMBED_INLINE void profile_status_counted(const ProfilePaneCtx *args)
 {
     char text[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea line = {text, sizeof(text), 0ULL};
-    mmgr_line_put(&line, s_pane.running ? "Profiling " : "Profiled ");
-    mmgr_line_put(&line, profile_file_name());
-    mmgr_line_put(&line, ": ");
-    mmgr_line_decimal(&line, s_pane.samples, 1u);
-    mmgr_line_put(&line, (s_pane.samples == 1ULL) ? " look over " : " looks over ");
-    mmgr_line_put(&line, (s_pane.seconds[0] != '\0') ? s_pane.seconds : "0");
-    mmgr_line_put(&line, " s");
-    if (s_pane.refused != 0ULL)
-    {
-        mmgr_line_put(&line, ", ");
-        mmgr_line_decimal(&line, s_pane.refused, 1u);
-        mmgr_line_put(&line, (s_pane.refused == 1ULL) ? " stack" : " stacks");
-        mmgr_line_put(&line, " out of the table, a name past its bytes");
-    }
+    // the count of samples and the count of stacks dropped, each with its own singular and plural
+    char samples[PROFILE_PANE_COUNT_TEXT];
+    char dropped[PROFILE_PANE_COUNT_TEXT];
+    VerbaLinea samples_line = {samples, sizeof(samples), 0ULL};
+    VerbaLinea dropped_line = {dropped, sizeof(dropped), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = (s_pane.samples == 1ULL) ? "profile-pane.sample" : "profile-pane.samples",
+                                     .out = &samples_line,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){s_pane.samples},
+                                     .number_count = 1u});
+    cli_message_put(
+        &(CliMessageCfg){.id = (s_pane.refused == 1ULL) ? "profile-pane.stack-dropped" : "profile-pane.stacks-dropped",
+                         .out = &dropped_line,
+                         .number_names = (const char *const[]){"count"},
+                         .numbers = (const unsigned long long[]){s_pane.refused},
+                         .number_count = 1u});
+    (void)mmgr_line_finish(&samples_line);
+    (void)mmgr_line_finish(&dropped_line);
+    const char *const running = (s_pane.refused != 0ULL) ? "profile-pane.profiling-dropped" : "profile-pane.profiling";
+    const char *const ended = (s_pane.refused != 0ULL) ? "profile-pane.profiled-dropped" : "profile-pane.profiled";
+    cli_message_put(
+        &(CliMessageCfg){.id = s_pane.running ? running : ended,
+                         .out = &line,
+                         .names = (const char *const[]){"file", "samples", "seconds", "dropped"},
+                         .values = (const char *const[]){profile_file_name(), samples,
+                                                         (s_pane.seconds[0] != '\0') ? s_pane.seconds : "0", dropped},
+                         .count = 4u});
     (void)args;
     EMBED_CALL(profile_status_line, ProfilePaneCtx, .line = &line, .failed = 0);
 }
@@ -722,8 +733,10 @@ void cli_profile_pane_begin(const CliProfilePaneCfg *args)
     s_pane.error_line[0] = '\0';
     s_pane.running = 0;
     s_pane.woken = args->woken;
-    EMBED_CALL(profile_status_set, ProfilePaneCtx, .text = PROFILE_PANE_OPENING,
-               .length = sizeof(PROFILE_PANE_OPENING) - 1ULL, .failed = 0);
+    EMBED_CALL(profile_status_set, ProfilePaneCtx, .text = cli_message("profile-pane.opening"),
+               .length =
+                   cellul.len(&(CatenaFinitaCfg){.src = cli_message("profile-pane.opening"), .cap = CLI_PROFILE_LABEL}),
+               .failed = 0);
 }
 
 CliJsonSink cli_profile_pane_sink(const CliProfilePaneCfg *args)
@@ -784,7 +797,8 @@ int cli_profile_pane_row(const CliProfilePaneCfg *args)
         {
             return 0;
         }
-        const char *const text = s_pane.running ? PROFILE_PANE_WAITS : PROFILE_PANE_OPENING;
+        const char *const text =
+            s_pane.running ? cli_message("profile-pane.waits") : cli_message("profile-pane.opening");
         EMBED_CALL(profile_notice_made, ProfilePaneCtx, .row = args->row, .text = text,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_PROFILE_LABEL}));
         return 1;
@@ -799,8 +813,10 @@ int cli_profile_pane_row(const CliProfilePaneCfg *args)
     const unsigned int at = args->at - s_pane.zooms;
     if ((s_pane.function_count == 0u) && (at == 0u))
     {
-        EMBED_CALL(profile_notice_made, ProfilePaneCtx, .row = args->row, .text = PROFILE_PANE_NONE,
-                   .length = sizeof(PROFILE_PANE_NONE) - 1ULL);
+        EMBED_CALL(profile_notice_made, ProfilePaneCtx, .row = args->row,
+                   .text = cli_message("profile-pane.none-below-zoom"),
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = cli_message("profile-pane.none-below-zoom"),
+                                                           .cap = CLI_PROFILE_LABEL}));
         args->row->depth = s_pane.zooms;
         return 1;
     }

@@ -146,7 +146,8 @@ EMBED_INLINE void bridge_pairs(const CommandLineBridgeCtx *args)
                     .node = pairs, .type = CFG_JSON_ARRAY) ||
         (args->work_state->json.node[pairs].count == 0u))
     {
-        EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx, .text = "  no pairs");
+        EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx,
+                   .text = cli_message("command-line-bridge.no-pairs"));
         return;
     }
     for (unsigned int pair = args->work_state->json.node[pairs].first; pair != CLI_JSON_NONE;

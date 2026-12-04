@@ -180,7 +180,7 @@ EMBED_INLINE int send_retained_files(const DeploySendCtx *args)
     }
     const int run_result = EMBED_CALL(
         send_line_run, DeploySendCtx, .work = args->work, .run = args->run, .place = place, .line = &line_grown,
-        .longer = "the line that copies the files retained is longer than impero runs", .err_msg = args->err_msg);
+        .longer = cli_message("deploy-send.copy-command-too-long"), .err_msg = args->err_msg);
     platform_text_ended(&line_grown);
     return run_result;
 }
@@ -418,13 +418,22 @@ static void cli_deploy_prune_with(const CliDeployIndexCtx *args)
     {
         return;
     }
+    char place_name[CLI_PATH_MAX_LEN + 64u];
+    VerbaLinea place_line = {place_name, sizeof(place_name), 0ULL};
+    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
+               .place = place, .out = &place_line);
+    (void)mmgr_line_finish(&place_line);
     char print_buf[(2u * CLI_PATH_MAX_LEN) + 64u];
     VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
-    EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
-               .place = place, .out = &print_line);
-    mmgr_line_put(&print_line, " let go of ");
-    mmgr_line_decimal(&print_line, old, 1u);
-    mmgr_line_put(&print_line, " old releases");
+    cli_message_put(
+        &(CliMessageCfg){.id = (old == 1u) ? "deploy-send.removed-old-release" : "deploy-send.removed-old-releases",
+                         .out = &print_line,
+                         .names = (const char *const[]){"place"},
+                         .values = (const char *const[]){place_name},
+                         .count = 1u,
+                         .number_names = (const char *const[]){"count"},
+                         .numbers = (const unsigned long long[]){old},
+                         .number_count = 1u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 
@@ -532,12 +541,18 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
             mmgr_line_put_n(args->err_msg, why, error_line.at);
             return 0;
         }
+        char place_name[CLI_PATH_MAX_LEN + 64u];
+        VerbaLinea place_line = {place_name, sizeof(place_name), 0ULL};
+        EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
+                   .place = place, .out = &place_line);
+        (void)mmgr_line_finish(&place_line);
         char print_buf[(2u * CLI_PATH_MAX_LEN) + 64u];
         VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
-        EMBED_CALL(cli_deploy_size_internal.position_name, CliDeploySizeCtx, .work = args->work, .run = args->run,
-                   .place = place, .out = &print_line);
-        mmgr_line_put(&print_line, " now runs release ");
-        mmgr_line_put(&print_line, back[index]);
+        cli_message_put(&(CliMessageCfg){.id = "deploy-send.rolled-back",
+                                         .out = &print_line,
+                                         .names = (const char *const[]){"place", "release"},
+                                         .values = (const char *const[]){place_name, back[index]},
+                                         .count = 2u});
         EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
     }
     return 1;
@@ -609,7 +624,7 @@ int cli_deploy_remove(const CliDeployErrMsgIndexCtx *args)
         }
         const int run_result = EMBED_CALL(
             send_line_run, DeploySendCtx, .work = args->work, .run = args->run, .place = place, .line = &line_grown,
-            .longer = "the line that deletes the files gone is longer than impero runs", .err_msg = args->err_msg);
+            .longer = cli_message("deploy-send.delete-command-too-long"), .err_msg = args->err_msg);
         platform_text_ended(&line_grown);
         if (!run_result)
         {

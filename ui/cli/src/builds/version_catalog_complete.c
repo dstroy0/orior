@@ -4,6 +4,7 @@
 // after `[`. In a string, it is the versions' aliases after `version.ref =` or `ref =`, and in a bundle the libraries'.
 // Also a table's keys after its `{` or a `,`, by the section that the cursor's line is under
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "version_catalog_internal.h"
 
@@ -233,9 +234,12 @@ static void cli_versions_complete_read(const CliVersionCatalogTextSizeAtCtx *arg
     }
     char detail_text[1u << 12u];
     VerbaLinea detail = {detail_text, sizeof(detail_text), 0ULL};
-    mmgr_line_put(&detail, "key of [");
-    mmgr_line_put_n(&detail, section, section_size);
-    mmgr_line_ch(&detail, ']');
+    cli_message_put(&(CliMessageCfg){.id = "version-catalog-complete.key-of-section",
+                                     .out = &detail,
+                                     .names = (const char *const[]){"section"},
+                                     .values = (const char *const[]){section},
+                                     .sizes = (const unsigned long long[]){section_size},
+                                     .count = 1u});
     const unsigned long long start = EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg,
                                                 .text = args->text, .at = args->at_u64, .of = complete_key_character);
     for (unsigned int one = 0u; one < count; one += 1u)

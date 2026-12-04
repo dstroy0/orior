@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_messages.c: the prover's messages as `lean --json` writes them, and the barrier that a message shows stopped
 // the check. Also the axioms that a theorem rests on, and the copy of a file that the call checks
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
@@ -412,14 +413,16 @@ EMBED_INLINE void copy_line(const ValidateMessagesCtx *args)
                                                                    .bytes = work_line.at - digits_at - digits});
         memor.cpy(&(MemoriaCfg){.dst = line_buf + digits_at, .src = value, .bytes = value_line.at});
         work_line.at = work_line.at - digits + value_line.at;
-        mmgr_line_put(args->changed, (args->changed->at > 0ULL) ? "; line " : "line ");
-        mmgr_line_decimal(args->changed, args->number, 1u);
-        mmgr_line_put(args->changed, ": set_option ");
-        mmgr_line_put(args->changed, args->names[option]);
-        mmgr_line_ch(args->changed, ' ');
-        mmgr_line_decimal(args->changed, own, 1u);
-        mmgr_line_put(args->changed, ", checked at ");
-        mmgr_line_put_n(args->changed, value, value_line.at);
+        mmgr_line_put(args->changed, (args->changed->at > 0ULL) ? "; " : "");
+        cli_message_put(&(CliMessageCfg){.id = "validate-messages.option-raised",
+                                         .out = args->changed,
+                                         .names = (const char *const[]){"option", "value"},
+                                         .values = (const char *const[]){args->names[option], value},
+                                         .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, value_line.at},
+                                         .count = 2u,
+                                         .number_names = (const char *const[]){"line", "own"},
+                                         .numbers = (const unsigned long long[]){args->number, own},
+                                         .number_count = 2u});
     }
     mmgr_line_put_n(args->out, line_buf, work_line.at);
     mmgr_line_ch(args->out, '\n');

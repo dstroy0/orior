@@ -1,24 +1,25 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
-#include "../command_line/job_ring.h"
-#include "../text/text.h"
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_grid.c: a statement's result as the grid draws it. The adopt reads the run's answer into a tree for the call
 // alone, and lays out two movable cells. The code lays out each in a cell of the call and writes it once. The first is
-// the head: a column a slot of numbers, and a message line a slot. Then come every label, type, line and the title, as
-// texts with their ends. The second is the stretch: a start, a length and a null flag a cell, then every cell's bytes.
+// the head: a record of numbers for each column, and one for each message line. Then come every label, type, line and
+// the title, as texts with their ends. The second is the stretch: a start, a length and a null flag a cell, then every
+// cell's bytes.
 //
 // Every reader copies out of the cells. The result's sentence is in its own bytes, laid out again as the rows read or
 // the end change. The step follows the first row in view with its speed and the smoothed time that a read takes. It
 // reads the stretch that the view heads into in one read of the run, and lets the rows outside it go
 #include "db_grid.h"
 
+#include "../command_line/job_ring.h"
+#include "../messages/messages.h"
+#include "../text/text.h"
 #include "db_pane.h"
 
-// the bytes that a read of rows can answer. Also the words for a row that waits and for the row past the read rows, and
-// the word for a null cell
+// The bytes that a read of rows can answer. Also the mark for a row that waits, and the SQL word for a null cell. The
+// row past the read rows takes its words from the catalog
 #define GRID_ANSWER (1ULL << 22u)
 #define GRID_WAIT "\xE2\x80\xA6"
-#define GRID_MORE "reading more\xE2\x80\xA6"
 #define GRID_NULL "NULL"
 
 // A column's numbers: its label's and its type's places in the head's texts, with their bytes, and whether its values
@@ -295,10 +296,15 @@ EMBED_INLINE void sentence_positioned(const GridCtx *args)
         char text[CLI_ERR_MSG_MAX_LEN];
         if (s_grid.zone_length != 0ULL)
         {
-            (void)mmgr_line_put(&line, " \xC2\xB7 times in ");
-            (void)mmgr_line_put_n(&line, text,
-                                  EMBED_CALL(head_text_read, GridCtx, .from = s_grid.zone, .size = s_grid.zone_length,
-                                             .dst = text, .capacity = sizeof(text)));
+            const unsigned long long zone =
+                EMBED_CALL(head_text_read, GridCtx, .from = s_grid.zone, .size = s_grid.zone_length, .dst = text,
+                           .capacity = sizeof(text));
+            cli_message_put(&(CliMessageCfg){.id = "db-grid.time-zone",
+                                             .out = &line,
+                                             .names = (const char *const[]){"zone"},
+                                             .values = (const char *const[]){text},
+                                             .sizes = (const unsigned long long[]){zone},
+                                             .count = 1u});
         }
         if (s_grid.done && (s_grid.tag_length != 0ULL))
         {
@@ -410,9 +416,11 @@ static void cli_db_grid_clear_run(const CliDbGridCfg *args)
     EMBED_CALL(title_retained, GridCtx, .text = args->title, .size = title_length);
     (void)EMBED_CALL(head_stored, GridCtx, .rows = 0u);
     VerbaLinea line = {s_grid.sentence, sizeof(s_grid.sentence), 0ULL};
-    (void)mmgr_line_put(&line, "Running on ");
-    (void)mmgr_line_put(&line, args->title);
-    (void)mmgr_line_put(&line, "\xE2\x80\xA6");
+    cli_message_put(&(CliMessageCfg){.id = "db-grid.running-on",
+                                     .out = &line,
+                                     .names = (const char *const[]){"title"},
+                                     .values = (const char *const[]){args->title},
+                                     .count = 1u});
     s_grid.sentence_length = mmgr_line_finish(&line);
 }
 
@@ -895,8 +903,10 @@ static int cli_db_grid_row_run(const CliDbGridCfg *args)
     }
     if (args->at >= s_grid.read)
     {
-        EMBED_CALL(row_worded, GridCtx, .dst = (char *)(void *)row, .count = CLI_DB_GRID_ROW_MORE, .text = GRID_MORE,
-                   .size = sizeof(GRID_MORE) - 1ULL);
+        EMBED_CALL(
+            row_worded, GridCtx, .dst = (char *)(void *)row, .count = CLI_DB_GRID_ROW_MORE,
+            .text = cli_message("db-grid.loading-more"),
+            .size = cellul.len(&(CatenaFinitaCfg){.src = cli_message("db-grid.loading-more"), .cap = CLI_POOL_BYTES}));
         return 1;
     }
     const int stored = (args->at >= s_grid.first) && (args->at < s_grid.first + s_grid.stored);
@@ -1204,7 +1214,8 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
         g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
     }
     g_platform_guard->persistent_buf_release(answer, g_cli_db_pane_owner);
-    // the code does not try again a read that leaves the view uncovered, refused or short of it, until the view moves
+    // A read can leave part of the view without rows, or the pool can refuse it. The code does not try that read again
+    // until the view moves
     s_grid.refused = !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
     return changed;
 }

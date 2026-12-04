@@ -191,39 +191,49 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
             }
             stamp += 8ULL;
             const unsigned long long stamp_end = stamp + 4ULL;
-            mmgr_line_put(&print_line, name);
-            mmgr_line_put(&print_line, " differs from the last build of commit ");
-            mmgr_line_put(&print_line, short_commit);
-            mmgr_line_put(&print_line, " in ");
-            mmgr_line_decimal(&print_line, found.count, 1u);
-            mmgr_line_put(&print_line, " bytes, first at ");
+            // the ranges that differ as one list, the field of the time stamp marked
+            char ranges[CLI_PATH_MAX_LEN];
+            VerbaLinea ranges_line = {ranges, sizeof(ranges), 0ULL};
             int stamped = 0;
             for (unsigned int at = 0u; at < found.ranges; at += 1u)
             {
                 const int field = stamped_file && (stamp < found.end[at]) && (found.start[at] < stamp_end);
                 stamped = stamped || field;
-                mmgr_line_put(&print_line, (at != 0u) ? ", 0x" : "0x");
-                mmgr_line_hex(&print_line, found.start[at], 1u);
-                mmgr_line_put(&print_line, " to 0x");
-                mmgr_line_hex(&print_line, found.end[at], 1u);
-                mmgr_line_put(&print_line, field ? " (the header's time stamp)" : "");
+                mmgr_line_put(&ranges_line, (at != 0u) ? ", 0x" : "0x");
+                mmgr_line_hex(&ranges_line, found.start[at], 1u);
+                mmgr_line_put(&ranges_line, "\xE2\x80\x93"
+                                            "0x");
+                mmgr_line_hex(&ranges_line, found.end[at], 1u);
+                mmgr_line_put(&ranges_line, field ? cli_message("executables-compare.header-timestamp") : "");
             }
-            // MSVC's linker writes its Rich header between the DOS stub and the PE header
+            (void)mmgr_line_finish(&ranges_line);
+            cli_message_put(&(CliMessageCfg){.id = "executables-compare.differs",
+                                             .out = &print_line,
+                                             .names = (const char *const[]){"name", "commit", "ranges"},
+                                             .values = (const char *const[]){name, short_commit, ranges},
+                                             .count = 3u,
+                                             .number_names = (const char *const[]){"count"},
+                                             .numbers = (const unsigned long long[]){found.count},
+                                             .number_count = 1u});
+            // MSVC's linker writes its Rich header between the DOS stub and the PE header. The search jumps from
+            // each `R` to the next one
             int msvc = 0;
+            const unsigned long long rich_end = (stamp < now_size) ? stamp : now_size;
+            for (unsigned long long at = 0x80ULL; stamped_file && !msvc && ((at + 4ULL) <= rich_end);)
             {
-                unsigned long long at = 0x80ULL;
-                while (stamped_file && !msvc && ((at + 4ULL) <= stamp) && ((at + 4ULL) <= now_size))
+                // Explicit cast reads the byte that the search finds as the type of `now`
+                const unsigned char *const letter = (const unsigned char *)memor.chr(
+                    &(MemoriaCfg){.src = now + at, .val = 'R', .bytes = (embed_word)(rich_end - at)});
+                if ((letter == NULL) || ((unsigned long long)(letter - now) + 4ULL > rich_end))
                 {
-                    msvc = memor.cmp(&(MemoriaCfg){.src = now + at, .other = "Rich", .bytes = 4u}) == 0;
-                    at += 1ULL;
+                    break;
                 }
+                msvc = memor.cmp(&(MemoriaCfg){.src = letter, .other = "Rich", .bytes = 4u}) == 0;
+                at = (unsigned long long)(letter - now) + 1ULL;
             }
             if (msvc && stamped)
             {
-                mmgr_line_put(&print_line,
-                              "; MSVC's linker writes the time and a new id into each build, and its /Brepro flag "
-                              "leaves them out: -C link-arg=/Brepro in the project's rustflags, or the flag among a C "
-                              "or C++ build's linker flags");
+                mmgr_line_put(&print_line, cli_message("executables-compare.msvc-brepro-hint"));
             }
         }
         mmgr_line_finish(&print_line);
@@ -413,7 +423,7 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
         g_platform_guard->persistent_buf_release(path, g_cli_programs_owner);
         mmgr_line_put(args->displayed_verba_linea_pointer,
                       (args->displayed_verba_linea_pointer->at != 0ULL) ? " " : "");
-        mmgr_line_put(args->displayed_verba_linea_pointer, "PATH=<the system's PATH>");
+        mmgr_line_put(args->displayed_verba_linea_pointer, cli_message("executables-compare.system-path"));
     }
     else
     {

@@ -215,11 +215,13 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
                .place = &args->run->place[index], .out = &position_line);
     char line[CLI_PATH_MAX_LEN * 4u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
-    mmgr_line_put(&print_line, path);
-    mmgr_line_put(&print_line, " changed at ");
-    mmgr_line_put_n(&print_line, place, position_line.at);
-    mmgr_line_put(&print_line, args->replace ? " since it was last sent there, and is replaced:"
-                                             : " since it was last sent there, and is retained:");
+    cli_message_put(
+        &(CliMessageCfg){.id = args->replace ? "deploy-standing.changed-replaced" : "deploy-standing.changed-kept",
+                         .out = &print_line,
+                         .names = (const char *const[]){"file", "place"},
+                         .values = (const char *const[]){path, place},
+                         .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, position_line.at},
+                         .count = 2u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
     char there[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea there_line = {there, sizeof(there), 0ULL};
@@ -266,12 +268,13 @@ EMBED_INLINE void existing_remove(const DeployStandingCtx *args)
                .place = &args->run->place[args->index], .out = &position_line);
     char line[CLI_PATH_MAX_LEN * 4u];
     VerbaLinea print_line = {line, sizeof(line), 0ULL};
-    mmgr_line_put(&print_line, args->path);
-    mmgr_line_put(&print_line, " is at ");
-    mmgr_line_put_n(&print_line, place, position_line.at);
-    mmgr_line_put(&print_line, " and no longer in the project, and is ");
-    const char *const removed = args->releases ? "left out of the new release" : "deleted";
-    mmgr_line_put(&print_line, !args->remove ? cli_message("deploy-standing.retained") : removed);
+    const char *const removed = args->releases ? "deploy-standing.gone-left-out" : "deploy-standing.gone-deleted";
+    cli_message_put(&(CliMessageCfg){.id = !args->remove ? "deploy-standing.gone-kept" : removed,
+                                     .out = &print_line,
+                                     .names = (const char *const[]){"file", "place"},
+                                     .values = (const char *const[]){args->path, place},
+                                     .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, position_line.at},
+                                     .count = 2u});
     EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_line);
 }
 

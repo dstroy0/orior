@@ -101,7 +101,7 @@ void test_the_counts_make_the_table_the_most_time_first(void)
     EMBED_CALL(cli_profile_pane.status, CliProfilePaneCfg, .status_out = &status);
     TEST_ASSERT_EQUAL_INT(0, status.failed);
     TEST_ASSERT_NOT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = status.text, .other = "10 looks over 1.2 s", .cap = status.length}));
+        cellul.find(&(CatenaFinitaCfg){.src = status.text, .other = "10 samples over 1.2 s", .cap = status.length}));
 }
 
 void test_a_function_in_a_recursion_counts_once_a_look(void)
@@ -134,7 +134,7 @@ void test_a_zoom_narrows_the_table_and_zoom_out_and_the_whole_run_widen_it(void)
     TEST_ASSERT_EQUAL_INT(1, zoomed(helper, 1u));
     TEST_ASSERT_EQUAL_UINT(3u, rows());
     TEST_ASSERT_EQUAL_UINT(CLI_PROFILE_ROW_NOTICE, row_at(2u)->type);
-    CLI_TEST_ASSERT_TEXT("No function runs below the zoom.", s_row.text, s_row.text_length);
+    CLI_TEST_ASSERT_TEXT("No function runs below the zoomed function.", s_row.text, s_row.text_length);
     VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_profile_pane.zoom_out, CliProfilePaneCfg, .err_msg = &why));
     TEST_ASSERT_EQUAL_UINT(2u, rows());

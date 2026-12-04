@@ -230,8 +230,7 @@ static int open_with(const DbOpenCtx *args)
     const int done =
         EMBED_CALL(args->work, CliEachLinkFailureCfg, .context = args->context, .link = link, .failure = args->failure);
     args->open->busy -= args->runs ? 1 : 0;
-    if (!done && (cellul.starts(&(CatenaFinitaCfg){
-                     .src = args->failure->message, .other = "the connection broke", .cap = CLI_POOL_BYTES})))
+    if (!done && args->failure->broken)
     {
         // the link's stop let go and the passes drained before it closes: no stop reaches it closed
         EMBED_ATOMIC_STORE(has_stop, 0u);
@@ -239,11 +238,9 @@ static int open_with(const DbOpenCtx *args)
         EMBED_CALL(cli_db_link_internal.link_close, CliDbLinkCtx, .link = link);
         if (args->runs)
         {
-            memor.cpy(&(MemoriaCfg){.dst = args->failure->hint,
-                                    .src = "The next statement opens a new connection.",
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = "The next statement opens a new connection.",
-                                                                           .cap = CLI_POOL_BYTES}) +
-                                             1u});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->failure->hint,
+                                                 .src = cli_message("db-open.reconnect-hint"),
+                                                 .cap = sizeof(args->failure->hint)});
         }
     }
     return done;

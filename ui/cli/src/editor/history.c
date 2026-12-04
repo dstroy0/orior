@@ -13,8 +13,6 @@
 // the max snapshots a file retains
 #define CLI_HISTORY_RETAIN_MAX 100u
 
-static const char *const s_no_home = "impero has no folder of its own here";
-
 // The stamps of a folder of snapshots as one call reads them, in a movable cell of the call that grows as it finds
 // them. Also how many there are, and the cell's capacity
 typedef struct
@@ -241,7 +239,7 @@ EMBED_INLINE int cli_snapshot_save(const HistoryCtx *args)
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, s_no_home);
+        mmgr_line_put(args->err_msg, cli_message("history.no-home-folder"));
         return 0;
     }
     if (!EMBED_CALL(cli_folder_get, HistoryCtx, .home = home, .root = args->root, .path = path, .folder_out = folder) ||
@@ -373,7 +371,7 @@ int cli_history_read(const CliHistoryCfg *args)
     char snapshot[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
     {
-        mmgr_line_put(args->err_msg, s_no_home);
+        mmgr_line_put(args->err_msg, cli_message("history.no-home-folder"));
         return 0;
     }
     unsigned long long file_size = 0ULL;

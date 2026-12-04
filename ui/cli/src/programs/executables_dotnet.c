@@ -5,6 +5,7 @@
 // build warns that it did not find, which the tree's own code imports. Each goes with the hidden import that takes it
 // in
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "../text/text.h"
 #include "executables_internal.h"
@@ -190,19 +191,20 @@ static void cli_framework_check_print(const ExecutablesDotnetCtx *args)
     }
     char print_buf[CLI_PATH_MAX_LEN * (CLI_DOTNET_POSITIONS + 2u)];
     VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
-    mmgr_line_put(&line, base);
-    mmgr_line_put(&line, " needs the .NET runtime ");
-    mmgr_line_put(&line, name);
-    mmgr_line_ch(&line, ' ');
-    mmgr_line_put(&line, version);
-    mmgr_line_put(&line, ", which a program opened on its own looks for in ");
+    // the folders that the program looks in, as one list, then the sentence that names them
+    char folders[CLI_PATH_MAX_LEN * CLI_DOTNET_POSITIONS];
+    VerbaLinea folders_line = {folders, sizeof(folders), 0ULL};
     for (unsigned int at = 0u; at < args->position_count; at += 1u)
     {
-        mmgr_line_put(&line, (at != 0u) ? " and " : "");
-        mmgr_line_put(&line, args->positions[at]);
+        mmgr_line_put(&folders_line, (at != 0u) ? ", " : "");
+        mmgr_line_put(&folders_line, args->positions[at]);
     }
-    mmgr_line_put(&line, " and does not find: Publish as One File, the job's output one file, carries it inside the "
-                         "program");
+    (void)mmgr_line_finish(&folders_line);
+    cli_message_put(&(CliMessageCfg){.id = "executables-dotnet.runtime-not-found",
+                                     .out = &line,
+                                     .names = (const char *const[]){"program", "runtime", "version", "folders"},
+                                     .values = (const char *const[]){base, name, version, folders},
+                                     .count = 4u});
     mmgr_line_finish(&line);
     EMBED_CALL(cli_print, ExecutablesDotnetCtx, .sink = args->sink, .text = print_buf);
 }
@@ -417,11 +419,14 @@ static void cli_own_each(const CliEachModuleImportersCfg *args)
         }
         char print_buf[CLI_PATH_MAX_LEN * 2u];
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
-        mmgr_line_put_n(&line, args->module, args->module_length);
-        mmgr_line_put(&line, ", which ");
-        mmgr_line_put_n(&line, displayed, (unsigned long long)((name + length) - displayed));
-        mmgr_line_put(&line, " imports, is not in the frozen program: PyInstaller found it nowhere in the Python that "
-                             "ran it; install it there and build again");
+        cli_message_put(
+            &(CliMessageCfg){.id = "executables-dotnet.module-imported-missing",
+                             .out = &line,
+                             .names = (const char *const[]){"module", "importer"},
+                             .values = (const char *const[]){args->module, displayed},
+                             .sizes = (const unsigned long long[]){args->module_length,
+                                                                   (unsigned long long)((name + length) - displayed)},
+                             .count = 2u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesDotnetCtx, .sink = own->sink, .text = print_buf);
         return;

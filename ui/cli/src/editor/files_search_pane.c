@@ -397,11 +397,31 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     }
     else
     {
-        mmgr_line_decimal(&report, hits, 1u);
-        mmgr_line_put(&report,
-                      (hits >= CLI_HITS_MAX) ? "+ results in " : ((hits == 1u) ? " result in " : " results in "));
-        mmgr_line_decimal(&report, files, 1u);
-        mmgr_line_put(&report, (files == 1u) ? " file" : " files");
+        // the count of results with its word, then the count of files with its word, in one sentence
+        const char *const results_id = (hits >= CLI_HITS_MAX) ? "files-search-pane.results-more"
+                                       : (hits == 1u)         ? "files-search-pane.result"
+                                                              : "files-search-pane.results";
+        char results[CLI_ERR_MSG_MAX_LEN];
+        char in_files[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea results_line = {results, sizeof(results), 0ULL};
+        VerbaLinea files_line = {in_files, sizeof(in_files), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = results_id,
+                                         .out = &results_line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){hits},
+                                         .number_count = 1u});
+        cli_message_put(&(CliMessageCfg){.id = (files == 1u) ? "files-search-pane.file" : "files-search-pane.files",
+                                         .out = &files_line,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){files},
+                                         .number_count = 1u});
+        (void)mmgr_line_finish(&results_line);
+        (void)mmgr_line_finish(&files_line);
+        cli_message_put(&(CliMessageCfg){.id = "files-search-pane.results-in-files",
+                                         .out = &report,
+                                         .names = (const char *const[]){"results", "files"},
+                                         .values = (const char *const[]){results, in_files},
+                                         .count = 2u});
     }
     search->report_length = mmgr_line_finish(&report) ? report.at : 0ULL;
     g_platform_guard->persistent_buf_release(scratch, g_cli_search_pane_owner);

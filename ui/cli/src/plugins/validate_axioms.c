@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // validate_axioms.c: the last check's messages, read. That is the mathematics that it found wrong, and each axiom that
 // a theorem rests on past the trusted ones. The call finds each by the theorem's declaration in the code
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "validate_internal.h"
 
@@ -283,9 +284,13 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
         }
         char message[20480];
         VerbaLinea message_line = {message, sizeof(message), 0ULL};
-        mmgr_line_put_n(&message_line, name, size);
-        mmgr_line_put(&message_line, " rests on ");
-        mmgr_line_put_n(&message_line, msg_buf, msg.at);
+        cli_message_put(&(CliMessageCfg){
+            .id = "validate-axioms.rests",
+            .out = &message_line,
+            .names = (const char *const[]){"name", "msg_buf"},
+            .values = (const char *const[]){name, msg_buf},
+            .sizes = (const unsigned long long[]){(unsigned long long)(size), (unsigned long long)(msg.at)},
+            .count = 2u});
         const CliFinding finding = {line, col, line, col + characters, any_gap ? 1u : 2u, "axiom", -1, 0ULL, 0ULL};
         EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = args->work,
                    .finding = &finding, .message_text = message, .length = message_line.at, .lifted = NULL);

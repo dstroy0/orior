@@ -60,8 +60,9 @@ int cli_install_place(InstallCtx *args)
             return 0;
         }
         EMBED_CALL(cli_install_shared.recorded, InstallCtx, .record = args->record, .text = "profile", .other = alias);
-        EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .text = args->name,
-                   .other = " is an alias in your shell profiles: ", .path = target);
+        EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.alias-present",
+                   .names = (const char *const[]){"name", "target"},
+                   .values = (const char *const[]){args->name, target}, .count = 2u);
         return 1;
     }
     char links[CLI_PATH_MAX_LEN];
@@ -80,13 +81,15 @@ int cli_install_place(InstallCtx *args)
     (void)kernel_unlink(path);
     if (kernel_symlink(target, path) != 0)
     {
-        EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .text = path,
-                   .other = " could not be made: run the program from ", .path = args->into);
+        EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.link-not-made",
+                   .names = (const char *const[]){"path", "folder"}, .values = (const char *const[]){path, args->into},
+                   .count = 2u);
         return 1;
     }
     EMBED_CALL(cli_install_shared.recorded, InstallCtx, .record = args->record, .text = "link", .other = path);
-    EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .text = args->name, .other = " answers through ",
-               .path = path);
+    EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.answers-through",
+               .names = (const char *const[]){"name", "path"}, .values = (const char *const[]){args->name, path},
+               .count = 2u);
     args->placed = 1;
     return 1;
 }

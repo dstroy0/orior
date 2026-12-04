@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// db_wire.h: what the database connections share, PostgreSQL's and MySQL's alike. That is what a server reported went
-// wrong, and a result's columns. Also how a statement began, and each row's values as the server wrote them (db_wire.c)
+// db_wire.h: the data that the PostgreSQL and MySQL connections share. A failure that a server reports, and the
+// columns of a result. Also the start of a statement, and the values of each row as the server writes them (db_wire.c)
 #ifndef DB_WIRE_H
 #define DB_WIRE_H
 #include "../command_line/cli_internal.h"
@@ -18,7 +18,7 @@ typedef struct CliDbWireOutCfg CliDbWireOutCfg;
 #define CLI_DB_TAG 512u
 
 // What a server reported went wrong, in its own fields: the place in the statement it names, counted in characters from
-// 1, or 0
+// 1, or 0. `broken` is 1 where the connection broke, and the next statement must open a new connection
 typedef struct
 {
     char message[CLI_DB_FIELD];
@@ -26,6 +26,7 @@ typedef struct
     char detail[CLI_DB_FIELD];
     char hint[CLI_DB_FIELD];
     unsigned long long position;
+    int broken;
 } CliDbFailure;
 
 // A column of a result: its name, its type's name, and whether its values are numbers, drawn to the right
@@ -63,7 +64,7 @@ typedef struct
 // a row read, `count` values of it, passed on: 1 to read on, 0 to stop
 typedef int (*CliDbRowFn)(const CliDbRowCfg *args);
 
-// a failure of nothing but `message`
+// a failure of nothing but `message`, cut to the bytes of the field, and `broken`
 void cli_db_failure_set(const CliDbWireCfg *args);
 // a failure written as the reader reads it: its message, and its code after it. Then its detail and its hint, each on a
 // line of its own
@@ -73,6 +74,7 @@ struct CliDbWireCfg
 {
     CliDbFailure *failure;
     const char *message;
+    int broken;
 };
 
 struct CliDbWireOutCfg

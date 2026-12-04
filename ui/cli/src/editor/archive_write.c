@@ -120,7 +120,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                         .buffer_pointer = written,
                         .need = EMBED_CALL(cli_archive_bytes_size_at_internal.grow, CliArchiveBytesSizeAtCtx,
                                            .size = whole + changed_size),
-                        .what = "an archive written anew", .err_msg = err_msg))
+                        .what = cli_message("archive-write.archive"), .err_msg = err_msg))
         {
             return 0;
         }
@@ -144,7 +144,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                          .buffer_pointer = &levels->tar,
                          .need = EMBED_CALL(cli_archive_bytes_size_at_internal.grow, CliArchiveBytesSizeAtCtx,
                                             .size = unpacked + changed_size),
-                         .what = "a tar written anew", .err_msg = err_msg) ||
+                         .what = cli_message("archive-write.tar"), .err_msg = err_msg) ||
              !EMBED_CALL(cli_archive_bytes_size_internal.tar_with, CliArchiveBytesSizeCtx,
                          .bytes = levels->unpacked[args->depth].bytes, .size = unpacked, .target = member,
                          .data = changed, .data_size = changed_size, .out = levels->tar.bytes,
@@ -190,7 +190,7 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
     }
     CliParts *const parts = &levels->parts;
     if (!EMBED_CALL(cli_archive_err_msg_internal.open, CliArchiveErrMsgCtx, .root = args->root, .path = args->path,
-                    .missing = " is in no archive", .descent = &descent, .parts = parts, .file = file,
+                    .missing = "archive-path.not-in-archive", .descent = &descent, .parts = parts, .file = file,
                     .err_msg = args->err_msg))
     {
         cli_archive_release(levels);

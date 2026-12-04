@@ -11,6 +11,9 @@
 #include "../messages/messages.h"
 #include "version_catalog_internal.h"
 
+// the bytes of a key that a fault names
+#define VERSION_CATALOG_KEY_TEXT 1024u
+
 // the keys of a version's table
 static const char *const s_version_keys[5] = {"strictly", "require", "prefer", "reject", "rejectAll"};
 
@@ -128,8 +131,12 @@ EMBED_INLINE void check_update(const VersionCatalogCheckCtx *args)
 {
     unsigned int finding = args->finding;
     VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_put(&title, "Update the snapshot ");
-    mmgr_line_put_n(&title, args->coordinates, args->size);
+    cli_message_put(&(CliMessageCfg){.id = "maven-check.update-snapshot",
+                                     .out = &title,
+                                     .names = (const char *const[]){"coordinates"},
+                                     .values = (const char *const[]){args->coordinates},
+                                     .sizes = (const unsigned long long[]){(unsigned long long)(args->size)},
+                                     .count = 1u});
     char line[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea command = {line, sizeof(line), 0ULL};
     mmgr_line_put(&command, args->check->program);
@@ -156,17 +163,19 @@ void cli_versions_snapshot(const CliVersionCatalogTextSizeCtx *args)
                .finding = finding, .coordinates = args->text, .size = args->size);
 }
 
-// an error over the entry `field`'s key: its key between backticks, then `rest`
+// an error over the key of the entry `field`: the message `message`, with the key as `{name}`
 void cli_versions_entry_error(const CliVersionCatalogFieldCtx *args)
 {
     const char *code = args->code;
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-    mmgr_line_ch(&msg, '`');
-    mmgr_line_put_n(&msg,
-                    EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
-                               .versions = args->versions, .at = args->field->key_at),
-                    args->field->key_size);
-    mmgr_line_put(&msg, args->rest);
+    cli_message_put(&(CliMessageCfg){
+        .id = args->message,
+        .out = &msg,
+        .names = (const char *const[]){"name"},
+        .values = (const char *const[]){EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
+                                                   .versions = args->versions, .at = args->field->key_at)},
+        .sizes = (const unsigned long long[]){args->field->key_size},
+        .count = 1u});
     (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                      .lines = args->check->lines, .from = args->field->from, .to = args->field->to,
                      .severity = CLI_BUILD_ERROR, .code = code);
@@ -216,22 +225,25 @@ EMBED_INLINE void check_unknown_key(const VersionCatalogCheckCtx *args)
     CliVersionsCheck *check = args->check;
     const char *const *known = args->known;
     unsigned int count = args->count;
-    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.no-key",
-                                     .out = &msg,
-                                     .names = (const char *const[]){"of"},
-                                     .values = (const char *const[]){args->of},
-                                     .count = 1u});
     const char *const key = EMBED_CALL(cli_version_catalog_internal.versions_text, CliVersionCatalogCtx,
                                        .versions = args->versions, .at = args->field->key_at);
+    // the key without its backticks, which would end the mark around it
+    char key_text[VERSION_CATALOG_KEY_TEXT];
+    VerbaLinea key_line = {key_text, sizeof(key_text), 0ULL};
     for (unsigned int at = 0u; at < args->field->key_size; at += 1u)
     {
         if (key[at] != '`')
         {
-            mmgr_line_ch(&msg, key[at]);
+            mmgr_line_ch(&key_line, key[at]);
         }
     }
-    mmgr_line_put(&msg, "`: its keys are ");
+    (void)mmgr_line_finish(&key_line);
+    VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
+    cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.no-key",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"of", "key"},
+                                     .values = (const char *const[]){args->of, key_text},
+                                     .count = 2u});
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         mmgr_line_put(&msg, (at > 0u) ? ", `" : "`");
@@ -293,13 +305,12 @@ void cli_versions_check_version(const CliVersionCatalogCheckEntryCtx *args)
     {
         EMBED_CALL(cli_version_catalog_check_internal.versions_keys, CliVersionCatalogCheckCtx,
                    .versions = args->versions, .check = args->check, .table = args->entry, .known = s_version_keys,
-                   .count = 5u, .of = "a version's table");
+                   .count = 5u, .of = cli_message("version-catalog-check.version-table"));
         return;
     }
     EMBED_CALL(cli_version_catalog_field_internal.versions_entry_error, CliVersionCatalogFieldCtx,
                .versions = args->versions, .check = args->check, .field = args->entry, .code = "catalog-version",
-               .rest =
-                   "` is a version written as a string, or a table of `strictly`, `require`, `prefer` and `reject`");
+               .message = "version-catalog-check.version-shape");
 }
 
 // the version a library's or a plugin's table names, by `version` or `version.ref`, of the thing at `coordinates`
@@ -359,9 +370,12 @@ void cli_versions_version(const CliVersionCatalogCheckTableCtx *args)
             continue;
         }
         VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, cli_message("version-catalog-check.catalog-s-versions-no"));
-        mmgr_line_put_n(&msg, name, named->text_size);
-        mmgr_line_ch(&msg, '`');
+        cli_message_put(&(CliMessageCfg){.id = "version-catalog-check.version-ref-unknown",
+                                         .out = &msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .sizes = (const unsigned long long[]){named->text_size},
+                                         .count = 1u});
         const unsigned int finding =
             EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found, .message = &msg,
                        .lines = args->check->lines, .from = named->value_from, .to = named->value_to,

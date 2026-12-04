@@ -7,21 +7,23 @@
 //
 // A save writes the connection into databases.json, and a rename goes through the name that it had. A remove takes it
 // out. The pane's text and keys go to the field that has the keys, or to the ask while the pane asks
+#include "../messages/messages.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
 #include "embed_types.h"
 
-// the types that a connection is of, as databases.json stores them and as the choice reads them. The guards the same.
-// Also the fields' labels, and the max bytes of a field
+// The types of a connection as databases.json stores them, and the catalog IDs of their words in the choice. The
+// guards the same. Also the catalog IDs of the labels of the fields and of the buttons, and the max bytes of a field
 static const char *const s_types[CLI_DB_FORM_TYPES] = {"postgres", "mysql", "sqlite"};
-static const char *const s_type_words[CLI_DB_FORM_TYPES] = {"PostgreSQL", "MySQL or MariaDB", "SQLite"};
+static const char *const s_type_words[CLI_DB_FORM_TYPES] = {"db-form.type-postgres", "db-form.type-mysql",
+                                                            "db-form.type-sqlite"};
 static const char *const s_guards[CLI_DB_FORM_GUARDS] = {"confirm", "read-only"};
-static const char *const s_guard_words[CLI_DB_FORM_GUARDS] = {"asks before each statement that writes",
-                                                              "opens read-only"};
-static const char *const s_field_labels[CLI_DB_FORM_FIELDS] = {"Name",     "Host", "Port",       "User",
-                                                               "Database", "File", "Through ssh"};
-static const char *const s_add_choices[1] = {"Add"};
-static const char *const s_save_choices[2] = {"Save", "Remove"};
+static const char *const s_guard_words[CLI_DB_FORM_GUARDS] = {"db-form.guard-confirm", "db-form.guard-read-only"};
+static const char *const s_field_labels[CLI_DB_FORM_FIELDS] = {
+    "db-form.field-name",     "db-form.field-host", "db-form.field-port", "db-form.field-user",
+    "db-form.field-database", "db-form.field-file", "db-form.field-ssh"};
+static const char *const s_add_choices[1] = {"db-form.add"};
+static const char *const s_save_choices[2] = {"db-form.save", "db-form.remove"};
 #define FORM_FIELD_MAX 1024ULL
 EMBED_STATIC_ASSERT(FORM_FIELD_MAX <= CLI_DB_PANE_ROW_TEXT, "a pane row's own bytes hold a form field's whole text");
 
@@ -213,8 +215,8 @@ static int cli_db_pane_form_row_run(const CliDbPaneCtx *args)
     if (place < CLI_DB_FORM_FIELDS)
     {
         row->type = CLI_DB_PANE_ROW_FIELD;
-        row->text = s_field_labels[place];
-        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = 32ULL});
+        row->text = cli_message(s_field_labels[place]);
+        row->text_length = cellul.len(&(CatenaFinitaCfg){.src = row->text, .cap = CLI_ERR_MSG_MAX_LEN});
         // the field's text copied out of the typed text's cell into the row's own bytes
         row->detail_length = EMBED_CALL(cli_typed.copy, CliTypedCfg, .typed_read = &form->field[place],
                                         .dst = row->detail_copied, .capacity = FORM_FIELD_MAX);
@@ -226,19 +228,19 @@ static int cli_db_pane_form_row_run(const CliDbPaneCtx *args)
     {
     case CLI_DB_FORM_TYPE:
         row->type = CLI_DB_PANE_ROW_CHOICE;
-        row->text = "Type";
-        row->detail = s_type_words[form->type];
+        row->text = cli_message("db-form.type");
+        row->detail = cli_message(s_type_words[form->type]);
         break;
     case CLI_DB_FORM_MATTERS:
         row->type = CLI_DB_PANE_ROW_BOX;
-        row->text = "It matters: its writes are guarded";
+        row->text = cli_message("db-form.protected");
         row->on = form->matters;
         row->detail = "";
         break;
     case CLI_DB_FORM_GUARD:
         row->type = CLI_DB_PANE_ROW_CHOICE;
-        row->text = "Guarded, it";
-        row->detail = s_guard_words[form->guard];
+        row->text = cli_message("db-form.guard");
+        row->detail = cli_message(s_guard_words[form->guard]);
         break;
     case CLI_DB_FORM_BUTTONS: {
         row->type = CLI_DB_PANE_ROW_BUTTONS;
@@ -249,8 +251,9 @@ static int cli_db_pane_form_row_run(const CliDbPaneCtx *args)
         row->prompt.choices = form->editing ? 2u : 1u;
         for (unsigned int at = 0u; at < row->prompt.choices; at += 1u)
         {
-            row->prompt.choice[at] = choices[at];
-            row->prompt.choice_length[at] = cellul.len(&(CatenaFinitaCfg){.src = choices[at], .cap = 16ULL});
+            row->prompt.choice[at] = cli_message(choices[at]);
+            row->prompt.choice_length[at] =
+                cellul.len(&(CatenaFinitaCfg){.src = row->prompt.choice[at], .cap = CLI_ERR_MSG_MAX_LEN});
         }
         return 1;
     }

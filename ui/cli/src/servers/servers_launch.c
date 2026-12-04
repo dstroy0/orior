@@ -331,8 +331,7 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
     const int met = boxed && (setting != NULL) && mmgr_line_ok(&options.line);
     if (!boxed)
     {
-        mmgr_line_put(&reason, "its box in toolchains.json names more folders than a box holds, or a path past "
-                               "its bound");
+        mmgr_line_put(&reason, cli_message("servers-launch.box-too-large"));
     }
     else if (!met)
     {

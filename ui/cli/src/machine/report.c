@@ -223,9 +223,10 @@ void cli_report_prompt_once(void)
     {
         return;
     }
-    static const char s_prompt[] = CLI_REPORT_QUESTION "\nFile them? [Y/n] ";
-    EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = s_prompt,
-               .length = sizeof(s_prompt) - 1u);
+    // the question that the code asks the reporter once, at installation or on the first run
+    const char *const prompt = cli_message("report.ask-file-errors");
+    EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 1, .text = prompt,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = prompt, .cap = CLI_ERR_MSG_MAX_LEN}));
     char answer[CLI_NAME_MAX_LEN];
     const unsigned long long length = EMBED_CALL(query_capacity_line_internal.terminal_line_read, QueryCapacityLineCtx,
                                                  .line = answer, .capacity = sizeof(answer));

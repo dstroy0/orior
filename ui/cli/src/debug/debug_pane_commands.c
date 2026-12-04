@@ -621,12 +621,24 @@ EMBED_INLINE int commands_stepping(const CommandsCtx *args)
     VerbaLinea said = {text, sizeof(text), 0ULL};
     mmgr_line_put(&said, (s_commands.others_too) ? cli_message("debug-pane-commands.step-goes-into-all")
                                                  : cli_message("debug-pane-commands.step-stays-your-own"));
-    for (unsigned int at = 0u; at < s_commands.skips; at += 1u)
+    if (s_commands.skips != 0u)
     {
-        mmgr_line_put(&said, (at == 0u) ? ", and skips " : ", ");
-        mmgr_line_put(&said, s_commands.skip[at]);
+        // the skipped patterns as one list, then the sentence that names them
+        char skips[CLI_DEBUG_ROW_TEXT];
+        VerbaLinea skips_line = {skips, sizeof(skips), 0ULL};
+        for (unsigned int at = 0u; at < s_commands.skips; at += 1u)
+        {
+            mmgr_line_put(&skips_line, (at == 0u) ? "" : ", ");
+            mmgr_line_put(&skips_line, s_commands.skip[at]);
+        }
+        (void)mmgr_line_finish(&skips_line);
+        cli_message_put(&(CliMessageCfg){.id = "debug-pane-commands.step-skips",
+                                         .out = &said,
+                                         .names = (const char *const[]){"patterns"},
+                                         .values = (const char *const[]){skips},
+                                         .count = 1u});
     }
-    mmgr_line_put(&said, ". This acts from the next start.");
+    mmgr_line_put(&said, cli_message("debug-pane-commands.next-start"));
     (void)mmgr_line_finish(&said);
     EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = CLI_DEBUG_LINE_CONSOLE);
     return 1;
@@ -681,14 +693,12 @@ EMBED_INLINE int commands_retain(const CommandsCtx *args)
     }
     const int same = cellul.eq(
         &(CatenaFinitaCfg){.src = value, .other = s_commands.retained[kept].value, .cap = CLI_DEBUG_ROW_TEXT});
-    mmgr_line_put(&said, words[0]);
-    mmgr_line_put(&said, " = ");
-    mmgr_line_put(&said, value);
-    mmgr_line_put(&said, same ? ", the same as retained" : ", retained ");
-    if (!same)
-    {
-        mmgr_line_put(&said, s_commands.retained[kept].value);
-    }
+    cli_message_put(&(CliMessageCfg){.id = same ? "debug-pane-commands.value-same-as-retained"
+                                                : "debug-pane-commands.value-and-retained",
+                                     .out = &said,
+                                     .names = (const char *const[]){"name", "value", "retained"},
+                                     .values = (const char *const[]){words[0], value, s_commands.retained[kept].value},
+                                     .count = 3u});
     (void)mmgr_line_finish(&said);
     EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = CLI_DEBUG_LINE_RESULT);
     return 1;

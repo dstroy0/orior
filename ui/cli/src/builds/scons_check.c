@@ -455,7 +455,7 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
         {
             EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
                        .words = g_cli_scons_variables, .count = 44u, .type = "property",
-                       .detail = "construction variable");
+                       .detail = cli_message("scons-check.construction-variable"));
         }
         return;
     }
@@ -492,7 +492,7 @@ EMBED_INLINE void check_complete(const SconsCheckCtx *args)
             {
                 EMBED_CALL(cli_builds_items_type.build_items, CliBuildsItemsTypeCfg, .items = items,
                            .words = g_cli_scons_variables, .count = 44u, .type = "property",
-                           .detail = "construction variable");
+                           .detail = cli_message("scons-check.construction-variable"));
             }
         }
     }

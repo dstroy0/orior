@@ -621,19 +621,21 @@ int platform_program_interrupted(const PlatformProgram *program)
     return kernel_kill((kernel_pid)program->process, KERNEL_SIGINT) == 0;
 }
 
-// the bound of the wait for the leader of a group between the two signals of the group
-#define PLATFORM_GROUP_LEADER_MICROSECONDS 200000ULL
+// The pause in milliseconds between the two signals to a group. A fork in progress completes in less time
+#define PLATFORM_TREE_END_PAUSE_MS 10ULL
 
-// The group that `leader` leads gets `signal`, and gets it again once the leader ends. On macOS a child that the leader
-// forks as the signal comes can miss it. A leader that ended forks no more, and the second signal reaches each process
-// of the group. `waited` is not 0 where a wait read the leader's end
-static void platform_group_signaled(kernel_pid leader, int signal, unsigned long long waited)
+// The group that `leader` leads gets `signal`, and gets it again after a pause where the group still has a process. A
+// child that a member forks while the first signal goes out can miss it on some systems, as XNU does. The member that
+// forks gets the signal and forks no more. Thus a second signal reaches each child that the first did not reach
+static void platform_group_signaled(kernel_pid leader, int signal)
 {
-    kernel_kill(-leader, signal);
-    // the process number of a leader is positive, which the record's field holds
-    const PlatformProgram led = {.process = (unsigned long long)leader, .waited = waited};
-    (void)platform_program_ended_within(&led, PLATFORM_GROUP_LEADER_MICROSECONDS);
-    kernel_kill(-leader, signal);
+    const kernel_pid group = -leader;
+    kernel_kill(group, signal);
+    platform_paused(PLATFORM_TREE_END_PAUSE_MS);
+    if (kernel_kill(group, 0) == 0)
+    {
+        kernel_kill(group, signal);
+    }
 }
 
 void platform_program_tree_ended(unsigned long long id)
@@ -643,7 +645,7 @@ void platform_program_tree_ended(unsigned long long id)
     if (id != 0ULL)
     {
         // the id kept is the number of the child, which leads its group
-        platform_group_signaled((kernel_pid)id, KERNEL_SIGTERM, 0ULL);
+        platform_group_signaled((kernel_pid)id, KERNEL_SIGTERM);
     }
 }
 
@@ -714,7 +716,7 @@ void platform_program_group_killed(const PlatformProgram *program)
     {
         kernel_kill(child, KERNEL_SIGKILL);
     }
-    platform_group_signaled(child, KERNEL_SIGKILL, program->waited);
+    platform_group_signaled(child, KERNEL_SIGKILL);
 }
 
 unsigned long long platform_program_read_ready(unsigned long long handle, void *piece, unsigned long long capacity,

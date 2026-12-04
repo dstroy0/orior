@@ -47,8 +47,8 @@ typedef struct
 {
     const char *text;
     unsigned long long size;
+    const char *message;
     const char *one;
-    const char *two;
     const char *three;
     const char *word_text;
     char *full;
@@ -83,13 +83,16 @@ EMBED_INLINE unsigned int files_tree(const CommandLineFilesCtx *args)
                       .err_msg = &ignored);
 }
 
-// a line of the errors made of up to three texts
+// a line of the errors: the message `message`, with the file `one` and the reason `three` in their places
 EMBED_INLINE void files_err(const CommandLineFilesCtx *args)
 {
     VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
-    mmgr_line_put(&line, args->one);
-    mmgr_line_put(&line, args->two);
-    mmgr_line_put(&line, args->three);
+    cli_message_put(
+        &(CliMessageCfg){.id = args->message,
+                         .out = &line,
+                         .names = (const char *const[]){"file", "why"},
+                         .values = (const char *const[]){args->one, (args->three != NULL) ? args->three : ""},
+                         .count = 2u});
     EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = args->work_state->line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
@@ -141,8 +144,8 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
     char language[CLI_NAME_MAX_LEN];
     if (!EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = path, .id = language))
     {
-        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state, .one = words[0],
-                   .two = ": no plugin opens it, and so impero knows no way to run it", .three = "");
+        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
+                   .message = "command-line-files.no-runner", .one = words[0]);
         return CLI_NO_CODE;
     }
     VerbaLinea run = {args->work_state->read, sizeof(args->work_state->read), 0ULL};
@@ -167,7 +170,8 @@ EMBED_INLINE int files_run_words_with(const CommandLineFilesCtx *args, CliFilesR
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
         return CLI_NO_CODE;
     }
-    EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state, .one = "$ ", .two = line, .three = "");
+    EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
+               .message = "command-line-files.command-shown", .one = line);
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = cell->path,
                .size = sizeof(cell->path));
     const PlatformSetting setting = {"PATH", cell->path};
@@ -273,36 +277,47 @@ EMBED_INLINE void files_line_print(const CommandLineFilesCtx *args)
 EMBED_INLINE void files_check_print(const CommandLineFilesCtx *args)
 {
     const unsigned int check = args->node;
-    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
-    mmgr_line_put(&line, "  checked ");
+    char settings[CLI_ERR_MSG_MAX_LEN];
+    char barriers[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea settings_line = {settings, sizeof(settings), 0ULL};
+    VerbaLinea barriers_line = {barriers, sizeof(barriers), 0ULL};
     if (EMBED_CALL(files_first, CommandLineFilesCtx, .work_state = args->work_state, .node = check,
                    .name = "settings") == CLI_JSON_NONE)
     {
-        mmgr_line_put(&line, cli_message("command-line-files.message"));
+        mmgr_line_put(&settings_line, cli_message("command-line-files.message"));
     }
-    EMBED_CALL(files_join, CommandLineFilesCtx, .work_state = args->work_state, .out = &line, .node = check,
+    EMBED_CALL(files_join, CommandLineFilesCtx, .work_state = args->work_state, .out = &settings_line, .node = check,
                .name = "settings", .between = " ");
-    mmgr_line_put(&line, ": ");
+    (void)mmgr_line_finish(&settings_line);
     const double seconds =
         EMBED_CALL(files_number, CommandLineFilesCtx, .work_state = args->work_state, .node = check, .name = "seconds");
     // the seconds to a tenth, rounded; a check's seconds are not negative
     const unsigned long long tenths = (unsigned long long)(seconds * 10.0 + 0.5);
-    mmgr_line_decimal(&line, tenths / 10ULL, 1u);
-    mmgr_line_ch(&line, '.');
-    mmgr_line_decimal(&line, tenths % 10ULL, 1u);
-    mmgr_line_put(&line, " s, ");
     const double errors =
         EMBED_CALL(files_number, CommandLineFilesCtx, .work_state = args->work_state, .node = check, .name = "errors");
-    // a count of errors is a whole number
-    mmgr_line_decimal(&line, (unsigned long long)errors, 1u);
-    mmgr_line_put(&line, (errors == 1.0) ? " error" : " errors");
-    if (EMBED_CALL(files_first, CommandLineFilesCtx, .work_state = args->work_state, .node = check,
-                   .name = "barriers") != CLI_JSON_NONE)
+    const int stopped = EMBED_CALL(files_first, CommandLineFilesCtx, .work_state = args->work_state, .node = check,
+                                   .name = "barriers") != CLI_JSON_NONE;
+    if (stopped)
     {
-        mmgr_line_put(&line, ", stopped by ");
-        EMBED_CALL(files_join, CommandLineFilesCtx, .work_state = args->work_state, .out = &line, .node = check,
-                   .name = "barriers", .between = ", ");
+        EMBED_CALL(files_join, CommandLineFilesCtx, .work_state = args->work_state, .out = &barriers_line,
+                   .node = check, .name = "barriers", .between = ", ");
     }
+    (void)mmgr_line_finish(&barriers_line);
+    const char *const one_error =
+        stopped ? "command-line-files.checked-error-stopped" : "command-line-files.checked-error";
+    const char *const errors_id =
+        stopped ? "command-line-files.checked-errors-stopped" : "command-line-files.checked-errors";
+    VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
+    // a count of errors is a whole number
+    cli_message_put(&(CliMessageCfg){
+        .id = (errors == 1.0) ? one_error : errors_id,
+        .out = &line,
+        .names = (const char *const[]){"settings", "barriers"},
+        .values = (const char *const[]){settings, barriers},
+        .count = 2u,
+        .number_names = (const char *const[]){"seconds", "tenths", "errors"},
+        .numbers = (const unsigned long long[]){tenths / 10ULL, tenths % 10ULL, (unsigned long long)errors},
+        .number_count = 3u});
     EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
 }
 
@@ -470,8 +485,8 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
         if (!EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = path, .id = language) ||
             !EMBED_CALL(cli_validate.tool_for, CliValidateCfg, .language = language, .id = tool))
         {
-            EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state, .one = file,
-                       .two = ": no tool plugin validates it", .three = "");
+            EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
+                       .message = "command-line-files.no-validator", .one = file);
             code = CLI_NO_CODE;
             continue;
         }
@@ -481,8 +496,8 @@ EMBED_INLINE int files_validate(const CommandLineFilesCtx *args)
                         .report = &report, .err_msg = &err_msg))
         {
             (void)mmgr_line_finish(&err_msg);
-            EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state, .one = file, .two = ": ",
-                       .three = err_buf);
+            EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
+                       .message = "command-line-files.file-error", .one = file, .three = err_buf);
             code = CLI_NO_CODE;
             continue;
         }
@@ -527,8 +542,8 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
     char language[CLI_NAME_MAX_LEN];
     if (!EMBED_CALL(cli_format_table.language_get, CliFormatCfg, .path = file, .id = language))
     {
-        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state, .one = file,
-                   .two = ": no plugin opens it, and so no formatter knows it", .three = "");
+        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
+                   .message = "command-line-files.no-formatter", .one = file);
         return CLI_NO_CODE;
     }
     const unsigned long long size =
@@ -536,8 +551,8 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
     if ((size == QRY_MEMBER_UNREAD) ||
         !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = args->work_state->read, .size = size))
     {
-        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state, .one = file,
-                   .two = ": cannot read it", .three = "");
+        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
+                   .message = "command-line-files.cannot-read", .one = file);
         return CLI_NO_CODE;
     }
     VerbaLinea formatted = {args->work_state->made, sizeof(args->work_state->made), 0ULL};
@@ -561,21 +576,28 @@ EMBED_INLINE int files_format_file(const CommandLineFilesCtx *args)
         return 0;
     }
     VerbaLinea line = {args->work_state->line, sizeof(args->work_state->line), 0ULL};
-    mmgr_line_put(&line, file);
     if (args->check)
     {
-        mmgr_line_put(&line, " would change");
+        cli_message_put(&(CliMessageCfg){.id = "command-line-files.would-change",
+                                         .out = &line,
+                                         .names = (const char *const[]){"file"},
+                                         .values = (const char *const[]){file},
+                                         .count = 1u});
         EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
         return CLI_NO_CODE;
     }
     if ((text == NULL) || !EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = file,
                                       .bytes = text, .size = length))
     {
-        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state, .one = file,
-                   .two = ": cannot write it", .three = "");
+        EMBED_CALL(files_err, CommandLineFilesCtx, .work_state = args->work_state,
+                   .message = "command-line-files.cannot-write", .one = file);
         return CLI_NO_CODE;
     }
-    mmgr_line_put(&line, " formatted");
+    cli_message_put(&(CliMessageCfg){.id = "command-line-files.formatted",
+                                     .out = &line,
+                                     .names = (const char *const[]){"file"},
+                                     .values = (const char *const[]){file},
+                                     .count = 1u});
     EMBED_CALL(files_line_print, CommandLineFilesCtx, .work_state = args->work_state, .out = &line);
     return 0;
 }

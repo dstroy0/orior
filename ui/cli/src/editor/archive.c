@@ -172,8 +172,8 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
             return 0;
         }
         if (!EMBED_CALL(cli_archive_err_msg_buffer_internal.capacity, CliArchiveErrMsgBufferCtx,
-                        .buffer_pointer = args->unpacked, .need = trailer_size + 1ULL, .what = "an archive unpacked",
-                        .err_msg = err_msg) ||
+                        .buffer_pointer = args->unpacked, .need = trailer_size + 1ULL,
+                        .what = cli_message("archive.unpacked"), .err_msg = err_msg) ||
             !EMBED_CALL(cli_archive_bytes.gunzip, CliArchiveBytesCfg, .bytes = bytes, .size = size,
                         .out = args->unpacked->bytes, .capacity = args->unpacked->capacity, .out_size = unpacked_size,
                         .err_msg = err_msg))
@@ -244,7 +244,7 @@ int cli_data_get(const CliArchiveBytesCtx *args)
         length = args->member->size;
     }
     if (!EMBED_CALL(cli_archive_err_msg_buffer_internal.capacity, CliArchiveErrMsgBufferCtx, .buffer_pointer = out,
-                    .need = length + 1ULL, .what = "a member of an archive", .err_msg = args->err_msg))
+                    .need = length + 1ULL, .what = cli_message("archive.member"), .err_msg = args->err_msg))
     {
         return 0;
     }

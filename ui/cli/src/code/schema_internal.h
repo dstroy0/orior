@@ -54,6 +54,9 @@ typedef struct CliSchemaWork CliSchemaWork;
 #define CLI_SCHEMA_POOL (1u << 23u)
 #define CLI_SCHEMA_NONE 0xffffffffu
 
+// the bytes of a text that a fault names: a key, a value, a type or a list of them
+#define CLI_SCHEMA_NAME_TEXT 1024u
+
 // A value of a JSON file and its span: its type, a string's characters in the pool, a number's value, and a boolean's
 // truth. Also an object's first member or an array's first item, and how many, and the next item of its array
 typedef struct

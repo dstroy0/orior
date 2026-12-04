@@ -7,6 +7,7 @@
 // Then each member's value against `properties` and `patternProperties`. Where neither gives it, the call checks it
 // against `additionalProperties`. There `false` allows none, and the finding offers the keys near it. The call checks a
 // key's own value as a string, where the key is
+#include "../messages/messages.h"
 #include "schema_internal.h"
 
 typedef struct
@@ -145,13 +146,20 @@ EMBED_INLINE void object_dependent(const SchemaObjectCtx *args)
                            .node = node, .schema = needs, .base = base, .key_schema_key = key, .depth = depth + 1u);
                 continue;
             }
-            VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-            mmgr_line_put_n(&msg, check->text + one->from, one->to - one->from);
-            mmgr_line_put(&msg, " requires ");
+            char missing_text[CLI_SCHEMA_NAME_TEXT];
+            VerbaLinea missing = {missing_text, sizeof(missing_text), 0ULL};
             if (EMBED_CALL(object_missing, SchemaObjectCtx, .work = args->work, .check_read = check, .node = node,
-                           .names = needs, .out = &msg) > 0u)
+                           .names = needs, .out = &missing) > 0u)
             {
-                mmgr_line_put(&msg, " beside it, which this object has not");
+                (void)mmgr_line_finish(&missing);
+                VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
+                cli_message_put(
+                    &(CliMessageCfg){.id = "schema-object.missing-required-by",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"name", "missing"},
+                                     .values = (const char *const[]){check->text + one->from, missing_text},
+                                     .sizes = (const unsigned long long[]){one->to - one->from, CLI_MESSAGE_WHOLE},
+                                     .count = 2u});
                 (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found,
                                  .message = &msg, .lines = check->lines, .from = one->from, .to = one->to,
                                  .severity = CLI_BUILD_WARNING, .code = "schema-required");
@@ -186,8 +194,12 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
         return;
     }
     VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-    mmgr_line_put_n(&msg, check->text + one->from, one->to - one->from);
-    mmgr_line_put(&msg, " is no property the schema gives this object");
+    cli_message_put(&(CliMessageCfg){.id = "schema-object.no-property-schema-gives",
+                                     .out = &msg,
+                                     .names = (const char *const[]){"from"},
+                                     .values = (const char *const[]){check->text + one->from},
+                                     .sizes = (const unsigned long long[]){(unsigned long long)(one->to - one->from)},
+                                     .count = 1u});
     const unsigned int finding = EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = check->found,
                                             .message = &msg, .lines = check->lines, .from = one->from, .to = one->to,
                                             .severity = CLI_BUILD_WARNING, .code = "schema-property");
@@ -209,9 +221,12 @@ EMBED_INLINE void object_additional(const SchemaObjectCtx *args)
     for (unsigned int at = 0u; at < adjacent.count; at += 1u)
     {
         VerbaLinea title = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = check->found);
-        mmgr_line_put(&title, "Change to \"");
-        mmgr_line_put_n(&title, adjacent.adjacent[at], adjacent.adjacent_size[at]);
-        mmgr_line_ch(&title, '"');
+        cli_message_put(&(CliMessageCfg){.id = "schema-check.change-to-value",
+                                         .out = &title,
+                                         .names = (const char *const[]){"value"},
+                                         .values = (const char *const[]){adjacent.adjacent[at]},
+                                         .sizes = (const unsigned long long[]){adjacent.adjacent_size[at]},
+                                         .count = 1u});
         VerbaLinea quoted = {args->work->texts.object_additional_quoted,
                              sizeof(args->work->texts.object_additional_quoted), 0ULL};
         EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &quoted,
@@ -277,12 +292,19 @@ void cli_schema_object_check(const CliSchemaBaseMapCtx *args)
     if ((required != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                                   .json_read = json, .node = required, .type = CFG_JSON_ARRAY))
     {
-        VerbaLinea msg = EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
-        mmgr_line_put(&msg, "This object has no ");
+        char missing_text[CLI_SCHEMA_NAME_TEXT];
+        VerbaLinea missing = {missing_text, sizeof(missing_text), 0ULL};
         if (EMBED_CALL(object_missing, SchemaObjectCtx, .work = args->work, .check_read = args->check,
-                       .node = args->node, .names = required, .out = &msg) > 0u)
+                       .node = args->node, .names = required, .out = &missing) > 0u)
         {
-            mmgr_line_put(&msg, ", which the schema requires");
+            (void)mmgr_line_finish(&missing);
+            VerbaLinea msg =
+                EMBED_CALL(cli_builds_lines.build_msg_line, CliBuildsLinesCfg, .found = args->check->found);
+            cli_message_put(&(CliMessageCfg){.id = "schema-object.missing-property",
+                                             .out = &msg,
+                                             .names = (const char *const[]){"missing"},
+                                             .values = (const char *const[]){missing_text},
+                                             .count = 1u});
             (void)EMBED_CALL(cli_builds_lines.build_finding, CliBuildsLinesCfg, .found = args->check->found,
                              .message = &msg, .lines = args->check->lines, .from = from, .to = to,
                              .severity = CLI_BUILD_WARNING, .code = "schema-required");

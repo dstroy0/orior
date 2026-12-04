@@ -116,8 +116,8 @@ CliDap *cli_dap_connect(const CliDapEndsProgramCfg *args)
     mmgr_line_ch(&address_line, ':');
     mmgr_line_decimal(&address_line, args->port, 1u);
     mmgr_line_finish(&address_line);
-    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address, .purpose = "a debug adapter",
-                    .err_msg = args->err_msg))
+    if (!EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = address,
+                    .purpose = cli_message("dap-start.debug-adapter"), .err_msg = args->err_msg))
     {
         return NULL;
     }

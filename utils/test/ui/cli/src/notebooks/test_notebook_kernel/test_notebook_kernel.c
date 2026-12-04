@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_notebook_kernel.c: an open notebook's kernel: the bar's tools and the kernel box's text with no kernel, the
-// kernels the machine has a row each, a code cell run on a kernel started for it with its outputs and run count read
-// back from the step, every code cell run in order, and the kernel restarted and stopped with no cell left running.
-// The cases on a live kernel are ignored on a machine with no Python kernel
+// test_notebook_kernel.c: the kernel of an open notebook. With no kernel, the checks read the tools of the bar and the
+// text of the kernel box. Each kernel of the machine has a row.
+//
+// A code cell runs on a kernel that starts for it, and the step gives back its outputs and its run count. Every code
+// cell runs in order. The kernel restarts and stops, and no cell continues to run. The checks skip the cases on a live
+// kernel where the machine has no Python kernel
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
@@ -12,12 +14,12 @@
 #include "utils/test/ui/cli/support/cli_unity.h"
 #include "utils/test/ui/cli/support/notebook_model_unity.h"
 
-// how long a run is waited for, and the pause between two steps, in milliseconds
+// the time that the checks wait for a run, and the pause between two steps, in milliseconds
 #define KERNEL_PATIENCE 60000ULL
 #define KERNEL_PAUSE 20u
 
-// a notebook of a code cell that prints, a markdown cell and a code cell whose value is displayed, recording Python 3;
-// and a notebook of markdown alone
+// A notebook with a code cell that prints, a markdown cell, and a code cell that shows its value, with Python 3 as its
+// kernel. Then a notebook of markdown alone
 static const char s_notebook[] =
     "{\"cells\":[{\"cell_type\":\"code\",\"execution_count\":null,\"metadata\":{},\"outputs\":[],\"source\":["
     "\"print('hi')\"]},{\"cell_type\":\"markdown\",\"metadata\":{},\"source\":[\"# Title\"]},{\"cell_type\":\"code\","
@@ -56,7 +58,7 @@ static CliNotebookModel *opened(const char *text)
     return EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "kernel:a");
 }
 
-// whether the machine has a Python kernel lacking nothing
+// whether the machine has a complete Python kernel
 static int python_found(void)
 {
     const unsigned int kernels = EMBED_CALL(cli_notebook_kernel_pick.kernels, CliNotebookKernelPickCfg, .key = "");
@@ -125,7 +127,7 @@ void test_the_tools_and_the_kernel_box_with_no_kernel(void)
     unsigned long long length = 0ULL;
     const char *const label = EMBED_CALL(cli_notebook_kernel_state.label, CliNotebookKernelStateCfg,
                                          .key = "kernel:a", .length_out = &length);
-    CLI_TEST_ASSERT_TEXT("no kernel", label, length);
+    CLI_TEST_ASSERT_TEXT("No kernel", label, length);
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "kernel:a",
                                         .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_INT(0, EMBED_CALL(cli_notebook_kernel_stop.interrupt, CliNotebookKernelStopCfg,
@@ -210,7 +212,7 @@ void test_restart_and_stop_leave_no_cell_running(void)
     unsigned long long length = 0ULL;
     const char *const label = EMBED_CALL(cli_notebook_kernel_state.label, CliNotebookKernelStateCfg,
                                          .key = "kernel:a", .length_out = &length);
-    CLI_TEST_ASSERT_TEXT("no kernel", label, length);
+    CLI_TEST_ASSERT_TEXT("No kernel", label, length);
 }
 
 void test_a_message_is_written_whole_as_the_wire_carries_it(void)

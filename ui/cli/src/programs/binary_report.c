@@ -7,96 +7,71 @@
 #include "../text/text.h"
 #include "binary.h"
 
+// The data of one line of a report: the catalog ID of its sentence, and the library, folder or version as `name`.
+// Then the program that loads the library as `by`, or NULL, and a path as `at`
 typedef struct
 {
     QuerySink sink;
-    const char *first;
+    const char *message;
     const char *name;
     const char *by;
-    const char *middle;
     const char *at;
-    const char *last;
 } BinaryReportCtx;
 
-// one line of a report reported
+// one line of a report reported. The sentence gets the library, with its loader where it has one, as `{library}`.
+// It also gets `at` as `{path}` and `name` as `{name}`
 EMBED_INLINE void cli_report_line_print(const BinaryReportCtx *args)
 {
-    char line[CLI_PATH_MAX_LEN * 2u];
-    VerbaLinea made = {line, sizeof(line), 0ULL};
-    mmgr_line_put(&made, args->first);
-    mmgr_line_put(&made, args->name);
+    char library[CLI_PATH_MAX_LEN];
+    VerbaLinea library_line = {library, sizeof(library), 0ULL};
     if (args->by != NULL)
     {
-        mmgr_line_put(&made, ", which ");
-        mmgr_line_put(&made, args->by);
-        mmgr_line_put(&made, " loads, ");
+        cli_message_put(&(CliMessageCfg){.id = "binary-report.library-loaded-by",
+                                         .out = &library_line,
+                                         .names = (const char *const[]){"library", "loader"},
+                                         .values = (const char *const[]){args->name, args->by},
+                                         .count = 2u});
     }
-    mmgr_line_put(&made, args->middle);
-    mmgr_line_put(&made, args->at);
-    mmgr_line_put(&made, args->last);
+    else
+    {
+        mmgr_line_put(&library_line, args->name);
+    }
+    (void)mmgr_line_finish(&library_line);
+    char line[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea made = {line, sizeof(line), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = args->message,
+                                     .out = &made,
+                                     .names = (const char *const[]){"library", "path", "name"},
+                                     .values = (const char *const[]){library, args->at, args->name},
+                                     .count = 3u});
     const unsigned long long length = mmgr_line_finish(&made);
     EMBED_CALL(args->sink.print, CliEachLineSizeCfg, .context = args->sink.context, .line = line, .size = length);
 }
 
 void cli_binary_report_print(const CliBinaryReportCfg *args)
 {
+    // each way that the reader finds a library, and the catalog ID of its sentence
+    static const char *const s_found[CLI_FOUND_MISSING + 1u] = {
+        [CLI_FOUND_ORIOR_PATH] = "binary-report.found-impero-path",
+        [CLI_FOUND_SYSTEM_PATH] = "binary-report.found-system-path",
+        [CLI_FOUND_MISSING] = "binary-report.not-found",
+        [CLI_FOUND_DEBUG_RUNTIME] = "binary-report.debug-runtime",
+        [CLI_FOUND_REDISTRIBUTABLE] = "binary-report.redistributable",
+        [CLI_FOUND_BUILD_PATH] = "binary-report.build-rpath",
+    };
     for (unsigned int at = 0u; at < args->report_read->libraries; at += 1u)
     {
         const CliLibrary *const one = &args->report_read->library[at];
-        const char *const where = one->has_at ? one->at : "";
-        switch (one->found)
+        if ((one->found <= CLI_FOUND_MISSING) && (s_found[one->found] != NULL))
         {
-        case CLI_FOUND_ORIOR_PATH:
-            EMBED_CALL(
-                cli_report_line_print, BinaryReportCtx, .sink = args->sink, .first = "", .name = one->name,
-                .by = one->by, .middle = "is found through the folders impero puts on its PATH, at ", .at = where,
-                .last = ", and not where the program is opened on its own: Copy Libraries Beside It puts it beside "
-                        "the program");
-            break;
-        case CLI_FOUND_SYSTEM_PATH:
-            EMBED_CALL(
-                cli_report_line_print, BinaryReportCtx, .sink = args->sink, .first = "", .name = one->name,
-                .by = one->by, .middle = "is found through this machine's PATH, at ", .at = where,
-                .last = ", which another machine's PATH may not contain: Copy Libraries Beside It puts it beside the "
-                        "program");
-            break;
-        case CLI_FOUND_MISSING:
-            EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .first = "", .name = one->name,
-                       .by = one->by, .middle = "is found nowhere: the program does not start without it", .at = "",
-                       .last = "");
-            break;
-        case CLI_FOUND_DEBUG_RUNTIME:
-            EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .first = "", .name = one->name,
-                       .by = one->by,
-                       .middle =
-                           "is Visual Studio's debug runtime, which only a machine with Visual Studio has: a release "
-                           "build loads the runtime any machine can install",
-                       .at = "", .last = "");
-            break;
-        case CLI_FOUND_REDISTRIBUTABLE:
-            EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .first = "", .name = one->name,
-                       .by = one->by,
-                       .middle = "comes with the Visual C++ Redistributable, which a machine without it lacks",
-                       .at = "", .last = "");
-            break;
-        case CLI_FOUND_BUILD_PATH:
-            EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .first = "", .name = one->name,
-                       .by = one->by, .middle = "is found by a run path of the machine that built it, at ", .at = where,
-                       .last = "");
-            break;
-        default:
-            break;
+            EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .message = s_found[one->found],
+                       .name = one->name, .by = one->by, .at = one->has_at ? one->at : "");
         }
     }
     for (unsigned int at = 0u; at < args->report_read->build_paths; at += 1u)
     {
-        EMBED_CALL(
-            cli_report_line_print, BinaryReportCtx, .sink = args->sink,
-            .first = "the program looks for its libraries in ", .name = args->report_read->build_path[at], .by = NULL,
-            .middle =
-                ", a folder of the machine that built it; a run path from $ORIGIN finds them beside the program on "
-                "any machine",
-            .at = "", .last = "");
+        EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .message = "binary-report.build-path",
+                   .name = args->report_read->build_path[at], .by = NULL, .at = "");
     }
     if (args->report_read->has_glibc)
     {
@@ -104,12 +79,8 @@ void cli_binary_report_print(const CliBinaryReportCfg *args)
                                         .src = args->report_read->glibc, .other = "GLIBC_", .cap = CLI_POOL_BYTES}))
                                         ? (args->report_read->glibc + 6)
                                         : args->report_read->glibc;
-        EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .first = "the program requires glibc ",
-                   .name = version, .by = NULL,
-                   .middle =
-                       " or newer, and does not start on a system with an older one; a Rust musl target, or Go with "
-                       "CGO_ENABLED 0, builds a program that requires none",
-                   .at = "", .last = "");
+        EMBED_CALL(cli_report_line_print, BinaryReportCtx, .sink = args->sink, .message = "binary-report.glibc",
+                   .name = version, .by = NULL, .at = "");
     }
 }
 

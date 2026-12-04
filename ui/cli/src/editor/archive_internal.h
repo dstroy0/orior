@@ -56,9 +56,9 @@ typedef struct
     unsigned long long capacity;
 } CliByteBuffer;
 
-// `capacity` given `need` bytes for `what`. That is as it is where it fits them. Else it is a cell of that many, taken
-// in the old one's place, with what the old one held let go. 1, or 0 with why given where the cells cannot meet it or
-// `need` is past CLI_ARCHIVE_MAX (archive_path.c)
+// `capacity` given `need` bytes for `what`. Where the cell fits them, it stays. Else a new cell of that many bytes
+// takes the place of the old cell, and the call releases the old cell and its contents. 1, or 0 with why given where
+// the pool cannot supply it or `need` is past CLI_ARCHIVE_MAX (archive_path.c)
 int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args);
 // the bytes that an archive written anew from `size` bytes can take, an eighth and a page over
 unsigned long long cli_archive_grow(const CliArchiveBytesSizeAtCtx *args);
@@ -126,7 +126,8 @@ const CliMember *cli_archive_file_by_name(const CliArchiveCtx *args);
 // `levels`. The code reads each archive's members into the first level's. 1, or 0 with why given
 int cli_archive_descend(const CliArchiveErrMsgPartsCtx *args);
 // the archive that a path runs into, opened, with its file mapped, its type and name, and the path's parts within it.
-// The flag `missing` tells how the code reports a path that runs into no archive. 1, or 0 with why given
+// `missing` is the catalog ID of the report of a path that runs into no archive, with the path as `{path}`. 1, or 0
+// with why given
 int cli_archive_open(const CliArchiveErrMsgCtx *args);
 
 struct CliArchiveBytesCtx

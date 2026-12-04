@@ -96,9 +96,11 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
     EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     line.at = 0ULL;
-    mmgr_line_put(&line, "imp --root \"");
-    mmgr_line_put(&line, target);
-    mmgr_line_put(&line, "\" opens it in the window.");
+    cli_message_put(&(CliMessageCfg){.id = "command-line-clone.open-hint",
+                                     .out = &line,
+                                     .names = (const char *const[]){"folder"},
+                                     .values = (const char *const[]){target},
+                                     .count = 1u});
     EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     g_platform_guard->persistent_buf_release(displayed.line, g_cli_command_line_owner);

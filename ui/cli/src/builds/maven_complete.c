@@ -9,6 +9,7 @@
 #include "../text/sort.h"
 #include "maven_internal.h"
 
+#include "../messages/messages.h"
 #include "../text/text.h"
 
 // the max folders of the local repository offered, and the bytes their names take
@@ -249,7 +250,7 @@ EMBED_INLINE void complete_repository(const MavenCompleteCtx *args)
         EMBED_CALL(cli_builds_items.build_relative, CliBuildsItemsCfg, .items = items, .token = token,
                    .token_size = token_size, .value = value,
                    .value_size = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES}), .type = "module",
-                   .detail = "local repository", .detail_size = 16u);
+                   .detail = cli_message("maven-complete.local-repository"), .detail_size = 16u);
     }
     g_platform_guard->persistent_buf_release(folders, g_cli_maven_model_owner);
 }

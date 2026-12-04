@@ -54,7 +54,7 @@ EMBED_INLINE int lite_write(const DbLiteCtx *args)
                                    .pipe_handle = args->lite->child.in, .bytes = "\n", .size = 1ULL);
     if (!written)
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("db-lite.connection-broke-sqlite-s"));
     }
     return written;
@@ -76,7 +76,7 @@ EMBED_INLINE int lite_line(const DbLiteCtx *args)
                            .capacity = sizeof(args->lite->in));
             if (got == 0ULL)
             {
-                EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+                EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                            .message = cli_message("db-lite.connection-broke-sqlite-s-2"));
                 return 0;
             }
@@ -226,12 +226,9 @@ CliDbLite *cli_db_lite_open(const CliDbFailureFileCtx *args)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
                    .message = cli_message("db-lite.no-python-found-read"));
-        memor.cpy(&(MemoriaCfg){
-            .dst = args->failure->hint,
-            .src = "Use File > Toolchains to find Python or to set its folder.",
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = "Use File > Toolchains to find Python or to set its folder.",
-                                                   .cap = CLI_POOL_BYTES}) +
-                     1u});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->failure->hint,
+                                             .src = cli_message("db-lite.find-python-hint"),
+                                             .cap = sizeof(args->failure->hint)});
         return NULL;
     }
     if (!EMBED_CALL(lite_shim, DbLiteCtx, .path = shim))
@@ -446,8 +443,8 @@ int cli_db_lite_start(const CliDbFailureStatementCtx *args)
     if (!fits)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
-                   .message = (request != NULL) ? "the statement is longer than impero sends SQLite's process"
-                                                : "no capacity is left to send the statement in");
+                   .message = cli_message((request != NULL) ? "db-lite.statement-too-long"
+                                                            : "db-lite.no-memory-for-statement"));
     }
     if (!answered)
     {

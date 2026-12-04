@@ -120,12 +120,6 @@ EMBED_INLINE void tests_counts(const AtTerminalTestsCtx *args)
                                                  .json = json, .node = args->done, .name = "failed");
     const unsigned long long skipped = EMBED_CALL(tests_integer, AtTerminalTestsCtx, .report = args->report,
                                                   .json = json, .node = args->done, .name = "skipped");
-    mmgr_line_decimal(&line, passed, 1u);
-    mmgr_line_put(&line, " passed, ");
-    mmgr_line_decimal(&line, failed, 1u);
-    mmgr_line_put(&line, " failed, ");
-    mmgr_line_decimal(&line, skipped, 1u);
-    mmgr_line_put(&line, " skipped in ");
     const unsigned int seconds = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                             .object = args->done, .name = "seconds");
     const char *const written = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
@@ -150,10 +144,12 @@ EMBED_INLINE void tests_counts(const AtTerminalTestsCtx *args)
         tenths = tenth + (up ? 1ULL : 0ULL);
     }
     whole += tenths / 10ULL;
-    mmgr_line_decimal(&line, whole, 1u);
-    mmgr_line_ch(&line, '.');
-    mmgr_line_decimal(&line, tenths % 10ULL, 1u);
-    mmgr_line_put(&line, " s");
+    cli_message_put(
+        &(CliMessageCfg){.id = "at-terminal-tests.counts",
+                         .out = &line,
+                         .number_names = (const char *const[]){"passed", "failed", "skipped", "seconds", "tenths"},
+                         .numbers = (const unsigned long long[]){passed, failed, skipped, whole, tenths % 10ULL},
+                         .number_count = 5u});
     unsigned long long size = 0ULL;
     const char *const err_text =
         EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
@@ -474,13 +470,16 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
                            .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                               .json_read = &consumed_tree, .object = consumed, .name = "id"),
                            .length_pointer = &id_size);
-            mmgr_line_put(out, "Took ");
-            mmgr_line_decimal(out, reserved, 1u);
-            mmgr_line_put(out, (reserved == 1u) ? " file from " : " files from ");
-            mmgr_line_put(out, from);
-            mmgr_line_put(out, "; preferences sync undo ");
-            mmgr_line_put_n(out, (id != NULL) ? id : "", id_size);
-            mmgr_line_put(out, " writes them back.");
+            cli_message_put(&(CliMessageCfg){.id = (reserved == 1u) ? "at-terminal-tests.imported-file"
+                                                                    : "at-terminal-tests.imported-files",
+                                             .out = out,
+                                             .names = (const char *const[]){"from", "id"},
+                                             .values = (const char *const[]){from, (id != NULL) ? id : ""},
+                                             .sizes = (const unsigned long long[]){CLI_MESSAGE_WHOLE, id_size},
+                                             .count = 2u,
+                                             .number_names = (const char *const[]){"count"},
+                                             .numbers = (const unsigned long long[]){reserved},
+                                             .number_count = 1u});
         }
         g_platform_guard->persistent_buf_release(consumed_tree.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), consumed_tree.node));
@@ -532,9 +531,12 @@ int cli_at_terminal_undo(const CliAtTerminalCfg *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &tree,
                                           .object = consumed, .name = "from"),
                        .length_pointer = &size);
-        mmgr_line_put(out, "The import from ");
-        mmgr_line_put_n(out, (from != NULL) ? from : "", size);
-        mmgr_line_put(out, " is undone.");
+        cli_message_put(&(CliMessageCfg){.id = "at-terminal-tests.import-undone",
+                                         .out = out,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){(from != NULL) ? from : ""},
+                                         .sizes = (const unsigned long long[]){size},
+                                         .count = 1u});
     }
     g_platform_guard->persistent_buf_release(tree.node, mmgr_owner_of_buf(platform_pool_series(), tree.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&tree),

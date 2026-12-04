@@ -111,9 +111,7 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
                                                                  .other_cap = CLI_POOL_BYTES}) != NULL)))
         {
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
-                       .text =
-                           "NuGet has no package source to fetch the build's packages from; `dotnet nuget add source "
-                           "https://api.nuget.org/v3/index.json -n nuget.org` adds nuget.org");
+                       .text = cli_message("executables-advice.nuget-no-source"));
         }
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     }
@@ -153,11 +151,12 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
         if (target != NULL)
         {
-            mmgr_line_put(&line, "Rust's standard library for ");
-            mmgr_line_put_n(&line, target, target_length);
-            mmgr_line_put(&line, " is not installed: `rustup target add ");
-            mmgr_line_put_n(&line, target, target_length);
-            mmgr_line_put(&line, cli_message("executables-advice.installs"));
+            cli_message_put(&(CliMessageCfg){.id = "executables-advice.rust-target-missing",
+                                             .out = &line,
+                                             .names = (const char *const[]){"target"},
+                                             .values = (const char *const[]){target},
+                                             .sizes = (const unsigned long long[]){target_length},
+                                             .count = 1u});
             mmgr_line_finish(&line);
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);
         }
@@ -167,9 +166,7 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
                  EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "linking with `"))
         {
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
-                       .text =
-                           "linking for the target chosen needs that system's linker: the musl targets link here with "
-                           "rust-lld, and a Linux GNU or macOS target links with cargo-zigbuild where it is installed");
+                       .text = cli_message("executables-advice.cross-linker"));
         }
         g_platform_guard->persistent_buf_release(read, g_cli_executables_owner);
     }
@@ -188,11 +185,11 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
                               .bytes = cellul.len(&(CatenaFinitaCfg){.src = "python", .cap = CLI_POOL_BYTES}) + 1u});
         }
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
-        mmgr_line_put(&line, "PyInstaller is not in the Python that runs it, ");
-        mmgr_line_put(&line, python);
-        mmgr_line_put(&line, "; `\"");
-        mmgr_line_put(&line, python);
-        mmgr_line_put(&line, "\" -m pip install pyinstaller` installs it there");
+        cli_message_put(&(CliMessageCfg){.id = "executables-advice.pyinstaller-missing",
+                                         .out = &line,
+                                         .names = (const char *const[]){"python"},
+                                         .values = (const char *const[]){python},
+                                         .count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);
     }
@@ -413,9 +410,11 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
     if (reason != NULL)
     {
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
-        mmgr_line_put(&line, "the program did not start: ");
-        mmgr_line_put(&line, reason);
-        mmgr_line_put(&line, "; the build's end shows which DLLs it loads from where");
+        cli_message_put(&(CliMessageCfg){.id = "executables-advice.program-not-started",
+                                         .out = &line,
+                                         .names = (const char *const[]){"reason"},
+                                         .values = (const char *const[]){reason},
+                                         .count = 1u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);
     }
@@ -486,10 +485,12 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
         if (unfound.found)
         {
-            mmgr_line_put_n(&line, module, length);
-            mmgr_line_put(&line,
-                          " is not in the frozen program: PyInstaller found it nowhere in the Python that ran it; "
-                          "install it there and build again");
+            cli_message_put(&(CliMessageCfg){.id = "executables-advice.module-missing",
+                                             .out = &line,
+                                             .names = (const char *const[]){"module"},
+                                             .values = (const char *const[]){module},
+                                             .sizes = (const unsigned long long[]){length},
+                                             .count = 1u});
         }
         else
         {

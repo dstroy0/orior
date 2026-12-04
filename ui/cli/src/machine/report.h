@@ -29,13 +29,8 @@ typedef struct CliReportErrMsgCfg CliReportErrMsgCfg;
 typedef struct CliReportOnCfg CliReportOnCfg;
 typedef struct CliReportCfg CliReportCfg;
 
-// the repository that the reports go to as issues. Also the question that the code asks the reporter once, at
-// installation or on the first run
+// the repository that the reports go to as issues
 #define CLI_REPORT_REPOSITORY "dstroy0/orior"
-
-#define CLI_REPORT_QUESTION                                                                                            \
-    "imp files the errors it meets as issues on dstroy0/orior on its own: through your GitHub CLI where it is "        \
-    "signed in, else as a page opened for you to submit. Help, Automatic Error Reports turns it on or off later."
 
 // the longest a filled-in issue page's address grows, which browsers and GitHub both read whole, with capacity past it
 #define CLI_REPORT_ADDRESS 7000u

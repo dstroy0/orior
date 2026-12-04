@@ -257,7 +257,7 @@ int cli_link_remote_run(const CliLinkSizeCfg *args)
 {
     if ((args->address->way == CLI_LINK_SSH) &&
         !EMBED_CALL(cli_net_address.reach, CliNetAddressCfg, .address = args->address->name,
-                    .purpose = "a command run over ssh", .err_msg = args->err_msg))
+                    .purpose = cli_message("link-address.ssh-command"), .err_msg = args->err_msg))
     {
         return 0;
     }

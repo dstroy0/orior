@@ -12,6 +12,8 @@
 // and wakes the view's thread. That thread's step takes the answer into the grid, or opens the ask where the run
 // confirms first. It gives the run's cells back
 #include "../command_line/job_ring.h"
+#include "../messages/messages.h"
+#include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "db_pane_internal.h"
 #include "embed_types.h"
@@ -906,35 +908,38 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
     VerbaLinea line = {sentence, sizeof(sentence), 0ULL};
     if ((reason != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = reason, .other = "every row", .cap = 16ULL}))
     {
-        // the statement's first word, as the server reads it, in capitals
-        unsigned long long start = 0ULL;
-        while ((start < run->size) &&
-               cellul.ws(&(CatenaFinitaCfg){.src = run->statement, .cap = run->size, .at = start}))
-        {
-            start += 1ULL;
-        }
-        (void)mmgr_line_put(&line, "This ");
-        for (unsigned long long at = start;
-             (at < run->size) && !cellul.ws(&(CatenaFinitaCfg){.src = run->statement, .cap = run->size, .at = at});
-             at += 1ULL)
+        // the first word of the statement, as the server reads it, in capitals
+        const unsigned long long start =
+            cellul.span(&(CatenaFinitaCfg){.src = run->statement, .cap = run->size, .other = CLI_TEXT_WHITE});
+        const unsigned long long end =
+            start + cellul.span_not(&(CatenaFinitaCfg){
+                        .src = run->statement + start, .cap = run->size - start, .other = CLI_TEXT_WHITE});
+        char word[CLI_NAME_MAX_LEN];
+        VerbaLinea word_line = {word, sizeof(word), 0ULL};
+        for (unsigned long long at = start; at < end; at += 1ULL)
         {
             const char character = run->statement[at];
             // a lower-case character's capital is 32 below it in ASCII
             // Explicit cast reads the byte as its code point
-            mmgr_line_ch(&line, (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)character}))
-                                    ? (char)(character - 32)
-                                    : character);
+            mmgr_line_ch(&word_line, (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)character}))
+                                         ? (char)(character - 32)
+                                         : character);
         }
-        (void)mmgr_line_put(&line, " reaches every row on ");
-        (void)mmgr_line_put(&line, name);
-        (void)mmgr_line_put(&line, ": ");
-        (void)mmgr_line_put(&line, (count != NULL) ? count : "an unknown count of");
-        (void)mmgr_line_put(&line, " rows.");
+        (void)mmgr_line_finish(&word_line);
+        cli_message_put(
+            &(CliMessageCfg){.id = (count != NULL) ? "db-pane.confirm-every-row" : "db-pane.confirm-every-row-unknown",
+                             .out = &line,
+                             .names = (const char *const[]){"statement", "connection", "count"},
+                             .values = (const char *const[]){word, name, (count != NULL) ? count : ""},
+                             .count = 3u});
     }
     else
     {
-        (void)mmgr_line_put(&line, name);
-        (void)mmgr_line_put(&line, " is a connection that matters, and this statement writes.");
+        cli_message_put(&(CliMessageCfg){.id = "db-pane.confirm-protected-write",
+                                         .out = &line,
+                                         .names = (const char *const[]){"connection"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
     }
     (void)mmgr_line_finish(&line);
     g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);

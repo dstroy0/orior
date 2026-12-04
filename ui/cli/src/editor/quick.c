@@ -14,6 +14,7 @@
 #include "../command_line/commands.h"
 #include "../command_line/pool.h"
 #include "../machine/recent.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "files.h"
@@ -37,11 +38,6 @@
 #define QUICK_FILES "Files"
 #define QUICK_SYMBOLS "Symbols"
 #define QUICK_ACTIONS "Actions"
-#define QUICK_PLACEHOLDER_EVERYWHERE "Search everywhere: files, symbols and actions"
-#define QUICK_PLACEHOLDER_COMMANDS "Type the name of a command to run."
-#define QUICK_PLACEHOLDER_FILES                                                                                        \
-    "Search files by name (append :line to go to a line, or type > for commands, : for a line, @ for a symbol here, "  \
-    "# for one in the project)"
 
 // The max bytes of one row's texts, the max commands the menus carry, and the max lists of rows a read holds at once.
 // Then the score a command run lately has over one run before it, with nothing typed
@@ -1378,18 +1374,11 @@ int cli_quick_row(const CliQuickCfg *args)
 void cli_quick_view(const CliQuickCfg *args)
 {
     const unsigned int mode = EMBED_CALL(quick_mode, QuickCtx, .now_ms = 0ULL);
-    const char *placeholder = QUICK_PLACEHOLDER_FILES;
-    unsigned long long placeholder_length = sizeof(QUICK_PLACEHOLDER_FILES) - 1ULL;
-    if (mode == CLI_QUICK_EVERYWHERE)
-    {
-        placeholder = QUICK_PLACEHOLDER_EVERYWHERE;
-        placeholder_length = sizeof(QUICK_PLACEHOLDER_EVERYWHERE) - 1ULL;
-    }
-    else if (mode == CLI_QUICK_COMMANDS)
-    {
-        placeholder = QUICK_PLACEHOLDER_COMMANDS;
-        placeholder_length = sizeof(QUICK_PLACEHOLDER_COMMANDS) - 1ULL;
-    }
+    const char *const placeholder = cli_message((mode == CLI_QUICK_EVERYWHERE) ? "quick.placeholder-everywhere"
+                                                : (mode == CLI_QUICK_COMMANDS) ? "quick.placeholder-commands"
+                                                                               : "quick.placeholder-files");
+    const unsigned long long placeholder_length =
+        cellul.len(&(CatenaFinitaCfg){.src = placeholder, .cap = CLI_ERR_MSG_MAX_LEN});
     *args->view_out =
         (CliQuickView){s_quick.open,   mode,          s_quick.text,       s_quick.length,
                        s_quick.caret,  placeholder,   placeholder_length, s_quick.open ? s_quick.rows : 0u,

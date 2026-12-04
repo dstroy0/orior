@@ -194,7 +194,7 @@ EMBED_INLINE int sign_startup(const PgSignCtx *args)
     if (!EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &args->pg->socket, .bytes = startup,
                     .size = body.at))
     {
-        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure,
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .broken = 1,
                    .message = cli_message("mysql.connection-broke-server-closed-2"));
         return 0;
     }
@@ -481,15 +481,9 @@ int cli_pg_signed_in(const CliPgFailurePasswordCtx *args)
                                                 .other = "SSL",
                                                 .other_cap = CLI_POOL_BYTES}) != NULL))
             {
-                memor.cpy(&(MemoriaCfg){
-                    .dst = args->failure->hint,
-                    .src = "The server takes only encrypted connections; impero reaches such a server "
-                           "through an ssh tunnel to a machine beside it.",
-                    .bytes = cellul.len(&(CatenaFinitaCfg){
-                                 .src = "The server takes only encrypted connections; impero reaches such a server "
-                                        "through an ssh tunnel to a machine beside it.",
-                                 .cap = CLI_POOL_BYTES}) +
-                             1u});
+                (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->failure->hint,
+                                                     .src = cli_message("pg-sign.ssl-hint"),
+                                                     .cap = sizeof(args->failure->hint)});
             }
             return 0;
         }

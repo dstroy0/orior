@@ -20,6 +20,9 @@ typedef struct CliMessageCfg CliMessageCfg;
 // the bytes of a locale's tag at max, such as en or pt-BR, with its end
 #define CLI_MESSAGES_TAG 16u
 
+// the size in `sizes` of a value that the message takes to its end
+#define CLI_MESSAGE_WHOLE (~0ULL)
+
 // A catalog that comes with the program: its locale's tag, and its text, `size` bytes. The table holds the catalogs in
 // the order of their tags (plugins_bundled.c, which the build writes)
 typedef struct
@@ -35,8 +38,9 @@ extern const unsigned int g_cli_messages_count;
 // the text. Where no catalog holds the ID, the answer is the ID itself. Thus a text that no catalog has shows its ID
 const char *cli_message(const char *id);
 // The text of the message `id` put on `out`. Each name in braces that `names` holds, `count` of them, takes the value
-// of the same place in `values`. Each name that `number_names` holds, `number_count` of them, takes the number of the
-// same place in `numbers` in decimal. A brace that names nothing in either stays as it is
+// of the same place in `values`. Where `sizes` is not NULL, a value takes the bytes of its size in `sizes`, and a size
+// of CLI_MESSAGE_WHOLE takes the value to its end. Each name that `number_names` holds, `number_count` of them, takes
+// the number of the same place in `numbers` in decimal. A brace that names nothing in either stays as it is
 void cli_message_put(const CliMessageCfg *args);
 // The locale `tag` made the program's, such as de or pt-BR. NULL or "system" takes the locale of the system. A tag that
 // no catalog has takes its language alone, as pt for pt-BR, and English where no catalog has that either. The answer
@@ -51,6 +55,7 @@ struct CliMessageCfg
     VerbaLinea *out;
     const char *const *names;
     const char *const *values;
+    const unsigned long long *sizes;
     unsigned int count;
     const char *const *number_names;
     const unsigned long long *numbers;
