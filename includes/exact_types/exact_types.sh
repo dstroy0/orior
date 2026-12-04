@@ -57,7 +57,7 @@ esac
 # MMgr. On Linux it also holds the words of a program with no C library. One command compiles every source with
 # them, and so no atomic of the command calls into libgcc
 EXACT_TYPES_PLATFORM_PROGRAM=("${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$PLATFORM_TOP" "${FILE_DEFS_LINEA[@]}"
-    "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "${EXACT_TYPES_LIBRARIES[@]}")
+    "${EXACT_TYPES_PLATFORM[@]}" "${EXACT_TYPES_CARCER[@]}" "${PLATFORM_GCOV[@]+"${PLATFORM_GCOV[@]}"}" "${EXACT_TYPES_LIBRARIES[@]}")
 
 source "$EXACT_TYPES_REPO/utils/maint/engine/shared_objects.sh"
 

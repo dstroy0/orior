@@ -425,10 +425,16 @@ def run_suites(root, names, library_built, sanitize=""):
     return totals_printed(len(suites), tests, failures, failing)
 
 
+# The suites of the host that the coverage run takes, by their names in test_matrix.json. Each script builds into
+# build/<name>, with clang and the counters of gcov where the caller sets ORIOR_COVERAGE (includes/platform/platform.sh)
+HOST_COVERAGE = ("sha256", "ed25519", "pbkdf2", "ksg")
+
+
 def coverage_folders(root, target):
     """The folders that hold a coverage build's objects and programs, where each writes its .gcno and .gcda. They are
-    the CLI's, its suites' and the window's checks' (utils/test/ui/gui/gui_test.sh)."""
-    return [os.path.join(root, "build", "cli", target + COVERAGE), run_folder(root, COVERAGE), os.path.join(root, "build", "gui_test" + COVERAGE)]
+    the CLI's, its suites', the window's checks' (utils/test/ui/gui/gui_test.sh) and each suite's of HOST_COVERAGE."""
+    return ([os.path.join(root, "build", "cli", target + COVERAGE), run_folder(root, COVERAGE), os.path.join(root, "build", "gui_test" + COVERAGE)]
+            + [os.path.join(root, "build", name) for name in HOST_COVERAGE])
 
 
 def coverage_built(root, names, library_built):
