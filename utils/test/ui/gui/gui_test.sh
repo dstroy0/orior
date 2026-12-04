@@ -1,0 +1,250 @@
+#!/usr/bin/env bash
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# gui_test.sh: the window's C checked, and one check alone opens a window of its own. ui/cli/build.sh builds the
+# command line's library for this machine. The script compiles the view's modules, the window's, its system body and
+# the checks' cli_check.c once, on all processors. It compiles each *_test.c, at the place of its source under
+# utils/test, and links it against them and the library. Then each check runs from build/gui_test, one at a time, and
+# the script says its exit as the harness reads it. The checks named after it run alone, and so does the frame bench,
+# by its name, with CC as the compiler where set, else clang.
+set -u
+# The checks are guests of the machine: they run niced, below the window and the host's own work.
+if [ -z "${ORIOR_GUEST:-}" ]; then
+    ORIOR_GUEST=1 exec nice -n 9 "$0" "$@"
+fi
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TOP="$(cd "$HERE/../../../.." && pwd)"
+CLI_CHECKS="$TOP/utils/test/ui/cli/support"
+# the folders of the checks, each at the place of the sources it checks: the window's and the modules' of the view
+CHECK_FOLDERS=("$TOP/utils/test/ui/gui/src" "$TOP/utils/test/includes/window" "$TOP/utils/test/includes/glass"
+    "$TOP/utils/test/includes/compositor" "$TOP/utils/test/includes/raster" "$TOP/utils/test/includes/frame_buffer")
+WINDOW="$TOP/ui/gui/src"
+VIEW=("$TOP/includes/arith" "$TOP/includes/utf8" "$TOP/includes/coverage" "$TOP/includes/font" "$TOP/includes/raster" "$TOP/includes/frame_buffer" "$TOP/includes/glass" "$TOP/includes/window" "$TOP/includes/compositor")
+CC="${CC:-clang}"
+
+# the system's body for this machine joins the modules, with the libraries it links. The checks test the body too
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) HOST="x86_64-pc-windows-msvc"; SUFFIX=".exe"; BODY="$TOP/includes/platform/windows/windows_window.c"
+                          LIBRARIES=(-lws2_32 -lsynchronization -lsecur32 -lcrypt32 -lshell32 -ladvapi32 -luser32 -lole32 -luuid -lgdi32 -ldwmapi -ld3d12 -ldxgi -ldxguid) ;;
+    # The body of macOS reaches AppKit through the runtime of Objective-C, and links the frameworks it calls
+    Darwin) HOST="$(uname -m)-apple-darwin"; SUFFIX=""; BODY="$TOP/includes/platform/posix/macos/macos_window.c"
+            LIBRARIES=(-lpthread -lm -lobjc -framework AppKit -framework QuartzCore -framework CoreGraphics -framework CoreFoundation
+                       -framework CoreServices) ;;
+    # The body of Linux speaks the X protocol through its own client, x11_wire.c and x11_wire_requests.c, and links no
+    # library of X. A check of Linux links no C library, as ui/cli/build.sh links the program: linux_runtime.c gives its
+    # entry, and the check defines program_main
+    *) HOST="$(uname -m)-unknown-linux-gnu"; SUFFIX=""; BODY="$TOP/includes/platform/posix/linux/x11_window.c"
+       BODY_CLIENT="$TOP/includes/platform/posix/linux/x11_wire.c"
+       BODY_REQUESTS="$TOP/includes/platform/posix/linux/x11_wire_requests.c"; LIBRARIES=(-nostdlib -static) ;;
+esac
+if [ "$(uname -s)" = "Linux" ] && ldd --version 2>&1 | grep -qi musl; then
+    HOST="$(uname -m)-alpine-linux-musl"
+fi
+# The words that a program with no C library compiles with, as words_of and atomic_words_of in ui/cli/build.sh give
+# them. No math call sets errno, and the atomics of AArch64 are inline
+LIBRARY_WORDS=()
+case "$HOST" in
+    aarch64*linux*) LIBRARY_WORDS=(-fno-math-errno -mno-outline-atomics) ;;
+    *linux*) LIBRARY_WORDS=(-fno-math-errno) ;;
+    *) ;;
+esac
+
+# MMgr's two include roots, embedded_types' headers, and the capabilities that ui/cli/build.sh gives MMgr. A check
+# that includes a CLI header then sees the module layouts that the library has
+MMGR="$TOP/includes/mmgr"
+MMGR_WORDS=(-I "$MMGR/include" -I "$MMGR/src" -I "$TOP/includes/embedded_types/include" -DMMGR_ENABLE_DMA=0
+    -DMMGR_ENABLE_EXTRAM=0 -DMMGR_ALIGN_BYTES=32 -DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1
+    -DMMGR_CARCER_OWNERS=1024u
+    -DMMGR_CARCER_REGIONS=16u -DMMGR_CARCER_REGION_BYTES=4194304u -DMMGR_CARCER_LARGE_REGION_BYTES=68157440u)
+# the window block's parts of the program's own, as ui/cli/build.sh gives them. A check sees the block that the
+# library has
+WINDOW_WORDS=('-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)')
+
+source "$HERE/../sanitized.sh"
+source "$TOP/ui/cli/lto_words.sh"
+# ORIOR_COVERAGE=1 builds the checks for the scan, as ui/cli/build.sh builds its own objects for it. Each module
+# compiles with the counters of gcov, into build/gui_test-coverage. Each check links the library that build.sh
+# builds for coverage, which holds the runtime of the counters, linux_gcov.c, on Linux. No object is bitcode, as gcov
+# reads the objects as the compiler made them. A check that ends adds the counts of its modules to their .gcda
+COVERAGE_SUFFIX=""
+COVERAGE_WORDS=()
+if [ -n "${ORIOR_COVERAGE:-}" ]; then
+    COVERAGE_SUFFIX="-coverage"
+    COVERAGE_WORDS=(--coverage -fprofile-update=atomic)
+    LTO_WORDS=()
+    LINK_WORDS=(--coverage)
+fi
+
+bash "$TOP/ui/cli/build.sh" library "$HOST" || { echo "test exit 1"; exit 1; }
+# the program too, from the same objects: the sessions check starts it as a session's far end
+bash "$TOP/ui/cli/build.sh" "$HOST" || { echo "test exit 1"; exit 1; }
+CLI_NAME="$(awk -F'\t' '$1 == "cli" { print $2 }' "$TOP/bin_names.tsv")"
+LIBRARY="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/lib$CLI_NAME.a"
+export ORIOR_IMP="$TOP/build/cli/$HOST$SANITIZE_SUFFIX$COVERAGE_SUFFIX/$CLI_NAME$SUFFIX"
+RUN="$TOP/build/gui_test$SANITIZE_SUFFIX$COVERAGE_SUFFIX"
+mkdir -p "$RUN"
+sanitized_checks_begin
+# Each check saves its state in a new folder of its own. No check reads or writes the reader's state, and no check
+# reads what another saved
+export ORIOR_HOME="$RUN/home"
+# the checks run the tree's language server, which reads the database under build/, and a tree new to this machine has none
+if [ ! -f "$TOP/build/compile_commands.json" ]; then
+    "$(command -v python3 || command -v python)" "$TOP/utils/maint/engine/clangd_database.py" > /dev/null || exit 1
+fi
+
+# The modules a check can call, compiled here with the check's clock. They are every source of the view and the
+# window, without the program's own. They also take the body of this system from the folders of the platform
+MODULES=()
+[ -n "$BODY" ] && MODULES+=("$BODY")
+[ -n "${BODY_CLIENT:-}" ] && MODULES+=("$BODY_CLIENT")
+[ -n "${BODY_REQUESTS:-}" ] && MODULES+=("$BODY_REQUESTS")
+while IFS= read -r source; do
+    case "$source" in
+        */main.c) ;;
+        *) MODULES+=("$source") ;;
+    esac
+done < <(find "$WINDOW" "${VIEW[@]}" -name '*.c' | sort)
+
+# the check `<name>_test.c` in the folder that holds it, else in the first folder, where its compile says it is not
+check_of() {
+    local folder
+    for folder in "${CHECK_FOLDERS[@]}"; do
+        if [ -f "$folder/$1_test.c" ]; then
+            echo "$folder/$1_test.c"
+            return
+        fi
+    done
+    echo "${CHECK_FOLDERS[0]}/$1_test.c"
+}
+
+# a name is a check, `<name>_test.c`, or a program of its own here, `<name>.c`, as the frame bench is. With no name,
+# every check runs, in the order of their names across the folders
+TESTS=()
+for named in "$@"; do
+    if [ -f "$HERE/$named.c" ]; then
+        TESTS+=("$HERE/$named.c")
+    else
+        TESTS+=("$(check_of "$named")")
+    fi
+done
+if [ "${#TESTS[@]}" -eq 0 ]; then
+    while IFS= read -r found; do
+        TESTS+=("$found")
+    done < <(for folder in "${CHECK_FOLDERS[@]}"; do
+        for check in "$folder"/*_test.c; do
+            [ -f "$check" ] && printf '%s\t%s\n' "$(basename "$check")" "$check"
+        done
+    done | sort | cut -f2)
+fi
+
+# A check takes -O1, which builds fast. A program of its own here, the bench, takes the window's own -O2. A coverage
+# build keeps them. The checks of the window wait on the clock, and at -O0 they answer too slowly for their waits
+optimized_of() {
+    case "$1" in
+        *_test.c) echo -O1 ;;
+        *) echo -O2 ;;
+    esac
+}
+COMPILE_WORDS=("--target=$HOST" -std=c11 -g ${LTO_WORDS[@]+"${LTO_WORDS[@]}"} ${SANITIZE_WORDS[@]+"${SANITIZE_WORDS[@]}"} "${MMGR_WORDS[@]}" "${WINDOW_WORDS[@]}"
+    ${LIBRARY_WORDS[@]+"${LIBRARY_WORDS[@]}"} ${COVERAGE_WORDS[@]+"${COVERAGE_WORDS[@]}"} -Dcli_clock_milliseconds=test_clock_milliseconds)
+
+# The jobs that run at once: a compile for each processor, and fewer links, as each link optimizes the whole program on
+# all processors itself
+PROCESSORS="$(nproc 2>/dev/null || echo 4)"
+LINKS=$(( PROCESSORS / 4 ))
+[ "$LINKS" -ge 2 ] || LINKS=2
+
+# "$@" run in the background after a job ends, where $LIMIT jobs run already. A bash before 4.3 has no wait for the
+# next job, as the bash 3.2 of macOS, and looks again after a tenth of a second
+WAIT_NEXT=0
+if [ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 3 ]; }; then
+    WAIT_NEXT=1
+fi
+pool_run() {
+    while [ "$(jobs -rp | wc -l)" -ge "$LIMIT" ]; do
+        if [ "$WAIT_NEXT" -eq 1 ]; then
+            wait -n
+        else
+            sleep 0.1
+        fi
+    done
+    "$@" &
+}
+
+# The modules, the checks' support and the check clock are the same in each check. The script compiles them once at
+# each optimization that a check takes, each object under a name from its path. Each check links them
+OBJECTS="$RUN/objects"
+SHARED=("${MODULES[@]}" "$CLI_CHECKS/cli_check.c" "$HERE/test_clock.c")
+compile_one() {
+    local optimized="$1" source="$2" object="$3"
+    "$CC" "${COMPILE_WORDS[@]}" "$optimized" -c -o "$object" "$source" > "$object.log" 2>&1 || : > "$object.failed"
+}
+# The optimizations whose objects the script compiled, each between spaces. The bash 3.2 of macOS has no reference to
+# a list by its name, and thus each folder's objects come again from the shared sources
+COMPILED=" "
+LIMIT="$PROCESSORS"
+for test in "${TESTS[@]}"; do
+    optimized="$(optimized_of "$test")"
+    case "$COMPILED" in
+        *" $optimized "*) continue ;;
+        *) ;;
+    esac
+    COMPILED="$COMPILED$optimized "
+    folder="$OBJECTS/${optimized#-}"
+    rm -rf "$folder"
+    mkdir -p "$folder"
+    for source in "${SHARED[@]}"; do
+        relative="${source#"$TOP"/}"
+        pool_run compile_one "$optimized" "$source" "$folder/${relative//\//_}.o"
+    done
+done
+wait
+SHARED_FAILED=0
+for failed in "$OBJECTS"/*/*.failed; do
+    [ -f "$failed" ] || continue
+    echo "  build failed: ${failed%.o.failed} did not compile"
+    tail -20 "${failed%.failed}.log"
+    SHARED_FAILED=1
+done
+if [ "$SHARED_FAILED" -ne 0 ]; then
+    echo "test exit 1"
+    exit 1
+fi
+
+# Each check compiled and linked against the shared objects, the links at once to $LINKS. A check that does not build
+# leaves its log and a mark
+link_one() {
+    local test="$1" name="$2" optimized="$3" source relative
+    local objects=()
+    for source in "${SHARED[@]}"; do
+        relative="${source#"$TOP"/}"
+        objects+=("$OBJECTS/${optimized#-}/${relative//\//_}.o")
+    done
+    "$CC" "${COMPILE_WORDS[@]}" "$optimized" ${LINK_WORDS[@]+"${LINK_WORDS[@]}"} -o "$RUN/$name$SUFFIX" "$test" "${objects[@]}" \
+        "$LIBRARY" "${LIBRARIES[@]}" > "$RUN/$name.log" 2>&1 || : > "$RUN/$name.failed"
+}
+LIMIT="$LINKS"
+for test in "${TESTS[@]}"; do
+    name="$(basename "$test" .c)"
+    rm -f "$RUN/$name.failed"
+    pool_run link_one "$test" "$name" "$(optimized_of "$test")"
+done
+wait
+
+# The checks run one at a time, in their order, as a check can open a window of its own
+for test in "${TESTS[@]}"; do
+    name="$(basename "$test" .c)"
+    echo "== $name"
+    if [ -f "$RUN/$name.failed" ]; then
+        echo "  build failed: $name did not compile"
+        tail -20 "$RUN/$name.log"
+        echo "test exit 1"
+        continue
+    fi
+    rm -rf "$ORIOR_HOME"
+    mkdir -p "$ORIOR_HOME"
+    (cd "$RUN" && "./$name$SUFFIX")
+    sanitized_exit "$name" "$RUN" "$?"
+    echo "test exit $?"
+done

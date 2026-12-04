@@ -78,6 +78,6 @@ No code uses these types now.
 
 - clangd marks `GUI_BLOCK_TAB_BEADS` as undeclared at `ui/gui/src/preferences.c:1795` and `ui/gui/src/tabs.c:273`. The
   build defines it through `-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)` in `ui/cli/build.sh:117` and
-  `utils/test/src/ui/gui/gui_test.sh:44`. The editor's compile flags do not have that definition.
+  `utils/test/ui/gui/gui_test.sh:62`. The editor's compile flags do not have that definition.
 - clangd marks the member `export` at `ui/cli/src/databases/db.h:352` as an error. Thus clangd reads the header as
   C++, where `export` is a keyword. In C it is a plain name, and the C build compiles it.

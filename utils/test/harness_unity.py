@@ -427,7 +427,7 @@ def run_suites(root, names, library_built, sanitize=""):
 
 def coverage_folders(root, target):
     """The folders that hold a coverage build's objects and programs, where each writes its .gcno and .gcda. They are
-    the CLI's, its suites' and the window's checks' (utils/test/src/ui/gui/gui_test.sh)."""
+    the CLI's, its suites' and the window's checks' (utils/test/ui/gui/gui_test.sh)."""
     return [os.path.join(root, "build", "cli", target + COVERAGE), run_folder(root, COVERAGE), os.path.join(root, "build", "gui_test" + COVERAGE)]
 
 

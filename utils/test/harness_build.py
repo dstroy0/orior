@@ -272,13 +272,19 @@ def cmd_source_syntax(a):
 def cmd_source_tests_syntax(a):
     os.makedirs(OUT, exist_ok=True)
     listed = os.path.join(OUT, "tests_syntax.txt")
-    top = os.path.join(ROOT, "utils", "test", "src", "ui")
     unity = os.path.join(ROOT, "build", "unity", "src")
+    # The tests of the window and the CLI mirror their sources. They are each C file under utils/test/ui, and each
+    # *_test.c and test_*.c under utils/test/includes
     sources = [
         os.path.join(folder, name)
-        for folder, _, names in os.walk(top)
+        for folder, _, names in os.walk(os.path.join(ROOT, "utils", "test", "ui"))
         for name in names
         if name.endswith(".c") and (name != "unity_runner.c")
+    ] + [
+        os.path.join(folder, name)
+        for folder, _, names in os.walk(os.path.join(ROOT, "utils", "test", "includes"))
+        for name in names
+        if name.endswith(".c") and (name.endswith("_test.c") or name.startswith("test_"))
     ]
 
     def errors_of(source):

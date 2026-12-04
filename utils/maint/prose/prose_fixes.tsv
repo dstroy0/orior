@@ -4017,4 +4017,4 @@ includes/mmgr/tools/dev_env/nsconv.py	why this steps over literals	this steps ov
 utils/test/harness_cu.py	no C caller could spell	no C caller could write
 utils/test/harness_cu.py	checks, so one include path serves them all	checks, and one include path serves them all
 utils/test/ui/cli/src/databases/test_db_grid/test_db_grid.c	inside the stretch reads nothing more	inside the stretch reads nothing
-utils/test/src/ui/gui/comms_test.c	over the ground, so each is told	over the ground, and each is told
+utils/test/ui/gui/src/comms_test.c	over the ground, so each is told	over the ground, and each is told
