@@ -1459,7 +1459,6 @@ utils/test/ui/cli/src/preview/test_preview/test_preview.c	10
 utils/test/ui/cli/src/print/test_ipp/test_ipp.c	1
 utils/test/ui/cli/src/print/test_page/test_page.c	2
 utils/test/ui/cli/src/print/test_raster/test_raster.c	1
-utils/test/ui/cli/src/programs/test_binary/test_binary.c	5
 utils/test/ui/cli/src/programs/test_disasm_verify/test_disasm_verify.c	2
 utils/test/ui/cli/src/programs/test_executables/test_executables.c	5
 utils/test/ui/cli/src/programs/test_sea/test_sea.c	3

@@ -111,9 +111,7 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
                                                                  .other_cap = CLI_POOL_BYTES}) != NULL)))
         {
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
-                       .text =
-                           "NuGet has no package source to fetch the build's packages from; `dotnet nuget add source "
-                           "https://api.nuget.org/v3/index.json -n nuget.org` adds nuget.org");
+                       .text = cli_message("executables-advice.nuget-no-source"));
         }
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     }
@@ -168,9 +166,7 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
                  EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "linking with `"))
         {
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
-                       .text =
-                           "linking for the target chosen needs that system's linker: the musl targets link here with "
-                           "rust-lld, and a Linux GNU or macOS target links with cargo-zigbuild where it is installed");
+                       .text = cli_message("executables-advice.cross-linker"));
         }
         g_platform_guard->persistent_buf_release(read, g_cli_executables_owner);
     }
@@ -489,10 +485,12 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
         VerbaLinea line = {print_buf, sizeof(print_buf), 0ULL};
         if (unfound.found)
         {
-            mmgr_line_put_n(&line, module, length);
-            mmgr_line_put(&line,
-                          " is not in the frozen program: PyInstaller found it nowhere in the Python that ran it; "
-                          "install it there and build again");
+            cli_message_put(&(CliMessageCfg){.id = "executables-advice.module-missing",
+                                             .out = &line,
+                                             .names = (const char *const[]){"module"},
+                                             .values = (const char *const[]){module},
+                                             .sizes = (const unsigned long long[]){length},
+                                             .count = 1u});
         }
         else
         {

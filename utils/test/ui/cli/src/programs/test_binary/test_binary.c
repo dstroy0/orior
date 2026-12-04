@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_binary.c: the program reader: a Windows program gives its imports and delayed imports, on Windows a library only impero finds is
-// reported and copied beside the program, and a Linux program gives its needs, run paths and glibc
+// test_binary.c: the program reader. A Windows program gives its imports and delayed imports. On Windows, the report
+// names a library that only impero finds, and the copy puts it beside the program. A Linux program gives its needs,
+// run paths and glibc
 #include "ui/cli/src/programs/binary.h"
 #include "../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "utils/test/ui/cli/support/cli_unity.h"
@@ -114,7 +115,7 @@ static void name_copied(const CliEachNameCfg *args)
     mmgr_line_ch(copied, '\n');
 }
 
-// the library `name` of the report is found as `found`, loaded by `by` where that is not NULL
+// the reader finds the library `name` of the report as `found`, and `by` loads it where `by` is not NULL
 static void assert_found(const char *name, unsigned int found, const char *by)
 {
     const CliLibrary *library = NULL;
@@ -130,7 +131,8 @@ static void assert_found(const char *name, unsigned int found, const char *by)
     }
 }
 
-// a program importing a library in orior's folders that imports a missing one, read into s_report
+// a program that imports a library in the folders of orior, which imports a library that is not there, read into
+// s_report
 static void program_read(void)
 {
     static const char *const s_main[3] = {"kernel32.dll", "helper.dll", "nowhere.dll"};
@@ -242,7 +244,8 @@ void test_windows_the_library_only_impero_finds_is_reported(void)
     s_report_lines.at = 0ULL;
     EMBED_CALL(cli_binary_report.report_print, CliBinaryReportCfg, .report_read = &s_report, .sink = sink);
     (void)mmgr_line_finish(&s_report_lines);
-    CLI_TEST_ASSERT_CONTAINS("helper.dll, which main.exe loads, is found through the folders impero puts on its PATH", s_lines);
+    CLI_TEST_ASSERT_CONTAINS("helper.dll, which main.exe loads, is found through the folders impero adds to PATH",
+                             s_lines);
 #else
     TEST_IGNORE_MESSAGE("the Windows loader's search");
 #endif
