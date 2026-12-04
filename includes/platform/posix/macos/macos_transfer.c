@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// macos_transfer.c: a region of the transfer layer on macOS, an unlinked file in the reader's own temporary folder,
-// and copied whole into a region of this process's own as it comes from another process (../posix_systems.h)
+// macos_transfer.c: a region of the transfer layer on macOS. The region is an unlinked file in the reader's own
+// temporary folder. A region from another process goes whole into a region of this process's own (../posix_systems.h)
 #if defined(__APPLE__)
 // sendmsg's control headers and pread are POSIX, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
 #include "../../../../ui/cli/src/comms/transfer.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 #include "../posix_systems.h"
 
 #if defined(__APPLE__)
@@ -22,7 +23,7 @@ int cli_transfer_memory_opened(VerbaLinea *err_msg)
     char path[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(err_msg, "the system gave no secret");
+        mmgr_line_put(err_msg, cli_message("interface.no-secret"));
         return -1;
     }
     VerbaLinea named = {name, sizeof(name), 0ULL};
@@ -70,7 +71,7 @@ const void *cli_transfer_region_taken(int fd, unsigned long long length, unsigne
     void *const view = mmap(NULL, (embed_word)capacity, PROT_READ | PROT_WRITE, MAP_SHARED, own, 0);
     if (view == MAP_FAILED)
     {
-        cli_transfer_failed(err_msg, "the system showed no region");
+        cli_transfer_failed(err_msg, cli_message("transfer.not-mapped"));
         close(own);
         return NULL;
     }
@@ -79,11 +80,12 @@ const void *cli_transfer_region_taken(int fd, unsigned long long length, unsigne
         const ssize_t got = pread(fd, (unsigned char *)view + at, (embed_word)(length - at), (off_t)at);
         if (got <= 0)
         {
-            mmgr_line_put(err_msg, "the region ended at ");
-            mmgr_line_decimal(err_msg, at, 1u);
-            mmgr_line_put(err_msg, " of its ");
-            mmgr_line_decimal(err_msg, length, 1u);
-            mmgr_line_put(err_msg, " bytes");
+            const unsigned long long numbers[2] = {at, length};
+            cli_message_put(&(CliMessageCfg){.id = "transfer.region-ended",
+                                             .out = err_msg,
+                                             .number_names = (const char *const[]){"at", "bytes"},
+                                             .numbers = numbers,
+                                             .number_count = 2u});
             munmap(view, (embed_word)capacity);
             close(own);
             return NULL;

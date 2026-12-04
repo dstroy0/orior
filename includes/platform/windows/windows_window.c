@@ -14,6 +14,7 @@
 #define UNICODE
 #define _UNICODE
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/gui/src/system.h"
 
 #include "../../../ui/cli/src/command_line/cli_internal.h"
@@ -1130,7 +1131,7 @@ static BOOL CALLBACK system_monitor_measure(HMONITOR monitor, HDC context, LPREC
 
 void gui_system_display_max(const GuiSystemWidthCfg *args)
 {
-    // the system's pixels, not its scaled ones: the first the program asks of the system
+    // the first request of the program to the system: its true pixels, and not the scaled pixels
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     unsigned int *width = args->width;
     unsigned int *height = args->height;
@@ -1161,7 +1162,7 @@ static GuiSystem *system_window_init(const SystemWindowsCtx *args)
     }
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, "the program's three windows already are");
+        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
         return NULL;
     }
     memor.set(&(MemoriaCfg){.dst = system, .val = 0, .bytes = sizeof(*system)});
@@ -1179,7 +1180,7 @@ static GuiSystem *system_window_init(const SystemWindowsCtx *args)
     if ((RegisterClassExW(&class_of) == 0) && (GetLastError() != ERROR_CLASS_ALREADY_EXISTS))
     {
         system->taken = 0;
-        mmgr_line_put(args->err_msg, "the window's class could not be registered");
+        mmgr_line_put(args->err_msg, cli_message("window.class-not-registered"));
         return NULL;
     }
     wchar_t width_title[CLI_NAME_MAX_LEN];
@@ -1196,7 +1197,7 @@ static GuiSystem *system_window_init(const SystemWindowsCtx *args)
     if (system->window == NULL)
     {
         system->taken = 0;
-        mmgr_line_put(args->err_msg, "the window could not be made");
+        mmgr_line_put(args->err_msg, cli_message("window.not-created"));
         return NULL;
     }
     SetWindowLongPtrW(system->window, GWLP_USERDATA, (LONG_PTR)system);
@@ -1583,9 +1584,9 @@ int gui_system_scale(const GuiSystemPositionCfg *args)
     return EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = args->system_read->window);
 }
 
-// A pointer's own surface: a layered window over every window that takes no input. The memory context holds its
-// picture's bitmap, a top-down 32-bit bitmap of the largest picture, with the bitmap the context held first. Also
-// recorded: the picture's bits and size, whether the surface shows, and whether it failed to open
+// A pointer's own surface: a WS_EX_LAYERED window over every window, and it takes no input. The memory context has
+// its picture's bitmap, a top-down 32-bit bitmap of the largest picture. It keeps the bitmap that the context had
+// first. The record also has the picture's bits and size, whether the surface shows, and whether it failed to open
 typedef struct
 {
     HWND window;

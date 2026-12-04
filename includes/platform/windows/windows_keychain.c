@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_keychain.c: a secret stored in Windows' Credential Manager, a generic credential named "orior", its service
-// and its account, such as "orior database" and a connection's account, on this machine alone
+// windows_keychain.c: a secret in Windows' Credential Manager. It is a generic credential with the name "orior", its
+// service and its account, as "orior database" and a connection's account. It stays on this machine alone
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/text/json_tree.h"
 
 #if defined(_WIN32)
@@ -49,8 +50,12 @@ int cli_keychain_store(const CliErrMsgServiceCtx *args)
     credential.Persist = CRED_PERSIST_LOCAL_MACHINE;
     if (!CredWriteW(&credential, 0u))
     {
-        mmgr_line_put(args->err_msg, "the keychain did not store the secret: Windows reported ");
-        mmgr_line_decimal(args->err_msg, GetLastError(), 1u);
+        const unsigned long long code = GetLastError();
+        cli_message_put(&(CliMessageCfg){.id = "keychain.not-stored",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &code,
+                                         .number_count = 1u});
         return 0;
     }
     return 1;

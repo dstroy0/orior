@@ -147,22 +147,22 @@ int program_main(int argc, char **argv)
              "test_the_plugins_list_whose_cell_the_pool_refuses_says_so", 327);
     run_test(test_a_new_plugin_takes_its_name_and_each_flag, "test_a_new_plugin_takes_its_name_and_each_flag", 335);
     run_test(test_a_new_plugin_whose_block_comment_has_no_closing_is_refused,
-             "test_a_new_plugin_whose_block_comment_has_no_closing_is_refused", 351);
+             "test_a_new_plugin_whose_block_comment_has_no_closing_is_refused", 372);
     run_test(test_a_new_plugin_refuses_a_flag_it_does_not_take_or_one_with_no_value,
-             "test_a_new_plugin_refuses_a_flag_it_does_not_take_or_one_with_no_value", 358);
-    run_test(test_a_new_plugin_that_cannot_be_made_says_why, "test_a_new_plugin_that_cannot_be_made_says_why", 368);
+             "test_a_new_plugin_refuses_a_flag_it_does_not_take_or_one_with_no_value", 379);
+    run_test(test_a_new_plugin_that_cannot_be_made_says_why, "test_a_new_plugin_that_cannot_be_made_says_why", 389);
     run_test(test_a_flag_named_past_a_line_is_refused_with_an_empty_line,
-             "test_a_flag_named_past_a_line_is_refused_with_an_empty_line", 379);
+             "test_a_flag_named_past_a_line_is_refused_with_an_empty_line", 400);
     run_test(test_a_new_plugin_whose_cells_the_pool_refuses_says_so,
-             "test_a_new_plugin_whose_cells_the_pool_refuses_says_so", 393);
+             "test_a_new_plugin_whose_cells_the_pool_refuses_says_so", 414);
     run_test(test_a_toolchain_added_takes_its_name_and_each_flag, "test_a_toolchain_added_takes_its_name_and_each_flag",
-             404);
-    run_test(test_a_toolchain_needs_its_name_first, "test_a_toolchain_needs_its_name_first", 422);
+             425);
+    run_test(test_a_toolchain_needs_its_name_first, "test_a_toolchain_needs_its_name_first", 445);
     run_test(test_a_toolchain_flag_with_no_value_or_that_add_does_not_know_is_refused,
-             "test_a_toolchain_flag_with_no_value_or_that_add_does_not_know_is_refused", 433);
-    run_test(test_a_toolchain_that_cannot_be_added_says_why, "test_a_toolchain_that_cannot_be_added_says_why", 445);
+             "test_a_toolchain_flag_with_no_value_or_that_add_does_not_know_is_refused", 456);
+    run_test(test_a_toolchain_that_cannot_be_added_says_why, "test_a_toolchain_that_cannot_be_added_says_why", 468);
     run_test(test_a_toolchain_whose_cells_the_pool_refuses_says_so,
-             "test_a_toolchain_whose_cells_the_pool_refuses_says_so", 455);
+             "test_a_toolchain_whose_cells_the_pool_refuses_says_so", 478);
 
     return UNITY_END();
 }

@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_interface.c: the interface on Linux and macOS: a socket in a folder only the reader can open, the process at
-// the other end of each connection as the system reports it, and each descriptor that comes with the bytes read queued
-// for the frame that names it
+// posix_interface.c: the interface on Linux and macOS. The socket is in a folder that only the reader can open. The
+// system reports the process at the other end of each connection. Each descriptor that comes with the bytes goes into
+// a queue for the frame that names it
 #include "../../../ui/cli/src/comms/interface_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "platform_posix.h"
 
 #if !defined(_WIN32)
@@ -26,9 +27,16 @@ typedef struct
 EMBED_INLINE void ipc_fail(const PosixInterfaceCtx *args)
 {
     const int error = kernel_error_last();
-    mmgr_line_put(args->err_msg, args->what);
-    mmgr_line_put(args->err_msg, ": the system reported ");
-    mmgr_line_decimal(args->err_msg, (unsigned long long)error, 1u);
+    // the system's error numbers are above 0
+    const unsigned long long code = (unsigned long long)error;
+    cli_message_put(&(CliMessageCfg){.id = "system.error",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"what"},
+                                     .values = &args->what,
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"code"},
+                                     .numbers = &code,
+                                     .number_count = 1u});
 }
 
 // the socket address of the path `path` into `address`: 1, or 0 where the path is longer than a socket's name fits
@@ -68,7 +76,7 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
     char folder[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(args->err_msg, "the system gave no secret");
+        mmgr_line_put(args->err_msg, cli_message("interface.no-secret"));
         return 0;
     }
     VerbaLinea named = {name, sizeof(name), 0ULL};
@@ -92,8 +100,12 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
     KernelAddressLocal bound;
     if (!EMBED_CALL(ipc_address, PosixInterfaceCtx, .path = args->address, .address = &bound))
     {
-        mmgr_line_put(args->err_msg, args->address);
-        mmgr_line_put(args->err_msg, ": the path is longer than a socket's name fits");
+        const char *const named_path = args->address;
+        cli_message_put(&(CliMessageCfg){.id = "interface.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     const int fd = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
@@ -132,7 +144,8 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     } while ((fd < 0) && (kernel_error_last() == KERNEL_EINTR));
     if (fd < 0)
     {
-        EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg, .what = "no process joined");
+        EMBED_CALL(ipc_fail, PosixInterfaceCtx, .err_msg = args->err_msg,
+                   .what = cli_message("interface.no-process-joined-what"));
         return 0;
     }
     EMBED_CALL(ipc_end_init, PosixInterfaceCtx, .end = args->end, .fd = fd);
@@ -145,8 +158,12 @@ int cli_ipc_connect(const CliIpcCtx *args)
     KernelAddressLocal joined;
     if (!EMBED_CALL(ipc_address, PosixInterfaceCtx, .path = args->address_read, .address = &joined))
     {
-        mmgr_line_put(args->err_msg, args->address_read);
-        mmgr_line_put(args->err_msg, ": the path is longer than a socket's name fits");
+        const char *const named_path = args->address_read;
+        cli_message_put(&(CliMessageCfg){.id = "interface.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     const int fd = kernel_socket(KERNEL_AF_UNIX, KERNEL_SOCK_STREAM, 0);
@@ -248,7 +265,7 @@ int cli_ipc_transferred_over(const CliIpcErrMsgCtx *args)
     const int fd = cli_ipc_err_msg_internal.descriptor(args);
     if (fd < 0)
     {
-        mmgr_line_put(args->err_msg, "a transfer came with no region");
+        mmgr_line_put(args->err_msg, cli_message("interface.no-region"));
         return 0;
     }
     return EMBED_CALL(cli_transfer_region.region_receive, CliTransferRegionCfg, .region = args->region_out,

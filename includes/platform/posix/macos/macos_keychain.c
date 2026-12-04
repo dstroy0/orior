@@ -6,7 +6,7 @@
 
 #if defined(__APPLE__)
 
-const char g_cli_keychain_program[] = "security";
+const char g_cli_keychain_program[] = "keychain.program-macos";
 
 int cli_keychain_store_started(const char *named, const CliErrMsgServiceCtx *args, CliRunResult *run_result,
                                VerbaLinea *err_buf)

@@ -170,53 +170,53 @@ int program_main(int argc, char **argv)
 #endif
     UnityBegin("utils/test/ui/cli/src/debug/test_debug_find/test_debug_find.c");
     run_test(test_a_language_that_no_toolchain_debugs_names_no_debugger,
-             "test_a_language_that_no_toolchain_debugs_names_no_debugger", 285);
+             "test_a_language_that_no_toolchain_debugs_names_no_debugger", 296);
     run_test(test_a_language_whose_debuggers_are_not_found_names_each_toolchain,
-             "test_a_language_whose_debuggers_are_not_found_names_each_toolchain", 295);
+             "test_a_language_whose_debuggers_are_not_found_names_each_toolchain", 306);
     run_test(test_the_first_toolchain_whose_folder_holds_its_debugger_gives_the_adapter,
-             "test_the_first_toolchain_whose_folder_holds_its_debugger_gives_the_adapter", 310);
-    run_test(test_the_toolchain_named_ahead_is_searched_first, "test_the_toolchain_named_ahead_is_searched_first", 329);
+             "test_the_first_toolchain_whose_folder_holds_its_debugger_gives_the_adapter", 321);
+    run_test(test_the_toolchain_named_ahead_is_searched_first, "test_the_toolchain_named_ahead_is_searched_first", 340);
     run_test(test_a_toolchain_found_without_its_debugger_gives_way_to_the_next,
-             "test_a_toolchain_found_without_its_debugger_gives_way_to_the_next", 342);
+             "test_a_toolchain_found_without_its_debugger_gives_way_to_the_next", 353);
     run_test(test_a_build_tool_that_is_not_found_builds_nothing, "test_a_build_tool_that_is_not_found_builds_nothing",
-             354);
+             365);
     run_test(test_a_cmake_program_builds_its_target_in_its_configuration,
-             "test_a_cmake_program_builds_its_target_in_its_configuration", 362);
-    run_test(test_a_meson_program_compiles_its_target, "test_a_meson_program_compiles_its_target", 370);
-    run_test(test_a_build_tool_that_cannot_start_says_why, "test_a_build_tool_that_cannot_start_says_why", 377);
+             "test_a_cmake_program_builds_its_target_in_its_configuration", 373);
+    run_test(test_a_meson_program_compiles_its_target, "test_a_meson_program_compiles_its_target", 381);
+    run_test(test_a_build_tool_that_cannot_start_says_why, "test_a_build_tool_that_cannot_start_says_why", 388);
     run_test(test_a_failed_build_reports_the_last_lines_that_are_not_blank,
-             "test_a_failed_build_reports_the_last_lines_that_are_not_blank", 385);
+             "test_a_failed_build_reports_the_last_lines_that_are_not_blank", 396);
     run_test(test_a_failed_build_whose_output_the_pool_cannot_hold_reports_its_target,
-             "test_a_failed_build_whose_output_the_pool_cannot_hold_reports_its_target", 397);
+             "test_a_failed_build_whose_output_the_pool_cannot_hold_reports_its_target", 409);
     run_test(test_a_language_with_no_build_of_its_own_needs_none, "test_a_language_with_no_build_of_its_own_needs_none",
-             409);
+             421);
     run_test(test_a_build_whose_compiler_is_not_found_names_each_toolchain,
-             "test_a_build_whose_compiler_is_not_found_names_each_toolchain", 417);
+             "test_a_build_whose_compiler_is_not_found_names_each_toolchain", 429);
     run_test(test_a_build_by_the_files_extension_runs_its_words_into_build_debug,
-             "test_a_build_by_the_files_extension_runs_its_words_into_build_debug", 426);
+             "test_a_build_by_the_files_extension_runs_its_words_into_build_debug", 438);
     run_test(test_a_program_takes_the_ending_of_the_system_in_place_of_its_own,
-             "test_a_program_takes_the_ending_of_the_system_in_place_of_its_own", 443);
+             "test_a_program_takes_the_ending_of_the_system_in_place_of_its_own", 455);
     run_test(test_a_build_of_the_language_alone_finds_its_programs_in_the_compilers_folder,
-             "test_a_build_of_the_language_alone_finds_its_programs_in_the_compilers_folder", 455);
+             "test_a_build_of_the_language_alone_finds_its_programs_in_the_compilers_folder", 467);
     run_test(test_a_file_with_no_extension_or_a_leading_dot_builds_by_its_language_alone,
-             "test_a_file_with_no_extension_or_a_leading_dot_builds_by_its_language_alone", 465);
+             "test_a_file_with_no_extension_or_a_leading_dot_builds_by_its_language_alone", 477);
     run_test(test_a_name_that_starts_with_its_dot_keeps_it_before_the_ending_of_the_system,
-             "test_a_name_that_starts_with_its_dot_keeps_it_before_the_ending_of_the_system", 477);
+             "test_a_name_that_starts_with_its_dot_keeps_it_before_the_ending_of_the_system", 489);
     run_test(test_a_compiler_with_no_folder_finds_its_programs_in_none,
-             "test_a_compiler_with_no_folder_finds_its_programs_in_none", 487);
+             "test_a_compiler_with_no_folder_finds_its_programs_in_none", 499);
     run_test(test_a_build_whose_words_the_pool_cannot_hold_says_so,
-             "test_a_build_whose_words_the_pool_cannot_hold_says_so", 498);
+             "test_a_build_whose_words_the_pool_cannot_hold_says_so", 510);
     run_test(test_a_build_word_whose_program_is_not_in_the_compilers_folder_names_it,
-             "test_a_build_word_whose_program_is_not_in_the_compilers_folder_names_it", 509);
-    run_test(test_a_build_of_no_words_says_it_has_no_program, "test_a_build_of_no_words_says_it_has_no_program", 520);
+             "test_a_build_word_whose_program_is_not_in_the_compilers_folder_names_it", 521);
+    run_test(test_a_build_of_no_words_says_it_has_no_program, "test_a_build_of_no_words_says_it_has_no_program", 532);
     run_test(test_a_build_in_a_tree_whose_build_folder_cannot_be_made_says_so,
-             "test_a_build_in_a_tree_whose_build_folder_cannot_be_made_says_so", 529);
-    run_test(test_a_build_that_cannot_start_says_why, "test_a_build_that_cannot_start_says_why", 548);
-    run_test(test_a_build_that_ran_past_its_time_says_so, "test_a_build_that_ran_past_its_time_says_so", 558);
+             "test_a_build_in_a_tree_whose_build_folder_cannot_be_made_says_so", 541);
+    run_test(test_a_build_that_cannot_start_says_why, "test_a_build_that_cannot_start_says_why", 564);
+    run_test(test_a_build_that_ran_past_its_time_says_so, "test_a_build_that_ran_past_its_time_says_so", 574);
     run_test(test_a_failed_build_reports_its_errors_then_its_output_trimmed,
-             "test_a_failed_build_reports_its_errors_then_its_output_trimmed", 568);
+             "test_a_failed_build_reports_its_errors_then_its_output_trimmed", 584);
     run_test(test_a_failed_build_that_wrote_nothing_reports_no_text,
-             "test_a_failed_build_that_wrote_nothing_reports_no_text", 585);
+             "test_a_failed_build_that_wrote_nothing_reports_no_text", 601);
 
     return UNITY_END();
 }

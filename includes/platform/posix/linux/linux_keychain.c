@@ -6,7 +6,7 @@
 
 #if defined(__linux__)
 
-const char g_cli_keychain_program[] = "secret-tool, which stores secrets in the Secret Service";
+const char g_cli_keychain_program[] = "keychain.program-linux";
 
 int cli_keychain_store_started(const char *named, const CliErrMsgServiceCtx *args, CliRunResult *run_result,
                                VerbaLinea *err_buf)

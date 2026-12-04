@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_runner.c: the bash that runs the tree's scripts on Windows: Git's, found beside git itself, because the bash
-// System32 offers is WSL's and reads none of these paths
+// windows_runner.c: the bash that runs the tree's scripts on Windows. It is Git's bash, beside git itself. The bash in
+// System32 is WSL's, and it reads none of these paths
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/runs/runner.h"
 #include "../../../ui/cli/src/text/text.h"
 #include "../../../ui/cli/src/toolchains/toolchains.h"
@@ -72,7 +73,7 @@ int cli_runner_system_bash(const CliRunnerNameCfg *args)
             return 1;
         }
     }
-    mmgr_line_put(args->err_msg, "no Git bash found: install Git for Windows, or name a bash in ORIOR_BASH");
+    mmgr_line_put(args->err_msg, cli_message("runner.no-bash"));
     return 0;
 }
 #endif

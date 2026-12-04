@@ -230,23 +230,23 @@ int program_main(int argc, char **argv)
     run_test(test_validate_prints_a_passing_files_verdict, "test_validate_prints_a_passing_files_verdict", 574);
     run_test(test_validate_prints_each_check_each_finding_and_a_failing_verdict,
              "test_validate_prints_each_check_each_finding_and_a_failing_verdict", 581);
-    run_test(test_validate_with_json_prints_each_report_whole, "test_validate_with_json_prints_each_report_whole", 605);
+    run_test(test_validate_with_json_prints_each_report_whole, "test_validate_with_json_prints_each_report_whole", 606);
     run_test(test_validate_with_json_of_a_report_that_is_no_json_prints_nothing_of_it,
-             "test_validate_with_json_of_a_report_that_is_no_json_prints_nothing_of_it", 612);
-    run_test(test_format_takes_files_and_check_alone, "test_format_takes_files_and_check_alone", 620);
+             "test_validate_with_json_of_a_report_that_is_no_json_prints_nothing_of_it", 613);
+    run_test(test_format_takes_files_and_check_alone, "test_format_takes_files_and_check_alone", 621);
     run_test(test_format_names_a_file_with_no_formatter_or_that_it_cannot_read,
-             "test_format_names_a_file_with_no_formatter_or_that_it_cannot_read", 627);
+             "test_format_names_a_file_with_no_formatter_or_that_it_cannot_read", 628);
     run_test(test_format_of_a_file_that_the_formatter_refuses_says_why,
-             "test_format_of_a_file_that_the_formatter_refuses_says_why", 641);
-    run_test(test_format_leaves_a_file_formatted_already, "test_format_leaves_a_file_formatted_already", 652);
+             "test_format_of_a_file_that_the_formatter_refuses_says_why", 642);
+    run_test(test_format_leaves_a_file_formatted_already, "test_format_leaves_a_file_formatted_already", 653);
     run_test(test_format_with_check_names_a_file_that_would_change,
-             "test_format_with_check_names_a_file_that_would_change", 662);
+             "test_format_with_check_names_a_file_that_would_change", 663);
     run_test(test_format_of_a_text_past_its_buffer_or_of_the_same_length_and_other_bytes_changes_it,
-             "test_format_of_a_text_past_its_buffer_or_of_the_same_length_and_other_bytes_changes_it", 672);
+             "test_format_of_a_text_past_its_buffer_or_of_the_same_length_and_other_bytes_changes_it", 673);
     run_test(test_format_writes_a_file_that_changes_and_names_it, "test_format_writes_a_file_that_changes_and_names_it",
-             685);
+             686);
     run_test(test_format_of_a_text_the_formatter_gives_as_no_string_or_that_cannot_be_written_names_it,
-             "test_format_of_a_text_the_formatter_gives_as_no_string_or_that_cannot_be_written_names_it", 699);
+             "test_format_of_a_text_the_formatter_gives_as_no_string_or_that_cannot_be_written_names_it", 700);
 
     return UNITY_END();
 }

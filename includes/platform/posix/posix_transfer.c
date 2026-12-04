@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_transfer.c: a region of the transfer layer on the POSIX systems, and a descriptor sent over a socket with a
-// frame's first byte and queued as it comes with the bytes read. How a region's memory is made, kept fast once
-// written, and taken from another process is the system's (linux/linux_transfer.c, macos/macos_transfer.c)
+// posix_transfer.c: a region of the transfer layer on the POSIX systems. A descriptor goes over a socket with a
+// frame's first byte, and goes into a queue when it arrives with the bytes. Each system makes a region's memory, keeps
+// it fixed after the write, and takes it from another process (linux/linux_transfer.c, macos/macos_transfer.c)
 #include "../../../ui/cli/src/comms/transfer.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "posix_systems.h"
 
 #if !defined(_WIN32)
@@ -12,9 +13,16 @@
 void cli_transfer_failed(VerbaLinea *err_msg, const char *what)
 {
     const int error = kernel_error_last();
-    mmgr_line_put(err_msg, what);
-    mmgr_line_put(err_msg, ": the system reported ");
-    mmgr_line_decimal(err_msg, (unsigned long long)error, 1u);
+    // the system's error numbers are above 0
+    const unsigned long long code = (unsigned long long)error;
+    cli_message_put(&(CliMessageCfg){.id = "system.error",
+                                     .out = err_msg,
+                                     .names = (const char *const[]){"what"},
+                                     .values = &what,
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"code"},
+                                     .numbers = &code,
+                                     .number_count = 1u});
 }
 
 int cli_transfer_region_made(unsigned long long size, VerbaLinea *err_msg)
@@ -27,7 +35,7 @@ int cli_transfer_region_made(unsigned long long size, VerbaLinea *err_msg)
     // a region's size is at max CLI_TRANSFER_MAX, which an kernel_offset holds
     if (kernel_ftruncate(fd, (kernel_offset)size) != 0)
     {
-        cli_transfer_failed(err_msg, "the region was not sized");
+        cli_transfer_failed(err_msg, cli_message("transfer.not-sized"));
         kernel_close(fd);
         return -1;
     }
@@ -40,8 +48,12 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
     if (args->size > CLI_TRANSFER_MAX)
     {
-        mmgr_line_decimal(args->err_msg, args->size, 1u);
-        mmgr_line_put(args->err_msg, " bytes is past the max a region supports");
+        const unsigned long long bytes = args->size;
+        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"bytes"},
+                                         .numbers = &bytes,
+                                         .number_count = 1u});
         return 0;
     }
     const unsigned long long capacity = (args->size > 0ULL) ? args->size : 1ULL;
@@ -54,7 +66,7 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
         kernel_mmap(NULL, (embed_word)capacity, KERNEL_PROT_READ | KERNEL_PROT_WRITE, KERNEL_MAP_SHARED, fd, 0);
     if (view == KERNEL_MAP_FAILED)
     {
-        cli_transfer_failed(args->err_msg, "the system showed no region");
+        cli_transfer_failed(args->err_msg, cli_message("transfer.not-mapped"));
         kernel_close(fd);
         return 0;
     }
@@ -82,17 +94,24 @@ int cli_region_receive(const CliTransferRegionCfg *args)
     const unsigned long long capacity = (length > 0ULL) ? length : 1ULL;
     if (length > CLI_TRANSFER_MAX)
     {
-        mmgr_line_decimal(args->err_msg, length, 1u);
-        mmgr_line_put(args->err_msg, " bytes is past the max a region supports");
+        const unsigned long long bytes = length;
+        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"bytes"},
+                                         .numbers = &bytes,
+                                         .number_count = 1u});
         kernel_close(fd);
         return 0;
     }
     if ((size < 0) || ((unsigned long long)size < length))
     {
-        mmgr_line_put(args->err_msg, "the region contains ");
-        mmgr_line_decimal_signed(args->err_msg, (long long)size);
-        mmgr_line_put(args->err_msg, " bytes, and was declared to contain ");
-        mmgr_line_decimal(args->err_msg, length, 1u);
+        // a size below 0 is a failed read, and the message shows 0 bytes for it
+        const unsigned long long numbers[2] = {(size < 0) ? 0ULL : (unsigned long long)size, length};
+        cli_message_put(&(CliMessageCfg){.id = "transfer.size-mismatch",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"held", "declared"},
+                                         .numbers = numbers,
+                                         .number_count = 2u});
         kernel_close(fd);
         return 0;
     }

@@ -3,6 +3,7 @@
 // tls_windows.c: TLS through Schannel: the handshake's tokens carried over the socket, and each record sealed and
 // opened by the system
 #include "../../../ui/cli/src/comms/tls.h"
+#include "../../../ui/cli/src/messages/messages.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -55,37 +56,36 @@ EMBED_INLINE void cli_status_err_write(const TlsWindowsCtx *args)
 {
     // the call reads a status as its bit pattern
     const unsigned long code = (unsigned long)args->status;
-    mmgr_line_put(args->err_msg, "TLS: ");
-    const char *reason = "Schannel reported 0x";
+    const char *reason = "tls.schannel-code";
     switch (code)
     {
     case 0x80090325UL:
-        reason = "the server's certificate is not signed by a root this system trusts";
+        reason = "tls.certificate-untrusted";
         break;
     case 0x80090322UL:
-        reason = "the server's certificate names another host";
+        reason = "tls.certificate-wrong-host";
         break;
     case 0x80090328UL:
-        reason = "the server's certificate has expired";
+        reason = "tls.certificate-expired";
         break;
     case 0x80090331UL:
-        reason = "the server and this system share no TLS version or cipher";
+        reason = "tls.no-common-version";
         break;
     case 0x80090326UL:
-        reason = "the server sent a message TLS does not allow";
+        reason = "tls.message-not-allowed";
         break;
     case 0x80090327UL:
-        reason = "the server's certificate could not be read";
+        reason = "tls.certificate-unreadable";
         break;
     default:
         break;
     }
-    mmgr_line_put(args->err_msg, reason);
-    if ((code != 0x80090325UL) && (code != 0x80090322UL) && (code != 0x80090328UL) && (code != 0x80090331UL) &&
-        (code != 0x80090326UL) && (code != 0x80090327UL))
-    {
-        mmgr_line_hex(args->err_msg, code, 8u);
-    }
+    char hex[16];
+    VerbaLinea hex_line = {hex, sizeof(hex), 0ULL};
+    mmgr_line_hex(&hex_line, code, 8u);
+    const char *const value = (mmgr_line_finish(&hex_line) != 0ULL) ? hex : "";
+    cli_message_put(&(CliMessageCfg){
+        .id = reason, .out = args->err_msg, .names = (const char *const[]){"code"}, .values = &value, .count = 1u});
 }
 
 long long cli_tls_write(const CliTlsDataCfg *args)
@@ -96,7 +96,7 @@ long long cli_tls_write(const CliTlsDataCfg *args)
     const unsigned long part = (args->size < max) ? (unsigned long)args->size : max;
     if ((header + part + trailer) > args->tls->message_capacity)
     {
-        mmgr_line_put(args->err_msg, "TLS: a record is larger than impero seals");
+        mmgr_line_put(args->err_msg, cli_message("tls.record-too-large"));
         return CLI_SOCKET_FAILED;
     }
     unsigned char *const message = args->tls->message;
@@ -118,7 +118,7 @@ long long cli_tls_write(const CliTlsDataCfg *args)
     }
     if (!sent)
     {
-        mmgr_line_put(args->err_msg, "TLS: the server could not be written to");
+        mmgr_line_put(args->err_msg, cli_message("tls.write-failed"));
         return CLI_SOCKET_FAILED;
     }
     return (long long)part;

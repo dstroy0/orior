@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_container.c: the command line's calls on Windows: this process the head of a job object that ends every
-// process in it as it closes, the job's members and the system's processes listed, every member ended, and this
-// process's id, program and folder
+// windows_container.c: the command line's calls on Windows. This process is the head of a job object, which ends
+// every process in it when it closes. The calls list the job's members and the system's processes, and end every
+// member. They also give this process's id, program and folder
 #include "../../../ui/cli/src/comms/container.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/text/text.h"
 
 #if defined(_WIN32)
@@ -238,7 +239,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     }
     if ((args->words[0] == NULL) || (args->words[count] != NULL) || (mmgr_line_finish(&line) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, "the words to run with the rights are too long");
+        mmgr_line_put(args->err_msg, cli_message("elevate.command-too-long"));
         return 0;
     }
     static wchar_t s_program[CLI_PATH_MAX_LEN];
@@ -259,13 +260,16 @@ int cli_raised_run(const CliRaisedRunCtx *args)
         const DWORD error = GetLastError();
         if (error == ERROR_CANCELLED)
         {
-            mmgr_line_put(args->err_msg, "the reader did not give the rights");
+            mmgr_line_put(args->err_msg, cli_message("elevate.cancelled"));
         }
         else
         {
-            mmgr_line_put(args->err_msg, "the system's prompt for the rights failed (");
-            mmgr_line_decimal(args->err_msg, error, 0u);
-            mmgr_line_ch(args->err_msg, ')');
+            const unsigned long long code = error;
+            cli_message_put(&(CliMessageCfg){.id = "elevate.prompt-failed",
+                                             .out = args->err_msg,
+                                             .number_names = (const char *const[]){"code"},
+                                             .numbers = &code,
+                                             .number_count = 1u});
         }
         return 0;
     }
@@ -298,7 +302,7 @@ int cli_raised_platform(const CliErrMsgFromCtx *args)
     if (!EMBED_CALL(cli_path_capacity_internal.program_own, CliPathCapacityCtx, .path_out = program,
                     .capacity_bytes = sizeof(program)))
     {
-        mmgr_line_put(args->err_msg, "orior's own program could not be named");
+        mmgr_line_put(args->err_msg, cli_message("elevate.program-unknown"));
         return 0;
     }
     const char *const words[5] = {program, "write-raised", args->from_text, args->to, NULL};
@@ -309,11 +313,16 @@ int cli_raised_platform(const CliErrMsgFromCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(args->err_msg, "the raised write of ");
-        mmgr_line_put(args->err_msg, args->to);
-        mmgr_line_put(args->err_msg, " failed (");
-        mmgr_line_decimal(args->err_msg, (unsigned long long)code, 0u);
-        mmgr_line_ch(args->err_msg, ')');
+        // the exit code of a program that failed is above 0 here
+        const unsigned long long exit_code = (unsigned long long)code;
+        cli_message_put(&(CliMessageCfg){.id = "elevate.write-failed",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &args->to,
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &exit_code,
+                                         .number_count = 1u});
         return 0;
     }
     return 1;
@@ -345,10 +354,12 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     ADDRINFOA *found = NULL;
     if (!cli_sockets_start() || (getaddrinfo(args->host, service, &hints, &found) != 0))
     {
-        mmgr_line_put(args->err_msg, args->host);
-        mmgr_line_ch(args->err_msg, ':');
-        mmgr_line_put(args->err_msg, service);
-        mmgr_line_put(args->err_msg, ": the name was not found");
+        const char *const where[2] = {args->host, service};
+        cli_message_put(&(CliMessageCfg){.id = "connect.name-not-found",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"host", "port"},
+                                         .values = where,
+                                         .count = 2u});
         return 0;
     }
     SOCKET made = INVALID_SOCKET;
@@ -364,10 +375,12 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     freeaddrinfo(found);
     if (made == INVALID_SOCKET)
     {
-        mmgr_line_put(args->err_msg, args->host);
-        mmgr_line_ch(args->err_msg, ':');
-        mmgr_line_put(args->err_msg, service);
-        mmgr_line_put(args->err_msg, ": the connection was refused");
+        const char *const where[2] = {args->host, service};
+        cli_message_put(&(CliMessageCfg){.id = "connect.refused",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"host", "port"},
+                                         .values = where,
+                                         .count = 2u});
         return 0;
     }
     const BOOL no_delay = TRUE;
@@ -474,7 +487,7 @@ int cli_port_free(const CliErrMsgPortCtx *args)
     }
     if (!bound)
     {
-        mmgr_line_put(args->err_msg, "127.0.0.1: no port could be bound");
+        mmgr_line_put(args->err_msg, cli_message("connect.no-port-bound"));
         return 0;
     }
     *port = ntohs(address.sin_port);

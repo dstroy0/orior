@@ -1,11 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// linux_transfer.c: a region of the transfer layer on Linux, a memory file sealed against every change once written,
-// and read from another process only where it carries every seal (../posix_systems.h)
+// linux_transfer.c: a region of the transfer layer on Linux. The region is a memory file. After the write, a seal
+// stops every change to it. Another process reads it only where it carries every seal (../posix_systems.h)
 #if defined(__linux__)
 // memfd_create and its seals are Linux's own, outside strict C11
 #endif
 #include "../../../../ui/cli/src/comms/transfer.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 #include "../posix_systems.h"
 
 #if defined(__linux__)
@@ -29,7 +30,7 @@ int cli_transfer_memory_opened(VerbaLinea *err_msg)
     const int fd = kernel_memfd_create("orior-transfer", KERNEL_MFD_CLOEXEC | KERNEL_MFD_ALLOW_SEALING);
     if (fd < 0)
     {
-        cli_transfer_failed(err_msg, "the system made no region");
+        cli_transfer_failed(err_msg, cli_message("transfer.not-made"));
     }
     return fd;
 }
@@ -40,13 +41,13 @@ void *cli_transfer_region_sealed(int fd, void *view, unsigned long long capacity
     kernel_munmap(view, (embed_word)capacity);
     if (kernel_fcntl(fd, KERNEL_F_ADD_SEALS, CLI_SEALED) != 0)
     {
-        cli_transfer_failed(err_msg, "the region was not sealed");
+        cli_transfer_failed(err_msg, cli_message("transfer.not-sealed"));
         return NULL;
     }
     void *const sealed = kernel_mmap(NULL, (embed_word)capacity, KERNEL_PROT_READ, KERNEL_MAP_SHARED, fd, 0);
     if (sealed == KERNEL_MAP_FAILED)
     {
-        cli_transfer_failed(err_msg, "the system showed no region");
+        cli_transfer_failed(err_msg, cli_message("transfer.not-mapped"));
         return NULL;
     }
     return sealed;
@@ -58,14 +59,14 @@ const void *cli_transfer_region_taken(int fd, unsigned long long length, unsigne
     (void)length;
     if ((kernel_fcntl(fd, KERNEL_F_GET_SEALS, 0L) & CLI_SEALED) != CLI_SEALED)
     {
-        mmgr_line_put(err_msg, "the region is not sealed against change");
+        mmgr_line_put(err_msg, cli_message("transfer.not-sealed-against-change"));
         return NULL;
     }
     // the view is no longer than the region, which no one can shrink
     const void *const view = kernel_mmap(NULL, (embed_word)capacity, KERNEL_PROT_READ, KERNEL_MAP_SHARED, fd, 0);
     if (view == KERNEL_MAP_FAILED)
     {
-        cli_transfer_failed(err_msg, "the system showed no region");
+        cli_transfer_failed(err_msg, cli_message("transfer.not-mapped"));
         return NULL;
     }
     *section = fd;

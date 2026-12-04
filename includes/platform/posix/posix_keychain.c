@@ -3,6 +3,7 @@
 // posix_keychain.c: a secret stored in the keychain of a POSIX system, under the service "orior" and its service, such
 // as "orior database", and its account. The program that keeps the secrets is the system's (linux/linux_keychain.c,
 // macos/macos_keychain.c)
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/text/json_tree.h"
 #include "../../../ui/cli/src/text/text.h"
 #include "posix_systems.h"
@@ -60,7 +61,7 @@ int cli_keychain_store(const CliErrMsgServiceCtx *args)
     if (!started)
     {
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-        mmgr_line_put(args->err_msg, g_cli_keychain_program);
+        mmgr_line_put(args->err_msg, cli_message(g_cli_keychain_program));
         mmgr_line_put(args->err_msg, ": ");
         mmgr_line_put_n(args->err_msg, err_buf.out, err_buf.at);
         return 0;

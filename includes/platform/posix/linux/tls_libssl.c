@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tls_libssl.c: TLS through the system's libssl on Linux and the other Unix systems, its calls found in the library as
-// it runs, so nothing of it is linked
+// tls_libssl.c: TLS through the system's libssl on Linux and the other Unix systems. The program finds the calls in
+// the library as it runs, and the build links none of it
 #include "../../../../ui/cli/src/comms/tls.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include "../posix_kernel.h"
@@ -94,8 +95,15 @@ EMBED_INLINE int cli_retry(const TlsLibsslCtx *args)
         *result = CLI_SOCKET_WAITED;
         return 0;
     }
-    mmgr_line_put(args->err_msg, "TLS: libssl reported ");
-    mmgr_line_decimal_signed(args->err_msg, code);
+    char shown[24];
+    VerbaLinea shown_line = {shown, sizeof(shown), 0ULL};
+    mmgr_line_decimal_signed(&shown_line, code);
+    const char *const value = (mmgr_line_finish(&shown_line) != 0ULL) ? shown : "";
+    cli_message_put(&(CliMessageCfg){.id = "tls.libssl-code",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"code"},
+                                     .values = &value,
+                                     .count = 1u});
     *result = CLI_SOCKET_FAILED;
     return 0;
 }

@@ -10,6 +10,7 @@
 #if defined(__APPLE__)
 #define _DARWIN_C_SOURCE
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 #include "../../../../ui/gui/src/system.h"
 
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
@@ -1138,7 +1139,7 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
     GuiSystem *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, "the program's three windows already are");
+        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;
@@ -1171,7 +1172,7 @@ GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
     GuiSystem *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, "the program's three windows already are");
+        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;

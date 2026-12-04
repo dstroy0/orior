@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_registry.c: the PATH as the registry stores it now, the system's and the reader's, a variable of the reader's
-// own read and set as text whose %NAME% parts expand, and every open program notified the environment changed
+// windows_registry.c: the PATH as the registry stores it now, the system's and the reader's. The calls read and set
+// a variable of the reader's own as text whose %NAME% parts expand. They tell every open program that the environment
+// changed
 #include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -69,16 +71,24 @@ int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
     const int units = MultiByteToWideChar(CP_UTF8, 0, args->value, -1, s_data, CLI_REGISTRY_UNITS);
     if ((units == 0) || (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, wide_name, CLI_NAME_MAX_LEN) == 0))
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " was not written: it is too long");
+        cli_message_put(&(CliMessageCfg){.id = "registry.name-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = &args->name,
+                                         .count = 1u});
         return 0;
     }
     HKEY opened = NULL;
     LONG result = RegOpenKeyExW(HKEY_CURRENT_USER, L"Environment", 0u, KEY_READ | KEY_WRITE, &opened);
     if (result != ERROR_SUCCESS)
     {
-        mmgr_line_put(args->err_msg, "the reader's environment did not open: error ");
-        mmgr_line_decimal_signed(args->err_msg, result);
+        // a registry error is a small number above 0
+        const unsigned long long code = (unsigned long long)result;
+        cli_message_put(&(CliMessageCfg){.id = "registry.environment-not-opened",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &code,
+                                         .number_count = 1u});
         return 0;
     }
     // the units written count the closing zero, and each is two bytes
@@ -86,9 +96,16 @@ int cli_registry_set_user_value(const CliErrMsgNameCtx *args)
     RegCloseKey(opened);
     if (result != ERROR_SUCCESS)
     {
-        mmgr_line_put(args->err_msg, args->name);
-        mmgr_line_put(args->err_msg, " was not written: error ");
-        mmgr_line_decimal_signed(args->err_msg, result);
+        // a registry error is a small number above 0
+        const unsigned long long shown = (unsigned long long)result;
+        cli_message_put(&(CliMessageCfg){.id = "registry.not-written",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = &args->name,
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &shown,
+                                         .number_count = 1u});
         return 0;
     }
     return 1;

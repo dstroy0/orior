@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// macos_container.c: the command line's calls on macOS: the system's processes listed through proc_listpids, this
-// program's path and the words it was started with as the system saved them, and a program run with the reader's
-// rights raised by osascript
+// macos_container.c: the command line's calls on macOS. The calls list the system's processes through
+// proc_listpids. They read this program's path and the words that started it, as the system saved them. osascript runs
+// a program with the reader's rights raised
 #if defined(__APPLE__)
 // libproc and the saved words of the program are the system's, outside strict C11
 #define _DARWIN_C_SOURCE
 #endif
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/comms/container.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 #include "../../../../ui/cli/src/text/text.h"
 #include "../posix_systems.h"
 
@@ -98,7 +99,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     mmgr_line_put(&script, "; echo $?\" with administrator privileges");
     if ((args->words[count] != NULL) || (mmgr_line_finish(&script) == 0ULL))
     {
-        mmgr_line_put(args->err_msg, "the words to run with the rights are too long");
+        mmgr_line_put(args->err_msg, cli_message("elevate.command-too-long"));
         return 0;
     }
     const char *const words[4] = {"/usr/bin/osascript", "-e", s_script, NULL};
@@ -106,7 +107,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     if (!EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_PIPED_ALONE))
     {
-        mmgr_line_put(args->err_msg, "osascript: it could not be started");
+        mmgr_line_put(args->err_msg, cli_message("elevate.osascript-not-started"));
         return 0;
     }
     // what the words printed, then their exit code on the last line
@@ -137,7 +138,7 @@ int cli_raised_run(const CliRaisedRunCtx *args)
     }
     if ((ended != 0LL) || (digits == used))
     {
-        mmgr_line_put(args->err_msg, "the reader did not give the rights");
+        mmgr_line_put(args->err_msg, cli_message("elevate.cancelled"));
         return 0;
     }
     long long code = 0LL;
@@ -164,8 +165,12 @@ int cli_raised_platform(const CliErrMsgFromCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(args->err_msg, "the system's authorization did not write ");
-        mmgr_line_put(args->err_msg, args->to);
+        const char *const named_path = args->to;
+        cli_message_put(&(CliMessageCfg){.id = "elevate.authorization-not-written",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     return 1;

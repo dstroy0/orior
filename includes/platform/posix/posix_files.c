@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // posix_files.c: the command line's file sizes, moves and writes, and the wall clock on Linux and macOS
 #include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "platform_posix.h"
 
 #if !defined(_WIN32)
@@ -92,9 +93,12 @@ void cli_system_reason(const CliErrorCtx *args)
             mmgr_line_ch(args->err_msg, ' ');
         }
     }
-    mmgr_line_put(args->err_msg, "(os error ");
-    mmgr_line_decimal(args->err_msg, args->error, 1u);
-    mmgr_line_ch(args->err_msg, ')');
+    const unsigned long long code = args->error;
+    cli_message_put(&(CliMessageCfg){.id = "system.error-code",
+                                     .out = args->err_msg,
+                                     .number_names = (const char *const[]){"code"},
+                                     .numbers = &code,
+                                     .number_count = 1u});
 }
 
 typedef struct
@@ -156,8 +160,12 @@ int cli_file_stamp(const CliPathSizeCtx *args)
 
 int cli_resource_add(const CliPathErrMsgCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, " is a Windows program, which only Windows adds a resource to");
+    const char *const named_path = args->path;
+    cli_message_put(&(CliMessageCfg){.id = "files.resource-windows-only",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = &named_path,
+                                     .count = 1u});
     return 0;
 }
 

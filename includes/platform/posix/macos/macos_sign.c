@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// macos_sign.c: the programs a build makes signed on macOS by codesign and notarized by notarytool, as settings.json
-// specifies under signing.macos and signing.notarize, and what a signed program's signature needs there
+// macos_sign.c: codesign signs the programs a build makes on macOS, and notarytool notarizes them. settings.json
+// specifies both under signing.macos and signing.notarize. The file also states what a signed program's signature
+// needs there
+#include "../../../../ui/cli/src/messages/messages.h"
 #include "../../../../ui/cli/src/programs/executables_internal.h"
 #include "../../../../ui/cli/src/text/text.h"
 
@@ -49,12 +51,12 @@ int cli_executables_sign_steps(const CliExecutablesErrMsgCfg *args)
     char identity[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_executables_sign_internal.signing, CliExecutablesSignCtx, .key = "macos", .out = identity))
     {
-        mmgr_line_put(err_msg, "settings.json names no identity under signing.macos");
+        mmgr_line_put(err_msg, cli_message("sign.no-macos-identity"));
         return -1;
     }
     if (args->capacity < 3u)
     {
-        mmgr_line_put(err_msg, "no capacity for the signing steps");
+        mmgr_line_put(err_msg, cli_message("sign.no-room-for-steps"));
         return -1;
     }
     static const char *const s_codesign[6] = {"--force", "--options", "runtime", "--timestamp", "--sign", NULL};
@@ -127,9 +129,7 @@ void cli_executables_signature_print(const CliExecutablesCfg *args)
     if (EMBED_CALL(cli_executables_sign_internal.signing, CliExecutablesSignCtx, .key = "notarize", .out = profile))
     {
         EMBED_CALL(cli_executables_sign_internal.print, CliExecutablesSignCtx, .sink = args->sink,
-                   .text =
-                       "a program outside an app, a disk image or an installer cannot contain its notarization ticket: "
-                       "Gatekeeper queries Apple for it as the program opens, online");
+                   .text = cli_message("sign.no-stapled-ticket"));
     }
 }
 #endif

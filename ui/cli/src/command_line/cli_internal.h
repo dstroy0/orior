@@ -279,7 +279,7 @@ void cli_path_onto(const CliPathJoinCtx *args);
 // the number of the system for why the last call failed, read before any other call (platform/windows_files.c,
 // platform/posix_files.c)
 unsigned int cli_system_error(void);
-// the reason for that failure, written after `err_msg`, as `": Access is denied. (os error 5)"`
+// the reason for that failure, written after `err_msg`, as `": Access is denied. (OS error 5)"`
 void cli_system_reason(const CliErrorCtx *args);
 // `secret` stored for `account` of `service`, such as "database" or "plugin sonarqube", in the keychain of the system,
 // on this machine alone. It goes under the service name "orior " and `service` (platform/windows_keychain.c,
@@ -353,8 +353,8 @@ EMBED_INLINE embed_u16 cli_ticket_epoch(void)
     return (embed_u16)(embed_clock_ns() >> 30u);
 }
 
-// whether the slot of the ticket `next` carries that ticket, with its push landed and no pop yet. Its stamp, with the
-// flag bits clear, goes into `stamp_out`. A consumer tests this before it pops the next ticket in order
+// whether the ring entry of the ticket `next` carries that ticket, with its push landed and no pop yet. Its stamp, with
+// the flag bits clear, goes into `stamp_out`. A consumer tests this before it pops the next ticket in order
 EMBED_INLINE int cli_ticket_pushed(const EmbedTicketRing *ring, embed_u32 next, embed_word *stamp_out)
 {
     const embed_u64 current =
@@ -384,7 +384,7 @@ EMBED_INLINE int cli_ticket_room(const EmbedTicketRing *ring, embed_u32 next)
     const embed_u64 current =
         EMBED_CALL(embed_atomic_u64_table.load, EmbedAtomicU64LoadCfg,
                    .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_u64)next)->stamp);
-    // Explicit cast narrows the slot count, at max 2^31, to the ticket's width
+    // Explicit cast narrows the count of ring entries, at max 2^31, to the ticket's width
     const embed_u32 lap = (embed_u32)(ring->mask + 1u);
     return ((current == 0u) && (next < lap)) ||
            (((current & EMBED_TICKET_RELEASED_BIT) != 0u) &&

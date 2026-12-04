@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_executables.c: what Windows answers of a build: whether Meson sets Visual Studio's environment up, where
-// .NET installs for every user, and why a program a build made did not start
+// windows_executables.c: what Windows answers about a build. It tells whether Meson sets up Visual Studio's
+// environment, and where .NET installs for every user. It also tells why a program from a build did not start
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/programs/executables_internal.h"
 #include "../../../ui/cli/src/toolchains/toolchains.h"
 
@@ -40,15 +41,15 @@ const char *cli_executables_unstarted(const CliExecutablesRootCfg *args)
     const unsigned int status = args->has_code ? (unsigned int)args->code : 0u;
     if (status == 0xC0000135u)
     {
-        return "a DLL it loads was found nowhere (0xC0000135)";
+        return cli_message("executables.dll-not-found");
     }
     if (status == 0xC000007Bu)
     {
-        return "a DLL it loads is built for another processor, or is damaged (0xC000007B)";
+        return cli_message("executables.dll-bad-image");
     }
     if (status == 0xC0000139u)
     {
-        return "a DLL it loads lacks a function it calls, another version than the one it was built with (0xC0000139)";
+        return cli_message("executables.dll-entry-missing");
     }
     return NULL;
 }

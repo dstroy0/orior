@@ -87,7 +87,7 @@ int program_main(int argc, char **argv)
 #endif
     UnityBegin("utils/test/ui/cli/src/code/test_symbols_effect_value/test_symbols_effect_value.c");
     run_test(test_each_condition_chooses_its_branch_by_its_value, "test_each_condition_chooses_its_branch_by_its_value",
-             173);
+             246);
 
     return UNITY_END();
 }

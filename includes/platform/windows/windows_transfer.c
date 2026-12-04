@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_transfer.c: a region of the transfer layer on Windows: a section of the paging file, viewed in this process,
-// its handle made in another process by DuplicateHandle, which reads it and cannot write it
+// windows_transfer.c: a region of the transfer layer on Windows. The region is a section of the paging file, with a
+// view in this process. DuplicateHandle makes its handle in another process, which can read it and cannot write it
 #include "../../../ui/cli/src/comms/transfer.h"
+#include "../../../ui/cli/src/messages/messages.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -19,13 +20,15 @@ typedef struct
 #endif
 } WindowsTransferCtx;
 
-// what Windows reported of the last call that failed, after `what`
+// the message `what` of the catalog, with the code that Windows reported of the last call that failed
 EMBED_INLINE void transfer_fail(const WindowsTransferCtx *args)
 {
-    const DWORD error = GetLastError();
-    mmgr_line_put(args->err_msg, args->what);
-    mmgr_line_put(args->err_msg, ": Windows reported ");
-    mmgr_line_decimal(args->err_msg, error, 1u);
+    const unsigned long long error = GetLastError();
+    cli_message_put(&(CliMessageCfg){.id = args->what,
+                                     .out = args->err_msg,
+                                     .number_names = (const char *const[]){"code"},
+                                     .numbers = &error,
+                                     .number_count = 1u});
 }
 
 int cli_region_with(const CliTransferRegionBytesCfg *args)
@@ -34,8 +37,11 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
     if (args->size > CLI_TRANSFER_MAX)
     {
-        mmgr_line_decimal(args->err_msg, args->size, 1u);
-        mmgr_line_put(args->err_msg, " bytes is past the max a region supports");
+        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"bytes"},
+                                         .numbers = &args->size,
+                                         .number_count = 1u});
         return 0;
     }
     const unsigned long long capacity = (args->size > 0ULL) ? args->size : 1ULL;
@@ -44,14 +50,14 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
                                               (DWORD)(capacity & 0xffffffffULL), NULL);
     if (section == NULL)
     {
-        EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = args->err_msg, .what = "the system made no region");
+        EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = args->err_msg, .what = "transfer.region-not-made");
         return 0;
     }
     unsigned char *const view =
         (unsigned char *)MapViewOfFile(section, FILE_MAP_READ | FILE_MAP_WRITE, 0u, 0u, (SIZE_T)capacity);
     if (view == NULL)
     {
-        EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = args->err_msg, .what = "the system showed no region");
+        EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = args->err_msg, .what = "transfer.region-not-mapped");
         CloseHandle(section);
         return 0;
     }
@@ -71,13 +77,12 @@ int cli_region_free(const CliTransferCfg *args)
     const HANDLE target = OpenProcess(PROCESS_DUP_HANDLE, FALSE, args->process);
     if (target == NULL)
     {
-        char what[64];
-        VerbaLinea line = {what, sizeof(what), 0ULL};
-        mmgr_line_put(&line, "process ");
-        mmgr_line_decimal(&line, args->process, 1u);
-        mmgr_line_put(&line, " was not opened");
-        mmgr_line_finish(&line);
-        EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = err_msg, .what = what);
+        const unsigned long long numbers[2] = {args->process, GetLastError()};
+        cli_message_put(&(CliMessageCfg){.id = "transfer.process-not-opened",
+                                         .out = err_msg,
+                                         .number_names = (const char *const[]){"process", "code"},
+                                         .numbers = numbers,
+                                         .number_count = 2u});
         return 0;
     }
     HANDLE made = NULL;
@@ -87,10 +92,12 @@ int cli_region_free(const CliTransferCfg *args)
     CloseHandle(target);
     if (!supplied)
     {
-        mmgr_line_put(err_msg, "the region was not given to process ");
-        mmgr_line_decimal(err_msg, args->process, 1u);
-        mmgr_line_put(err_msg, ": Windows reported ");
-        mmgr_line_decimal(err_msg, error, 1u);
+        const unsigned long long numbers[2] = {args->process, error};
+        cli_message_put(&(CliMessageCfg){.id = "transfer.region-not-given",
+                                         .out = err_msg,
+                                         .number_names = (const char *const[]){"process", "code"},
+                                         .numbers = numbers,
+                                         .number_count = 2u});
         return 0;
     }
     *theirs = (unsigned long long)(embed_word)made;
@@ -107,8 +114,11 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
     if (length > CLI_TRANSFER_MAX)
     {
         CloseHandle(section);
-        mmgr_line_decimal(args->err_msg, length, 1u);
-        mmgr_line_put(args->err_msg, " bytes is past the max a region supports");
+        cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"bytes"},
+                                         .numbers = &length,
+                                         .number_count = 1u});
         return 0;
     }
     // the system refuses a view longer than the section
@@ -118,10 +128,12 @@ EMBED_INLINE int transfer_map(const WindowsTransferCtx *args)
     {
         const DWORD error = GetLastError();
         CloseHandle(section);
-        mmgr_line_put(args->err_msg, "no region of ");
-        mmgr_line_decimal(args->err_msg, length, 1u);
-        mmgr_line_put(args->err_msg, " bytes: Windows reported ");
-        mmgr_line_decimal(args->err_msg, error, 1u);
+        const unsigned long long numbers[2] = {length, error};
+        cli_message_put(&(CliMessageCfg){.id = "transfer.region-not-viewed",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"bytes", "code"},
+                                         .numbers = numbers,
+                                         .number_count = 2u});
         return 0;
     }
     args->region->section = (unsigned long long)(embed_word)section;
@@ -140,13 +152,12 @@ int cli_region_alloc(const CliTransferRegionCfg *args)
     const HANDLE source = OpenProcess(PROCESS_DUP_HANDLE, FALSE, args->process);
     if (source == NULL)
     {
-        char what[64];
-        VerbaLinea line = {what, sizeof(what), 0ULL};
-        mmgr_line_put(&line, "process ");
-        mmgr_line_decimal(&line, args->process, 1u);
-        mmgr_line_put(&line, " was not opened");
-        mmgr_line_finish(&line);
-        EMBED_CALL(transfer_fail, WindowsTransferCtx, .err_msg = err_msg, .what = what);
+        const unsigned long long numbers[2] = {args->process, GetLastError()};
+        cli_message_put(&(CliMessageCfg){.id = "transfer.process-not-opened",
+                                         .out = err_msg,
+                                         .number_names = (const char *const[]){"process", "code"},
+                                         .numbers = numbers,
+                                         .number_count = 2u});
         return 0;
     }
     HANDLE own = NULL;
@@ -156,10 +167,12 @@ int cli_region_alloc(const CliTransferRegionCfg *args)
     CloseHandle(source);
     if (!reserved)
     {
-        mmgr_line_put(err_msg, "the region of process ");
-        mmgr_line_decimal(err_msg, args->process, 1u);
-        mmgr_line_put(err_msg, " was not taken: Windows reported ");
-        mmgr_line_decimal(err_msg, error, 1u);
+        const unsigned long long numbers[2] = {args->process, error};
+        cli_message_put(&(CliMessageCfg){.id = "transfer.region-not-taken",
+                                         .out = err_msg,
+                                         .number_names = (const char *const[]){"process", "code"},
+                                         .numbers = numbers,
+                                         .number_count = 2u});
         return 0;
     }
     return EMBED_CALL(transfer_map, WindowsTransferCtx, .region = region, .section = own, .length = length,

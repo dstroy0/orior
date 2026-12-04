@@ -3,6 +3,7 @@
 // posix_jupyter.c: a Jupyter kernel on the POSIX systems. Its shared data is under /usr/local/share and /usr/share, an
 // environment's python is in its bin, and a signal interrupts the kernel. The reader's own data is where each system
 // keeps it (linux/linux_jupyter.c, macos/macos_jupyter.c)
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/notebooks/jupyter_internal.h"
 
 #if !defined(_WIN32)
@@ -20,11 +21,16 @@ void cli_jupyter_status(const CliJupyterSystemCtx *args)
 {
     if (args->code < 0LL)
     {
-        mmgr_line_put(args->err_msg, "signal");
+        mmgr_line_put(args->err_msg, cli_message("jupyter.signal"));
         return;
     }
-    mmgr_line_put(args->err_msg, "exit status: ");
-    mmgr_line_decimal_signed(args->err_msg, args->code);
+    // the code is 0 or above here
+    const unsigned long long code = (unsigned long long)args->code;
+    cli_message_put(&(CliMessageCfg){.id = "jupyter.exit-status",
+                                     .out = args->err_msg,
+                                     .number_names = (const char *const[]){"code"},
+                                     .numbers = &code,
+                                     .number_count = 1u});
 }
 
 const char *cli_jupyter_env_python(void)

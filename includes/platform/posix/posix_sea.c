@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_sea.c: Node's single executable on the POSIX systems: a program's file takes no extension, and a copy of
-// node takes the blob as the note NODE_SEA_BLOB in a segment of its own. Whether an older node takes it is the
-// system's (linux/linux_sea.c, macos/macos_sea.c)
+// posix_sea.c: Node's single executable on the POSIX systems. A program's file takes no extension. A copy of node
+// takes the blob as the note NODE_SEA_BLOB in a segment of its own. Each system decides whether an older node takes it
+// (linux/linux_sea.c, macos/macos_sea.c)
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/programs/sea.h"
 
 #if !defined(_WIN32)
@@ -27,8 +28,11 @@ EMBED_INLINE void sea_print(const PosixSeaCtx *args)
 // the report that a read or a write of `path` failed
 EMBED_INLINE int sea_fail(const PosixSeaCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, args->how);
+    cli_message_put(&(CliMessageCfg){.id = args->how,
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = &args->path,
+                                     .count = 1u});
     return 0;
 }
 
@@ -55,9 +59,12 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
     }
     char print_line[CLI_NAME_MAX_LEN];
     VerbaLinea line = {print_line, sizeof(print_line), 0ULL};
-    mmgr_line_put(&line, "added ");
-    mmgr_line_decimal(&line, data_size, 1u);
-    mmgr_line_put(&line, " bytes as the note NODE_SEA_BLOB");
+    const unsigned long long added = data_size;
+    cli_message_put(&(CliMessageCfg){.id = "sea.blob-note-added",
+                                     .out = &line,
+                                     .number_names = (const char *const[]){"bytes"},
+                                     .numbers = &added,
+                                     .number_count = 1u});
     mmgr_line_finish(&line);
     EMBED_CALL(sea_print, PosixSeaCtx, .sink = args->sink, .text = print_line);
     // the program's head with its header table's place and count set to the new ones
@@ -90,8 +97,7 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
     if ((fuse < 64ULL) || !EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = args->output,
                                       .pieces = all, .count = 10u))
     {
-        return EMBED_CALL(sea_fail, PosixSeaCtx, .path = args->output, .how = ": it could not be written",
-                          .err_msg = err_msg);
+        return EMBED_CALL(sea_fail, PosixSeaCtx, .path = args->output, .how = "files.not-written", .err_msg = err_msg);
     }
     EMBED_CALL(cli_path_file_internal.file_runnable, CliPathFileCtx, .path = args->output);
     return 1;

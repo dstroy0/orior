@@ -1,13 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// linux_container.c: the command line's calls on Linux: the system's processes listed from /proc, this program's
-// path and the words it was started with from /proc/self, and a program run with the reader's rights raised by
-// pkexec
+// linux_container.c: the command line's calls on Linux. The calls list the system's processes from /proc. They read
+// this program's path and the words that started it from /proc/self. pkexec runs a program with the reader's rights
+// raised
 #if defined(__linux__)
 // O_CLOEXEC and readlink are POSIX, outside strict C11
 #endif
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../../ui/cli/src/comms/container.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 #include "../../../../ui/cli/src/text/text.h"
 #include "../../../parsers/line_read.h"
 #include "../posix_systems.h"
@@ -145,14 +146,14 @@ int cli_raised_run(const CliRaisedRunCtx *args)
         !EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &child, .words = words,
                     .folder = NULL, .output = QUERY_OUTPUT_OWN))
     {
-        mmgr_line_put(args->err_msg, "pkexec: it could not be started");
+        mmgr_line_put(args->err_msg, cli_message("elevate.pkexec-not-started"));
         return 0;
     }
     const long long code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &child);
     // pkexec ends 126 where the reader declines, and 127 where it gives no rights
     if ((code == 126LL) || (code == 127LL))
     {
-        mmgr_line_put(args->err_msg, "the reader did not give the rights");
+        mmgr_line_put(args->err_msg, cli_message("elevate.cancelled"));
         return 0;
     }
     *args->code = code;
@@ -174,8 +175,12 @@ int cli_raised_platform(const CliErrMsgFromCtx *args)
     }
     if (code != 0LL)
     {
-        mmgr_line_put(args->err_msg, "pkexec did not write ");
-        mmgr_line_put(args->err_msg, args->to);
+        const char *const named_path = args->to;
+        cli_message_put(&(CliMessageCfg){.id = "elevate.pkexec-not-written",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     return 1;

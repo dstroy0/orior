@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_sea.c: Node's single executable on Windows: a program's file ends in .exe, and a copy of node takes the blob
-// as the resource NODE_SEA_BLOB after node's signature comes off
+// windows_sea.c: Node's single executable on Windows. A program's file ends in .exe. A copy of node takes the blob as
+// the resource NODE_SEA_BLOB after node's signature comes off
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/programs/sea.h"
 
 #if defined(_WIN32)
@@ -26,8 +27,11 @@ EMBED_INLINE void sea_print(const WindowsSeaCtx *args)
 // the report that a read or a write of `path` failed
 EMBED_INLINE int sea_fail(const WindowsSeaCtx *args)
 {
-    mmgr_line_put(args->err_msg, args->path);
-    mmgr_line_put(args->err_msg, args->how);
+    cli_message_put(&(CliMessageCfg){.id = args->how,
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"path"},
+                                     .values = &args->path,
+                                     .count = 1u});
     return 0;
 }
 
@@ -61,7 +65,7 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
     }
     if (cut > 0)
     {
-        EMBED_CALL(sea_print, WindowsSeaCtx, .sink = args->sink, .text = "took off node's signature");
+        EMBED_CALL(sea_print, WindowsSeaCtx, .sink = args->sink, .text = cli_message("sea.signature-removed"));
     }
     const CliFilePiece unsigned_pieces[3] = {{program, (cut > 0) ? entry : length},
                                              {NULL, (cut > 0) ? 8ULL : 0ULL},
@@ -69,7 +73,7 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
     if (!EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = args->output,
                     .pieces = unsigned_pieces, .count = 3u))
     {
-        return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = ": it could not be written",
+        return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = "files.not-written",
                           .err_msg = err_msg);
     }
     if (!EMBED_CALL(cli_path_err_msg_internal.resource_add, CliPathErrMsgCtx, .path = args->output,
@@ -79,9 +83,12 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
     }
     char print_line[CLI_NAME_MAX_LEN];
     VerbaLinea line = {print_line, sizeof(print_line), 0ULL};
-    mmgr_line_put(&line, "added ");
-    mmgr_line_decimal(&line, args->data_size, 1u);
-    mmgr_line_put(&line, " bytes as the resource NODE_SEA_BLOB");
+    const unsigned long long added = args->data_size;
+    cli_message_put(&(CliMessageCfg){.id = "sea.blob-added",
+                                     .out = &line,
+                                     .number_names = (const char *const[]){"bytes"},
+                                     .numbers = &added,
+                                     .number_count = 1u});
     mmgr_line_finish(&line);
     EMBED_CALL(sea_print, WindowsSeaCtx, .sink = args->sink, .text = print_line);
     unsigned long long created_size = 0ULL;
@@ -89,8 +96,7 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
                                                  .size_pointer = &created_size, .owner = g_cli_sea_owner);
     if (made == NULL)
     {
-        return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = ": it could not be read",
-                          .err_msg = err_msg);
+        return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = "files.not-read", .err_msg = err_msg);
     }
     unsigned long long fuse = 0ULL;
     char fused[CLI_PATH_MAX_LEN];
@@ -108,13 +114,13 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
                           .count = 3u);
         if (!done)
         {
-            EMBED_CALL(sea_fail, WindowsSeaCtx, .path = fused, .how = ": it could not be written", .err_msg = err_msg);
+            EMBED_CALL(sea_fail, WindowsSeaCtx, .path = fused, .how = "files.not-written", .err_msg = err_msg);
         }
     }
     g_platform_guard->persistent_buf_release((void *)(embed_word)made, (g_cli_sea_owner));
     if (done && !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = fused, .to = args->output))
     {
-        return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = ": it could not be replaced",
+        return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = "files.not-replaced",
                           .err_msg = err_msg);
     }
     return done;

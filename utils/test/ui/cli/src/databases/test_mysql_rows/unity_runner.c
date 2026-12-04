@@ -192,65 +192,65 @@ int program_main(int argc, char **argv)
 #endif
     UnityBegin("utils/test/ui/cli/src/databases/test_mysql_rows/test_mysql_rows.c");
     run_test(test_a_statement_that_changed_rows_is_tagged_with_its_counts_status_and_warnings,
-             "test_a_statement_that_changed_rows_is_tagged_with_its_counts_status_and_warnings", 282);
+             "test_a_statement_that_changed_rows_is_tagged_with_its_counts_status_and_warnings", 287);
     run_test(test_a_statement_that_inserted_names_its_insert_id, "test_a_statement_that_inserted_names_its_insert_id",
-             294);
-    run_test(test_an_ok_packet_cut_short_reads_what_it_holds, "test_an_ok_packet_cut_short_reads_what_it_holds", 305);
+             299);
+    run_test(test_an_ok_packet_cut_short_reads_what_it_holds, "test_an_ok_packet_cut_short_reads_what_it_holds", 310);
     run_test(test_a_statement_the_server_refuses_gives_its_failure,
-             "test_a_statement_the_server_refuses_gives_its_failure", 326);
+             "test_a_statement_the_server_refuses_gives_its_failure", 331);
     run_test(test_a_server_that_asks_for_a_local_file_gets_none, "test_a_server_that_asks_for_a_local_file_gets_none",
-             333);
+             338);
     run_test(test_a_statement_whose_answer_does_not_come_fails, "test_a_statement_whose_answer_does_not_come_fails",
-             343);
+             348);
     run_test(test_a_statement_that_cannot_be_written_breaks_the_connection,
-             "test_a_statement_that_cannot_be_written_breaks_the_connection", 349);
+             "test_a_statement_that_cannot_be_written_breaks_the_connection", 354);
     run_test(test_a_statement_whose_head_cannot_be_written_sends_none_of_its_text,
-             "test_a_statement_whose_head_cannot_be_written_sends_none_of_its_text", 356);
+             "test_a_statement_whose_head_cannot_be_written_sends_none_of_its_text", 361);
     run_test(test_a_statement_of_16_mib_goes_in_two_packets_and_an_empty_one,
-             "test_a_statement_of_16_mib_goes_in_two_packets_and_an_empty_one", 364);
-    run_test(test_a_result_names_and_types_its_columns, "test_a_result_names_and_types_its_columns", 375);
-    run_test(test_each_numeric_type_reads_as_numeric, "test_each_numeric_type_reads_as_numeric", 399);
+             "test_a_statement_of_16_mib_goes_in_two_packets_and_an_empty_one", 369);
+    run_test(test_a_result_names_and_types_its_columns, "test_a_result_names_and_types_its_columns", 380);
+    run_test(test_each_numeric_type_reads_as_numeric, "test_each_numeric_type_reads_as_numeric", 404);
     run_test(test_a_column_definition_cut_short_reads_as_a_varchar_with_no_name,
-             "test_a_column_definition_cut_short_reads_as_a_varchar_with_no_name", 414);
+             "test_a_column_definition_cut_short_reads_as_a_varchar_with_no_name", 419);
     run_test(test_a_result_whose_columns_do_not_all_come_fails, "test_a_result_whose_columns_do_not_all_come_fails",
-             426);
+             431);
     run_test(test_a_result_with_no_eof_after_its_columns_reads_its_rows,
-             "test_a_result_with_no_eof_after_its_columns_reads_its_rows", 442);
+             "test_a_result_with_no_eof_after_its_columns_reads_its_rows", 447);
     run_test(test_an_empty_first_packet_reads_as_rows_of_no_column,
-             "test_an_empty_first_packet_reads_as_rows_of_no_column", 461);
+             "test_an_empty_first_packet_reads_as_rows_of_no_column", 466);
     run_test(test_rows_are_read_with_null_text_and_binary_values, "test_rows_are_read_with_null_text_and_binary_values",
-             470);
+             475);
     run_test(test_a_long_binary_value_shows_its_first_256_bytes_and_its_length,
-             "test_a_long_binary_value_shows_its_first_256_bytes_and_its_length", 497);
+             "test_a_long_binary_value_shows_its_first_256_bytes_and_its_length", 502);
     run_test(test_rows_read_up_to_the_count_or_until_the_reader_stops,
-             "test_rows_read_up_to_the_count_or_until_the_reader_stops", 518);
+             "test_rows_read_up_to_the_count_or_until_the_reader_stops", 523);
     run_test(test_rows_that_end_in_a_failure_or_a_broken_connection_fail,
-             "test_rows_that_end_in_a_failure_or_a_broken_connection_fail", 548);
+             "test_rows_that_end_in_a_failure_or_a_broken_connection_fail", 553);
     run_test(test_a_procedures_results_after_its_first_are_read_past,
-             "test_a_procedures_results_after_its_first_are_read_past", 565);
-    run_test(test_a_procedure_whose_later_result_fails_fails, "test_a_procedure_whose_later_result_fails_fails", 590);
-    run_test(test_a_procedure_whose_later_rows_break_fails, "test_a_procedure_whose_later_rows_break_fails", 611);
+             "test_a_procedures_results_after_its_first_are_read_past", 570);
+    run_test(test_a_procedure_whose_later_result_fails_fails, "test_a_procedure_whose_later_result_fails_fails", 595);
+    run_test(test_a_procedure_whose_later_rows_break_fails, "test_a_procedure_whose_later_rows_break_fails", 616);
     run_test(test_a_statement_started_while_rows_remain_reads_them_past_first,
-             "test_a_statement_started_while_rows_remain_reads_them_past_first", 622);
-    run_test(test_all_reads_a_statements_every_row, "test_all_reads_a_statements_every_row", 642);
-    run_test(test_the_connections_facts_read_as_they_are, "test_the_connections_facts_read_as_they_are", 667);
+             "test_a_statement_started_while_rows_remain_reads_them_past_first", 627);
+    run_test(test_all_reads_a_statements_every_row, "test_all_reads_a_statements_every_row", 647);
+    run_test(test_the_connections_facts_read_as_they_are, "test_the_connections_facts_read_as_they_are", 672);
     run_test(test_a_kill_query_on_a_connection_of_its_own_stops_the_statement,
-             "test_a_kill_query_on_a_connection_of_its_own_stops_the_statement", 680);
+             "test_a_kill_query_on_a_connection_of_its_own_stops_the_statement", 685);
     run_test(test_a_kill_query_that_cannot_connect_or_is_refused_says_why,
-             "test_a_kill_query_that_cannot_connect_or_is_refused_says_why", 691);
+             "test_a_kill_query_that_cannot_connect_or_is_refused_says_why", 696);
     run_test(test_a_type_past_a_byte_has_no_name_and_old_varchar_is_text,
-             "test_a_type_past_a_byte_has_no_name_and_old_varchar_is_text", 709);
-    run_test(test_eof_packets_cut_short_read_what_they_hold, "test_eof_packets_cut_short_read_what_they_hold", 725);
-    run_test(test_an_empty_packet_after_the_columns_is_no_eof, "test_an_empty_packet_after_the_columns_is_no_eof", 748);
-    run_test(test_columns_past_the_max_are_read_past, "test_columns_past_the_max_are_read_past", 759);
+             "test_a_type_past_a_byte_has_no_name_and_old_varchar_is_text", 714);
+    run_test(test_eof_packets_cut_short_read_what_they_hold, "test_eof_packets_cut_short_read_what_they_hold", 730);
+    run_test(test_an_empty_packet_after_the_columns_is_no_eof, "test_an_empty_packet_after_the_columns_is_no_eof", 753);
+    run_test(test_columns_past_the_max_are_read_past, "test_columns_past_the_max_are_read_past", 764);
     run_test(test_a_statement_past_16_mib_goes_on_in_a_second_packet,
-             "test_a_statement_past_16_mib_goes_on_in_a_second_packet", 774);
+             "test_a_statement_past_16_mib_goes_on_in_a_second_packet", 779);
     run_test(test_a_hex_value_past_the_connections_capacity_is_none,
-             "test_a_hex_value_past_the_connections_capacity_is_none", 785);
+             "test_a_hex_value_past_the_connections_capacity_is_none", 790);
     run_test(test_rows_cut_short_empty_or_of_numbers_in_the_binary_set_read_as_they_are,
-             "test_rows_cut_short_empty_or_of_numbers_in_the_binary_set_read_as_they_are", 795);
+             "test_rows_cut_short_empty_or_of_numbers_in_the_binary_set_read_as_they_are", 800);
     run_test(test_a_literal_is_quoted_with_its_quotes_and_backslashes_doubled,
-             "test_a_literal_is_quoted_with_its_quotes_and_backslashes_doubled", 823);
+             "test_a_literal_is_quoted_with_its_quotes_and_backslashes_doubled", 828);
 
     return UNITY_END();
 }

@@ -4,6 +4,7 @@
 // a copied program's mode lets its owner alone run it. A name reaches the PATH as a link in ~/.local/bin, or as an
 // alias in the reader's shell profiles
 #include "../../../ui/cli/src/machine/install_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/toolchains/toolchains.h"
 
 #if !defined(_WIN32)
@@ -73,8 +74,12 @@ int cli_install_place(InstallCtx *args)
                .name = CLI_INSTALL_LINKS);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = links))
     {
-        mmgr_line_put(args->cfg->err_msg, links);
-        mmgr_line_put(args->cfg->err_msg, " could not be made");
+        const char *const named_path = links;
+        cli_message_put(&(CliMessageCfg){.id = "files.not-created",
+                                         .out = args->cfg->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_install_shared.joined, InstallCtx, .line = &path_line, .folder = links, .name = args->name);

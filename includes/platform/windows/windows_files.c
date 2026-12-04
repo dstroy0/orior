@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_files.c: the command line's file sizes, moves and writes, and the wall clock on Windows
 #include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 
@@ -65,11 +66,18 @@ void cli_system_reason(const CliErrorCtx *args)
                                 reason, sizeof(reason), NULL);
     size = EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg, .text = reason, .at = size,
                       .set = "\r\n ");
-    mmgr_line_put(args->err_msg, ": ");
-    mmgr_line_put_n(args->err_msg, reason, size);
-    mmgr_line_put(args->err_msg, (size > 0u) ? " (os error " : "(os error ");
-    mmgr_line_decimal(args->err_msg, args->error, 1u);
-    mmgr_line_ch(args->err_msg, ')');
+    const unsigned long long sizes[1] = {size};
+    const char *const said = reason;
+    const unsigned long long code = args->error;
+    cli_message_put(&(CliMessageCfg){.id = (size > 0u) ? "system.reason" : "system.reason-none",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"reason"},
+                                     .values = &said,
+                                     .sizes = sizes,
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"code"},
+                                     .numbers = &code,
+                                     .number_count = 1u});
 }
 
 typedef struct
@@ -153,21 +161,30 @@ int cli_resource_add(const CliPathErrMsgCtx *args)
     if ((MultiByteToWideChar(CP_UTF8, 0, args->path, -1, pixel_width, CLI_PATH_MAX_LEN) == 0) ||
         (MultiByteToWideChar(CP_UTF8, 0, args->name, -1, named, CLI_NAME_MAX_LEN) == 0))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": the path or the name is too long");
+        cli_message_put(&(CliMessageCfg){.id = "files.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &args->path,
+                                         .count = 1u});
         return 0;
     }
     if (args->size > 0xffffffffULL)
     {
-        mmgr_line_put(args->err_msg, "the blob is past 4 GB");
+        mmgr_line_put(args->err_msg, cli_message("files.blob-too-large"));
         return 0;
     }
     const HANDLE update = BeginUpdateResourceW(pixel_width, FALSE);
     if (update == NULL)
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": Windows reported ");
-        mmgr_line_decimal(args->err_msg, GetLastError(), 1u);
+        const unsigned long long code = GetLastError();
+        cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &args->path,
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &code,
+                                         .number_count = 1u});
         return 0;
     }
     // the blob's size is below 4 GB, as checked above, which a DWORD counts; the RCDATA type's number is for a
@@ -176,16 +193,28 @@ int cli_resource_add(const CliPathErrMsgCtx *args)
     {
         const DWORD error = GetLastError();
         EndUpdateResourceW(update, TRUE);
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": Windows reported ");
-        mmgr_line_decimal(args->err_msg, error, 1u);
+        const unsigned long long code = error;
+        cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &args->path,
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &code,
+                                         .number_count = 1u});
         return 0;
     }
     if (!EndUpdateResourceW(update, FALSE))
     {
-        mmgr_line_put(args->err_msg, args->path);
-        mmgr_line_put(args->err_msg, ": Windows reported ");
-        mmgr_line_decimal(args->err_msg, GetLastError(), 1u);
+        const unsigned long long code = GetLastError();
+        cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &args->path,
+                                         .count = 1u,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &code,
+                                         .number_count = 1u});
         return 0;
     }
     return 1;

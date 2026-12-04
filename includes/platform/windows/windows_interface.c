@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_interface.c: the interface on Windows: a named pipe of the container's own, which takes no one from another
-// machine, opened for overlapped work so that a read and a write go on at once on one end, each waited for alone. An
-// instance waits from the start, and the next is made as each is joined: a process that joins finds one ready
+// windows_interface.c: the interface on Windows. It is a named pipe of the container's own, and it takes no one from
+// another machine. The pipe opens for overlapped work. Then a read and a write go on at the same time on one end, and
+// the call waits for each alone. An instance waits from the start. When a process joins an instance, the next
+// instance starts, and the next process finds one ready
 #include "../../../ui/cli/src/comms/interface_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 
 #if defined(_WIN32)
 #define NOMINMAX
@@ -43,7 +45,8 @@ static int ipc_overlap(const WindowsInterfaceCtx *args)
 {
     void *bytes = args->bytes;
     DWORD *moved = args->moved;
-    // an end shut takes no read or write, so one begun after the shut does not wait for what never comes
+    // a closed end takes no read or write. A read or a write that starts after the shut must not wait for data
+    // that never comes
     if ((args->shut != NULL) && (WaitForSingleObject(args->shut, 0u) == WAIT_OBJECT_0))
     {
         return 0;
@@ -124,7 +127,7 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
     unsigned char secret[8];
     if (!EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = secret, .size = sizeof(secret)))
     {
-        mmgr_line_put(args->err_msg, "the system gave no secret");
+        mmgr_line_put(args->err_msg, cli_message("interface.no-secret"));
         return 0;
     }
     VerbaLinea named = {args->address, CLI_PATH_MAX_LEN, 0ULL};
@@ -143,8 +146,12 @@ int cli_ipc_listening(const CliIpcListenerAddressCtx *args)
     args->listener->waiting = (unsigned long long)(embed_word)waiting;
     if (waiting == INVALID_HANDLE_VALUE)
     {
-        mmgr_line_put(args->err_msg, "the interface's pipe was not made: Windows reported ");
-        mmgr_line_decimal(args->err_msg, error, 1u);
+        const unsigned long long code = error;
+        cli_message_put(&(CliMessageCfg){.id = "interface.pipe-not-created",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &code,
+                                         .number_count = 1u});
         return 0;
     }
     return 1;
@@ -166,8 +173,12 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     if (!joining)
     {
         CloseHandle(joined);
-        mmgr_line_put(args->err_msg, "no process joined: Windows reported ");
-        mmgr_line_decimal(args->err_msg, error, 1u);
+        const unsigned long long code = error;
+        cli_message_put(&(CliMessageCfg){.id = "interface.no-process-joined",
+                                         .out = args->err_msg,
+                                         .number_names = (const char *const[]){"code"},
+                                         .numbers = &code,
+                                         .number_count = 1u});
         return 0;
     }
     ULONG id = 0u;
@@ -175,7 +186,7 @@ int cli_ipc_accept(const CliIpcListenerCtx *args)
     *peer = (unsigned int)id;
     if (!EMBED_CALL(ipc_end_open, WindowsInterfaceCtx, .end = args->end, .handle = joined))
     {
-        mmgr_line_put(args->err_msg, "Windows gave no event for the end");
+        mmgr_line_put(args->err_msg, cli_message("interface.no-event"));
         return 0;
     }
     return 1;
@@ -194,7 +205,7 @@ int cli_ipc_connect(const CliIpcCtx *args)
         {
             if (!EMBED_CALL(ipc_end_open, WindowsInterfaceCtx, .end = args->end, .handle = handle))
             {
-                mmgr_line_put(args->err_msg, "Windows gave no event for the end");
+                mmgr_line_put(args->err_msg, cli_message("interface.no-event"));
                 return 0;
             }
             return 1;
@@ -202,9 +213,15 @@ int cli_ipc_connect(const CliIpcCtx *args)
         const DWORD error = GetLastError();
         if ((error != ERROR_PIPE_BUSY) || (cli_clock_milliseconds() >= until))
         {
-            mmgr_line_put(args->err_msg, args->address_read);
-            mmgr_line_put(args->err_msg, ": Windows reported ");
-            mmgr_line_decimal(args->err_msg, error, 1u);
+            const unsigned long long code = error;
+            cli_message_put(&(CliMessageCfg){.id = "files.windows-error",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = &args->address_read,
+                                             .count = 1u,
+                                             .number_names = (const char *const[]){"code"},
+                                             .numbers = &code,
+                                             .number_count = 1u});
             return 0;
         }
         (void)WaitNamedPipeW(name, 1000u);

@@ -4,6 +4,7 @@
 // name reaches the PATH as a .cmd shim in the install folder's bin. The folder of the running program goes after the
 // program ends
 #include "../../../ui/cli/src/machine/install_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 
 #if defined(_WIN32)
 
@@ -51,8 +52,12 @@ int cli_install_place(InstallCtx *args)
                .name = CLI_INSTALL_SHIMS);
     if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = shims))
     {
-        mmgr_line_put(args->cfg->err_msg, shims);
-        mmgr_line_put(args->cfg->err_msg, " could not be made");
+        const char *const named_path = shims;
+        cli_message_put(&(CliMessageCfg){.id = "files.not-created",
+                                         .out = args->cfg->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     mmgr_line_put(&path_line, shims);
@@ -67,8 +72,12 @@ int cli_install_place(InstallCtx *args)
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path, .bytes = text,
                     .size = size))
     {
-        mmgr_line_put(args->cfg->err_msg, path);
-        mmgr_line_put(args->cfg->err_msg, " could not be written");
+        const char *const named_path = path;
+        cli_message_put(&(CliMessageCfg){.id = "files.not-written",
+                                         .out = args->cfg->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     EMBED_CALL(cli_install_shared.recorded, InstallCtx, .record = args->record, .text = "shim", .other = path);
@@ -125,15 +134,19 @@ int cli_install_removed_later(const InstallCtx *args)
     if (!EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = script, .bytes = text,
                     .size = size))
     {
-        mmgr_line_put(args->cfg->err_msg, script);
-        mmgr_line_put(args->cfg->err_msg, " could not be written");
+        const char *const named_path = script;
+        cli_message_put(&(CliMessageCfg){.id = "files.not-written",
+                                         .out = args->cfg->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return -1;
     }
     const char *const words[4] = {"cmd.exe", "/c", script, NULL};
     unsigned int id = 0u;
     if (!EMBED_CALL(cli_words_id_internal.started_outside, CliWordsIdCtx, .words = words, .id = &id))
     {
-        mmgr_line_put(args->cfg->err_msg, "the shell that removes the folder could not be started");
+        mmgr_line_put(args->cfg->err_msg, cli_message("install.remover-not-started"));
         return -1;
     }
     EMBED_CALL(cli_install_shared.said, InstallCtx, .cfg = args->cfg, .message = "install.removed-later",

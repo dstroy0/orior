@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_container.c: the command line's calls on the POSIX systems: the container is this process and every process
-// under it in the system's list, less what it started outside, each its own process group; every member ended,
-// requested first and made to after; this process's folder and words; and its sockets. The system's list of
-// processes, this program's path and words, and a copy with raised rights are the system's (linux/linux_container.c,
-// macos/macos_container.c)
+// posix_container.c: the command line's calls on the POSIX systems. The container is this process and every process
+// under it in the system's list, less what it started outside. Each member is its own process group. The calls end
+// every member, first by request and then by force. They also give this process's folder, words and sockets. Each
+// system lists its processes, reads this program's path and words, and copies with raised rights in its own file
+// (linux/linux_container.c, macos/macos_container.c)
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/comms/container.h"
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../parsers/line_read.h"
 #include "posix_systems.h"
 
@@ -153,10 +154,12 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     KernelAddressIp address;
     if (kernel_host_address(args->host, args->port, &address) != 0)
     {
-        mmgr_line_put(args->err_msg, args->host);
-        mmgr_line_ch(args->err_msg, ':');
-        mmgr_line_put(args->err_msg, service);
-        mmgr_line_put(args->err_msg, ": the name was not found");
+        const char *const where[2] = {args->host, service};
+        cli_message_put(&(CliMessageCfg){.id = "connect.name-not-found",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"host", "port"},
+                                         .values = where,
+                                         .count = 2u});
         return 0;
     }
     int made = kernel_socket(KERNEL_AF_INET, KERNEL_SOCK_STREAM, 0);
@@ -167,10 +170,12 @@ int cli_socket_connect(const CliErrMsgCtx *args)
     }
     if (made < 0)
     {
-        mmgr_line_put(args->err_msg, args->host);
-        mmgr_line_ch(args->err_msg, ':');
-        mmgr_line_put(args->err_msg, service);
-        mmgr_line_put(args->err_msg, ": the connection was refused");
+        const char *const where[2] = {args->host, service};
+        cli_message_put(&(CliMessageCfg){.id = "connect.refused",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"host", "port"},
+                                         .values = where,
+                                         .count = 2u});
         return 0;
     }
     const int no_delay = 1;
@@ -274,7 +279,7 @@ int cli_port_free(const CliErrMsgPortCtx *args)
     }
     if (!bound)
     {
-        mmgr_line_put(args->err_msg, "127.0.0.1: no port could be bound");
+        mmgr_line_put(args->err_msg, cli_message("connect.no-port-bound"));
         return 0;
     }
     *port = kernel_ntohs(address.sin_port);

@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_sign.c: the programs a build makes signed on Windows by SignTool, as settings.json specifies under
-// signing.windows and signing.timestamp, and what Windows reports of a signed program's signature
+// windows_sign.c: SignTool signs the programs a build makes on Windows, as settings.json specifies under
+// signing.windows and signing.timestamp. The file also reads what Windows reports about a signed program's signature
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/programs/executables_internal.h"
 #include "../../../ui/cli/src/text/text.h"
 
@@ -37,7 +38,7 @@ int cli_executables_sign_steps(const CliExecutablesErrMsgCfg *args)
     char certificate[CLI_PATH_MAX_LEN];
     if (!EMBED_CALL(cli_executables_sign_internal.signing, CliExecutablesSignCtx, .key = "windows", .out = certificate))
     {
-        mmgr_line_put(err_msg, "settings.json names no certificate under signing.windows");
+        mmgr_line_put(err_msg, cli_message("sign.no-windows-certificate"));
         return -1;
     }
     char signtool[CLI_PATH_MAX_LEN];
@@ -140,7 +141,7 @@ void cli_executables_signature_print(const CliExecutablesCfg *args)
     {
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         EMBED_CALL(cli_executables_sign_internal.print, CliExecutablesSignCtx, .sink = args->sink,
-                   .text = "Windows trusts the program's signature");
+                   .text = cli_message("sign.windows-trusted"));
         return;
     }
     // the first line, errors before output, that is SignTool's error
@@ -169,11 +170,14 @@ void cli_executables_signature_print(const CliExecutablesCfg *args)
     }
     char print_buf[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea print_line = {print_buf, sizeof(print_buf), 0ULL};
-    mmgr_line_put(&print_line, "the program is signed, and Windows does not trust the signature: ");
-    mmgr_line_put_n(&print_line, reason, reason_length);
-    mmgr_line_put(&print_line,
-                  "; a certificate from an authority Windows trusts, and a reputation built as the program is "
-                  "downloaded, prevent SmartScreen from warning");
+    const char *const said = reason;
+    const unsigned long long sizes[1] = {reason_length};
+    cli_message_put(&(CliMessageCfg){.id = "sign.windows-untrusted",
+                                     .out = &print_line,
+                                     .names = (const char *const[]){"reason"},
+                                     .values = &said,
+                                     .sizes = sizes,
+                                     .count = 1u});
     mmgr_line_finish(&print_line);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     EMBED_CALL(cli_executables_sign_internal.print, CliExecutablesSignCtx, .sink = args->sink, .text = print_buf);

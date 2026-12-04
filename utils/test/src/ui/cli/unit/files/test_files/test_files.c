@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_files.c: a paste copies or moves and writes over nothing; a file and a folder go to a tree on another machine a
-// part at a time; a file and a folder brought in are copied whole, each file reporting its end; a tree in a folder its
-// repository ignores lists its files from the disk; a file in a folder made after git's view was read is tracked, and
-// one in an ignored folder is not
+// test_files.c: a paste copies or moves and writes over nothing. A file and a folder go to a tree on another machine
+// a part at a time. A file and a folder that come in arrive whole, and each file reports its end. A tree in a folder
+// that its repository ignores lists its files from the disk. Git tracks a file in a folder that starts after git's
+// view, and not one in an ignored folder
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/symbols.h"
@@ -153,7 +153,7 @@ void test_a_file_written_where_a_folder_exists_is_refused_with_the_systems_reaso
     TEST_ASSERT_FALSE(EMBED_CALL(cli_files_root_err_msg_text.write, CliFilesRootErrMsgTextCfg, .root = s_root,
                                  .file = "taken", .text = "x", .length = 1ULL, .err_msg = &err_msg));
     (void)mmgr_line_finish(&err_msg);
-    CLI_TEST_ASSERT_CONTAINS("(os error ", why);
+    CLI_TEST_ASSERT_CONTAINS("(OS error ", why);
 }
 
 void test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each_released(void)

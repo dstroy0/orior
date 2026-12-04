@@ -9,6 +9,7 @@
 // the screen is the only area. The records of the windows that are at once, and the words that carry their icon to the
 // system, are this file's own
 #include "../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 #include "../../../../ui/gui/src/system.h"
 
 #include "../../../../ui/cli/src/command_line/cli_internal.h"
@@ -975,7 +976,7 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
     GuiSystem *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, "the program's three windows already are");
+        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;
@@ -984,14 +985,14 @@ GuiSystem *gui_system_open(const GuiSystemPositionTitleCfg *args)
     if (system->display == NULL)
     {
         system->taken = 0;
-        mmgr_line_put(args->err_msg, "no X display is open to the window");
+        mmgr_line_put(args->err_msg, cli_message("window.no-display"));
         return NULL;
     }
     if (kernel_pipe2(system->wake_pipe, KERNEL_O_CLOEXEC) != 0)
     {
         x11_wire_close(system->display);
         system->taken = 0;
-        mmgr_line_put(args->err_msg, "the pipe the window's thread is woken through could not be made");
+        mmgr_line_put(args->err_msg, cli_message("window.wake-pipe-failed"));
         return NULL;
     }
     EMBED_CALL(system_window_init, SystemX11Ctx, .system = system, .place = args->place, .title = args->title);
@@ -1011,7 +1012,7 @@ GuiSystem *gui_system_owner_open(const GuiSystemPositionTitleCfg *args)
     GuiSystem *const system = system_record_take();
     if (system == NULL)
     {
-        mmgr_line_put(args->err_msg, "the program's three windows already are");
+        mmgr_line_put(args->err_msg, cli_message("window.all-open"));
         return NULL;
     }
     system->events = args->events;

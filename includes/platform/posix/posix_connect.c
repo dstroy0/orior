@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_connect.c: a connection made on Linux and macOS to the first address a name gives that takes it, each tried
-// within a time, its delay of small writes off; a clock read to the microsecond; and a socket listening on the
-// loopback and the connections it takes
+// posix_connect.c: a connection on Linux and macOS to the first address of a name that takes it. Each try has a time
+// limit, and the delay of small writes is off. The file also has a clock to the microsecond, and a socket that listens
+// on the loopback and takes connections
 #include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../ui/cli/src/messages/messages.h"
 
 #if !defined(_WIN32)
 #include "posix_kernel.h"
@@ -61,20 +62,24 @@ int cli_socket_connected_time(const CliErrMsgCtx *args)
     }
     if (!named)
     {
-        mmgr_line_put(args->err_msg, args->host);
-        mmgr_line_ch(args->err_msg, ':');
-        mmgr_line_put(args->err_msg, service);
-        mmgr_line_put(args->err_msg, " names no address");
+        const char *const where[2] = {args->host, service};
+        cli_message_put(&(CliMessageCfg){.id = "connect.no-address",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"host", "port"},
+                                         .values = where,
+                                         .count = 2u});
         return 0;
     }
     const int made =
         EMBED_CALL(cli_connect_one, PosixConnectCtx, .address = &address, .milliseconds = args->milliseconds);
     if (made < 0)
     {
-        mmgr_line_put(args->err_msg, args->host);
-        mmgr_line_ch(args->err_msg, ':');
-        mmgr_line_put(args->err_msg, service);
-        mmgr_line_put(args->err_msg, ": the connection was refused or took too long");
+        const char *const where[2] = {args->host, service};
+        cli_message_put(&(CliMessageCfg){.id = "connect.refused-or-timed-out",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"host", "port"},
+                                         .values = where,
+                                         .count = 2u});
         return 0;
     }
     const int no_delay = 1;
@@ -110,7 +115,7 @@ int cli_socket_listening(const CliErrMsgPortCtx *args)
         {
             kernel_close(made);
         }
-        mmgr_line_put(args->err_msg, "127.0.0.1: no port could be listened on");
+        mmgr_line_put(args->err_msg, cli_message("connect.no-port-listened"));
         return 0;
     }
     *port = kernel_ntohs(address.sin_port);

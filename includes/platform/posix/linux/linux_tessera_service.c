@@ -8,6 +8,7 @@
 // systemctl waits for that (TimeoutStopSec=infinity). The clean removes the daemon's folder through systemctl clean,
 // which acts only on a unit that stopped
 #include "../../../../ui/cli/src/machine/tessera_service.h"
+#include "../../../../ui/cli/src/messages/messages.h"
 
 #if defined(__linux__)
 
@@ -45,7 +46,7 @@ static int linux_tessera_stopped(const CliTesseraServiceCfg *args)
     {
         return 1;
     }
-    cli_tessera_service_said(args, "tessera: the service stops, once the jobs that the daemon holds end");
+    cli_tessera_service_said(args, cli_message("tessera-service.stopping"));
     const char *const words[5] = {"systemctl", "stop", "tessera.socket", "tessera.service", NULL};
     return linux_tessera_ran(args, words);
 }
@@ -67,9 +68,12 @@ static int linux_tessera_placed(const CliTesseraServiceCfg *args)
     }
     if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = daemon))
     {
-        mmgr_line_put(args->err_msg, daemon);
-        mmgr_line_put(args->err_msg,
-                      ": no daemon is built there. imp file tessera install, run without root, builds it");
+        const char *const named_path = daemon;
+        cli_message_put(&(CliMessageCfg){.id = "tessera-service.no-daemon-root",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = &named_path,
+                                         .count = 1u});
         return 0;
     }
     const char *const program[10] = {"install", "-m", "0755", "-o", "root", "-g", "root", daemon, LINUX_TESSERA_DAEMON,
@@ -126,7 +130,7 @@ int cli_tessera_service_raised(const CliTesseraServiceCfg *args)
     {
         if (installed)
         {
-            mmgr_line_put(args->err_msg, "tessera's service is installed already: imp file tessera reinstall");
+            mmgr_line_put(args->err_msg, cli_message("tessera-service.already-installed"));
             return 0;
         }
         return linux_tessera_placed(args);
@@ -141,7 +145,7 @@ int cli_tessera_service_raised(const CliTesseraServiceCfg *args)
     }
     if (!installed)
     {
-        mmgr_line_put(args->err_msg, "tessera's service is not installed: imp file tessera install");
+        mmgr_line_put(args->err_msg, cli_message("tessera-service.not-installed"));
         return 0;
     }
     if (cellul.eq(&(CatenaFinitaCfg){.src = args->job, .other = "start", .cap = CLI_POOL_BYTES}))
@@ -153,7 +157,12 @@ int cli_tessera_service_raised(const CliTesseraServiceCfg *args)
     {
         return linux_tessera_stopped(args);
     }
-    mmgr_line_put(args->err_msg, "tessera takes " CLI_TESSERA_SERVICE_JOBS);
+    const char *const jobs = CLI_TESSERA_SERVICE_JOBS;
+    cli_message_put(&(CliMessageCfg){.id = "tessera-service.jobs",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"jobs"},
+                                     .values = &jobs,
+                                     .count = 1u});
     return 0;
 }
 #endif

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // windows_jupyter.c: a Jupyter kernel on Windows. Its data is under APPDATA and PROGRAMDATA, and an environment's
 // python is at the environment's top. An event the kernel inherits interrupts it, and its own children end before it
+#include "../../../ui/cli/src/messages/messages.h"
 #include "../../../ui/cli/src/notebooks/jupyter_internal.h"
 
 #if defined(_WIN32)
@@ -32,8 +33,15 @@ unsigned int cli_jupyter_shared_folders(const CliJupyterSystemCtx *args)
 
 void cli_jupyter_status(const CliJupyterSystemCtx *args)
 {
-    mmgr_line_put(args->err_msg, "exit code: ");
-    mmgr_line_decimal_signed(args->err_msg, args->code);
+    char code[24];
+    VerbaLinea code_line = {code, sizeof(code), 0ULL};
+    mmgr_line_decimal_signed(&code_line, args->code);
+    const char *const shown = (mmgr_line_finish(&code_line) != 0ULL) ? code : "";
+    cli_message_put(&(CliMessageCfg){.id = "jupyter.exit-code",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"code"},
+                                     .values = &shown,
+                                     .count = 1u});
 }
 
 const char *cli_jupyter_env_python(void)
@@ -63,7 +71,7 @@ int cli_jupyter_kernel_interrupt(const CliJupyterSystemCtx *args)
 {
     if (!EMBED_CALL(cli_event_internal.event_set, CliEventCtx, .event = args->kernel->interrupt_event))
     {
-        mmgr_line_put(args->err_msg, "the kernel's interrupt event could not be signaled");
+        mmgr_line_put(args->err_msg, cli_message("jupyter.interrupt-failed"));
         return 0;
     }
     return 1;
