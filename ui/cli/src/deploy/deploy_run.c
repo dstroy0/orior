@@ -204,11 +204,18 @@ EMBED_INLINE int run_show(const DeployRunCtx *args)
             for (unsigned int at = 0u; at < run->sents; at += 1u)
             {
                 print_buf.at = 0ULL;
-                mmgr_line_put(&print_buf, run->sent[at].path);
-                mmgr_line_put(&print_buf, " goes to ");
-                mmgr_line_put(&print_buf, base);
-                mmgr_line_put(&print_buf, releases ? "/releases/<new>/" : "/");
-                mmgr_line_put(&print_buf, run->sent[at].path);
+                // the target path of the file on the server, then the sentence that names both paths
+                char target[(2u * CLI_PATH_MAX_LEN) + 32u];
+                VerbaLinea target_line = {target, sizeof(target), 0ULL};
+                mmgr_line_put(&target_line, base);
+                mmgr_line_put(&target_line, releases ? "/releases/<new>/" : "/");
+                mmgr_line_put(&target_line, run->sent[at].path);
+                (void)mmgr_line_finish(&target_line);
+                cli_message_put(&(CliMessageCfg){.id = "deploy-run.file-goes-to",
+                                                 .out = &print_buf,
+                                                 .names = (const char *const[]){"file", "target"},
+                                                 .values = (const char *const[]){run->sent[at].path, target},
+                                                 .count = 2u});
                 EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run,
                            .line = &print_buf);
             }

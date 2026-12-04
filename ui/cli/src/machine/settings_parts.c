@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // settings_parts.c: the parts of a settings file, each with where it is. That is its own settings and its system's, and
 // on the reader's own settings.json its machine's. Also a type of file's settings, each set aside
+#include "../messages/messages.h"
 #include "settings_internal.h"
 
 typedef struct
@@ -65,12 +66,15 @@ unsigned int cli_settings_file_members(const CliSettingsLayersCtx *args)
 EMBED_INLINE void cli_file_problem(const SettingsPartsCtx *args)
 {
     CliLayers *layers = args->layers;
+    // `first` is the catalog ID of the problem, with the file as `{file}`, `second` as `{key}` and `third` as `{part}`
     char problem[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea line = {problem, sizeof(problem), 0ULL};
-    mmgr_line_put(&line, args->file);
-    mmgr_line_put(&line, args->first);
-    mmgr_line_put(&line, args->second);
-    mmgr_line_put(&line, args->third);
+    cli_message_put(&(CliMessageCfg){
+        .id = args->first,
+        .out = &line,
+        .names = (const char *const[]){"file", "key", "part"},
+        .values = (const char *const[]){args->file, args->second, (args->third != NULL) ? args->third : ""},
+        .count = 3u});
     mmgr_line_finish(&line);
     EMBED_CALL(cli_settings_layers_problem_internal.problem, CliSettingsLayersProblemCtx, .layers = layers,
                .problem = problem);
@@ -129,14 +133,13 @@ unsigned int cli_settings_file_parts(const CliSettingsLayersCtx *args)
                                  .node = member, .type = CFG_JSON_OBJECT))
             {
                 EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers,
-                           .file = name, .first = ": ", .second = key, .third = " is an object of settings");
+                           .file = name, .first = "settings-parts.key-is-object", .second = key);
             }
         }
         else if (args->of_tree && EMBED_CALL(cli_settings_key_internal.tree_scope, CliSettingsKeyCtx, .key = key))
         {
             EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
-                       .first = ": ", .second = key,
-                       .third = " is a user setting, and a project's settings file does not set it");
+                       .first = "settings-parts.user-setting-in-project", .second = key);
         }
         else if (!EMBED_CALL(cli_settings_key.is_file_key, CliSettingsKeyCfg, .key = key))
         {
@@ -170,21 +173,14 @@ unsigned int cli_settings_file_parts(const CliSettingsLayersCtx *args)
             const char *const key = json->text + json->node[member].key;
             if (EMBED_CALL(cli_settings_key.is_file_key, CliSettingsKeyCfg, .key = key))
             {
-                char msg_buf[CLI_NAME_MAX_LEN * 2u];
-                VerbaLinea line = {msg_buf, sizeof(msg_buf), 0ULL};
-                mmgr_line_put(&line, ": ");
-                mmgr_line_put(&line, args->layers->system);
-                mmgr_line_put(&line, " sets ");
-                mmgr_line_finish(&line);
                 EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers,
-                           .file = name, .first = msg_buf, .second = key,
-                           .third = ", which a file sets outside a system's part");
+                           .file = name, .first = "settings-parts.file-key-in-part", .second = key,
+                           .third = args->layers->system);
             }
             else if (args->of_tree && EMBED_CALL(cli_settings_key_internal.tree_scope, CliSettingsKeyCtx, .key = key))
             {
                 EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers,
-                           .file = name, .first = ": ", .second = key,
-                           .third = " is a user setting, and a project's settings file does not set it");
+                           .file = name, .first = "settings-parts.user-setting-in-project", .second = key);
             }
             else
             {
@@ -200,7 +196,7 @@ unsigned int cli_settings_file_parts(const CliSettingsLayersCtx *args)
     else if (set != CLI_JSON_NONE)
     {
         EMBED_CALL(cli_file_problem, SettingsPartsCtx, .lists = args->lists, .layers = args->layers, .file = name,
-                   .first = ": ", .second = args->layers->system, .third = " is an object of settings");
+                   .first = "settings-parts.key-is-object", .second = args->layers->system);
     }
     const unsigned int machine = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                             .object = object, .name = "machine");

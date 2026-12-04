@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_settings_chain.c: a tree's settings follow each file the one before takes, the one taken first; a file taken
-// twice, a file taken that is not there, a file that is no object and a `takes` that is no path are each a problem
+// test_settings_chain.c: the settings of a tree follow the chain of `takes`, and the file that a file takes comes
+// first. Each is a problem: a repeat in the chain, a file not found, a file that is not an object, and a bad
+// `takes`
 #include "ui/cli/src/machine/settings.h"
 #include "utils/test/ui/cli/support/cli_unity.h"
 
@@ -53,7 +54,7 @@ void test_a_file_taken_twice_is_read_once_and_a_problem(void)
     chain_read();
     TEST_ASSERT_EQUAL_UINT(2u, s_chain.files);
     TEST_ASSERT_EQUAL_UINT(1u, s_chain.problems);
-    CLI_TEST_ASSERT_CONTAINS("is taken twice in one chain", s_chain.problem[0]);
+    CLI_TEST_ASSERT_CONTAINS("is included twice in one chain", s_chain.problem[0]);
 }
 
 void test_a_file_taken_that_is_not_there_is_a_problem(void)
@@ -62,7 +63,7 @@ void test_a_file_taken_that_is_not_there_is_a_problem(void)
     chain_read();
     TEST_ASSERT_EQUAL_UINT(1u, s_chain.files);
     TEST_ASSERT_EQUAL_UINT(1u, s_chain.problems);
-    CLI_TEST_ASSERT_CONTAINS("gone.json: it is not there", s_chain.problem[0]);
+    CLI_TEST_ASSERT_CONTAINS("gone.json: file not found", s_chain.problem[0]);
 }
 
 void test_a_file_that_is_no_object_and_a_takes_that_is_no_path_are_problems(void)
@@ -83,7 +84,7 @@ void test_a_file_that_is_no_object_and_a_takes_that_is_no_path_are_problems(void
     chain_read();
     TEST_ASSERT_EQUAL_UINT(1u, s_chain.files);
     TEST_ASSERT_EQUAL_UINT(1u, s_chain.problems);
-    CLI_TEST_ASSERT_CONTAINS("`takes` is the path of a file", s_chain.problem[0]);
+    CLI_TEST_ASSERT_CONTAINS("`takes` must be the path of a file", s_chain.problem[0]);
 }
 
 void test_a_tree_with_no_settings_has_an_empty_chain_and_no_problem(void)

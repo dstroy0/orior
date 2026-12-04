@@ -3,6 +3,7 @@
 // settings_layers.c: the settings in force from the reader's chain and the tree's. Each part of a file goes over the
 // parts before it, and the call reads each `${name}`. It reports every problem once
 #include "../command_line/callback_cfg.h"
+#include "../messages/messages.h"
 #include "settings_internal.h"
 #include "state.h"
 
@@ -246,12 +247,12 @@ EMBED_INLINE void cli_missing_report(const SettingsLayersCtx *args)
     {
         char problem[CLI_PATH_MAX_LEN * 2u];
         VerbaLinea line = {problem, sizeof(problem), 0ULL};
-        mmgr_line_put(&line, args->file);
-        mmgr_line_put(&line, ": ");
-        mmgr_line_put(&line, args->key);
-        mmgr_line_put(&line, " names ${");
-        mmgr_line_put(&line, args->names->missing[at]);
-        mmgr_line_put(&line, "}, which nothing gives");
+        cli_message_put(
+            &(CliMessageCfg){.id = "settings-layers.variable-undefined",
+                             .out = &line,
+                             .names = (const char *const[]){"file", "key", "variable"},
+                             .values = (const char *const[]){args->file, args->key, args->names->missing[at]},
+                             .count = 3u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_settings_layers_problem_internal.problem, CliSettingsLayersProblemCtx, .layers = layers,
                    .problem = problem);
@@ -456,12 +457,11 @@ EMBED_INLINE void cli_type_member_read(const SettingsLayersCtx *args)
     {
         char problem[CLI_PATH_MAX_LEN * 2u];
         VerbaLinea line = {problem, sizeof(problem), 0ULL};
-        mmgr_line_put(&line, file);
-        mmgr_line_put(&line, ": ");
-        mmgr_line_put(&line, set->key);
-        mmgr_line_put(&line, " sets ");
-        mmgr_line_put(&line, key);
-        mmgr_line_put(&line, ", and a type of file sets its theme alone: theme.dark and theme.light");
+        cli_message_put(&(CliMessageCfg){.id = "settings-layers.theme-per-language",
+                                         .out = &line,
+                                         .names = (const char *const[]){"file", "part", "key"},
+                                         .values = (const char *const[]){file, set->key, key},
+                                         .count = 3u});
         mmgr_line_finish(&line);
         EMBED_CALL(cli_settings_layers_problem_internal.problem, CliSettingsLayersProblemCtx, .layers = layers,
                    .problem = problem);

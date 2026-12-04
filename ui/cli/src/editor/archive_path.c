@@ -422,8 +422,11 @@ int cli_archive_open(const CliArchiveErrMsgCtx *args)
     if (!EMBED_CALL(cli_archive_root.split, CliArchiveRootCfg, .root = root, .path = path, .file = file,
                     .inner = inner))
     {
-        mmgr_line_put(args->err_msg, path);
-        mmgr_line_put(args->err_msg, args->missing);
+        cli_message_put(&(CliMessageCfg){.id = args->missing,
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
         return 0;
     }
     const char *base;
@@ -480,7 +483,7 @@ int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
     }
     CliParts *const parts = &levels->parts;
     if (!EMBED_CALL(cli_archive_err_msg_internal.open, CliArchiveErrMsgCtx, .root = args->root, .path = args->path,
-                    .missing = " is no archive", .descent = &descent, .parts = parts, .file = file,
+                    .missing = "archive-path.not-archive", .descent = &descent, .parts = parts, .file = file,
                     .err_msg = args->err_msg))
     {
         cli_archive_release(levels);
@@ -519,7 +522,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
     }
     CliParts *const parts = &levels->parts;
     if (!EMBED_CALL(cli_archive_err_msg_internal.open, CliArchiveErrMsgCtx, .root = args->root, .path = args->path,
-                    .missing = " is in no archive", .descent = &descent, .parts = parts, .file = file,
+                    .missing = "archive-path.not-in-archive", .descent = &descent, .parts = parts, .file = file,
                     .err_msg = args->err_msg))
     {
         cli_archive_release(levels);

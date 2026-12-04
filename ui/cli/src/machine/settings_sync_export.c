@@ -22,7 +22,6 @@ typedef struct
     unsigned int count;
     const char *how;
     const char *to;
-    const char *after;
     VerbaLinea *err_msg;
     const char *folder;
     const char *const *request;
@@ -30,10 +29,15 @@ typedef struct
 // that `count` files went to `to`, reported, with how
 EMBED_INLINE void cli_send(const SettingsSyncExportCtx *args)
 {
-    mmgr_line_decimal(args->out, args->count, 0u);
-    mmgr_line_put(args->out, args->how);
-    mmgr_line_put(args->out, args->to);
-    mmgr_line_put(args->out, args->after);
+    // `how` is the catalog ID of the sentence, with the count as `{count}` and `to` as `{folder}`
+    cli_message_put(&(CliMessageCfg){.id = args->how,
+                                     .out = args->out,
+                                     .names = (const char *const[]){"folder"},
+                                     .values = (const char *const[]){args->to},
+                                     .count = 1u,
+                                     .number_names = (const char *const[]){"count"},
+                                     .numbers = (const unsigned long long[]){args->count},
+                                     .number_count = 1u});
 }
 
 // what travels written as one file at `to`: 1, or 0 with why given
@@ -214,11 +218,11 @@ EMBED_INLINE int cli_commit(const SettingsSyncExportCtx *args)
             return 0;
         }
         EMBED_CALL(cli_send, SettingsSyncExportCtx, .out = out, .count = s_send.packed.count,
-                   .how = " files committed to ", .to = args->to, .after = " and pushed");
+                   .how = "settings-sync-export.committed-pushed", .to = args->to);
         return 1;
     }
-    EMBED_CALL(cli_send, SettingsSyncExportCtx, .out = out, .count = s_send.packed.count, .how = " files committed to ",
-               .to = args->to, .after = "");
+    EMBED_CALL(cli_send, SettingsSyncExportCtx, .out = out, .count = s_send.packed.count,
+               .how = "settings-sync-export.committed", .to = args->to);
     return 1;
 }
 
@@ -232,7 +236,7 @@ int cli_settings_sync_send(const CliSettingsSyncHomeToCfg *args)
         if (sent)
         {
             EMBED_CALL(cli_send, SettingsSyncExportCtx, .out = args->out, .count = s_send.packed.count,
-                       .how = " files written to ", .to = args->to, .after = "");
+                       .how = "settings-sync-export.written", .to = args->to);
         }
         EMBED_CALL(cli_settings_sync_transferred_position_internal.transferred_clear,
                    CliSettingsSyncTransferredPositionCtx, .transferred_out = &s_send.packed);
@@ -253,7 +257,7 @@ int cli_settings_sync_send(const CliSettingsSyncHomeToCfg *args)
     if (sent && !repository)
     {
         EMBED_CALL(cli_send, SettingsSyncExportCtx, .out = args->out, .count = s_send.packed.count,
-                   .how = " files written to ", .to = args->to, .after = "");
+                   .how = "settings-sync-export.written", .to = args->to);
     }
     else if (sent)
     {

@@ -190,7 +190,7 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
     }
     CliParts *const parts = &levels->parts;
     if (!EMBED_CALL(cli_archive_err_msg_internal.open, CliArchiveErrMsgCtx, .root = args->root, .path = args->path,
-                    .missing = " is in no archive", .descent = &descent, .parts = parts, .file = file,
+                    .missing = "archive-path.not-in-archive", .descent = &descent, .parts = parts, .file = file,
                     .err_msg = args->err_msg))
     {
         cli_archive_release(levels);

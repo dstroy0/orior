@@ -6,6 +6,7 @@
 #include "../command_line/commands.h"
 #include "../command_line/pool.h"
 #include "../deploy/devcontainer.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "settings_internal.h"
 
@@ -210,9 +211,14 @@ EMBED_INLINE void cli_problem(const SettingsCtx *args)
 {
     if (args->chain->problems < CLI_SETTINGS_PROBLEMS)
     {
+        // `detail` is the catalog ID of the problem, with the file as `{file}` and `text` as `{reason}`
         VerbaLinea line = {args->chain->problem[args->chain->problems], CLI_PATH_MAX_LEN * 2u, 0ULL};
-        mmgr_line_put(&line, args->named);
-        mmgr_line_put(&line, args->detail);
+        cli_message_put(
+            &(CliMessageCfg){.id = args->detail,
+                             .out = &line,
+                             .names = (const char *const[]){"file", "reason"},
+                             .values = (const char *const[]){args->named, (args->text != NULL) ? args->text : ""},
+                             .count = 2u});
         mmgr_line_finish(&line);
         args->chain->problems += 1u;
     }
@@ -268,7 +274,7 @@ EMBED_INLINE void cli_chain_read(const SettingsCtx *args)
     {
         g_platform_guard->persistent_buf_release(tokens, g_cli_settings_owner);
         EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = args->walk->file[0].named,
-                   .detail = ": the cells its chain is read into could not be taken");
+                   .detail = "settings.chain-no-memory");
         return;
     }
     for (unsigned int at = 0u; at < args->walk->count; at += 1u)
@@ -339,8 +345,7 @@ EMBED_INLINE int cli_chain_step(const SettingsCtx *args)
     EMBED_CALL(cli_show, SettingsCtx, .path = next, .root = args->root, .out = named);
     if (walk->count >= CLI_SETTINGS_DEEPEST)
     {
-        EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named,
-                   .detail = ": more than 16 files take one another, and those past them are not read");
+        EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named, .detail = "settings.chain-too-deep");
         return 0;
     }
     char full[CLI_PATH_MAX_LEN];
@@ -353,8 +358,7 @@ EMBED_INLINE int cli_chain_step(const SettingsCtx *args)
     }
     if (EMBED_CALL(cli_walked_twice, SettingsCtx, .walk = walk, .path = full))
     {
-        EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named,
-                   .detail = " is taken twice in one chain, and is read once");
+        EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named, .detail = "settings.chain-repeat");
         return 0;
     }
     memor.cpy(&(MemoriaCfg){.dst = walk->seen[walk->count],
@@ -370,7 +374,7 @@ EMBED_INLINE int cli_chain_step(const SettingsCtx *args)
         if (!*args->first || is_file)
         {
             EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named,
-                       .detail = is_file ? ": cannot read it" : ": it is not there");
+                       .detail = is_file ? "settings.file-unreadable" : "settings.file-not-found");
         }
         return 0;
     }
@@ -397,13 +401,9 @@ EMBED_INLINE int cli_chain_step(const SettingsCtx *args)
                                                  .json_read = &own, .node = values, .type = CFG_JSON_OBJECT))
     {
         mmgr_line_finish(&reason);
-        char msg_buf[CLI_PATH_MAX_LEN + 2u];
-        VerbaLinea msg = {msg_buf, sizeof(msg_buf), 0ULL};
-        mmgr_line_put(&msg, ": ");
-        mmgr_line_put(&msg, why);
-        mmgr_line_finish(&msg);
         EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named,
-                   .detail = (values == CLI_JSON_NONE) ? msg_buf : " is not an object of settings");
+                   .detail = (values == CLI_JSON_NONE) ? "settings.file-invalid-json" : "settings.file-not-object",
+                   .text = why);
         g_platform_guard->persistent_buf_release(own.node, mmgr_owner_of_buf(platform_pool_series(), own.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&own),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -428,7 +428,7 @@ EMBED_INLINE int cli_chain_step(const SettingsCtx *args)
     if ((allocs != CLI_JSON_NONE) && (reserved == NULL))
     {
         EMBED_CALL(cli_problem, SettingsCtx, .chain = args->chain, .named = named,
-                   .detail = ": `takes` is the path of a file");
+                   .detail = "settings.takes-not-string");
     }
     if (reserved != NULL)
     {

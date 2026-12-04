@@ -244,7 +244,7 @@ EMBED_INLINE int install_license(const InstallCtx *args)
     {
         return 1;
     }
-    if (!args->cfg->asked(args->cfg->context, "Do you accept the license? [y/N]"))
+    if (!args->cfg->asked(args->cfg->context, cli_message("install.ask-accept-license")))
     {
         mmgr_line_put(args->cfg->err_msg, cli_message("install.license-not-accepted-accept"));
         return 0;
@@ -613,9 +613,11 @@ int cli_uninstall_run(const CliInstallCfg *args)
     }
     char question[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea question_line = {question, sizeof(question), 0ULL};
-    mmgr_line_put(&question_line, "Remove ");
-    mmgr_line_put(&question_line, into);
-    mmgr_line_put(&question_line, " and everything in it? [y/N]");
+    cli_message_put(&(CliMessageCfg){.id = "install.ask-remove-folder",
+                                     .out = &question_line,
+                                     .names = (const char *const[]){"folder"},
+                                     .values = (const char *const[]){into},
+                                     .count = 1u});
     (void)mmgr_line_finish(&question_line);
     if (args->options->yes || args->asked(args->context, question))
     {
