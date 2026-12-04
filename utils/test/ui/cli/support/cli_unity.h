@@ -23,10 +23,12 @@
             TEST_ASSERT_EQUAL_MEMORY((requested_), (text_), (size_));                                                  \
         }                                                                                                              \
     } while (0)
-// the string `text_` contains the string `part_`
+// the string `text_` contains the string `part_`. A failure names `text_`
 #define CLI_TEST_ASSERT_CONTAINS(part_, text_)                                                                         \
-    TEST_ASSERT_NOT_NULL(cellul.find(                                                                                  \
-        &(CatenaFinitaCfg){.src = (text_), .cap = CLI_POOL_BYTES, .other = (part_), .other_cap = CLI_POOL_BYTES}))
+    TEST_ASSERT_NOT_NULL_MESSAGE(                                                                                      \
+        cellul.find(                                                                                                   \
+            &(CatenaFinitaCfg){.src = (text_), .cap = CLI_POOL_BYTES, .other = (part_), .other_cap = CLI_POOL_BYTES}), \
+        (text_))
 // the string `text_` does not contain the string `part_`
 #define CLI_TEST_ASSERT_NOT_CONTAINS(part_, text_)                                                                     \
     TEST_ASSERT_NULL(cellul.find(                                                                                      \
