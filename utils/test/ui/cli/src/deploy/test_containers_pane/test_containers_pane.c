@@ -1,0 +1,746 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_containers_pane.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/deploy/containers_pane.c
+//
+// The pane's job runs on the case's thread, and a stand-in for the tool gives it the output of docker or kubectl.
+// Stand-ins also take the act on a container, the variable's words, the menus and the wakes. The JSON, the ring of the
+// reports and the cells stay the tree's own
+#include "ui/cli/src/command_line/commands.h"
+#include "ui/cli/src/deploy/containers.h"
+#include "ui/cli/src/deploy/containers_internal.h"
+#include "ui/cli/src/deploy/containers_pane.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/runs/runner.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the calls of the parts, each a word after a space
+static char s_calls[2048];
+
+static void called(const char *word)
+{
+    VerbaLinea line = {s_calls, sizeof(s_calls), CLI_UNITY_LENGTH(s_calls)};
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_put(&line, word);
+    (void)mmgr_line_finish(&line);
+}
+
+// What the tool writes, whether it runs, and whether an act on a container works
+static const char *s_tool_out;
+static int s_tool_runs;
+static int s_act_works;
+
+static int tool_given(const CliContainersVariableCtx *args)
+{
+    called(args->program);
+    if (!s_tool_runs)
+    {
+        mmgr_line_put(args->err_msg, "no such program");
+        return 0;
+    }
+    const unsigned long long size = CLI_UNITY_LENGTH(s_tool_out);
+    char *const out = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_runs_owner);
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = s_tool_out, .bytes = size + 1ULL});
+    args->run_result->out = out;
+    args->run_result->out_size = size;
+    return 1;
+}
+
+static int act_given(const CliContainersCfg *args)
+{
+    called(args->act);
+    if (!s_act_works)
+    {
+        mmgr_line_put(args->err_msg, "the container refused");
+    }
+    return s_act_works;
+}
+
+// whether the jobs' ring starts a thread for a job, which the case runs itself, and the job that it holds
+static int s_threads;
+static CliThread *s_pending;
+
+static int job_start_given(const CliThreadCtx *args)
+{
+    if (s_threads)
+    {
+        s_pending = args->thread;
+    }
+    return s_threads;
+}
+
+static void job_waited_given(const CliThreadCtx *args)
+{
+    (void)args;
+}
+
+// whether the pool closed before a job began
+static int s_pool_closed;
+
+static int pass_entered_given(PlatformPoolPass *pass)
+{
+    return !s_pool_closed && platform_pool_pass_entered(pass);
+}
+
+// The words that the variable of a tool names, NULL for none, and their count
+static const char *const *s_variable_words;
+static unsigned int s_variable_count;
+
+static int program_words_given(const CliRunnerVariableCfg *args)
+{
+    for (unsigned int at = 0u; at < s_variable_count; at += 1u)
+    {
+        EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+                   .word_text = s_variable_words[at]);
+    }
+    return s_variable_words != NULL;
+}
+
+// The menu's items, each its command and its words after a space
+static char s_menu[2048];
+
+static void menu_begin_given(void)
+{
+    s_menu[0] = '\0';
+}
+
+static int menu_named_given(const CliMenusCfg *args)
+{
+    VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_put(&line, args->command);
+    mmgr_line_ch(&line, '=');
+    mmgr_line_put(&line, args->item_args);
+    (void)mmgr_line_finish(&line);
+    return 1;
+}
+
+static void menu_line_given(void)
+{
+    VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
+    mmgr_line_put(&line, " |");
+    (void)mmgr_line_finish(&line);
+}
+
+// what another thread does at a wait for the room of the ring, in place of the sleep
+static void (*s_at_wait)(void);
+
+static void wait_seen_given(const CliWakeCtx *args)
+{
+    (void)args;
+    called("waited");
+    TEST_ASSERT_NOT_NULL_MESSAGE(s_at_wait, "a wait with no other thread to end it");
+    s_at_wait();
+}
+
+// the count of wakes of the view's thread
+static unsigned int s_woken;
+
+static void woken(void)
+{
+    s_woken += 1u;
+}
+
+// whether the pool refuses the cells of a tree of JSON, as another thread filled it
+static int s_json_refused;
+
+static unsigned int json_alloc_given(const CliJsonTreeTextSizeErrMsgCfg *args)
+{
+    if (s_json_refused)
+    {
+        mmgr_line_put(args->err_msg, "the pool is full");
+        return CLI_JSON_NONE;
+    }
+    return cli_json_alloc(args);
+}
+
+static const CliJsonTreeTextSizeErrMsgNs s_test_json = {.json_alloc = json_alloc_given};
+static const CliContainersVariableNs s_test_tool = {.tool = tool_given};
+static const CliContainersNs s_test_containers = {.act = act_given};
+static const CliThreadNs s_test_thread = {.job_start = job_start_given, .job_waited = job_waited_given};
+static const CliRunnerVariableNs s_test_variable = {.program_words = program_words_given};
+static const CliWakeNs s_test_wake = {.wake_all = cli_wake_all,
+                                      .wake_read = cli_wake_read,
+                                      .wake_wait_seen = wait_seen_given,
+                                      .wake_wait_for = cli_wake_wait_for,
+                                      .wake_wait_seen_for = cli_wake_wait_seen_for};
+
+// the guard of the pool as the tree gives it, read before the test's guard takes its name
+static const MinimumSecurityGuard *pool_guard(void)
+{
+    return g_platform_guard;
+}
+
+// The test's guard: the pool's, which refuses each movable cell of `s_movable_refused` bytes. A size of 0 refuses none
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *const s_test_guard = &s_guard;
+static size_t s_movable_refused;
+
+static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *owner)
+{
+    return ((s_movable_refused != 0u) && (size == s_movable_refused)) ? NULL
+                                                                      : pool_guard()->movable_buf_alloc(size, owner);
+}
+
+// the source compiled here, with the test's tool, act, threads, pool pass, variable, menus, wakes and guard
+#define g_platform_guard s_test_guard
+#define cli_containers_variable_internal s_test_tool
+#define cli_containers s_test_containers
+#define cli_thread_internal s_test_thread
+#define platform_pool_pass_entered pass_entered_given
+#define cli_runner_variable s_test_variable
+#define cli_menus_own_begin menu_begin_given
+#define cli_menus_own_named menu_named_given
+#define cli_menus_own_line menu_line_given
+#define cli_wake_internal s_test_wake
+#define cli_json_tree_text_size_err_msg s_test_json
+#include "ui/cli/src/deploy/containers_pane.c"
+#undef cli_json_tree_text_size_err_msg
+#undef g_platform_guard
+#undef cli_containers_variable_internal
+#undef cli_containers
+#undef cli_thread_internal
+#undef platform_pool_pass_entered
+#undef cli_runner_variable
+#undef cli_menus_own_begin
+#undef cli_menus_own_named
+#undef cli_menus_own_line
+#undef cli_wake_internal
+
+// the status line of the pane, ended
+static const char *status_read(void)
+{
+    static char text[PANE_STATUS + 1u];
+    CliContainersPaneStatus status;
+    cli_containers_pane_status(&(CliContainersPaneCfg){.status_out = &status});
+    memor.cpy(&(MemoriaCfg){.dst = text, .src = status.text, .bytes = status.length});
+    text[status.length] = '\0';
+    return text;
+}
+
+// whether the status line holds `text`
+static int status_holds(const char *text)
+{
+    const char *const status = status_read();
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = status, .cap = PANE_STATUS, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != NULL;
+}
+
+// the row `at` of the pane into `row`: what the read answers
+static int row_read(unsigned int at, CliContainersPaneRow *row)
+{
+    return cli_containers_pane_row(&(CliContainersPaneCfg){.at = at, .row = row});
+}
+
+// a read of the pane over the tool's output `out`, run and stepped: the rows that it holds
+static unsigned int read_over(const char *out)
+{
+    s_tool_out = out;
+    TEST_ASSERT_TRUE(cli_containers_pane_read(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    return s_pane.taken.count;
+}
+
+// a line of docker's list with the names, the image, the status and the state given, NULL for a member left out
+static const char *docker_line(const char *names, const char *image, const char *status, const char *state)
+{
+    static char line[1024];
+    VerbaLinea text = {line, sizeof(line), 0ULL};
+    const char *const keys[4] = {"Names", "Image", "Status", "State"};
+    const char *const values[4] = {names, image, status, state};
+    mmgr_line_ch(&text, '{');
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        if (values[at] != NULL)
+        {
+            mmgr_line_put(&text, (text.at > 1ULL) ? ",\"" : "\"");
+            mmgr_line_put(&text, keys[at]);
+            mmgr_line_put(&text, "\":\"");
+            mmgr_line_put(&text, values[at]);
+            mmgr_line_ch(&text, '"');
+        }
+    }
+    mmgr_line_ch(&text, '}');
+    (void)mmgr_line_finish(&text);
+    return line;
+}
+
+// a text of `count` bytes of `byte`
+static const char *long_text(unsigned int count, char byte)
+{
+    static char text[2][512];
+    static unsigned int turn;
+    turn ^= 1u;
+    memor.set(&(MemoriaCfg){.dst = text[turn], .val = byte, .bytes = count});
+    text[turn][count] = '\0';
+    return text[turn];
+}
+
+// the job that the ring holds, run on the case's thread
+static void pending_run(void)
+{
+    TEST_ASSERT_NOT_NULL(s_pending);
+    s_pending->run(s_pending->context);
+    s_pending = NULL;
+}
+
+void setUp(void)
+{
+    cli_unity_begun();
+    s_guard = *pool_guard();
+    s_guard.movable_buf_alloc = movable_refused;
+    s_movable_refused = 0u;
+    s_calls[0] = '\0';
+    s_tool_out = "";
+    s_tool_runs = 1;
+    s_act_works = 1;
+    s_threads = 0;
+    s_pending = NULL;
+    s_pool_closed = 0;
+    s_json_refused = 0;
+    s_variable_words = NULL;
+    s_variable_count = 0u;
+    s_menu[0] = '\0';
+    s_at_wait = NULL;
+    s_woken = 0u;
+    cli_containers_pane_begin(&(CliContainersPaneCfg){.woken = woken});
+}
+
+void tearDown(void)
+{
+    const CarcerMovableEntry *cell = NULL;
+    while (pane_report_taken(&cell))
+    {
+        (void)pool_guard()->movable_buf_release(cell, g_cli_containers_pane_owner);
+    }
+    (void)pool_guard()->movable_buf_release(s_pane.list, g_cli_containers_pane_owner);
+    memor.set(&(MemoriaCfg){.dst = &s_pane, .val = 0, .bytes = sizeof(s_pane)});
+    cli_unity_pool_emptied();
+}
+
+// ---- the list of docker ----
+
+void test_the_first_look_reads_docker_s_list_and_counts_what_runs(void)
+{
+    static char out[4096];
+    VerbaLinea text = {out, sizeof(out), 0ULL};
+    mmgr_line_put(&text, docker_line("web", "nginx", "Up 2 hours", "running"));
+    mmgr_line_put(&text, "\r\n\n");
+    mmgr_line_put(&text, docker_line("db", "postgres", "Exited (0)", "exited"));
+    mmgr_line_ch(&text, '\n');
+    mmgr_line_put(&text, docker_line("old", "busybox", "Up 1 minute", NULL));
+    mmgr_line_ch(&text, '\n');
+    mmgr_line_put(&text, docker_line("gone", "busybox", "Exited (1)", NULL));
+    (void)mmgr_line_finish(&text);
+    s_tool_out = out;
+    TEST_ASSERT_EQUAL_UINT(0u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_STRING(" docker", s_calls);
+    TEST_ASSERT_EQUAL_UINT(1u, s_woken);
+    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.reading-docker-s-containers")));
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_UINT(4u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
+    CliContainersPaneRow row;
+    static const int running[4] = {1, 0, 1, 0};
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        TEST_ASSERT_TRUE(row_read(at, &row));
+        TEST_ASSERT_EQUAL_INT(running[at], row.running);
+    }
+    TEST_ASSERT_EQUAL_STRING("web", (row_read(0u, &row), row.text));
+    TEST_ASSERT_EQUAL_STRING("nginx", row.second);
+    TEST_ASSERT_FALSE(row_read(4u, &row));
+    TEST_ASSERT_FALSE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+}
+
+void test_lines_that_break_docker_s_form_are_dropped_and_counted(void)
+{
+    static char out[8192];
+    VerbaLinea text = {out, sizeof(out), 0ULL};
+    mmgr_line_put(&text, docker_line("web", "nginx", "Up", "running"));
+    mmgr_line_put(&text, "\nnot json\n[1]\n");
+    mmgr_line_put(&text, docker_line("", "nginx", "Up", "running"));
+    mmgr_line_ch(&text, '\n');
+    mmgr_line_put(&text, "{\"Names\":5}\n");
+    mmgr_line_put(&text, docker_line(long_text(CLI_CONTAINERS_TEXT, 'n'), "nginx", "Up", "running"));
+    mmgr_line_ch(&text, '\n');
+    mmgr_line_put(&text, docker_line("a", long_text(CLI_CONTAINERS_TEXT, 'i'), "Up", "running"));
+    mmgr_line_ch(&text, '\n');
+    mmgr_line_put(&text, docker_line("a", "i", long_text(CLI_CONTAINERS_TEXT, 's'), "running"));
+    mmgr_line_ch(&text, '\n');
+    mmgr_line_put(&text, docker_line("a", "i", "Up", long_text(CLI_CONTAINERS_TEXT, 'r')));
+    (void)mmgr_line_finish(&text);
+    TEST_ASSERT_EQUAL_UINT(1u, read_over(out));
+    TEST_ASSERT_EQUAL_UINT(8u, s_pane.taken.refused);
+    TEST_ASSERT_FALSE(s_pane.failed);
+}
+
+void test_the_status_line_counts_one_container_or_none(void)
+{
+    TEST_ASSERT_EQUAL_UINT(1u, read_over(docker_line("web", "nginx", "Up", "running")));
+    const char *const status = status_read();
+    TEST_ASSERT_NOT_EQUAL(0, status[0]);
+    TEST_ASSERT_EQUAL_UINT(0u, read_over(""));
+    CliContainersPaneRow row;
+    TEST_ASSERT_EQUAL_UINT(1u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_TRUE(row_read(0u, &row));
+    TEST_ASSERT_EQUAL_UINT(CLI_CONTAINERS_ROW_NOTICE, row.type);
+    TEST_ASSERT_EQUAL_STRING(cli_message("containers-pane.no-containers"), row.text);
+    TEST_ASSERT_FALSE(row_read(1u, &row));
+}
+
+void test_a_read_with_no_cell_or_no_tool_fails_on_the_status_line(void)
+{
+    // the cell of one row after the report
+    s_movable_refused = PANE_ROW_AT(1u);
+    TEST_ASSERT_EQUAL_UINT(0u, read_over(docker_line("web", "nginx", "Up", "running")));
+    TEST_ASSERT_TRUE(s_pane.failed);
+    s_movable_refused = 0u;
+    s_tool_runs = 0;
+    TEST_ASSERT_EQUAL_UINT(0u, read_over(""));
+    TEST_ASSERT_TRUE(status_holds("no such program"));
+    CliContainersPaneRow row;
+    TEST_ASSERT_EQUAL_UINT(0u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_FALSE(row_read(0u, &row));
+}
+
+void test_a_report_with_no_cell_says_the_pool_had_no_room(void)
+{
+    s_tool_runs = 0;
+    s_movable_refused = sizeof(ContainersReport);
+    TEST_ASSERT_EQUAL_UINT(0u, read_over(""));
+    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.pool-no-room-list")));
+}
+
+// ---- the acts ----
+
+void test_an_act_runs_on_its_container_and_then_reads_the_list(void)
+{
+    s_threads = 1;
+    s_tool_out = docker_line("web", "nginx", "Up", "running");
+    TEST_ASSERT_TRUE(cli_containers_pane_act(&(CliContainersPaneCfg){.name = "web", .act = "stop"}));
+    TEST_ASSERT_TRUE(status_holds("docker stop web"));
+    TEST_ASSERT_FALSE(cli_containers_pane_read(&(CliContainersPaneCfg){0}));
+    cli_containers_pane_waited(&(CliContainersPaneCfg){0});
+    pending_run();
+    TEST_ASSERT_EQUAL_STRING(" stop docker", s_calls);
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_UINT(1u, s_pane.taken.count);
+    cli_containers_pane_waited(&(CliContainersPaneCfg){0});
+}
+
+void test_an_act_that_fails_keeps_the_last_list_and_says_why(void)
+{
+    TEST_ASSERT_EQUAL_UINT(1u, read_over(docker_line("web", "nginx", "Up", "running")));
+    s_act_works = 0;
+    TEST_ASSERT_TRUE(cli_containers_pane_act(&(CliContainersPaneCfg){.name = "web", .act = "start"}));
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_UINT(1u, s_pane.taken.count);
+    TEST_ASSERT_TRUE(status_holds("the container refused"));
+    TEST_ASSERT_EQUAL_UINT(1u, cli_containers_pane_rows(&(CliContainersPaneCfg){0}));
+}
+
+void test_an_act_on_a_name_past_its_room_does_not_start(void)
+{
+    TEST_ASSERT_FALSE(
+        cli_containers_pane_act(&(CliContainersPaneCfg){.name = long_text(CLI_CONTAINERS_TEXT, 'n'), .act = "stop"}));
+}
+
+void test_a_read_whose_json_finds_no_cell_drops_each_line_or_fails(void)
+{
+    s_json_refused = 1;
+    TEST_ASSERT_EQUAL_UINT(0u, read_over(docker_line("web", "nginx", "Up", "running")));
+    TEST_ASSERT_EQUAL_UINT(1u, s_pane.taken.refused);
+    cli_containers_pane_kind_set(&(CliContainersPaneCfg){.kind = CLI_CONTAINERS_PODS});
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_TRUE(s_pane.failed);
+}
+
+void test_a_list_with_a_job_out_shows_no_notice(void)
+{
+    s_threads = 1;
+    TEST_ASSERT_TRUE(cli_containers_pane_read(&(CliContainersPaneCfg){0}));
+    CliContainersPaneRow row;
+    TEST_ASSERT_FALSE(row_read(0u, &row));
+    pending_run();
+}
+
+void test_a_job_after_the_pool_closed_pushes_nothing(void)
+{
+    s_pool_closed = 1;
+    TEST_ASSERT_TRUE(cli_containers_pane_read(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_FALSE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+}
+
+// ---- the pods ----
+
+// a pod of kubectl's list
+#define TEST_POD(space_, name_, phase_, containers_)                                                                   \
+    "{\"metadata\":{\"namespace\":\"" space_ "\",\"name\":\"" name_ "\"},\"status\":{\"phase\":\"" phase_              \
+    "\"},\"spec\":{\"containers\":[" containers_ "]}}"
+
+void test_the_kind_of_pods_reads_the_cluster_s_pods_with_their_containers(void)
+{
+    s_tool_out = "{\"items\":[" TEST_POD("ns", "web", "Running", "{\"name\":\"app\"},{\"name\":\"side\"}") "," TEST_POD(
+        "ns", "job", "Succeeded", "") ",{\"metadata\":{\"name\":\"bare\"}}]}";
+    cli_containers_pane_kind_set(&(CliContainersPaneCfg){.kind = CLI_CONTAINERS_PODS});
+    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.reading-cluster-s-pods")));
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_STRING(" kubectl", s_calls);
+    TEST_ASSERT_EQUAL_UINT(3u, s_pane.taken.count);
+    CliContainersPaneRow row;
+    TEST_ASSERT_TRUE(row_read(0u, &row));
+    TEST_ASSERT_EQUAL_STRING("ns/web", row.text);
+    TEST_ASSERT_EQUAL_STRING("app, side", row.second);
+    TEST_ASSERT_EQUAL_STRING("app", row.container);
+    TEST_ASSERT_TRUE(row.running);
+    TEST_ASSERT_TRUE(row_read(2u, &row));
+    TEST_ASSERT_EQUAL_STRING("/bare", row.text);
+    TEST_ASSERT_EQUAL_STRING("", row.second);
+}
+
+void test_pods_that_break_their_form_are_dropped_and_counted(void)
+{
+    static char out[8192];
+    VerbaLinea text = {out, sizeof(out), 0ULL};
+    mmgr_line_put(&text, "{\"items\":[" TEST_POD("ns", "", "Running", "") ",");
+    mmgr_line_put(&text, "{\"metadata\":{\"namespace\":\"");
+    mmgr_line_put(&text, long_text(CLI_CONTAINERS_TEXT, 's'));
+    mmgr_line_put(&text, "\",\"name\":\"a\"}},{\"metadata\":{\"name\":\"");
+    mmgr_line_put(&text, long_text(CLI_CONTAINERS_TEXT, 'n'));
+    mmgr_line_put(&text, "\"}},{\"metadata\":{\"name\":\"a\"},\"status\":{\"phase\":\"");
+    mmgr_line_put(&text, long_text(CLI_CONTAINERS_TEXT, 'p'));
+    mmgr_line_put(&text, "\"}},{\"metadata\":{\"name\":\"a\"},\"spec\":{\"containers\":[{\"name\":\"");
+    mmgr_line_put(&text, long_text(CLI_CONTAINERS_TEXT, 'c'));
+    // a namespace and a name that each fit, whose join passes its room
+    mmgr_line_put(&text, "\"}]}},{\"metadata\":{\"namespace\":\"");
+    mmgr_line_put(&text, long_text(100u, 's'));
+    mmgr_line_put(&text, "\",\"name\":\"");
+    mmgr_line_put(&text, long_text(100u, 'n'));
+    // containers whose list passes its room
+    mmgr_line_put(&text, "\"}},{\"metadata\":{\"name\":\"a\"},\"spec\":{\"containers\":[");
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        mmgr_line_put(&text, (at > 0u) ? ",{\"name\":\"" : "{\"name\":\"");
+        mmgr_line_put(&text, long_text(60u, 'k'));
+        mmgr_line_put(&text, "\"}");
+    }
+    mmgr_line_put(&text, "]}}]}");
+    (void)mmgr_line_finish(&text);
+    s_tool_out = out;
+    cli_containers_pane_kind_set(&(CliContainersPaneCfg){.kind = CLI_CONTAINERS_PODS});
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_UINT(0u, s_pane.taken.count);
+    TEST_ASSERT_EQUAL_UINT(7u, s_pane.taken.refused);
+    TEST_ASSERT_TRUE(status_holds("7"));
+}
+
+void test_a_text_that_is_no_list_of_pods_fails_and_says_why(void)
+{
+    cli_containers_pane_kind_set(&(CliContainersPaneCfg){.kind = CLI_CONTAINERS_PODS});
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_TRUE(s_pane.failed);
+    TEST_ASSERT_EQUAL_UINT(0u, read_over("{\"items\":5}"));
+    TEST_ASSERT_TRUE(status_holds(cli_message("containers-pane.kubectl-wrote-no-list")));
+    s_movable_refused = PANE_ROW_AT(0u);
+    TEST_ASSERT_EQUAL_UINT(0u, read_over("{\"items\":[]}"));
+    TEST_ASSERT_TRUE(s_pane.failed);
+    CliContainersPaneRow row;
+    TEST_ASSERT_FALSE(row_read(0u, &row));
+}
+
+void test_a_kind_set_while_a_job_is_out_reads_the_new_kind_once_the_job_ends(void)
+{
+    s_threads = 1;
+    TEST_ASSERT_TRUE(cli_containers_pane_read(&(CliContainersPaneCfg){0}));
+    cli_containers_pane_kind_set(&(CliContainersPaneCfg){.kind = CLI_CONTAINERS_PODS});
+    pending_run();
+    s_tool_out = "{\"items\":[]}";
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    // the step starts the read of pods, which the case runs
+    pending_run();
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_EQUAL_STRING(" docker kubectl", s_calls);
+    CliContainersPaneRow row;
+    TEST_ASSERT_TRUE(row_read(0u, &row));
+    TEST_ASSERT_EQUAL_STRING(cli_message("containers-pane.no-pods"), row.text);
+    // an act on a pod says kubectl on the status line
+    TEST_ASSERT_TRUE(cli_containers_pane_act(&(CliContainersPaneCfg){.name = "ns/web", .act = "restart"}));
+    TEST_ASSERT_TRUE(status_holds("kubectl restart ns/web"));
+    pending_run();
+}
+
+// the step pops the ring as the job waits for room
+static void ring_popped(void)
+{
+    s_at_wait = NULL;
+    const CarcerMovableEntry *cell = NULL;
+    TEST_ASSERT_TRUE(pane_report_taken(&cell));
+}
+
+void test_a_report_waits_for_room_on_the_ring(void)
+{
+    static ContainersRun runs[(1u << PANE_REPORTS_SHIFT) + 1u];
+    for (unsigned int at = 0u; at < (1u << PANE_REPORTS_SHIFT); at += 1u)
+    {
+        pane_report_pushed(&(ContainersPaneCtx){.run = &runs[at]});
+    }
+    s_at_wait = ring_popped;
+    pane_report_pushed(&(ContainersPaneCtx){.run = &runs[1u << PANE_REPORTS_SHIFT]});
+    TEST_ASSERT_EQUAL_STRING(" waited", s_calls);
+}
+
+void test_a_report_with_no_view_to_wake_wakes_none(void)
+{
+    s_pane.woken = NULL;
+    static ContainersRun run;
+    pane_report_pushed(&(ContainersPaneCtx){.run = &run});
+    TEST_ASSERT_EQUAL_UINT(0u, s_woken);
+}
+
+// ---- the command lines ----
+
+// the line of `words` for the tool of `kind`: what the call answers, the line into `line`
+static int line_of(unsigned int kind, const char *const *words, unsigned int count, CliContainersLine *line)
+{
+    return cli_containers_pane_line(
+        &(CliContainersPaneCfg){.kind = kind, .words = words, .count = count, .line_out = line});
+}
+
+void test_a_line_starts_with_the_tool_or_the_words_of_its_variable(void)
+{
+    static CliContainersLine line;
+    TEST_ASSERT_TRUE(line_of(CLI_CONTAINERS_DOCKER, (const char *const[]){"ps"}, 1u, &line));
+    TEST_ASSERT_EQUAL_UINT(2u, line.count);
+    TEST_ASSERT_EQUAL_STRING("docker", line.word[0]);
+    TEST_ASSERT_EQUAL_STRING("ps", line.word[1]);
+    TEST_ASSERT_NULL(line.word[2]);
+    s_variable_words = (const char *const[]){"podman", "--remote"};
+    s_variable_count = 2u;
+    TEST_ASSERT_TRUE(line_of(CLI_CONTAINERS_PODS, NULL, 0u, &line));
+    TEST_ASSERT_EQUAL_STRING("podman", line.word[0]);
+    TEST_ASSERT_EQUAL_UINT(2u, line.count);
+}
+
+void test_a_line_past_its_words_or_its_bytes_is_refused(void)
+{
+    static CliContainersLine line;
+    static const char *words[CLI_CONTAINERS_WORDS + 1u];
+    for (unsigned int at = 0u; at <= CLI_CONTAINERS_WORDS; at += 1u)
+    {
+        words[at] = "w";
+    }
+    TEST_ASSERT_FALSE(line_of(CLI_CONTAINERS_DOCKER, words, CLI_CONTAINERS_WORDS, &line));
+    static const char *big[8];
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        big[at] = long_text(400u, 'b');
+    }
+    TEST_ASSERT_FALSE(line_of(CLI_CONTAINERS_DOCKER, big, 8u, &line));
+    static const char *many[1u << 12u];
+    for (unsigned int at = 0u; at < (1u << 12u); at += 1u)
+    {
+        many[at] = long_text(100u, 'm');
+    }
+    TEST_ASSERT_FALSE(line_of(CLI_CONTAINERS_DOCKER, many, 1u << 12u, &line));
+}
+
+// the command of `act` on the words given: what the call answers, the line into s_line
+static CliContainersLine s_line;
+
+static int command_of(const char *act, const char *const *words, unsigned int count)
+{
+    return cli_containers_pane_command(
+        &(CliContainersPaneCfg){.act = act, .words = words, .count = count, .line_out = &s_line});
+}
+
+// the words of s_line joined by spaces
+static const char *line_text(void)
+{
+    static char text[1024];
+    VerbaLinea joined = {text, sizeof(text), 0ULL};
+    for (unsigned int at = 0u; at < s_line.count; at += 1u)
+    {
+        mmgr_line_put(&joined, (at > 0u) ? " " : "");
+        mmgr_line_put(&joined, s_line.word[at]);
+    }
+    (void)mmgr_line_finish(&joined);
+    return text;
+}
+
+void test_a_container_s_logs_terminal_and_run_make_docker_s_lines(void)
+{
+    TEST_ASSERT_TRUE(command_of("logs", (const char *const[]){"web"}, 1u));
+    TEST_ASSERT_EQUAL_STRING("docker logs -f --tail 500 web", line_text());
+    TEST_ASSERT_TRUE(command_of("terminal", (const char *const[]){"web"}, 1u));
+    TEST_ASSERT_EQUAL_STRING("docker exec -it web sh", line_text());
+    TEST_ASSERT_TRUE(command_of("run", (const char *const[]){"web", "ls", "-l"}, 3u));
+    TEST_ASSERT_EQUAL_STRING("docker exec -it web ls -l", line_text());
+}
+
+void test_a_pod_s_logs_and_terminal_make_kubectl_s_lines(void)
+{
+    TEST_ASSERT_TRUE(command_of("logs", (const char *const[]){"ns/web", "app"}, 2u));
+    TEST_ASSERT_EQUAL_STRING("kubectl logs -f --tail=500 -n ns web -c app", line_text());
+    TEST_ASSERT_TRUE(command_of("terminal", (const char *const[]){"ns/web", ""}, 2u));
+    TEST_ASSERT_EQUAL_STRING("kubectl exec -it -n ns web -- sh", line_text());
+    TEST_ASSERT_TRUE(command_of("terminal", (const char *const[]){"ns/web"}, 1u));
+}
+
+void test_a_command_that_breaks_its_form_makes_no_line(void)
+{
+    TEST_ASSERT_FALSE(command_of("logs", NULL, 0u));
+    TEST_ASSERT_FALSE(command_of("open", (const char *const[]){"web"}, 1u));
+    TEST_ASSERT_FALSE(command_of("run", (const char *const[]){"ns/web", "ls"}, 2u));
+    TEST_ASSERT_FALSE(command_of("run", (const char *const[]){"web"}, 1u));
+    TEST_ASSERT_FALSE(command_of("logs", (const char *const[]){"/web"}, 1u));
+    TEST_ASSERT_FALSE(command_of("logs", (const char *const[]){"ns/"}, 1u));
+    static const char *words[CLI_CONTAINERS_WORDS];
+    for (unsigned int at = 0u; at < CLI_CONTAINERS_WORDS; at += 1u)
+    {
+        words[at] = "w";
+    }
+    TEST_ASSERT_FALSE(command_of("run", words, CLI_CONTAINERS_WORDS));
+}
+
+// ---- the menus ----
+
+void test_a_running_container_s_menu_offers_its_stop_and_restart(void)
+{
+    TEST_ASSERT_EQUAL_UINT(1u, read_over(docker_line("web", "nginx", "Up", "running")));
+    TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 0u}));
+    TEST_ASSERT_EQUAL_STRING(" container-logs=web container-terminal=web container-run=web container-open=web |"
+                             " container-stop=web container-restart=web | containers-read= containers-type=pods",
+                             s_menu);
+    TEST_ASSERT_EQUAL_UINT(1u, read_over(docker_line("db", "pg", "Exited", "exited")));
+    TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 0u}));
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
+                         .src = s_menu, .cap = sizeof(s_menu), .other = "container-start=db", .other_cap = 19u}) !=
+                     NULL);
+}
+
+void test_a_pod_s_menu_names_its_first_container(void)
+{
+    s_tool_out = "{\"items\":[" TEST_POD("ns", "web", "Running", "{\"name\":\"app\"}") "," TEST_POD("ns", "bare",
+                                                                                                    "Running", "") "]}";
+    cli_containers_pane_kind_set(&(CliContainersPaneCfg){.kind = CLI_CONTAINERS_PODS});
+    TEST_ASSERT_TRUE(cli_containers_pane_step(&(CliContainersPaneCfg){0}));
+    TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 0u}));
+    TEST_ASSERT_EQUAL_STRING(" container-logs=ns/web\tapp container-terminal=ns/web\tapp | containers-read="
+                             " containers-type=docker",
+                             s_menu);
+    TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 1u}));
+    TEST_ASSERT_EQUAL_STRING(" container-logs=ns/bare container-terminal=ns/bare | containers-read="
+                             " containers-type=docker",
+                             s_menu);
+}
+
+void test_the_menu_of_no_item_offers_the_read_and_the_kind(void)
+{
+    TEST_ASSERT_EQUAL_UINT(0u, read_over(""));
+    TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 0u}));
+    TEST_ASSERT_EQUAL_STRING(" containers-read= containers-type=pods", s_menu);
+    TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 5u}));
+    TEST_ASSERT_EQUAL_STRING(" containers-read= containers-type=pods", s_menu);
+}

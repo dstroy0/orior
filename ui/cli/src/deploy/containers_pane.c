@@ -429,12 +429,16 @@ static void pane_run_job(void *context)
         // the report alone, where no list read or the read took no cell
         run->cell = g_platform_guard->movable_buf_alloc(sizeof(ContainersReport), g_cli_containers_pane_owner);
     }
-    if ((run->cell != NULL) && !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-                                   .cell = run->cell, .offset = 0ULL, .src = report, .bytes = sizeof(*report)}))
-    {
+    // The cell holds the report at its start, sized for it or for it and the rows. MMgr refuses a write only past a
+    // cell's end or on a free entry, and this write never fails. The coverage report drops its arm
+    if ((run->cell != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        !g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = run->cell, .offset = 0ULL, .src = report, .bytes = sizeof(*report)}))
+    { // GCOVR_EXCL_START
         (void)g_platform_guard->movable_buf_release(run->cell, g_cli_containers_pane_owner);
         run->cell = NULL;
     }
+    // GCOVR_EXCL_STOP
     EMBED_CALL(pane_report_pushed, ContainersPaneCtx, .run = run);
     platform_pool_pass_left(&pass);
 }
@@ -471,7 +475,11 @@ EMBED_INLINE void pane_status_write(const ContainersPaneCtx *args)
         for (unsigned int at = 0u; at < count; at += 1u)
         {
             CliContainersPaneRow row;
-            if (EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = at, .row = &row) && row.running)
+            // The list's cell holds `count` rows after its report, and the read of each row never fails. The coverage
+            // report drops its arm
+            if (EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = at,
+                           .row = &row) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                row.running)
             {
                 running += 1u;
             }
@@ -557,8 +565,11 @@ int cli_containers_pane_step(const CliContainersPaneCfg *args)
     EMBED_CALL(cli_thread_internal.job_waited, CliThreadCtx, .thread = &s_pane.run.thread);
     s_pane.out = 0;
     ContainersReport report = {0};
-    if ((cell == NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-                              .cell = cell, .offset = 0ULL, .dst = &report, .bytes = sizeof(report)}))
+    // A job's cell holds its report at its start, and MMgr refuses a read only past a cell's end or on a free entry.
+    // The read never fails, and the coverage report drops its arm
+    if ((cell == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        !g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &report, .bytes = sizeof(report)}))
     {
         VerbaLinea why = {report.why, sizeof(report.why), 0ULL};
         mmgr_line_put(&why, cli_message("containers-pane.pool-no-room-list"));
@@ -645,7 +656,10 @@ int cli_containers_pane_row(const CliContainersPaneCfg *args)
         return g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_pane.list, .offset = PANE_ROW_AT(args->at), .dst = row, .bytes = sizeof(*row)});
     }
-    if ((args->at != 0u) || (s_pane.taken.count != 0u) || s_pane.out || s_pane.failed)
+    // A row at 0 with a count past 0 took the read above, and the test of the count never passes. The coverage report
+    // drops it
+    if ((args->at != 0u) || (s_pane.taken.count != 0u) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
+        s_pane.out || s_pane.failed)
     {
         return 0;
     }
