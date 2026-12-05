@@ -22,12 +22,18 @@ OUT="$TOP/build/pbkdf2"
 mkdir -p "$CACHE" "$OUT"
 
 FETCH=0
-if [ "${1:-}" = "--fetch" ]; then
-    FETCH=1
-elif [ $# -gt 0 ]; then
-    echo "usage: pbkdf2_check.sh [--fetch]"
-    exit 2
-fi
+# harness.py run passes the run's place, --host or --device. The suite runs on the host in either place: it measures
+# nothing of the device
+for word in "$@"; do
+    case "$word" in
+    --fetch) FETCH=1 ;;
+    --host | --device) ;;
+    *)
+        echo "usage: pbkdf2_check.sh [--fetch] [--host | --device]"
+        exit 2
+        ;;
+    esac
+done
 
 hash_of() {
     sha256sum "$1" | cut -d' ' -f1
