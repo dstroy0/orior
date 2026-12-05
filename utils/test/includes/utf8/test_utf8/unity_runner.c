@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/utf8/utf8.h"
+#include "verbum_scrutor/verbum_scrutor.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -11,6 +12,11 @@ extern void test_whole_takes_ascii_and_two_byte_characters(void);
 extern void test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range(void);
 extern void test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range(void);
 extern void test_whole_takes_no_character_cut_short_or_broken(void);
+extern void test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead(void);
+extern void test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone(void);
+extern void test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one(void);
+extern void test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text(void);
+extern void test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part(void);
 
 
 /*=======Mock Management=====*/
@@ -88,16 +94,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_whole_takes_no_character_cut_short_or_broken");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/utf8/test_utf8/test_utf8.c");
-  run_test(test_whole_takes_ascii_and_two_byte_characters, "test_whole_takes_ascii_and_two_byte_characters", 24);
-  run_test(test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range, "test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range", 35);
-  run_test(test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range, "test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range", 48);
-  run_test(test_whole_takes_no_character_cut_short_or_broken, "test_whole_takes_no_character_cut_short_or_broken", 60);
+  run_test(test_whole_takes_ascii_and_two_byte_characters, "test_whole_takes_ascii_and_two_byte_characters", 28);
+  run_test(test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range, "test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range", 39);
+  run_test(test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range, "test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range", 52);
+  run_test(test_whole_takes_no_character_cut_short_or_broken, "test_whole_takes_no_character_cut_short_or_broken", 64);
+  run_test(test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead, "test_a_character_takes_its_bytes_and_a_broken_one_reads_as_its_lead", 87);
+  run_test(test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone, "test_the_character_before_a_place_takes_its_bytes_and_a_stray_byte_reads_alone", 115);
+  run_test(test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one, "test_a_set_fills_a_word_with_each_byte_and_finds_the_lanes_of_a_word_that_hold_one", 131);
+  run_test(test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text, "test_a_walk_forward_finds_a_byte_of_the_set_in_each_part_of_the_text", 176);
+  run_test(test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part, "test_a_walk_back_finds_the_last_byte_of_the_set_before_a_place_in_each_part", 198);
 
   return UNITY_END();
 }
