@@ -4,6 +4,7 @@
 // call has its entry in a table. An entry can need a right. Then the path or the host of its first argument must be in
 // the right's list of plugin.json, and the reader must allow the right. A call of a right that the reader did not
 // answer waits. The window asks the reader, and the answer goes back to the host when the reader answers
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../editor/files.h"
 #include "../messages/messages.h"
@@ -27,21 +28,15 @@
 // the bytes of the copy that a read of the keychain reads one secret into, its 0 with them
 #define CLI_SCRIPTS_SECRET_MAX 4096u
 
-// The states of a place of the calls that wait. A call that fills a place holds it in `CLI_SCRIPTS_HELD_FILLING`. A
-// place that waits on the reader is in `CLI_SCRIPTS_HELD_WAITING`. The window's thread holds a place that it copies
-// out in `CLI_SCRIPTS_HELD_TAKING`
+// the states of a place of the calls that wait: free, or a call that waits on the reader
 #define CLI_SCRIPTS_HELD_FREE 0u
-#define CLI_SCRIPTS_HELD_FILLING 1u
-#define CLI_SCRIPTS_HELD_WAITING 2u
-#define CLI_SCRIPTS_HELD_TAKING 3u
+#define CLI_SCRIPTS_HELD_WAITING 1u
 
 // One call that waits on the reader: the state of its place, its plugin, and the right that it needs. Then the
-// server that waits on its answer, the request's id as JSON, and its params in a cell of the call's own. One
-// compare-and-swap or one store moves the state. Only the thread that moved it into `CLI_SCRIPTS_HELD_FILLING` or
-// `CLI_SCRIPTS_HELD_TAKING` reads or writes the rest of the place
+// server that waits on its answer, the request's id as JSON, and its params in a cell of the call's own
 typedef struct
 {
-    embed_atomic_u32 state;
+    unsigned int state;
     char id[CLI_NAME_MAX_LEN];
     unsigned int right;
     CliLsp *lsp;
@@ -50,18 +45,110 @@ typedef struct
     unsigned long long size;
 } ScriptsHeld;
 
-// The tree; the calls that wait; and the question that shows now, its plugin and its right. The window's thread alone
-// reads and writes the question
+// The tree, the calls that wait, and the ring of their jobs. Only a job reads and writes the tree and the places. Then
+// the question that shows now, its plugin and its right, which the window's thread alone reads and writes
 static char s_root[CLI_PATH_MAX_LEN];
 static int s_rooted;
 static ScriptsHeld s_held[CLI_SCRIPTS_HELD];
+static CliJobRing s_calls_jobs = CLI_JOB_RING_INIT(s_calls_jobs);
 static int s_asking;
 static char s_asking_id[CLI_NAME_MAX_LEN];
 static unsigned int s_asking_right;
 
+// One job on the tree or on the calls that wait. It holds the tree that the job sets, or the copy that the job reads.
+// Then it holds the place, and the call that goes into a place or comes out of it. Then it holds the plugin and the
+// right that the call matches, and the result as the job ends
+typedef struct
+{
+    const char *root;
+    char *tree_out;
+    unsigned int at;
+    ScriptsHeld *held;
+    const char *id;
+    unsigned int right;
+    int result;
+} ScriptsCallsJob;
+
+// the job of a set of the tree: the tree's top kept, or no tree where `root` is NULL or does not fit
+static void calls_tree_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const ScriptsCallsJob *const call = (const ScriptsCallsJob *)context;
+    s_rooted =
+        (call->root != NULL) &&
+        (cellul.copy(&(CatenaFinitaCfg){.dst = s_root, .src = call->root, .cap = CLI_PATH_MAX_LEN}) < CLI_PATH_MAX_LEN);
+}
+
+// the job of a read of the tree: the tree's top copied into `tree_out`, sized for CLI_PATH_MAX_LEN. The result is 1,
+// or 0 where no tree is open
+static void calls_tree_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->result = s_rooted;
+    if (s_rooted)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = call->tree_out, .src = s_root, .cap = CLI_PATH_MAX_LEN});
+    }
+}
+
+// the job of a call that waits: the call put whole in the first free place. The result is 1, or 0 where none is free
+static void calls_held_added_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->result = 0;
+    for (unsigned int at = 0u; !call->result && (at < CLI_SCRIPTS_HELD); at += 1u)
+    {
+        if (s_held[at].state == CLI_SCRIPTS_HELD_FREE)
+        {
+            memor.cpy(&(MemoriaCfg){.dst = &s_held[at], .src = call->held, .bytes = sizeof(s_held[at])});
+            s_held[at].state = CLI_SCRIPTS_HELD_WAITING;
+            call->result = 1;
+        }
+    }
+}
+
+// the job of the pick of a question: the plugin and the right of the first call that waits copied into `held`. The
+// result is 1, or 0 where no call waits
+static void calls_question_picked_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->result = 0;
+    for (unsigned int at = 0u; !call->result && (at < CLI_SCRIPTS_HELD); at += 1u)
+    {
+        if (s_held[at].state == CLI_SCRIPTS_HELD_WAITING)
+        {
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = call->held->id, .src = s_held[at].id, .cap = CLI_NAME_MAX_LEN});
+            call->held->right = s_held[at].right;
+            call->result = 1;
+        }
+    }
+}
+
+// the job of a take: the call at the place `at` copied into `held` and its place freed, where it waits for the right
+// `right` of the plugin `id`. The result is 1, or 0 where the place holds no such call
+static void calls_held_taken_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    ScriptsHeld *const place = &s_held[call->at];
+    call->result = (place->state == CLI_SCRIPTS_HELD_WAITING) && (place->right == call->right) &&
+                   cellul.eq(&(CatenaFinitaCfg){.src = place->id, .other = call->id, .cap = CLI_NAME_MAX_LEN});
+    if (call->result)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = call->held, .src = place, .bytes = sizeof(*place)});
+        place->state = CLI_SCRIPTS_HELD_FREE;
+    }
+}
+
+// One call: its plugin, its host, its params, and its answer. Then the call's JSON, and `tree`, the copy of the tree's
+// top that the call read as it began, NULL where no tree is open. The rest are the arguments of each step
 typedef struct
 {
     const char *id;
+    const char *tree;
     CliLsp *lsp;
     const char *params;
     unsigned long long size;
@@ -100,11 +187,12 @@ EMBED_INLINE const char *calls_string(const ScriptsCallsCtx *args)
 // the full path of the tree's file `name` into `path_out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where no tree is open
 EMBED_INLINE int calls_full(const ScriptsCallsCtx *args)
 {
-    if (!s_rooted)
+    if (args->tree == NULL)
     {
         return 0;
     }
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = args->name, .joined = args->path_out);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->tree, .relative = args->name,
+               .joined = args->path_out);
     return 1;
 }
 
@@ -114,7 +202,7 @@ static void calls_files_read(const ScriptsCallsCtx *args)
     const char *const name =
         EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
     char path[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .name = name, .path_out = path))
+    if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .tree = args->tree, .name = name, .path_out = path))
     {
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
                    .why = cli_message("scripts-calls.no-project-open"));
@@ -153,7 +241,7 @@ static void calls_files_write(const ScriptsCallsCtx *args)
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
                    .why = cli_message("scripts-calls.text-write-not-string"));
     }
-    else if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .name = name, .path_out = path))
+    else if (!EMBED_CALL(calls_full, ScriptsCallsCtx, .tree = args->tree, .name = name, .path_out = path))
     {
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
                    .why = cli_message("scripts-calls.no-project-open"));
@@ -203,7 +291,7 @@ static void calls_tree_listed(const CliEachPathLengthCfg *args)
 // answer, and never cuts it
 static void calls_tree_files(const ScriptsCallsCtx *args)
 {
-    if (!s_rooted)
+    if (args->tree == NULL)
     {
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
                    .why = cli_message("scripts-calls.no-project-open"));
@@ -213,7 +301,7 @@ static void calls_tree_files(const ScriptsCallsCtx *args)
     ScriptsListing listing = {args->answer, args->id, 0};
     mmgr_line_ch(args->answer, '[');
     int git = 0;
-    const int whole = EMBED_CALL(cli_files_root_each_context.list, CliFilesRootEachContextCfg, .root = s_root,
+    const int whole = EMBED_CALL(cli_files_root_each_context.list, CliFilesRootEachContextCfg, .root = args->tree,
                                  .each = calls_tree_listed, .context = &listing, .git_pointer = &git);
     mmgr_line_ch(args->answer, ']');
     if (!whole || !mmgr_line_ok(args->answer))
@@ -236,14 +324,15 @@ static void calls_tree_relative(const ScriptsCallsCtx *args)
                    .why = cli_message("scripts-calls.path-not-string"));
         return;
     }
-    if (!s_rooted)
+    if (args->tree == NULL)
     {
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
                    .why = cli_message("scripts-calls.no-project-open"));
         return;
     }
     char relative[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .path = path, .root = s_root, .relative_out = relative);
+    EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .path = path, .root = args->tree,
+               .relative_out = relative);
     // a path outside the tree and its mounts comes back whole, with a top of its own
     if (EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = relative) != 0ULL)
     {
@@ -384,14 +473,14 @@ static void calls_server_start(const ScriptsCallsCtx *args)
     {
         firsts += 1u;
     }
-    CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = s_rooted ? s_root : NULL});
+    CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = args->tree});
     sink.emit = cli_scripts_server_emit;
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    const int started = s_rooted && (options != NULL) &&
-                        EMBED_CALL(cli_servers_plugin_start_table.plugin_start, CliServersRootSinkCfg, .root = s_root,
-                                   .sink = &sink, .err_msg = &err_msg, .id = args->id, .options = options,
-                                   .length = length, .first_characters = first, .firsts = firsts);
+    const int started = (args->tree != NULL) && (options != NULL) &&
+                        EMBED_CALL(cli_servers_plugin_start_table.plugin_start, CliServersRootSinkCfg,
+                                   .root = args->tree, .sink = &sink, .err_msg = &err_msg, .id = args->id,
+                                   .options = options, .length = length, .first_characters = first, .firsts = firsts);
     g_platform_guard->buf_release(options, g_cli_scripts_owner);
     (void)mmgr_line_finish(&err_msg);
     if (started)
@@ -400,7 +489,7 @@ static void calls_server_start(const ScriptsCallsCtx *args)
         return;
     }
     EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
-               .why = !s_rooted ? cli_message("scripts-calls.no-project-open") : why);
+               .why = (args->tree == NULL) ? cli_message("scripts-calls.no-project-open") : why);
 }
 
 // server.stop(): the plugin's server stopped, where it runs
@@ -462,8 +551,12 @@ static void calls_server_notify(const ScriptsCallsCtx *args)
 // the calls of a plugin's programs, each given the call's plugin, host, tree, args and answer (scripts_processes.c)
 static void calls_process_start(const ScriptsCallsCtx *args)
 {
-    cli_scripts_process_start(&(CliScriptsProcessCtx){.id = args->id, .lsp = args->lsp, .root = s_rooted ? s_root : NULL,
-                                                      .json = args->json, .args = args->args, .answer = args->answer});
+    cli_scripts_process_start(&(CliScriptsProcessCtx){.id = args->id,
+                                                      .lsp = args->lsp,
+                                                      .root = args->tree,
+                                                      .json = args->json,
+                                                      .args = args->args,
+                                                      .answer = args->answer});
 }
 
 static void calls_process_write(const ScriptsCallsCtx *args)
@@ -513,35 +606,21 @@ static const ScriptsCallEntry s_calls[] = {
     {"process.kill", CLI_SCRIPTS_NO_RIGHT, calls_process_kill, 0, 0},
 };
 
-// The call put in the first free place of the calls that wait. One compare-and-swap from free takes the place, and the
-// store of `CLI_SCRIPTS_HELD_WAITING` publishes it once its record is whole. The place it took, or CLI_SCRIPTS_HELD where none is free
-static unsigned int calls_held_added(const ScriptsCallsCtx *args, unsigned int right, const char *request,
-                                     char *params)
+// The call put whole in the first free place of the calls that wait, as a job, with its server kept. 1, or 0 where no
+// place is free
+static int calls_held_added(const ScriptsCallsCtx *args, unsigned int right, const char *request, char *params)
 {
-    unsigned int at = 0u;
-    for (;;)
-    {
-        if (at == CLI_SCRIPTS_HELD)
-        {
-            return at;
-        }
-        embed_u32 free_state = CLI_SCRIPTS_HELD_FREE;
-        if (EMBED_ATOMIC_CAS_32(&s_held[at].state, &free_state, CLI_SCRIPTS_HELD_FILLING))
-        {
-            break;
-        }
-        at += 1u;
-    }
-    ScriptsHeld *const held = &s_held[at];
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = held->id, .src = args->id, .cap = CLI_NAME_MAX_LEN});
-    held->right = right;
-    held->lsp = args->lsp;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = held->request, .src = request, .cap = sizeof(held->request)});
-    held->params = params;
-    held->size = args->size;
+    ScriptsHeld held = {CLI_SCRIPTS_HELD_WAITING, {0}, right, args->lsp, {0}, params, args->size};
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = held.id, .src = args->id, .cap = CLI_NAME_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = held.request, .src = request, .cap = sizeof(held.request)});
     EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = args->lsp);
-    EMBED_ATOMIC_STORE(&held->state, CLI_SCRIPTS_HELD_WAITING);
-    return at;
+    ScriptsCallsJob call = {NULL, NULL, 0u, &held, NULL, 0u, 0};
+    cli_job_ring_run(&s_calls_jobs, calls_held_added_job, &call);
+    if (!call.result)
+    {
+        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = args->lsp);
+    }
+    return call.result;
 }
 
 // the call kept until the reader answers the right `right`: its params copied, the server kept, and the request left
@@ -562,7 +641,7 @@ EMBED_INLINE int calls_held(const ScriptsCallsCtx *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = params, .src = args->params, .bytes = (embed_word)args->size});
     params[args->size] = '\0';
-    if (calls_held_added(args, right, request, params) == CLI_SCRIPTS_HELD)
+    if (!calls_held_added(args, right, request, params))
     {
         g_platform_guard->buf_release(params, g_cli_scripts_owner);
         return 0;
@@ -698,8 +777,8 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
     {
         return 0;
     }
-    EMBED_CALL(s_calls[at].run, ScriptsCallsCtx, .id = args->id, .lsp = args->lsp, .json = args->json,
-               .args = call_args, .answer = args->answer);
+    EMBED_CALL(s_calls[at].run, ScriptsCallsCtx, .id = args->id, .tree = args->tree, .lsp = args->lsp,
+               .json = args->json, .args = call_args, .answer = args->answer);
     return 1;
 }
 
@@ -720,9 +799,13 @@ EMBED_INLINE int calls_read_run(const ScriptsCallsCtx *args)
                    .why = cli_message("scripts-calls.call-not-json"));
         return 1;
     }
-    const int answered =
-        EMBED_CALL(calls_run, ScriptsCallsCtx, .id = args->id, .lsp = args->lsp, .params = args->params,
-                   .size = args->size, .answer = args->answer, .json = &json, .root = root, .may_wait = args->may_wait);
+    // the call reads the tree's top once as it begins, and a set of the tree after that does not move it
+    char tree[CLI_PATH_MAX_LEN];
+    ScriptsCallsJob read = {NULL, tree, 0u, NULL, NULL, 0u, 0};
+    cli_job_ring_run(&s_calls_jobs, calls_tree_job, &read);
+    const int answered = EMBED_CALL(calls_run, ScriptsCallsCtx, .id = args->id, .tree = read.result ? tree : NULL,
+                                    .lsp = args->lsp, .params = args->params, .size = args->size,
+                                    .answer = args->answer, .json = &json, .root = root, .may_wait = args->may_wait);
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     return answered;
 }
@@ -760,53 +843,37 @@ void cli_scripts_call(const CliScriptsCallCtx *args)
 
 void cli_scripts_set_tree(const CliScriptsTreeCfg *args)
 {
-    s_rooted =
-        (args->root != NULL) &&
-        (cellul.copy(&(CatenaFinitaCfg){.dst = s_root, .src = args->root, .cap = CLI_PATH_MAX_LEN}) < CLI_PATH_MAX_LEN);
+    ScriptsCallsJob call = {args->root, NULL, 0u, NULL, NULL, 0u, 0};
+    cli_job_ring_run(&s_calls_jobs, calls_tree_set_job, &call);
 }
 
 // The question of the first call that waits shown, where none shows, on the window's thread. 1 where it shows now, 0
-// where one showed before or no call waits. The place moves to `CLI_SCRIPTS_HELD_TAKING` while the call reads its
-// plugin and right, and then back to `CLI_SCRIPTS_HELD_WAITING`
+// where one showed before or no call waits
 static int calls_question_picked(void)
 {
     if (s_asking)
     {
         return 0;
     }
-    for (unsigned int at = 0u; !s_asking && (at < CLI_SCRIPTS_HELD); at += 1u)
+    ScriptsHeld picked;
+    ScriptsCallsJob call = {NULL, NULL, 0u, &picked, NULL, 0u, 0};
+    cli_job_ring_run(&s_calls_jobs, calls_question_picked_job, &call);
+    if (call.result)
     {
-        embed_u32 waiting = CLI_SCRIPTS_HELD_WAITING;
-        if (EMBED_ATOMIC_CAS_32(&s_held[at].state, &waiting, CLI_SCRIPTS_HELD_TAKING))
-        {
-            s_asking = 1;
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asking_id, .src = s_held[at].id, .cap = CLI_NAME_MAX_LEN});
-            s_asking_right = s_held[at].right;
-            EMBED_ATOMIC_STORE(&s_held[at].state, CLI_SCRIPTS_HELD_WAITING);
-        }
+        s_asking = 1;
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_asking_id, .src = picked.id, .cap = CLI_NAME_MAX_LEN});
+        s_asking_right = picked.right;
     }
     return s_asking;
 }
 
 // The call at the place `at` taken out where it waits for the right of the question, on the window's thread: 1 with it
-// in `held_out`. One compare-and-swap from `CLI_SCRIPTS_HELD_WAITING` takes the place. A store of free gives it back
-// after the copy of the call. A call for another right goes back to `CLI_SCRIPTS_HELD_WAITING`
+// in `held_out`. A call for another right stays where it waits
 static int calls_held_taken(unsigned int at, ScriptsHeld *held_out)
 {
-    embed_u32 waiting = CLI_SCRIPTS_HELD_WAITING;
-    if (!EMBED_ATOMIC_CAS_32(&s_held[at].state, &waiting, CLI_SCRIPTS_HELD_TAKING))
-    {
-        return 0;
-    }
-    const int ours =
-        (s_held[at].right == s_asking_right) &&
-        cellul.eq(&(CatenaFinitaCfg){.src = s_held[at].id, .other = s_asking_id, .cap = CLI_NAME_MAX_LEN});
-    if (ours)
-    {
-        memor.cpy(&(MemoriaCfg){.dst = held_out, .src = &s_held[at], .bytes = sizeof(*held_out)});
-    }
-    EMBED_ATOMIC_STORE(&s_held[at].state, ours ? CLI_SCRIPTS_HELD_FREE : CLI_SCRIPTS_HELD_WAITING);
-    return ours;
+    ScriptsCallsJob call = {NULL, NULL, at, held_out, s_asking_id, s_asking_right, 0};
+    cli_job_ring_run(&s_calls_jobs, calls_held_taken_job, &call);
+    return call.result;
 }
 
 int cli_scripts_question(const CliScriptsQuestionCfg *args)

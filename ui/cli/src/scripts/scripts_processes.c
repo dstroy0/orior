@@ -10,6 +10,7 @@
 // `process.close` closes its input, and `process.kill` ends its group. A program of a host that ends ends with it.
 //
 // Each program starts confined in its box (cli_box_made), and each child of it runs in the same box
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../messages/messages.h"
 #include "../servers/lsp.h"
@@ -39,33 +40,144 @@ typedef struct
 #define SCRIPTS_PROCESS_ENDED 3u
 
 // One program that runs for a plugin. It holds the state of its place. Then it holds the plugin, the host that it
-// reports to and the host's key of it, and the program itself. Last come its two readers, their streams, and how
-// many readers still read
+// reports to and the host's key of it, and the program itself. Then come its two readers and their streams. Last come
+// how many readers still read, and how many uses of the program are under way
 struct ScriptsProcess
 {
-    embed_atomic_u32 state;
+    unsigned int state;
     char id[CLI_NAME_MAX_LEN];
     CliLsp *host;
     unsigned long long key;
     PlatformProgram spawned;
     CliThread readers[2];
     ScriptsStream streams[2];
-    embed_atomic_u32 reading;
+    unsigned int reading;
+    unsigned int uses;
 };
 
-// The programs, and the turnstiles that each use of a running program passes through. A start writes a place only
-// while it holds it in `SCRIPTS_PROCESS_STARTING`. The last reader of a program marks it ended, drains the passes, and only then closes
-// the program and frees the place. Thus no pass uses a program whose ends closed
+// The programs, the ring of their jobs, and the wake of each use that ends. Only a job reads and writes the state, the
+// readers and the uses of a place. A start writes the rest of a place while it holds the place in
+// `SCRIPTS_PROCESS_STARTING`, before the readers start. The last reader of a program marks it ended and waits until
+// its uses end. Only then does it close the program and free the place. Thus no use touches a program whose ends
+// closed
 static ScriptsProcess s_processes[CLI_SCRIPTS_PROCESSES];
-static EmbedTurnstiles s_processes_turnstiles;
+static CliJobRing s_processes_jobs = CLI_JOB_RING_INIT(s_processes_jobs);
+static CliWake s_processes_wake = CLI_WAKE_INIT;
+
+// One job on the programs: the place, the host and the key that the job looks for, and the state that it sets. Then
+// the result as the job ends
+typedef struct
+{
+    ScriptsProcess *process;
+    const CliLsp *host;
+    unsigned long long key;
+    unsigned int state;
+    int result;
+} ScriptsProcessesJob;
+
+// the job of a use: the running program of the host and the key into `process` with its use counted, NULL where none
+// runs
+static void processes_used_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
+    call->process = NULL;
+    for (unsigned int at = 0u; (call->process == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
+    {
+        if ((s_processes[at].state == SCRIPTS_PROCESS_RUNNING) && (s_processes[at].host == call->host) &&
+            (s_processes[at].key == call->key))
+        {
+            call->process = &s_processes[at];
+            s_processes[at].uses += 1u;
+        }
+    }
+}
+
+// the job of the end of a use: the use of the place counted off
+static void processes_let_go_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
+    call->process->uses -= 1u;
+}
+
+// the job of a claim: the first free place taken for a new program into `process`, NULL where none is free
+static void processes_claimed_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
+    call->process = NULL;
+    for (unsigned int at = 0u; (call->process == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
+    {
+        if (s_processes[at].state == SCRIPTS_PROCESS_FREE)
+        {
+            call->process = &s_processes[at];
+            s_processes[at].state = SCRIPTS_PROCESS_STARTING;
+        }
+    }
+}
+
+// the job of a move of state: the place's state set to `state`, and two readers set where the program runs
+static void processes_state_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
+    if (call->state == SCRIPTS_PROCESS_RUNNING)
+    {
+        call->process->reading = 2u;
+        call->process->uses = 0u;
+    }
+    call->process->state = call->state;
+}
+
+// the job of the end of a reader: the reader counted off, and the program marked ended where it was the last. The
+// result is 1 where it was the last
+static void processes_reader_ended_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
+    call->process->reading -= 1u;
+    call->result = call->process->reading == 0u;
+    if (call->result)
+    {
+        call->process->state = SCRIPTS_PROCESS_ENDED;
+    }
+}
+
+// the job of a read of the uses: the result is how many uses of the place are under way
+static void processes_uses_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsProcessesJob *const call = (ScriptsProcessesJob *)context;
+    call->result = (int)call->process->uses;
+}
+
+// the job of the end of a host: the group of each running program of the host ended
+static void processes_host_ended_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const ScriptsProcessesJob *const call = (const ScriptsProcessesJob *)context;
+    for (unsigned int at = 0u; at < CLI_SCRIPTS_PROCESSES; at += 1u)
+    {
+        if ((s_processes[at].state == SCRIPTS_PROCESS_RUNNING) && (s_processes[at].host == call->host))
+        {
+            EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &s_processes[at].spawned);
+        }
+    }
+}
+
+// the state of the place `process` set to `state` as a job of the programs
+static void processes_state_set(ScriptsProcess *process, unsigned int state)
+{
+    ScriptsProcessesJob call = {process, NULL, 0ULL, state, 0};
+    cli_job_ring_run(&s_processes_jobs, processes_state_job, &call);
+}
 
 typedef struct
 {
     const CliJson *json;
     unsigned int args;
     unsigned int index;
-    CliLsp *host;
-    unsigned long long key;
     ScriptsProcess *process;
     const char *text;
     VerbaLinea *answer;
@@ -102,46 +214,15 @@ static int processes_key(const ScriptsProcessesCtx *args, unsigned long long *ke
     return number && (end == text + args->json->node[node].length);
 }
 
-// The program of the host `host` under the key `key` that has not ended, NULL where none runs. The owner alone calls
-// this
-EMBED_INLINE ScriptsProcess *processes_found(const ScriptsProcessesCtx *args)
-{
-    ScriptsProcess *found = NULL;
-    for (unsigned int at = 0u; (found == NULL) && (at < CLI_SCRIPTS_PROCESSES); at += 1u)
-    {
-        found = ((EMBED_ATOMIC_LOAD(&s_processes[at].state) == SCRIPTS_PROCESS_RUNNING) &&
-                 (s_processes[at].host == args->host) && (s_processes[at].key == args->key))
-                    ? &s_processes[at]
-                    : NULL;
-    }
-    return found;
-}
-
-// the first free place taken for a new program with one compare-and-swap from free, or NULL where none is free
-static ScriptsProcess *processes_claimed(void)
-{
-    for (unsigned int at = 0u; at < CLI_SCRIPTS_PROCESSES; at += 1u)
-    {
-        embed_u32 free_state = SCRIPTS_PROCESS_FREE;
-        if (EMBED_ATOMIC_CAS_32(&s_processes[at].state, &free_state, SCRIPTS_PROCESS_STARTING))
-        {
-            return &s_processes[at];
-        }
-    }
-    return NULL;
-}
-
-// One use of the running program of the host and the key, inside a pass. That is the bytes of a write, or its input
-// closed where `kill` is 0, else its group ended. 1 where the program runs and took the use
+// One use of the running program of the host and the key, counted while it is under way. That is the bytes of a write,
+// or its input closed where `kill` is 0, else its group ended. A write can wait on the program, and so the use runs
+// outside the ring. 1 where the program runs and took the use
 static int processes_used(const CliLsp *host, unsigned long long key, const unsigned char *bytes,
                           unsigned long long size, int kill)
 {
-    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
-    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_processes_turnstiles,
-                                          (embed_atomic_uptr_value)(embed_word)&key);
-    // Explicit cast drops the qualifier of the host, which the search only compares
-    ScriptsProcess *const process =
-        EMBED_CALL(processes_found, ScriptsProcessesCtx, .host = (CliLsp *)(uintptr_t)host, .key = key);
+    ScriptsProcessesJob found = {NULL, host, key, 0u, 0};
+    cli_job_ring_run(&s_processes_jobs, processes_used_job, &found);
+    ScriptsProcess *const process = found.process;
     int done = process != NULL;
     if ((process != NULL) && (bytes != NULL))
     {
@@ -156,15 +237,36 @@ static int processes_used(const CliLsp *host, unsigned long long key, const unsi
     {
         EMBED_CALL(cli_spawned_internal.spawn_input_close, CliSpawnedCtx, .spawned = &process->spawned);
     }
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_processes_turnstiles, place);
+    if (process != NULL)
+    {
+        cli_job_ring_run(&s_processes_jobs, processes_let_go_job, &found);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_processes_wake);
+    }
     return done;
 }
 
-// one reader of a program ended, counted off with one fetch-sub: 1 where it was the last
+// one reader of a program ended and counted off, and the program marked ended where it was the last: 1 where it was
 static int processes_reader_ended(ScriptsProcess *process)
 {
-    return EMBED_CALL(embed_atomic_u32_table.fetch_sub, EmbedAtomicU32FetchSubCfg, .word = &process->reading,
-                      .value = 1u) == 1u;
+    ScriptsProcessesJob call = {process, NULL, 0ULL, 0u, 0};
+    cli_job_ring_run(&s_processes_jobs, processes_reader_ended_job, &call);
+    return call.result;
+}
+
+// the wait of the last reader until each use of its program, which the reader marked ended, ends
+static void processes_drained(ScriptsProcess *process)
+{
+    for (;;)
+    {
+        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_processes_wake);
+        ScriptsProcessesJob call = {process, NULL, 0ULL, 0u, 0};
+        cli_job_ring_run(&s_processes_jobs, processes_uses_job, &call);
+        if (call.result == 0)
+        {
+            break;
+        }
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_processes_wake, .seen = seen);
+    }
 }
 
 // one notification `orior/process` to the program's host, `text` its params
@@ -203,12 +305,11 @@ static void processes_ended(ScriptsProcess *process)
     {
         EMBED_CALL(processes_notify, ScriptsProcessesCtx, .process = process, .text = text);
     }
-    // no pass that starts after the mark finds the program, and the drain waits out each pass that began before it
-    EMBED_ATOMIC_STORE(&process->state, SCRIPTS_PROCESS_ENDED);
-    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_processes_turnstiles);
+    // no use that starts after the mark finds the program, and the wait outlasts each use that began before it
+    processes_drained(process);
     EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &process->spawned);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = process->host);
-    EMBED_ATOMIC_STORE(&process->state, SCRIPTS_PROCESS_FREE);
+    processes_state_set(process, SCRIPTS_PROCESS_FREE);
 }
 
 // One reader of a program: each piece of its stream sent to the host in base64 as it comes, until the stream ends.
@@ -216,8 +317,7 @@ static void processes_ended(ScriptsProcess *process)
 //
 // No caller waits for a reader, and the read blocks while the program runs. Thus the reader reads each piece onto its
 // own stack with no pass of the pool, and the send of each piece takes a pass. Where the pool refuses a pass, the
-// process ends. The last reader then marks its program ended and drains the programs' turnstiles, both static, and so
-// no use of the program waits on it
+// process ends. The last reader then only marks its program ended, and it waits for no use
 static void processes_read(void *context)
 {
     const ScriptsStream *const stream = (const ScriptsStream *)context;
@@ -264,17 +364,9 @@ static void processes_read(void *context)
     {
         g_platform_guard->buf_release(text, g_cli_scripts_owner);
     }
-    if (processes_reader_ended(process))
+    if (processes_reader_ended(process) && open)
     {
-        if (open)
-        {
-            processes_ended(process);
-        }
-        else
-        {
-            EMBED_ATOMIC_STORE(&process->state, SCRIPTS_PROCESS_ENDED);
-            EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_processes_turnstiles);
-        }
+        processes_ended(process);
     }
     if (open)
     {
@@ -326,7 +418,9 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         return;
     }
     words[count] = NULL;
-    ScriptsProcess *const process = processes_claimed();
+    ScriptsProcessesJob claimed = {NULL, NULL, 0ULL, 0u, 0};
+    cli_job_ring_run(&s_processes_jobs, processes_claimed_job, &claimed);
+    ScriptsProcess *const process = claimed.process;
     if (process == NULL)
     {
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer,
@@ -357,16 +451,15 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
     g_platform_guard->buf_release(box, g_cli_scripts_owner);
     if (!spawned)
     {
-        // no pass found the place, which was in `SCRIPTS_PROCESS_STARTING`
-        EMBED_ATOMIC_STORE(&process->state, SCRIPTS_PROCESS_FREE);
+        // no use found the place, which was in `SCRIPTS_PROCESS_STARTING`
+        processes_state_set(process, SCRIPTS_PROCESS_FREE);
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(processes_refused, ScriptsProcessesCtx, .answer = args->answer, .text = why);
         return;
     }
     EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = args->lsp);
-    EMBED_ATOMIC_STORE(&process->reading, 2u);
     // the program runs before its readers start, so that the last of them finds it running at its end
-    EMBED_ATOMIC_STORE(&process->state, SCRIPTS_PROCESS_RUNNING);
+    processes_state_set(process, SCRIPTS_PROCESS_RUNNING);
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         process->streams[at] = (ScriptsStream){process, at};
@@ -442,17 +535,7 @@ void cli_scripts_process_kill(const CliScriptsProcessCtx *args)
 
 void cli_scripts_processes_end(const CliLsp *host)
 {
-    // every running program of the host, its group ended inside one pass.
-    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
-    const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_processes_turnstiles,
-                                          (embed_atomic_uptr_value)(embed_word)&host);
-    for (unsigned int at = 0u; at < CLI_SCRIPTS_PROCESSES; at += 1u)
-    {
-        ScriptsProcess *const process = &s_processes[at];
-        if ((EMBED_ATOMIC_LOAD(&process->state) == SCRIPTS_PROCESS_RUNNING) && (process->host == host))
-        {
-            EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &process->spawned);
-        }
-    }
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_processes_turnstiles, place);
+    // every running program of the host, its group ended inside one job. The end of a group waits on no program
+    ScriptsProcessesJob call = {NULL, host, 0ULL, 0u, 0};
+    cli_job_ring_run(&s_processes_jobs, processes_host_ended_job, &call);
 }

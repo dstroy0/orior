@@ -7,6 +7,7 @@
 //
 // The host reports to the overseer as a plugin, under the plugin's id, within its resources. A watcher thread stops
 // each host after a quiet, and the state that the plugin keeps goes into plugin_state/<id>.json first
+#include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../machine/overseer.h"
 #include "../messages/messages.h"
@@ -49,25 +50,20 @@ static const PlatformSetting s_scripts_host_unset[] = {{"NODE_OPTIONS", NULL}, {
 static const char *const s_scripts_host_methods[] = {"orior/call", "window/logMessage"};
 #define CLI_SCRIPTS_HOST_METHODS (sizeof(s_scripts_host_methods) / sizeof(s_scripts_host_methods[0]))
 
-// The states of a host's place. An ask that writes its plugin's id holds the place in `SCRIPTS_HOST_NAMING`. A named
-// place whose host starts is in `SCRIPTS_HOST_STARTING`. A place that the call took out, whose passes drain, is in
-// `SCRIPTS_HOST_STOPPING`
+// the states of a host's place: free, named for a plugin whose host starts, and running
 #define SCRIPTS_HOST_FREE 0u
-#define SCRIPTS_HOST_NAMING 1u
-#define SCRIPTS_HOST_STARTING 2u
-#define SCRIPTS_HOST_RUNNING 3u
-#define SCRIPTS_HOST_STOPPING 4u
+#define SCRIPTS_HOST_STARTING 1u
+#define SCRIPTS_HOST_RUNNING 2u
 
 // One host: the state of its place, its plugin's id, the server it runs as, the asks under way, and when the last ask
-// ended. The ask that names a place writes its id, and the start writes its server, each before the store of the
-// next state
+// ended
 typedef struct
 {
-    embed_atomic_u32 state;
+    unsigned int state;
     char id[CLI_NAME_MAX_LEN];
     CliLsp *lsp;
-    embed_atomic_u32 asks;
-    embed_atomic_word quiet_from;
+    unsigned int asks;
+    unsigned long long quiet_from;
 } ScriptsHost;
 
 // The resources of a plugin: its working set in bytes, its share of one processor in percent, and the milliseconds of
@@ -79,13 +75,204 @@ typedef struct
     unsigned long long ask_ms;
 } ScriptsResources;
 
-// The hosts, the turnstiles that each read of a place passes through, and the wake that each move of a state wakes.
-// Last is the watcher, and 1 once a start claimed it with one compare-and-swap
+// The hosts, 1 once a start claimed the watcher, and the ring of their jobs. Only a job reads and writes the places and
+// the claim. Then the wake that each move of a state wakes, and the watcher
 static ScriptsHost s_hosts[CLI_SCRIPTS_HOSTS];
-static EmbedTurnstiles s_hosts_turnstiles;
+static int s_watching;
+static CliJobRing s_hosts_jobs = CLI_JOB_RING_INIT(s_hosts_jobs);
 static CliWake s_hosts_wake = CLI_WAKE_INIT;
 static CliThread s_watcher;
-static embed_atomic_u32 s_watching;
+
+// What one look at the hosts found for an ask. That is its host to use, or a host that starts to wait out, or an ended
+// host that the look took out. Else the look named a free place for the ask to start, or found no place free
+#define SCRIPTS_ASK_USE 0u
+#define SCRIPTS_ASK_WAIT 1u
+#define SCRIPTS_ASK_ENDED 2u
+#define SCRIPTS_ASK_START 3u
+#define SCRIPTS_ASK_FULL 4u
+
+// One job on the hosts: the plugin, the place and the host that the job looks at, the server, and the time. Then come
+// three flags: a read keeps the server, a find takes the place out, and a list takes only the quiet hosts. Last come
+// the list of ids and the result as the job ends
+typedef struct
+{
+    const char *id;
+    unsigned int at;
+    ScriptsHost *host;
+    CliLsp *lsp;
+    unsigned long long now_ms;
+    int keep;
+    int take;
+    int quiet;
+    char (*going)[CLI_NAME_MAX_LEN];
+    char *id_out;
+    unsigned int result;
+} ScriptsHostsJob;
+
+// the job of a look for an ask of the plugin `id`. A running host that lives is kept for the ask, with its ask
+// counted. The job frees a running host whose process ended, and its server goes to the ask to give back. Where no
+// place names the plugin, the job names the first free place for it. The result is the look's answer, with the place
+// and the server into `at` and `lsp`
+static void hosts_looked_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
+    unsigned int at = 0u;
+    while ((at < CLI_SCRIPTS_HOSTS) &&
+           ((s_hosts[at].state == SCRIPTS_HOST_FREE) ||
+            !cellul.eq(&(CatenaFinitaCfg){.src = s_hosts[at].id, .other = call->id, .cap = CLI_NAME_MAX_LEN})))
+    {
+        at += 1u;
+    }
+    call->at = at;
+    if ((at < CLI_SCRIPTS_HOSTS) && (s_hosts[at].state == SCRIPTS_HOST_STARTING))
+    {
+        call->result = SCRIPTS_ASK_WAIT;
+        return;
+    }
+    if (at < CLI_SCRIPTS_HOSTS)
+    {
+        call->lsp = s_hosts[at].lsp;
+        call->result =
+            EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = call->lsp) ? SCRIPTS_ASK_USE : SCRIPTS_ASK_ENDED;
+        if (call->result == SCRIPTS_ASK_USE)
+        {
+            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = call->lsp);
+            s_hosts[at].asks += 1u;
+        }
+        else
+        {
+            s_hosts[at].lsp = NULL;
+            s_hosts[at].state = SCRIPTS_HOST_FREE;
+        }
+        return;
+    }
+    at = 0u;
+    while ((at < CLI_SCRIPTS_HOSTS) && (s_hosts[at].state != SCRIPTS_HOST_FREE))
+    {
+        at += 1u;
+    }
+    call->at = at;
+    call->result = (at < CLI_SCRIPTS_HOSTS) ? SCRIPTS_ASK_START : SCRIPTS_ASK_FULL;
+    if (at < CLI_SCRIPTS_HOSTS)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_hosts[at].id, .src = call->id, .cap = CLI_NAME_MAX_LEN});
+        s_hosts[at].lsp = NULL;
+        s_hosts[at].asks = 0u;
+        s_hosts[at].quiet_from = 0ULL;
+        s_hosts[at].state = SCRIPTS_HOST_STARTING;
+    }
+}
+
+// the job of a free: the place `at` given back
+static void hosts_freed_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const ScriptsHostsJob *const call = (const ScriptsHostsJob *)context;
+    s_hosts[call->at].lsp = NULL;
+    s_hosts[call->at].state = SCRIPTS_HOST_FREE;
+}
+
+// the job of a start that ended well: the place `at` running as the server `lsp`, quiet from `now_ms`. The result is
+// 1 where this start claimed the watcher
+static void hosts_started_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
+    s_hosts[call->at].lsp = call->lsp;
+    s_hosts[call->at].quiet_from = call->now_ms;
+    s_hosts[call->at].state = SCRIPTS_HOST_RUNNING;
+    call->result = !s_watching;
+    s_watching = 1;
+}
+
+// the job of a watcher that the system refused: the claim given back for the next start
+static void hosts_unwatched_job(void *context)
+{
+    (void)context;
+    s_watching = 0;
+}
+
+// the job of the end of an ask: the ask counted off the place `at` where it still runs the server `lsp`, and the host
+// quiet from `now_ms`
+static void hosts_answered_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const ScriptsHostsJob *const call = (const ScriptsHostsJob *)context;
+    if ((s_hosts[call->at].state == SCRIPTS_HOST_RUNNING) && (s_hosts[call->at].lsp == call->lsp))
+    {
+        s_hosts[call->at].asks -= 1u;
+        s_hosts[call->at].quiet_from = call->now_ms;
+    }
+}
+
+// the job of a find: the place of the running host of the plugin `id` into `at`. The result is 1, or 0 where none
+// runs. Where `take` is 1, the job takes the place out and its server goes into `lsp`
+static void hosts_running_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
+    call->result = 0u;
+    for (unsigned int at = 0u; (call->result == 0u) && (at < CLI_SCRIPTS_HOSTS); at += 1u)
+    {
+        if ((s_hosts[at].state == SCRIPTS_HOST_RUNNING) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = s_hosts[at].id, .other = call->id, .cap = CLI_NAME_MAX_LEN}))
+        {
+            call->at = at;
+            call->result = 1u;
+        }
+    }
+    if ((call->result != 0u) && call->take)
+    {
+        call->lsp = s_hosts[call->at].lsp;
+        s_hosts[call->at].lsp = NULL;
+        s_hosts[call->at].state = SCRIPTS_HOST_FREE;
+    }
+}
+
+// the job of a list: the id of each running host into `going`, of those that no ask used for the quiet time where
+// `quiet`. The result is how many
+static void hosts_listed_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
+    call->result = 0u;
+    for (unsigned int at = 0u; at < CLI_SCRIPTS_HOSTS; at += 1u)
+    {
+        const unsigned long long from = s_hosts[at].quiet_from;
+        const int idle =
+            (s_hosts[at].asks == 0u) && (call->now_ms >= from) && ((call->now_ms - from) >= CLI_SCRIPTS_QUIET_MS);
+        if ((s_hosts[at].state == SCRIPTS_HOST_RUNNING) && (!call->quiet || idle))
+        {
+            (void)cellul.copy(
+                &(CatenaFinitaCfg){.dst = call->going[call->result], .src = s_hosts[at].id, .cap = CLI_NAME_MAX_LEN});
+            call->result += 1u;
+        }
+    }
+}
+
+// The job of a read of one host. Its plugin's id goes into `id_out`, sized for CLI_NAME_MAX_LEN. Its server goes into
+// `lsp`, NULL where the place is free. Where `keep` is 1, the server goes to the caller only where the host runs, and
+// the job keeps it for the caller
+static void hosts_read_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
+    const int running = call->host->state == SCRIPTS_HOST_RUNNING;
+    call->lsp = (call->host->state != SCRIPTS_HOST_FREE) ? call->host->lsp : NULL;
+    if (call->id_out != NULL)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = call->id_out, .src = call->host->id, .cap = CLI_NAME_MAX_LEN});
+    }
+    if (call->keep && running && (call->lsp != NULL))
+    {
+        EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = call->lsp);
+    }
+    else if (call->keep)
+    {
+        call->lsp = NULL;
+    }
+}
 
 typedef struct
 {
@@ -104,43 +291,11 @@ typedef struct
     VerbaLinea *out;
 } ScriptsCtx;
 
-// The place below `below` of the host of the plugin `id`, in `SCRIPTS_HOST_STARTING` or `SCRIPTS_HOST_RUNNING`, with
-// its state into `state_out`. CLI_SCRIPTS_HOSTS where none is. 1 into `naming_out` where a place below `below` is in
-// `SCRIPTS_HOST_NAMING`, whose id the call cannot read yet. The caller is in a pass
-static unsigned int hosts_named(const char *id, unsigned int below, embed_u32 *state_out, int *naming_out)
-{
-    *naming_out = 0;
-    for (unsigned int at = 0u; at < below; at += 1u)
-    {
-        const embed_u32 state = EMBED_ATOMIC_LOAD(&s_hosts[at].state);
-        *naming_out = *naming_out || (state == SCRIPTS_HOST_NAMING);
-        if (((state == SCRIPTS_HOST_STARTING) || (state == SCRIPTS_HOST_RUNNING)) &&
-            cellul.eq(&(CatenaFinitaCfg){.src = s_hosts[at].id, .other = id, .cap = CLI_NAME_MAX_LEN}))
-        {
-            *state_out = state;
-            return at;
-        }
-    }
-    return CLI_SCRIPTS_HOSTS;
-}
-
-// the pass of this thread through the hosts' turnstiles begun, at the address of a local of its caller
-static unsigned int hosts_entered(const void *address)
-{
-    // Explicit cast carries the address of a local of this thread as the place that the pass enters at
-    return EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_hosts_turnstiles,
-                      (embed_atomic_uptr_value)(embed_word)address);
-}
-
-// The place `at` that the caller took out into `SCRIPTS_HOST_STOPPING`, given back free once the passes that may read
-// it drained.
-// Each wait on a state wakes
+// the place `at` given back free as a job of the hosts, and each wait on a state woken
 static void hosts_freed(unsigned int at)
 {
-    EMBED_ATOMIC_STORE(&s_hosts[at].state, SCRIPTS_HOST_STOPPING);
-    EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_hosts_turnstiles);
-    s_hosts[at].lsp = NULL;
-    EMBED_ATOMIC_STORE(&s_hosts[at].state, SCRIPTS_HOST_FREE);
+    ScriptsHostsJob call = {.at = at};
+    cli_job_ring_run(&s_hosts_jobs, hosts_freed_job, &call);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hosts_wake);
 }
 
@@ -213,28 +368,28 @@ static void scripts_resources_read(const CliEachPluginCfg *args)
 }
 
 // what the host sends unprompted. A call of `orior.*` goes to the calls of scripts_calls.c, with the host's plugin and
-// server. A line that the plugin logs goes nowhere
+// server, which a job of the hosts copies. A line that the plugin logs goes nowhere
 static void scripts_recv(const CliLspRecvCfg *args)
 {
-    const ScriptsHost *const host = (const ScriptsHost *)args->context;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = args->method, .other = "orior/call", .cap = 16u}))
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = args->method, .other = "orior/call", .cap = 16u}))
     {
-        EMBED_CALL(cli_scripts_internal.call, CliScriptsCallCtx, .id = host->id, .lsp = host->lsp,
-                   .params = args->params, .size = args->size, .answer = args->answer);
+        return;
     }
+    char id[CLI_NAME_MAX_LEN];
+    // Explicit cast reads the context as the host's place that the start gave the server
+    ScriptsHostsJob read = {.host = (ScriptsHost *)args->context, .id_out = id};
+    cli_job_ring_run(&s_hosts_jobs, hosts_read_job, &read);
+    EMBED_CALL(cli_scripts_internal.call, CliScriptsCallCtx, .id = id, .lsp = read.lsp, .params = args->params,
+               .size = args->size, .answer = args->answer);
 }
 
 // the host of the overseer's record ended at once, past one of its plugin's limits
 static void scripts_overseen_end(void *context)
 {
-    ScriptsHost *const host = (ScriptsHost *)context;
-    const unsigned int place = hosts_entered(&host);
-    CliLsp *const lsp = (EMBED_ATOMIC_LOAD(&host->state) == SCRIPTS_HOST_RUNNING) ? host->lsp : NULL;
-    if (lsp != NULL)
-    {
-        EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = lsp);
-    }
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
+    // Explicit cast reads the context as the host's place that the start gave the overseer
+    ScriptsHostsJob read = {.host = (ScriptsHost *)context, .keep = 1};
+    cli_job_ring_run(&s_hosts_jobs, hosts_read_job, &read);
+    CliLsp *const lsp = read.lsp;
     if (lsp != NULL)
     {
         cli_scripts_processes_end(lsp);
@@ -395,22 +550,19 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
         hosts_freed(args->at);
         return 0;
     }
-    s_hosts[args->at].lsp = lsp;
-    EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_hosts[args->at].quiet_from,
-               .value = cli_clock_milliseconds());
-    EMBED_ATOMIC_STORE(&s_hosts[args->at].state, SCRIPTS_HOST_RUNNING);
+    ScriptsHostsJob started = {.at = args->at, .lsp = lsp, .now_ms = cli_clock_milliseconds()};
+    cli_job_ring_run(&s_hosts_jobs, hosts_started_job, &started);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hosts_wake);
     EMBED_CALL(cli_overseer.limits, CliOverseerCfg, .name = args->id, .memory_bytes = resources.memory_bytes,
                .cpu_percent = resources.cpu_percent, .ask_ms = resources.ask_ms, .end = scripts_overseen_end,
                .context = &s_hosts[args->at]);
-    // one compare-and-swap claims the start of the watcher, and a start that the system refused gives the claim back
-    embed_u32 none = 0u;
-    if (EMBED_ATOMIC_CAS_32(&s_watching, &none, 1u))
+    // the first start claims the watcher, and a start that the system refused gives the claim back
+    if (started.result != 0u)
     {
         s_watcher = (CliThread){scripts_watch, NULL, 0u};
         if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_watcher))
         {
-            EMBED_ATOMIC_STORE(&s_watching, 0u);
+            cli_job_ring_run(&s_hosts_jobs, hosts_unwatched_job, NULL);
         }
     }
     return 1;
@@ -447,149 +599,39 @@ EMBED_INLINE void scripts_state_stop(const ScriptsCtx *args)
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = args->lsp);
 }
 
-// What one look at the hosts found for an ask. That is its host to use, or a state to wait out, or an ended host that
-// the look took out. Else another look goes at once, or the ask starts a host where none is
-#define SCRIPTS_ASK_USE 0u
-#define SCRIPTS_ASK_WAIT 1u
-#define SCRIPTS_ASK_ENDED 2u
-#define SCRIPTS_ASK_AGAIN 3u
-#define SCRIPTS_ASK_START 4u
-
-// One look at the hosts for the plugin `id`, inside a pass. A running host that lives is kept for the ask, with its
-// ask counted. A running host whose process ended goes to the look that takes it out with one compare-and-swap. The
-// look's answer, with the place and the server into `at_out` and `lsp_out`
-static unsigned int hosts_looked(const char *id, unsigned int *at_out, CliLsp **lsp_out)
-{
-    const unsigned int place = hosts_entered(&at_out);
-    embed_u32 state = SCRIPTS_HOST_FREE;
-    int naming = 0;
-    const unsigned int at = hosts_named(id, CLI_SCRIPTS_HOSTS, &state, &naming);
-    unsigned int answer = naming ? SCRIPTS_ASK_WAIT : SCRIPTS_ASK_START;
-    if ((at < CLI_SCRIPTS_HOSTS) && (state == SCRIPTS_HOST_STARTING))
-    {
-        answer = SCRIPTS_ASK_WAIT;
-    }
-    else if (at < CLI_SCRIPTS_HOSTS)
-    {
-        CliLsp *const lsp = s_hosts[at].lsp;
-        embed_u32 running = SCRIPTS_HOST_RUNNING;
-        if (EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = lsp))
-        {
-            EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = lsp);
-            (void)EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_hosts[at].asks,
-                             .value = 1u);
-            answer = SCRIPTS_ASK_USE;
-        }
-        else
-        {
-            answer = EMBED_ATOMIC_CAS_32(&s_hosts[at].state, &running, SCRIPTS_HOST_STOPPING) ? SCRIPTS_ASK_ENDED
-                                                                                           : SCRIPTS_ASK_AGAIN;
-        }
-        *lsp_out = lsp;
-    }
-    *at_out = at;
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
-    return answer;
-}
-
-// A free place taken and named for the plugin `id`. One compare-and-swap from free takes it, the id goes in, and the
-// store of `SCRIPTS_HOST_STARTING` names it. Then the place keeps the plugin only where no lower place names it. The
-// call waits for each lower place in `SCRIPTS_HOST_NAMING`. The place, or CLI_SCRIPTS_HOSTS where none is free or a
-// lower one keeps the plugin
-static unsigned int hosts_claimed(const char *id)
-{
-    unsigned int at = 0u;
-    for (;;)
-    {
-        if (at == CLI_SCRIPTS_HOSTS)
-        {
-            return at;
-        }
-        embed_u32 free_state = SCRIPTS_HOST_FREE;
-        if (EMBED_ATOMIC_CAS_32(&s_hosts[at].state, &free_state, SCRIPTS_HOST_NAMING))
-        {
-            break;
-        }
-        at += 1u;
-    }
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_hosts[at].id, .src = id, .cap = CLI_NAME_MAX_LEN});
-    EMBED_ATOMIC_STORE(&s_hosts[at].asks, 0u);
-    EMBED_ATOMIC_STORE(&s_hosts[at].state, SCRIPTS_HOST_STARTING);
-    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hosts_wake);
-    for (;;)
-    {
-        const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_hosts_wake);
-        const unsigned int place = hosts_entered(&seen);
-        embed_u32 state = SCRIPTS_HOST_FREE;
-        int naming = 0;
-        const unsigned int lower = hosts_named(id, at, &state, &naming);
-        EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
-        if (lower < CLI_SCRIPTS_HOSTS)
-        {
-            hosts_freed(at);
-            return CLI_SCRIPTS_HOSTS;
-        }
-        if (!naming)
-        {
-            return at;
-        }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_hosts_wake, .seen = seen);
-    }
-}
-
-// 1 where no place is free, inside a pass
-static int hosts_full(void)
-{
-    int full = 1;
-    const unsigned int place = hosts_entered(&full);
-    for (unsigned int at = 0u; full && (at < CLI_SCRIPTS_HOSTS); at += 1u)
-    {
-        full = EMBED_ATOMIC_LOAD(&s_hosts[at].state) != SCRIPTS_HOST_FREE;
-    }
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
-    return full;
-}
-
 // The host of an ask found running, its server kept for the ask and its ask counted. A host whose process ended,
-// past a limit or of itself, gives its place back, and the ask starts the plugin's host again. The place, or
-// CLI_SCRIPTS_HOSTS with why given
+// past a limit or of itself, gives its place back, and the ask starts the plugin's host again. Where the plugin's host
+// starts, the ask waits for it. The place, or CLI_SCRIPTS_HOSTS with why given
 static unsigned int hosts_asked(const CliScriptsCfg *args, CliLsp **lsp_out)
 {
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_hosts_wake);
-        unsigned int at = CLI_SCRIPTS_HOSTS;
-        CliLsp *lsp = NULL;
-        const unsigned int answer = hosts_looked(args->id, &at, &lsp);
-        if (answer == SCRIPTS_ASK_USE)
+        ScriptsHostsJob look = {.id = args->id, .at = CLI_SCRIPTS_HOSTS};
+        cli_job_ring_run(&s_hosts_jobs, hosts_looked_job, &look);
+        if (look.result == SCRIPTS_ASK_USE)
         {
-            *lsp_out = lsp;
-            return at;
+            *lsp_out = look.lsp;
+            return look.at;
         }
-        if (answer == SCRIPTS_ASK_WAIT)
+        if (look.result == SCRIPTS_ASK_FULL)
+        {
+            mmgr_line_put(args->err_msg, cli_message("scripts.no-more-script-plugins"));
+            return CLI_SCRIPTS_HOSTS;
+        }
+        if (look.result == SCRIPTS_ASK_WAIT)
         {
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_hosts_wake, .seen = seen);
         }
-        else if (answer == SCRIPTS_ASK_ENDED)
+        else if (look.result == SCRIPTS_ASK_ENDED)
         {
-            hosts_freed(at);
-            cli_scripts_processes_end(lsp);
-            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = lsp);
+            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hosts_wake);
+            cli_scripts_processes_end(look.lsp);
+            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = look.lsp);
         }
-        else if (answer == SCRIPTS_ASK_START)
+        else if (!EMBED_CALL(scripts_start, ScriptsCtx, .id = args->id, .at = look.at, .err_msg = args->err_msg))
         {
-            at = hosts_claimed(args->id);
-            const int full = (at == CLI_SCRIPTS_HOSTS) && hosts_full();
-            if (full)
-            {
-                mmgr_line_put(args->err_msg, cli_message("scripts.no-more-script-plugins"));
-                return CLI_SCRIPTS_HOSTS;
-            }
-            if ((at < CLI_SCRIPTS_HOSTS) &&
-                !EMBED_CALL(scripts_start, ScriptsCtx, .id = args->id, .at = at, .err_msg = args->err_msg))
-            {
-                return CLI_SCRIPTS_HOSTS;
-            }
+            return CLI_SCRIPTS_HOSTS;
         }
     }
 }
@@ -635,69 +677,38 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     g_platform_guard->buf_release(answer.message, g_cli_servers_owner);
     g_platform_guard->buf_release(asked_text, g_cli_scripts_owner);
     // the end of the ask counted on the place where it still runs this server, and the host quiet from now
-    const unsigned int place = hosts_entered(&lsp);
-    if ((EMBED_ATOMIC_LOAD(&s_hosts[at].state) == SCRIPTS_HOST_RUNNING) && (s_hosts[at].lsp == lsp))
-    {
-        (void)EMBED_CALL(embed_atomic_u32_table.fetch_sub, EmbedAtomicU32FetchSubCfg, .word = &s_hosts[at].asks,
-                         .value = 1u);
-        EMBED_CALL(embed_atomic_word_table.store, EmbedAtomicWordStoreCfg, .word = &s_hosts[at].quiet_from,
-                   .value = cli_clock_milliseconds());
-    }
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
+    ScriptsHostsJob ended = {.at = at, .lsp = lsp, .now_ms = cli_clock_milliseconds()};
+    cli_job_ring_run(&s_hosts_jobs, hosts_answered_job, &ended);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = lsp);
     return answered;
 }
 
 int cli_scripts_running(const CliScriptsCfg *args)
 {
-    const unsigned int place = hosts_entered(&args);
-    embed_u32 state = SCRIPTS_HOST_FREE;
-    int naming = 0;
-    const int found = (hosts_named(args->id, CLI_SCRIPTS_HOSTS, &state, &naming) < CLI_SCRIPTS_HOSTS) &&
-                      (state == SCRIPTS_HOST_RUNNING);
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
-    return found;
+    ScriptsHostsJob found = {.id = args->id};
+    cli_job_ring_run(&s_hosts_jobs, hosts_running_job, &found);
+    return found.result != 0u;
 }
 
 void cli_scripts_stop(const CliScriptsCfg *args)
 {
-    // the running host of the id taken out with one compare-and-swap, its server kept for the stop
-    const unsigned int place = hosts_entered(&args);
-    embed_u32 state = SCRIPTS_HOST_FREE;
-    int naming = 0;
-    const unsigned int at = hosts_named(args->id, CLI_SCRIPTS_HOSTS, &state, &naming);
-    embed_u32 running = SCRIPTS_HOST_RUNNING;
-    const int taken = (at < CLI_SCRIPTS_HOSTS) && (state == SCRIPTS_HOST_RUNNING) &&
-                      EMBED_ATOMIC_CAS_32(&s_hosts[at].state, &running, SCRIPTS_HOST_STOPPING);
-    CliLsp *const lsp = taken ? s_hosts[at].lsp : NULL;
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
-    if (taken)
+    // the running host of the id taken out in one job, its server kept for the stop
+    ScriptsHostsJob taken = {.id = args->id, .take = 1};
+    cli_job_ring_run(&s_hosts_jobs, hosts_running_job, &taken);
+    if (taken.result != 0u)
     {
-        hosts_freed(at);
-        EMBED_CALL(scripts_state_stop, ScriptsCtx, .id = args->id, .lsp = lsp);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hosts_wake);
+        EMBED_CALL(scripts_state_stop, ScriptsCtx, .id = args->id, .lsp = taken.lsp);
     }
 }
 
-// The id of each running host into `going`, of those that no ask used for the quiet time where `quiet`, inside a
-// pass: how many
+// The id of each running host into `going`, as one job of the hosts. Where `quiet` is 1, only the hosts that no ask
+// used for the quiet time go in. How many go in
 static unsigned int hosts_listed(char (*going)[CLI_NAME_MAX_LEN], int quiet, unsigned long long now_ms)
 {
-    unsigned int goes = 0u;
-    const unsigned int place = hosts_entered(&goes);
-    for (unsigned int at = 0u; at < CLI_SCRIPTS_HOSTS; at += 1u)
-    {
-        const unsigned long long from =
-            EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg, .word = &s_hosts[at].quiet_from);
-        const int idle = (EMBED_ATOMIC_LOAD(&s_hosts[at].asks) == 0u) && (now_ms >= from) &&
-                         ((now_ms - from) >= CLI_SCRIPTS_QUIET_MS);
-        if ((EMBED_ATOMIC_LOAD(&s_hosts[at].state) == SCRIPTS_HOST_RUNNING) && (!quiet || idle))
-        {
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = going[goes], .src = s_hosts[at].id, .cap = CLI_NAME_MAX_LEN});
-            goes += 1u;
-        }
-    }
-    EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_hosts_turnstiles, place);
-    return goes;
+    ScriptsHostsJob listed = {.now_ms = now_ms, .quiet = quiet, .going = going};
+    cli_job_ring_run(&s_hosts_jobs, hosts_listed_job, &listed);
+    return listed.result;
 }
 
 void cli_scripts_quiet(const CliScriptsCfg *args)
