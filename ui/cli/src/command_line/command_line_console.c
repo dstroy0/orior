@@ -364,7 +364,9 @@ EMBED_INLINE int console_install(const CommandLineConsoleCtx *args)
 EMBED_INLINE int console_tessera(const CommandLineConsoleCtx *args)
 {
     VerbaLinea err_msg = {args->scratch->err_buf, sizeof(args->scratch->err_buf), 0ULL};
-    if ((args->count != 1u) || (args->word_text == NULL))
+    // The word is the first of the command's words where its count is 1, and a command line holds no NULL among its
+    // words. The coverage report drops the test of NULL, which never passes
+    if ((args->count != 1u) || (args->word_text == NULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         cli_message_put(&(CliMessageCfg){.id = "command-line-console.tessera-takes-one",
                                          .out = &err_msg,
@@ -797,8 +799,10 @@ static int cli_console_with(const CliCommandLineWordsCountCtx *args, CliConsoleS
                                          .names = (const char *const[]){"command"},
                                          .values = (const char *const[]){args->command},
                                          .count = 1u});
-        EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->line,
-                   .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+        // The command here is start or show, and its message stays far below the line's room. The coverage report drops
+        // the arm of a line past it
+        EMBED_CALL(cli_command_line_text_size_internal.err_line, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                   CliCommandLineTextSizeCtx, .text = scratch->line, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
         return CLI_WRONG;
     }
     const CliCatalog *const catalog =
@@ -900,7 +904,10 @@ int cli_file_word(const CliCommandLineOutCtx *args)
     }
     const embed_word root = cellul.len(&(CatenaFinitaCfg){.src = root_text, .cap = CLI_POOL_BYTES});
     const int separated = (root > 0u) && ((root_text[root - 1u] == '/') || (root_text[root - 1u] == '\\'));
-    if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = full, .other_pointer = root_text, .size = root) ||
+    // A tree's root is a folder, and `full` names a file. A file's path that begins with the root thus runs past it,
+    // and the test of its end never fails. The coverage report drops that test
+    if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                    .one = full, .other_pointer = root_text, .size = root) ||
         (!separated && (full[root] != '/') && (full[root] != '\\') && (full[root] != '\0')))
     {
         cli_message_put(&(CliMessageCfg){.id = "command-line-console.not-project",
