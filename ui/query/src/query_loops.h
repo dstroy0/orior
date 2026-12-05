@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // query_loops.h: the loops of `imp protocol`, each run under a context with its words, the context's calls they
-// share (commands.c), and the dispatch (commands_list.c). A loop gives its exit code, or -1 with why it could not run
-// written into `err_msg`
+// share (query_commands.c), and the dispatch (commands_list.c). A loop gives its exit code, or -1 with why it could not
+// run written into `err_msg`
 #ifndef QUERY_LOOPS_H
 #define QUERY_LOOPS_H
 #include "embed_dispatch_layout.h"
@@ -117,7 +117,7 @@ int query_base_compile(const QueryLoopsContextErrMsgCfg *args);
 // nvdisasm beside nvcc, which the airlock reads with, into `path`; without it nothing goes to the part
 int query_nvdisasm(const QueryLoopsErrMsgCfg *args);
 
-// the bridge written over `rulesets`, or over cu.krs, sass.krs and openqasm2_0.krs where `count` is 0 (write.c)
+// the bridge written over `rulesets`, or over cu.krs, sass.krs and openqasm2_0.krs where `count` is 0 (query_write.c)
 int query_bridge(const QueryLoopsContextErrMsgRulesetsCfg *args);
 // the bridge's pairs put to the part `part` toward the language `to`, dry or live. Also a seed and a trace folder where
 // the caller gives them (pairs.c)
@@ -167,7 +167,7 @@ int query_sweep_run(const QueryLoopCfg *args);
 #define QUERY_WRITE_GSM 2
 
 // `--leave <word>` taken off `words`, `*count` of them, where it is there, into `leave`, with `supplied` set where it
-// was. 1, or 0 with why given (commands.c)
+// was. 1, or 0 with why given (query_commands.c)
 int query_leave_alloc(const QueryLoopsErrMsgWordsCountInputCfg *args);
 // every name that the table contains a file of each of `types` of, sorted, into `names`, with its list into `named`.
 // Their count (commands_list.c)
@@ -183,7 +183,7 @@ int query_base_get(const QueryLoopsErrMsgWordsCfg *args);
 int query_read_state(const QueryLoopsErrMsgWordsCountModeCfg *args);
 // the names that a query's words give, and whether it is dry. 1, or 0 with why given, each absent file named
 int query_query_words(const QueryLoopsErrMsgContextWordsCfg *args);
-// the writer that `write`'s words name, or -1 with why given (write.c)
+// the writer that `write`'s words name, or -1 with why given (query_write.c)
 int query_write_words(const QueryLoopsErrMsgWordsCfg *args);
 
 // The vendor's reading of the stick, each file where the stick's folder stores it

@@ -5,7 +5,7 @@
 //
 // Each item goes at its unscaled pixels times the frame's scale, less the CLI's scroll top. The items go from the first
 // one that the CLI finds for the top to the first block below the rectangle. A thin thumb is at the right where the
-// items pass the rectangle. The part passes the wheel and a press to the CLI (preview.c)
+// items pass the rectangle. The part passes the wheel and a press to the CLI (gui_preview.c)
 #ifndef GUI_WINDOW_PREVIEW_H
 #define GUI_WINDOW_PREVIEW_H
 #include "../../../includes/window/frame.h"

@@ -39,7 +39,7 @@ $core = Join-Path $miner "core"
 $device = Join-Path $miner "device\v2"
 $exe = Join-Path $out "bench_cuda_v2.exe"
 & nvcc -O3 -arch=sm_86 -std=c++17 -Xcompiler "/O2 /arch:AVX2 /EHsc" -I $core -I $device -o $exe `
-    (Join-Path $here "bench_cuda_v2.cpp") (Join-Path $device "cuda_miner.cu") (Join-Path $core "sha256_core.c")
+    (Join-Path $here "bench_cuda_v2.cpp") (Join-Path $device "v2_cuda_miner.cu") (Join-Path $core "sha256_core.c")
 if ($LASTEXITCODE -ne 0) { Write-Error "nvcc failed"; exit $LASTEXITCODE }
 
 Push-Location $out

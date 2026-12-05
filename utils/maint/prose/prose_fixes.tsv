@@ -932,8 +932,8 @@ src/cu/engine/runtime/daemon/README.md	The history it left held no record	The hi
 src/cu/engine/runtime/daemon/tessera_run_common.c	is -1 and is recorded as no length	is -1, recorded as no length
 includes/file_defs/file_defs.sh	among them, so a	among them, and a
 includes/file_defs/kqr/kqr_record/kqr_internal.h	the slots of the table	the buckets of the table
-includes/file_defs/kqr/kqr_record/queries.c	the slot of `identity`	the bucket of `identity`
-includes/file_defs/kqr/kqr_record/queries.c	every slot, sample and	every bucket, sample and
+includes/file_defs/kqr/kqr_record/kqr_record_queries.c	the slot of `identity`	the bucket of `identity`
+includes/file_defs/kqr/kqr_record/kqr_record_queries.c	every slot, sample and	every bucket, sample and
 includes/file_defs/krep/krep_records.h	a power of two slots	a power of two buckets
 includes/file_defs/krep/krep_records/rows.c	the slot of the text	the bucket of the text
 includes/file_defs/ksg/ksg.c	as it is stored, so a seal	as it is stored, and a seal
@@ -963,8 +963,8 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h	and the slots it read clear	and the positions it read clear
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_run.c	are left, which makes a pass short	are left, making a pass short
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_writings.sh	words held to the writings found	words checked against the writings found
-src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c	and anything else unjudged	and anything else left undecided
-src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c	anything else is unjudged	anything else is left undecided
+src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c	and anything else unjudged	and anything else left undecided
+src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c	anything else is unjudged	anything else is left undecided
 src/engine_plan.md	A count of precepts held	A count of precepts satisfied
 src/engine_plan.md	and held against each other	and checked against each other
 src/engine_plan.md	as a slot's forms are	as a position's forms are
@@ -1122,7 +1122,7 @@ theory/workbooks/Lstar_protocol/query_protocol_table.md	is held off the part on 
 theory/workbooks/Lstar_protocol/query_protocol_table.md	(`khw_runs_gathered`, held by `turning_check`)	(`khw_runs_gathered`, checked by `turning_check`)
 theory/workbooks/Lstar_protocol/query_protocol_table.md	a question held only for a register past the count	a question withheld only for a register past the count
 theory/workbooks/Lstar_protocol/query_protocol_table.md	reads the constant bank is held where it reads	reads the constant bank is withheld where it reads
-theory/workbooks/Lstar_protocol/query_protocol_table.md	`tables/read.c`, held by `constant_check`	`tables/read.c`, checked by `constant_check`
+theory/workbooks/Lstar_protocol/query_protocol_table.md	`tables/nvidia_read.c`, held by `constant_check`	`tables/nvidia_read.c`, checked by `constant_check`
 theory/workbooks/Lstar_protocol/query_protocol_table.md	offset bits is so held before the part	offset bits is so withheld before the part
 theory/workbooks/Lstar_protocol/query_protocol_table.md	is so held in place of timing out	is so withheld in place of timing out
 theory/workbooks/Lstar_protocol/query_protocol_table.md	(`tables_class_legal`, held by `tables_read_check`)	(`tables_class_legal`, checked by `tables_read_check`)

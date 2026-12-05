@@ -9,7 +9,7 @@
 // they report that there is no server to query.
 //
 // The editor asks the tree alone about a file that its server gets as slices. Its definition, references and renames
-// are the tree's (code/references.c). Its completions are the names that the tree has in effect at the place
+// are the tree's (code/cli_references.c). Its completions are the names that the tree has in effect at the place
 // (symbols_complete.c). What the tree does not answer is none.
 #include "../builds/builds.h"
 #include "../code/schema.h"

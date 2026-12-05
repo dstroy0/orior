@@ -12,7 +12,7 @@
 // takes the lines it reaches out of their pieces, and puts its own in their place. The code reads the file on the disk,
 // and never writes it until a save. A save writes every piece in turn to a file beside the file, moves it over the
 // file, and reads the file again. The lines written since the read of the file are the changes that the gutter marks
-// (pages.c, pages_edit.c)
+// (cli_pages.c, pages_edit.c)
 #ifndef PAGES_H
 #define PAGES_H
 #include "document.h"
@@ -27,11 +27,11 @@ typedef struct CliPagesCfg CliPagesCfg;
 typedef struct CliPagesViewCfg CliPagesViewCfg;
 
 // the file at `path`, opened as the paged text `key`, with its index read on a thread of its own. The code writes its
-// shape as `{"lines", "indexed", "size"}`. 1, or 0 with why given (pages.c)
+// shape as `{"lines", "indexed", "size"}`. 1, or 0 with why given (cli_pages.c)
 int cli_pages_open(const CliPagesPathCfg *args);
-// the shape of the text under `key` (pages.c)
+// the shape of the text under `key` (cli_pages.c)
 int cli_pages_shape(const CliPagesPathCfg *args);
-// the text let go (pages.c)
+// the text let go (cli_pages.c)
 void cli_pages_release(const CliPagesCfg *args);
 
 // A view of a paged text as the page reports it, each frame that it moves and once when it rests. That is the line at
@@ -76,18 +76,18 @@ typedef struct
 // A step of lines toward the ends of the page's lines is no more than CLI_PAGE_REMAINDER_BYTES of their bytes reach,
 // one at the least. For a view that wraps its lines, the code places the lines that its rows take of those about them.
 // Each line is as many rows as its characters fill at the view's width. A step as it moves is no more than fill the
-// rows placed. Returns 1, or 0 where the key holds no text (pages.c)
+// rows placed. Returns 1, or 0 where the key holds no text (cli_pages.c)
 int cli_pages_on_view(const CliPagesViewCfg *args);
 // how many lines the paged text under `key` holds as far as its index read, into `lines`, and whether the index is
-// whole, into `whole`. Returns 1, or 0 where the key holds no text (pages.c)
+// whole, into `whole`. Returns 1, or 0 where the key holds no text (cli_pages.c)
 int cli_pages_count(const CliPagesCfg *args);
 // the paged text under `key` waited on until its index ends, and its lines then put into `lines`. The index ends whole,
-// or ends where the close of the pool refused its read. Returns 1, or 0 where the key holds no text (pages.c)
+// or ends where the close of the pool refused its read. Returns 1, or 0 where the key holds no text (cli_pages.c)
 int cli_pages_whole(const CliPagesCfg *args);
 // the lines of the text from `from` to before `to` as far as the index read, as the walk of its colors reads them. The
 // code writes each as UTF-8, ended by a NUL, into a cell taken for `owner`, and puts its start into `line`. The cell
 // has capacity for `to` - `from` of them, and how many it read goes into `count`. Returns the cell, which
-// buf_release gives back, or NULL where the key holds no text or the code could not read them (pages.c)
+// buf_release gives back, or NULL where the key holds no text or the code could not read them (cli_pages.c)
 char *cli_pages_lines_alloc(const CliPagesFromCfg *args);
 
 // the page's changes written, each as its document writes it, `edits[at]` edits of `changes[at]`, `count` changes.

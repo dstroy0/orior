@@ -1,4 +1,5 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// scan_wrap.cu: src/cu/engine/nbody/orior/scan.cu as a translation unit a Unity suite includes, every function of the source in reach of the suite
-#include "src/cu/engine/nbody/orior/scan.cu"
+// scan_wrap.cu: src/cu/engine/nbody/orior/orior_scan.cu as a translation unit a Unity suite includes, every function of
+// the source in reach of the suite
+#include "src/cu/engine/nbody/orior/orior_scan.cu"

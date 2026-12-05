@@ -240,8 +240,8 @@ typedef struct
     unsigned int count;
 } QueryRuns;
 
-// the runs of a folder and a run's lifecycle (run.c, run_folder.c). The first calls count the runs of `folder`, and
-// take them into `runs`: 1, or 0 where the cells cannot meet them
+// the runs of a folder and a run's lifecycle (query_run.c, run_folder.c). The first calls count the runs of `folder`,
+// and take them into `runs`: 1, or 0 where the cells cannot meet them
 unsigned int query_runs_each(const QueryFolderNumberCtx *args);
 unsigned int query_runs_count(const QueryFolderMaxCtx *args);
 int query_runs_alloc(const QueryFolderRunsCtx *args);

@@ -65,7 +65,7 @@ static int khw_cost_timed(unsigned int copies, unsigned long long low, unsigned 
 // carry every place of its relation, and which the carried-in machine file names. It takes one form for each operation
 // and operand shape. It writes the form KHW_COST_COPIES times from the position on, in a question of its own, over the
 // cases of its relation. It times the question over KHW_LAUNCHES launches on the timer register, read through the BAR0
-// driver around each launch (clock.c of the carrier).
+// driver around each launch (cubin_run_clock.c of the carrier).
 //
 // The call first times the kernel alone in the same way, the reference that it reads every form against. The cost of a
 // form is the advance of its least launch less that of the kernel, in clock counts over the copies. Its spread is the

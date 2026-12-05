@@ -227,7 +227,7 @@ set_target_properties(orior_render PROPERTIES WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
 if(CMAKE_CUDA_COMPILER)
     foreach(kernel orior_kernel orior_kernel_counted)
-        target_sources(${kernel} PRIVATE engine/nbody/orior/scan.cu)
+        target_sources(${kernel} PRIVATE engine/nbody/orior/orior_scan.cu)
         target_compile_definitions(${kernel} PUBLIC ORIOR_STEER_HAVE_CUDA=1)
     endforeach()
 endif()

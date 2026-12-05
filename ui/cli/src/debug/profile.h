@@ -14,7 +14,7 @@
 //
 // A frame of a stack is the function's name, its file, and the line that it starts at. The file is a path under the
 // folder that the program ran in, where it is under it. A stack is its frames, the outermost first, each on a line of
-// its own (profile.c, profile_shim.c)
+// its own (cli_profile.c, profile_shim.c)
 #ifndef PROFILE_H
 #define PROFILE_H
 #include "../tests/test_runs.h"
@@ -29,7 +29,7 @@ extern const char g_cli_profile_shim[];
 // names as `user@host:folder`, in that folder, by the same path. The call first stops any running profile. What it
 // reports as it goes comes by `sink`, written as JSON. That is `{"type": "output", "text", "error"}` for a line that
 // the program wrote, `{"type": "counts", "counts"}` for the counts so far, and `{"type": "done", "code", "message"}` at
-// its end. 1, or 0 with why given (profile.c)
+// its end. 1, or 0 with why given (cli_profile.c)
 int cli_profile_start(const CliProfileCfg *args);
 // the running profile stopped, where one is
 void cli_profile_stop(void);

@@ -6,7 +6,7 @@
 //
 // The call lays them out from an x as far as a right edge. It leaves out a crumb that does not fit whole, with every
 // one after it. Each crumb's rectangle stays as the call last laid it out, in the order of x. Thus a press finds its
-// crumb by a binary search (crumbs.c)
+// crumb by a binary search (gui_crumbs.c)
 #ifndef GUI_WINDOW_CRUMBS_H
 #define GUI_WINDOW_CRUMBS_H
 #include "../../../includes/window/glyphs.h"

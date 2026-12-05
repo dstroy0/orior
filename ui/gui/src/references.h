@@ -5,7 +5,7 @@
 // found none. Then a row for each file, with its mark, name, folder and count of references. Under a file that is open
 // is a row for each reference, with its line and column at the right. Each has its line's text, with the name in
 // signal. A press on a file's row closes or opens its references, and a press on a reference's row opens the file at
-// the name (references.c)
+// the name (gui_references.c)
 #ifndef GUI_WINDOW_REFERENCES_H
 #define GUI_WINDOW_REFERENCES_H
 #include "pane.h"

@@ -62,7 +62,7 @@ int cli_git_on_run(const CliGitRootCtx *args);
 // the bytes from `*from` to `*to` with the whitespace at either end left off
 void cli_git_trim(const CliGitFromCtx *args);
 // the repository of the `count` at `repos` that contains the first `length` bytes of `path`, both paths in the tree:
-// the deepest whose folder contains it, or NULL where none does (git.c)
+// the deepest whose folder contains it, or NULL where none does (cli_git.c)
 const char *cli_git_owner(const CliGitCountCtx *args);
 // the field from `*at` to the next `stop` or `end`: its start, its length into `length`, and `*at` moved past the
 // stop; NULL where the fields have ended. And a whole number as written, a sign before it or none: 1 with its value
@@ -75,7 +75,7 @@ int cli_git_is_id(const CliGitCtx *args);
 // `displayed`, each sized for CLI_PATH_MAX_LEN: the file's own folder, or the nearest one above it that is there where
 // that one is gone. 1, or 0 with why given where the file is not inside the tree
 int cli_git_adjacent(const CliGitRootErrMsgCtx *args);
-// the state character for a porcelain status's two columns (git.c)
+// the state character for a porcelain status's two columns (cli_git.c)
 char cli_git_state_get(const CliGitIndexCtx *args);
 // each commit of the graph given its column, its color and the strokes of its row (git_graph.c)
 void cli_git_layout_out(const CliGitFoundCtx *args);

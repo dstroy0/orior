@@ -10,7 +10,7 @@
 // the function's name, then its file and line, and its counts at the right. A notice row shows quieter.
 //
 // A press on Stop stops the profile. A press on a function opens its file at its line, where the file is in the tree.
-// The menu of a row zooms and opens (profile.c)
+// The menu of a row zooms and opens (gui_profile.c)
 #ifndef GUI_WINDOW_PROFILE_H
 #define GUI_WINDOW_PROFILE_H
 #include "pane.h"

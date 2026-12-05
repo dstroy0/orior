@@ -75,7 +75,7 @@ The organism physics each stage answers to is the thought experiments' (the harm
 \item[{over}] each frame, as it is read
 \item[{reads}] the frame's residual
 \item[{lives in}] \texttt{cell\_\allowbreak{}tracking/\allowbreak{}src/\allowbreak{}peaks/\allowbreak{}}
-\item[{status}] built (\texttt{cell\_\allowbreak{}tracking/\allowbreak{}src/\allowbreak{}peaks/\allowbreak{}shape.\allowbreak{}cu}): the scan writes each point's six second differences and its faces to the sample's \texttt{.\allowbreak{}shape} (\texttt{scan.\allowbreak{}cu}). \texttt{cell\_\allowbreak{}tracking/\allowbreak{}test/\allowbreak{}shape\_\allowbreak{}test.\allowbreak{}sh} holds its checks; its result is not recorded
+\item[{status}] built (\texttt{cell\_\allowbreak{}tracking/\allowbreak{}src/\allowbreak{}peaks/\allowbreak{}shape.\allowbreak{}cu}): the scan writes each point's six second differences and its faces to the sample's \texttt{.\allowbreak{}shape} (\texttt{cell\_\allowbreak{}tracking\_\allowbreak{}scan.\allowbreak{}cu}). \texttt{cell\_\allowbreak{}tracking/\allowbreak{}test/\allowbreak{}shape\_\allowbreak{}test.\allowbreak{}sh} holds its checks; its result is not recorded
 \end{description}
 
 \tablerecord{\textbf{S2. Drift}}
@@ -85,7 +85,7 @@ The organism physics each stage answers to is the thought experiments' (the harm
 \item[{over}] each frame pair, as it is read
 \item[{reads}] the engine's drift (E3, A4)
 \item[{lives in}] the engine; called from the scan
-\item[{status}] built, and the scan calls it: each frame's positive set (\texttt{cell\_\allowbreak{}tracking/\allowbreak{}src/\allowbreak{}scan/\allowbreak{}drift.\allowbreak{}cu}) goes to the engine's \texttt{shift\_\allowbreak{}agreement}, and the lag and its agreement are written to the sample's \texttt{.\allowbreak{}drift} (\texttt{scan.\allowbreak{}cu}), which the sort reads (S5)
+\item[{status}] built, and the scan calls it: each frame's positive set (\texttt{cell\_\allowbreak{}tracking/\allowbreak{}src/\allowbreak{}scan/\allowbreak{}drift.\allowbreak{}cu}) goes to the engine's \texttt{shift\_\allowbreak{}agreement}, and the lag and its agreement are written to the sample's \texttt{.\allowbreak{}drift} (\texttt{cell\_\allowbreak{}tracking\_\allowbreak{}scan.\allowbreak{}cu}), which the sort reads (S5)
 \end{description}
 
 \tablerecord{\textbf{S3. History}}

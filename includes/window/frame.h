@@ -7,7 +7,7 @@
 //
 // A side pane is at the left of the inside where one shows. The tabs row is at the head of the inside past the side.
 // The column of the minimap is at its right under the tabs row. The editor fills the rest. Each size is the
-// pixels of the page times the scale (frame.c)
+// pixels of the page times the scale (window_frame.c)
 #ifndef GUI_FRAME_H
 #define GUI_FRAME_H
 #include "embed_dispatch_layout.h"

@@ -77,7 +77,7 @@ const char *const g_query_file_defs_headers[] = {"includes/file_defs", "includes
                                                  "src/cu/transpiler/lstar/protocol", NULL};
 
 // the interface every program that starts a probe links
-static const char *const s_interface[] = {"src/cu/transpiler/lstar/interface/interface.c",
+static const char *const s_interface[] = {"src/cu/transpiler/lstar/interface/lstar_interface.c",
                                           "includes/platform/windows/windows_probe.c",
                                           "includes/platform/posix/posix_probe.c",
                                           "includes/platform/windows/platform_windows_programs.c",
@@ -147,7 +147,7 @@ static const char *const s_cubin_run[] = {"src/cu/transpiler/vendor_bin_layouts/
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/*.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/mmio_read.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/*.c",
-                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c",
+                                          "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_write.c",
                                           "src/cu/transpiler/vendor_bin_layouts/container_write.c",
                                           "src/cu/transpiler/vendor_bin_layouts/container_pattern.c",
@@ -166,7 +166,7 @@ static const char *const s_cubin_listing[] = {"src/cu/transpiler/vendor_bin_layo
 
 static const char *const s_stick_query[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/*.c",
-                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c", NULL};
+                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c", NULL};
 
 static const char *const s_pthread_c[] = {"-std=c11", "-O2", "-Wall", "-Wextra", "-pthread", NULL};
 
@@ -254,7 +254,7 @@ static const char *const s_tables_funnel[] = {"src/cu/transpiler/vendor_bin_layo
                                               "includes/parsers/line_read.c", NULL};
 
 static const char *const s_tables_read[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/tables/tables_read.c",
-                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/read.c",
+                                            "src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c",
                                             "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe/constant.c",
                                             "includes/parsers/line_read.c", NULL};
 

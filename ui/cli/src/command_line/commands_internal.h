@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // commands_internal.h: what the files of the commands share. It holds their defines and types, their state
-// that two files read, and the calls that one file makes into another (commands.c)
+// that two files read, and the calls that one file makes into another (cli_commands.c)
 #ifndef CLI_COMMANDS_INTERNAL_H
 #define CLI_COMMANDS_INTERNAL_H
 #include "../../../../includes/formats/cfg_json/cfg_json.h"

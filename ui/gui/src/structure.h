@@ -3,7 +3,7 @@
 // structure.h: the Structure tool's side pane table, the Outline. It has a row for each declaration of the displayed
 // file, read where the symbols' outline is (code/symbols.h). The table's mark goes before each row's name, with a guide
 // down each level it is under. The row of the declaration that the cursor is in is the current one. A press on a row
-// puts the cursor on its line (structure.c)
+// puts the cursor on its line (gui_structure.c)
 #ifndef GUI_WINDOW_STRUCTURE_H
 #define GUI_WINDOW_STRUCTURE_H
 #include "pane.h"

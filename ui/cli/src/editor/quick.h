@@ -11,7 +11,7 @@
 // Search Everywhere reads the typed text as all of these at once, CLI_QUICK_EACH of each under its heading. They are
 // the files, what the tree declares, and the commands. This file holds the typed text with its caret, the rows, the
 // chosen row and the rows scrolled off the top. The rows are in one cell with their size, each a set of offsets into
-// its text and its marks. The window draws them and passes the input on (quick.c).
+// its text and its marks. The window draws them and passes the input on (cli_quick.c).
 #ifndef QUICK_H
 #define QUICK_H
 #include "../command_line/commands.h"

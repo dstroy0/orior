@@ -12,7 +12,7 @@
 #include "../../../../../ui/cli/src/editor/view.h"
 #include "../../../../../ui/cli/src/text/json_tree.h"
 
-// The system's pages the window's block lays out in, the CLI's (ui/gui/src/pages.c). Then the faces the window's
+// The system's pages the window's block lays out in, the CLI's (ui/gui/src/gui_pages.c). Then the faces the window's
 // glyphs read, this system's (ui/gui/src/faces.c)
 extern const GuiBlockPages g_gui_pages;
 extern const GuiGlyphsFaces g_gui_faces;

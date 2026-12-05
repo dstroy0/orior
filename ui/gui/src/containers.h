@@ -7,7 +7,7 @@
 // at the right while no read runs.
 //
 // Its rows are the containers or the pods. A row shows the name, then the image or the containers, and the status at
-// the right. A row that does not run shows quieter. The menu of a row acts on its container or pod (containers.c)
+// the right. A row that does not run shows quieter. The menu of a row acts on its container or pod (gui_containers.c)
 #ifndef GUI_WINDOW_CONTAINERS_H
 #define GUI_WINDOW_CONTAINERS_H
 #include "pane.h"

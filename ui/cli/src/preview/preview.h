@@ -3,7 +3,7 @@
 // preview.h: the live preview of the displayed view, as the window draws it beside the text or alone over it. It holds
 // the type of preview that a file's path has, and the mode, chosen once for every file and saved. Also the view that
 // the preview is bound to. Then the step that sets the view's text out again as it changes, at max once a look. A
-// Markdown text goes as items (preview.c, preview_markdown.c).
+// Markdown text goes as items (cli_preview.c, preview_markdown.c).
 //
 // The items are in two movable cells with their size: the items with the blocks after them, and the text that the items
 // draw. The call reads them out by copy at each site. Each item is a row of the first cell, sorted by its top. It is a

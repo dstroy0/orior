@@ -3,7 +3,7 @@
 // raster.h: pixels and all that is drawn into them: a raster of BGRA words over pixels its caller passes it, a
 // rectangle filled, blended by its color's alpha and clipped to the raster, a rectangle filled with its corners
 // rounded, a line, a mask of coverage bytes blended in a color inside a clip, and a soft-edged dot. Nothing else
-// touches a pixel (raster.c)
+// touches a pixel (includes_raster.c)
 #ifndef GUI_RASTER_H
 #define GUI_RASTER_H
 // a scale that leaves a size as it is: every scale is a percent

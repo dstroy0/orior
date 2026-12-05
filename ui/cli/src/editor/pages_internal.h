@@ -140,26 +140,27 @@ void cli_page_lines_free(const CliPagesLinesLinesFirstCtx *args);
 // given, and a single line that a read cannot hold is among the reasons (pages_lines.c)
 int cli_page_block_read(const CliPagesLinesCtx *args);
 
-// the first of the paged texts stored, which only a job of the pages reads and writes (pages.c)
+// the first of the paged texts stored, which only a job of the pages reads and writes (cli_pages.c)
 extern CliPaged *g_cli_paged;
-// the wake of the indexes (pages.c)
+// the wake of the indexes (cli_pages.c)
 extern CliWake g_cli_index_wake;
-// `run` with `context` run as one job of the pages (pages.c)
+// `run` with `context` run as one job of the pages (cli_pages.c)
 void cli_pages_run(void (*run)(void *context), void *context);
 
 // the paged text stored under `key`, or NULL with why given. The callers of this and of the calls below run in a
-// job of the pages (pages.c)
+// job of the pages (cli_pages.c)
 CliPaged *cli_paged_get(const CliPagesErrMsgCtx *args);
-// how many lines the index read (pages.c)
+// how many lines the index read (cli_pages.c)
 unsigned long long cli_page_index(const CliPagesOneCtx *args);
-// how many lines a piece holds, as far as the index read (pages.c)
+// how many lines a piece holds, as far as the index read (cli_pages.c)
 unsigned long long cli_page_length(const CliPagesCtx *args);
-// the text's lines from `from` to before `to`, as far as it holds them, into `lines`. 1, or 0 with why given (pages.c)
+// the text's lines from `from` to before `to`, as far as it holds them, into `lines`. 1, or 0 with why given
+// (cli_pages.c)
 int cli_page_lines_get(const CliPagesLinesErrMsgCtx *args);
-// the text's shape, written (pages.c)
+// the text's shape, written (cli_pages.c)
 void cli_page_shape_write(const CliPagesOneCtx *args);
 // the file at `path`, opened as the text `key`. Its index reads behind where `behind` asks for it, and is whole before
-// the call answers where not. 1, or 0 with why given (pages.c)
+// the call answers where not. 1, or 0 with why given (cli_pages.c)
 int cli_page_open_read_state(const CliPagesErrMsgCtx *args);
 
 // the path beside `path` named a dot, its file's name and `ending` (pages_shadow.c)

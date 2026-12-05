@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // containers.h: the machine's Docker containers, through docker: a container started, stopped or restarted, its logs
 // read, and a command run in it. ORIOR_DOCKER names another program, with words of its own before docker's
-// (containers.c)
+// (cli_containers.c)
 #ifndef CONTAINERS_H
 #define CONTAINERS_H
 #include "../command_line/cli_internal.h"

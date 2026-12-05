@@ -188,7 +188,7 @@ unsigned long long cubin_run_host_now(void);
 
 // the clock that the part named in its .ksc beside `machine_path`, opened through the listener. The return is 1 where
 // the program reads its word from here on. It is 0 where the part names none, or the call cannot reach the listener
-// (clock.c)
+// (cubin_run_clock.c)
 int cubin_run_clock_open(const char *machine_path);
 // the clock's word read into `word`: 1, or 0 where no clock is open
 int cubin_run_clock_read(unsigned int *word);

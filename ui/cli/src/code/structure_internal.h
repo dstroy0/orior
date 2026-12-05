@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// structure_internal.h: what structure.c, which reads tokens and finds the shortest edit, and structure_compare.c,
+// structure_internal.h: what cli_structure.c, which reads tokens and finds the shortest edit, and structure_compare.c,
 // which compares two texts by them, share
 #ifndef STRUCTURE_INTERNAL_H
 #define STRUCTURE_INTERNAL_H

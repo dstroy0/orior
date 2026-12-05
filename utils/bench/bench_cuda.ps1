@@ -41,7 +41,7 @@ $device = Join-Path $miner "device"
 foreach ($driver in @("bench_cuda", "bench_keyhole")) {
     $exe = Join-Path $out "$driver.exe"
     & nvcc -O3 -arch=sm_86 -std=c++17 -Xcompiler "/O2 /arch:AVX2 /EHsc" -I $core -I $device -o $exe `
-        (Join-Path $here "$driver.cpp") (Join-Path $device "cuda_miner.cu") (Join-Path $core "sha256_core.c")
+        (Join-Path $here "$driver.cpp") (Join-Path $device "device_cuda_miner.cu") (Join-Path $core "sha256_core.c")
     if ($LASTEXITCODE -ne 0) { Write-Error "nvcc failed on $driver"; exit $LASTEXITCODE }
 }
 

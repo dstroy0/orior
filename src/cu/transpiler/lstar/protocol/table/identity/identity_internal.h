@@ -1016,7 +1016,7 @@ int slice_found(const Question *one, const Question *other, const Link **left, c
 int identity_slice(const char *listing, const char *manifest, const char *stick_path, const char *folder,
                    const char *ours);
 
-// ---- record.cu ----
+// ---- identity_record.cu ----
 
 // the operands of a link at max, and the registers its operands name at max, a pair's two each counted
 #define STALL_OPERANDS_MAX 12u

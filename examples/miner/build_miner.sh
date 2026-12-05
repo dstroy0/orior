@@ -22,21 +22,25 @@ VERSION="${1:-v1}"
 case "$VERSION" in
 v1)
     DEVICE="$HERE/device"
-    HOST_SOURCE="$HERE/host/btc_miner.cpp"
+    DEVICE_SOURCE="$DEVICE/device_cuda_miner.cu"
+    HOST_SOURCE="$HERE/host/host_btc_miner.cpp"
     NAME=btc_miner
     ;;
 v2)
     DEVICE="$HERE/device/v2"
-    HOST_SOURCE="$HERE/host/v2/btc_miner.cpp"
+    DEVICE_SOURCE="$DEVICE/v2_cuda_miner.cu"
+    HOST_SOURCE="$HERE/host/v2/v2_btc_miner.cpp"
     NAME=btc_miner2
     ;;
 harness)
     DEVICE="$HERE/device"
+    DEVICE_SOURCE="$DEVICE/device_cuda_miner.cu"
     HOST_SOURCE="$HERE/host/harness.cpp"
     NAME=harness
     ;;
 kat)
     DEVICE="$HERE/device"
+    DEVICE_SOURCE="$DEVICE/device_cuda_miner.cu"
     HOST_SOURCE="$HERE/test/kat_validation.cpp"
     NAME=kat_validation
     ;;
@@ -82,7 +86,7 @@ exact_types_platform_link || exit 1
 BINARY="$OUT/$NAME$SUFFIX"
 rm -f "$BINARY"
 # the harness and the known answer tests run on the CPU alone, and so they link no device arm
-DEVICE_SOURCES=("$DEVICE/cuda_miner.cu")
+DEVICE_SOURCES=("$DEVICE_SOURCE")
 { [ "$VERSION" = harness ] || [ "$VERSION" = kat ]; } && DEVICE_SOURCES=()
 EXACT_TYPES_PROGRAM_FLAGS=("${VECTOR_FLAGS[@]}" "${EXACT_TYPES_FLAGS[@]}" -I "$HERE/core" -I "$DEVICE" -I "$HERE/format")
 exact_types_split_link "$BINARY" "$HOST_SOURCE" "${DEVICE_SOURCES[@]}" "${CORE_OBJECTS[@]}" "${PLATFORM_LINK[@]}" "${SOCKET[@]}"

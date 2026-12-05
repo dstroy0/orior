@@ -5,7 +5,8 @@
 // characters marked, its detail quieter after it, and a command's keys at its right end. A heading is quiet and bold,
 // and a sentence quiet. The chosen row goes on the idle selection's ground, and the pointed one on the line's.
 //
-// Every key, text, press and wheel goes to it first while it is open, and the keys of its commands open it (quick.c)
+// Every key, text, press and wheel goes to it first while it is open, and the keys of its commands open it
+// (gui_quick.c)
 #ifndef GUI_WINDOW_QUICK_H
 #define GUI_WINDOW_QUICK_H
 #include "../../../includes/window/frame.h"

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// commands.h: the commands as commands.json lists them, in the program, which the code reads once (commands.c). That is
-// the menus, each with its title, its word, its groups and split, and its items flattened, with groups among them, in
-// order
+// commands.h: the commands as commands.json lists them, in the program, which the code reads once (cli_commands.c).
+// That is the menus, each with its title, its word, its groups and split, and its items flattened, with groups among
+// them, in order
 #ifndef COMMANDS_H
 #define COMMANDS_H
 #include "cli_internal.h"
@@ -132,12 +132,12 @@ typedef struct
     void (*fill)(const char *name);
 } CliMenusOpenCfg;
 
-// the window's answers `disabled`, `checked` and `fill` given to the open menus (commands.c)
+// the window's answers `disabled`, `checked` and `fill` given to the open menus (cli_commands.c)
 void cli_menus_answers(const CliMenusOpenCfg *args);
 
 // The menus open as the jobs of the menus put them last. Each value comes from one pass of their turnstiles. They are
 // how many levels are open, and the title whose menu is open, -1 for none. Then the place, x and y of a menu asked
-// for, and when the rest of the pointer ends in milliseconds, 0 for none (commands.c)
+// for, and when the rest of the pointer ends in milliseconds, 0 for none (cli_commands.c)
 unsigned int cli_menus_levels(void);
 int cli_menus_open_title(void);
 unsigned int cli_menus_place(void);
@@ -145,7 +145,7 @@ int cli_menus_x(void);
 int cli_menus_y(void);
 unsigned long long cli_menus_rest_due(void);
 
-// how many menus take a title on the bar (commands.c)
+// how many menus take a title on the bar (cli_commands.c)
 unsigned int cli_menu_titles(void);
 // what the calls of the menus take. That is the title `at` and the menu `menu`, and the row `at` of the open menu
 // `level` into `item`, selectable, pressed into `chosen`, or moved to. Also the menu `level` closed, the bar with
@@ -182,41 +182,41 @@ typedef struct
     CliItem *items;
     unsigned int capacity;
 } CliMenusCfg;
-// the menu of the title `at` (commands.c)
+// the menu of the title `at` (cli_commands.c)
 unsigned int cli_menu_title_menu(const CliMenusCfg *args);
-// the title of the menu `menu`, which lasts as long as the program runs (commands.c)
+// the title of the menu `menu`, which lasts as long as the program runs (cli_commands.c)
 const char *cli_menu_title_text(const CliMenusCfg *args);
 // 1 where the window's answer says that the reader cannot choose the item at `rows`, and 0 where it has no answer
-// (commands.c)
+// (cli_commands.c)
 int cli_menus_disabled(const CliMenusCfg *args);
 // 1 where the window's answer says that the item at `rows` shows its state on, and 0 where it has no answer
-// (commands.c)
+// (cli_commands.c)
 int cli_menus_checked(const CliMenusCfg *args);
 // The menu open at `level` as the jobs of the menus put it last. Each value comes from one pass of their turnstiles.
 // They are its rows, the row marked and the row whose items are open, each -1 for none. Last, the number that it took
-// (commands.c)
+// (cli_commands.c)
 unsigned int cli_menus_level_rows(const CliMenusCfg *args);
 int cli_menus_level_pointed(const CliMenusCfg *args);
 int cli_menus_level_opened(const CliMenusCfg *args);
 unsigned int cli_menus_level_serial(const CliMenusCfg *args);
-// the row `at` of the menu open at `level`, read into `item`: 1, or 0 past its rows (commands.c)
+// the row `at` of the menu open at `level`, read into `item`: 1, or 0 past its rows (cli_commands.c)
 int cli_menus_row(const CliMenusCfg *args);
-// whether the reader can mark the row: a row of items, or an item that the reader can choose (commands.c)
+// whether the reader can mark the row: a row of items, or an item that the reader can choose (cli_commands.c)
 int cli_menus_selectable(const CliMenusCfg *args);
-// the menus from `level` on, closed (commands.c)
+// the menus from `level` on, closed (cli_commands.c)
 void cli_menus_close(const CliMenusCfg *args);
-// the titles that the bar shows, `displayed`, with the rest folded into a last where `folded` is 1 (commands.c)
+// the titles that the bar shows, `displayed`, with the rest folded into a last where `folded` is 1 (cli_commands.c)
 void cli_menus_bar(const CliMenusCfg *args);
 // the menu of the title `at` opened, with the last that the titles fold into in place of those folded. Every other menu
-// closes. Where `marked` is 1, the code marks its first row that the reader can choose (commands.c)
+// closes. Where `marked` is 1, the code marks its first row that the reader can choose (cli_commands.c)
 void cli_menus_title_open(const CliMenusCfg *args);
-// the items of the row `at` of the menu at `level`, opened beside it the same way (commands.c)
+// the items of the row `at` of the menu at `level`, opened beside it the same way (cli_commands.c)
 void cli_menus_row_open(const CliMenusCfg *args);
 // the `count` rows of a part's own, which stay while they are open, opened as its menu at the place that `place` names.
 // Where `rows` is NULL, those are the part's own rows built in their cell. It opens at x, y where that is its point
-// (commands.c)
+// (cli_commands.c)
 void cli_menus_own_open(const CliMenusCfg *args);
-// a part's own rows, built when the reader asks for its menu, which stay while it is open (commands.c)
+// a part's own rows, built when the reader asks for its menu, which stay while it is open (cli_commands.c)
 //
 // the rows begun empty
 void cli_menus_own_begin(void);
@@ -238,31 +238,31 @@ unsigned int cli_menus_own_count(void);
 int cli_menus_own_read(const CliMenusCfg *args);
 // the word that a chosen row's `args` runs with, NULL where the args are a catalog item's pattern or empty
 const char *cli_menus_own_word(const CliMenusCfg *args);
-// the presses of the menus (commands.c). A press on neither a title nor a row closes every menu
+// the presses of the menus (cli_commands.c). A press on neither a title nor a row closes every menu
 //
 // a press on the title `at`: its menu closes where it is open, else it opens
 void cli_menus_title_press(const CliMenusCfg *args);
 // a press on the row `at` of the menu at `level`: its items open, or the reader chooses it and every menu closes.
 // Returns 1 with the row chosen into `chosen`, else 0
 int cli_menus_row_press(const CliMenusCfg *args);
-// the pointer moved onto the title `at`: its menu opens where another title's is open (commands.c)
+// the pointer moved onto the title `at`: its menu opens where another title's is open (cli_commands.c)
 void cli_menus_title_move(const CliMenusCfg *args);
 // the pointer moved onto the row `at` of the menu at `level`. The code marks it and begins a rest that opens its items
-// or closes a sibling's (commands.c)
+// or closes a sibling's (cli_commands.c)
 void cli_menus_row_move(const CliMenusCfg *args);
 // the key `name`, taken by the menus. Alt with a title's character opens its menu. While one is open, Up, Down, Home
 // and End step the mark, and Left and Right step between the menus. Enter and Space choose, Escape closes the last, Tab
 // closes them all, and a character marks the next row that it begins. Returns 1 where the key was theirs, with a row
-// chosen into `chosen` and `*chose` 1 (commands.c)
+// chosen into `chosen` and `*chose` 1 (cli_commands.c)
 int cli_menus_key(const CliMenusCfg *args);
-// the rest's end, taken where it came: 1 where a menu opened or closed (commands.c)
+// the rest's end, taken where it came: 1 where a menu opened or closed (cli_commands.c)
 int cli_menus_rest(void);
-// whether `keys` names the key `name`, with `Ctrl+` read as `Mod+` and the modifiers in any order (commands.c)
+// whether `keys` names the key `name`, with `Ctrl+` read as `Mod+` and the modifiers in any order (cli_commands.c)
 int cli_menus_keys_name(const CliMenusCfg *args);
 // the item of any menu whose keys are `name` and that the reader can choose, into `item`: 1, or 0 where none is
-// (commands.c)
+// (cli_commands.c)
 int cli_menus_keyed(const CliMenusCfg *args);
-// the item of any menu whose command is `name`, into `item`: 1, or 0 where none is (commands.c)
+// the item of any menu whose command is `name`, into `item`: 1, or 0 where none is (cli_commands.c)
 int cli_menus_named(const CliMenusCfg *args);
 
 // the bytes of commands.json in the program (plugins_bundled.c, which the build writes)
@@ -272,55 +272,57 @@ extern const unsigned long long g_cli_commands_json_size;
 extern const unsigned char g_cli_release_notes[];
 extern const unsigned long long g_cli_release_notes_size;
 
-// the list read: 1, or 0 with why given (commands.c)
+// the list read: 1, or 0 with why given (cli_commands.c)
 int cli_commands_read(const CliCommandsCfg *args);
-// how many menus there are (commands.c)
+// how many menus there are (cli_commands.c)
 unsigned int cli_menus(void);
-// the menu's title, sized for CLI_LABEL_MAX_LEN (commands.c)
+// the menu's title, sized for CLI_LABEL_MAX_LEN (cli_commands.c)
 void cli_menu_title(const CliCommandsMenuTitleCfg *args);
-// the word that the command line takes for the menu, its title in lower case (commands.c)
+// the word that the command line takes for the menu, its title in lower case (cli_commands.c)
 void cli_menu_word(const CliCommandsMenuWordCfg *args);
-// the menu's split (commands.c)
+// the menu's split (cli_commands.c)
 void cli_menu_split(const CliCommandsMenuSplitCfg *args);
-// the menu's groups. Returns their count (commands.c)
+// the menu's groups. Returns their count (cli_commands.c)
 unsigned int cli_menu_groups(const CliCommandsMenuGroupsCfg *args);
-// every item of the menu, those of its groups among them, in order. Returns their count (commands.c)
+// every item of the menu, those of its groups among them, in order. Returns their count (cli_commands.c)
 unsigned int cli_menu_items(const CliCommandsMenuCapacityCfg *args);
-// the count of those items alone, for the cell that a caller sizes for them (commands.c)
+// the count of those items alone, for the cell that a caller sizes for them (cli_commands.c)
 unsigned int cli_menu_items_count(const CliMenusCfg *args);
-// the rows of the list `list`, a row's own or a menu's, in order and as they stand. Returns their count (commands.c)
+// the rows of the list `list`, a row's own or a menu's, in order and as they stand. Returns their count
+// (cli_commands.c)
 unsigned int cli_menu_rows(const CliMenusCfg *args);
-// the count of those rows alone, for the cell that a caller sizes for them (commands.c)
+// the count of those rows alone, for the cell that a caller sizes for them (cli_commands.c)
 unsigned int cli_rows_count(const CliMenusCfg *args);
 // a cell of `count` items for one read of a menu's items or a list's rows, taken from the temporary tier. The code
 // copies the reader's own keys' text after the items, and the items' keys point into it. Returns NULL where the count
-// is 0 or the tier refuses it. Only cli_menu_items and cli_menu_rows read into such a cell (commands.c)
+// is 0 or the tier refuses it. Only cli_menu_items and cli_menu_rows read into such a cell (cli_commands.c)
 CliItem *cli_items_alloc(const CliMenusCfg *args);
-// that cell, given back after the read (commands.c)
+// that cell, given back after the read (cli_commands.c)
 void cli_items_release(const CliMenusCfg *args);
 // the list of the command line's own words, as `line` in the list names them, which cli_menu_rows reads. Returns 0
-// where it has none (commands.c)
+// where it has none (cli_commands.c)
 unsigned int cli_line_list(void);
-// the list of a menu's own rows (commands.c)
+// the list of a menu's own rows (cli_commands.c)
 unsigned int cli_menu_list(const CliMenusCfg *args);
-// whether a menu takes a title on the window's bar: it has rows, and it is neither the strip's nor a popup (commands.c)
+// whether a menu takes a title on the window's bar: it has rows, and it is neither the strip's nor a popup
+// (cli_commands.c)
 int cli_menu_displayed(const CliMenusCfg *args);
-// the item of the menu whose command is `word`: 1, or 0 where it has none (commands.c)
+// the item of the menu whose command is `word`: 1, or 0 where it has none (cli_commands.c)
 int cli_menu_command(const CliCommandsMenuCfg *args);
 // the item among the rows under an item, its `list`, whose command is `word`, the next node of a chain: 1, or 0 where
 // none is
 int cli_item_command(const CliCommandsMenuCfg *args);
 // the node of the settings, the rows of the menu CLI_SETTINGS_MENU, whose chain is the key `word`, with its parts
 // joined by dots, read into `item`. A node marked `each` is the node of every key that its chain starts. Returns 1, or
-// 0 where none is (commands.c)
+// 0 where none is (cli_commands.c)
 #define CLI_SETTINGS_MENU "preferences"
 int cli_setting_node(const CliCommandsMenuCfg *args);
 // the node of any menu whose chain after the menu's word is `word`, read into `item`: 1, or 0 where none is
 int cli_chain_item(const CliCommandsMenuCfg *args);
 // the reader's own keys of `command`, the setting `keys.<command>`, laid over the keys that the list gives it. That
-// holds from here on, in every item read of it (commands.c)
+// holds from here on, in every item read of it (cli_commands.c)
 void cli_commands_keys_own(const CliMenusCfg *args);
-// the words that an item needs, each `<word>` of its args outside a bracket (commands.c)
+// the words that an item needs, each `<word>` of its args outside a bracket (cli_commands.c)
 unsigned int cli_item_words_need(const CliCommandsItemCfg *args);
 // the menu whose word is `word`: 1, or 0 where none is
 int cli_menu_by_name(const CliCommandsWordCfg *args);

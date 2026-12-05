@@ -11,7 +11,7 @@
 // tree.
 //
 // A press on the field takes the keys, and a press elsewhere or Escape lets them go. A press on a commit's row opens or
-// closes its files. A press on a file's row opens the file (git.c).
+// closes its files. A press on a file's row opens the file (gui_git.c).
 #ifndef GUI_WINDOW_GIT_H
 #define GUI_WINDOW_GIT_H
 #include "pane.h"

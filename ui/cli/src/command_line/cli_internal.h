@@ -292,7 +292,7 @@ int cli_keychain_read(const CliServiceCtx *args);
 int cli_keychain_forget(const CliErrMsgServiceCtx *args);
 // the milliseconds since 1970 that the wall clock reads (windows_files.c, posix_files.c)
 unsigned long long cli_wall_milliseconds(void);
-// one character written in UTF-8 (words.c)
+// one character written in UTF-8 (cli_words.c)
 void cli_utf8_append(const CliLineLetterCtx *args);
 // the staged file `from`, copied over `to` with the rights that the system requires of the reader. On Windows, the own
 // program of orior runs again as `imp write-raised`, raised. On Linux, cp runs through pkexec, and on macOS, cp runs
@@ -333,7 +333,7 @@ typedef struct
     int full;
 } CliWords;
 
-// `word` put after the words so far (words.c)
+// `word` put after the words so far (cli_words.c)
 void cli_words_append(const CliWordsWordsCtx *args);
 
 // A wake that threads wait on: a generation word that cli_wake_all moves on. A wait sleeps on the address of the word
@@ -447,7 +447,7 @@ EMBED_INLINE void cli_ticket_place_given(EmbedTicketRing *ring, EmbedTurnstiles 
 // a process started with `words`, the program first and NULL after the last, in `folder`. Its environment is that of
 // this process with `settings` after, `count` of them, and its standard input is nothing. Where `detached`, it has no
 // console of its own and a job of its own on Windows, and a process group of its own elsewhere. The return is 1, or 0
-// with the reason. These calls go to the programs of the platform (programs.c)
+// with the reason. These calls go to the programs of the platform (cli_programs.c)
 int cli_spawn(const CliWordsErrMsgCtx *args);
 // a process started as cli_spawn starts one, at `priority`, one of PLATFORM_PRIORITY_WORK and the rest; cli_spawn
 // starts one at work
@@ -478,13 +478,13 @@ typedef struct
 
 // The box of the process `name`, which runs `program` in the tree at `root`, made into `box_out`. It also holds the
 // folders of `more`, or none where `more` is NULL [BORROWS]. The call makes the cache folder plugin_cache/<name> in
-// orior's own folder. 1, or 0 with why given, as where a list of `more` passes CLI_BOX_MORE (programs.c)
+// orior's own folder. 1, or 0 with why given, as where a list of `more` passes CLI_BOX_MORE (cli_programs.c)
 int cli_box_made(const char *root, const char *program, const char *name, const PlatformBox *more, CliBox *box_out,
                  VerbaLinea *err_msg);
 // `size` bytes written whole to that pipe. The return is 1, or 0 where the process stopped its read
 int cli_spawn_write(const CliPipeHandleCtx *args);
 // a process started as cli_spawn starts one, in a pseudo-terminal of its own `cols` wide and `rows` tall: the shell of
-// a terminal (programs.c). The call reads its output and errors from `out`, and writes the keys typed to `in`. On
+// a terminal (cli_programs.c). The call reads its output and errors from `out`, and writes the keys typed to `in`. On
 // Windows, the pseudo-console goes in `group`. The return is 1, or 0 with the reason
 int cli_spawn_terminal(const CliWordsErrMsgSpawnedCtx *args);
 // the pseudo-terminal given a new size, which the shell and the programs in it learn of. The return is 1, or 0 where it
@@ -691,7 +691,7 @@ int cli_spawn_interrupt(const CliColsCtx *args);
 // a started process that heads a job or a group of its own ended at once, with every process in that job or group
 void cli_spawn_group_kill(const CliColsCtx *args);
 // the folders of the PATH that this process runs with, each into `folders`, sized for `capacity`. The return is their
-// count (programs.c)
+// count (cli_programs.c)
 unsigned int cli_path_folders(const CliCapacityFoldersCtx *args);
 // the PATH that those folders make, `count` of them, into `path`, sized for `size`
 void cli_path_join(const CliPathCountSizeCtx *args);

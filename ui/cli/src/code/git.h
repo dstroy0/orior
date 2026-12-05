@@ -11,7 +11,7 @@
 // refuses. The clone of a repository into a folder of its own is here too, for File, Clone Repository and
 // `imp file clone`.
 //
-// The calls are in git.c, git_branches.c, git_changes.c, git_clone.c, git_commit.c, git_commit_output.c and
+// The calls are in cli_git.c, git_branches.c, git_changes.c, git_clone.c, git_commit.c, git_commit_output.c and
 // git_graph.c. The rest are in git_head.c, git_lines.c, git_lists.c, git_log.c, git_repositories.c, git_run.c and
 // git_written.c
 #ifndef GIT_H

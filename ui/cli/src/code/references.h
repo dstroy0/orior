@@ -3,7 +3,7 @@
 // references.h: the definition, the references and the rename of the name at a place in the editor. The call answers
 // each from the tree that the CLI read, and a file's text from the editor where it holds one. The table of references
 // is one, the view's thread's alone. It holds the last references found until the next ones come or it ends
-// (references.c)
+// (cli_references.c)
 #ifndef CLI_REFERENCES_H
 #define CLI_REFERENCES_H
 #include "../command_line/cli_internal.h"

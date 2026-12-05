@@ -121,7 +121,7 @@ int cli_ipc_transferred_over(const CliIpcErrMsgCtx *args);
 // a frame read into `frame`, sized for `capacity`, its size into `size`: what it came to, why given where it broke; a
 // frame of `size` bytes at `bytes` written, the region passed over with it where one is given: 1, or 0 where it could
 // not be; a text field of `size` bytes of `frame` from `at`: where it ends, past its 0, or 0 where it is not ended;
-// and the transfer at `transfer`, `size` bytes, read: 1, or 0 with why given (interface.c)
+// and the transfer at `transfer`, `size` bytes, read: 1, or 0 with why given (cli_interface.c)
 int cli_ipc_frame_read(const CliIpcErrMsgEndCtx *args);
 int cli_ipc_frame_write(const CliIpcEndCtx *args);
 // a frame of `size` bytes, read from `at`

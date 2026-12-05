@@ -23,9 +23,9 @@
 // error. The test is host work and requires nothing of the device.
 //
 // The test links no engine_*.cu. Engine_sample_path below restates engine/engine_*.cu's; and the formats are written
-// here by hand from faces.h, scan.cu, hessian.h and sort.h: a change to any must be made here too. The CRC-64 the
-// .faces carries is taken a bit at a time here, apart from cu/includes/codecs/crc/crc.h's table, which faces_find.cu
-// takes it by.
+// here by hand from faces.h, cell_tracking_scan.cu, hessian.h and sort.h: a change to any must be made here too. The
+// CRC-64 the .faces carries is taken a bit at a time here, apart from cu/includes/codecs/crc/crc.h's table, which
+// faces_find.cu takes it by.
 #include "../../../../../includes/platform/platform.h"
 #include "embed_types.h"
 #include "faces.h"

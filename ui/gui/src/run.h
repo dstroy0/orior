@@ -7,7 +7,7 @@
 //
 // A run is a row in its state's color. The lines of the displayed run go in the code face in their stream's color and
 // their spans' colors, its end last. Over the rows is the pane's head: the filter's field, Start and Stop. Stop shows
-// quieter while no displayed run goes. The refusal of the last start goes under them (run.c)
+// quieter while no displayed run goes. The refusal of the last start goes under them (gui_run.c)
 #ifndef GUI_WINDOW_RUN_H
 #define GUI_WINDOW_RUN_H
 #include "pane.h"

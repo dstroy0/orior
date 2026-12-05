@@ -14,7 +14,7 @@
 //
 // A channel's name is words joined by slashes, as lsp/rust or db/rows. A grant is a name, or a name that ends in a
 // slash and a star for every channel under it. Or it is * alone for every channel. A body is JSON, as its speaker wrote
-// it (comms.c, comms_grants.c, comms_view.c, comms_command.c)
+// it (cli_comms.c, comms_grants.c, comms_view.c, comms_command.c)
 #ifndef COMMS_H
 #define COMMS_H
 #include "../command_line/callback_cfg.h"
@@ -51,25 +51,26 @@ int cli_comms_within(const CliCommsInnerCfg *args);
 // a part named `name`, registered by the container and granted the channels `listen`, `listens` of them, and
 // `send_grant`, `send_grants` of them. Its key goes into `key`, sized for CLI_COMMS_KEY. The container gives it to the
 // process `process` where `has_process`. Else it is one of the container's own, whose key the interface never takes. 1,
-// or 0 with why given (comms.c)
+// or 0 with why given (cli_comms.c)
 int cli_comms_register(const CliCommsNameCfg *args);
 // the same, but the interface takes its key from any process that owns it. The code stores that key where only the
-// reader can read it. 1, or 0 with why given (comms.c)
+// reader can read it. 1, or 0 with why given (cli_comms.c)
 int cli_comms_register_persistent(const CliCommsNameCfg *args);
-// a part that the part of `parent` starts, granted channels of the parent's own alone. 1, or 0 with why given (comms.c)
+// a part that the part of `parent` starts, granted channels of the parent's own alone. 1, or 0 with why given
+// (cli_comms.c)
 int cli_comms_register_under(const CliCommsNameCfg *args);
 
-// whether the interface takes the key of `key`'s part from any process that owns it (comms.c)
+// whether the interface takes the key of `key`'s part from any process that owns it (cli_comms.c)
 int cli_comms_is_persistent(const CliCommsProcessCfg *args);
-// the part of `key`, given the process `process` once it started (comms.c)
+// the part of `key`, given the process `process` once it started (cli_comms.c)
 void cli_comms_bind(const CliCommsProcessCfg *args);
-// the part of `key` taken away, with every channel that it listened on (comms.c)
+// the part of `key` taken away, with every channel that it listened on (cli_comms.c)
 void cli_comms_leave(const CliCommsProcessCfg *args);
 // the process that the code registered the part of `key` for, into `process`. Returns 1, or 0 where the key is no
-// part's or it has no process (comms.c)
+// part's or it has no process (cli_comms.c)
 int cli_comms_process_get(const CliCommsKeyProcessCfg *args);
 // the name of the part of `key`, into `name`, sized for CLI_NAME_MAX_LEN. Returns 1, or 0 where the key is no part's
-// (comms.c)
+// (cli_comms.c)
 int cli_comms_name_get(const CliCommsKeyCfg *args);
 
 // the part of `key`, made a listener on `channel`, a channel or a grant that its key must name. The code passes each
@@ -78,15 +79,15 @@ int cli_comms_name_get(const CliCommsKeyCfg *args);
 // walk, in the sender's thread, which keeps the order of what one thread sends. The listener's number goes into
 // `listener`.
 //
-// 1, or 0 with why given (comms.c)
+// 1, or 0 with why given (cli_comms.c)
 int cli_comms_listen(const CliCommsChannelCfg *args);
-// the listener let go (comms.c)
+// the listener let go (cli_comms.c)
 void cli_comms_unlisten(const CliCommsListenerCfg *args);
 
 // the `size` bytes of `body` sent on `channel` as the part of `key`. How many listeners received it goes into
-// `delivered`. 1, or 0 with why given (comms.c)
+// `delivered`. 1, or 0 with why given (cli_comms.c)
 int cli_comms_send(const CliCommsChannelErrMsgCfg *args);
-// the `bytes` of a body on `channel`, counted as bytes that went through the transfer layer (comms.c)
+// the `bytes` of a body on `channel`, counted as bytes that went through the transfer layer (cli_comms.c)
 void cli_comms_transfer(const CliCommsChannelBytesCfg *args);
 
 struct CliCommsNameCfg
@@ -260,7 +261,7 @@ struct CliCommsPaneCfg
 int cli_comms_command_run(const CliCommsCommandCfg *args);
 
 // the layer's cells let go at the end: every part's grants, every channel's stored messages, the stored rings and the
-// tables (comms.c)
+// tables (cli_comms.c)
 void cli_comms_end(void);
 // the pane's own cell, let go at the end (comms_view.c)
 void cli_comms_pane_end(void);

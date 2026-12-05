@@ -14,8 +14,8 @@ The command `list` gives each folder's sources with a suite and without one. Wit
 that is at no source's path. The command `write` writes the suite of each source named where it has none, with its
 Unity runner. With --all, it writes the suite of each source that has none.
 
-The suite of the source ui/cli/src/editor/pages.c is utils/test/ui/cli/src/editor/test_pages/test_pages.c, as the
-suites of MMgr's test/unit are at the paths of its sources. A .cu source has a suite in a .cu that nvcc compiles. The
+The suite of the source ui/cli/src/editor/cli_pages.c is utils/test/ui/cli/src/editor/test_cli_pages/test_cli_pages.c,
+as the suites of MMgr's test/unit are at the paths of its sources. A .cu source has a suite in a .cu that nvcc compiles. The
 call writes a suite only where none is. A suite that it writes holds one case that Unity ignores and names the source.
 Thus the run counts each source that has no case yet, and no ignored case passes for a test.
 

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // print.h: how orior prints by itself, with no dialog of the system's. The code arranges a listing in pages (page.c)
-// and writes it as a PDF (pdf.c). Or impero draws it as pixels itself (font.c, font_outline.c, raster.c,
+// and writes it as a PDF (pdf.c). Or impero draws it as pixels itself (font.c, font_outline.c, cli_raster.c,
 // raster_write.c). It goes from orior's own queue to a printer on the network by IPP (ipp.c, ipp_jobs.c) or its raw
 // port. Or it goes to a printer of the system's through its driver or CUPS, or to a PDF file.
 //
@@ -197,7 +197,7 @@ typedef struct
 } CliPrintTextOutCfg;
 int cli_print_document(const CliPrintTextOutCfg *args);
 
-// the system's monospace faces read: 1, or 0 with why given (raster.c)
+// the system's monospace faces read: 1, or 0 with why given (cli_raster.c)
 int cli_print_faces(const CliPrintJsonCfg *args);
 typedef struct
 {
@@ -208,7 +208,7 @@ typedef struct
 } CliEachPageIndexCountCfg;
 
 // each page that the layout prints, drawn at `dpi` and passed to `each` with its place among the printed pages and
-// their count (raster.c)
+// their count (cli_raster.c)
 void cli_print_render(const CliPrintLayoutListingCfg *args);
 // a page turned a quarter to the left into `out`, whose data contains the page's bytes: a page on its side made upright
 void cli_print_turn(const CliPrintPageCfg *args);

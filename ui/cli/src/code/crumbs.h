@@ -9,7 +9,7 @@
 //
 // Beside a crumb are the menus' own rows: a folder's entries, or the declarations at a declaration's depth under the
 // one it is in. The setting is on until the reader sets it off, and orior's folder keeps it under CLI_CRUMBS_KEY
-// (crumbs.c).
+// (cli_crumbs.c).
 #ifndef CRUMBS_H
 #define CRUMBS_H
 #include "../command_line/cli_internal.h"

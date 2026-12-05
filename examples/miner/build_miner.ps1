@@ -7,7 +7,7 @@
 # Run examples/miner/build_miner.ps1 v2 for btc_miner2.exe from the v2 sources.
 #
 # A host build reaches only the eight-lane CPU arm, at 70.81 MH/s against 2059.79 MH/s on the device.
-# The link of cuda_miner.cu closes that gap of 29 times. Thus the client is an nvcc build.
+# The link of the device arm closes that gap of 29 times. Thus the client is an nvcc build.
 #
 # The client is a program of the platform, and build_miner.sh links it with the platform and the line of MMgr, as
 # the other programs of the tree link. This script runs that build through bash.

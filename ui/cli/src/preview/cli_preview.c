@@ -1,0 +1,896 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// cli_preview.c: the preview's state, one for the window. It holds the mode, and the view that it is bound to with its
+// path, in a cell with the size of the two. Also the text last arranged, in a cell of its own, the items set out from
+// it, the width they had, and the rectangle's height. Then the scroll top, and when the call last looked at the text.
+// Last, the view's top and the cursor's line last seen, and the marked block.
+//
+// A look reads the view's text through the document store, and sets it out again only where it differs from the last
+// text set out. A binary search over the blocks' starts finds a block. They are in order by top and by line, as the
+// layout sets them out in the source's order.
+#include "preview.h"
+#include "embed_types.h"
+
+#include "../editor/document.h"
+#include "../editor/view.h"
+#include "../machine/report.h"
+#include "../text/text.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "preview_markdown.h"
+
+// a scale's whole, in percent; a line's fraction's whole; and no block
+#define PREVIEW_SCALE_ONE 100
+#define PREVIEW_FRACTION 65536ULL
+#define PREVIEW_NONE_AT 0xffffffffu
+
+// A path's ending and the type of preview it has
+typedef struct
+{
+    const char *ending;
+    unsigned int type;
+} PreviewEnding;
+
+// the endings of preview.js TYPES, in its order
+static const PreviewEnding s_endings[] = {
+    {"md", CLI_PREVIEW_MARKDOWN},   {"markdown", CLI_PREVIEW_MARKDOWN}, {"mdown", CLI_PREVIEW_MARKDOWN},
+    {"mkd", CLI_PREVIEW_MARKDOWN},  {"mdx", CLI_PREVIEW_MARKDOWN},      {"html", CLI_PREVIEW_HTML},
+    {"htm", CLI_PREVIEW_HTML},      {"xhtml", CLI_PREVIEW_HTML},        {"css", CLI_PREVIEW_CSS},
+    {"svg", CLI_PREVIEW_SVG},       {"mmd", CLI_PREVIEW_MERMAID},       {"mermaid", CLI_PREVIEW_MERMAID},
+    {"tex", CLI_PREVIEW_LATEX},     {"latex", CLI_PREVIEW_LATEX},       {"ltx", CLI_PREVIEW_LATEX},
+    {"http", CLI_PREVIEW_REQUESTS}, {"rest", CLI_PREVIEW_REQUESTS},
+};
+
+// the modes' words, as the setting saves them and the command reads them, in the modes' order
+static const char *const s_mode_words[3] = {"off", "beside", "alone"};
+
+// The preview: its mode, the type of the bound view, and whether it has a view, with its key and its path. Also the
+// text last set out with its bytes, in a movable cell of its own, NULL where it has no bytes. Then the items set out
+// from it, and whether they are for it. Then the width they had and the rectangle's height, in unscaled pixels, and the
+// scroll top. Then the millisecond of the last look at the text, and the view's top last seen. Last, whether the
+// cursor's line showed and which it was, and the marked block, PREVIEW_NONE_AT for none
+typedef struct
+{
+    unsigned int mode;
+    unsigned int type;
+    int bound;
+    char key[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    const CarcerMovableEntry *source_cell;
+    unsigned long long source_length;
+    CliPreviewItems items;
+    int positioned;
+    int width_px;
+    int height_px;
+    int top_px;
+    unsigned long long looked_ms;
+    unsigned long long editor_top;
+    int cursor_seen;
+    unsigned long long cursor_line;
+    unsigned int marked;
+} Preview;
+
+static Preview s_preview = {.marked = PREVIEW_NONE_AT};
+
+typedef struct
+{
+    const char *key;
+    const char *path;
+    int top_px;
+    unsigned long long line;
+    unsigned int mode;
+    const char *text;
+    unsigned int length;
+    CliPreviewOpen *open_out;
+    unsigned int at;
+    const CarcerMovableEntry *cell;
+    const CliPreviewItem *item;
+    int here;
+} PreviewCtx;
+
+// the movable cell `cell` released, none where it is NULL
+EMBED_INLINE void cell_released(const PreviewCtx *args)
+{
+    if (args->cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(args->cell, g_cli_preview_owner);
+    }
+}
+
+// the items let go with the text they came from, with none set out and none marked
+EMBED_INLINE void items_released(const PreviewCtx *args)
+{
+    (void)args;
+    EMBED_CALL(cell_released, PreviewCtx, .cell = s_preview.items.cell);
+    EMBED_CALL(cell_released, PreviewCtx, .cell = s_preview.items.text_cell);
+    s_preview.items = (CliPreviewItems){0};
+    EMBED_CALL(cell_released, PreviewCtx, .cell = s_preview.source_cell);
+    s_preview.source_cell = NULL;
+    s_preview.source_length = 0ULL;
+    s_preview.positioned = 0;
+    s_preview.marked = PREVIEW_NONE_AT;
+}
+
+// `top_px` no higher than the first item and no lower than the last fills the rectangle
+EMBED_INLINE int top_clamped(const PreviewCtx *args)
+{
+    const int max = s_preview.items.height - s_preview.height_px;
+    const int lowest = (max > 0) ? max : 0;
+    if (args->top_px < 0)
+    {
+        return 0;
+    }
+    return (args->top_px > lowest) ? lowest : args->top_px;
+}
+
+// the last block whose top is at max `top_px`, PREVIEW_NONE_AT where none is
+EMBED_INLINE unsigned int block_by_top(const PreviewCtx *args)
+{
+    const unsigned int count = s_preview.items.blocks;
+    CliPreviewBlock first = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                                                 .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, 0u),
+                                                                 .dst = &first,
+                                                                 .bytes = sizeof(first)});
+    if ((count == 0u) || (first.top > args->top_px))
+    {
+        return PREVIEW_NONE_AT;
+    }
+    unsigned int low = 0u;
+    unsigned int high = count;
+    while ((high - low) > 1u)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        CliPreviewBlock probed = {0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, middle),
+                                .dst = &probed,
+                                .bytes = sizeof(probed)});
+        if (probed.top <= args->top_px)
+        {
+            low = middle;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+// the last block whose line is at max `line`, PREVIEW_NONE_AT where none is
+EMBED_INLINE unsigned int block_by_line(const PreviewCtx *args)
+{
+    const unsigned int count = s_preview.items.blocks;
+    CliPreviewBlock first = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                                                 .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, 0u),
+                                                                 .dst = &first,
+                                                                 .bytes = sizeof(first)});
+    if ((count == 0u) || (first.line > args->line))
+    {
+        return PREVIEW_NONE_AT;
+    }
+    unsigned int low = 0u;
+    unsigned int high = count;
+    while ((high - low) > 1u)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        CliPreviewBlock probed = {0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, middle),
+                                .dst = &probed,
+                                .bytes = sizeof(probed)});
+        if (probed.line <= args->line)
+        {
+            low = middle;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+// the top put at `top_px`, bounded. In the beside mode, the call passes the source line at it to the bound view as its
+// scroll. It reads the view's top back. Thus the follow leads nothing
+EMBED_INLINE void top_led(const PreviewCtx *args)
+{
+    s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = args->top_px);
+    if ((s_preview.mode != CLI_PREVIEW_BESIDE) || !s_preview.bound)
+    {
+        return;
+    }
+    const CliViewInput scrolled = {
+        .type = CLI_VIEW_SCROLL,
+        .top = EMBED_CALL(cli_preview_scroll.line_at, CliPreviewScrollCfg, .top_px = s_preview.top_px)};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(cli_view_input_table.input, CliViewInputCfg, .key = s_preview.key, .input = &scrolled,
+                     .err_msg = &err_msg);
+    s_preview.editor_top = cli_view_top(&(CliViewAtCfg){.key = s_preview.key});
+}
+
+// the slug of the character `at` of a heading's text, as GitHub writes an anchor. A character or digit goes to lower
+// case, a space to a dash, and a dash or an underscore stays as it is. The slug's character, 0 where it has none
+EMBED_INLINE unsigned char slug_character(const PreviewCtx *args)
+{
+    const unsigned char one = (unsigned char)args->text[args->at];
+    // Explicit cast reads the byte as its code point
+    if (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)one}))
+    {
+        // a capital lowered stays a byte
+        return (unsigned char)(one + 32u);
+    }
+    // Explicit cast reads the byte as its code point
+    if ((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_LOWER, .byte = (embed_u8)one})) ||
+        (ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one})) || (one == '-') || (one == '_') ||
+        (one >= 0x80u))
+    {
+        return one;
+    }
+    return (one == ' ') ? (unsigned char)'-' : 0u;
+}
+
+// the heading block whose text's slug is the `length` bytes of `text`: the block, PREVIEW_NONE_AT where none is. The
+// call reads the items' text into a cell of this call once
+EMBED_INLINE unsigned int heading_of(const PreviewCtx *args)
+{
+    const CliPreviewItems *const items = &s_preview.items;
+    if (items->text_bytes == 0u)
+    {
+        return PREVIEW_NONE_AT;
+    }
+    char *const text = g_platform_guard->temporary_buf_alloc(items->text_bytes, g_cli_preview_owner);
+    if (text == NULL)
+    {
+        return PREVIEW_NONE_AT;
+    }
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = items->text_cell, .offset = 0u, .dst = text, .bytes = items->text_bytes});
+    unsigned int found = PREVIEW_NONE_AT;
+    for (unsigned int block = 0u; (found == PREVIEW_NONE_AT) && (block < items->blocks); block += 1u)
+    {
+        CliPreviewBlock here = {0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, block),
+                                .dst = &here,
+                                .bytes = sizeof(here)});
+        if (!here.heading)
+        {
+            continue;
+        }
+        CliPreviewBlock after = {0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, block + 1u),
+                                .dst = &after,
+                                .bytes = sizeof(after)});
+        const unsigned int end = (block + 1u < items->blocks) ? after.item : items->items;
+        unsigned int matched = 0u;
+        int same = 1;
+        for (unsigned int at = here.item + 1u; same && (at < end); at += 1u)
+        {
+            CliPreviewItem item = {0};
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+            for (unsigned int character = 0u; same && (item.type == CLI_PREVIEW_ITEM_TEXT) && (character < item.length);
+                 character += 1u)
+            {
+                const unsigned char slug =
+                    EMBED_CALL(slug_character, PreviewCtx, .text = text + item.text, .at = character);
+                if (slug == 0u)
+                {
+                    continue;
+                }
+                same = (matched < args->length) && ((unsigned char)args->text[matched] == slug);
+                matched += 1u;
+            }
+        }
+        found = (same && (matched == args->length)) ? block : PREVIEW_NONE_AT;
+    }
+    g_platform_guard->buf_release(text, g_cli_preview_owner);
+    return found;
+}
+
+// whether the address `text`, `length` bytes, leaves the tree: a scheme, characters then a colon, or `//` at its start
+EMBED_INLINE int address_out(const PreviewCtx *args)
+{
+    if ((args->length >= 2u) && (args->text[0] == '/') && (args->text[1] == '/'))
+    {
+        return 1;
+    }
+    for (unsigned int at = 0u; at < args->length; at += 1u)
+    {
+        const unsigned char one = (unsigned char)args->text[at];
+        if (one == ':')
+        {
+            return at != 0u;
+        }
+        // Explicit cast reads the byte as its code point
+        const int scheme = ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)one}) ||
+                           ((at != 0u) && ((ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)one})) ||
+                                           (one == '+') || (one == '.') || (one == '-')));
+        if (!scheme)
+        {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+// the address `text`, `length` bytes, of a file of the tree, read against the bound file's folder. Its `#` part stays
+// off, and the call walks its `.` and `..` parts. It goes into `open_out`'s path. 1, or 0 where it does not fit
+EMBED_INLINE int path_resolved(const PreviewCtx *args)
+{
+    char *const path = args->open_out->path;
+    unsigned int used = 0u;
+    const char *const bound = s_preview.bound ? s_preview.path : "";
+    const unsigned long long bound_length = cellul.len(&(CatenaFinitaCfg){.src = bound, .cap = CLI_PATH_MAX_LEN});
+    // the bound's last slash, 0 where it has none. That is the place past it, less one where there is one. A path is
+    // far shorter than an unsigned int counts
+    const unsigned long long past_slash = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+                                                     .text = bound, .at = bound_length, .set = "/");
+    const unsigned int folder = (past_slash != 0ULL) ? (unsigned int)(past_slash - 1ULL) : 0u;
+    const int rooted = (args->length != 0u) && (args->text[0] == '/');
+    // the folder and the address are both read part by part, `/` between, the folder's parts first
+    for (unsigned int side = rooted ? 1u : 0u; side < 2u; side += 1u)
+    {
+        const char *const from = (side == 0u) ? bound : args->text;
+        unsigned int end = args->length;
+        if (side == 0u)
+        {
+            end = (folder != 0u) ? folder : 0u;
+        }
+        // the address ends at its fragment mark, found a word at a time; the text is far shorter than an unsigned int
+        // counts
+        end = (side == 1u) ? (unsigned int)EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg,
+                                                      .text = from, .at = 0ULL, .size = end, .set = "#")
+                           : end;
+        unsigned int part = 0u;
+        for (unsigned int at = 0u; at <= end; at += 1u)
+        {
+            if ((at < end) && (from[at] != '/'))
+            {
+                continue;
+            }
+            const unsigned int length = at - part;
+            const int dot = (length == 1u) && (from[part] == '.');
+            const int up = (length == 2u) && (from[part] == '.') && (from[part + 1u] == '.');
+            if (up)
+            {
+                // the place past the last slash; the path is far shorter than an unsigned int counts
+                used -= (unsigned int)cellul.span_not_last(&(CatenaFinitaCfg){.src = path, .cap = used, .other = "/"});
+                used -= (used > 0u) ? 1u : 0u;
+            }
+            else if ((length != 0u) && !dot)
+            {
+                if (used + length + 2u > CLI_PATH_MAX_LEN)
+                {
+                    return 0;
+                }
+                if (used != 0u)
+                {
+                    path[used] = '/';
+                    used += 1u;
+                }
+                memor.cpy(&(MemoriaCfg){.dst = path + used, .src = from + part, .bytes = length});
+                used += length;
+            }
+            part = at + 1u;
+        }
+    }
+    path[used] = '\0';
+    return used != 0u;
+}
+
+// the address `text`, `length` bytes, of a pressed link, resolved into `open_out`. It is a place of the preview to
+// scroll to, or an address out of the tree to open in the reader's browser. Or it is a file of the tree. The call
+// returns the target
+EMBED_INLINE unsigned int address_followed(const PreviewCtx *args)
+{
+    CliPreviewOpen *const open = args->open_out;
+    if (args->text[0] == '#')
+    {
+        const unsigned int block =
+            EMBED_CALL(heading_of, PreviewCtx, .text = args->text + 1, .length = args->length - 1u);
+        if (block == PREVIEW_NONE_AT)
+        {
+            return CLI_PREVIEW_OPEN_NONE;
+        }
+        CliPreviewBlock here = {0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, block),
+                                .dst = &here,
+                                .bytes = sizeof(here)});
+        EMBED_CALL(top_led, PreviewCtx, .top_px = here.top);
+        open->top_px = s_preview.top_px;
+        open->target = CLI_PREVIEW_OPEN_PLACE;
+        return open->target;
+    }
+    if (EMBED_CALL(address_out, PreviewCtx, .text = args->text, .length = args->length))
+    {
+        // the address with its end, in a cell for the opening alone
+        char *const address = g_platform_guard->temporary_buf_alloc(args->length + 1ULL, g_cli_preview_owner);
+        if (address == NULL)
+        {
+            return CLI_PREVIEW_OPEN_NONE;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = address, .src = args->text, .bytes = args->length});
+        address[args->length] = '\0';
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        const int opened =
+            EMBED_CALL(cli_report_err_msg.open_url, CliReportErrMsgCfg, .url = address, .err_msg = &err_msg);
+        g_platform_guard->buf_release(address, g_cli_preview_owner);
+        open->target = opened ? CLI_PREVIEW_OPEN_OUT : CLI_PREVIEW_OPEN_NONE;
+        return open->target;
+    }
+    open->target = EMBED_CALL(path_resolved, PreviewCtx, .text = args->text, .length = args->length, .open_out = open)
+                       ? CLI_PREVIEW_OPEN_FILE
+                       : CLI_PREVIEW_OPEN_NONE;
+    return open->target;
+}
+
+void cli_preview_begin(const CliPreviewCfg *args)
+{
+    char saved_text[32];
+    const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = args->entries, .key = CLI_PREVIEW_MODE_KEY, .out = saved_text, .capacity = sizeof(saved_text)});
+    s_preview.mode = CLI_PREVIEW_OFF;
+    for (unsigned int mode = 0u; (saved != NULL) && (mode < 3u); mode += 1u)
+    {
+        s_preview.mode = cellul.eq(&(CatenaFinitaCfg){.src = saved, .other = s_mode_words[mode], .cap = 16ULL})
+                             ? mode
+                             : s_preview.mode;
+    }
+}
+
+unsigned int cli_preview_type(const CliPreviewCfg *args)
+{
+    const char *const path = (args->path != NULL) ? args->path : "";
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN});
+    // the last dot of the name after the last slash, `length` where the name has none, each found a word at a time
+    const unsigned long long name =
+        EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path, .at = length, .set = "/");
+    const unsigned long long past_dot = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg,
+                                                   .text = path + name, .at = length - name, .set = ".");
+    const unsigned long long dot = (past_dot != 0ULL) ? (name + past_dot - 1ULL) : length;
+    char ending[16];
+    unsigned int ending_length = 0u;
+    for (unsigned long long at = dot + 1ULL; (at < length) && (ending_length + 1u < sizeof(ending)); at += 1ULL)
+    {
+        const char one = path[at];
+        // a capital lowered stays a byte
+        // Explicit cast reads the byte as its code point
+        ending[ending_length] = (char)ascii.lower(&(AsciiCfg){.byte = (embed_u8)one});
+        ending_length += 1u;
+    }
+    ending[ending_length] = '\0';
+    if ((dot >= length) || (ending_length == 0u))
+    {
+        return CLI_PREVIEW_NONE;
+    }
+    for (unsigned int at = 0u; at < sizeof(s_endings) / sizeof(s_endings[0]); at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = ending, .other = s_endings[at].ending, .cap = sizeof(ending)}))
+        {
+            return s_endings[at].type;
+        }
+    }
+    return CLI_PREVIEW_NONE;
+}
+
+unsigned int cli_preview_mode_get(const CliPreviewCfg *args)
+{
+    (void)args;
+    return s_preview.mode;
+}
+
+void cli_preview_mode_set(const CliPreviewCfg *args)
+{
+    unsigned int mode = (s_preview.mode == args->mode) ? CLI_PREVIEW_OFF : args->mode;
+    for (unsigned int each = 0u; (args->mode_word != NULL) && (each < 3u); each += 1u)
+    {
+        mode = cellul.eq(&(CatenaFinitaCfg){.src = args->mode_word, .other = s_mode_words[each], .cap = 16ULL}) ? each
+                                                                                                                : mode;
+    }
+    s_preview.mode = (mode < 3u) ? mode : CLI_PREVIEW_OFF;
+    // the folder that the save goes in and the error line, for the save alone
+    char *const folder =
+        g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN + CLI_ERR_MSG_MAX_LEN, g_cli_preview_owner);
+    if (folder == NULL)
+    {
+        return;
+    }
+    VerbaLinea err_msg = {folder + CLI_PATH_MAX_LEN, CLI_ERR_MSG_MAX_LEN, 0ULL};
+    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        (void)cli_state_value_save(&(CliStateValueCfg){
+            .folder = folder, .key = CLI_PREVIEW_MODE_KEY, .value = s_mode_words[s_preview.mode], .err_msg = &err_msg});
+    }
+    g_platform_guard->buf_release(folder, g_cli_preview_owner);
+}
+
+int cli_preview_show(const CliPreviewCfg *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    const int viewed = (args->key != NULL) &&
+                       EMBED_CALL(cli_view_path_type.path, CliViewPathTypeCfg, .key = args->key, .path_out = path);
+    if (!viewed)
+    {
+        const int was = s_preview.bound;
+        EMBED_CALL(items_released, PreviewCtx, .key = NULL);
+        s_preview.bound = 0;
+        s_preview.key[0] = '\0';
+        s_preview.path[0] = '\0';
+        s_preview.type = CLI_PREVIEW_NONE;
+        s_preview.top_px = 0;
+        return was;
+    }
+    if (s_preview.bound &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_preview.key, .other = args->key, .cap = CLI_PATH_MAX_LEN}) &&
+        cellul.eq(&(CatenaFinitaCfg){.src = s_preview.path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+    {
+        return 0;
+    }
+    const unsigned long long key_bytes =
+        cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+    const unsigned long long path_bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
+    if ((key_bytes > sizeof(s_preview.key)) || (path_bytes > sizeof(s_preview.path)))
+    {
+        return 0;
+    }
+    EMBED_CALL(items_released, PreviewCtx, .key = NULL);
+    memor.cpy(&(MemoriaCfg){.dst = s_preview.key, .src = args->key, .bytes = key_bytes});
+    memor.cpy(&(MemoriaCfg){.dst = s_preview.path, .src = path, .bytes = path_bytes});
+    s_preview.bound = 1;
+    s_preview.type = EMBED_CALL(cli_preview.type, CliPreviewCfg, .path = s_preview.path);
+    s_preview.top_px = 0;
+    s_preview.looked_ms = 0ULL;
+    s_preview.editor_top = cli_view_top(&(CliViewAtCfg){.key = s_preview.key});
+    s_preview.cursor_seen = 0;
+    return 1;
+}
+
+// A look at the previewed text: the width the items take, and whether the look laid them out again
+typedef struct
+{
+    int width;
+    int redrawn;
+} PreviewLooked;
+
+// the text the document gives compared with the text the preview laid out last, and laid out again where it changed
+static void preview_text_looked(const CliEachTextLengthCfg *args)
+{
+    PreviewLooked *const looked = (PreviewLooked *)args->context;
+    const char *const text = args->text;
+    const unsigned long long size = args->length;
+    const int same = s_preview.positioned && (size == s_preview.source_length) &&
+                     ((size == 0ULL) || (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){
+                                             .cell = s_preview.source_cell, .src = text, .bytes = size}) == 0));
+    // the text retained in a movable cell of its own for the next look's compare, the positioned items in theirs
+    const CarcerMovableEntry *const source =
+        (!same && (size != 0ULL)) ? g_platform_guard->movable_buf_alloc(size, g_cli_preview_owner) : NULL;
+    CliPreviewItems fresh = {0};
+    if (!same && ((size == 0ULL) || (source != NULL)) &&
+        EMBED_CALL(cli_preview_markdown.layout, CliPreviewMarkdownCfg, .text = text, .length = size, .first_line = 0u,
+                   .width_px = looked->width, .items = &fresh))
+    {
+        EMBED_CALL(items_released, PreviewCtx, .key = NULL);
+        if (source != NULL)
+        {
+            (void)g_platform_guard->movable_buf_write(
+                &(CarcerMovableCfg){.cell = source, .offset = 0u, .src = text, .bytes = size});
+        }
+        s_preview.items = fresh;
+        s_preview.source_cell = source;
+        s_preview.source_length = size;
+        s_preview.positioned = 1;
+        s_preview.cursor_seen = 0;
+        s_preview.top_px = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px);
+        looked->redrawn = 1;
+    }
+    else
+    {
+        EMBED_CALL(cell_released, PreviewCtx, .cell = source);
+    }
+}
+
+int cli_preview_step(const CliPreviewCfg *args)
+{
+    int redrawn = EMBED_CALL(cli_preview.show, CliPreviewCfg, .key = args->key);
+    if ((s_preview.mode == CLI_PREVIEW_OFF) || (s_preview.type != CLI_PREVIEW_MARKDOWN) || !s_preview.bound)
+    {
+        return redrawn;
+    }
+    const int scale = (args->scale > 0) ? args->scale : PREVIEW_SCALE_ONE;
+    // a rectangle's sides in the page's pixels are smaller than in the frame's at any scale past a whole
+    const int width = (int)(((long long)args->width_px * PREVIEW_SCALE_ONE) / scale);
+    const int height = (int)(((long long)args->height_px * PREVIEW_SCALE_ONE) / scale);
+    s_preview.height_px = height;
+    if (width != s_preview.width_px)
+    {
+        s_preview.width_px = width;
+        s_preview.positioned = 0;
+    }
+    if (width <= 0)
+    {
+        return redrawn;
+    }
+    if (!s_preview.positioned || (args->now_ms >= s_preview.looked_ms + CLI_PREVIEW_LOOK_MS))
+    {
+        s_preview.looked_ms = args->now_ms;
+        PreviewLooked looked = {width, 0};
+        (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = s_preview.key,
+                         .each = preview_text_looked, .context = &looked);
+        redrawn = looked.redrawn || redrawn;
+    }
+    // the editor's top moved by the editor: the preview follows it to the same place between two blocks
+    const unsigned long long editor_top = cli_view_top(&(CliViewAtCfg){.key = s_preview.key});
+    if (editor_top != s_preview.editor_top)
+    {
+        s_preview.editor_top = editor_top;
+        s_preview.top_px =
+            EMBED_CALL(top_clamped, PreviewCtx,
+                       .top_px = EMBED_CALL(cli_preview_scroll.top_of, CliPreviewScrollCfg, .line = editor_top));
+        redrawn = 1;
+    }
+    CliPosition cursor = {0ULL, 0ULL};
+    if (EMBED_CALL(cli_view_cursor_table.cursor, CliViewCursorCfg, .key = s_preview.key, .cursor = &cursor) &&
+        (!s_preview.cursor_seen || (cursor.line != s_preview.cursor_line)))
+    {
+        s_preview.cursor_seen = 1;
+        s_preview.cursor_line = cursor.line;
+        redrawn = EMBED_CALL(cli_preview_mark.mark, CliPreviewMarkCfg, .line = cursor.line) || redrawn;
+    }
+    return redrawn;
+}
+
+unsigned long long cli_preview_deadline_ms(const CliPreviewCfg *args)
+{
+    (void)args;
+    return ((s_preview.mode != CLI_PREVIEW_OFF) && (s_preview.type == CLI_PREVIEW_MARKDOWN) && s_preview.bound)
+               ? s_preview.looked_ms + CLI_PREVIEW_LOOK_MS
+               : 0ULL;
+}
+
+unsigned int cli_preview_item_count(const CliPreviewItemCfg *args)
+{
+    (void)args;
+    return s_preview.items.items;
+}
+
+const CliPreviewItem *cli_preview_item_row(const CliPreviewItemCfg *args)
+{
+    // the row passed out and its text, copied out of the cells, the text cut to the row's bytes
+    static CliPreviewItem s_row;
+    static char s_row_text[CLI_PREVIEW_ROW_TEXT];
+    if (args->at >= s_preview.items.items)
+    {
+        return NULL;
+    }
+    s_row = (CliPreviewItem){0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(args->at), .dst = &s_row, .bytes = sizeof(s_row)});
+    if (s_row.type == CLI_PREVIEW_ITEM_TEXT)
+    {
+        s_row.length = (s_row.length < CLI_PREVIEW_ROW_TEXT) ? s_row.length : CLI_PREVIEW_ROW_TEXT;
+        if (s_row.length != 0u)
+        {
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = s_preview.items.text_cell, .offset = s_row.text, .dst = s_row_text, .bytes = s_row.length});
+        }
+    }
+    if (args->text_out != NULL)
+    {
+        *args->text_out = s_row_text;
+    }
+    return &s_row;
+}
+
+unsigned int cli_preview_item_first(const CliPreviewItemCfg *args)
+{
+    unsigned int block = EMBED_CALL(block_by_top, PreviewCtx, .top_px = args->top_px);
+    if (block == PREVIEW_NONE_AT)
+    {
+        return 0u;
+    }
+    CliPreviewBlock here = {0};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                            .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, block),
+                            .dst = &here,
+                            .bytes = sizeof(here)});
+    while ((block > 0u) && (here.depth > 0u))
+    {
+        block -= 1u;
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, block),
+                                .dst = &here,
+                                .bytes = sizeof(here)});
+    }
+    return here.item;
+}
+
+int cli_preview_item_extent(const CliPreviewItemCfg *args)
+{
+    (void)args;
+    return s_preview.items.height;
+}
+
+int cli_preview_scroll_by(const CliPreviewScrollCfg *args)
+{
+    const int top = EMBED_CALL(top_clamped, PreviewCtx, .top_px = s_preview.top_px + args->delta_px);
+    if (top == s_preview.top_px)
+    {
+        return 0;
+    }
+    EMBED_CALL(top_led, PreviewCtx, .top_px = top);
+    return 1;
+}
+
+int cli_preview_scroll_top(const CliPreviewScrollCfg *args)
+{
+    (void)args;
+    return s_preview.top_px;
+}
+
+unsigned long long cli_preview_scroll_line_at(const CliPreviewScrollCfg *args)
+{
+    if (args->fraction_out != NULL)
+    {
+        *args->fraction_out = 0u;
+    }
+    const unsigned int at = EMBED_CALL(block_by_top, PreviewCtx, .top_px = args->top_px);
+    if (at == PREVIEW_NONE_AT)
+    {
+        CliPreviewBlock first = {0};
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, 0u),
+                                .dst = &first,
+                                .bytes = sizeof(first)});
+        return first.line;
+    }
+    CliPreviewBlock here = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                                                 .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, at),
+                                                                 .dst = &here,
+                                                                 .bytes = sizeof(here)});
+    CliPreviewBlock after = {0};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                            .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, at + 1u),
+                            .dst = &after,
+                            .bytes = sizeof(after)});
+    const CliPreviewBlock next = (at + 1u < s_preview.items.blocks) ? after : here;
+    if (next.top <= here.top)
+    {
+        return here.line;
+    }
+    // the pixels past the block's top are fewer than to the next block's, and the lines between the two a text's
+    const unsigned long long share = ((unsigned long long)(args->top_px - here.top) *
+                                      (unsigned long long)(next.line - here.line) * PREVIEW_FRACTION) /
+                                     (unsigned long long)(next.top - here.top);
+    if (args->fraction_out != NULL)
+    {
+        // a fraction is less than the whole, below 65536
+        *args->fraction_out = (unsigned int)(share % PREVIEW_FRACTION);
+    }
+    return here.line + (share / PREVIEW_FRACTION);
+}
+
+int cli_preview_scroll_top_of(const CliPreviewScrollCfg *args)
+{
+    const unsigned int at = EMBED_CALL(block_by_line, PreviewCtx, .line = args->line);
+    if (at == PREVIEW_NONE_AT)
+    {
+        return 0;
+    }
+    CliPreviewBlock here = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                                                 .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, at),
+                                                                 .dst = &here,
+                                                                 .bytes = sizeof(here)});
+    CliPreviewBlock after = {0};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                            .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, at + 1u),
+                            .dst = &after,
+                            .bytes = sizeof(after)});
+    const CliPreviewBlock next = (at + 1u < s_preview.items.blocks) ? after : here;
+    if (next.line <= here.line)
+    {
+        return here.top;
+    }
+    const unsigned long long past = ((args->line - here.line) * PREVIEW_FRACTION) + args->line_fraction;
+    const unsigned long long span = (unsigned long long)(next.line - here.line) * PREVIEW_FRACTION;
+    // the share of the pixels between the two blocks is no more than they are, an int
+    return here.top + (int)((past * (unsigned long long)(next.top - here.top)) / span);
+}
+
+// the block item of the block `at` read, its mark flag put where `here` and taken off where not, and written back
+EMBED_INLINE void block_marked(const PreviewCtx *args)
+{
+    CliPreviewBlock marked = {0};
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_preview.items.cell,
+                            .offset = CLI_PREVIEW_BLOCK_AT(&s_preview.items, args->at),
+                            .dst = &marked,
+                            .bytes = sizeof(marked)});
+    const unsigned int at = marked.item;
+    CliPreviewItem item = {0};
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+    item.flags = args->here ? (item.flags | CLI_PREVIEW_HERE) : (item.flags & ~CLI_PREVIEW_HERE);
+    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = s_preview.items.cell,
+                                                                  .offset = CLI_PREVIEW_ITEM_AT(at),
+                                                                  .src = &item,
+                                                                  .bytes = sizeof(CliPreviewItem)});
+}
+
+int cli_preview_mark_line(const CliPreviewMarkCfg *args)
+{
+    const unsigned int block = EMBED_CALL(block_by_line, PreviewCtx, .line = args->line);
+    if (block == s_preview.marked)
+    {
+        return 0;
+    }
+    if (s_preview.marked < s_preview.items.blocks)
+    {
+        EMBED_CALL(block_marked, PreviewCtx, .at = s_preview.marked, .here = 0);
+    }
+    if (block != PREVIEW_NONE_AT)
+    {
+        EMBED_CALL(block_marked, PreviewCtx, .at = block, .here = 1);
+    }
+    s_preview.marked = block;
+    return 1;
+}
+
+unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
+{
+    CliPreviewOpen *const open = args->open_out;
+    open->path[0] = '\0';
+    open->line = 0ULL;
+    open->placed = 0;
+    open->target = CLI_PREVIEW_OPEN_NONE;
+    open->top_px = s_preview.top_px;
+    const CliPreviewItems *const items = &s_preview.items;
+    const int y = args->y + s_preview.top_px;
+    for (unsigned int at = EMBED_CALL(cli_preview_item.first, CliPreviewItemCfg, .top_px = y); at < items->items;
+         at += 1u)
+    {
+        CliPreviewItem item = {0};
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = s_preview.items.cell, .offset = CLI_PREVIEW_ITEM_AT(at), .dst = &item, .bytes = sizeof(item)});
+        if ((item.type == CLI_PREVIEW_ITEM_BLOCK) && (item.y > y))
+        {
+            break;
+        }
+        const int inside =
+            (args->x >= item.x) && (args->x < item.x + item.width) && (y >= item.y) && (y < item.y + item.height);
+        if (inside && (item.type == CLI_PREVIEW_ITEM_TEXT) && (item.link_length != 0u))
+        {
+            // the link's address read into a cell of this call for the follow
+            char *const address = g_platform_guard->temporary_buf_alloc(item.link_length, g_cli_preview_owner);
+            if (address == NULL)
+            {
+                return CLI_PREVIEW_OPEN_NONE;
+            }
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = items->text_cell, .offset = item.link, .dst = address, .bytes = item.link_length});
+            const unsigned int target =
+                EMBED_CALL(address_followed, PreviewCtx, .text = address, .length = item.link_length, .open_out = open);
+            g_platform_guard->buf_release(address, g_cli_preview_owner);
+            return target;
+        }
+    }
+    return CLI_PREVIEW_OPEN_NONE;
+}

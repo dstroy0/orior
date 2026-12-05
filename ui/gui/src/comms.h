@@ -7,7 +7,7 @@
 // for each group, part, channel and message that the CLI lists (comms/comms.h). A part's or a channel's row has its
 // dot, in signal while it refused nothing and in the error's color while it did. Also its name, its status in a quieter
 // color, and its detail quieter still. While another view shows, the head's second part, the rows, their drawing and
-// their presses are that view's table's (comms.c)
+// their presses are that view's table's (gui_comms.c)
 #ifndef GUI_WINDOW_COMMS_H
 #define GUI_WINDOW_COMMS_H
 #include "pane.h"

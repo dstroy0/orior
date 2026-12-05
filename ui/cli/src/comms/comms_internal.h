@@ -104,7 +104,7 @@ typedef struct
 
 extern CliCommsWorkState g_cli_comms;
 // `run` with `context` run as one job of the comms, after the jobs pushed before it, and returned from as it ends.
-// A job that runs a job of the comms runs it at once (comms.c)
+// A job that runs a job of the comms runs it at once (cli_comms.c)
 void cli_comms_run(void (*run)(void *context), void *context);
 
 // where each table starts in the tables' movable cell, and the cell's bytes: the parts, the listeners, then each

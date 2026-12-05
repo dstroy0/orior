@@ -208,10 +208,10 @@ examples/cell_tracking/src/output/output.h	12
 examples/cell_tracking/src/output/output_graph.cu	28
 examples/cell_tracking/src/peaks/hessian.cu	4
 examples/cell_tracking/src/peaks/hessian.h	3
-examples/cell_tracking/src/run_cfg/run_cfg.cu	15
+examples/cell_tracking/src/run_cfg/cell_tracking_run_cfg.cu	15
+examples/cell_tracking/src/scan/cell_tracking_scan.cu	5
 examples/cell_tracking/src/scan/drift.cu	1
 examples/cell_tracking/src/scan/drift.h	1
-examples/cell_tracking/src/scan/scan.cu	5
 examples/cell_tracking/src/score_sample/score_sample.cu	2
 examples/cell_tracking/src/slide/slide_score.cu	3
 examples/cell_tracking/src/sort/sort.h	14
@@ -323,8 +323,8 @@ examples/language/6_oracle/language_families.py	7
 examples/miner/build_miner.ps1	1
 examples/miner/build_miner.sh	1
 examples/miner/format/json_value.h	2
-examples/miner/host/btc_miner.cpp	17
-examples/miner/host/v2/btc_miner.cpp	16
+examples/miner/host/host_btc_miner.cpp	17
+examples/miner/host/v2/v2_btc_miner.cpp	16
 examples/molecules/1_represent/assembly_from_atomic_properties.py	8
 examples/molecules/1_represent/build_legal_molecules.py	19
 examples/molecules/6_oracle/legal_against_a_wide_set.py	10
@@ -340,7 +340,7 @@ examples/navier_stokes/src/core_tangent/core_tangent.cu	29
 examples/navier_stokes/src/jet_rule/jet_rule.cu	2
 examples/navier_stokes/src/jet_rule/jet_rule.h	11
 examples/navier_stokes/src/matching_rule/matching_rule.cu	9
-examples/navier_stokes/src/record/record.cu	1
+examples/navier_stokes/src/record/navier_stokes_record.cu	1
 examples/navier_stokes/src/record/record.h	8
 examples/navier_stokes/src/series_rule/series_rule.cu	1
 examples/navier_stokes/src/series_rule/series_rule.h	12
@@ -438,8 +438,8 @@ includes/file_defs/khw/khw_write/khw_write.h	4
 includes/file_defs/klang/klang.h	6
 includes/file_defs/klq/query_trace.h	1
 includes/file_defs/kqr/kqr_record/kqr_internal.h	1
-includes/file_defs/kqr/kqr_record/queries.c	2
-includes/file_defs/kqr/kqr_record/read.c	1
+includes/file_defs/kqr/kqr_record/kqr_record_queries.c	2
+includes/file_defs/kqr/kqr_record/kqr_record_read.c	1
 includes/file_defs/kqr/kqr_record/store.c	1
 includes/file_defs/krep/krep_records.h	1
 includes/file_defs/krep/krep_records/file.c	1
@@ -506,9 +506,9 @@ includes/platform/windows/windows_qry_run.c	2
 includes/platform/windows/windows_shells.c	1
 includes/platform/windows/windows_system.c	3
 includes/platform/windows/windows_tessera_run.c	1
-includes/raster/raster.c	8
+includes/raster/includes_raster.c	8
 includes/raster/raster.h	2
-includes/regexp/platform/regexp_cells.c	1
+includes/regexp/platform/platform_regexp_cells.c	1
 includes/regexp/regexp.h	1
 includes/regexp/regexp_atoms.c	1
 includes/regexp/regexp_base.h	1
@@ -583,7 +583,7 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/tokens.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_class.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_machine/probe_machine_internal.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_machine/widened.c	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_main/queries.c	2
+src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_main/interface_sass_probe_main_queries.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_query/cubin_queries.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_take.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_withheld.py	3
@@ -646,8 +646,8 @@ ui/cli/src/notebooks/jupyter.h	23
 ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate_internal.h	1
 ui/cli/src/preview/preview_markdown.c	1
+ui/cli/src/print/cli_raster.c	21
 ui/cli/src/print/page.c	19
-ui/cli/src/print/raster.c	21
 ui/cli/src/programs/disasm_verify_read.c	1
 ui/cli/src/programs/executables_cmake.c	1
 ui/cli/src/requests/requests_history.c	1
@@ -1240,7 +1240,6 @@ utils/test/src/cu/unit/engine/nbody/max_tree/max_tree_objects_wrap.cu	1
 utils/test/src/cu/unit/engine/nbody/max_tree/max_tree_pack_wrap.cu	1
 utils/test/src/cu/unit/engine/nbody/max_tree/max_tree_select_wrap.cu	1
 utils/test/src/cu/unit/engine/nbody/max_tree/max_tree_slide_wrap.cu	1
-utils/test/src/cu/unit/engine/nbody/orior/scan_wrap.cu	1
 utils/test/src/cu/unit/engine/nbody/print_pair/print_pair_wrap.cu	1
 utils/test/src/cu/unit/engine/nbody/velocity/velocity_wrap.cu	1
 utils/test/src/cu/unit/engine/render/raster_entry_wrap.cu	1
@@ -1282,7 +1281,6 @@ utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/pair_wrap.cu	1
 utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/queries_wrap.cu	1
 utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/questions_wrap.cu	1
 utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/read_wrap.cu	1
-utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/record_wrap.cu	1
 utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/slice_wrap.cu	1
 utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/stall_wrap.cu	1
 utils/test/src/cu/unit/transpiler/lstar/protocol/table/identity/text_wrap.cu	1

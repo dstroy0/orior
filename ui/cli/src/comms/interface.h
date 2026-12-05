@@ -16,7 +16,7 @@
 // A body longer than the transfer layer's SMALL goes through it. The frame contains {"transfer": {"length"}} where the
 // body would be, and the region passed over with the frame contains the body's JSON. On Windows the transfer names the
 // region's handle too. That is the handle of the process that sends, which the container takes from it. Or it is the
-// handle that the container made in the process that listens (interface.c, interface_serve.c, interface_client.c,
+// handle that the container made in the process that listens (cli_interface.c, interface_serve.c, interface_client.c,
 // windows_interface.c, posix_interface.c)
 #ifndef INTERFACE_H
 #define INTERFACE_H
