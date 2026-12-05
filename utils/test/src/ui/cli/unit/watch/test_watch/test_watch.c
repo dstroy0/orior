@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_watch.c: a batch reports which folders and files changed, the system reports a written file and a new one on
-// Windows and on Linux, a poll of the tree finds what changed since the last, an entry the watching's patterns hide
-// still marks its folder changed as it comes or goes, and a hidden file's write is left out whole
+// test_watch.c: the checks of the watch. A batch reports which folders and files changed. On Windows and on Linux, the
+// system reports a written file and a new one. A poll of the tree finds what changed since the last poll. An entry that
+// the patterns of the watch hide still marks its folder changed as it comes or goes. The watch leaves out the whole
+// write of a hidden file
 #include "../../../../../../../../src/cu/engine/engine_note.h"
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/editor/watch_internal.h"
 #include "ui/cli/src/text/patterns.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -83,33 +85,89 @@ void tearDown(void)
 {
 }
 
+// the ring of the jobs that read and write the counts that the threads of the watches add to
+static CliJobRing s_counts_jobs = CLI_JOB_RING_INIT(s_counts_jobs);
+
+// One job on a count: the count, and the value to set or the value as the job ends
+typedef struct
+{
+    unsigned int *count;
+    unsigned int value;
+} WatchJobCount;
+
+// the job that adds 1 to the count
+static void count_added_job(void *context)
+{
+    // Explicit cast reads the context as the job on the count
+    const WatchJobCount *const call = (const WatchJobCount *)context;
+    *call->count += 1u;
+}
+
+// the job that reads the count
+static void count_read_job(void *context)
+{
+    // Explicit cast reads the context as the job on the count
+    WatchJobCount *const call = (WatchJobCount *)context;
+    call->value = *call->count;
+}
+
+// the job that sets the count to the value
+static void count_set_job(void *context)
+{
+    // Explicit cast reads the context as the job on the count
+    const WatchJobCount *const call = (const WatchJobCount *)context;
+    *call->count = call->value;
+}
+
+// 1 added to `count`
+static void count_added(unsigned int *count)
+{
+    WatchJobCount call = {count, 0u};
+    cli_job_ring_run(&s_counts_jobs, count_added_job, &call);
+}
+
+// the value of `count`
+static unsigned int count_read(unsigned int *count)
+{
+    WatchJobCount call = {count, 0u};
+    cli_job_ring_run(&s_counts_jobs, count_read_job, &call);
+    return call.value;
+}
+
+// `count` set to `value`
+static void count_set(unsigned int *count, unsigned int value)
+{
+    WatchJobCount call = {count, value};
+    cli_job_ring_run(&s_counts_jobs, count_set_job, &call);
+}
+
 // how many batches a watch started passed to its take
 static unsigned int s_live_batches;
 
 static void live_batch_recorded(const CliWatchBatchCfg *args)
 {
     (void)args;
-    s_live_batches += 1u;
+    count_added(&s_live_batches);
 }
 
 void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
 {
     tree_written("watch_live");
-    s_live_batches = 0u;
+    count_set(&s_live_batches, 0u);
     cli_watch_start(&(CliWatchCfg){.root = s_root, .take = live_batch_recorded, .context = NULL});
     cli_unity_file(s_root, "src/c.rs", "four");
     // a system that reports nothing reads the tree every two seconds, and a cold runner spawns git slowly: the wait
     // spans several readings
     const unsigned long long began = cli_clock_milliseconds();
     const unsigned long long until = began + 15000ULL;
-    while ((s_live_batches == 0u) && (cli_clock_milliseconds() < until))
+    while ((count_read(&s_live_batches) == 0u) && (cli_clock_milliseconds() < until))
     {
         CliWake pause = CLI_WAKE_INIT;
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
     }
     const unsigned long long waited = cli_clock_milliseconds() - began;
     cli_watch_stop();
-    if (s_live_batches == 0u)
+    if (count_read(&s_live_batches) == 0u)
     {
         // a run with no batch reports the wait and what a reading of the tree finds now, which names the part that gave
         // none
@@ -129,26 +187,26 @@ void test_a_watch_started_passes_a_change_and_passes_none_once_stopped(void)
             engine_note_written(&engine_note);
         }
     }
-    TEST_ASSERT_NOT_EQUAL(0u, s_live_batches);
-    const unsigned int before = s_live_batches;
+    TEST_ASSERT_NOT_EQUAL(0u, count_read(&s_live_batches));
+    const unsigned int before = count_read(&s_live_batches);
     cli_unity_file(s_root, "src/d.rs", "five");
     CliWake rest = CLI_WAKE_INIT;
     (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &rest, .milliseconds_u64 = 500ULL);
-    TEST_ASSERT_EQUAL_UINT(before, s_live_batches);
+    TEST_ASSERT_EQUAL_UINT(before, count_read(&s_live_batches));
 }
 
 static unsigned int s_folder_calls;
 
 static void folder_changed(void)
 {
-    s_folder_calls += 1u;
+    count_added(&s_folder_calls);
 }
 
 // the calls of the folder watch counted while `milliseconds` pass or until `calls` came
 static void folder_calls_waited(unsigned int calls, unsigned long long milliseconds)
 {
     const unsigned long long until = cli_clock_milliseconds() + milliseconds;
-    while ((s_folder_calls < calls) && (cli_clock_milliseconds() < until))
+    while ((count_read(&s_folder_calls) < calls) && (cli_clock_milliseconds() < until))
     {
         CliWake pause = CLI_WAKE_INIT;
         (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &pause, .milliseconds_u64 = 20ULL);
@@ -159,24 +217,24 @@ void test_a_folder_held_open_calls_on_a_change_under_it_and_calls_none_once_stop
 {
     tree_written("watch_folder");
     cli_unity_file(s_root, "src/plugin.json", "{}");
-    s_folder_calls = 0u;
+    count_set(&s_folder_calls, 0u);
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_folder_watch_internal.start, CliFolderWatchCtx, .folder = s_root, .changed = folder_changed));
     cli_unity_file(s_root, "src/plugin.json", "{\"id\": \"one\"}");
     // a system with no change notice reads the folder every two seconds: the wait spans several readings
     folder_calls_waited(1u, 10000ULL);
-    TEST_ASSERT_NOT_EQUAL(0u, s_folder_calls);
+    TEST_ASSERT_NOT_EQUAL(0u, count_read(&s_folder_calls));
     cli_folder_watch_stop();
-    const unsigned int before = s_folder_calls;
+    const unsigned int before = count_read(&s_folder_calls);
     cli_unity_file(s_root, "src/other.json", "{}");
     folder_calls_waited(before + 1u, 500ULL);
-    TEST_ASSERT_EQUAL_UINT(before, s_folder_calls);
+    TEST_ASSERT_EQUAL_UINT(before, count_read(&s_folder_calls));
 }
 
 void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void)
 {
     tree_written("watch_burst");
-    s_folder_calls = 0u;
+    count_set(&s_folder_calls, 0u);
     TEST_ASSERT_TRUE(
         EMBED_CALL(cli_folder_watch_internal.start, CliFolderWatchCtx, .folder = s_root, .changed = folder_changed));
     cli_unity_file(s_root, "src/plugin.json", "{}");
@@ -185,7 +243,7 @@ void test_a_burst_of_writes_under_a_folder_held_open_calls_once(void)
     folder_calls_waited(1u, 10000ULL);
     folder_calls_waited(2u, 1000ULL);
     cli_folder_watch_stop();
-    TEST_ASSERT_EQUAL_UINT(1u, s_folder_calls);
+    TEST_ASSERT_EQUAL_UINT(1u, count_read(&s_folder_calls));
 }
 
 static char s_folders[1024];

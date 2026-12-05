@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_test_runs.c: a run is spread by whole files, the largest first; verbose reports are read; a report records each failure's message and line; a
-// run reports each result, its failures and its coverage; and unittest's failures are read
-#include "ui/cli/src/tests/test_runs.h"
+// test_test_runs.c: the checks of the test runs. A run spreads by whole files, the largest first. The run reads verbose
+// reports. A report records the message and line of each failure. A run reports each result, its failures and its
+// coverage. The run reads the failures of unittest
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
+#include "../../../../../../../../ui/cli/src/command_line/job_ring.h"
+#include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/test_runs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -25,30 +27,59 @@ static int s_python_run_result;
 static int s_python_usable;
 static int s_python_started;
 
-// what a run reports recorded, a line each
-static void event_recorded(const CliEachJsonSizeCfg *args)
+// The lines that a run reports go in, and the check copies them out, one job at a time on a ring of their own. The
+// readers of the run's processes report from threads of their own
+static CliJobRing s_events_jobs = CLI_JOB_RING_INIT(s_events_jobs);
+
+// the job that records a line that the run reports
+static void event_recorded_job(void *context)
 {
+    // Explicit cast reads the context as the line that the job records
+    const CliEachJsonSizeCfg *const args = (const CliEachJsonSizeCfg *)context;
     if (s_events_at + args->size + 1ULL < sizeof(s_events))
     {
         memor.cpy(&(MemoriaCfg){.dst = s_events + s_events_at, .src = args->json, .bytes = args->size});
         s_events[s_events_at + args->size] = '\n';
         s_events_at += args->size + 1ULL;
     }
+}
+
+// what a run reports recorded, a line each
+static void event_recorded(const CliEachJsonSizeCfg *args)
+{
+    // Explicit cast passes the line as the job's context, which the job reads and does not change
+    cli_job_ring_run(&s_events_jobs, event_recorded_job, (void *)args);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }
 
-// the first line reported of `type`, and of the result `id` where it is not NULL, after the `from`th line: its node in the shared tree, CLI_JSON_NONE
-// where none is; how many lines there are into `lines`
+// the job that clears the lines reported
+static void events_cleared_job(void *context)
+{
+    (void)context;
+    s_events_at = 0ULL;
+}
+
+// the job that copies the lines reported so far into what the check reads, their size into `context`
+static void events_seen_job(void *context)
+{
+    // Explicit cast reads the context as the size that the job writes
+    unsigned long long *const size = (unsigned long long *)context;
+    *size = s_events_at;
+    memor.cpy(&(MemoriaCfg){.dst = s_seen, .src = s_events, .bytes = s_events_at});
+}
+
+// the first line reported of `type` after the `from`th line, and of the result `id` where it is not NULL. The result is
+// its node in the shared tree, CLI_JSON_NONE where none is. The count of lines goes into `lines`
 static unsigned int line_found(const char *type, const char *id, unsigned int from, unsigned int *lines)
 {
-    const unsigned long long size = s_events_at;
-    memor.cpy(&(MemoriaCfg){.dst = s_seen, .src = s_events, .bytes = size});
+    unsigned long long size = 0ULL;
+    cli_job_ring_run(&s_events_jobs, events_seen_job, &size);
     unsigned int index = 0u;
     unsigned int found = CLI_JSON_NONE;
     for (unsigned long long at = 0ULL; at < size; index += 1u)
     {
         const char *const end = memor.chr(&(MemoriaCfg){.src = s_seen + at, .val = '\n', .bytes = size - at});
-        // a line ends inside what was seen, past its start
+        // a line ends inside the copy, past its start
         const unsigned long long length = (unsigned long long)(end - (s_seen + at));
         if ((found == CLI_JSON_NONE) && (index >= from))
         {
@@ -113,7 +144,7 @@ static void report_ready(void)
     s_run.sink = (CliJsonSink){event_recorded, NULL};
     memor.cpy(&(MemoriaCfg){.dst = s_run.root, .src = "D:/t", .bytes = 5ULL});
     s_run.workers[0].run = &s_run;
-    s_events_at = 0ULL;
+    cli_job_ring_run(&s_events_jobs, events_cleared_job, NULL);
 }
 
 // a real run of three test files under pytest with coverage, once for the process
@@ -150,7 +181,7 @@ static void python_run_result(void)
     }
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     unsigned long long run = 0ULL;
-    s_events_at = 0ULL;
+    cli_job_ring_run(&s_events_jobs, events_cleared_job, NULL);
     s_python_started = EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = dir, .supplied = s_paths, .count = 2u, .parallel = 1, .cover = 1, .sink = (CliJsonSink){event_recorded, NULL}, .number = &run, .err_msg = &err_msg);
     unsigned int lines = 0u;
     const unsigned long long until = cli_clock_milliseconds() + 120000ULL;

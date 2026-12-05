@@ -21,13 +21,13 @@ void folder_watch_run(void *context)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &watch->wake);
-        if (watch->stop)
+        if (folder_watch_stopping(watch))
         {
             break;
         }
         (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &watch->wake, .seen = seen,
                          .milliseconds_u64 = CLI_FOLDER_WATCH_READ_MS);
-        if (watch->stop)
+        if (folder_watch_stopping(watch))
         {
             break;
         }

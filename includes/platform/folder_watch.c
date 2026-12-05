@@ -10,6 +10,56 @@
 
 static CliFolderWatch s_watches[CLI_FOLDER_WATCHES];
 
+// the ring of the jobs that read and write the stop and the end of each watch
+static CliJobRing s_watches_jobs = CLI_JOB_RING_INIT(s_watches_jobs);
+
+// One look at a flag of a watch as a job of the ring: the watch, and the flag as the job ends
+typedef struct
+{
+    CliFolderWatch *watch;
+    int flag;
+} FolderWatchJobFlag;
+
+// the job that marks the thread of the watch ended
+static void folder_watch_ended_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    FolderWatchJobFlag *const look = (FolderWatchJobFlag *)context;
+    look->watch->ended = 1;
+}
+
+// the job that reads whether the thread of the watch ended
+static void folder_watch_ended_read_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    FolderWatchJobFlag *const look = (FolderWatchJobFlag *)context;
+    look->flag = look->watch->ended;
+}
+
+// the job that sets the stop of the watch to the flag, and the end of its thread to 0 where the flag is 0
+static void folder_watch_stop_set_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    FolderWatchJobFlag *const look = (FolderWatchJobFlag *)context;
+    look->watch->stop = look->flag;
+    look->watch->ended = look->flag ? look->watch->ended : 0;
+}
+
+// the job that reads whether the stop of the watch came
+static void folder_watch_stop_read_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    FolderWatchJobFlag *const look = (FolderWatchJobFlag *)context;
+    look->flag = look->watch->stop;
+}
+
+int folder_watch_stopping(CliFolderWatch *watch)
+{
+    FolderWatchJobFlag look = {watch, 0};
+    cli_job_ring_run(&s_watches_jobs, folder_watch_stop_read_job, &look);
+    return look.flag;
+}
+
 // A walk of a folder's tree. It holds the watch, the path of the entry the walk is at with its length, and the depth.
 // It also holds the fold of each file's size and time
 typedef struct
@@ -71,7 +121,8 @@ unsigned long long folder_watch_walked(CliFolderWatch *watch)
 
 void folder_watch_ended(CliFolderWatch *watch)
 {
-    watch->ended = 1;
+    FolderWatchJobFlag look = {watch, 1};
+    cli_job_ring_run(&s_watches_jobs, folder_watch_ended_job, &look);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &watch->wake);
 }
 
@@ -94,13 +145,14 @@ int cli_folder_watch_start(const CliFolderWatchCtx *args)
         return 0;
     }
     watch->changed = args->changed;
-    watch->stop = 0;
-    watch->ended = 0;
+    FolderWatchJobFlag look = {watch, 0};
+    cli_job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
     watch->thread = (CliThread){folder_watch_run, watch, PLATFORM_PRIORITY_WORK};
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &watch->thread))
     {
         // the thread's loop runs here with the stop sent first: it ends at once and closes the system's parts
-        watch->stop = 1;
+        look.flag = 1;
+        cli_job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
         folder_watch_stop_sent(watch);
         folder_watch_run(watch);
         folder_watch_closed(watch);
@@ -119,13 +171,19 @@ void cli_folder_watch_stop(void)
         {
             continue;
         }
-        watch->stop = 1;
+        FolderWatchJobFlag look = {watch, 1};
+        cli_job_ring_run(&s_watches_jobs, folder_watch_stop_set_job, &look);
         folder_watch_stop_sent(watch);
-        unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &watch->wake);
-        while (!watch->ended)
+        // the call reads the wake before the test. Thus an end that comes between the two ends the wait at once
+        for (;;)
         {
+            const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &watch->wake);
+            cli_job_ring_run(&s_watches_jobs, folder_watch_ended_read_job, &look);
+            if (look.flag)
+            {
+                break;
+            }
             EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &watch->wake, .seen = seen);
-            seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &watch->wake);
         }
         folder_watch_closed(watch);
         watch->running = 0;

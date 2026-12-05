@@ -193,11 +193,38 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
     }
 }
 
+// the ring of the jobs that read and write the end of the carrier of each error stream
+static CliJobRing s_transferred_jobs = CLI_JOB_RING_INIT(s_transferred_jobs);
+
+// One look at the end of a carrier as a job of the ring: the carrier, and its end as the job ends
+typedef struct
+{
+    CliTransport *transport;
+    int ended;
+} CliTransportJobEnded;
+
+// the job that marks the carrier ended
+static void cli_transport_ended_set_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    CliTransportJobEnded *const look = (CliTransportJobEnded *)context;
+    look->transport->ended = 1;
+}
+
+// the job that reads whether the carrier ended
+static void cli_transport_ended_read_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    CliTransportJobEnded *const look = (CliTransportJobEnded *)context;
+    look->ended = look->transport->ended;
+}
+
 static void cli_errors_stream_thread(void *context)
 {
     CliTransport *const transport = (CliTransport *)context;
     EMBED_CALL(cli_stream_lines_print, RunnerLinesCtx, .transport = transport);
-    transport->ended = 1;
+    CliTransportJobEnded look = {transport, 1};
+    cli_job_ring_run(&s_transferred_jobs, cli_transport_ended_set_job, &look);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_transferred_wake);
 }
 
@@ -217,11 +244,17 @@ void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args)
         EMBED_CALL(cli_stream_lines_print, RunnerLinesCtx, .transport = err);
     }
     EMBED_CALL(cli_stream_lines_print, RunnerLinesCtx, .transport = out);
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_transferred_wake);
-    while (threaded && !err->ended)
+    // the call reads the wake before the test. Thus an end that comes between the two ends the wait at once
+    CliTransportJobEnded look = {err, 0};
+    while (threaded)
     {
+        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_transferred_wake);
+        cli_job_ring_run(&s_transferred_jobs, cli_transport_ended_read_job, &look);
+        if (look.ended)
+        {
+            break;
+        }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_transferred_wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_transferred_wake);
     }
     g_platform_guard->buf_release(out_transport.pending, g_cli_runs_owner);
     g_platform_guard->buf_release(err_transport.pending, g_cli_runs_owner);

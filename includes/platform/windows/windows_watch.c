@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_watch.c: the tree's changes as Windows reports them, through ReadDirectoryChangesW over the whole tree, on a
-// thread of the watch's own that waits on the system's answer and on its stop together
+// windows_watch.c: the changes of the tree as Windows reports them through ReadDirectoryChangesW over the whole tree. A
+// thread of the watch waits on the answer of the system and on its stop together
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/command_line/cli_internal.h"
+#include "../../../ui/cli/src/command_line/job_ring.h"
 #include "../../../ui/cli/src/text/text.h"
 
 #if defined(_WIN32)
@@ -37,6 +38,31 @@ typedef struct
 } CliWatch;
 
 static CliWatch s_watch = {.wake = CLI_WAKE_INIT};
+
+// the ring of the jobs that read and write whether the thread of the watch ended
+static CliJobRing s_watch_jobs = CLI_JOB_RING_INIT(s_watch_jobs);
+
+// One job on the end of the thread of the watch: the flag to set, or the flag as the job ends
+typedef struct
+{
+    int flag;
+} WatchJobFlag;
+
+// the job that sets the end of the thread of the watch to the flag
+static void watch_ended_set_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    const WatchJobFlag *const look = (const WatchJobFlag *)context;
+    s_watch.ended = look->flag;
+}
+
+// the job that reads whether the thread of the watch ended
+static void watch_ended_read_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    WatchJobFlag *const look = (WatchJobFlag *)context;
+    look->flag = s_watch.ended;
+}
 
 typedef struct
 {
@@ -139,7 +165,8 @@ static void cli_watch_read(void *context)
     }
     CloseHandle(s_watch.folder);
     CloseHandle(s_watch.answered);
-    s_watch.ended = 1;
+    WatchJobFlag ended = {1};
+    cli_job_ring_run(&s_watch_jobs, watch_ended_set_job, &ended);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_watch.wake);
 }
 
@@ -180,7 +207,8 @@ int cli_watch_system_start(const CliRootContextCtx *args)
     s_watch.stopped = stopped;
     s_watch.emit = emit;
     s_watch.context = context;
-    s_watch.ended = 0;
+    WatchJobFlag ended = {0};
+    cli_job_ring_run(&s_watch_jobs, watch_ended_set_job, &ended);
     if (!cli_watch_query())
     {
         CloseHandle(folder);
@@ -210,11 +238,17 @@ void cli_watch_system_stop(void)
         return;
     }
     SetEvent(s_watch.stopped);
-    unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watch.wake);
-    while (!s_watch.ended)
+    // the call reads the wake before the test. Thus an end that comes between the two ends the wait at once
+    WatchJobFlag ended = {0};
+    for (;;)
     {
+        const unsigned int wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watch.wake);
+        cli_job_ring_run(&s_watch_jobs, watch_ended_read_job, &ended);
+        if (ended.flag)
+        {
+            break;
+        }
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_watch.wake, .seen = wake_seen);
-        wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_watch.wake);
     }
     CloseHandle(s_watch.stopped);
     s_watch.running = 0;

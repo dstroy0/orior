@@ -42,6 +42,7 @@ typedef struct
     char *body_out;
     const char *line;
     int *waited;
+    CliLspWaiter *waiter;
 } LspCtx;
 // whether `length` bytes are a whole number as serde reads a u64, into `value`
 EMBED_INLINE int lsp_id(const LspCtx *args)
@@ -65,35 +66,98 @@ EMBED_INLINE int lsp_id(const LspCtx *args)
 
 // An answer passed to the request of `id` that waits on it: `message` with its result in it, or its error. 1 where the
 // message went to the request, which gives it back. `waited` reads 1 where a request waited on `id`, else 0
-EMBED_INLINE int lsp_answer(const LspCtx *args)
+static int lsp_answer_run(const LspCtx *args)
 {
     int transferred = 0;
     *args->waited = 0;
     for (unsigned int at = 0u; at < CLI_LSP_WAITERS; at += 1u)
     {
         CliLspWaiter *const waiter = &args->lsp->waiters[at];
-        if (waiter->waiting && (waiter->id == args->id))
+        if ((waiter->state != CLI_LSP_WAIT_ASKED) || (waiter->id != args->id))
         {
-            *args->waited = 1;
-            if (args->error != NULL)
-            {
-                memor.cpy(&(MemoriaCfg){
-                    .dst = waiter->error,
-                    .src = args->error,
-                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->error, .cap = CLI_POOL_BYTES}) + 1u});
-            }
-            else
-            {
-                *waiter->answer = (CliLspAnswer){args->message, args->result, args->length};
-                transferred = 1;
-            }
-            waiter->answered = 1;
-            waiter->waiting = 0;
-            EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->lsp->wake);
-            break;
+            continue;
         }
+        *args->waited = 1;
+        if (args->error != NULL)
+        {
+            memor.cpy(
+                &(MemoriaCfg){.dst = waiter->error,
+                              .src = args->error,
+                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->error, .cap = CLI_POOL_BYTES}) + 1u});
+        }
+        else
+        {
+            *waiter->answer = (CliLspAnswer){args->message, args->result, args->length};
+            transferred = 1;
+        }
+        waiter->state = CLI_LSP_WAIT_CAME;
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->lsp->wake);
+        break;
     }
     return transferred;
+}
+
+// One call of lsp_answer as a job of the store of the server: its arguments, and its result as the job ends
+typedef struct
+{
+    const LspCtx *args;
+    int result;
+} LspJobAnswer;
+
+// the job of lsp_answer, run by the thread that holds the claim of the store of the server
+static void lsp_answer_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    LspJobAnswer *const call = (LspJobAnswer *)context;
+    call->result = lsp_answer_run(call->args);
+}
+
+EMBED_INLINE int lsp_answer(const LspCtx *args)
+{
+    LspJobAnswer call = {args, 0};
+    cli_job_ring_run(&args->lsp->store, lsp_answer_job, &call);
+    return call.result;
+}
+
+// One look at a flag of the server as a job of its store: the server, and the flag as the job ends
+typedef struct
+{
+    CliLsp *lsp;
+    int flag;
+} LspJobFlag;
+
+// the job that reads whether the server ended
+static void lsp_ended_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    LspJobFlag *const look = (LspJobFlag *)context;
+    look->flag = look->lsp->ended;
+}
+
+// the job that marks the server ended
+static void lsp_ended_set_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    LspJobFlag *const look = (LspJobFlag *)context;
+    look->lsp->ended = 1;
+}
+
+// the job that reads whether the server runs: it did not end, and no stop is under way
+static void lsp_alive_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    LspJobFlag *const look = (LspJobFlag *)context;
+    look->flag = !look->lsp->ended && !look->lsp->stopping;
+}
+
+// the job that marks a stop under way. The flag reads 1 where no stop was under way before. The caller then reports
+// the stop
+static void lsp_stopping_set_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    LspJobFlag *const look = (LspJobFlag *)context;
+    look->flag = !look->lsp->stopping;
+    look->lsp->stopping = 1;
 }
 
 // a message of the server's that orior drops, logged under the server's name for the overseer with `line` as its
@@ -282,6 +346,35 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
     return transferred;
 }
 
+// The end of the reads as a job of the store of the server: the server, and the error for each request that still
+// waits. Then whether the server ended, and whether the stop is the reader's to report, as the job ends
+typedef struct
+{
+    CliLsp *lsp;
+    const char *error;
+    int ended;
+    int report;
+} LspJobReadEnd;
+
+// the job of the end of the reads. Each request that still waits takes the error, and the job marks a stop under way
+static void lsp_read_end_job(void *context)
+{
+    // Explicit cast reads the context as the end that the job does
+    LspJobReadEnd *const end = (LspJobReadEnd *)context;
+    end->ended = end->lsp->ended;
+    for (unsigned int at = 0u; at < CLI_LSP_WAITERS; at += 1u)
+    {
+        if (end->lsp->waiters[at].state == CLI_LSP_WAIT_ASKED)
+        {
+            (void)cellul.copy(&(CatenaFinitaCfg){
+                .dst = end->lsp->waiters[at].error, .src = end->error, .cap = sizeof(end->lsp->waiters[at].error)});
+            end->lsp->waiters[at].state = CLI_LSP_WAIT_CAME;
+        }
+    }
+    end->report = !end->lsp->stopping;
+    end->lsp->stopping = 1;
+}
+
 // What the server writes read until it ends or the reader refuses a message: each message passed on. A refused message
 // ends the server's whole group at once, and its reason goes to every request that still waits and to the overseer.
 // Else every request that still waits reads that the server stopped.
@@ -315,26 +408,17 @@ static void lsp_read(void *context)
     }
     (void)mmgr_line_finish(&refused);
     const int was_refused = refused.at != 0ULL;
-    if (was_refused && !lsp->ended && (lsp->spawned.process != 0ULL))
+    LspJobReadEnd end = {lsp, was_refused ? refusal : cli_message("lsp.server-stopped"), 0, 0};
+    cli_job_ring_run(&lsp->store, lsp_read_end_job, &end);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &lsp->wake);
+    if (was_refused && !end.ended && (lsp->spawned.process != 0ULL))
     {
         EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &lsp->spawned);
     }
-    for (unsigned int at = 0u; at < CLI_LSP_WAITERS; at += 1u)
-    {
-        if (lsp->waiters[at].waiting)
-        {
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = lsp->waiters[at].error,
-                                                 .src = was_refused ? refusal : cli_message("lsp.server-stopped"),
-                                                 .cap = sizeof(lsp->waiters[at].error)});
-            lsp->waiters[at].answered = 1;
-            lsp->waiters[at].waiting = 0;
-        }
-    }
     // the output's end with no stop under way is an end that the server did not ask for. The error stands on the dot
     // until a new start: the let-go after it reports no stop. A refused message fails the server for good
-    if (!lsp->stopping)
+    if (end.report)
     {
-        lsp->stopping = 1;
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp,
                    .event = was_refused ? CLI_OVERSEER_FAILED : CLI_OVERSEER_ENDED);
     }
@@ -390,10 +474,19 @@ static void lsp_complaint_line(const LspCtx *args)
     }
 }
 
+// the job of lsp_complaint_line, run by the thread that holds the claim of the store of the server
+static void lsp_complaint_line_job(void *context)
+{
+    // Explicit cast reads the context as the arguments of the line
+    lsp_complaint_line((const LspCtx *)context);
+}
+
 // a line the pipe's reader cut from the server's errors, retained
 static void lsp_complaint_each(void *context, const char *line, unsigned long long used)
 {
-    EMBED_CALL(lsp_complaint_line, LspCtx, .lsp = (CliLsp *)context, .line = line, .size = used);
+    CliLsp *const lsp = (CliLsp *)context;
+    LspCtx kept = {.lsp = lsp, .line = line, .size = used};
+    cli_job_ring_run(&lsp->store, lsp_complaint_line_job, &kept);
 }
 
 // what the server writes to its errors read until it ends, line by line
@@ -438,30 +531,77 @@ int cli_lsp_notify(const CliLspErrMsgLengthCfg *args)
                       .count = 5u, .err_msg = args->err_msg);
 }
 
+// One claim of a free waiter as a job of the store of the server: the server and the place of the answer. Then the
+// waiter that the job took, NULL where none is free, and the id that it took, as the job ends
+typedef struct
+{
+    CliLsp *lsp;
+    CliLspAnswer *answer;
+    CliLspWaiter *waiter;
+    unsigned long long id;
+} LspJobClaim;
+
+// the job that takes a free waiter and the next id, and gives the waiter to the reader as asked
+static void lsp_claim_job(void *context)
+{
+    // Explicit cast reads the context as the claim that the job does
+    LspJobClaim *const claim = (LspJobClaim *)context;
+    claim->waiter = NULL;
+    for (unsigned int at = 0u; (at < CLI_LSP_WAITERS) && (claim->waiter == NULL); at += 1u)
+    {
+        claim->waiter = (claim->lsp->waiters[at].state == CLI_LSP_WAIT_NONE) ? &claim->lsp->waiters[at] : NULL;
+    }
+    if (claim->waiter != NULL)
+    {
+        claim->id = claim->lsp->next;
+        claim->lsp->next += 1ULL;
+        claim->waiter->id = claim->id;
+        claim->waiter->answer = claim->answer;
+        claim->waiter->error[0] = '\0';
+        claim->waiter->state = CLI_LSP_WAIT_ASKED;
+    }
+}
+
+// One look at the waiter of a request as a job of the store of the server: the server and the waiter. Then whether
+// its answer or its error came, and its error, as the job ends
+typedef struct
+{
+    CliLsp *lsp;
+    CliLspWaiter *waiter;
+    int came;
+    char error[1024];
+} LspJobWaiter;
+
+// the job that reads whether the answer or the error of the waiter came
+static void lsp_came_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    LspJobWaiter *const look = (LspJobWaiter *)context;
+    look->came = (look->waiter->state == CLI_LSP_WAIT_CAME);
+}
+
+// the job that reads out the waiter and gives it back free. An answer that comes after it finds no request that waits
+static void lsp_waiter_freed_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    LspJobWaiter *const look = (LspJobWaiter *)context;
+    look->came = (look->waiter->state == CLI_LSP_WAIT_CAME);
+    memor.cpy(&(MemoriaCfg){.dst = look->error, .src = look->waiter->error, .bytes = sizeof(look->error)});
+    look->waiter->state = CLI_LSP_WAIT_NONE;
+}
+
 int cli_lsp_request(const CliLspErrMsgLengthCfg *args)
 {
     CliLspAnswer *answer = args->answer;
     *answer = (CliLspAnswer){NULL, NULL, 0ULL};
-    const unsigned long long id = args->lsp->next;
-    args->lsp->next += 1ULL;
-    CliLspWaiter *waiter = NULL;
-    {
-        unsigned int at = 0u;
-        while ((at < CLI_LSP_WAITERS) && (waiter == NULL))
-        {
-            waiter = args->lsp->waiters[at].waiting ? NULL : &args->lsp->waiters[at];
-            at += 1u;
-        }
-    }
-    if (waiter != NULL)
-    {
-        *waiter = (CliLspWaiter){1, id, answer, 0, ""};
-    }
-    if (waiter == NULL)
+    LspJobClaim claim = {args->lsp, answer, NULL, 0ULL};
+    cli_job_ring_run(&args->lsp->store, lsp_claim_job, &claim);
+    if (claim.waiter == NULL)
     {
         mmgr_line_put(args->err_msg, cli_message("lsp.no-more-requests-wait"));
         return 0;
     }
+    const unsigned long long id = claim.id;
     char number[24];
     VerbaLinea number_line = {number, sizeof(number), 0ULL};
     mmgr_line_decimal(&number_line, id, 1u);
@@ -477,21 +617,22 @@ int cli_lsp_request(const CliLspErrMsgLengthCfg *args)
                                 .parts = parts, .count = 7u, .err_msg = args->err_msg);
     const unsigned long long until = cli_clock_milliseconds() + args->wait;
     // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
+    LspJobWaiter look = {args->lsp, claim.waiter, 0, ""};
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->lsp->wake);
         const unsigned long long now = cli_clock_milliseconds();
-        if (!sent || waiter->answered || (now >= until))
+        cli_job_ring_run(&args->lsp->store, lsp_came_job, &look);
+        if (!sent || look.came || (now >= until))
         {
             break;
         }
         (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->lsp->wake, .seen = seen,
                          .milliseconds_u64 = until - now);
     }
-    const int answered = waiter->answered;
-    char error[1024];
-    memor.cpy(&(MemoriaCfg){.dst = error, .src = waiter->error, .bytes = sizeof(error)});
-    waiter->waiting = 0;
+    cli_job_ring_run(&args->lsp->store, lsp_waiter_freed_job, &look);
+    const int answered = look.came;
+    const char *const error = look.error;
     if (!sent)
     {
         return 0;
@@ -580,19 +721,24 @@ unsigned long long cli_lsp_pid(const CliLspSizeTypeCfg *args)
 int cli_lsp_alive(const CliLspContextCfg *args)
 {
     long long code = 0LL;
-    if (!args->lsp->ended &&
+    LspJobFlag look = {args->lsp, 0};
+    cli_job_ring_run(&args->lsp->store, lsp_ended_job, &look);
+    if (!look.flag &&
         EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &args->lsp->spawned, .code = &code))
     {
-        args->lsp->ended = 1;
+        cli_job_ring_run(&args->lsp->store, lsp_ended_set_job, &look);
     }
     // a stop under way, or an end of the output that the reader read, ends the server before the system reports the
     // process's end
-    const int alive = !args->lsp->ended && !args->lsp->stopping;
-    return alive;
+    cli_job_ring_run(&args->lsp->store, lsp_alive_job, &look);
+    return look.flag;
 }
 
-void cli_lsp_complaint(const CliLspPathOutCfg *args)
+// the job that puts the last line that the server wrote to its errors into the caller's line
+static void lsp_complaint_read_job(void *context)
 {
+    // Explicit cast reads the context as the arguments of the read
+    const CliLspPathOutCfg *const args = (const CliLspPathOutCfg *)context;
     unsigned long long end = args->lsp->complaint_size;
     while ((end > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
@@ -606,14 +752,22 @@ void cli_lsp_complaint(const CliLspPathOutCfg *args)
     mmgr_line_put_n(args->out, args->lsp->complaint + start, end - start);
 }
 
+void cli_lsp_complaint(const CliLspPathOutCfg *args)
+{
+    // Explicit cast passes the arguments as the job's context, which the job reads and does not change
+    cli_job_ring_run(&args->lsp->store, lsp_complaint_read_job, (void *)args);
+}
+
 void cli_lsp_end(const CliLspCtx *args)
 {
-    if (!args->lsp->ended && (args->lsp->spawned.process != 0ULL))
+    LspJobFlag look = {args->lsp, 0};
+    cli_job_ring_run(&args->lsp->store, lsp_ended_job, &look);
+    if (!look.flag && (args->lsp->spawned.process != 0ULL))
     {
         // the server heads a group of its own, and the whole group ends, with every process that the server started
         EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &args->lsp->spawned);
         (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &args->lsp->spawned);
-        args->lsp->ended = 1;
+        cli_job_ring_run(&args->lsp->store, lsp_ended_set_job, &look);
     }
 }
 
@@ -621,7 +775,9 @@ void cli_lsp_kill(const CliLspContextCfg *args)
 {
     // the server's whole group ends at once. The reader then reads the end of its output, as for an end it did not ask
     // for. The last let-go waits for the process
-    if (!args->lsp->ended && (args->lsp->spawned.process != 0ULL))
+    LspJobFlag look = {args->lsp, 0};
+    cli_job_ring_run(&args->lsp->store, lsp_ended_job, &look);
+    if (!look.flag && (args->lsp->spawned.process != 0ULL))
     {
         EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &args->lsp->spawned);
     }
@@ -639,7 +795,8 @@ void cli_lsp_overseen(const CliLspCtx *args)
 
 void cli_lsp_stop(const CliLspContextCfg *args)
 {
-    args->lsp->stopping = 1;
+    LspJobFlag look = {args->lsp, 0};
+    cli_job_ring_run(&args->lsp->store, lsp_stopping_set_job, &look);
     EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = args->lsp, .event = CLI_OVERSEER_SHUTDOWN);
     CliLspAnswer answer;
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -650,7 +807,8 @@ void cli_lsp_stop(const CliLspContextCfg *args)
     (void)EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = args->lsp, .method = "exit",
                      .params = "null", .length = 4ULL, .err_msg = &err_buf);
     // the server gets 100 ms to end on its own after its exit, and the system's wait ends at its end
-    if (!args->lsp->ended && (args->lsp->spawned.process != 0ULL))
+    cli_job_ring_run(&args->lsp->store, lsp_ended_job, &look);
+    if (!look.flag && (args->lsp->spawned.process != 0ULL))
     {
         (void)platform_program_ended_within(&args->lsp->spawned, 100000ULL);
     }
@@ -673,9 +831,10 @@ void cli_lsp_unref(const CliLspContextCfg *args)
     }
     // the last release of a server ends it and its process. Its place goes back once its readers end. A release with
     // no stop before it is a stop of its own
-    if (!args->lsp->stopping)
+    LspJobFlag look = {args->lsp, 0};
+    cli_job_ring_run(&args->lsp->store, lsp_stopping_set_job, &look);
+    if (look.flag)
     {
-        args->lsp->stopping = 1;
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = args->lsp, .event = CLI_OVERSEER_STOPPED);
     }
     EMBED_CALL(cli_lsp_internal.end, CliLspCtx, .lsp = args->lsp);

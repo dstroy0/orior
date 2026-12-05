@@ -11,6 +11,29 @@
 // how long the server has to answer that it started, in milliseconds
 #define CLI_LSP_STARTING 30000ULL
 
+// One read of whether the server ended, as a job of its store: the server, and the flag as the job ends
+typedef struct
+{
+    CliLsp *lsp;
+    int flag;
+} LspStartFlag;
+
+// the job that reads whether the server ended, run by the thread that holds the claim of its store
+static void lsp_start_ended_job(void *context)
+{
+    // Explicit cast reads the context as the read that the job does
+    LspStartFlag *const read = (LspStartFlag *)context;
+    read->flag = read->lsp->ended;
+}
+
+// the job that marks the stop of a server that failed to start, run by the thread that holds the claim of its store
+static void lsp_start_stopping_job(void *context)
+{
+    // Explicit cast reads the context as the server
+    CliLsp *const lsp = (CliLsp *)context;
+    lsp->stopping = 1;
+}
+
 // what impero can do, as it informs a server it starts
 static const char s_capabilities[] =
     "{\"general\":{\"positionEncodings\":[\"utf-16\"]},"
@@ -103,8 +126,10 @@ static CliLsp *lsp_position_alloc(void)
         EMBED_ATOMIC_STORE(&lsp->read_state, 0u);
         lsp->capabilities = NULL;
         lsp->capabilities_size = 0ULL;
-        // the ring that each message to the server goes out whole on, begun empty
+        // the ring that each message to the server goes out whole on, begun empty. Then the ring of the store that the
+        // reader and the callers share, begun empty
         lsp->writes = (CliJobRing)CLI_JOB_RING_INIT(lsp->writes);
+        lsp->store = (CliJobRing)CLI_JOB_RING_INIT(lsp->store);
         lsp->input = (CliLspWriter){lsp_input_write, lsp, &lsp->writes};
     }
     return lsp;
@@ -323,7 +348,9 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
     if (!initialized)
     {
         // the server gets 200 ms to write why it failed, and the system's wait ends at its end
-        if (!lsp->ended && (lsp->spawned.process != 0ULL))
+        LspStartFlag ended = {lsp, 0};
+        cli_job_ring_run(&lsp->store, lsp_start_ended_job, &ended);
+        if (!ended.flag && (lsp->spawned.process != 0ULL))
         {
             (void)platform_program_ended_within(&lsp->spawned, 200000ULL);
         }
@@ -337,7 +364,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
         }
         // the failure stands on the dot: the let-go that follows reports no stop
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_FAILED);
-        lsp->stopping = 1;
+        cli_job_ring_run(&lsp->store, lsp_start_stopping_job, lsp);
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = lsp);
         return NULL;
     }

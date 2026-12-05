@@ -7,6 +7,7 @@
 // A body past the max of a frame goes through the transfer layer each way. The interface does not read a frame past
 // the max. When a process ends, the cellblock gets back every place that the process joined
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"
 #include "ui/cli/src/comms/interface_internal.h"
@@ -89,8 +90,28 @@ static unsigned long long s_big_moved;
 static unsigned long long s_back_moved;
 
 // a message a part received recorded
-static int message_recorded(const CliCommsRecvCfg *args)
+// the ring of the jobs that write the record of the messages received and read its count
+static CliJobRing s_received_jobs = CLI_JOB_RING_INIT(s_received_jobs);
+
+// One read of the count of messages received as a job of the ring: the count as the job ends
+typedef struct
 {
+    unsigned int count;
+} InterfaceJobCount;
+
+// the job that reads the count of messages received
+static void received_count_job(void *context)
+{
+    // Explicit cast reads the context as the read that the job does
+    InterfaceJobCount *const call = (InterfaceJobCount *)context;
+    call->count = s_received.count;
+}
+
+// the job that records a message received in the record that its context names
+static void message_recorded_job(void *context)
+{
+    // Explicit cast reads the context as the message that the receiver gave
+    const CliCommsRecvCfg *const args = (const CliCommsRecvCfg *)context;
     unsigned long long size = args->size;
     InterfaceReceived *const received = args->context;
     memor.cpy(
@@ -101,7 +122,21 @@ static int message_recorded(const CliCommsRecvCfg *args)
     received->body[copy_len] = '\0';
     received->size = size;
     received->count += 1u;
+}
+
+static int message_recorded(const CliCommsRecvCfg *args)
+{
+    // Explicit cast passes the message as the job's context, which the job reads and does not change
+    cli_job_ring_run(&s_received_jobs, message_recorded_job, (void *)args);
     return 1;
+}
+
+// the count of messages received
+static unsigned int received_count(void)
+{
+    InterfaceJobCount call = {0u};
+    cli_job_ring_run(&s_received_jobs, received_count_job, &call);
+    return call.count;
 }
 
 // the count of messages received, waited on up to `wait` milliseconds until it passes `count`
@@ -110,20 +145,13 @@ static unsigned int received_end(unsigned int count, unsigned long long wait)
     const unsigned long long until = cli_clock_milliseconds() + wait;
     for (;;)
     {
-        const unsigned int now = s_received.count;
+        const unsigned int now = received_count();
         if ((now > count) || (cli_clock_milliseconds() > until))
         {
             return now;
         }
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
     }
-}
-
-// the count of messages received
-static unsigned int received_count(void)
-{
-    const unsigned int count = s_received.count;
-    return count;
 }
 
 // a part that the call registers, with its key into `key`, which holds CLI_COMMS_KEY bytes

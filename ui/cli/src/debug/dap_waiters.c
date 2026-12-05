@@ -4,13 +4,13 @@
 // of. Its place among the requests that wait goes free, and the call passes over its answer when it comes
 #include "dap_internal.h"
 
-int cli_dap_answer(const CliDapErrMsgCommandSeqCfg *args)
+static int cli_dap_answer_run(const CliDapErrMsgCommandSeqCfg *args)
 {
     int answered = -1;
     for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
     {
         const CliDapWaiter *const waiter = &args->dap->waiters[at];
-        if (waiter->waiting && (waiter->seq == args->seq) && waiter->answered)
+        if ((waiter->state == CLI_DAP_WAIT_CAME) && (waiter->seq == args->seq))
         {
             answered = (waiter->error[0] == '\0') ? 1 : 0;
             mmgr_line_put(args->err_msg, waiter->error);
@@ -19,15 +19,46 @@ int cli_dap_answer(const CliDapErrMsgCommandSeqCfg *args)
     return answered;
 }
 
-void cli_dap_forgotten(const CliDapErrMsgCommandSeqCfg *args)
+// One call of cli_dap_answer as a job of the store of the adapter: its arguments, and its result as the job ends
+typedef struct
 {
+    const CliDapErrMsgCommandSeqCfg *args;
+    int result;
+} CliDapJobAnswer;
+
+// the job of cli_dap_answer, run by the thread that holds the claim of the store of the adapter
+static void cli_dap_answer_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliDapJobAnswer *const call = (CliDapJobAnswer *)context;
+    call->result = cli_dap_answer_run(call->args);
+}
+
+int cli_dap_answer(const CliDapErrMsgCommandSeqCfg *args)
+{
+    CliDapJobAnswer call = {args, -1};
+    cli_job_ring_run(&args->dap->store, cli_dap_answer_job, &call);
+    return call.result;
+}
+
+// the job of cli_dap_forgotten, run by the thread that holds the claim of the store of the adapter
+static void cli_dap_forgotten_job(void *context)
+{
+    // Explicit cast reads the context as the arguments of the call
+    const CliDapErrMsgCommandSeqCfg *const args = (const CliDapErrMsgCommandSeqCfg *)context;
     for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
     {
-        if (args->dap->waiters[at].waiting && (args->dap->waiters[at].seq == args->seq))
+        if ((args->dap->waiters[at].state != CLI_DAP_WAIT_NONE) && (args->dap->waiters[at].seq == args->seq))
         {
-            args->dap->waiters[at].waiting = 0;
+            args->dap->waiters[at].state = CLI_DAP_WAIT_NONE;
             g_platform_guard->buf_release(args->dap->waiters[at].answer.message, g_cli_debug_owner);
             args->dap->waiters[at].answer = (CliLspAnswer){NULL, NULL, 0ULL};
         }
     }
+}
+
+void cli_dap_forgotten(const CliDapErrMsgCommandSeqCfg *args)
+{
+    // Explicit cast passes the arguments as the job's context, which the job reads and does not change
+    cli_job_ring_run(&args->dap->store, cli_dap_forgotten_job, (void *)args);
 }

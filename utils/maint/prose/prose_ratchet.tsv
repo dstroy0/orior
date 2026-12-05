@@ -486,7 +486,6 @@ includes/parsers/target_parse.cu	2
 includes/parsers/tree_folder.h	1
 includes/parsers/who.c	1
 includes/parsers/who.h	2
-includes/platform/folder_watch.h	1
 includes/platform/platform_carcer.c	1
 includes/platform/platform_pool.h	1
 includes/platform/platform_shared.c	2
@@ -494,7 +493,6 @@ includes/platform/posix/linux/linux_clipboard.c	3
 includes/platform/posix/linux/linux_picker.c	2
 includes/platform/posix/linux/linux_processes.c	2
 includes/platform/posix/linux/linux_system.c	1
-includes/platform/posix/linux/linux_watch.c	4
 includes/platform/posix/linux/platform_linux_programs.c	2
 includes/platform/posix/macos/macos_processes.c	2
 includes/platform/posix/macos/macos_system.c	1
@@ -510,7 +508,6 @@ includes/platform/windows/windows_qry_run.c	2
 includes/platform/windows/windows_shells.c	1
 includes/platform/windows/windows_system.c	3
 includes/platform/windows/windows_tessera_run.c	1
-includes/platform/windows/windows_watch.c	1
 includes/raster/raster.c	8
 includes/raster/raster.h	2
 includes/regexp/platform/regexp_cells.c	1
@@ -638,7 +635,6 @@ ui/cli/src/databases/db.h	1
 ui/cli/src/databases/db_children.c	4
 ui/cli/src/databases/db_grid.h	21
 ui/cli/src/databases/db_pane_internal.h	19
-ui/cli/src/debug/dap_internal.h	2
 ui/cli/src/debug/dap_within.c	6
 ui/cli/src/debug/debug.h	1
 ui/cli/src/debug/debug_start.h	1
@@ -1345,7 +1341,6 @@ utils/test/src/ui/cli/unit/format/test_format/test_format.c	1
 utils/test/src/ui/cli/unit/git/test_git/test_git.c	5
 utils/test/src/ui/cli/unit/git_history/test_git_history/test_git_history.c	9
 utils/test/src/ui/cli/unit/gradle/test_gradle/test_gradle.c	4
-utils/test/src/ui/cli/unit/highlight/test_highlight/test_highlight.c	5
 utils/test/src/ui/cli/unit/history/test_history/test_history.c	4
 utils/test/src/ui/cli/unit/home/test_home/test_home.c	1
 utils/test/src/ui/cli/unit/install/test_install/test_install.c	2
@@ -1418,7 +1413,6 @@ utils/test/src/ui/cli/unit/support/unity_runner.yml	1
 utils/test/src/ui/cli/unit/symbols/test_symbols/test_symbols.c	8
 utils/test/src/ui/cli/unit/templates/test_templates/test_templates.c	2
 utils/test/src/ui/cli/unit/terminal/test_terminal/test_terminal.c	4
-utils/test/src/ui/cli/unit/test_runs/test_test_runs/test_test_runs.c	5
 utils/test/src/ui/cli/unit/testing/test_testing/test_testing.c	2
 utils/test/src/ui/cli/unit/toolchains/test_toolchains/test_toolchains.c	8
 utils/test/src/ui/cli/unit/transfer/test_transfer/test_transfer.c	10
@@ -1428,7 +1422,6 @@ utils/test/src/ui/cli/unit/validate/test_validate/test_validate.c	1
 utils/test/src/ui/cli/unit/version_catalog/test_version_catalog/test_version_catalog.c	2
 utils/test/src/ui/cli/unit/view_edits/test_view_edits/test_view_edits.c	4
 utils/test/src/ui/cli/unit/vim/test_vim/test_vim.c	1
-utils/test/src/ui/cli/unit/watch/test_watch/test_watch.c	2
 utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c	3
 utils/test/src/ui/gui/base_test.c	5
 utils/test/src/ui/gui/bead_test.c	6

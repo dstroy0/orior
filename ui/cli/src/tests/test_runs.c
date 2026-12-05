@@ -176,7 +176,7 @@ EMBED_INLINE unsigned int test_seen_position(const TestRunsCtx *args)
     return CLI_TEST_SEEN_MAX;
 }
 
-int cli_test_visit(const CliTestRunsRunLengthCtx *args)
+static int cli_test_visit_run(const CliTestRunsRunLengthCtx *args)
 {
     const unsigned int place = EMBED_CALL(test_seen_position, TestRunsCtx, .run = args->run, .worker = args->worker_u32,
                                           .name = args->name, .length = args->length);
@@ -197,13 +197,57 @@ int cli_test_visit(const CliTestRunsRunLengthCtx *args)
     return fresh;
 }
 
-const char *cli_test_seen_outcome(const CliTestRunsRunLengthCtx *args)
+// One call of cli_test_visit as a job of the tests: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTestRunsRunLengthCtx *args;
+    int result;
+} CliTestsJobTestVisit;
+
+// the job of cli_test_visit, run by the thread that holds the claim of the tests
+static void cli_test_visit_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTestsJobTestVisit *const call = (CliTestsJobTestVisit *)context;
+    call->result = cli_test_visit_run(call->args);
+}
+
+int cli_test_visit(const CliTestRunsRunLengthCtx *args)
+{
+    CliTestsJobTestVisit call = {args, 0};
+    tests_run(cli_test_visit_job, &call);
+    return call.result;
+}
+
+static const char *cli_test_seen_outcome_run(const CliTestRunsRunLengthCtx *args)
 {
     const unsigned int place = EMBED_CALL(test_seen_position, TestRunsCtx, .run = args->run, .worker = args->worker_u32,
                                           .name = args->name, .length = args->length);
     const char *const outcome =
         ((place < CLI_TEST_SEEN_MAX) && (args->run->seen_name[place] != 0ULL)) ? args->run->seen_outcome[place] : NULL;
     return outcome;
+}
+
+// One call of cli_test_seen_outcome as a job of the tests: its arguments, and its result as the job ends
+typedef struct
+{
+    const CliTestRunsRunLengthCtx *args;
+    const char *result;
+} CliTestsJobTestSeenOutcome;
+
+// the job of cli_test_seen_outcome, run by the thread that holds the claim of the tests
+static void cli_test_seen_outcome_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    CliTestsJobTestSeenOutcome *const call = (CliTestsJobTestSeenOutcome *)context;
+    call->result = cli_test_seen_outcome_run(call->args);
+}
+
+const char *cli_test_seen_outcome(const CliTestRunsRunLengthCtx *args)
+{
+    CliTestsJobTestSeenOutcome call = {args, NULL};
+    tests_run(cli_test_seen_outcome_job, &call);
+    return call.result;
 }
 
 int cli_test_seen_any(const CliTestRunsRunLengthCtx *args)

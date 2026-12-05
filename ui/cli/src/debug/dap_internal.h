@@ -16,8 +16,8 @@ typedef struct CliDapCtx CliDapCtx;
 // the max bytes of what an adapter writes to its errors that the code keeps
 #define CLI_DAP_COMPLAINT 4096u
 
-// the adapter in orior's two queues, the slots of each one's ring as a two's power, and the max messages in flight.
-// Also the bytes that the slots take, the adapter's part of the rings block
+// the adapter in orior's two queues, the places of each one's ring as a two's power, and the max messages in flight.
+// Also the bytes that the places take, the adapter's part of the rings block
 #define CLI_DAP_QUEUES 2u
 #define CLI_DAP_RING_SHIFT 8u
 #define CLI_DAP_RING_SLOTS (1u << CLI_DAP_RING_SHIFT)
@@ -28,22 +28,28 @@ typedef struct CliDapCtx CliDapCtx;
 #define CLI_DAP_SOCKET 1u
 #define CLI_DAP_WITHIN 2u
 
-// A request that waits on its answer: its sequence number, whether the answer came, and the error it came with, empty
-// where none did. Also the message it came in, with its body, passed over as the request takes it and given back where
-// it never does
+// the states of a request that waits on its answer: free, asked, and with its answer or its error come
+#define CLI_DAP_WAIT_NONE 0u
+#define CLI_DAP_WAIT_ASKED 1u
+#define CLI_DAP_WAIT_CAME 2u
+
+// A request that waits on its answer: the state of its wait and its sequence number. Then the error that the answer
+// came with, empty where none did. Also the message that the answer came in, with its body. The request takes the
+// message, or the waiter gives it back where the request never does
 typedef struct
 {
-    int waiting;
+    unsigned int state;
     unsigned long long seq;
-    int answered;
     char error[1024];
     CliLspAnswer answer;
 } CliDapWaiter;
 
 // An adapter: whether its place is in use, how many reference it, and what it is. Also whether the end of the session
 // ends the program, its process or connection, and its input's writer. Also the next sequence number, the requests that
-// wait, what it wrote to its errors, and its readers that still read, woken by its wake. Also who receives it, and its
-// readers
+// wait, and what it wrote to its errors. The reader and the callers share these three, and only a job of the ring
+// `store` reads and writes them.
+//
+// Also its readers that still read, woken by its wake. Also who receives it, and its readers
 struct CliDap
 {
     int reserved;
@@ -57,6 +63,7 @@ struct CliDap
     CliSocket socket;
     CliLspWriter input;
     CliJobRing writes;
+    CliJobRing store;
     CliWake wake;
     unsigned long long next;
     CliDapWaiter waiters[CLI_DAP_WAITERS];

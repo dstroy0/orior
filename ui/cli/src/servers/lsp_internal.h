@@ -17,24 +17,32 @@
 typedef struct CliLspCtx CliLspCtx;
 typedef struct CliLspTypeCtx CliLspTypeCtx;
 
-// A request that waits on its answer: its id, the place where its answer goes, and whether the answer came. Also the
-// error it came with, empty where none did
+// the states of a request that waits on its answer: free, asked, and with its answer or its error come
+#define CLI_LSP_WAIT_NONE 0u
+#define CLI_LSP_WAIT_ASKED 1u
+#define CLI_LSP_WAIT_CAME 2u
+
+// A request that waits on its answer: the state of its wait, its id, and the place where its answer goes. Also the
+// error that it came with, empty where none did
 typedef struct
 {
-    int waiting;
+    unsigned int state;
     unsigned long long id;
     CliLspAnswer *answer;
-    int answered;
     char error[1024];
 } CliLspWaiter;
 
 // A server: whether its place is in use, how many reference it, its words, settings and process, and whether it ended.
-// Also the writer of its input, the next id, the requests that wait, and what it wrote to its errors. Also its readers
-// that still read, woken by its wake. Also what it reported it can do, in a movable cell of its size that goes back
-// with the server, and its bytes. Also its receiver and its readers.
+// Also the writer of its input, the next id, the requests that wait, and what it wrote to its errors.
+//
+// Also its readers that still read, woken by its wake. Also what it reported it can do, in a movable cell of its size
+// that goes back with the server, and its bytes. Also its receiver and its readers.
 //
 // Last are its name for the overseer, empty for none, and whether a stop or a let-go is under way. Then the methods
-// that its receiver takes, in the order of memor.cmp, each name zero-filled to its width, and their count
+// that its receiver takes, in the order of memor.cmp, each name zero-filled to its width, and their count.
+//
+// The reader and the callers share `ended`, the next id, the requests that wait, what the server wrote to its errors,
+// and `stopping`. Only a job of the ring `store` reads and writes them
 struct CliLsp
 {
     int reserved;
@@ -46,6 +54,7 @@ struct CliLsp
     int ended;
     CliLspWriter input;
     CliJobRing writes;
+    CliJobRing store;
     CliWake wake;
     unsigned long long next;
     CliLspWaiter waiters[CLI_LSP_WAITERS];

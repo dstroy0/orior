@@ -69,6 +69,8 @@ CliDap *cli_dap_position_alloc(void)
         memor.set(&(MemoriaCfg){.dst = dap->waiters, .val = 0, .bytes = sizeof(dap->waiters)});
         dap->complaint_size = 0ULL;
         EMBED_ATOMIC_STORE(&dap->read_state, 0u);
+        // the ring of the store that the readers and the callers share, begun empty
+        dap->store = (CliJobRing)CLI_JOB_RING_INIT(dap->store);
     }
     return dap;
 }
@@ -107,13 +109,13 @@ EMBED_INLINE int dap_member_string(const DapCtx *args)
 
 // a response passed to the request of `seq` that waits on it: `message` with its body in it, or its error. 1 where the
 // message went to the request, which gives it back
-EMBED_INLINE int dap_answer(const DapCtx *args)
+static int dap_answer_run(const DapCtx *args)
 {
     int transferred = 0;
     for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
     {
         CliDapWaiter *const waiter = &args->dap->waiters[at];
-        if (waiter->waiting && (waiter->seq == args->seq) && !waiter->answered)
+        if ((waiter->state == CLI_DAP_WAIT_ASKED) && (waiter->seq == args->seq))
         {
             if (args->error != NULL)
             {
@@ -127,12 +129,34 @@ EMBED_INLINE int dap_answer(const DapCtx *args)
                 waiter->answer = (CliLspAnswer){args->message, args->body, args->length};
                 transferred = 1;
             }
-            waiter->answered = 1;
+            waiter->state = CLI_DAP_WAIT_CAME;
             EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &args->dap->wake);
             break;
         }
     }
     return transferred;
+}
+
+// One call of dap_answer as a job of the store of the adapter: its arguments, and its result as the job ends
+typedef struct
+{
+    const DapCtx *args;
+    int result;
+} DapJobAnswer;
+
+// the job of dap_answer, run by the thread that holds the claim of the store of the adapter
+static void dap_answer_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    DapJobAnswer *const call = (DapJobAnswer *)context;
+    call->result = dap_answer_run(call->args);
+}
+
+EMBED_INLINE int dap_answer(const DapCtx *args)
+{
+    DapJobAnswer call = {args, 0};
+    cli_job_ring_run(&args->dap->store, dap_answer_job, &call);
+    return call.result;
 }
 
 // a response read: its request's sequence number, and its body where it succeeded. Else its error, from the body's
@@ -229,6 +253,23 @@ EMBED_INLINE void dap_reject(const DapCtx *args)
                      .count = 7u, .err_msg = &unsent);
 }
 
+// the job of the end of the reads, run by the thread that holds the claim of the store of the adapter. Each request
+// that still waits takes the error
+static void dap_stopped_job(void *context)
+{
+    // Explicit cast reads the context as the adapter and the error
+    const DapCtx *const args = (const DapCtx *)context;
+    for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
+    {
+        if (args->dap->waiters[at].state == CLI_DAP_WAIT_ASKED)
+        {
+            (void)cellul.copy(&(CatenaFinitaCfg){
+                .dst = args->dap->waiters[at].error, .src = args->error, .cap = sizeof(args->dap->waiters[at].error)});
+            args->dap->waiters[at].state = CLI_DAP_WAIT_CAME;
+        }
+    }
+}
+
 // What the adapter writes, read until it ends. The call receives each event, passes each response to its request, and
 // refuses each request of the adapter's own. Then it tells every request that still waits that the adapter stopped, and
 // receives its stop.
@@ -297,16 +338,8 @@ static void dap_read(void *context)
     {
         EMBED_CALL(cli_cols_internal.spawn_group_kill, CliColsCtx, .spawned_read = &dap->spawned);
     }
-    for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
-    {
-        if (dap->waiters[at].waiting && !dap->waiters[at].answered)
-        {
-            (void)cellul.copy(&(CatenaFinitaCfg){.dst = dap->waiters[at].error,
-                                                 .src = was_refused ? refusal : cli_message("dap.adapter-stopped"),
-                                                 .cap = sizeof(dap->waiters[at].error)});
-            dap->waiters[at].answered = 1;
-        }
-    }
+    DapCtx stopped = {.dap = dap, .error = was_refused ? refusal : cli_message("dap.adapter-stopped")};
+    cli_job_ring_run(&dap->store, dap_stopped_job, &stopped);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &dap->wake);
     dap->emit(dap->context, "adapterStopped", "null", 4ULL);
     platform_pool_pass_left(&pass);
@@ -351,10 +384,20 @@ EMBED_INLINE void dap_complaint_store(const DapCtx *args)
     }
 }
 
+// the job of dap_complaint_store, run by the thread that holds the claim of the store of the adapter
+static void dap_complaint_store_job(void *context)
+{
+    // Explicit cast reads the context as the arguments of the store
+    dap_complaint_store((const DapCtx *)context);
+}
+
 // a line the pipe's reader cut from the program adapter's errors, stored
 static void dap_complaint_each(void *context, const char *line, unsigned long long used)
 {
-    EMBED_CALL(dap_complaint_store, DapCtx, .dap = (CliDap *)context, .line = line, .used = used);
+    // Explicit cast reads the context as the adapter
+    CliDap *const dap = (CliDap *)context;
+    DapCtx stored = {.dap = dap, .line = line, .used = used};
+    cli_job_ring_run(&dap->store, dap_complaint_store_job, &stored);
 }
 
 // what the program adapter writes to its errors, read until it ends, line by line. The call stores a line longer than
@@ -384,6 +427,71 @@ void cli_dap_readers_start(const CliDapCtx *args)
     }
 }
 
+// One look at the waiter of a request as a job of the store of the adapter: the adapter, the waiter, and its sequence
+// number. Then whether its answer or its error came, its error, and the message of its answer, as the job ends
+typedef struct
+{
+    CliDap *dap;
+    CliDapWaiter *waiter;
+    unsigned long long seq;
+    int came;
+    char error[1024];
+    CliLspAnswer answer;
+} DapJobWaiter;
+
+// the job that takes the next sequence number and a free waiter, and gives the waiter to the reader as asked
+static void dap_claim_job(void *context)
+{
+    // Explicit cast reads the context as the claim that the job does
+    DapJobWaiter *const claim = (DapJobWaiter *)context;
+    claim->seq = claim->dap->next;
+    claim->dap->next += 1ULL;
+    claim->waiter = NULL;
+    for (unsigned int at = 0u; (at < CLI_DAP_WAITERS) && (claim->waiter == NULL); at += 1u)
+    {
+        claim->waiter = (claim->dap->waiters[at].state == CLI_DAP_WAIT_NONE) ? &claim->dap->waiters[at] : NULL;
+    }
+    if (claim->waiter != NULL)
+    {
+        claim->waiter->seq = claim->seq;
+        claim->waiter->error[0] = '\0';
+        claim->waiter->answer = (CliLspAnswer){NULL, NULL, 0ULL};
+        claim->waiter->state = CLI_DAP_WAIT_ASKED;
+    }
+}
+
+// the job that finds the waiter of the sequence number, and reads whether its answer or its error came
+static void dap_came_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    DapJobWaiter *const look = (DapJobWaiter *)context;
+    look->waiter = NULL;
+    for (unsigned int at = 0u; (at < CLI_DAP_WAITERS) && (look->waiter == NULL); at += 1u)
+    {
+        const CliDapWaiter *const waiter = &look->dap->waiters[at];
+        look->waiter =
+            ((waiter->state != CLI_DAP_WAIT_NONE) && (waiter->seq == look->seq)) ? &look->dap->waiters[at] : NULL;
+    }
+    look->came = (look->waiter != NULL) && (look->waiter->state == CLI_DAP_WAIT_CAME);
+}
+
+// the job that reads out the waiter and gives it back free. An answer that comes after it finds no request that waits
+static void dap_taken_job(void *context)
+{
+    // Explicit cast reads the context as the look that the job does
+    DapJobWaiter *const look = (DapJobWaiter *)context;
+    look->came = 0;
+    if ((look->waiter == NULL) || (look->waiter->state == CLI_DAP_WAIT_NONE) || (look->waiter->seq != look->seq))
+    {
+        return;
+    }
+    look->came = (look->waiter->state == CLI_DAP_WAIT_CAME);
+    memor.cpy(&(MemoriaCfg){.dst = look->error, .src = look->waiter->error, .bytes = sizeof(look->error)});
+    look->answer = look->waiter->answer;
+    look->waiter->answer = (CliLspAnswer){NULL, NULL, 0ULL};
+    look->waiter->state = CLI_DAP_WAIT_NONE;
+}
+
 int cli_dap_on_send(const CliDapErrMsgCommandCfg *args)
 {
     unsigned long long *seq = args->seq_pointer;
@@ -391,26 +499,10 @@ int cli_dap_on_send(const CliDapErrMsgCommandCfg *args)
     const int none = (args->length == 0ULL) ||
                      ((args->length == 4ULL) &&
                       (memor.cmp(&(MemoriaCfg){.src = args->arguments, .other = "null", .bytes = 4u}) == 0));
-    *seq = args->dap->next;
-    args->dap->next += 1ULL;
-    CliDapWaiter *waiter = NULL;
-    {
-        unsigned int at = 0u;
-        while ((at < CLI_DAP_WAITERS) && (waiter == NULL))
-        {
-            waiter = args->dap->waiters[at].waiting ? NULL : &args->dap->waiters[at];
-            at += 1u;
-        }
-    }
-    if (waiter != NULL)
-    {
-        waiter->waiting = 1;
-        waiter->seq = *seq;
-        waiter->answered = 0;
-        waiter->error[0] = '\0';
-        waiter->answer = (CliLspAnswer){NULL, NULL, 0ULL};
-    }
-    if (waiter == NULL)
+    DapJobWaiter claim = {args->dap, NULL, 0ULL, 0, "", {NULL, NULL, 0ULL}};
+    cli_job_ring_run(&args->dap->store, dap_claim_job, &claim);
+    *seq = claim.seq;
+    if (claim.waiter == NULL)
     {
         mmgr_line_put(args->err_msg, cli_message("dap.no-more-requests-wait"));
         return 0;
@@ -429,7 +521,7 @@ int cli_dap_on_send(const CliDapErrMsgCommandCfg *args)
     if (!EMBED_CALL(cli_lsp_writer_lock.send_parts, CliLspWriterLockCfg, .writer = &args->dap->input, .parts = parts,
                     .count = 7u, .err_msg = args->err_msg))
     {
-        waiter->waiting = 0;
+        cli_job_ring_run(&args->dap->store, dap_taken_job, &claim);
         return 0;
     }
     return 1;
@@ -440,40 +532,30 @@ int cli_dap_wait(const CliDapErrMsgCommandSeqCfg *args)
     CliLspAnswer *answer = args->answer;
     *answer = (CliLspAnswer){NULL, NULL, 0ULL};
     const unsigned long long until = cli_clock_milliseconds() + args->wait;
-    CliDapWaiter *waiter = NULL;
-    unsigned int at = 0u;
-    while ((at < CLI_DAP_WAITERS) && (waiter == NULL))
-    {
-        waiter = (args->dap->waiters[at].waiting && (args->dap->waiters[at].seq == args->seq)) ? &args->dap->waiters[at]
-                                                                                               : NULL;
-        at += 1u;
-    }
+    DapJobWaiter look = {args->dap, NULL, args->seq, 0, "", {NULL, NULL, 0ULL}};
     // the call reads the wake before the test. Thus an answer that comes between the two ends the wait at once
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &args->dap->wake);
         const unsigned long long now = cli_clock_milliseconds();
-        if ((waiter == NULL) || waiter->answered || (now >= until))
+        cli_job_ring_run(&args->dap->store, dap_came_job, &look);
+        if ((look.waiter == NULL) || look.came || (now >= until))
         {
             break;
         }
         (void)EMBED_CALL(cli_wake_internal.wake_wait_seen_for, CliWakeCtx, .wake = &args->dap->wake, .seen = seen,
                          .milliseconds_u64 = until - now);
     }
-    const int answered = (waiter != NULL) && waiter->answered;
-    const int failed = answered && (waiter->error[0] != '\0');
+    cli_job_ring_run(&args->dap->store, dap_taken_job, &look);
+    const int answered = look.came;
+    const int failed = answered && (look.error[0] != '\0');
     if (failed)
     {
-        mmgr_line_put(args->err_msg, waiter->error);
+        mmgr_line_put(args->err_msg, look.error);
     }
     else if (answered)
     {
-        *answer = waiter->answer;
-        waiter->answer = (CliLspAnswer){NULL, NULL, 0ULL};
-    }
-    if (waiter != NULL)
-    {
-        waiter->waiting = 0;
+        *answer = look.answer;
     }
     if (!answered)
     {
@@ -503,8 +585,11 @@ int cli_dap_request(const CliDapErrMsgCfg *args)
                       .err_msg = args->err_msg);
 }
 
-void cli_dap_complaint(const CliDapCfg *args)
+// the job that puts the last line that the adapter wrote to its errors into the caller's line
+static void dap_complaint_read_job(void *context)
 {
+    // Explicit cast reads the context as the arguments of the read
+    const CliDapCfg *const args = (const CliDapCfg *)context;
     unsigned long long end = args->dap->complaint_size;
     while ((end > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
@@ -516,6 +601,12 @@ void cli_dap_complaint(const CliDapCfg *args)
     start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->dap->complaint,
                        .at = start, .set = "\n");
     mmgr_line_put_n(args->out, args->dap->complaint + start, end - start);
+}
+
+void cli_dap_complaint(const CliDapCfg *args)
+{
+    // Explicit cast passes the arguments as the job's context, which the job reads and does not change
+    cli_job_ring_run(&args->dap->store, dap_complaint_read_job, (void *)args);
 }
 
 void cli_dap_end(const CliDapCtx *args)

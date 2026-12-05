@@ -1,11 +1,14 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_highlight.c: a JSON line containing a string of thousands of characters colors; a line is colored by its rules,
-// each token a run of its own; a state carries to the next line; columns count as the page counts them; a rule reads
-// its groups and a grammar its includes; what matches no rule has no token; a grammar's leaves are returned a line at a
-// time; colorings run at once, beside one another and within one another, and a grammar stored again while one reads
-// it; a language plugin's grammar is stored under its id's key; and the C, Python, Rust and JavaScript grammars name a
-// function's parameters, their types and a body's locals
+// test_highlight.c: the checks of the coloring. A JSON line with a string of thousands of characters colors. The rules
+// of a line color it, each token a run of its own. A state carries to the next line. Columns count as the page counts
+// them. A rule reads its groups, and a grammar reads its includes.
+//
+// What matches no rule has no token. A grammar gives its leaves a line at a time. Colorings run at once, beside one
+// another and within one another. A grammar takes a new store while a coloring reads it. The store keeps the grammar of
+// a language plugin under the key of its id. The grammars of C, Python, Rust and JavaScript name the parameters of a
+// function, their types and the locals of a body
+#include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/editor/highlight.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/text/text.h"
@@ -49,8 +52,9 @@ static char s_state[256];
 static char s_runs[1u << 16u];
 
 // Work beside a coloring that runs, on a thread of its own: what it does, and the wake that tells its end. The end is
-// 1 where the work ended and did its work, -1 where it ended and did not, and 0 before it ends. Last come the leaves
-// it colored
+// 1 where the work ended and did its work, -1 where it ended and did not, and 0 before it ends. It is -2 where the
+// coloring gave up on the work, and only a job of the ring of the aside reads and writes it. Last come the leaves it
+// colored
 static int (*s_aside_work)(void);
 static CliWake s_aside_wake = CLI_WAKE_INIT;
 static int s_aside_ended;
@@ -170,12 +174,68 @@ static int aside_stored(void)
     return grammar_stored("swapped", s_words, sizeof(s_words) - 1u, NULL);
 }
 
+// the ring of the jobs that read and write the end of the aside's work
+static CliJobRing s_aside_jobs = CLI_JOB_RING_INIT(s_aside_jobs);
+
+// One job on the end of the aside's work: the end to set, or the end as the job ends
+typedef struct
+{
+    int ended;
+} AsideJobEnd;
+
+// the job that sets the end of the aside's work
+static void aside_ended_set_job(void *context)
+{
+    // Explicit cast reads the context as the job on the end
+    const AsideJobEnd *const call = (const AsideJobEnd *)context;
+    s_aside_ended = call->ended;
+}
+
+// the job that reads the end of the aside's work
+static void aside_ended_read_job(void *context)
+{
+    // Explicit cast reads the context as the job on the end
+    AsideJobEnd *const call = (AsideJobEnd *)context;
+    call->ended = s_aside_ended;
+}
+
+// the job that gives up on the aside's work where it did not end, and reads the end
+static void aside_given_up_job(void *context)
+{
+    // Explicit cast reads the context as the job on the end
+    AsideJobEnd *const call = (AsideJobEnd *)context;
+    s_aside_ended = (s_aside_ended == 0) ? -2 : s_aside_ended;
+    call->ended = s_aside_ended;
+}
+
+// the end of the aside's work set to `ended`
+static void aside_ended_set(int ended)
+{
+    AsideJobEnd call = {ended};
+    cli_job_ring_run(&s_aside_jobs, aside_ended_set_job, &call);
+}
+
+// the end of the aside's work
+static int aside_ended_read(void)
+{
+    AsideJobEnd call = {0};
+    cli_job_ring_run(&s_aside_jobs, aside_ended_read_job, &call);
+    return call.ended;
+}
+
+// the aside's work given up on where it did not end
+static void aside_given_up(void)
+{
+    AsideJobEnd call = {0};
+    cli_job_ring_run(&s_aside_jobs, aside_given_up_job, &call);
+}
+
 // the aside's work done and its end reported
 static void aside_run(void *context)
 {
     (void)context;
     const int done = s_aside_work();
-    s_aside_ended = done ? 1 : -1;
+    aside_ended_set(done ? 1 : -1);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_aside_wake);
 }
 
@@ -185,18 +245,21 @@ static void leaves_waiting(const CliLeavesEachCfg *args)
 {
     static CliThread s_thread = {aside_run, NULL, PLATFORM_PRIORITY_WORK};
     leaves_recorded(args);
-    const int first = s_aside_ended == 0;
+    const int first = aside_ended_read() == 0;
     const unsigned long long until = cli_clock_milliseconds() + 5000ULL;
     if (first && EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread))
     {
-        for (unsigned long long now = cli_clock_milliseconds(); (s_aside_ended == 0) && (now < until);
+        for (unsigned long long now = cli_clock_milliseconds(); (aside_ended_read() == 0) && (now < until);
              now = cli_clock_milliseconds())
         {
             (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_aside_wake,
                              .milliseconds_u64 = until - now);
         }
     }
-    s_aside_ended = (first && (s_aside_ended == 0)) ? -2 : s_aside_ended;
+    if (first)
+    {
+        aside_given_up();
+    }
 }
 
 // two lines of the grammar under `key` colored, with the aside's work `work` beside the first. Their leaves go into
@@ -210,12 +273,12 @@ static int colored_adjacent(const char *key, int (*work)(void), char *leaves, un
     VerbaLinea ended_line = {ended, sizeof(ended), 0ULL};
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     s_aside_work = work;
-    s_aside_ended = 0;
+    aside_ended_set(0);
     const int returned = EMBED_CALL(cli_highlight_key.leaves, CliHighlightKeyCfg, .key = key, .state = "root",
                                     .lines = s_lines, .count = 2u, .ends = 0, .each = leaves_waiting, .context = &out,
                                     .ended = &ended_line, .err_msg = &err_msg);
     (void)mmgr_line_finish(&out);
-    return returned && (s_aside_ended == 1);
+    return returned && (aside_ended_read() == 1);
 }
 
 // a line colored and its leaves recorded on the thread of a coloring that runs: the call returns them. The coloring
