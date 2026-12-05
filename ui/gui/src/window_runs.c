@@ -276,7 +276,8 @@ int window_breakpoint_run(const GuiWindowCtx *args)
         const char *stop = NULL;
         const unsigned long long line =
             (count >= 2u) ? cellul.to_ulong(&(TransfiguroCfg){.src = words[1], .end = &stop}) : 0ULL;
-        const int placed = (stop != NULL) && (stop != words[1]) && (line > 0ULL);
+        // the whole word is the number, as Attach to Process reads its process's
+        const int placed = (stop != NULL) && (stop != words[1]) && (*stop == '\0') && (line > 0ULL);
         if (!placed)
         {
             cli_notice_post(&(CliNoticesCfg){.text = cli_message("window-runs.type-file-path-line"), .failed = 1});

@@ -1057,9 +1057,9 @@ void test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_l
     TEST_ASSERT_EQUAL_UINT(4u, cli_breakpoints_count());
     TEST_ASSERT_TRUE(breakpoint_ran("breakpoint-remove", edit, 2u));
     TEST_ASSERT_EQUAL_UINT(3u, cli_breakpoints_count());
-    // a line that is no number, a line 0, and no line: the notice says how to name one
-    static const char *const s_lines[2] = {"x", "0"};
-    for (unsigned int at = 0u; at < 2u; at += 1u)
+    // a line that is no number, a line 0, a number with more after it, and no line: the notice says how to name one
+    static const char *const s_lines[3] = {"x", "0", "4x"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         s_notice[0] = '\0';
         const char *const words[2] = {"b.c", s_lines[at]};
