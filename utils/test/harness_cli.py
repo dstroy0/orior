@@ -177,9 +177,7 @@ def checks_env(a):
 
 def library_archive(folder):
     """The path of impero's archive in build/cli/<folder>."""
-    with open(os.path.join(ROOT, "bin_names.tsv"), encoding="utf-8") as names:
-        cli_name = next(line.split("\t")[1] for line in names if line.startswith("cli\t"))
-    return os.path.join(ROOT, "build", "cli", folder, "lib" + cli_name + ".a")
+    return os.path.join(ROOT, "build", "cli", folder, "lib" + harness_unity.program_name(ROOT, "cli") + ".a")
 
 
 def cmd_cli_test(a):
@@ -191,8 +189,9 @@ def cmd_cli_test(a):
     # the suites that fake a tool in Python run it with the harness's own interpreter
     os.environ["ORIOR_TEST_PYTHON"] = sys.executable
 
-    def library_built(target):
-        """impero's library built for `target` through ui/cli/build.sh: its archive, or None where the build failed."""
+    def library_built(target, window):
+        """impero's library built for `target` through ui/cli/build.sh, and the window's archive where `window` is true:
+        impero's archive, or None where a build failed."""
         code = streamed([bash(), CLI_BUILD, "library", target], env=build_env)
         if code != 0:
             print("the library's build ended with %d" % code, flush=True)
@@ -201,6 +200,10 @@ def cmd_cli_test(a):
         code = streamed([bash(), CLI_BUILD, target], env=build_env)
         if code != 0:
             print("the program's build ended with %d" % code, flush=True)
+            return None
+        code = streamed([bash(), CLI_BUILD, "window-library", target], env=build_env) if window else 0
+        if code != 0:
+            print("the window's archive's build ended with %d" % code, flush=True)
             return None
         return library_archive(target + (("-" + a.sanitize) if a.sanitize else ""))
 
@@ -212,9 +215,12 @@ def coverage_env():
     return dict(os.environ, ORIOR_COVERAGE="1")
 
 
-def coverage_library_built(target):
-    """impero's library built for coverage for `target`: its archive, or None where the build failed."""
+def coverage_library_built(target, window):
+    """impero's library built for coverage for `target`, and the window's archive where `window` is true: impero's
+    archive, or None where a build failed."""
     if streamed([bash(), CLI_BUILD, "library", target], env=coverage_env()) != 0:
+        return None
+    if window and (streamed([bash(), CLI_BUILD, "window-library", target], env=coverage_env()) != 0):
         return None
     return library_archive(target + "-coverage")
 

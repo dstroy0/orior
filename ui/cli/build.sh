@@ -11,9 +11,10 @@
 #
 # `build.sh library [target]` archives all the same objects except the program's entry into
 # build/cli/<target>/lib$CLI_NAME.a, for the checks to link. For an MSVC target, it also writes $CLI_NAME.lib beside it.
-# `build.sh window [target]` builds the window, ui/gui/src, with the same objects into build/cli/<target>/$GUI_NAME. The
-# CMake of orior builds MMgr for each target into build/orior_cmake/<target>, and the objects of its modules join the
-# CLI's.
+# `build.sh window [target]` builds the window, ui/gui/src, with the same objects into build/cli/<target>/$GUI_NAME.
+# `build.sh window-library [target]` archives the window's objects, without its entry, into
+# build/cli/<target>/lib$GUI_NAME.a. A suite of ui/gui links it ahead of the library. The CMake of orior builds MMgr for
+# each target into build/orior_cmake/<target>, and the objects of its modules join the CLI's.
 set -u
 # A build is a guest of the machine: it runs niced, below the window and the host's own work. Those take the processor
 # back from it the moment they want it.
@@ -126,20 +127,26 @@ case "$(uname -s)" in
 esac
 LIBRARY=0
 WINDOW=0
+WINDOW_LIBRARY=0
 if [[ "${1:-}" = "library" ]]; then
     LIBRARY=1
     shift
 elif [[ "${1:-}" = "window" ]]; then
     WINDOW=1
     shift
+elif [[ "${1:-}" = "window-library" ]]; then
+    WINDOW=1
+    WINDOW_LIBRARY=1
+    shift
 fi
 TARGET="${1:-$HOST}"
 GUI_NAME="$(bin_named gui)"
 
 # The check stops the build before the first compile when the machine does not have a program, a header or a
-# submodule. It tells the developer what to install.
+# submodule. It tells the developer what to install. The window's archive links no icon, and so it needs no more than
+# the library
 source "$HERE/build_needs.sh"
-build_needs_met "$WINDOW" "$TARGET" || exit 1
+build_needs_met "$((WINDOW && !WINDOW_LIBRARY))" "$TARGET" || exit 1
 
 SOURCES=()
 while IFS= read -r source; do
@@ -469,13 +476,20 @@ if [[ "$WINDOW" = 1 ]]; then
     for part in "${BODY[@]}"; do
         GUI_SOURCES+=("$TOP/includes/platform/$part")
     done
+    # the archive leaves out the window's entry, since a suite that links it has an entry of its own
     while IFS= read -r source; do
         case "$source" in
             */input_event.c) ;;
+            */ui/gui/src/main.c) [[ "$WINDOW_LIBRARY" = 1 ]] || GUI_SOURCES+=("$source") ;;
             *) GUI_SOURCES+=("$source") ;;
         esac
     done < <(find "$TOP/ui/gui/src" -name '*.c' | sort)
     compiled "$TARGET" "$OUT/window_objects" "${GUI_SOURCES[@]}"
+    if [[ "$WINDOW_LIBRARY" = 1 ]]; then
+        archived "$OUT/lib$GUI_NAME.a" "${OBJECTS[@]}" || { echo "  build failed: the window was not archived"; exit 1; }
+        echo "  built ${OUT#"$TOP/"}/lib$GUI_NAME.a"
+        exit 0
+    fi
     # on Windows the program's resources, its icon, compiled from ui/gui/src/orior.rc and linked with the objects
     RESOURCES=()
     case "$TARGET" in

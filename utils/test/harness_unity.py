@@ -16,10 +16,13 @@ The coverage build builds the library, the suites, the program and the window wi
 the suites built for coverage. The coverage report merges their counts through gcovr into
 build/sonarqube/coverage.xml.
 
-A suite is a directory, utils/test/src/ui/cli/unit/<module>/test_<module>/. It holds one test_<module>.c with
-file-scope `void test_<name>(void)` cases, and the generated unity_runner.c beside it. The generator reads case names out
-of the source text: a function it does not collect never runs and the suite still passes. The command reports a near
-miss, which fails the run. It fetches Unity once into build/unity at the tag that MMgr's suites pin.
+A suite is a directory test_<name>/ under utils/test, at the place of its source, as harness_mirror.py writes it. It
+holds one test_<name>.c with file-scope `void test_<case>(void)` cases, and the generated unity_runner.c beside it. Each
+suite links the library. A suite under utils/test/ui/gui links the window's archive ahead of it. The harness builds that
+archive for a run that holds such a suite.
+
+The generator reads case names out of the source text: a function it does not collect never runs and the suite still
+passes. The command reports a near miss, which fails the run. It fetches Unity once into build/unity at the tag that MMgr's suites pin.
 """
 
 import collections
@@ -48,6 +51,12 @@ SUPPORT = os.path.join(SUITES, "support", "cli_unity.c")
 RUNNER_OPTIONS = os.path.join(SUITES, "support", "unity_runner.yml")
 # The suffix of a coverage build's folders, as ORIOR_COVERAGE names them in ui/cli/build.sh.
 COVERAGE = "-coverage"
+# The folder of the suites of the window's sources. Such a suite links the window's archive ahead of the library, as
+# `ui/cli/build.sh window-library` builds it
+WINDOW_SUITES = os.path.join(SUITES_FOUND, "ui", "gui")
+# The window block's parts of the program's own, as WINDOW_WORDS in ui/cli/build.sh gives them. Every suite takes them,
+# as the library does. Thus a suite sees the block that the library has
+WINDOW_WORDS = ["-DGUI_BLOCK_PARTS_OWN(part_)=part_(TAB_BEADS,2u)"]
 
 # The seconds that a suite runs at max before the harness stops it. A suite under a sanitizer gets four times as long.
 # The thread sanitizer runs code up to fifteen times slower, and the builds of the other suites share the processors
@@ -125,6 +134,33 @@ def host_target():
     return machine + "-unknown-linux-gnu", "", ["-nostdlib", "-static"]
 
 
+def window_libraries(target):
+    """The system's libraries that the window links on `target`, as ui/cli/build.sh links them, without the program's
+    own subsystem and entry."""
+    if "windows" in target:
+        return ["-lgdi32", "-ldwmapi", "-ld3d12", "-ldxgi", "-ldxguid"]
+    if "darwin" in target:
+        return ["-lobjc", "-framework", "AppKit", "-framework", "QuartzCore", "-framework", "CoreGraphics", "-framework", "CoreFoundation"]
+    return []
+
+
+def program_name(root, program_id):
+    """The name of the program `program_id` that the tree builds, as bin_names.tsv at the top of the tree gives it."""
+    with open(os.path.join(root, "bin_names.tsv"), encoding="utf-8") as names:
+        return next(line.split("\t")[1] for line in names if line.startswith(program_id + "\t"))
+
+
+def window_archive(root, library):
+    """The window's archive beside the library at `library`, as `ui/cli/build.sh window-library` writes it."""
+    return os.path.join(os.path.dirname(library), "lib" + program_name(root, "gui") + ".a")
+
+
+def window_suite(root, suite_dir):
+    """Whether the suite in `suite_dir` tests a source of the window."""
+    relative = os.path.relpath(suite_dir, root)
+    return (relative == WINDOW_SUITES) or relative.startswith(WINDOW_SUITES + os.sep)
+
+
 def link_words(root):
     """The thin LTO link flags matching ui/cli/lto_words.sh. The library is bitcode, and a suite links it through lld."""
     cache = os.path.join(root, "build", "lto_cache").replace("\\", "/")
@@ -147,7 +183,8 @@ def compile_words(root):
     mmgr = os.path.join(root, "includes", "mmgr")
     words = ["-I", root, "-I", os.path.join(mmgr, "include"), "-I", os.path.join(mmgr, "src"), "-I", os.path.join(root, "includes", "embedded_types", "include"),
              "-DMMGR_ENABLE_DMA=0", "-DMMGR_ENABLE_EXTRAM=0", "-DMMGR_ALIGN_BYTES=32", "-DMMGR_ENABLE_HW_MEM_CAPACITY_CB=1", "-DMMGR_CARCER_OWNERS=1024u",
-             "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u"]
+             "-DMMGR_CARCER_REGIONS=16u", "-DMMGR_CARCER_REGION_BYTES=4194304u", "-DMMGR_CARCER_LARGE_REGION_BYTES=68157440u",
+             *WINDOW_WORDS]
     # the atomics of AArch64 on Linux inline, as atomic_words_of in ui/cli/build.sh writes them: the outline helpers
     # need the C library
     if sys.platform.startswith("linux") and os.uname().machine == "aarch64":
@@ -249,27 +286,37 @@ def tree_ids(root):
     return ids
 
 
+def archive_digest(path):
+    """The SHA-1 of the bytes of the file at `path`, which git does not track, or of no bytes where there is none."""
+    digest = hashlib.sha1()
+    if os.path.isfile(path):
+        with open(path, "rb") as archive:
+            for piece in iter(lambda: archive.read(1 << 20), b""):
+                digest.update(piece)
+    return digest.hexdigest()
+
+
 def suite_keys(root, library):
     """What every suite's key shares. It holds the ids of every header that a suite can include, the tag of Unity, and
-    the library's bytes, which git does not track. The ids of every file under KEYED_TOPS ride along for each
-    suite's own."""
+    the library's bytes. The window's archive's bytes go apart, into the keys of the window's suites alone. The ids of
+    every file under KEYED_TOPS ride along for each suite's own."""
     ids = tree_ids(root)
     shared = hashlib.sha1()
     for path in sorted(path for path in ids if path.endswith((".h", ".inc"))):
         shared.update(("%s %s\n" % (path, ids[path])).encode("utf-8", "surrogateescape"))
     shared.update(UNITY_TAG.encode())
-    with open(library, "rb") as archive:
-        for piece in iter(lambda: archive.read(1 << 20), b""):
-            shared.update(piece)
-    return ids, shared.hexdigest()
+    shared.update(archive_digest(library).encode())
+    return ids, shared.hexdigest(), archive_digest(window_archive(root, library))
 
 
 def suite_key(root, suite_dir, keys, command):
     """The key of one suite's build. It holds the shared key, the ids of the suite's files, the support file and the
-    runner's options, and the command's words. The generated runner comes from the source, the options and Unity, and
-    those stand for it."""
-    ids, shared = keys
+    runner's options, and the command's words. A suite of the window's also holds its archive's bytes. The generated
+    runner comes from the source, the options and Unity, and those stand for it."""
+    ids, shared, window = keys
     key = hashlib.sha1(shared.encode())
+    if window_suite(root, suite_dir):
+        key.update(window.encode())
     folder = os.path.relpath(suite_dir, root).replace("\\", "/") + "/"
     named = [path for path in ids if path.startswith(folder) and not path.endswith("/" + GENERATED_RUNNER)]
     for path in sorted(named) + [SUPPORT.replace("\\", "/"), RUNNER_OPTIONS.replace("\\", "/")]:
@@ -298,10 +345,15 @@ def suite_built(root, suite_dir, unity, library, target, suffix, libraries, run,
                       "-include", os.path.join(root, SUITES, "support", "cli_unity_jump.h"),
                       "-DUNITY_TEST_PROTECT()=(cli_unity_setjmp(cli_unity_jump_frame) == 0)",
                       "-DUNITY_TEST_ABORT()=cli_unity_longjmp(cli_unity_jump_frame, 1)"]
+    # a suite of the window's links the window's archive ahead of the library, whose calls the window makes. It also
+    # links the system's libraries that the window needs
+    linked = [library]
+    if window_suite(root, suite_dir):
+        linked = [window_archive(root, library), library, *window_libraries(target)]
     command = [os.environ.get("CC", "clang"), "--target=" + target, "-std=c11", *flags, *compile_words(root),
                # Unity's default includes <stdnoreturn.h>, whose `noreturn` macro breaks `__declspec(noreturn)` in the MSVC headers
                "-I", os.path.join(unity, "src"), "-DUNITY_INCLUDE_DOUBLE", "-DUNITY_NORETURN=_Noreturn", *no_library, source, runner,
-               os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), library, *libraries]
+               os.path.join(unity, "src", "unity.c"), os.path.join(root, SUPPORT), *linked, *libraries]
     key = suite_key(root, suite_dir, keys, command) if keys is not None else None
     program = os.path.join(run, name + (("-" + key) if key else "") + suffix)
     if key and os.path.isfile(program):
@@ -404,8 +456,9 @@ def totals_printed(suites, tests, failures, failing, label="cli"):
 
 
 def run_suites(root, names, library_built, sanitize=""):
-    """Every suite named built and run, under the sanitizer named where one is. `library_built(target)` builds impero for the target
-    and answers its archive, or None. Prints a line for each suite and the totals, and answers the process's exit code."""
+    """Every suite named built and run, under the sanitizer named where one is. `library_built(target, window)` builds impero for the
+    target, and the window's archive too where `window` is true, and answers impero's archive, or None. Prints a line for each
+    suite and the totals, and answers the process's exit code."""
     lowered_priority()
     target, suffix, libraries = host_target()
     # A sanitized suite of Linux links the C library that the sanitizer's runtime needs. It takes the entry that
@@ -414,7 +467,8 @@ def run_suites(root, names, library_built, sanitize=""):
     hosted = bool(sanitize) and (target.endswith("-linux-gnu") or target.endswith("-linux-musl"))
     if hosted:
         libraries = []
-    library = library_built(target)
+    suites = suite_dirs(root, names)
+    library = library_built(target, any(window_suite(root, suite_dir) for suite_dir in suites))
     if library is None:
         return 1
     unity = unity_folder(root)
@@ -431,7 +485,6 @@ def run_suites(root, names, library_built, sanitize=""):
     tests = 0
     failures = 0
     failing = []
-    suites = suite_dirs(root, names)
     # A tree that is no checkout of git, as a container's copy, has no ids to key a suite with: each suite builds again
     checkout = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=root, capture_output=True, check=False).returncode == 0
     keys = suite_keys(root, library) if checkout else None
@@ -463,17 +516,18 @@ def coverage_folders(root, target):
 
 def coverage_built(root, names, library_built):
     """Every suite named built for coverage and not run, for a build wrapper to record, apart from what a test compiles.
-    `library_built(target)` builds impero for coverage and answers its archive, or None. Answers the process's exit code."""
+    `library_built(target, window)` builds impero for coverage, and the window's archive too where `window` is true, and
+    answers impero's archive, or None. Answers the process's exit code."""
     lowered_priority()
     target, suffix, libraries = host_target()
-    library = library_built(target)
+    suites = suite_dirs(root, names)
+    library = library_built(target, any(window_suite(root, suite_dir) for suite_dir in suites))
     if library is None:
         return 1
     unity = unity_folder(root)
     run = run_folder(root, COVERAGE)
     os.makedirs(run, exist_ok=True)
     flags = coverage_words()
-    suites = suite_dirs(root, names)
     # coverage_ran finds each program by the suite's name alone, and a coverage build carries no key
     keys = None
     failing = []

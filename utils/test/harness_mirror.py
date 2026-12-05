@@ -15,7 +15,8 @@ that is at no source's path. The command `write` writes the suite of each source
 Unity runner. With --all, it writes the suite of each source that has none.
 
 The suite of the source ui/cli/src/editor/cli_pages.c is utils/test/ui/cli/src/editor/test_cli_pages/test_cli_pages.c,
-as the suites of MMgr's test/unit are at the paths of its sources. A .cu source has a suite in a .cu that nvcc compiles. The
+as the suites of MMgr's test/unit are at the paths of its sources. A suite of ui/gui links the window's archive ahead of the
+library (harness_unity.py). A .cu source has a suite in a .cu that nvcc compiles. The
 call writes a suite only where none is. A suite that it writes holds one case that Unity ignores and names the source.
 Thus the run counts each source that has no case yet, and no ignored case passes for a test.
 
@@ -91,7 +92,8 @@ def skeleton(root, path):
     """The text of a new suite for the source at `path`: its head, its includes and one case that Unity ignores."""
     name = os.path.basename(suite_of(path))
     stem = os.path.splitext(os.path.basename(path))[0]
-    cli = path.startswith("ui/cli/")
+    # the window's sources take their cells from the pool of the CLI's, as the CLI's do
+    cli = path.startswith(("ui/cli/", "ui/gui/"))
     header = header_of(root, path)
     lines = [HEAD + "// %s: the cases of one source, named below.\n"
              "// Each function of the source gets a case that shows what it does. The source:\n// %s\n" % (name, path)]
