@@ -497,5 +497,6 @@ int cli_deploy_run(const CliDeployRootCfg *args)
         }
     }
     run_free(run);
+    g_platform_guard->buf_release(run, g_cli_deploy_owner);
     return done;
 }
