@@ -105,11 +105,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/ui/cli/src/debug/test_profile_pane/test_profile_pane.c");
   run_test(test_with_no_counts_one_notice_row_shows, "test_with_no_counts_one_notice_row_shows", 78);
   run_test(test_the_counts_make_the_table_the_most_time_first, "test_the_counts_make_the_table_the_most_time_first", 88);
-  run_test(test_a_function_in_a_recursion_counts_once_a_look, "test_a_function_in_a_recursion_counts_once_a_look", 115);
-  run_test(test_a_zoom_narrows_the_table_and_zoom_out_and_the_whole_run_widen_it, "test_a_zoom_narrows_the_table_and_zoom_out_and_the_whole_run_widen_it", 127);
-  run_test(test_two_functions_with_one_name_need_their_file_and_line, "test_two_functions_with_one_name_need_their_file_and_line", 154);
-  run_test(test_an_end_with_an_error_shows_the_last_error_line_as_a_failure, "test_an_end_with_an_error_shows_the_last_error_line_as_a_failure", 172);
-  run_test(test_the_reports_of_a_stopped_run_go_back_unread, "test_the_reports_of_a_stopped_run_go_back_unread", 183);
+  run_test(test_a_function_in_a_recursion_counts_once_a_look, "test_a_function_in_a_recursion_counts_once_a_look", 117);
+  run_test(test_a_zoom_narrows_the_table_and_zoom_out_and_the_whole_run_widen_it, "test_a_zoom_narrows_the_table_and_zoom_out_and_the_whole_run_widen_it", 129);
+  run_test(test_two_functions_with_one_name_need_their_file_and_line, "test_two_functions_with_one_name_need_their_file_and_line", 156);
+  run_test(test_an_end_with_an_error_shows_the_last_error_line_as_a_failure, "test_an_end_with_an_error_shows_the_last_error_line_as_a_failure", 174);
+  run_test(test_the_reports_of_a_stopped_run_go_back_unread, "test_the_reports_of_a_stopped_run_go_back_unread", 185);
 
   return UNITY_END();
 }

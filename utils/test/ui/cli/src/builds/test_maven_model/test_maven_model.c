@@ -121,7 +121,8 @@ void test_mavens_settings_are_made_where_there_are_none_and_left_where_there_are
                                  "          xsi:schemaLocation=\"http://maven.apache.org/SETTINGS/1.2.0 "
                                  "https://maven.apache.org/xsd/settings-1.2.0.xsd\">\n"
                                  "</settings>\n");
-    const int under_m2 = cellul.has(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .other = ".m2"});
+    const int under_m2 =
+        cellul.has(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path), .other = ".m2", .other_cap = sizeof(".m2")});
     TEST_ASSERT_TRUE(EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path,
                                 .bytes = "<settings/>\n", .size = 12u, .fresh = 1));
     const int again = EMBED_CALL(cli_path_text_err_msg_internal.home_file_ensure, CliPathTextErrMsgCtx, .path = path,

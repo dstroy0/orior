@@ -394,7 +394,9 @@ void tearDown(void)
 // whether `text` holds `part`
 static int holds(const char *text, const char *part)
 {
-    return cellul.find(&(CatenaFinitaCfg){.src = text, .other = part, .cap = CLI_POOL_BYTES}) != NULL;
+    // find takes the needle's length from other_cap. With no other_cap, the needle is empty and matches at once
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = text, .cap = CLI_UNITY_LENGTH(text), .other = part, .other_cap = CLI_POOL_BYTES}) != NULL;
 }
 
 // ---- a round ----

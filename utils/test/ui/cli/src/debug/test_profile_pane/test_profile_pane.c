@@ -108,8 +108,10 @@ void test_the_counts_make_the_table_the_most_time_first(void)
     CliProfilePaneStatus status;
     EMBED_CALL(cli_profile_pane.status, CliProfilePaneCfg, .status_out = &status);
     TEST_ASSERT_EQUAL_INT(0, status.failed);
-    TEST_ASSERT_NOT_NULL(
-        cellul.find(&(CatenaFinitaCfg){.src = status.text, .other = "10 samples over 1.2 s", .cap = status.length}));
+    TEST_ASSERT_NOT_NULL(cellul.find(&(CatenaFinitaCfg){.src = status.text,
+                                                        .cap = status.length,
+                                                        .other = "10 samples over 1.2 s",
+                                                        .other_cap = sizeof("10 samples over 1.2 s")}));
 }
 
 void test_a_function_in_a_recursion_counts_once_a_look(void)

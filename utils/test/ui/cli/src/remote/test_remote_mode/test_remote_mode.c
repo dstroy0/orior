@@ -924,9 +924,11 @@ static void declaration_seen(const CliEachFoundCfg *args)
 {
     DeclaredSeen *const seen = args->context;
     seen->count += 1u;
-    seen->file_seen = seen->file_seen ||
-                      ((args->path != NULL) &&
-                       cellul.has(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN, .other = seen->file}));
+    seen->file_seen =
+        seen->file_seen ||
+        ((args->path != NULL) &&
+         cellul.has(&(CatenaFinitaCfg){
+             .src = args->path, .cap = CLI_PATH_MAX_LEN, .other = seen->file, .other_cap = CLI_PATH_MAX_LEN}));
 }
 
 void test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link(void)
