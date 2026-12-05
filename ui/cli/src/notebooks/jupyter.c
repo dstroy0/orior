@@ -240,8 +240,11 @@ static int jupyter_connected_while(const JupyterCtx *args)
             return 1;
         }
         long long code = 0LL;
-        if (!args->kernel->ended && EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx,
-                                               .spawned = &args->kernel->spawned, .code = &code))
+        // The start hands its kernel to no caller before it returns, and no reader of the kernel writes ended. A
+        // connect that sets it returns 0 and ends the chain of connects. Thus ended is 0 here
+        if (!args->kernel->ended && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+            EMBED_CALL(cli_spawned_internal.spawn_poll, CliSpawnedCtx, .spawned = &args->kernel->spawned,
+                       .code = &code))
         {
             args->kernel->ended = 1;
             args->kernel->code = code;
