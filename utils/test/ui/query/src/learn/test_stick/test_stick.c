@@ -227,17 +227,22 @@ static void *persistent_refused(size_t size, const CellOwner *owner)
                                                                 : pool_guard()->persistent_buf_alloc(size, owner);
 }
 
+// whether each stand-in below reads the tree's own part, for the cases of the first suite test_query_learn. A macro's
+// own name in its body stays the tree's
+static int s_tree_own;
+
 // the source compiled here, with the test's runs, tools, writer and guard
 #define g_platform_guard s_test_guard
-#define query_loops_context_err_msg_name_run s_test_runs
-#define query_loops_err_msg_context s_test_tools
-#define query_loops_context_run s_test_run
-#define query_count_name_internal s_test_latest
-#define query_path_bytes_size_internal s_test_writer_file
-#define query_name_bytes_internal s_test_append
-#define query_count_err_msg_internal s_test_count
-#define query_text_internal s_test_print
-#define query_paths_internal s_test_paths
+#define query_loops_context_err_msg_name_run (*(s_tree_own ? &query_loops_context_err_msg_name_run : &s_test_runs))
+#define query_loops_err_msg_context (*(s_tree_own ? &query_loops_err_msg_context : &s_test_tools))
+#define query_loops_context_run (*(s_tree_own ? &query_loops_context_run : &s_test_run))
+#define query_count_name_internal (*(s_tree_own ? &query_count_name_internal : &s_test_latest))
+#define query_path_bytes_size_internal (*(s_tree_own ? &query_path_bytes_size_internal : &s_test_writer_file))
+#define query_name_bytes_internal (*(s_tree_own ? &query_name_bytes_internal : &s_test_append))
+#define query_count_err_msg_internal (*(s_tree_own ? &query_count_err_msg_internal : &s_test_count))
+#define query_text_internal (*(s_tree_own ? &query_text_internal : &s_test_print))
+#define query_paths_internal (*(s_tree_own ? &query_paths_internal : &s_test_paths))
+#include "ui/query/src/learn/learn_internal.h"
 #include "ui/query/src/learn/stick.c"
 #undef query_paths_internal
 #undef g_platform_guard
@@ -276,8 +281,9 @@ static int is_file(const char *path)
     return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
 
-void setUp(void)
+static void stick_set_up(void)
 {
+    s_tree_own = 0;
     cli_unity_begun();
     s_guard = *pool_guard();
     s_guard.persistent_buf_alloc = persistent_refused;
@@ -307,7 +313,7 @@ void setUp(void)
     s_why[0] = '\0';
 }
 
-void tearDown(void)
+static void stick_tear_down(void)
 {
     cli_unity_pool_emptied();
 }
@@ -614,4 +620,261 @@ void test_a_read_with_no_reader_or_run_or_end_answers_minus_one(void)
     s_fails = NULL;
     s_ends = 0;
     TEST_ASSERT_EQUAL_INT(-1, stick((const char *const[]){"read"}, 1u));
+}
+
+// ---- the cases of the first suite test_query_learn ----
+
+static const char *const s_engine[2] = {"engine", "more"};
+
+static QueryWords s_words;
+
+static QueryStickPaths query_learn_s_paths;
+
+static char s_error[512];
+
+static char query_learn_s_root[QUERY_PATH_MAX_LEN];
+
+static char s_cu[QUERY_PATH_MAX_LEN];
+
+static char s_fresh[QUERY_PATH_MAX_LEN];
+
+static char s_cubin[QUERY_PATH_MAX_LEN];
+
+// the tree's root in query_learn_s_root with forward slashes, the test ignored where the search finds no tree
+static void tree_required(void)
+{
+    char found[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = found))
+    {
+        TEST_IGNORE_MESSAGE("no tree is found");
+    }
+    memor.cpy(&(MemoriaCfg){.dst = query_learn_s_root, .src = found, .bytes = CLI_UNITY_LENGTH(found) + 1ULL});
+    for (char *at = query_learn_s_root; at[0] != '\0'; at += 1)
+    {
+        at[0] = (at[0] == '\\') ? '/' : at[0];
+    }
+}
+
+// the stick's paths in query_learn_s_paths
+static void stick_paths_read(void)
+{
+    tree_required();
+    QueryContext context;
+    memor.set(&(MemoriaCfg){.dst = &context, .val = 0, .bytes = sizeof(context)});
+    context.root = query_learn_s_root;
+    EMBED_CALL(query_loops_context.stick_paths, QueryLoopsContextCfg, .context_read = &context,
+               .paths = &query_learn_s_paths);
+}
+
+// the stick's text and its new text the same, and a compiled container present
+static void stick_files_written(void)
+{
+    char out[QUERY_PATH_MAX_LEN];
+    tree_required();
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = query_learn_s_root,
+               .relative = "build/query_test/stick_text", .joined = out);
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = out);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = out));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick.cu", .joined = s_cu);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick.cu.new",
+               .joined = s_fresh);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = out, .relative = "measuring_stick_nvcc.cubin",
+               .joined = s_cubin);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_cu,
+                                .bytes = "a", .size = 1ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_fresh,
+                                .bytes = "a", .size = 1ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_cubin,
+                                .bytes = "", .size = 0ULL));
+}
+
+// the stick words' answer for `count` words
+static int stick_words(const char *const *words, unsigned int count)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    return EMBED_CALL(query_loops_err_msg_words.stick_words, QueryLoopsErrMsgWordsCfg, .words = words, .count = count,
+                      .err_msg = &err_msg);
+}
+
+static void query_learn_set_up(void)
+{
+    s_tree_own = 1;
+    cli_unity_begun();
+    memor.set(&(MemoriaCfg){.dst = &s_words, .val = 0, .bytes = sizeof(s_words)});
+}
+
+static void query_learn_tear_down(void)
+{
+}
+
+void test_the_sticks_text_is_found_by_its_name(void)
+{
+    stick_paths_read();
+    const unsigned long long length = CLI_UNITY_LENGTH(query_learn_s_paths.cu);
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(18ULL, length);
+    TEST_ASSERT_EQUAL_STRING("measuring_stick.cu", query_learn_s_paths.cu + length - 18u);
+}
+
+void test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes(void)
+{
+    stick_paths_read();
+    CLI_TEST_ASSERT_NOT_CONTAINS("\\\\?\\", query_learn_s_paths.cu);
+    TEST_ASSERT_FALSE(
+        cellul.starts(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .other = "/c/", .cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_NULL(
+        cellul.chr(&(CatenaFinitaCfg){.src = query_learn_s_paths.cu, .cap = CLI_POOL_BYTES, .byte = '\\'}));
+}
+
+void test_windows_the_sticks_path_has_its_drive(void)
+{
+#if defined(_WIN32)
+    stick_paths_read();
+    TEST_ASSERT_EQUAL_CHAR(':', query_learn_s_paths.cu[1]);
+#else
+    TEST_IGNORE_MESSAGE("a Windows drive");
+#endif
+}
+
+void test_posix_the_sticks_path_starts_at_the_root(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("a POSIX path");
+#else
+    stick_paths_read();
+    TEST_ASSERT_EQUAL_CHAR('/', query_learn_s_paths.cu[0]);
+#endif
+}
+
+void test_the_same_text_is_not_compiled_again(void)
+{
+    stick_files_written();
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_cu, .fresh = s_fresh, .cubin = s_cubin));
+}
+
+void test_a_changed_text_is_compiled_again(void)
+{
+    stick_files_written();
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_fresh,
+                                .bytes = "b", .size = 1ULL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_cu, .fresh = s_fresh, .cubin = s_cubin));
+}
+
+void test_a_missing_container_is_compiled(void)
+{
+    stick_files_written();
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_cubin);
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_loops_cu.stick_change, QueryLoopsCuCfg, .cu = s_cu, .fresh = s_fresh, .cubin = s_cubin));
+}
+
+void test_the_stick_with_no_words_reads_the_vendors_read_state(void)
+{
+    TEST_ASSERT_EQUAL_INT(QUERY_STICK_VENDOR, stick_words(NULL, 0u));
+}
+
+void test_the_stick_reads_vendor(void)
+{
+    static const char *const s_vendor[1] = {"vendor"};
+    TEST_ASSERT_EQUAL_INT(QUERY_STICK_VENDOR, stick_words(s_vendor, 1u));
+}
+
+void test_the_stick_reads_engine(void)
+{
+    TEST_ASSERT_EQUAL_INT(QUERY_STICK_ENGINE, stick_words(s_engine, 1u));
+}
+
+void test_the_stick_reads_read_with_its_words(void)
+{
+    static const char *const s_read[3] = {"read", "a.sass", "b.tsv"};
+    TEST_ASSERT_EQUAL_INT(QUERY_STICK_READ, stick_words(s_read, 3u));
+}
+
+void test_the_stick_refuses_engine_with_more_words(void)
+{
+    TEST_ASSERT_LESS_THAN_INT(0, stick_words(s_engine, 2u));
+}
+
+void test_the_stick_refuses_an_unknown_word(void)
+{
+    static const char *const s_ruler[1] = {"ruler"};
+    TEST_ASSERT_LESS_THAN_INT(0, stick_words(s_ruler, 1u));
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_stick[] = {
+    "test_a_listing_that_the_run_does_not_hold_or_file_ends_the_read",
+    "test_a_new_text_that_cannot_take_the_old_one_s_place_says_so",
+    "test_a_read_passes_its_words_to_the_reader",
+    "test_a_read_with_no_reader_or_run_or_end_answers_minus_one",
+    "test_a_stick_changes_where_its_text_or_its_container_differs",
+    "test_an_unchanged_stick_keeps_nvcc_s_container",
+    "test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_read",
+    "test_each_program_of_the_vendor_that_the_system_lacks_ends_the_read",
+    "test_the_engine_s_codes_whose_listing_fails_end_the_run",
+    "test_the_engine_s_codes_with_no_cell_for_their_list_end_the_run",
+    "test_the_engine_s_codes_with_no_room_to_list_them_read_none",
+    "test_the_engine_s_refusal_ends_the_loop_with_its_leaves",
+    "test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them",
+    "test_the_engine_s_stick_whose_reads_or_assembler_fail_ends_the_run",
+    "test_the_engine_s_stick_with_no_tool_or_folder_or_run_ends_at_once",
+    "test_the_paths_lie_in_the_stick_s_folder_of_the_tree",
+    "test_the_vendor_s_stick_compiles_lists_and_reads_its_record",
+    "test_the_vendor_s_stick_whose_folder_cannot_be_made_says_so",
+    "test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once",
+    "test_the_words_name_the_vendor_the_engine_or_a_read",
+    NULL};
+static const char *const s_fixture_query_learn[] = {
+    "test_the_sticks_text_is_found_by_its_name",
+    "test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes",
+    "test_windows_the_sticks_path_has_its_drive",
+    "test_posix_the_sticks_path_starts_at_the_root",
+    "test_the_same_text_is_not_compiled_again",
+    "test_a_changed_text_is_compiled_again",
+    "test_a_missing_container_is_compiled",
+    "test_the_stick_with_no_words_reads_the_vendors_read_state",
+    "test_the_stick_reads_vendor",
+    "test_the_stick_reads_engine",
+    "test_the_stick_reads_read_with_its_words",
+    "test_the_stick_refuses_engine_with_more_words",
+    "test_the_stick_refuses_an_unknown_word",
+    NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_stick))
+    {
+        stick_set_up();
+    }
+    if (fixture_holds(s_fixture_query_learn))
+    {
+        query_learn_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_stick))
+    {
+        stick_tear_down();
+    }
+    if (fixture_holds(s_fixture_query_learn))
+    {
+        query_learn_tear_down();
+    }
 }

@@ -50,9 +50,10 @@ static int request_given(const CliDebugSessionCommandCtx *args)
     g_platform_guard->buf_release(answer->json.node, mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    answer->root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
-                              .json = &answer->json, .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply),
-                              .nodes_more = 0u, .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_cli_debug_owner);
+    answer->root =
+        EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &answer->json,
+                   .text = s_reply, .size = CLI_UNITY_LENGTH(s_reply), .nodes_more = 0u, .text_more = 0ULL,
+                   .err_msg = args->err_msg, .owner = g_cli_debug_owner);
     return answer->root != CLI_JSON_NONE;
 }
 
@@ -60,11 +61,20 @@ static const CliDebugErrMsgIdNs s_test_take = {.take = take_given, .native_get =
 static const CliDebugSessionCommandNs s_test_request = {.request = request_given, .answer_free = cli_debug_answer_free};
 static const CliDebugSessionErrMsgNs s_test_let_go = {.let_go = let_go_given};
 
+// whether each stand-in below reads the tree's own part, for the cases of the first suite test_debug. A macro's own
+// name in its body stays the tree's
+static int s_tree_own;
+
 // the source compiled here, with the test's session, adapter and let-go
-#define cli_debug_err_msg_id_internal s_test_take
-#define cli_debug_session_command_internal s_test_request
-#define cli_debug_session_err_msg_internal s_test_let_go
+#define cli_debug_err_msg_id_internal (*(s_tree_own ? &cli_debug_err_msg_id_internal : &s_test_take))
+#define cli_debug_session_command_internal (*(s_tree_own ? &cli_debug_session_command_internal : &s_test_request))
+#define cli_debug_session_err_msg_internal (*(s_tree_own ? &cli_debug_session_err_msg_internal : &s_test_let_go))
 #include "ui/cli/src/debug/debug_requests.c"
+#include "ui/cli/src/debug/debug_start.h"
+#include "ui/cli/src/debug/profile.h"
+#include "ui/cli/src/runs/runner.h"
+#include "ui/cli/src/tests/test_runs.h"
+#include "ui/cli/src/toolchains/toolchains.h"
 #undef cli_debug_err_msg_id_internal
 #undef cli_debug_session_command_internal
 #undef cli_debug_session_err_msg_internal
@@ -91,8 +101,9 @@ static void path_named(const CliDebugPathWrittenCfg *args)
     mmgr_line_ch(args->out, '>');
 }
 
-void setUp(void)
+static void debug_requests_set_up(void)
 {
+    s_tree_own = 0;
     cli_unity_begun();
     memor.set(&(MemoriaCfg){.dst = &s_session, .val = 0, .bytes = sizeof(s_session)});
     s_session_found = 1;
@@ -106,7 +117,7 @@ void setUp(void)
     s_why[0] = '\0';
 }
 
-void tearDown(void)
+static void debug_requests_tear_down(void)
 {
     cli_unity_parsed_released();
     cli_unity_pool_emptied();
@@ -119,15 +130,16 @@ static void every_call_made(int results[12])
     const CliJson *const json = cli_unity_parsed("[\"uncaught\"]", 12ULL, &root);
     results[0] = EMBED_CALL(cli_debug_exceptions, CliDebugJsonCfg, .json = json, .on = root, .out = &s_out,
                             .err_msg = &s_err, .id = 1ULL);
-    results[1] = EMBED_CALL(cli_debug_raise, CliDebugOutErrMsgIdThreadHowCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
-                            .thread = 1LL);
-    results[2] = EMBED_CALL(cli_debug_threads, CliDebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL);
+    results[1] = EMBED_CALL(cli_debug_raise, CliDebugOutErrMsgIdThreadHowCfg, .out = &s_out, .err_msg = &s_err,
+                            .id = 1ULL, .thread = 1LL);
+    results[2] =
+        EMBED_CALL(cli_debug_threads, CliDebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL);
     results[3] = EMBED_CALL(cli_debug_stack, CliDebugOutErrMsgIdThreadCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
                             .thread = 1LL);
-    results[4] = EMBED_CALL(cli_debug_scopes, CliDebugOutErrMsgCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
-                            .frame = 1LL);
-    results[5] = EMBED_CALL(cli_debug_variables, CliDebugOutCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
-                            .reference = 1LL);
+    results[4] =
+        EMBED_CALL(cli_debug_scopes, CliDebugOutErrMsgCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .frame = 1LL);
+    results[5] =
+        EMBED_CALL(cli_debug_variables, CliDebugOutCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .reference = 1LL);
     results[6] = EMBED_CALL(cli_debug_evaluate, CliDebugOutErrMsgCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
                             .expression = "x", .context_text = "watch");
     results[7] = EMBED_CALL(cli_debug_history, CliDebugOutErrMsgIdCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
@@ -152,8 +164,8 @@ void test_each_call_on_a_session_that_is_not_there_fails_with_why(void)
     }
     TEST_ASSERT_EQUAL_STRING("", s_command);
     TEST_ASSERT_EQUAL_UINT(0u, s_let_gos);
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES,
-                                                      .other = "no such session"}));
+    TEST_ASSERT_TRUE(
+        cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES, .other = "no such session"}));
 }
 
 void test_each_call_whose_request_fails_lets_the_session_go_with_why(void)
@@ -223,8 +235,8 @@ void test_the_exception_stopped_on_gives_its_id_description_and_stack(void)
 void test_the_threads_are_written_with_their_ids_and_names(void)
 {
     s_reply = "{\"threads\":[{\"id\":1,\"name\":\"main\"},{\"id\":2}]}";
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_debug_threads, CliDebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err,
-                                .id = 1ULL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_debug_threads, CliDebugOutErrMsgIdStepCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL));
     TEST_ASSERT_EQUAL_STRING("threads", s_command);
     TEST_ASSERT_EQUAL_STRING("{}", s_args);
     TEST_ASSERT_EQUAL_STRING("[{\"id\":1,\"name\":\"main\"},{\"id\":2,\"name\":\"\"}]", text_of(&s_out));
@@ -255,8 +267,8 @@ void test_a_stack_writes_each_path_as_the_caller_names_it(void)
 void test_the_scopes_of_a_frame_are_written_with_whether_each_is_expensive(void)
 {
     s_reply = "{\"scopes\":[{\"name\":\"Locals\",\"variablesReference\":5,\"expensive\":true},{\"name\":\"Globals\"}]}";
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_debug_scopes, CliDebugOutErrMsgCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL,
-                                .frame = 4LL));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_debug_scopes, CliDebugOutErrMsgCfg, .out = &s_out, .err_msg = &s_err, .id = 1ULL, .frame = 4LL));
     TEST_ASSERT_EQUAL_STRING("scopes", s_command);
     TEST_ASSERT_EQUAL_STRING("{\"frameId\":4}", s_args);
     TEST_ASSERT_EQUAL_STRING("[{\"name\":\"Locals\",\"reference\":5,\"expensive\":true},"
@@ -345,9 +357,97 @@ void test_the_instructions_are_written_with_their_lines_counted_from_zero_or_nul
                                 .count_i64 = 3LL));
     TEST_ASSERT_EQUAL_STRING("disassemble", s_command);
     TEST_ASSERT_EQUAL_STRING(
-        "{\"memoryReference\":\"0x1\",\"instructionOffset\":-2,\"instructionCount\":3,\"resolveSymbols\":true}", s_args);
+        "{\"memoryReference\":\"0x1\",\"instructionOffset\":-2,\"instructionCount\":3,\"resolveSymbols\":true}",
+        s_args);
     TEST_ASSERT_EQUAL_STRING("[{\"address\":\"0x1\",\"text\":\"nop\",\"bytes\":\"90\",\"symbol\":\"main\",\"line\":4},"
                              "{\"address\":\"0x2\",\"text\":\"\",\"bytes\":\"\",\"symbol\":\"\",\"line\":0},"
                              "{\"address\":\"0x3\",\"text\":\"\",\"bytes\":\"\",\"symbol\":\"\",\"line\":null}]",
                              text_of(&s_out));
+}
+
+// ---- the cases of the first suite test_debug ----
+
+static char debug_s_out[1u << 20u];
+
+static void debug_set_up(void)
+{
+    s_tree_own = 1;
+    cli_unity_begun();
+}
+
+static void debug_tear_down(void)
+{
+}
+
+void test_a_frame_counts_its_line_from_zero(void)
+{
+    static const char s_frame[] = "{\"id\":7,\"name\":\"main\",\"source\":{\"path\":\"/t/a.c\"},\"line\":6,\"column\":"
+                                  "13,\"instructionPointerReference\":\"0x1000\"}";
+    unsigned int read = CLI_JSON_NONE;
+    const CliJson *const json = cli_unity_parsed(s_frame, sizeof(s_frame) - 1u, &read);
+    VerbaLinea out = {debug_s_out, sizeof(debug_s_out), 0ULL};
+    EMBED_CALL(cli_debug_out_internal.frame_write, CliDebugOutCtx, .json = json, .frame = read, .named = NULL,
+               .context = NULL, .out = &out);
+    CLI_TEST_ASSERT_TEXT("{\"id\":7,\"name\":\"main\",\"path\":\"/t/a.c\",\"line\":5,\"col\":12,\"ip\":\"0x1000\"}",
+                         debug_s_out, out.at);
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_debug_requests[] = {
+    "test_a_names_history_writes_each_change_with_its_step_place_and_value",
+    "test_a_names_history_writes_each_path_as_the_caller_names_it",
+    "test_a_stack_writes_each_frame_with_its_place_counted_from_zero",
+    "test_a_stack_writes_each_path_as_the_caller_names_it",
+    "test_a_step_gone_to_is_sent_by_its_number",
+    "test_an_expression_is_evaluated_in_the_frame_chosen_and_named_as_written",
+    "test_an_expression_with_no_frame_chosen_leaves_the_frame_out",
+    "test_each_call_on_a_session_that_is_not_there_fails_with_why",
+    "test_each_call_on_an_empty_answer_writes_what_it_falls_back_to",
+    "test_each_call_whose_request_fails_lets_the_session_go_with_why",
+    "test_memory_read_writes_its_address_its_bytes_decoded_and_what_was_unreadable",
+    "test_the_exception_stopped_on_gives_its_id_description_and_stack",
+    "test_the_exceptions_named_are_sent_and_turned_on_and_the_rest_off",
+    "test_the_instructions_are_written_with_their_lines_counted_from_zero_or_null",
+    "test_the_scopes_of_a_frame_are_written_with_whether_each_is_expensive",
+    "test_the_threads_are_written_with_their_ids_and_names",
+    "test_the_variables_are_written_with_a_result_where_they_have_no_value",
+    NULL};
+static const char *const s_fixture_debug[] = {"test_a_frame_counts_its_line_from_zero", NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_debug_requests))
+    {
+        debug_requests_set_up();
+    }
+    if (fixture_holds(s_fixture_debug))
+    {
+        debug_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_debug_requests))
+    {
+        debug_requests_tear_down();
+    }
+    if (fixture_holds(s_fixture_debug))
+    {
+        debug_tear_down();
+    }
 }

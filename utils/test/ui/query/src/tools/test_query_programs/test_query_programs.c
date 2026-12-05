@@ -1,0 +1,38 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_query_programs.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/query/src/tools/query_programs.c
+//
+// Its cases come from the first suite test_query_writer.
+//
+// test_query_writer.c: the query's programs and the writer: every role has a readable name, the C compiler is found on
+// the PATH, a program beside nvcc is looked for beside it, a missing program is reported by name, a run is started,
+// written, read and stopped, and a program's output is teed into the run
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/query/src/tools/tools_internal.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+static QueryPrograms s_programs;
+
+void setUp(void)
+{
+    cli_unity_begun();
+    s_programs = query_on_path();
+}
+
+void tearDown(void)
+{
+}
+
+void test_every_role_has_a_readable_name(void)
+{
+    // the role count is a small enumerator
+    for (unsigned int role = 0u; role < (unsigned int)QUERY_ROLE_COUNT; role += 1u)
+    {
+        const char *const name = EMBED_CALL(query_table.role_name, QueryCfg, .role = (QueryRole)role);
+        TEST_ASSERT_NOT_NULL(name);
+        TEST_ASSERT_NOT_EQUAL('\0', name[0]);
+        CLI_TEST_ASSERT_NOT_CONTAINS("Role", name);
+    }
+}

@@ -1,0 +1,219 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_command_line_run.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/command_line/command_line_run.c
+//
+// Its cases come from the first suites test_at_terminal and test_command_line.
+//
+// test_at_terminal.c: a window command runs at the terminal only where the terminal can do it. Branches and stashes go
+// through their commands, and tests run and report each failure and the counts. The settings that a sync sends come
+// in, and an undo takes them back. A window command with no window open runs at the terminal where it can, and else
+// opens a window. A branch with commits of its own goes away only where the delete forces it. The update of the
+// snapshots runs at the terminal, and a tree with no build tells why
+#include "ui/cli/src/command_line/at_terminal.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/command_line.h"
+#include "ui/cli/src/command_line/command_line_internal.h"
+#include "ui/cli/src/command_line/commands.h"
+#include "ui/cli/src/comms/comms.h"
+#include "ui/cli/src/comms/interface.h"
+#include "ui/cli/src/machine/settings_sync.h"
+#include "ui/cli/src/runs/runner.h"
+#include "ui/cli/src/tests/test_runs.h"
+#include "ui/cli/src/text/text.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+static char s_out[1u << 16u];
+
+static char s_err_buf[1u << 16u];
+
+static char s_root[CLI_PATH_MAX_LEN];
+
+// git run in s_root with its words, ended by NULL. The test asserts that it ended well
+static void git_run_result(const char *const *words)
+{
+    CliRunResult *const run_result = cli_run_result_alloc();
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = s_root,
+                                        .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg),
+                             words[1]);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(0, run_result->code, words[1]);
+    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+}
+
+// a repository `name` at s_root with one commit of a.txt, a commit here not signed whatever the machine's configuration
+static void repository_created(const char *name)
+{
+    static const char *const s_setup[6][7] = {{"git", "init", "-q", "-b", "main", NULL},
+                                              {"git", "config", "user.name", "t", NULL},
+                                              {"git", "config", "user.email", "t@t", NULL},
+                                              {"git", "config", "commit.gpgsign", "false", NULL},
+                                              {"git", "add", ".", NULL},
+                                              {"git", "commit", "-q", "-m", "first", NULL}};
+    cli_unity_folder(name, s_root);
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        git_run_result(s_setup[at]);
+    }
+    cli_unity_file(s_root, "a.txt", "one\n");
+    git_run_result(s_setup[4]);
+    git_run_result(s_setup[5]);
+}
+
+// `command` with `count` words run on the tree at s_root: 1 with what it printed in s_out, or 0 with why in s_err_buf,
+// each ended by a 0
+static int command_run_result(const char *command, const char *const *args, unsigned int count)
+{
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    const int run_result =
+        EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = s_root, .command = command,
+                   .request = args, .count = count, .out = &out, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&out);
+    (void)mmgr_line_finish(&err_msg);
+    return run_result;
+}
+
+// whether the listed branches name `text`
+static int branches_contain(const char *text)
+{
+    TEST_ASSERT_TRUE(command_run_result("branches", NULL, 0u));
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = s_out, .cap = CLI_POOL_BYTES, .other = text, .other_cap = CLI_POOL_BYTES}) != NULL;
+}
+
+static void at_terminal_set_up(void)
+{
+    cli_unity_begun();
+}
+
+static void at_terminal_tear_down(void)
+{
+}
+
+void test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch(void)
+{
+    static CliOutcome s_outcome;
+    repository_created("at_terminal_command_line");
+    const char *const branch[5] = {"--root", s_root, "git", "new-branch", "from-the-terminal"};
+    EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = branch, .count = 5u,
+               .outcome = &s_outcome);
+    TEST_ASSERT_FALSE(s_outcome.window);
+    TEST_ASSERT_EQUAL_INT(0, s_outcome.code);
+    TEST_ASSERT_TRUE(branches_contain("* from-the-terminal"));
+}
+
+void test_a_window_command_with_no_window_opens_a_window(void)
+{
+    static CliOutcome s_outcome;
+    repository_created("at_terminal_command_line");
+    const char *const wrap[5] = {"--root", s_root, "view", "word-wrap", "on"};
+    EMBED_CALL(cli_command_line_input.run, CliCommandLineInputCfg, .supplied = wrap, .count = 5u,
+               .outcome = &s_outcome);
+    TEST_ASSERT_TRUE(s_outcome.window);
+}
+
+// ---- the cases of the first suite test_command_line ----
+
+// the max lines and messages a case records
+#define RECORDED_LINES 64u
+
+// The lines a wrapping wrote
+typedef struct
+{
+    char line[RECORDED_LINES][256];
+    unsigned int count;
+} WrappedLines;
+
+static WrappedLines s_lines;
+
+static void command_line_set_up(void)
+{
+    cli_unity_begun();
+    s_lines.count = 0u;
+}
+
+static void command_line_tear_down(void)
+{
+}
+
+void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted(void)
+{
+    // the outcome a windowed command leaves: its menu, its command and the command's own words, as the window reads
+    // them
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    CliOutcome outcome;
+    memor.set(&(MemoriaCfg){.dst = &outcome, .val = 0, .bytes = sizeof(outcome)});
+    outcome.window = 1;
+    memor.cpy(&(MemoriaCfg){.dst = outcome.menu, .src = "help", .bytes = 5u});
+    memor.cpy(&(MemoriaCfg){.dst = outcome.command, .src = "pointer", .bytes = 8u});
+    memor.cpy(&(MemoriaCfg){.dst = outcome.text,
+                            .src = "10\0"
+                                   "20",
+                            .bytes = 6u});
+    outcome.arg_at[0] = 0u;
+    outcome.arg_at[1] = 3u;
+    outcome.args = 2u;
+    outcome.used = 6u;
+    char text[128];
+    VerbaLinea out = mmgr_line_over(text, sizeof(text));
+    EMBED_CALL(cli_command_line_launch_out.launch_words, CliCommandLineLaunchOutCfg, .launch = &outcome, .out = &out);
+    (void)mmgr_line_finish(&out);
+    CLI_TEST_ASSERT_TEXT("help pointer 10 20", text, out.at);
+    TEST_ASSERT_EQUAL_STRING(
+        "10", EMBED_CALL(cli_command_line_table.launch_arg, CliCommandLineCfg, .launch = &outcome, .at = 0u));
+    TEST_ASSERT_EQUAL_STRING(
+        "20", EMBED_CALL(cli_command_line_table.launch_arg, CliCommandLineCfg, .launch = &outcome, .at = 1u));
+    TEST_ASSERT_EQUAL_STRING("", cli_command_line_tree_name());
+    TEST_ASSERT_NOT_NULL(cli_command_line_launched());
+    TEST_ASSERT_NOT_EQUAL(0u, cli_line_list());
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_at_terminal[] = {
+    "test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch",
+    "test_a_window_command_with_no_window_opens_a_window", NULL};
+static const char *const s_fixture_command_line[] = {
+    "test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted", NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_at_terminal))
+    {
+        at_terminal_set_up();
+    }
+    if (fixture_holds(s_fixture_command_line))
+    {
+        command_line_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_at_terminal))
+    {
+        at_terminal_tear_down();
+    }
+    if (fixture_holds(s_fixture_command_line))
+    {
+        command_line_tear_down();
+    }
+}

@@ -70,7 +70,8 @@ static int allocs_given(const CliDebugFileCtx *args)
     {
         g_cli_debug.sessions[at].list_entries = 0;
     }
-    return (dot != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = CLI_POOL_BYTES});
+    return (dot != NULL) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = CLI_POOL_BYTES});
 }
 
 static void full_given(const CliRootCtx *args)
@@ -100,14 +101,23 @@ static const CliDebugFileNs s_test_file = {.allocs = allocs_given};
 static const CliRootNs s_test_root = {.full = full_given};
 static const CliThreadNs s_test_threads = {.thread_start = thread_given};
 
+// whether each stand-in below reads the tree's own part, for the cases of the first suite test_debug. A macro's own
+// name in its body stays the tree's
+static int s_tree_own;
+
 // the source compiled here, with the test's adapter, its request, files, root, thread and pool
-#define cli_dap s_test_dap
-#define cli_dap_err_msg s_test_request
-#define cli_debug_file_internal s_test_file
-#define cli_root_internal s_test_root
-#define cli_thread_internal s_test_threads
-#define platform_pool_pass_entered pass_given
+#define cli_dap (*(s_tree_own ? &cli_dap : &s_test_dap))
+#define cli_dap_err_msg (*(s_tree_own ? &cli_dap_err_msg : &s_test_request))
+#define cli_debug_file_internal (*(s_tree_own ? &cli_debug_file_internal : &s_test_file))
+#define cli_root_internal (*(s_tree_own ? &cli_root_internal : &s_test_root))
+#define cli_thread_internal (*(s_tree_own ? &cli_thread_internal : &s_test_threads))
+#define platform_pool_pass_entered (s_tree_own ? platform_pool_pass_entered : pass_given)
 #include "ui/cli/src/debug/debug_session.c"
+#include "ui/cli/src/debug/debug_start.h"
+#include "ui/cli/src/debug/profile.h"
+#include "ui/cli/src/runs/runner.h"
+#include "ui/cli/src/tests/test_runs.h"
+#include "ui/cli/src/toolchains/toolchains.h"
 #undef cli_dap
 #undef cli_dap_err_msg
 #undef cli_debug_file_internal
@@ -139,8 +149,9 @@ static CliDebugSession *listed(unsigned long long id, const char *language)
     return session;
 }
 
-void setUp(void)
+static void debug_session_set_up(void)
 {
+    s_tree_own = 0;
     cli_unity_begun();
     memor.set(&(MemoriaCfg){.dst = g_cli_debug.sessions, .val = 0, .bytes = sizeof(g_cli_debug.sessions)});
     s_refs = 0u;
@@ -158,7 +169,7 @@ void setUp(void)
     s_why[0] = '\0';
 }
 
-void tearDown(void)
+static void debug_session_tear_down(void)
 {
     for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
     {
@@ -348,9 +359,12 @@ void test_a_session_with_no_parent_or_process_writes_null_for_each(void)
     CliDebugInfo info;
     memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
     EMBED_CALL(cli_debug_info_write, CliDebugInfoCtx, .info = &info, .out = &s_out);
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = text_of(&s_out), .cap = CLI_POOL_BYTES,
-                                                    .other = "\"parent\":null", .other_cap = CLI_POOL_BYTES}) != NULL);
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_written, .cap = CLI_POOL_BYTES,
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = text_of(&s_out), .cap = CLI_POOL_BYTES, .other = "\"parent\":null", .other_cap = CLI_POOL_BYTES}) !=
+        NULL);
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_written,
+                                                    .cap = CLI_POOL_BYTES,
                                                     .other = "\"process\":null,\"step_back\":false,\"recorded\":false}",
                                                     .other_cap = CLI_POOL_BYTES}) != NULL);
 }
@@ -369,16 +383,16 @@ void test_the_listed_sessions_are_written_in_the_order_they_started(void)
     s_out.at = 0ULL;
     EMBED_CALL(cli_debug_sessions, CliDebugOutErrMsgIdStepCfg, .out = &s_out);
     const char *const written = text_of(&s_out);
-    const char *const one = cellul.find(&(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":1,",
-                                                           .other_cap = CLI_POOL_BYTES});
-    const char *const two = cellul.find(&(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":2,",
-                                                           .other_cap = CLI_POOL_BYTES});
-    const char *const three = cellul.find(&(CatenaFinitaCfg){
-        .src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":3,", .other_cap = CLI_POOL_BYTES});
+    const char *const one = cellul.find(
+        &(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":1,", .other_cap = CLI_POOL_BYTES});
+    const char *const two = cellul.find(
+        &(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":2,", .other_cap = CLI_POOL_BYTES});
+    const char *const three = cellul.find(
+        &(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":3,", .other_cap = CLI_POOL_BYTES});
     TEST_ASSERT_NOT_NULL(one);
     TEST_ASSERT_TRUE((one < two) && (two < three));
-    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":4,",
-                                                    .other_cap = CLI_POOL_BYTES}));
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":4,", .other_cap = CLI_POOL_BYTES}));
 }
 
 // the breakpoints asked for, as the window gives them: three lines
@@ -397,8 +411,8 @@ void test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request(vo
     TEST_ASSERT_TRUE(EMBED_CALL(cli_debug_set, CliDebugSessionCtx, .session = session, .file = "/r/a.c", .json = json,
                                 .breakpoints = breakpoints, .out = &s_out, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("setBreakpoints", s_command);
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_arguments, .cap = CLI_POOL_BYTES,
-                                                      .other = "{\"source\":{\"path\":\"/r/a.c\"},\"breakpoints\":"}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){
+        .src = s_arguments, .cap = CLI_POOL_BYTES, .other = "{\"source\":{\"path\":\"/r/a.c\"},\"breakpoints\":"}));
     // the line the adapter placed it at, else the line asked, and whether the adapter verified each
     TEST_ASSERT_EQUAL_STRING("[[2,true],[0,false],[12,false]]", text_of(&s_out));
     TEST_ASSERT_EQUAL_UINT(1u, session->positioned_count);
@@ -641,4 +655,164 @@ void test_a_session_off_the_list_whose_adapter_ended_stays_while_it_is_used(void
     EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
     TEST_ASSERT_TRUE(session->reserved);
     TEST_ASSERT_EQUAL_UINT(1u, session->users);
+}
+
+// ---- the cases of the first suite test_debug ----
+
+// a session's place with 100 breakpoints and a start planned on it
+static CliDebugSession *position_planned(void)
+{
+    static const char s_start[] = "{\"type\":\"record\",\"path\":\"x.py\"}";
+    static CliDebugPlan s_plan;
+    CliDebugSession *const place = cli_debug_position();
+    TEST_ASSERT_NOT_NULL(place);
+    for (long long number = 0LL; number < 100LL; number += 1LL)
+    {
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = place->positioned_cell,
+                                .offset = (unsigned long long)place->positioned_count * sizeof(number),
+                                .src = &number,
+                                .bytes = sizeof(number)});
+        place->positioned_count += 1u;
+    }
+    unsigned int read = CLI_JSON_NONE;
+    const CliJson *const json = cli_unity_parsed(s_start, sizeof(s_start) - 1u, &read);
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(cli_debug_start_table.debug_plan, CliDebugStartCfg, .place = place, .root = ".", .json = json,
+                     .start = read, .options = CLI_JSON_NONE, .plan = &s_plan, .err_msg = &err_msg);
+    return place;
+}
+
+// `place` freed under the debugger's lock
+static void position_freed(CliDebugSession *place)
+{
+    EMBED_CALL(cli_debug_session_err_msg_internal.lists_released, CliDebugSessionErrMsgCtx, .session = place);
+    cli_json_stored_release(&(CliJsonStoredCfg){.stored = &place->start});
+    place->reserved = 0;
+}
+
+static void debug_set_up(void)
+{
+    s_tree_own = 1;
+    cli_unity_begun();
+}
+
+static void debug_tear_down(void)
+{
+}
+
+void test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts(void)
+{
+    CliDebugSession *const place = position_planned();
+    TEST_ASSERT_EQUAL_UINT(100u, place->positioned_count);
+    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_POSITIONED, place->positioned_capacity);
+    long long placed = 0LL;
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = place->positioned_cell, .offset = 99ULL * sizeof(placed), .dst = &placed, .bytes = sizeof(placed)});
+    TEST_ASSERT_EQUAL_INT64(99LL, placed);
+    position_freed(place);
+}
+
+void test_a_positions_start_is_a_tree_of_its_own(void)
+{
+    CliDebugSession *const place = position_planned();
+    TEST_ASSERT_NOT_NULL(place->start.cell);
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_in_use(g_cli_debug_owner));
+    position_freed(place);
+}
+
+void test_all_of_a_position_is_released_as_it_is_freed(void)
+{
+    CliDebugSession *const place = position_planned();
+    position_freed(place);
+    TEST_ASSERT_FALSE(place->reserved);
+    TEST_ASSERT_NULL(place->positioned_cell);
+    TEST_ASSERT_NULL(place->start.cell);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_debug_owner));
+}
+
+void test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing(void)
+{
+    cli_debug_stop_all();
+    TEST_ASSERT_FALSE(cli_debug_running());
+    cli_debug_stop_all();
+    cli_profile_stop();
+    TEST_ASSERT_FALSE(cli_debug_running());
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_debug_session[] = {
+    "test_a_file_that_no_session_sets_writes_null",
+    "test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request",
+    "test_a_files_breakpoints_go_to_each_session_of_its_language_and_report_the_first",
+    "test_a_listed_session_is_taken_by_its_number_and_its_adapter_referenced",
+    "test_a_place_is_taken_with_its_lists_until_every_place_is_in_use",
+    "test_a_place_whose_lists_find_no_cells_is_taken_with_none",
+    "test_a_request_sends_its_arguments_and_reads_its_answer",
+    "test_a_request_that_the_adapter_fails_or_answers_with_no_json_fails",
+    "test_a_request_whose_arguments_pass_their_line_is_not_sent",
+    "test_a_request_with_no_arguments_sends_an_empty_object",
+    "test_a_session_off_the_list_whose_adapter_ended_stays_while_it_is_used",
+    "test_a_session_that_is_not_listed_is_not_taken",
+    "test_a_session_that_leaves_the_list_after_the_call_listed_it_is_passed_over",
+    "test_a_session_with_no_parent_or_process_writes_null_for_each",
+    "test_a_stop_ends_the_session_and_every_session_it_started",
+    "test_a_stop_of_every_session_ends_each_listed",
+    "test_an_answer_of_more_breakpoints_than_a_list_holds_keeps_the_lists_max",
+    "test_an_answer_past_every_place_waits_until_one_is_given_back",
+    "test_an_end_after_the_pool_closed_gives_nothing_back",
+    "test_an_end_takes_the_session_off_the_list_and_gives_its_use_back",
+    "test_an_end_whose_thread_starts_gives_its_use_back_there",
+    "test_breakpoints_past_a_sessions_list_are_not_kept",
+    "test_breakpoints_the_adapter_does_not_set_fail",
+    "test_the_last_use_of_a_session_off_the_list_whose_adapter_ended_frees_its_place",
+    "test_the_listed_sessions_are_written_in_the_order_they_started",
+    "test_the_lists_of_a_place_go_back_whole_and_twice_is_none",
+    "test_the_native_code_of_a_session_is_its_child_in_another_language_with_a_process",
+    "test_the_process_a_session_reports_is_kept_with_it",
+    "test_the_use_of_a_place_that_was_freed_frees_nothing_more",
+    "test_what_a_session_is_is_written_with_its_filters_and_capabilities",
+    NULL};
+static const char *const s_fixture_debug[] = {
+    "test_a_positions_breakpoints_are_in_one_cell_of_the_max_it_accepts", "test_a_positions_start_is_a_tree_of_its_own",
+    "test_all_of_a_position_is_released_as_it_is_freed",
+    "test_with_no_session_nothing_runs_and_a_stop_of_every_session_and_of_the_profile_changes_nothing", NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_debug_session))
+    {
+        debug_session_set_up();
+    }
+    if (fixture_holds(s_fixture_debug))
+    {
+        debug_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_debug_session))
+    {
+        debug_session_tear_down();
+    }
+    if (fixture_holds(s_fixture_debug))
+    {
+        debug_tear_down();
+    }
 }

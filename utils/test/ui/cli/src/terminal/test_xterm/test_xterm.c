@@ -29,6 +29,13 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 
 // the source compiled here, with the test's guard
 #define g_platform_guard s_test_guard
+#include "embed_types.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/editor/view.h"
+#include "ui/cli/src/machine/state.h"
+#include "ui/cli/src/terminal/keys.h"
+#include "ui/cli/src/terminal/shells.h"
+#include "ui/cli/src/terminal/terminal_tabs.h"
 #include "ui/cli/src/terminal/xterm.c"
 #undef g_platform_guard
 
@@ -47,7 +54,7 @@ static char s_text[512];
 static unsigned short s_units[256];
 static unsigned long long s_units_count;
 
-void setUp(void)
+static void xterm_set_up(void)
 {
     cli_unity_begun();
     s_guard = *pool_guard();
@@ -61,7 +68,7 @@ void setUp(void)
     }
 }
 
-void tearDown(void)
+static void xterm_tear_down(void)
 {
     if (s_stored)
     {
@@ -1225,4 +1232,512 @@ void test_plain_text_walks_in_the_pieces_between_sequences(void)
     TEST_ASSERT_EQUAL_STRING("z|", pieces_of("\x1b[1mz"));
     TEST_ASSERT_EQUAL_STRING("xy|", pieces_of("xy"));
     TEST_ASSERT_EQUAL_STRING("", pieces_of("\x1b[1m"));
+}
+
+// ---- the cases of the first suite test_terminal ----
+
+static CliTerminalXterm terminal_s_xterm;
+
+static char terminal_s_text[1024];
+
+// the key of the text the xterm writes into, and the folder and the file the text pages over. Then whether a text
+// is under the key
+static const char *const terminal_s_key = "terminal-check";
+
+static char terminal_s_folder[CLI_PATH_MAX_LEN];
+
+static char s_path[CLI_PATH_MAX_LEN];
+
+static int s_folder_created;
+
+static int terminal_s_stored;
+
+// the lines the text under terminal_s_key holds, as the pages count them
+static unsigned long long terminal_text_lines(void)
+{
+    unsigned long long lines = 0ULL;
+    int whole = 0;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages.count, CliPagesCfg, .key = terminal_s_key, .lines = &lines, .whole = &whole));
+    return lines;
+}
+
+// the xterm opened `columns` wide and `rows` tall. It writes into a text of `rows` empty lines and no history. The
+// text pages over a file of the suite's folder, and its key is terminal_s_key
+static void xterm_open(unsigned int columns, unsigned int rows)
+{
+    char lines[64];
+    TEST_ASSERT_LESS_OR_EQUAL_UINT(sizeof(lines), rows);
+    for (unsigned int at = 0u; (at + 1u) < rows; at += 1u)
+    {
+        lines[at] = '\n';
+    }
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = terminal_s_folder, .relative = "xterm.log",
+               .joined = s_path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_path,
+                                .bytes = lines, .size = rows - 1u));
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    char shape_text[128];
+    VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = terminal_s_key, .path = s_path,
+                                .out = &shape, .err_msg = &err_msg));
+    terminal_s_stored = 1;
+    // the index of so small a file is whole at once or soon after. A wait past ten seconds is a failure, not a hang
+    int whole = 0;
+    unsigned long long counted = 0ULL;
+    static CliWake s_index_pause;
+    const unsigned long long index_last_ms = cli_clock_milliseconds() + 10000ULL;
+    while (EMBED_CALL(cli_pages.count, CliPagesCfg, .key = terminal_s_key, .lines = &counted, .whole = &whole) &&
+           !whole && (cli_clock_milliseconds() < index_last_ms))
+    {
+        (void)EMBED_CALL(cli_wake_internal.wake_wait_for, CliWakeCtx, .wake = &s_index_pause, .milliseconds_u64 = 1ULL);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(whole, "the index of the xterm's file is whole within ten seconds");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_key_from.page, CliDocumentKeyFromCfg, .key = terminal_s_key, .from = 0ULL,
+                                .to = ~0ULL));
+    TEST_ASSERT_EQUAL_UINT64(rows, terminal_text_lines());
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_terminal_xterm_size.init, CliTerminalXtermSizeCfg, .xterm = &terminal_s_xterm,
+                                .columns = columns, .rows = rows, .key = terminal_s_key, .paged = 1, .history = 0ULL));
+}
+
+// the bytes of the line `line` of the paged text under `key` into terminal_s_text, as many as terminal_s_text fits and
+// ended by a 0: their count
+static unsigned long long terminal_line_raw(const char *key, unsigned long long line)
+{
+    const char *start = NULL;
+    unsigned long long count = 0ULL;
+    char *const cell = EMBED_CALL(cli_pages_from.lines_alloc, CliPagesFromCfg, .key = key, .from = line,
+                                  .to = line + 1ULL, .line = &start, .count = &count, .owner = g_checks_owner);
+    const unsigned long long size = ((cell != NULL) && (count != 0ULL))
+                                        ? cellul.len(&(CatenaFinitaCfg){.src = start, .cap = CLI_POOL_BYTES})
+                                        : 0ULL;
+    const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
+    memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = start, .bytes = fits});
+    terminal_s_text[fits] = '\0';
+    g_platform_guard->buf_release(cell, g_checks_owner);
+    return fits;
+}
+
+// the bytes of the line `line` of the text under `key` into terminal_s_text, those past ASCII as '?'. As many as
+// terminal_s_text fits, and a 0 after them: their count
+static unsigned long long line_bytes(const char *key, unsigned long long line)
+{
+    const unsigned long long fits = terminal_line_raw(key, line);
+    for (unsigned long long at = 0ULL; at < fits; at += 1ULL)
+    {
+        // a byte read as unsigned is the same byte
+        terminal_s_text[at] = ((unsigned char)terminal_s_text[at] < 128u) ? terminal_s_text[at] : '?';
+    }
+    return fits;
+}
+
+// the file the xterm's text pages over, read whole into terminal_s_text, and a 0 after it: its bytes
+static unsigned long long file_text(void)
+{
+    unsigned long long size = 0ULL;
+    const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = s_path,
+                                                  .size_pointer = &size, .owner = g_checks_owner);
+    TEST_ASSERT_NOT_NULL(bytes);
+    const unsigned long long fits = (size < (sizeof(terminal_s_text) - 1u)) ? size : (sizeof(terminal_s_text) - 1u);
+    memor.cpy(&(MemoriaCfg){.dst = terminal_s_text, .src = bytes, .bytes = fits});
+    terminal_s_text[fits] = '\0';
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
+    return fits;
+}
+
+// the xterm's text written through to its file
+static void text_written_through(void)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    char shape_text[128];
+    VerbaLinea shape = {shape_text, sizeof(shape_text), 0ULL};
+    const int saved =
+        EMBED_CALL(cli_pages_path.save, CliPagesPathCfg, .key = terminal_s_key, .out = &shape, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_TRUE_MESSAGE(saved, why);
+}
+
+// the line `line` of the text under terminal_s_key as it is, its sequences among its characters, into terminal_s_text
+static const char *xterm_line_text(unsigned long long line)
+{
+    (void)line_bytes(terminal_s_key, line);
+    return terminal_s_text;
+}
+
+// the characters of the line `line` of the text under `key` into terminal_s_text, the sequences among them and the
+// blanks at its end left out
+static const char *line_characters(const char *key, unsigned long long line)
+{
+    // the bytes read as unsigned are the same bytes
+    unsigned long long size = EMBED_CALL(cli_terminal_xterm_plain, CliTerminalXtermPlainCfg,
+                                         .bytes = (unsigned char *)terminal_s_text, .size = line_bytes(key, line));
+    while ((size > 0ULL) && (terminal_s_text[size - 1ULL] == ' '))
+    {
+        size -= 1ULL;
+    }
+    terminal_s_text[size] = '\0';
+    return terminal_s_text;
+}
+
+// `text`, a C string, read onto the xterm
+static void xterm_put(const char *text)
+{
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
+    EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &terminal_s_xterm,
+               .bytes = (const unsigned char *)text, .size = size);
+}
+
+// the characters of row `y` of the screen drawn on, the sequences among them and the blanks at its end left out
+static const char *xterm_row_text(unsigned int y)
+{
+    return line_characters(terminal_s_key, terminal_s_xterm.base + y);
+}
+
+static void terminal_set_up(void)
+{
+    cli_unity_begun();
+    if (!s_folder_created)
+    {
+        s_folder_created = 1;
+        cli_unity_folder("terminal", terminal_s_folder);
+    }
+}
+
+static void terminal_tear_down(void)
+{
+    if (terminal_s_stored)
+    {
+        EMBED_CALL(cli_document.release, CliDocumentCfg, .key = terminal_s_key);
+        EMBED_CALL(cli_pages.release, CliPagesCfg, .key = terminal_s_key);
+        (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = s_path);
+        terminal_s_stored = 0;
+    }
+}
+
+void test_what_the_xterm_writes_is_in_the_texts_file_once_written_through(void)
+{
+    xterm_open(10u, 3u);
+    xterm_put("ab\r\ncd");
+    text_written_through();
+    TEST_ASSERT_EQUAL_UINT64(6ULL, file_text());
+    TEST_ASSERT_EQUAL_STRING("ab\ncd\n", terminal_s_text);
+    // the text goes on from the file as it is
+    xterm_put("\r\nef");
+    TEST_ASSERT_EQUAL_STRING("ef", xterm_row_text(2u));
+    TEST_ASSERT_EQUAL_UINT64(3ULL, terminal_text_lines());
+}
+
+void test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head(void)
+{
+    xterm_open(10u, 2u);
+    xterm_put("1\r\n2\r\n3\r\n4\r\n5");
+    TEST_ASSERT_EQUAL_UINT64(3ULL, terminal_s_xterm.history);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermRetainCfg,
+                                              .xterm = &terminal_s_xterm, .retain = 1ULL));
+    TEST_ASSERT_EQUAL_UINT64(1ULL, terminal_s_xterm.history);
+    TEST_ASSERT_EQUAL_UINT64(1ULL, terminal_s_xterm.base);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, terminal_text_lines());
+    TEST_ASSERT_EQUAL_STRING("3", xterm_line_text(0ULL));
+    TEST_ASSERT_EQUAL_STRING("4", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermRetainCfg,
+                                              .xterm = &terminal_s_xterm, .retain = 1ULL));
+}
+
+void test_characters_land_at_the_cursor_and_a_return_and_a_feed_start_the_next_line(void)
+{
+    xterm_open(10u, 4u);
+    xterm_put("ab\r\ncd");
+    TEST_ASSERT_EQUAL_STRING("ab", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_STRING("cd", xterm_row_text(1u));
+    TEST_ASSERT_EQUAL_UINT(2u, terminal_s_xterm.cursor.x);
+    TEST_ASSERT_EQUAL_UINT(1u, terminal_s_xterm.cursor.y);
+}
+
+void test_the_16_colors_and_bold_are_written_before_their_characters_and_a_reset_takes_them_off(void)
+{
+    xterm_open(10u, 2u);
+    xterm_put("\x1b[31;1mX\x1b[0mY\x1b[94mZ");
+    TEST_ASSERT_EQUAL_STRING("\x1b[0;1;31mX\x1b[0mY\x1b[0;94mZ", xterm_line_text(0ULL));
+    TEST_ASSERT_EQUAL_STRING("XYZ", xterm_row_text(0u));
+}
+
+void test_the_256_colors_and_direct_colors_are_read_an_empty_color_space_among_them(void)
+{
+    xterm_open(10u, 2u);
+    xterm_put("\x1b[38;5;200mA\x1b[48;2;1;2;3mB\x1b[38:2::4:5:6mC");
+    TEST_ASSERT_EQUAL_STRING("\x1b[0;38;5;200mA\x1b[0;38;5;200;48;2;1;2;3mB\x1b[0;38;2;4;5;6;48;2;1;2;3mC",
+                             xterm_line_text(0ULL));
+}
+
+void test_characters_written_over_others_put_the_style_after_them_back_where_characters_follow(void)
+{
+    xterm_open(10u, 2u);
+    xterm_put("\x1b[32mabc\r\x1b[0mX");
+    TEST_ASSERT_EQUAL_STRING("X\x1b[0;32mbc", xterm_line_text(0ULL));
+    TEST_ASSERT_EQUAL_STRING("Xbc", xterm_row_text(0u));
+    // the same column written over again in a color leaves one sequence before it and none behind
+    xterm_put("\r\x1b[33mY\r\x1b[33mZ");
+    TEST_ASSERT_EQUAL_STRING("\x1b[0;33mZ\x1b[0;32mbc", xterm_line_text(0ULL));
+}
+
+void test_characters_deleted_take_the_sequences_before_them_and_leave_the_style_after_them(void)
+{
+    xterm_open(10u, 2u);
+    xterm_put("\x1b[31mab\x1b[32mcd\x1b[0me\r\x1b[2P");
+    TEST_ASSERT_EQUAL_STRING("\x1b[0;32mcd\x1b[0me", xterm_line_text(0ULL));
+    xterm_put("\x1b[C\x1b[P");
+    TEST_ASSERT_EQUAL_STRING("\x1b[0;32mc\x1b[0me", xterm_line_text(0ULL));
+}
+
+void test_a_column_is_found_past_the_sequences_and_a_line_read_without_them(void)
+{
+    xterm_open(10u, 2u);
+    xterm_put("\x1b[31mab\x1b[0mc");
+    unsigned long long count = 0ULL;
+    unsigned short *const units = EMBED_CALL(cli_terminal_xterm_line.units_alloc, CliTerminalXtermLineCfg,
+                                             .xterm_read = &terminal_s_xterm, .line = 0ULL, .count = &count);
+    TEST_ASSERT_NOT_NULL(units);
+    TEST_ASSERT_EQUAL_UINT64(14ULL, count);
+    static const unsigned long long s_places[4] = {7ULL, 8ULL, 13ULL, 14ULL};
+    for (unsigned int column = 0u; column < 4u; column += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT64(s_places[column], EMBED_CALL(cli_terminal_xterm_column_unit, CliTerminalXtermUnitsCfg,
+                                                              .units = units, .count = count, .column = column));
+    }
+    g_platform_guard->buf_release(units, g_cli_terminal_owner);
+    TEST_ASSERT_EQUAL_STRING("abc", xterm_row_text(0u));
+}
+
+void test_where_the_cursor_is_is_answered_after_it_is_placed(void)
+{
+    xterm_open(10u, 5u);
+    xterm_put("\x1b[3;5H\x1b[6n");
+    TEST_ASSERT_EQUAL_UINT(4u, terminal_s_xterm.cursor.x);
+    TEST_ASSERT_EQUAL_UINT(2u, terminal_s_xterm.cursor.y);
+    TEST_ASSERT_EQUAL_UINT(6u, terminal_s_xterm.answer_size);
+    TEST_ASSERT_EQUAL_MEMORY("\x1b[3;5R", terminal_s_xterm.answer, 6u);
+}
+
+void test_a_line_is_erased_from_the_cursor_to_its_end(void)
+{
+    xterm_open(10u, 2u);
+    xterm_put("abcdef\x1b[3G\x1b[K");
+    TEST_ASSERT_EQUAL_STRING("ab", xterm_row_text(0u));
+}
+
+void test_lines_scrolled_off_the_main_screen_join_the_history_and_a_clear_of_it_takes_them_out(void)
+{
+    xterm_open(10u, 3u);
+    xterm_put("1\r\n2\r\n3\r\n4\r\n5");
+    TEST_ASSERT_EQUAL_STRING("3", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, terminal_s_xterm.history);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, terminal_s_xterm.base);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, terminal_text_lines());
+    TEST_ASSERT_EQUAL_STRING("1", xterm_line_text(0ULL));
+    TEST_ASSERT_EQUAL_STRING("2", xterm_line_text(1ULL));
+    xterm_put("\x1b[3J");
+    TEST_ASSERT_EQUAL_UINT64(0ULL, terminal_s_xterm.history);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, terminal_text_lines());
+    TEST_ASSERT_EQUAL_STRING("3", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_STRING("5", xterm_row_text(2u));
+}
+
+void test_the_second_screen_is_drawn_on_after_the_main_one_and_left_with_the_main_screen_as_it_was(void)
+{
+    xterm_open(10u, 3u);
+    xterm_put("main\x1b[?1049h");
+    TEST_ASSERT_TRUE(terminal_s_xterm.second);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, terminal_s_xterm.base);
+    TEST_ASSERT_EQUAL_UINT64(6ULL, terminal_text_lines());
+    TEST_ASSERT_EQUAL_STRING("", xterm_row_text(0u));
+    xterm_put("full\x1b[?1049l");
+    TEST_ASSERT_FALSE(terminal_s_xterm.second);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, terminal_s_xterm.base);
+    TEST_ASSERT_EQUAL_UINT64(3ULL, terminal_text_lines());
+    TEST_ASSERT_EQUAL_STRING("main", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, terminal_s_xterm.history);
+}
+
+void test_the_folder_a_shell_reports_in_osc_7_is_written_as_a_path_ended_by_a_bell_or_a_string_terminator(void)
+{
+    char folder[16];
+    xterm_open(10u, 2u);
+    terminal_s_xterm.folder = folder;
+    terminal_s_xterm.folder_size = sizeof(folder);
+    TEST_ASSERT_FALSE(terminal_s_xterm.folder_known);
+    xterm_put("\x1b]7;file://host/d/x%20y\x07");
+    TEST_ASSERT_TRUE(terminal_s_xterm.folder_reported);
+    TEST_ASSERT_TRUE(terminal_s_xterm.folder_known);
+    TEST_ASSERT_EQUAL_STRING("/d/x y", folder);
+    xterm_put("\x1b]7;file://host/e\x1b\\");
+    TEST_ASSERT_EQUAL_STRING("/e", folder);
+    // a path alone is as it is, and one past the folder's bytes leaves it empty
+    xterm_put("\x1b]7;/f/g\x07");
+    TEST_ASSERT_EQUAL_STRING("/f/g", folder);
+    xterm_put("\x1b]7;file://host/a/long/folder/path\x07");
+    TEST_ASSERT_EQUAL_STRING("", folder);
+    TEST_ASSERT_EQUAL_STRING("", xterm_row_text(0u));
+}
+
+void test_a_character_at_the_last_column_wraps_the_next_onto_the_next_line(void)
+{
+    xterm_open(4u, 3u);
+    xterm_put("abcde");
+    TEST_ASSERT_EQUAL_STRING("abcd", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_STRING("e", xterm_row_text(1u));
+}
+
+void test_lines_inserted_and_deleted_stay_inside_the_region(void)
+{
+    xterm_open(10u, 4u);
+    xterm_put("a\r\nb\r\nc\r\nd\x1b[2;3r\x1b[2;1H\x1b[L");
+    TEST_ASSERT_EQUAL_STRING("a", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_STRING("", xterm_row_text(1u));
+    TEST_ASSERT_EQUAL_STRING("b", xterm_row_text(2u));
+    TEST_ASSERT_EQUAL_STRING("d", xterm_row_text(3u));
+    xterm_put("\x1b[M\x1b[M");
+    TEST_ASSERT_EQUAL_STRING("", xterm_row_text(1u));
+    TEST_ASSERT_EQUAL_STRING("", xterm_row_text(2u));
+    TEST_ASSERT_EQUAL_STRING("d", xterm_row_text(3u));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, terminal_s_xterm.history);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, terminal_text_lines());
+}
+
+void test_a_smaller_xterm_sends_the_lines_above_the_cursor_to_the_history(void)
+{
+    xterm_open(10u, 4u);
+    xterm_put("1\r\n2\r\n3\r\n4");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_terminal_xterm_size.resize, CliTerminalXtermSizeCfg, .xterm = &terminal_s_xterm,
+                                .columns = 3u, .rows = 2u));
+    TEST_ASSERT_EQUAL_STRING("3", xterm_row_text(0u));
+    TEST_ASSERT_EQUAL_STRING("4", xterm_row_text(1u));
+    TEST_ASSERT_EQUAL_UINT(1u, terminal_s_xterm.cursor.y);
+    TEST_ASSERT_EQUAL_UINT64(2ULL, terminal_s_xterm.history);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, terminal_text_lines());
+    TEST_ASSERT_EQUAL_STRING("1", xterm_line_text(0ULL));
+    TEST_ASSERT_EQUAL_STRING("2", xterm_line_text(1ULL));
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_xterm[] = {
+    "test_a_character_before_a_sequence_leaves_the_sequence_to_set_the_style",
+    "test_a_character_takes_one_unit_or_a_surrogate_pair",
+    "test_a_color_and_its_reset_are_one_span_without_the_escape_bytes",
+    "test_a_control_sequence_reads_an_escape_or_a_control_character_inside_it",
+    "test_a_folder_too_long_for_its_room_or_with_no_room_is_unnamed",
+    "test_a_form_of_no_character_goes_into_a_paged_text_as_u_fffd",
+    "test_a_key_with_no_pages_has_no_lines",
+    "test_a_line_feed_and_a_reverse_index_scroll_the_region_at_its_edges",
+    "test_a_line_is_cut_at_the_plain_bytes_passed_in",
+    "test_a_line_outside_the_region_takes_no_insert",
+    "test_a_line_without_a_sequence_is_its_text_with_no_span",
+    "test_a_paged_text_reads_its_lines_as_units",
+    "test_a_paged_text_whose_cell_is_refused_reads_as_no_units",
+    "test_a_refused_cell_reads_as_no_units",
+    "test_a_region_from_the_top_row_scrolls_alone",
+    "test_a_resize_keeps_the_cursor_row_and_sends_the_top_to_history",
+    "test_a_resize_of_the_second_screen_moves_its_rows_with_the_main_screen",
+    "test_a_resize_past_a_run_of_lines_puts_them_in_runs",
+    "test_a_resize_with_the_cursor_at_the_top_cuts_the_foot",
+    "test_a_sequence_takes_its_units_or_the_rest_of_them",
+    "test_a_style_goes_before_its_characters_and_back_after_them",
+    "test_a_text_shorter_than_the_screen_takes_out_no_line_past_its_end",
+    "test_a_text_that_refuses_an_edit_takes_no_more",
+    "test_a_trim_of_more_history_than_the_text_holds_empties_it",
+    "test_a_trim_takes_history_from_the_top_in_runs",
+    "test_a_wide_or_direct_color_is_plain",
+    "test_an_answer_past_its_room_goes_unwritten",
+    "test_an_erase_before_a_sequence_leaves_the_sequence_to_set_the_style",
+    "test_an_erase_of_many_columns_writes_its_blanks_in_runs",
+    "test_an_erase_puts_back_the_style_after_it",
+    "test_an_init_below_two_columns_and_rows_is_two_of_each",
+    "test_an_xterm_with_no_text_writes_nowhere",
+    "test_answers_report_the_device_and_the_cursor",
+    "test_bold_a_bright_color_and_a_change_of_color_are_a_span_each",
+    "test_bytes_of_utf_8_read_whole_cut_or_ill_formed",
+    "test_characters_fill_rows_and_wrap_or_stop_at_the_last_column",
+    "test_control_characters_move_the_cursor",
+    "test_controls_with_marks_or_bytes_between_change_nothing",
+    "test_cursor_moves_hold_to_the_screen",
+    "test_cursor_moves_outside_the_region_reach_the_screen_edges",
+    "test_deleted_characters_close_the_row_and_keep_the_style",
+    "test_erase_in_display_3_takes_out_the_history",
+    "test_erase_in_display_clears_all_or_nothing",
+    "test_erase_in_display_clears_from_the_cursor_on",
+    "test_erase_in_display_clears_up_to_the_cursor",
+    "test_erase_in_line_takes_out_or_blanks_columns",
+    "test_escapes_index_and_reset_the_screen",
+    "test_every_style_the_xterm_writes_goes_back_into_a_row",
+    "test_insert_mode_writes_before_the_column_and_cuts_the_row",
+    "test_inserted_blanks_cut_the_row_at_its_last_column",
+    "test_inserted_blanks_past_a_run_go_in_runs",
+    "test_lines_go_in_and_out_at_the_cursor_row",
+    "test_osc_7_names_the_folder_the_shell_is_in",
+    "test_plain_text_walks_in_the_pieces_between_sequences",
+    "test_private_modes_turn_on_and_off",
+    "test_sgr_sets_each_mark_and_color",
+    "test_spaces_fill_a_row_out_to_a_far_column",
+    "test_spans_part_where_the_color_breaks_off",
+    "test_strings_and_character_sets_write_nothing",
+    "test_the_cursor_saved_comes_back_with_its_style",
+    "test_the_region_reads_its_bounds_and_falls_back_to_the_screen",
+    "test_the_region_scrolls_up_and_down_alone",
+    "test_the_second_screen_comes_and_goes",
+    NULL};
+static const char *const s_fixture_terminal[] = {
+    "test_what_the_xterm_writes_is_in_the_texts_file_once_written_through",
+    "test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head",
+    "test_characters_land_at_the_cursor_and_a_return_and_a_feed_start_the_next_line",
+    "test_the_16_colors_and_bold_are_written_before_their_characters_and_a_reset_takes_them_off",
+    "test_the_256_colors_and_direct_colors_are_read_an_empty_color_space_among_them",
+    "test_characters_written_over_others_put_the_style_after_them_back_where_characters_follow",
+    "test_characters_deleted_take_the_sequences_before_them_and_leave_the_style_after_them",
+    "test_a_column_is_found_past_the_sequences_and_a_line_read_without_them",
+    "test_where_the_cursor_is_is_answered_after_it_is_placed",
+    "test_a_line_is_erased_from_the_cursor_to_its_end",
+    "test_lines_scrolled_off_the_main_screen_join_the_history_and_a_clear_of_it_takes_them_out",
+    "test_the_second_screen_is_drawn_on_after_the_main_one_and_left_with_the_main_screen_as_it_was",
+    "test_the_folder_a_shell_reports_in_osc_7_is_written_as_a_path_ended_by_a_bell_or_a_string_terminator",
+    "test_a_character_at_the_last_column_wraps_the_next_onto_the_next_line",
+    "test_lines_inserted_and_deleted_stay_inside_the_region",
+    "test_a_smaller_xterm_sends_the_lines_above_the_cursor_to_the_history",
+    NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_xterm))
+    {
+        xterm_set_up();
+    }
+    if (fixture_holds(s_fixture_terminal))
+    {
+        terminal_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_xterm))
+    {
+        xterm_tear_down();
+    }
+    if (fixture_holds(s_fixture_terminal))
+    {
+        terminal_tear_down();
+    }
 }

@@ -1,0 +1,103 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_scons_check.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/builds/scons_check.c
+//
+// Its cases come from the first suite test_scons.
+//
+// test_scons.c: SCons scripts are read and the names they import checked, and SCons's names complete
+#include "ui/cli/src/builds/builds.h"
+#include "ui/cli/src/builds/scons_internal.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+static const char s_top[] = "env = Environment(CPPPATH=['include'])\nExport('env')\nSConscript('src/SConscript')\n"
+                            "SConscript(['lib/SConscript'], exports='libs')\nSConscript(dirs=['gone'])\n"
+                            "# SConscript('commented')\n";
+
+static const char s_sub[] = "Import('env libs tools')\nenv.Program('hello', ['hello.c'])\n";
+
+static char s_dir[CLI_PATH_MAX_LEN];
+
+static char s_out[1u << 18u];
+
+static const CliJson *s_json;
+
+// the findings of the file `name` of the folder, `text` its text, read into the shared tree: its node
+static unsigned int findings_of(const char *name, const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = name, .joined = path);
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    EMBED_CALL(cli_builds_path.build_check, CliBuildsPathCfg, .root = s_dir, .path = path, .text = text,
+               .size = CLI_UNITY_LENGTH(text), .out = &out);
+    unsigned int found = CLI_JSON_NONE;
+    s_json = cli_unity_parsed(s_out, out.at, &found);
+    return found;
+}
+
+// what completes `text` at its end in the top script
+static const CliCompletions *completed(const char *text)
+{
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "SConstruct", .joined = path);
+    return cli_unity_build_completed(s_dir, path, text);
+}
+
+void setUp(void)
+{
+    char src[CLI_PATH_MAX_LEN];
+    cli_unity_begun();
+    cli_unity_folder("scons", s_dir);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "src", .joined = src);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = src));
+    cli_unity_file(s_dir, "SConstruct", s_top);
+    cli_unity_file(s_dir, "src/SConscript", s_sub);
+}
+
+void tearDown(void)
+{
+}
+
+void test_sconss_names_complete(void)
+{
+    TEST_ASSERT_TRUE(cli_unity_completes(completed("env = Envi"), "Environment"));
+}
+
+void test_an_environments_methods_complete_after_a_dot(void)
+{
+    TEST_ASSERT_TRUE(cli_unity_completes(completed("env.App"), "AppendUnique"));
+}
+
+void test_construction_variables_complete_in_brackets(void)
+{
+    TEST_ASSERT_TRUE(cli_unity_completes(completed("env['CPP"), "CPPPATH"));
+}
+
+void test_construction_variables_complete_as_keywords(void)
+{
+    TEST_ASSERT_TRUE(cli_unity_completes(completed("env = Environment(CPP"), "CPPPATH"));
+}
+
+void test_construction_variables_do_not_complete_in_a_nested_call(void)
+{
+    TEST_ASSERT_FALSE(cli_unity_completes(completed("x = Environment(tools=foo(CPP"), "CPPPATH"));
+}
+
+void test_nothing_completes_in_a_string(void)
+{
+    TEST_ASSERT_EQUAL_UINT(0u, completed("x = 'Envi")->count);
+}
+
+void test_the_scons_checks_report_their_peak_memory(void)
+{
+    (void)findings_of("src/SConscript", s_sub);
+    char report[160];
+    VerbaLinea line = {report, sizeof(report), 0ULL};
+    EMBED_CALL(cli_scons_internal.cells_usage_write, CliSconsCtx, .out = &line);
+    (void)mmgr_line_finish(&line);
+    const char *const peak = cellul.chr(&(CatenaFinitaCfg){.src = report, .cap = CLI_POOL_BYTES, .byte = ' '});
+    TEST_ASSERT_NOT_NULL(peak);
+    TEST_ASSERT_NOT_EQUAL('0', peak[1]);
+}

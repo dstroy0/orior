@@ -222,15 +222,26 @@ static const CarcerMovableEntry *movable_refused(size_t size, const CellOwner *o
                                                                       : pool_guard()->movable_buf_alloc(size, owner);
 }
 
+// whether each stand-in below reads the tree's own part, for the cases of the first suite test_ssh. A macro's own
+// name in its body stays the tree's
+static int s_tree_own;
+
 // the source compiled here, with the test's link, mode, wakes, problems, languages, servers, views and guard
 #define g_platform_guard s_test_guard
-#define cli_remote s_test_link
-#define cli_remote_mode_sent mode_sent_given
-#define cli_wake_internal s_test_wake
-#define cli_servers_problems_sink problems_sink_given
-#define cli_plugins_languages_path s_test_languages
-#define cli_servers_root s_test_servers
-#define cli_view_file_open view_file_open_given
+#define cli_remote (*(s_tree_own ? &cli_remote : &s_test_link))
+#define cli_remote_mode_sent (s_tree_own ? cli_remote_mode_sent : mode_sent_given)
+#define cli_wake_internal (*(s_tree_own ? &cli_wake_internal : &s_test_wake))
+#define cli_servers_problems_sink (s_tree_own ? cli_servers_problems_sink : problems_sink_given)
+#define cli_plugins_languages_path (*(s_tree_own ? &cli_plugins_languages_path : &s_test_languages))
+#define cli_servers_root (*(s_tree_own ? &cli_servers_root : &s_test_servers))
+#define cli_view_file_open (s_tree_own ? cli_view_file_open : view_file_open_given)
+#include "includes/codecs/chacha20/chacha20.h"
+#include "includes/codecs/ed25519/x25519.h"
+#include "ui/cli/src/comms/link.h"
+#include "ui/cli/src/remote/remote_programs.h"
+#include "ui/cli/src/remote/remote_ssh.h"
+#include "ui/cli/src/remote/remote_symbols.h"
+#include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.c"
 #undef g_platform_guard
 #undef cli_remote
@@ -324,8 +335,9 @@ static const CarcerMovableEntry *report_made(int path_last)
     return report;
 }
 
-void setUp(void)
+static void remote_views_set_up(void)
 {
+    s_tree_own = 0;
     cli_unity_begun();
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
@@ -358,7 +370,7 @@ void setUp(void)
     cli_unity_file(s_root, "b.txt", "plain\n");
 }
 
-void tearDown(void)
+static void remote_views_tear_down(void)
 {
     for (unsigned int at = 0u; at < CLI_REMOTE_VIEWS_MAX; at += 1u)
     {
@@ -886,4 +898,237 @@ void test_a_far_report_waits_for_room_on_the_ring(void)
     s_at_wait = ring_popped;
     reports_queued(&s_link, 1u, 3ULL);
     TEST_ASSERT_EQUAL_STRING(" waited", s_calls);
+}
+
+// ---- the cases of the first suite test_ssh ----
+
+static void ssh_set_up(void)
+{
+    s_tree_own = 1;
+    cli_unity_begun();
+}
+
+static void ssh_tear_down(void)
+{
+}
+
+// The far host of the live cases, `user@host`, from ORIOR_REMOTE_TEST_HOST: its user into `user` and its host into
+// `host`, each sized for 256. 1, or 0 where the variable names none
+static int far_host_named(char *user, char *host)
+{
+    char named[512];
+    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, sizeof(named)) == 0ULL)
+    {
+        return 0;
+    }
+    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = sizeof(named), .byte = '@'});
+    TEST_ASSERT_NOT_NULL_MESSAGE(at, "ORIOR_REMOTE_TEST_HOST names user@host");
+    // the user lies before the @, within the name
+    const unsigned long long user_size = (unsigned long long)(at - named);
+    memor.cpy(&(MemoriaCfg){.dst = user, .src = named, .bytes = user_size});
+    user[user_size] = '\0';
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = host, .src = at + 1, .cap = 256u});
+    return 1;
+}
+
+// the output of `spawned` read to its end into `out`, sized for `capacity`, ended by a 0: its count
+static unsigned long long output_read(PlatformProgram *spawned, char *out, unsigned long long capacity)
+{
+    unsigned long long size = 0ULL;
+    for (;;)
+    {
+        const unsigned long long got =
+            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+                       .pipe_handle = spawned->out, .piece = &out[size], .capacity = capacity - 1u - size);
+        if (got == 0ULL)
+        {
+            break;
+        }
+        size += got;
+    }
+    out[size] = '\0';
+    return size;
+}
+
+// What a shell line run on the far host wrote, into `out`, sized for `capacity`, with its exit code
+static long long far_line_run(const char *line, char *out, unsigned long long capacity)
+{
+    const char *const shell[4] = {"sh", "-c", line, NULL};
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const PlatformStart start = {.words = shell, .err_msg = &err_msg};
+    PlatformProgram spawned;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_program_started, CliRemoteProgramsCfg, .start = &start, .program = &spawned,
+                                .err_msg = &err_msg));
+    (void)output_read(&spawned, out, capacity);
+    const long long code = EMBED_CALL(cli_remote_program_waited, CliRemoteProgramsCfg, .program_read = &spawned);
+    EMBED_CALL(cli_remote_program_closed, CliRemoteProgramsCfg, .program = &spawned);
+    return code;
+}
+
+// the text of a far file copied into the buffer that `context` names, with a 0 after it
+static void far_text_copied(void *context, const char *bytes, unsigned long long size)
+{
+    char *const out = context;
+    const unsigned long long retained = (size < 255ULL) ? size : 255ULL;
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = bytes, .bytes = retained});
+    out[retained] = '\0';
+}
+
+void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there(void)
+{
+    char user[256];
+    char host[256];
+    char imp[CLI_PATH_MAX_LEN];
+    char tree[CLI_PATH_MAX_LEN];
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL) ||
+        (platform_environment("ORIOR_REMOTE_TEST_TREE", tree, sizeof(tree)) == 0ULL))
+    {
+        TEST_IGNORE_MESSAGE(
+            "ORIOR_REMOTE_TEST_HOST, ORIOR_REMOTE_TEST_IMP and ORIOR_REMOTE_TEST_TREE name no far tree");
+    }
+    char command[(CLI_PATH_MAX_LEN * 2u) + 32u];
+    VerbaLinea line = {command, sizeof(command), 0ULL};
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve ");
+    mmgr_line_put(&line, tree);
+    (void)mmgr_line_finish(&line);
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = host, .user = user,
+                                        .command = command, .err_msg = &err_msg),
+                             why);
+    // a file of the far tree that the case makes, and takes away at its end
+    char shell_line[CLI_PATH_MAX_LEN + 96u];
+    VerbaLinea made = {shell_line, sizeof(shell_line), 0ULL};
+    mmgr_line_put(&made, "printf 'one\\n' > ");
+    mmgr_line_put(&made, tree);
+    mmgr_line_put(&made, "/remote_views_case.txt");
+    (void)mmgr_line_finish(&made);
+    static char s_out[4096];
+    TEST_ASSERT_EQUAL_INT64(0LL, far_line_run(shell_line, s_out, sizeof(s_out)));
+    // the far file's text comes to the near end
+    char text[256];
+    text[0] = '\0';
+    int answer = CLI_REMOTE_VIEW_WAITS;
+    for (unsigned int wait = 0u; (answer == CLI_REMOTE_VIEW_WAITS) && (wait < 400u); wait += 1u)
+    {
+        err_msg.at = 0ULL;
+        answer = cli_remote_view_text("remote_views_case.txt", far_text_copied, text, &err_msg);
+        if (answer == CLI_REMOTE_VIEW_WAITS)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 25u);
+        }
+    }
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(CLI_REMOTE_VIEW_CAME, answer, why);
+    TEST_ASSERT_EQUAL_STRING("one\n", text);
+    // a keystroke goes to the far view, and the save writes the far file
+    const CliViewInput typed = {.type = CLI_VIEW_TEXT, .text = "x", .length = 1ULL};
+    cli_remote_view_input(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &typed);
+    err_msg.at = 0ULL;
+    TEST_ASSERT_TRUE(cli_remote_view_save(CLI_VIEW_KEY_HEAD "remote_views_case.txt", &err_msg));
+    VerbaLinea read = {shell_line, sizeof(shell_line), 0ULL};
+    mmgr_line_put(&read, "cat ");
+    mmgr_line_put(&read, tree);
+    mmgr_line_put(&read, "/remote_views_case.txt");
+    (void)mmgr_line_finish(&read);
+    int edited = 0;
+    for (unsigned int wait = 0u; !edited && (wait < 100u); wait += 1u)
+    {
+        (void)far_line_run(shell_line, s_out, sizeof(s_out));
+        edited = cellul.eq(&(CatenaFinitaCfg){.src = s_out, .other = "xone\n", .cap = sizeof(s_out)});
+        if (!edited)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 50u);
+        }
+    }
+    TEST_ASSERT_EQUAL_STRING("xone\n", s_out);
+    VerbaLinea gone = {shell_line, sizeof(shell_line), 0ULL};
+    mmgr_line_put(&gone, "rm -f ");
+    mmgr_line_put(&gone, tree);
+    mmgr_line_put(&gone, "/remote_views_case.txt");
+    (void)mmgr_line_finish(&gone);
+    (void)far_line_run(shell_line, s_out, sizeof(s_out));
+    cli_remote_mode_ended();
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_remote_views[] = {
+    "test_a_body_too_short_or_of_another_kind_changes_no_wait",
+    "test_a_far_body_too_short_or_with_no_tree_is_dropped",
+    "test_a_far_input_edits_the_view_and_gives_its_server_the_new_text",
+    "test_a_far_input_that_breaks_its_fields_is_dropped",
+    "test_a_far_open_sends_the_text_and_opens_the_view_in_its_server",
+    "test_a_far_open_that_fails_sends_a_refusal",
+    "test_a_far_open_with_no_report_and_no_language_sends_the_text_alone",
+    "test_a_far_path_outside_the_tree_or_past_its_room_is_refused",
+    "test_a_far_report_goes_to_the_problems_of_the_window",
+    "test_a_far_report_holds_the_bytes_of_its_cell_wherever_its_path_lies",
+    "test_a_far_report_waits_for_room_on_the_ring",
+    "test_a_far_report_with_no_cell_goes_nowhere",
+    "test_a_far_save_of_no_view_sends_a_refusal",
+    "test_a_far_save_writes_the_file_and_says_so",
+    "test_a_lower_caller_that_names_another_path_leaves_the_open_to_the_call",
+    "test_a_lower_caller_that_names_the_same_path_keeps_it",
+    "test_a_refusal_that_came_passes_its_reason_to_the_caller",
+    "test_a_refusal_with_no_link_or_no_cell_goes_nowhere",
+    "test_a_refused_open_whose_wait_moved_on_leaves_it_where_it_is",
+    "test_a_refused_save_leaves_its_reason_for_one_read",
+    "test_a_refused_save_waits_while_a_caller_reads_the_last_reason",
+    "test_a_save_goes_to_the_far_end_for_a_files_view_alone",
+    "test_a_text_asked_for_sends_an_open_and_waits",
+    "test_a_text_past_the_waits_that_the_near_end_holds_is_refused",
+    "test_a_text_that_another_caller_names_waits_on_that_caller",
+    "test_a_text_that_came_passes_to_the_caller_once",
+    "test_a_text_that_the_mode_fills_now_still_waits",
+    "test_a_text_with_no_cell_for_its_copy_says_so",
+    "test_a_text_with_no_cell_to_hold_it_comes_as_a_refusal",
+    "test_a_wait_that_the_text_took_first_stays_with_the_text",
+    "test_an_input_goes_to_the_far_end_for_a_files_view_alone",
+    "test_an_open_that_the_mode_refuses_or_that_finds_no_cell_is_refused",
+    "test_the_end_of_the_mode_lets_go_of_each_wait_that_no_caller_holds",
+    "test_the_far_list_drops_the_reports_past_its_room",
+    "test_the_far_step_drops_a_report_with_no_link_or_no_cell",
+    "test_the_far_step_sends_the_reports_until_the_link_is_busy",
+    NULL};
+static const char *const s_fixture_ssh[] = {
+    "test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there", NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_remote_views))
+    {
+        remote_views_set_up();
+    }
+    if (fixture_holds(s_fixture_ssh))
+    {
+        ssh_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_remote_views))
+    {
+        remote_views_tear_down();
+    }
+    if (fixture_holds(s_fixture_ssh))
+    {
+        ssh_tear_down();
+    }
 }

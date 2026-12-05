@@ -145,17 +145,28 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
+// whether each stand-in below reads the tree's own part, for the cases of the first suite test_ssh. A macro's own
+// name in its body stays the tree's
+static int s_tree_own;
+
 // the source compiled here, with the test's connection, files, environment and guard
 #define g_platform_guard s_test_guard
-#define platform_tcp_begun tcp_begun_given
-#define platform_tcp_joined tcp_joined_given
-#define platform_stream_read stream_read_given
-#define platform_stream_written stream_written_given
-#define platform_stream_closed stream_closed_given
-#define platform_file_size file_size_given
-#define platform_file_read file_read_given
-#define platform_environment environment_given
+#define platform_tcp_begun (s_tree_own ? platform_tcp_begun : tcp_begun_given)
+#define platform_tcp_joined (s_tree_own ? platform_tcp_joined : tcp_joined_given)
+#define platform_stream_read (s_tree_own ? platform_stream_read : stream_read_given)
+#define platform_stream_written (s_tree_own ? platform_stream_written : stream_written_given)
+#define platform_stream_closed (s_tree_own ? platform_stream_closed : stream_closed_given)
+#define platform_file_size (s_tree_own ? platform_file_size : file_size_given)
+#define platform_file_read (s_tree_own ? platform_file_read : file_read_given)
+#define platform_environment (s_tree_own ? platform_environment : environment_given)
+#include "ui/cli/src/comms/link.h"
+#include "ui/cli/src/remote/remote_mode.h"
+#include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_ssh.c"
+#include "ui/cli/src/remote/remote_symbols.h"
+#include "ui/cli/src/remote/remote_tree.h"
+#include "ui/cli/src/remote/remote_views.h"
+#include "ui/cli/src/servers/servers.h"
 #undef g_platform_guard
 #undef platform_tcp_begun
 #undef platform_tcp_joined
@@ -838,8 +849,9 @@ static void fresh(void)
     raw_sent(TEST_SERVER_VERSION "\r\n", sizeof(TEST_SERVER_VERSION) + 1u);
 }
 
-void setUp(void)
+static void remote_ssh_set_up(void)
 {
+    s_tree_own = 0;
     cli_unity_begun();
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
@@ -900,7 +912,7 @@ void setUp(void)
     fresh();
 }
 
-void tearDown(void)
+static void remote_ssh_tear_down(void)
 {
     cli_remote_ssh_ended(&(CliRemoteSshCfg){.ssh = &s_ssh});
     cli_unity_pool_emptied();
@@ -1761,4 +1773,355 @@ void test_the_end_closes_the_connection_once_and_leaves_no_key(void)
     static const unsigned char none[64] = {0};
     TEST_ASSERT_EQUAL_MEMORY(none, s_ssh.key_in, 64u);
     TEST_ASSERT_EQUAL_MEMORY(none, s_ssh.seed, 32u);
+}
+
+// ---- the cases of the first suite test_ssh ----
+
+// the client of the case on a far host
+static CliRemoteSsh ssh_s_ssh;
+
+static void ssh_set_up(void)
+{
+    s_tree_own = 1;
+    cli_unity_begun();
+}
+
+static void ssh_tear_down(void)
+{
+}
+
+// The far host of the live cases, `user@host`, from ORIOR_REMOTE_TEST_HOST: its user into `user` and its host into
+// `host`, each sized for 256. 1, or 0 where the variable names none
+static int far_host_named(char *user, char *host)
+{
+    char named[512];
+    if (platform_environment("ORIOR_REMOTE_TEST_HOST", named, sizeof(named)) == 0ULL)
+    {
+        return 0;
+    }
+    const char *const at = cellul.chr(&(CatenaFinitaCfg){.src = named, .cap = sizeof(named), .byte = '@'});
+    TEST_ASSERT_NOT_NULL_MESSAGE(at, "ORIOR_REMOTE_TEST_HOST names user@host");
+    // the user lies before the @, within the name
+    const unsigned long long user_size = (unsigned long long)(at - named);
+    memor.cpy(&(MemoriaCfg){.dst = user, .src = named, .bytes = user_size});
+    user[user_size] = '\0';
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = host, .src = at + 1, .cap = 256u});
+    return 1;
+}
+
+// The client on the far host begun with `command`, and stepped until the channel's data holds `wanted`, twenty seconds
+// at most. The data that came, and why where the client failed, go into the failure
+static void far_command_ran(const char *command, const char *wanted)
+{
+    char user[256];
+    char host[256];
+    if (!far_host_named(user, host))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST names no far host");
+    }
+    char key_path[CLI_PATH_MAX_LEN];
+    char known_path[CLI_PATH_MAX_LEN];
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
+                                .known_hosts_path_out = known_path));
+    const int begun = EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u,
+                                 .user = user, .command = command, .key_path = key_path, .known_hosts_path = known_path,
+                                 .now_ms = cli_clock_milliseconds(), .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_TRUE_MESSAGE(begun, why);
+    CliRemoteTransport transport;
+    EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .transport_out = &transport);
+    static char s_data[4096];
+    unsigned long long data_size = 0ULL;
+    const unsigned long long until = cli_clock_milliseconds() + 20000ULL;
+    int found = 0;
+    long long read = 0LL;
+    while (!found && (read >= 0LL) && (ssh_s_ssh.state != CLI_SSH_FAILED) && (cli_clock_milliseconds() < until))
+    {
+        if (!EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .now_ms = cli_clock_milliseconds()))
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 5u);
+        }
+        read = transport.read(transport.context, (unsigned char *)&s_data[data_size], sizeof(s_data) - 1u - data_size);
+        data_size += (read > 0LL) ? (unsigned long long)read : 0ULL;
+        s_data[data_size] = '\0';
+        found = cellul.find(&(CatenaFinitaCfg){
+                    .src = s_data, .cap = sizeof(s_data), .other = wanted, .other_cap = CLI_POOL_BYTES}) != NULL;
+    }
+    static char s_failure[2048];
+    VerbaLinea failure = {s_failure, sizeof(s_failure), 0ULL};
+    mmgr_line_put(&failure, "state ");
+    mmgr_line_decimal(&failure, ssh_s_ssh.state, 1u);
+    mmgr_line_put(&failure, ": ");
+    mmgr_line_put(&failure, ssh_s_ssh.why);
+    mmgr_line_put(&failure, "; data: ");
+    mmgr_line_put(&failure, s_data);
+    mmgr_line_put(&failure, "; errors: ");
+    mmgr_line_put(&failure, ssh_s_ssh.errors);
+    (void)mmgr_line_finish(&failure);
+    EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &ssh_s_ssh);
+    TEST_ASSERT_TRUE_MESSAGE(found, s_failure);
+}
+
+// The near end of the link of the live case, and the first 8 bytes of each body that its echo sent back, in order
+static CliRemoteLink s_link;
+
+static unsigned long long s_echoed[64];
+
+static unsigned int s_echo_count;
+
+static void echo_taken(void *context, unsigned int channel, const unsigned char *bytes, unsigned long long size)
+{
+    (void)context;
+    if ((channel != CLI_REMOTE_ECHO) || (size < 8ULL) || (s_echo_count >= 64u))
+    {
+        return;
+    }
+    unsigned long long value = 0ULL;
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        value |= (unsigned long long)bytes[at] << (8u * at);
+    }
+    s_echoed[s_echo_count] = value;
+    s_echo_count += 1u;
+}
+
+// A new client on the far host that runs its serve, its channel given to the link once it is open
+static void link_over_ssh(const char *user, const char *host, const char *command, unsigned long long rekey_bytes)
+{
+    char key_path[CLI_PATH_MAX_LEN];
+    char known_path[CLI_PATH_MAX_LEN];
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_ssh.paths, CliRemoteSshCfg, .key_path_out = key_path,
+                                .known_hosts_path_out = known_path));
+    const int begun =
+        EMBED_CALL(cli_remote_ssh.begun, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .host = host, .port = 22u, .user = user,
+                   .command = command, .rekey_bytes = rekey_bytes, .key_path = key_path, .known_hosts_path = known_path,
+                   .now_ms = cli_clock_milliseconds(), .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_TRUE_MESSAGE(begun, why);
+    CliRemoteTransport transport;
+    EMBED_CALL(cli_remote_ssh.transport, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .transport_out = &transport);
+    EMBED_CALL(cli_remote.attached, CliRemoteCfg, .link = &s_link, .transport = &transport,
+               .now_ms = cli_clock_milliseconds());
+}
+
+// the client and the link stepped until the echo gave back `count` bodies, thirty seconds at most
+static void link_stepped_until(unsigned int count)
+{
+    const unsigned long long until = cli_clock_milliseconds() + 30000ULL;
+    while ((s_echo_count < count) && (ssh_s_ssh.state != CLI_SSH_FAILED) && (cli_clock_milliseconds() < until))
+    {
+        const unsigned long long now_ms = cli_clock_milliseconds();
+        const int ssh = EMBED_CALL(cli_remote_ssh.step, CliRemoteSshCfg, .ssh = &ssh_s_ssh, .now_ms = now_ms);
+        const int link = EMBED_CALL(cli_remote.step, CliRemoteCfg, .link = &s_link, .now_ms = now_ms);
+        if (!ssh && !link)
+        {
+            EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 2u);
+        }
+    }
+    TEST_ASSERT_EQUAL_UINT_MESSAGE(count, s_echo_count, (ssh_s_ssh.why[0] != '\0') ? ssh_s_ssh.why : ssh_s_ssh.errors);
+}
+
+// a body of 4 KiB whose first 8 bytes hold `value`, sent on the echo
+static void echo_sent(unsigned long long value)
+{
+    static unsigned char s_body[4096];
+    for (unsigned int at = 0u; at < 8u; at += 1u)
+    {
+        s_body[at] = (unsigned char)((value >> (8u * at)) & 0xFFULL);
+    }
+    char why[128];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED,
+                           EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = &s_link, .channel = CLI_REMOTE_ECHO,
+                                      .bytes = s_body, .size = sizeof(s_body), .err_msg = &err_msg));
+}
+
+void test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes(void)
+{
+    far_command_ran("echo orior_ssh_channel_open", "orior_ssh_channel_open");
+}
+
+void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection(void)
+{
+    char user[256];
+    char host[256];
+    char imp[CLI_PATH_MAX_LEN];
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
+    }
+    char command[CLI_PATH_MAX_LEN + 32u];
+    VerbaLinea line = {command, sizeof(command), 0ULL};
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve");
+    (void)mmgr_line_finish(&line);
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    s_echo_count = 0u;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_link, .name = "remote_test_far_host",
+                                .far = 0, .recv = echo_taken, .context = NULL, .err_msg = &err_msg));
+    link_over_ssh(user, host, command, 0ULL);
+    for (unsigned long long at = 0ULL; at < 20ULL; at += 1ULL)
+    {
+        echo_sent(at);
+    }
+    link_stepped_until(20u);
+    // the connection ends, as the near end's network drops, and the far host keeps the session
+    EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &ssh_s_ssh);
+    EMBED_CALL(cli_remote.detached, CliRemoteCfg, .link = &s_link, .now_ms = cli_clock_milliseconds());
+    for (unsigned long long at = 20ULL; at < 40ULL; at += 1ULL)
+    {
+        echo_sent(at);
+    }
+    link_over_ssh(user, host, command, 0ULL);
+    link_stepped_until(40u);
+    for (unsigned int at = 0u; at < 40u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT64(at, s_echoed[at]);
+    }
+    EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &ssh_s_ssh);
+    EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_link);
+}
+
+void test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each(void)
+{
+    char user[256];
+    char host[256];
+    char imp[CLI_PATH_MAX_LEN];
+    if (!far_host_named(user, host) || (platform_environment("ORIOR_REMOTE_TEST_IMP", imp, sizeof(imp)) == 0ULL))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_REMOTE_TEST_HOST and ORIOR_REMOTE_TEST_IMP name no far host and its imp");
+    }
+    char command[CLI_PATH_MAX_LEN + 32u];
+    VerbaLinea line = {command, sizeof(command), 0ULL};
+    mmgr_line_put(&line, imp);
+    mmgr_line_put(&line, " sessions remote-serve");
+    (void)mmgr_line_finish(&line);
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    s_echo_count = 0u;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote.begun, CliRemoteCfg, .link = &s_link, .name = "remote_test_rekeys", .far = 0,
+                                .recv = echo_taken, .context = NULL, .err_msg = &err_msg));
+    // new keys after each 32 KiB, and so the 160 KiB of the bodies and their echoes cross many exchanges
+    link_over_ssh(user, host, command, 32768ULL);
+    for (unsigned long long at = 0ULL; at < 40ULL; at += 1ULL)
+    {
+        echo_sent(at);
+    }
+    link_stepped_until(40u);
+    for (unsigned int at = 0u; at < 40u; at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT64(at, s_echoed[at]);
+    }
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT(4u, ssh_s_ssh.exchanges);
+    EMBED_CALL(cli_remote_ssh.ended, CliRemoteSshCfg, .ssh = &ssh_s_ssh);
+    EMBED_CALL(cli_remote.ended, CliRemoteCfg, .link = &s_link);
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_remote_ssh[] = {
+    "test_a_begin_on_another_port_names_the_host_in_brackets",
+    "test_a_begin_reads_the_key_and_the_host_key_and_starts_the_connection",
+    "test_a_channel_request_that_wants_an_answer_gets_a_refusal",
+    "test_a_channel_that_does_not_open_in_its_time_fails_the_client",
+    "test_a_close_before_the_command_runs_fails_the_client",
+    "test_a_connection_that_cannot_begin_says_so",
+    "test_a_connection_that_ends_fails_the_client_before_its_channel_opens_and_ends_it_after",
+    "test_a_connection_that_fails_fails_the_client",
+    "test_a_disconnect_fails_the_client_with_its_reason_cut_to_its_room",
+    "test_a_disconnect_with_a_short_reason_gives_all_of_it",
+    "test_a_global_request_that_wants_an_answer_gets_a_refusal",
+    "test_a_home_past_the_room_of_a_path_gives_no_paths",
+    "test_a_key_outside_the_frame_of_openssh_is_no_key",
+    "test_a_key_that_a_passphrase_locks_says_so",
+    "test_a_key_that_cannot_be_read_says_so",
+    "test_a_key_whose_bytes_break_its_format_is_no_key",
+    "test_a_new_exchange_by_bytes_starts_on_a_step",
+    "test_a_new_exchange_by_time_keeps_its_answers_back_until_it_ends",
+    "test_a_new_exchange_that_the_server_starts_goes_on_through",
+    "test_a_newkeys_with_no_reply_leaves_the_exchange_open",
+    "test_a_packet_past_the_room_of_the_buffer_fails_the_client",
+    "test_a_packet_still_on_its_way_waits",
+    "test_a_packet_whose_count_breaks_the_protocol_fails_the_client",
+    "test_a_packet_whose_padding_or_payload_passes_its_bound_fails_the_client",
+    "test_a_refused_sign_in_channel_or_command_fails_the_client",
+    "test_a_reply_that_breaks_the_protocol_fails_the_client",
+    "test_a_reply_whose_key_gives_no_secret_fails_the_client",
+    "test_a_reply_whose_signature_does_not_verify_fails_the_client",
+    "test_a_reply_with_another_host_key_fails_the_client",
+    "test_a_sealed_packet_whose_tag_breaks_fails_the_client",
+    "test_a_step_of_a_client_that_did_not_begin_or_failed_does_no_work",
+    "test_a_step_waits_for_the_connection_and_then_sends_the_version",
+    "test_a_version_past_its_room_fails",
+    "test_a_version_still_on_its_way_waits_and_a_long_line_with_none_fails",
+    "test_a_write_that_meets_the_end_fails_the_client_and_a_short_one_waits",
+    "test_an_empty_packet_ends_the_turn_and_a_turn_with_no_cell_reads_none",
+    "test_an_offer_past_its_bound_fails_the_client",
+    "test_an_offer_with_no_algorithm_of_the_client_fails_it",
+    "test_data_past_the_window_fails_the_client_once_the_read_data_makes_no_room",
+    "test_known_hosts_finds_the_hashed_name_of_a_host_on_another_port",
+    "test_known_hosts_finds_the_key_on_a_hashed_line_past_the_others",
+    "test_known_hosts_passes_over_names_and_keys_that_do_not_hold",
+    "test_known_hosts_takes_a_salt_as_long_as_the_block_of_its_hash",
+    "test_known_hosts_that_cannot_be_read_names_no_key",
+    "test_the_channel_takes_its_window_its_data_and_its_errors",
+    "test_the_client_signs_in_and_opens_its_channel_and_runs_its_command",
+    "test_the_client_takes_the_old_name_of_the_exchange_from_a_list",
+    "test_the_end_closes_the_connection_once_and_leaves_no_key",
+    "test_the_end_of_the_channel_ends_the_client",
+    "test_the_messages_that_say_no_more_change_nothing",
+    "test_the_paths_come_from_the_home_of_the_reader",
+    "test_the_transport_reads_the_data_and_gives_the_window_back_at_half",
+    "test_the_transport_reads_the_end_once_the_data_is_gone",
+    "test_the_transport_starts_a_new_exchange_once_the_keys_carry_their_bytes",
+    "test_the_transport_writes_as_far_as_the_window_the_packet_and_the_data_reach",
+    "test_the_transport_writes_nothing_before_the_channel_opens_and_ends_with_the_client",
+    "test_the_transport_writes_nothing_past_the_buffer_or_without_a_cell",
+    "test_the_version_comes_after_the_servers_own_lines",
+    NULL};
+static const char *const s_fixture_ssh[] = {
+    "test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes",
+    "test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection",
+    "test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each", NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_remote_ssh))
+    {
+        remote_ssh_set_up();
+    }
+    if (fixture_holds(s_fixture_ssh))
+    {
+        ssh_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_remote_ssh))
+    {
+        remote_ssh_tear_down();
+    }
+    if (fixture_holds(s_fixture_ssh))
+    {
+        ssh_tear_down();
+    }
 }

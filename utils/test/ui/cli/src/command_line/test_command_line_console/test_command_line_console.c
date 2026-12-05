@@ -310,6 +310,10 @@ static int tessera_given(const CliTesseraServiceCfg *args)
     return s_tessera_works;
 }
 
+// whether each stand-in below reads the tree's own part, for the cases of the first suite test_command_line. A macro's
+// own name in its body stays the tree's
+static int s_tree_own;
+
 // the parts that a command passes its words to whole, each of which records its call and answers 7
 #define TEST_PASSED(name_)                                                                                             \
     static int name_##_given(const CliCommandLineWordsCountCtx *args)                                                  \
@@ -519,36 +523,43 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 
 // the source compiled here, with the test's parts and guard
 #define g_platform_guard s_test_guard
-#define cli_command_line_internal s_test_command_line
-#define cli_command_line_text_size_internal s_test_text_size
-#define cli_report_auto report_auto_given
-#define cli_report_on s_test_report_on
-#define cli_report_category_text s_test_category
-#define cli_report_root_out s_test_page
-#define cli_report_err_msg s_test_open_page
-#define cli_command_line_named s_test_named
-#define cli_devcontainer_root s_test_plan
-#define cli_devcontainer_err_msg s_test_up
-#define query_name_value_internal s_test_environment
-#define cli_reach_menu s_test_reach
-#define cli_protocol s_test_protocol
-#define cli_path_err_msg_type_internal s_test_css
-#define query_terminal_is terminal_is_given
-#define query_capacity_line_internal s_test_terminal
-#define cli_install s_test_install
-#define cli_tessera_service s_test_tessera
-#define cli_command_line_words_count_internal s_test_words
-#define cli_disasm_verify_words_table s_test_disasm
-#define cli_keys keys_given
-#define cli_plugins_list plugins_list_given
-#define cli_remote_host_table s_test_remote
-#define cli_sessions s_test_sessions
-#define cli_tree_internal s_test_tree
-#define cli_folder_internal s_test_folder
-#define cli_command_line_word_internal s_test_word
-#define cli_command_line_root_internal s_test_root
-#define cli_command_line_catalog_among_internal s_test_among
+#define cli_command_line_internal (*(s_tree_own ? &cli_command_line_internal : &s_test_command_line))
+#define cli_command_line_text_size_internal (*(s_tree_own ? &cli_command_line_text_size_internal : &s_test_text_size))
+#define cli_report_auto (s_tree_own ? cli_report_auto : report_auto_given)
+#define cli_report_on (*(s_tree_own ? &cli_report_on : &s_test_report_on))
+#define cli_report_category_text (*(s_tree_own ? &cli_report_category_text : &s_test_category))
+#define cli_report_root_out (*(s_tree_own ? &cli_report_root_out : &s_test_page))
+#define cli_report_err_msg (*(s_tree_own ? &cli_report_err_msg : &s_test_open_page))
+#define cli_command_line_named (*(s_tree_own ? &cli_command_line_named : &s_test_named))
+#define cli_devcontainer_root (*(s_tree_own ? &cli_devcontainer_root : &s_test_plan))
+#define cli_devcontainer_err_msg (*(s_tree_own ? &cli_devcontainer_err_msg : &s_test_up))
+#define query_name_value_internal (*(s_tree_own ? &query_name_value_internal : &s_test_environment))
+#define cli_reach_menu (*(s_tree_own ? &cli_reach_menu : &s_test_reach))
+#define cli_protocol (*(s_tree_own ? &cli_protocol : &s_test_protocol))
+#define cli_path_err_msg_type_internal (*(s_tree_own ? &cli_path_err_msg_type_internal : &s_test_css))
+#define query_terminal_is (s_tree_own ? query_terminal_is : terminal_is_given)
+#define query_capacity_line_internal (*(s_tree_own ? &query_capacity_line_internal : &s_test_terminal))
+#define cli_install (*(s_tree_own ? &cli_install : &s_test_install))
+#define cli_tessera_service (*(s_tree_own ? &cli_tessera_service : &s_test_tessera))
+#define cli_command_line_words_count_internal (*(s_tree_own ? &cli_command_line_words_count_internal : &s_test_words))
+#define cli_disasm_verify_words_table (*(s_tree_own ? &cli_disasm_verify_words_table : &s_test_disasm))
+#define cli_keys (s_tree_own ? cli_keys : keys_given)
+#define cli_plugins_list (s_tree_own ? cli_plugins_list : plugins_list_given)
+#define cli_remote_host_table (*(s_tree_own ? &cli_remote_host_table : &s_test_remote))
+#define cli_sessions (*(s_tree_own ? &cli_sessions : &s_test_sessions))
+#define cli_tree_internal (*(s_tree_own ? &cli_tree_internal : &s_test_tree))
+#define cli_folder_internal (*(s_tree_own ? &cli_folder_internal : &s_test_folder))
+#define cli_command_line_word_internal (*(s_tree_own ? &cli_command_line_word_internal : &s_test_word))
+#define cli_command_line_root_internal (*(s_tree_own ? &cli_command_line_root_internal : &s_test_root))
+#define cli_command_line_catalog_among_internal                                                                        \
+    (*(s_tree_own ? &cli_command_line_catalog_among_internal : &s_test_among))
+#include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/command_line_console.c"
+#include "ui/cli/src/command_line/commands.h"
+#include "ui/cli/src/comms/comms.h"
+#include "ui/cli/src/comms/interface.h"
+#include "ui/cli/src/tests/test_runs.h"
+#include "ui/cli/src/text/text.h"
 #undef g_platform_guard
 #undef cli_command_line_internal
 #undef cli_command_line_text_size_internal
@@ -604,8 +615,9 @@ static int printed(const VerbaLinea *line, const char *text)
                .src = line->out, .cap = line->at, .other = text, .other_cap = CLI_UNITY_LENGTH(text) + 1u}) != NULL;
 }
 
-void setUp(void)
+static void command_line_console_set_up(void)
 {
+    s_tree_own = 0;
     cli_unity_begun();
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
@@ -660,7 +672,7 @@ void setUp(void)
     s_named = NULL;
 }
 
-void tearDown(void)
+static void command_line_console_tear_down(void)
 {
     cli_unity_pool_emptied();
 }
@@ -1201,4 +1213,118 @@ void test_a_command_past_the_room_of_a_line_prints_empty_lines(void)
     s_telemetry = "1";
     TEST_ASSERT_EQUAL_INT(CLI_WRONG, console(command, NULL, 0u));
     TEST_ASSERT_EQUAL_STRING("\n\n", s_err_text);
+}
+
+// ---- the cases of the first suite test_command_line ----
+
+// the max lines and messages a case records
+#define RECORDED_LINES 64u
+
+// The lines a wrapping wrote
+typedef struct
+{
+    char line[RECORDED_LINES][256];
+    unsigned int count;
+} WrappedLines;
+
+static WrappedLines s_lines;
+
+static void command_line_set_up(void)
+{
+    s_tree_own = 1;
+    cli_unity_begun();
+    s_lines.count = 0u;
+}
+
+static void command_line_tear_down(void)
+{
+}
+
+// the console refuses a console command that no part of it runs, in place of a run of a job
+void test_a_console_command_that_no_part_runs_is_refused(void)
+{
+    TEST_ASSERT_EQUAL_INT(CLI_WRONG,
+                          EMBED_CALL(cli_command_line_words_count_internal.console, CliCommandLineWordsCountCtx,
+                                     .command = "no-such-part", .named = NULL, .words = NULL, .count = 0u));
+}
+
+// ---- each first suite's fixture, by the cases that came from it ----
+
+static const char *const s_fixture_command_line_console[] = {
+    "test_a_command_of_no_part_says_so_and_its_telemetry_says_none",
+    "test_a_command_past_the_room_of_a_line_prints_empty_lines",
+    "test_a_file_outside_the_tree_answers_zero_with_why",
+    "test_a_file_whose_name_holds_the_separator_of_windows_lies_in_its_tree",
+    "test_a_job_runs_or_shows_by_its_name",
+    "test_a_protocol_command_goes_to_the_window_open_on_the_tree",
+    "test_a_protocol_command_keeps_the_words_that_a_launch_takes",
+    "test_a_protocol_command_with_no_window_runs_here",
+    "test_a_pull_outside_any_tree_says_so",
+    "test_a_pull_prints_the_hash_of_the_state_that_it_checked_out",
+    "test_a_reading_or_the_command_of_a_job_runs_here",
+    "test_a_reason_or_a_word_past_its_room_prints_an_empty_line",
+    "test_a_relay_runs_on_its_tree_or_clones_the_served_one",
+    "test_a_relay_that_finds_no_tree_or_no_folder_or_ends_says_why",
+    "test_a_setting_of_on_or_off_reads_as_true_or_false",
+    "test_a_setting_past_its_room_or_that_the_disk_refuses_says_why",
+    "test_a_setting_saved_goes_to_the_window_and_reads_back",
+    "test_a_setting_that_names_no_words_joins_its_words_with_spaces",
+    "test_a_setting_that_the_window_refuses_says_why",
+    "test_a_setting_whose_words_repeat_keeps_one_to_a_line",
+    "test_a_setting_with_no_folder_or_no_cell_ends_at_once",
+    "test_a_tree_named_with_its_separator_holds_its_files",
+    "test_a_tree_with_an_empty_name_holds_each_whole_path",
+    "test_a_word_names_a_file_of_the_tree_with_its_line_and_column",
+    "test_a_word_that_names_no_file_answers_minus_one",
+    "test_a_word_whose_whole_path_passes_its_room_answers_minus_one",
+    "test_an_install_says_its_lines_and_asks_the_terminal",
+    "test_an_install_whose_options_or_run_fail_says_why",
+    "test_auto_report_prints_set_or_refuses_its_word",
+    "test_each_command_that_passes_its_words_on_ends_with_its_part_s_code",
+    "test_keys_and_about_print_what_they_name",
+    "test_tessera_takes_one_job_on_a_tree",
+    "test_the_console_with_no_cell_for_its_texts_ends_at_once",
+    "test_the_dev_container_comes_up_and_prints_docker_and_its_address",
+    "test_the_far_host_and_serve_run_on_the_tree_that_they_name",
+    "test_the_lists_of_the_tree_go_to_their_parts",
+    "test_the_report_page_opens_with_its_category_and_title",
+    "test_user_css_names_the_stylesheet_or_says_why_not",
+    NULL};
+static const char *const s_fixture_command_line[] = {"test_a_console_command_that_no_part_runs_is_refused", NULL};
+
+// whether the case that runs is among `cases`
+static int fixture_holds(const char *const *cases)
+{
+    for (unsigned int at = 0u; cases[at] != NULL; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = Unity.CurrentTestName, .other = cases[at], .cap = CLI_POOL_BYTES}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void setUp(void)
+{
+    if (fixture_holds(s_fixture_command_line_console))
+    {
+        command_line_console_set_up();
+    }
+    if (fixture_holds(s_fixture_command_line))
+    {
+        command_line_set_up();
+    }
+}
+
+void tearDown(void)
+{
+    if (fixture_holds(s_fixture_command_line_console))
+    {
+        command_line_console_tear_down();
+    }
+    if (fixture_holds(s_fixture_command_line))
+    {
+        command_line_tear_down();
+    }
 }
