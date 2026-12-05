@@ -208,7 +208,10 @@ EMBED_INLINE int terminal_target(void)
     {
         return s_terminal.focused;
     }
-    return (s_terminal.displayed >= 0) ? s_terminal.displayed : ((s_terminal.tabs != 0u) ? 0 : -1);
+    // Each call that adds a tab shows it or picks the tab displayed, and a close picks one too. Thus a terminal with
+    // no tab displayed and none with the keys has no tab
+    return (s_terminal.displayed >= 0) ? s_terminal.displayed // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                                       : ((s_terminal.tabs != 0u) ? 0 : -1);
 }
 
 // the last folder of the path `place` put after `out`: 1, or 0 where the path has none
@@ -250,8 +253,10 @@ EMBED_INLINE int terminal_start_folder(const TerminalCtx *args)
     mmgr_line_ch(args->out, ':');
     mmgr_line_put(args->out, (folder[2] == '/') ? (folder + 2) : "/");
     const unsigned long long length = args->out->at;
+    // The drive's form takes as many bytes as the folder, or three for a drive alone. The line holds a folder's room,
+    // and so the form always fits
     const int folder_found =
-        mmgr_line_ok(args->out) && (mmgr_line_finish(args->out) != 0ULL) &&
+        mmgr_line_ok(args->out) && (mmgr_line_finish(args->out) != 0ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
         EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->out->out + began);
     args->out->at = folder_found ? length : began;
     return folder_found;
@@ -357,7 +362,10 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
     char folder[CLI_PATH_MAX_LEN];
-    if (tab->stored || !EMBED_CALL(terminal_settings, TerminalCtx, .folder_out = folder, .retain_out = &tab->retain))
+    // The fit stores a tab's text only as it first sizes the tab's xterm, and that size always takes. Thus the tab is
+    // never stored here yet
+    if (tab->stored || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        !EMBED_CALL(terminal_settings, TerminalCtx, .folder_out = folder, .retain_out = &tab->retain))
     {
         return;
     }
@@ -453,10 +461,14 @@ EMBED_INLINE void terminal_store(const TerminalCtx *args)
 EMBED_INLINE void terminal_written_through(const TerminalCtx *args)
 {
     TerminalTab *const tab = args->tab;
+    // An xterm counts its edits only in a text that it writes into, which it has once the store opens its tab. The
+    // close checks the store itself. Thus each call finds the tab stored
+    // GCOVR_EXCL_START
     if (!tab->stored)
     {
         return;
     }
+    // GCOVR_EXCL_STOP
     const int follows = EMBED_CALL(terminal_follows, TerminalCtx, .tab = tab);
     const unsigned long long dropped = EMBED_CALL(cli_terminal_xterm_retain.trim, CliTerminalXtermRetainCfg,
                                                   .xterm = &tab->xterm, .retain = tab->retain);
@@ -524,7 +536,8 @@ static void terminal_copied(const CliEachTextLengthCfg *args)
     unsigned long long line = span->from.line;
     unsigned long long units = 0ULL;
     unsigned long long at = 0ULL;
-    while (end == size)
+    // the loop ends at its break alone, since only the break sets the end
+    while (end == size) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         start = ((start == size) && (line == span->from.line) && (units == span->from.col)) ? at : start;
         if (((line == span->to.line) && (units >= span->to.col)) || (at >= size))
@@ -649,7 +662,8 @@ EMBED_INLINE void terminal_fit(const TerminalCtx *args)
             EMBED_CALL(terminal_scroll, TerminalCtx, .tab = tab, .first = tab->xterm.base);
         }
     }
-    if (tab->sized && s_terminal.open && (tab->printed == TERMINAL_SHELL) &&
+    // the xterm's size always takes, and so the tab has its size here
+    if (tab->sized && s_terminal.open && (tab->printed == TERMINAL_SHELL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/8
         (tab->shell.state == CLI_TERMINAL_SHELL_IDLE))
     {
         EMBED_CALL(terminal_start, TerminalCtx, .tab = tab);
@@ -1103,8 +1117,10 @@ EMBED_INLINE void terminal_printed_ended(const TerminalCtx *args)
     mmgr_line_put(&line, "\r\n[exited ");
     mmgr_line_decimal_signed(&line, args->print->code);
     mmgr_line_put(&line, "]\r\n");
-    EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, .xterm = &args->tab->xterm,
-               .bytes = (const unsigned char *)text, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+    // The 48 bytes hold the two lines' 13 and a code of 20 characters at most, its sign among them
+    EMBED_CALL(cli_terminal_xterm_bytes.write, CliTerminalXtermBytesCfg, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+               .xterm = &args->tab->xterm, .bytes = (const unsigned char *)text,
+               .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     args->tab->printed = TERMINAL_PRINTED;
 }
 
@@ -1341,7 +1357,9 @@ int cli_terminal_tabs_key(const CliTerminalTabsCfg *args)
     char sent[TERMINAL_KEY_BYTES];
     VerbaLinea out = {sent, sizeof(sent), 0ULL};
     const int application = (target != NULL) && target->sized && target->xterm.application_cursor;
-    if (EMBED_CALL(cli_terminal_key.bytes, CliTerminalKeyCfg, .name = name,
+    // A key's bytes are six at most, an escape before a sequence of five, and `sent` holds 32
+    if (EMBED_CALL(cli_terminal_key.bytes, CliTerminalKeyCfg, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                   .name = name,
                    // a key's name is far shorter than an unsigned int counts
                    .name_size = (unsigned int)cellul.len(&(CatenaFinitaCfg){.src = name, .cap = 64ULL}), .mods = mods,
                    .application_cursor = application, .out = &out) &&
@@ -1464,7 +1482,10 @@ void cli_terminal_tabs_press(const CliTerminalTabsPressCfg *args)
 
 int cli_terminal_tabs_pointer(const CliTerminalTabsPressCfg *args)
 {
-    if ((s_terminal.choosing < 0) || (s_terminal.choosing >= (int)s_terminal.tabs))
+    // A press sets the tab that the pointer chooses in, one among the tabs, and a close sets none. Thus the tab is
+    // never past the tabs
+    if ((s_terminal.choosing < 0) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        (s_terminal.choosing >= (int)s_terminal.tabs))
     {
         return 0;
     }
@@ -1544,7 +1565,9 @@ EMBED_INLINE void terminal_place_save(void)
     char folder[CLI_PATH_MAX_LEN];
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    if (mmgr_line_ok(&out) && (mmgr_line_finish(&out) != 0ULL) &&
+    // The cell holds 64 bytes for the first line, and for each tab its number, a space, its folder and a line end.
+    // Thus the place always fits it
+    if (mmgr_line_ok(&out) && (mmgr_line_finish(&out) != 0ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/6
         EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
     {
         (void)cli_state_value_save(
@@ -1713,7 +1736,9 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
         cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = TERMINAL_PLACE_KEY});
     char *const place =
         (size != CLI_STATE_NONE) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_terminal_owner) : NULL;
-    if ((place == NULL) ||
+    // The size read just before measures the same text of the same entries, and the cell takes one byte past it.
+    // Thus the value always reads
+    if ((place == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         (cli_state_entry_value(&(CliStateEntryCfg){
              .entries = args->entries, .key = TERMINAL_PLACE_KEY, .out = place, .capacity = size + 1ULL}) == NULL))
     {

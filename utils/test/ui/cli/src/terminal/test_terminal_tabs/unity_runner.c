@@ -2,20 +2,77 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
+#include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/command_line/rings.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/machine/state.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/terminal/keys.h"
 #include "ui/cli/src/terminal/shells.h"
 #include "ui/cli/src/terminal/terminal_tabs.h"
 #include "ui/cli/src/terminal/xterm.h"
+#include "ui/cli/src/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_tab_starts_its_shell_in_its_folder_in_the_form_of_gits_bash_and_else_in_the_trees_top(void);
+extern void test_a_shell_that_does_not_start_says_why_on_its_tab(void);
+extern void test_a_reason_past_its_room_writes_nothing_on_the_tab(void);
+extern void test_a_tabs_label_names_the_last_folder_that_its_shell_reported(void);
+extern void test_a_tab_with_no_orior_folder_stores_no_text(void);
+extern void test_the_settings_name_the_tabs_folder_and_lines_and_the_defaults_fill_an_empty_or_odd_value(void);
+extern void test_a_folder_setting_past_a_paths_room_stores_no_text(void);
+extern void test_a_history_with_no_line_end_gets_one_and_a_long_one_is_read_by_its_tail(void);
+extern void test_a_tail_that_cannot_be_read_counts_as_no_empty_line(void);
+extern void test_a_history_whose_empty_lines_fill_the_rows_gets_no_more_and_tall_rows_take_two_runs(void);
+extern void test_each_part_of_a_store_that_refuses_leaves_the_tab_with_no_text(void);
+extern void test_lines_past_those_the_file_keeps_leave_it_and_the_view_goes_with_the_screen(void);
+extern void test_lines_trimmed_while_the_view_is_scrolled_back_leave_the_view_off_the_rows(void);
+extern void test_output_past_the_edits_of_a_rest_goes_through_to_the_file_at_once(void);
+extern void test_a_tab_killed_removes_its_file_and_one_closed_as_the_window_ends_keeps_it(void);
+extern void test_a_copy_writes_the_chosen_text_of_the_view_to_the_clipboard_whichever_way_it_was_chosen(void);
+extern void test_a_copy_from_past_a_lines_end_copies_nothing_and_one_chosen_back_over_lines_copies_forward(void);
+extern void test_a_copy_with_no_chosen_text_or_no_lines_or_no_clipboard_copies_nothing(void);
+extern void test_a_pane_sized_again_resizes_its_shell_and_one_of_no_size_or_no_tab_stays(void);
+extern void test_a_pane_scrolled_back_stays_there_as_it_resizes_and_a_key_takes_it_to_the_rows(void);
+extern void test_a_tab_takes_the_least_number_free_and_none_comes_past_the_places(void);
+extern void test_closed_tabs_whose_shells_run_hold_their_places_until_the_shells_end(void);
+extern void test_with_every_place_taken_a_split_adds_no_tab_and_keys_find_no_tab(void);
+extern void test_a_tab_shown_takes_the_place_of_the_one_beside_where_that_one_takes_the_keys(void);
+extern void test_a_close_moves_the_tabs_after_it_and_the_one_beside_takes_the_place_of_one_closed(void);
+extern void test_split_pressed_again_shows_one_shell_and_a_split_with_one_tab_adds_one(void);
+extern void test_a_shell_that_ended_starts_again_at_the_next_key_and_an_empty_text_sends_nothing(void);
+extern void test_a_key_into_a_tab_with_no_size_starts_no_shell_and_goes_to_it_as_it_is(void);
+extern void test_a_paste_ends_each_line_as_enter_does_and_marks_itself_where_the_program_asked(void);
+extern void test_a_paste_with_no_tab_sends_nothing(void);
+extern void test_the_keys_read_their_modifiers_and_the_cursor_keys_mode(void);
+extern void test_a_printed_tab_takes_no_keys_and_a_closed_panel_takes_none(void);
+extern void test_a_run_starts_its_program_with_its_words_on_a_tab_of_its_own(void);
+extern void test_a_printed_tab_prints_its_commands_lines_once_it_has_a_size_and_then_its_end(void);
+extern void test_a_folder_that_a_command_prints_is_its_tabs_change(void);
+extern void test_a_print_that_finds_no_cell_or_comes_after_the_end_goes_nowhere(void);
+extern void test_a_print_to_a_full_ring_waits_for_room(void);
+extern void test_a_print_with_no_wake_of_the_window_still_waits_for_the_step(void);
+extern void test_a_print_before_the_terminal_restores_goes_nowhere(void);
+extern void test_a_printed_tab_with_a_name_past_its_room_does_not_open(void);
+extern void test_the_commands_open_and_close_the_panel_and_an_unknown_one_is_no_command(void);
+extern void test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them(void);
+extern void test_a_press_on_a_pane_takes_the_keys_back_where_the_panel_is_closed_or_lost_them(void);
+extern void test_a_drag_in_a_pane_moves_the_choice_until_the_pointer_goes_up(void);
+extern void test_the_place_goes_into_the_store_once_it_rests_and_not_before_the_terminal_reads_it_back(void);
+extern void test_a_place_read_back_skips_tabs_of_no_number_a_number_past_its_room_and_a_number_twice(void);
+extern void test_a_place_read_back_with_one_tab_beside_itself_shows_it_alone(void);
+extern void test_a_place_read_back_with_more_tabs_than_places_keeps_those_that_fit(void);
+extern void test_a_place_with_no_cell_to_read_into_reads_back_nothing(void);
+extern void test_the_next_wake_is_the_earliest_of_the_places_rest_the_shells_look_and_the_outputs_rest(void);
+extern void test_the_end_closes_the_tabs_with_shells_that_run_and_leaves_none(void);
 extern void test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_what_it_writes(void);
 extern void test_the_terminal_place_is_stored_as_the_window_ends_and_read_back_as_it_starts(void);
 extern void test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_history_as_the_window_ends(void);
@@ -92,6 +149,108 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/terminal/test_terminal_tabs/test_terminal_tabs.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tab_starts_its_shell_in_its_folder_in_the_form_of_gits_bash_and_else_in_the_trees_top");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shell_that_does_not_start_says_why_on_its_tab");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reason_past_its_room_writes_nothing_on_the_tab");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tabs_label_names_the_last_folder_that_its_shell_reported");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tab_with_no_orior_folder_stores_no_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_settings_name_the_tabs_folder_and_lines_and_the_defaults_fill_an_empty_or_odd_value");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_setting_past_a_paths_room_stores_no_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_history_with_no_line_end_gets_one_and_a_long_one_is_read_by_its_tail");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tail_that_cannot_be_read_counts_as_no_empty_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_history_whose_empty_lines_fill_the_rows_gets_no_more_and_tall_rows_take_two_runs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_part_of_a_store_that_refuses_leaves_the_tab_with_no_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_past_those_the_file_keeps_leave_it_and_the_view_goes_with_the_screen");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_trimmed_while_the_view_is_scrolled_back_leave_the_view_off_the_rows");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_output_past_the_edits_of_a_rest_goes_through_to_the_file_at_once");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tab_killed_removes_its_file_and_one_closed_as_the_window_ends_keeps_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_copy_writes_the_chosen_text_of_the_view_to_the_clipboard_whichever_way_it_was_chosen");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_copy_from_past_a_lines_end_copies_nothing_and_one_chosen_back_over_lines_copies_forward");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_copy_with_no_chosen_text_or_no_lines_or_no_clipboard_copies_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pane_sized_again_resizes_its_shell_and_one_of_no_size_or_no_tab_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pane_scrolled_back_stays_there_as_it_resizes_and_a_key_takes_it_to_the_rows");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tab_takes_the_least_number_free_and_none_comes_past_the_places");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_closed_tabs_whose_shells_run_hold_their_places_until_the_shells_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_every_place_taken_a_split_adds_no_tab_and_keys_find_no_tab");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tab_shown_takes_the_place_of_the_one_beside_where_that_one_takes_the_keys");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_close_moves_the_tabs_after_it_and_the_one_beside_takes_the_place_of_one_closed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_split_pressed_again_shows_one_shell_and_a_split_with_one_tab_adds_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shell_that_ended_starts_again_at_the_next_key_and_an_empty_text_sends_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_into_a_tab_with_no_size_starts_no_shell_and_goes_to_it_as_it_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_paste_ends_each_line_as_enter_does_and_marks_itself_where_the_program_asked");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_paste_with_no_tab_sends_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_keys_read_their_modifiers_and_the_cursor_keys_mode");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_printed_tab_takes_no_keys_and_a_closed_panel_takes_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_starts_its_program_with_its_words_on_a_tab_of_its_own");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_printed_tab_prints_its_commands_lines_once_it_has_a_size_and_then_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_that_a_command_prints_is_its_tabs_change");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_print_that_finds_no_cell_or_comes_after_the_end_goes_nowhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_print_to_a_full_ring_waits_for_room");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_print_with_no_wake_of_the_window_still_waits_for_the_step");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_print_before_the_terminal_restores_goes_nowhere");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_printed_tab_with_a_name_past_its_room_does_not_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_commands_open_and_close_the_panel_and_an_unknown_one_is_no_command");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_press_on_a_pane_takes_the_keys_back_where_the_panel_is_closed_or_lost_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_drag_in_a_pane_moves_the_choice_until_the_pointer_goes_up");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_place_goes_into_the_store_once_it_rests_and_not_before_the_terminal_reads_it_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_read_back_skips_tabs_of_no_number_a_number_past_its_room_and_a_number_twice");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_read_back_with_one_tab_beside_itself_shows_it_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_read_back_with_more_tabs_than_places_keeps_those_that_fit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_with_no_cell_to_read_into_reads_back_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_next_wake_is_the_earliest_of_the_places_rest_the_shells_look_and_the_outputs_rest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_end_closes_the_tabs_with_shells_that_run_and_leaves_none");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_what_it_writes");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_terminal_place_is_stored_as_the_window_ends_and_read_back_as_it_starts");
@@ -112,13 +271,64 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/terminal/test_terminal_tabs/test_terminal_tabs.c");
-  run_test(test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_what_it_writes, "test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_what_it_writes", 286);
-  run_test(test_the_terminal_place_is_stored_as_the_window_ends_and_read_back_as_it_starts, "test_the_terminal_place_is_stored_as_the_window_ends_and_read_back_as_it_starts", 345);
-  run_test(test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_history_as_the_window_ends, "test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_history_as_the_window_ends", 376);
-  run_test(test_the_terminal_menu_shows_split_terminal_on_while_a_shell_is_beside_the_one_displayed, "test_the_terminal_menu_shows_split_terminal_on_while_a_shell_is_beside_the_one_displayed", 452);
-  run_test(test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_the_first_it_can_choose_marked, "test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_the_first_it_can_choose_marked", 477);
-  run_test(test_the_panel_takes_the_keys_as_it_opens_and_a_press_elsewhere_takes_them_away, "test_the_panel_takes_the_keys_as_it_opens_and_a_press_elsewhere_takes_them_away", 531);
-  run_test(test_the_panels_next_timer_is_its_running_shells_look_and_the_wheel_stays_on_an_empty_screen, "test_the_panels_next_timer_is_its_running_shells_look_and_the_wheel_stays_on_an_empty_screen", 548);
+  run_test(test_a_tab_starts_its_shell_in_its_folder_in_the_form_of_gits_bash_and_else_in_the_trees_top, "test_a_tab_starts_its_shell_in_its_folder_in_the_form_of_gits_bash_and_else_in_the_trees_top", 684);
+  run_test(test_a_shell_that_does_not_start_says_why_on_its_tab, "test_a_shell_that_does_not_start_says_why_on_its_tab", 716);
+  run_test(test_a_reason_past_its_room_writes_nothing_on_the_tab, "test_a_reason_past_its_room_writes_nothing_on_the_tab", 723);
+  run_test(test_a_tabs_label_names_the_last_folder_that_its_shell_reported, "test_a_tabs_label_names_the_last_folder_that_its_shell_reported", 733);
+  run_test(test_a_tab_with_no_orior_folder_stores_no_text, "test_a_tab_with_no_orior_folder_stores_no_text", 749);
+  run_test(test_the_settings_name_the_tabs_folder_and_lines_and_the_defaults_fill_an_empty_or_odd_value, "test_the_settings_name_the_tabs_folder_and_lines_and_the_defaults_fill_an_empty_or_odd_value", 770);
+  run_test(test_a_folder_setting_past_a_paths_room_stores_no_text, "test_a_folder_setting_past_a_paths_room_stores_no_text", 782);
+  run_test(test_a_history_with_no_line_end_gets_one_and_a_long_one_is_read_by_its_tail, "test_a_history_with_no_line_end_gets_one_and_a_long_one_is_read_by_its_tail", 794);
+  run_test(test_a_tail_that_cannot_be_read_counts_as_no_empty_line, "test_a_tail_that_cannot_be_read_counts_as_no_empty_line", 808);
+  run_test(test_a_history_whose_empty_lines_fill_the_rows_gets_no_more_and_tall_rows_take_two_runs, "test_a_history_whose_empty_lines_fill_the_rows_gets_no_more_and_tall_rows_take_two_runs", 817);
+  run_test(test_each_part_of_a_store_that_refuses_leaves_the_tab_with_no_text, "test_each_part_of_a_store_that_refuses_leaves_the_tab_with_no_text", 832);
+  run_test(test_lines_past_those_the_file_keeps_leave_it_and_the_view_goes_with_the_screen, "test_lines_past_those_the_file_keeps_leave_it_and_the_view_goes_with_the_screen", 853);
+  run_test(test_lines_trimmed_while_the_view_is_scrolled_back_leave_the_view_off_the_rows, "test_lines_trimmed_while_the_view_is_scrolled_back_leave_the_view_off_the_rows", 872);
+  run_test(test_output_past_the_edits_of_a_rest_goes_through_to_the_file_at_once, "test_output_past_the_edits_of_a_rest_goes_through_to_the_file_at_once", 886);
+  run_test(test_a_tab_killed_removes_its_file_and_one_closed_as_the_window_ends_keeps_it, "test_a_tab_killed_removes_its_file_and_one_closed_as_the_window_ends_keeps_it", 901);
+  run_test(test_a_copy_writes_the_chosen_text_of_the_view_to_the_clipboard_whichever_way_it_was_chosen, "test_a_copy_writes_the_chosen_text_of_the_view_to_the_clipboard_whichever_way_it_was_chosen", 922);
+  run_test(test_a_copy_from_past_a_lines_end_copies_nothing_and_one_chosen_back_over_lines_copies_forward, "test_a_copy_from_past_a_lines_end_copies_nothing_and_one_chosen_back_over_lines_copies_forward", 949);
+  run_test(test_a_copy_with_no_chosen_text_or_no_lines_or_no_clipboard_copies_nothing, "test_a_copy_with_no_chosen_text_or_no_lines_or_no_clipboard_copies_nothing", 968);
+  run_test(test_a_pane_sized_again_resizes_its_shell_and_one_of_no_size_or_no_tab_stays, "test_a_pane_sized_again_resizes_its_shell_and_one_of_no_size_or_no_tab_stays", 999);
+  run_test(test_a_pane_scrolled_back_stays_there_as_it_resizes_and_a_key_takes_it_to_the_rows, "test_a_pane_scrolled_back_stays_there_as_it_resizes_and_a_key_takes_it_to_the_rows", 1019);
+  run_test(test_a_tab_takes_the_least_number_free_and_none_comes_past_the_places, "test_a_tab_takes_the_least_number_free_and_none_comes_past_the_places", 1038);
+  run_test(test_closed_tabs_whose_shells_run_hold_their_places_until_the_shells_end, "test_closed_tabs_whose_shells_run_hold_their_places_until_the_shells_end", 1060);
+  run_test(test_with_every_place_taken_a_split_adds_no_tab_and_keys_find_no_tab, "test_with_every_place_taken_a_split_adds_no_tab_and_keys_find_no_tab", 1112);
+  run_test(test_a_tab_shown_takes_the_place_of_the_one_beside_where_that_one_takes_the_keys, "test_a_tab_shown_takes_the_place_of_the_one_beside_where_that_one_takes_the_keys", 1142);
+  run_test(test_a_close_moves_the_tabs_after_it_and_the_one_beside_takes_the_place_of_one_closed, "test_a_close_moves_the_tabs_after_it_and_the_one_beside_takes_the_place_of_one_closed", 1167);
+  run_test(test_split_pressed_again_shows_one_shell_and_a_split_with_one_tab_adds_one, "test_split_pressed_again_shows_one_shell_and_a_split_with_one_tab_adds_one", 1193);
+  run_test(test_a_shell_that_ended_starts_again_at_the_next_key_and_an_empty_text_sends_nothing, "test_a_shell_that_ended_starts_again_at_the_next_key_and_an_empty_text_sends_nothing", 1215);
+  run_test(test_a_key_into_a_tab_with_no_size_starts_no_shell_and_goes_to_it_as_it_is, "test_a_key_into_a_tab_with_no_size_starts_no_shell_and_goes_to_it_as_it_is", 1237);
+  run_test(test_a_paste_ends_each_line_as_enter_does_and_marks_itself_where_the_program_asked, "test_a_paste_ends_each_line_as_enter_does_and_marks_itself_where_the_program_asked", 1250);
+  run_test(test_a_paste_with_no_tab_sends_nothing, "test_a_paste_with_no_tab_sends_nothing", 1288);
+  run_test(test_the_keys_read_their_modifiers_and_the_cursor_keys_mode, "test_the_keys_read_their_modifiers_and_the_cursor_keys_mode", 1299);
+  run_test(test_a_printed_tab_takes_no_keys_and_a_closed_panel_takes_none, "test_a_printed_tab_takes_no_keys_and_a_closed_panel_takes_none", 1340);
+  run_test(test_a_run_starts_its_program_with_its_words_on_a_tab_of_its_own, "test_a_run_starts_its_program_with_its_words_on_a_tab_of_its_own", 1354);
+  run_test(test_a_printed_tab_prints_its_commands_lines_once_it_has_a_size_and_then_its_end, "test_a_printed_tab_prints_its_commands_lines_once_it_has_a_size_and_then_its_end", 1391);
+  run_test(test_a_folder_that_a_command_prints_is_its_tabs_change, "test_a_folder_that_a_command_prints_is_its_tabs_change", 1419);
+  run_test(test_a_print_that_finds_no_cell_or_comes_after_the_end_goes_nowhere, "test_a_print_that_finds_no_cell_or_comes_after_the_end_goes_nowhere", 1431);
+  run_test(test_a_print_to_a_full_ring_waits_for_room, "test_a_print_to_a_full_ring_waits_for_room", 1456);
+  run_test(test_a_print_with_no_wake_of_the_window_still_waits_for_the_step, "test_a_print_with_no_wake_of_the_window_still_waits_for_the_step", 1474);
+  run_test(test_a_print_before_the_terminal_restores_goes_nowhere, "test_a_print_before_the_terminal_restores_goes_nowhere", 1486);
+  run_test(test_a_printed_tab_with_a_name_past_its_room_does_not_open, "test_a_printed_tab_with_a_name_past_its_room_does_not_open", 1495);
+  run_test(test_the_commands_open_and_close_the_panel_and_an_unknown_one_is_no_command, "test_the_commands_open_and_close_the_panel_and_an_unknown_one_is_no_command", 1507);
+  run_test(test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them, "test_a_press_on_a_pane_gives_it_the_keys_and_a_press_elsewhere_takes_them", 1523);
+  run_test(test_a_press_on_a_pane_takes_the_keys_back_where_the_panel_is_closed_or_lost_them, "test_a_press_on_a_pane_takes_the_keys_back_where_the_panel_is_closed_or_lost_them", 1549);
+  run_test(test_a_drag_in_a_pane_moves_the_choice_until_the_pointer_goes_up, "test_a_drag_in_a_pane_moves_the_choice_until_the_pointer_goes_up", 1566);
+  run_test(test_the_place_goes_into_the_store_once_it_rests_and_not_before_the_terminal_reads_it_back, "test_the_place_goes_into_the_store_once_it_rests_and_not_before_the_terminal_reads_it_back", 1587);
+  run_test(test_a_place_read_back_skips_tabs_of_no_number_a_number_past_its_room_and_a_number_twice, "test_a_place_read_back_skips_tabs_of_no_number_a_number_past_its_room_and_a_number_twice", 1623);
+  run_test(test_a_place_read_back_with_one_tab_beside_itself_shows_it_alone, "test_a_place_read_back_with_one_tab_beside_itself_shows_it_alone", 1654);
+  run_test(test_a_place_read_back_with_more_tabs_than_places_keeps_those_that_fit, "test_a_place_read_back_with_more_tabs_than_places_keeps_those_that_fit", 1664);
+  run_test(test_a_place_with_no_cell_to_read_into_reads_back_nothing, "test_a_place_with_no_cell_to_read_into_reads_back_nothing", 1680);
+  run_test(test_the_next_wake_is_the_earliest_of_the_places_rest_the_shells_look_and_the_outputs_rest, "test_the_next_wake_is_the_earliest_of_the_places_rest_the_shells_look_and_the_outputs_rest", 1691);
+  run_test(test_the_end_closes_the_tabs_with_shells_that_run_and_leaves_none, "test_the_end_closes_the_tabs_with_shells_that_run_and_leaves_none", 1709);
+  run_test(test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_what_it_writes, "test_the_terminal_opens_on_a_tab_whose_shell_takes_what_is_typed_and_shows_what_it_writes", 1838);
+  run_test(test_the_terminal_place_is_stored_as_the_window_ends_and_read_back_as_it_starts, "test_the_terminal_place_is_stored_as_the_window_ends_and_read_back_as_it_starts", 1884);
+  run_test(test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_history_as_the_window_ends, "test_a_tab_read_back_starts_its_shell_in_its_folder_and_its_rows_reach_its_history_as_the_window_ends", 1914);
+  run_test(test_the_terminal_menu_shows_split_terminal_on_while_a_shell_is_beside_the_one_displayed, "test_the_terminal_menu_shows_split_terminal_on_while_a_shell_is_beside_the_one_displayed", 1973);
+  run_test(test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_the_first_it_can_choose_marked, "test_a_menu_asked_for_on_the_terminal_opens_its_items_where_it_was_asked_the_first_it_can_choose_marked", 1997);
+  run_test(test_the_panel_takes_the_keys_as_it_opens_and_a_press_elsewhere_takes_them_away, "test_the_panel_takes_the_keys_as_it_opens_and_a_press_elsewhere_takes_them_away", 2050);
+  run_test(test_the_panels_next_timer_is_its_running_shells_look_and_the_wheel_stays_on_an_empty_screen, "test_the_panels_next_timer_is_its_running_shells_look_and_the_wheel_stays_on_an_empty_screen", 2066);
 
   return UNITY_END();
 }
