@@ -16,8 +16,11 @@
 // add: merge-stream takes the second record of an object in place of the first. The file of a process is thus new. A
 // name that another process already holds takes the next number.
 //
-// The object of libgcov for a program with no C library is _gcov_info_to_gcda.o. It reaches four names, which this
-// file defines. The information of each object names __gcov_merge_add for its counters of the arcs. The path of
+// The object of libgcov for a program with no C library is _gcov_info_to_gcda.o. It reaches four names. MMgr's string
+// shim defines strlen, which each program of Linux links (platform.sh), and this file defines the rest. A second
+// strlen beside the shim's would stop the link.
+//
+// The information of each object names __gcov_merge_add for its counters of the arcs. The path of
 // _gcov_info_to_gcda.o tests that name for null and never calls it, as merge-stream does the merge. The definition here
 // keeps the linker from libgcov's _gcov_merge_add.o. That object reaches the file driver of libgcov, and the C library
 // through it.
@@ -212,12 +215,6 @@ LINUX_GCC_GCOV_UNCOUNTED void __gcov_merge_add(embed_i64 *counters, unsigned int
 {
     (void)counters;
     (void)count;
-}
-
-// strlen, as __gcov_filename_to_gcfn calls it for the name of each .gcda. A name is a path, which the kernel bounds
-LINUX_GCC_GCOV_UNCOUNTED size_t strlen(const char *text)
-{
-    return EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = KERNEL_PATH_BYTES);
 }
 
 // mmap, as the top-N counters of libgcov call it. Its failure sends libgcov to the allocate call

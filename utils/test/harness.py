@@ -547,10 +547,18 @@ def pinned_root(commit):
     return tree
 
 
+def under_wsl(e):
+    """Whether an env's suite runs under WSL: one that the matrix marks wsl, on Windows. On Linux the script of such a
+    suite runs as any other does."""
+    return os.name == "nt" and bool(e.get("wsl"))
+
+
 def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, place=()):
-    """The command line and the environment one env's suite runs under. `place` is the word of the run's place,
-    --host or --device, which the suite's script reads, and empty for a script's own choice."""
-    out = os.path.join(script_build, name)
+    """The command line and the environment one env's suite runs under. The suite's script reads `place`: the word of
+    the run's place, --host or --device. It is empty where the script makes its own choice."""
+    # A coverage run builds into a folder apart from the plain run's. A plain build there would put a .gcno of other
+    # shapes beside the .gcda of the coverage run
+    out = os.path.join(script_build, name + ("-coverage" if os.environ.get("ORIOR_COVERAGE") else ""))
     os.makedirs(out, exist_ok=True)
     env = dict(os.environ)
     env.update(e.get("env", {}))
@@ -568,7 +576,7 @@ def script_command(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, place
         return [tessera, "--processors", str(e.get("processors", PROCESSORS)), "--name", "harness " + name, "--",
                 sys.executable, os.path.join(root, "utils", "test", "harness.py"), *e["harness"]], env
     script = os.path.join(root, *e["script"].split("/"))
-    if e.get("wsl"):
+    if under_wsl(e):
         # WSL takes no environment from here: the settings ride on the command line. The script is the copy on the
         # ext4 volume where WSL has the volume and the tree is this one. Else it is the tree through WSL's 9p mount
         on_volume = (root == ROOT) and harness_wsl.mounted()
@@ -618,7 +626,7 @@ def script_run_one(name, e, tessera, root=ROOT, script_build=SCRIPT_BUILD, idle=
         process = subprocess.Popen(cmd, cwd=root, env=env, stdout=fh, stderr=subprocess.STDOUT,
                                    start_new_session=(os.name != "nt"))
         # a WSL suite is no tessera job: nothing admits it, and its clock starts with it
-        admitted = bool(e.get("wsl"))
+        admitted = under_wsl(e)
         size = 0
         grew = time.time()
         while process.poll() is None:
@@ -709,7 +717,7 @@ def cmd_run(a):
         os.environ["ORIOR_COVERAGE"] = "1"
         os.environ["ORIOR_GCOV_STREAMS"] = streams.replace("\\", "/")
     # the suites that run under WSL run on the ext4 volume where WSL has it, and the harness copies the tree there first
-    if (root == ROOT) and any(table[n].get("wsl") for n in names) and harness_wsl.mounted():
+    if (root == ROOT) and any(under_wsl(table[n]) for n in names) and harness_wsl.mounted():
         print("wsl suites run on %s" % harness_wsl.TREE)
         if harness_wsl.synced() != 0:
             print("error: the tree could not be copied onto the volume")
