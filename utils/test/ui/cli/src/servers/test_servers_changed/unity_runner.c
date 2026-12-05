@@ -4,15 +4,33 @@
 #include "unity.h"
 #include "embed_atomic.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/servers/servers_internal.h"
+#include "ui/cli/src/text/keyed.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_round_the_check_refuses_reaches_no_server_and_checks_nothing(void);
+extern void test_a_changed_header_goes_to_each_server_and_its_includer_is_checked_again(void);
+extern void test_two_changed_files_part_their_events_and_a_file_gone_is_no_file_to_check(void);
+extern void test_a_round_of_no_file_and_no_entry_writes_no_event(void);
+extern void test_an_entry_whose_file_is_gone_is_taken_out_reported_and_cleared(void);
+extern void test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path_or_sink(void);
+extern void test_a_key_and_a_uri_past_a_paths_room_are_read_cut_at_it(void);
+extern void test_a_file_of_no_name_or_the_parent_or_no_dot_names_no_stem(void);
+extern void test_a_changed_file_of_another_toolchain_names_no_file_and_a_round_holds_its_toolchains_count(void);
+extern void test_a_change_of_a_language_with_no_spec_names_no_server(void);
+extern void test_a_tree_file_of_a_language_whose_spec_names_no_toolchain_is_not_read(void);
+extern void test_two_changed_files_of_two_toolchains_each_find_their_own_includers(void);
+extern void test_a_tree_with_no_list_ends_the_round_before_the_check(void);
+extern void test_each_cell_of_the_round_refused_ends_it_before_the_check(void);
+extern void test_a_refused_cell_of_the_gone_files_clears_none_and_one_of_the_events_sends_none(void);
 extern void test_an_include_names_a_file(void);
 extern void test_a_longer_name_and_a_comment_do_not_name_a_file(void);
 extern void test_an_import_names_a_module(void);
 extern void test_a_name_set_does_not_name_a_module(void);
+extern void test_a_word_bounded_by_a_letter_or_an_underscore_names_no_file(void);
 
 
 /*=======Mock Management=====*/
@@ -82,6 +100,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/servers/test_servers_changed/test_servers_changed.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_round_the_check_refuses_reaches_no_server_and_checks_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_changed_header_goes_to_each_server_and_its_includer_is_checked_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_changed_files_part_their_events_and_a_file_gone_is_no_file_to_check");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_round_of_no_file_and_no_entry_writes_no_event");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_entry_whose_file_is_gone_is_taken_out_reported_and_cleared");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path_or_sink");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_and_a_uri_past_a_paths_room_are_read_cut_at_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_no_name_or_the_parent_or_no_dot_names_no_stem");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_changed_file_of_another_toolchain_names_no_file_and_a_round_holds_its_toolchains_count");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_change_of_a_language_with_no_spec_names_no_server");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_file_of_a_language_whose_spec_names_no_toolchain_is_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_two_changed_files_of_two_toolchains_each_find_their_own_includers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_with_no_list_ends_the_round_before_the_check");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_cell_of_the_round_refused_ends_it_before_the_check");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refused_cell_of_the_gone_files_clears_none_and_one_of_the_events_sends_none");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_an_include_names_a_file");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_longer_name_and_a_comment_do_not_name_a_file");
@@ -90,16 +138,34 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_name_set_does_not_name_a_module");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_bounded_by_a_letter_or_an_underscore_names_no_file");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_changed/test_servers_changed.c");
-  run_test(test_an_include_names_a_file, "test_an_include_names_a_file", 102);
-  run_test(test_a_longer_name_and_a_comment_do_not_name_a_file, "test_a_longer_name_and_a_comment_do_not_name_a_file", 107);
-  run_test(test_an_import_names_a_module, "test_an_import_names_a_module", 112);
-  run_test(test_a_name_set_does_not_name_a_module, "test_a_name_set_does_not_name_a_module", 117);
+  run_test(test_a_round_the_check_refuses_reaches_no_server_and_checks_nothing, "test_a_round_the_check_refuses_reaches_no_server_and_checks_nothing", 402);
+  run_test(test_a_changed_header_goes_to_each_server_and_its_includer_is_checked_again, "test_a_changed_header_goes_to_each_server_and_its_includer_is_checked_again", 413);
+  run_test(test_two_changed_files_part_their_events_and_a_file_gone_is_no_file_to_check, "test_two_changed_files_part_their_events_and_a_file_gone_is_no_file_to_check", 433);
+  run_test(test_a_round_of_no_file_and_no_entry_writes_no_event, "test_a_round_of_no_file_and_no_entry_writes_no_event", 444);
+  run_test(test_an_entry_whose_file_is_gone_is_taken_out_reported_and_cleared, "test_an_entry_whose_file_is_gone_is_taken_out_reported_and_cleared", 454);
+  run_test(test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path_or_sink, "test_a_gone_entry_after_a_change_follows_it_and_clears_nothing_with_no_path_or_sink", 474);
+  run_test(test_a_key_and_a_uri_past_a_paths_room_are_read_cut_at_it, "test_a_key_and_a_uri_past_a_paths_room_are_read_cut_at_it", 492);
+  run_test(test_a_file_of_no_name_or_the_parent_or_no_dot_names_no_stem, "test_a_file_of_no_name_or_the_parent_or_no_dot_names_no_stem", 503);
+  run_test(test_a_changed_file_of_another_toolchain_names_no_file_and_a_round_holds_its_toolchains_count, "test_a_changed_file_of_another_toolchain_names_no_file_and_a_round_holds_its_toolchains_count", 511);
+  run_test(test_a_change_of_a_language_with_no_spec_names_no_server, "test_a_change_of_a_language_with_no_spec_names_no_server", 521);
+  run_test(test_a_tree_file_of_a_language_whose_spec_names_no_toolchain_is_not_read, "test_a_tree_file_of_a_language_whose_spec_names_no_toolchain_is_not_read", 529);
+  run_test(test_two_changed_files_of_two_toolchains_each_find_their_own_includers, "test_two_changed_files_of_two_toolchains_each_find_their_own_includers", 539);
+  run_test(test_a_tree_with_no_list_ends_the_round_before_the_check, "test_a_tree_with_no_list_ends_the_round_before_the_check", 549);
+  run_test(test_each_cell_of_the_round_refused_ends_it_before_the_check, "test_each_cell_of_the_round_refused_ends_it_before_the_check", 557);
+  run_test(test_a_refused_cell_of_the_gone_files_clears_none_and_one_of_the_events_sends_none, "test_a_refused_cell_of_the_gone_files_clears_none_and_one_of_the_events_sends_none", 572);
+  run_test(test_an_include_names_a_file, "test_an_include_names_a_file", 613);
+  run_test(test_a_longer_name_and_a_comment_do_not_name_a_file, "test_a_longer_name_and_a_comment_do_not_name_a_file", 618);
+  run_test(test_an_import_names_a_module, "test_an_import_names_a_module", 623);
+  run_test(test_a_name_set_does_not_name_a_module, "test_a_name_set_does_not_name_a_module", 628);
+  run_test(test_a_word_bounded_by_a_letter_or_an_underscore_names_no_file, "test_a_word_bounded_by_a_letter_or_an_underscore_names_no_file", 633);
 
   return UNITY_END();
 }

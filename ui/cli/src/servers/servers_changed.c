@@ -323,7 +323,9 @@ EMBED_INLINE void changed_removed_emit(const ServersChangedCtx *args)
 {
     const char *uri = args->uri;
     char path[CLI_PATH_MAX_LEN];
-    if ((args->sink->diagnostics == NULL) ||
+    // changed_removed_find puts a URI among the gone only once the same read of its path took it. Thus the read here
+    // never refuses
+    if ((args->sink->diagnostics == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         !EMBED_CALL(cli_lsp_length_uri.path_get, CliLspLengthUriCfg, .uri = uri,
                     .length = cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_POOL_BYTES}), .path_out = path))
     {

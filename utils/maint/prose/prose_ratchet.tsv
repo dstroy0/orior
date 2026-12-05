@@ -1518,7 +1518,6 @@ utils/test/ui/cli/src/runs/test_ran/test_ran.c	3
 utils/test/ui/cli/src/runs/test_run_file/test_run_file.c	3
 utils/test/ui/cli/src/runs/test_runner/test_runner.c	4
 utils/test/ui/cli/src/runs/test_runner_start/test_runner_start.c	3
-utils/test/ui/cli/src/servers/test_servers_changed/test_servers_changed.c	10
 utils/test/ui/cli/src/servers/test_servers_check/test_servers_check.c	11
 utils/test/ui/cli/src/servers/test_servers_emit/test_servers_emit.c	10
 utils/test/ui/cli/src/servers/test_servers_launch/test_servers_launch.c	10
