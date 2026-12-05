@@ -4,12 +4,25 @@
 #include "unity.h"
 #include "ui/cli/src/databases/pg.h"
 #include "ui/cli/src/databases/pg_internal.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/base64.h"
+#include "ui/cli/src/text/digest.h"
+#include "ui/cli/src/text/json_tree.h"
+#include "ui/cli/src/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_scrams_final_message_has_rfc_7677s_proof(void);
 extern void test_scrams_signature_is_rfc_7677s(void);
+extern void test_a_server_first_message_with_no_nonce_salt_or_count_signs_nothing(void);
+extern void test_a_scram_sign_in_proves_the_server_and_reads_its_key_parameters_notices_and_ready(void);
+extern void test_a_clear_password_and_an_md5_password_go_as_the_server_asks(void);
+extern void test_a_server_that_offers_no_scram_or_a_system_with_no_secret_signs_nothing_in(void);
+extern void test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_nothing_in(void);
+extern void test_a_startup_past_its_room_one_that_does_not_write_and_a_server_that_goes_silent_sign_nothing_in(void);
+extern void test_a_sign_in_that_the_server_asks_of_no_kind_or_refuses_says_why_and_ssl_gets_a_hint(void);
+extern void test_a_key_too_short_or_with_a_secret_past_its_room_keeps_what_fits(void);
 
 
 /*=======Mock Management=====*/
@@ -83,14 +96,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_scrams_signature_is_rfc_7677s");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_server_first_message_with_no_nonce_salt_or_count_signs_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scram_sign_in_proves_the_server_and_reads_its_key_parameters_notices_and_ready");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clear_password_and_an_md5_password_go_as_the_server_asks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_server_that_offers_no_scram_or_a_system_with_no_secret_signs_nothing_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_nothing_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_startup_past_its_room_one_that_does_not_write_and_a_server_that_goes_silent_sign_nothing_in");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sign_in_that_the_server_asks_of_no_kind_or_refuses_says_why_and_ssl_gets_a_hint");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_too_short_or_with_a_secret_past_its_room_keeps_what_fits");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/databases/test_pg_sign/test_pg_sign.c");
-  run_test(test_scrams_final_message_has_rfc_7677s_proof, "test_scrams_final_message_has_rfc_7677s_proof", 55);
-  run_test(test_scrams_signature_is_rfc_7677s, "test_scrams_signature_is_rfc_7677s", 63);
+  run_test(test_scrams_final_message_has_rfc_7677s_proof, "test_scrams_final_message_has_rfc_7677s_proof", 199);
+  run_test(test_scrams_signature_is_rfc_7677s, "test_scrams_signature_is_rfc_7677s", 207);
+  run_test(test_a_server_first_message_with_no_nonce_salt_or_count_signs_nothing, "test_a_server_first_message_with_no_nonce_salt_or_count_signs_nothing", 225);
+  run_test(test_a_scram_sign_in_proves_the_server_and_reads_its_key_parameters_notices_and_ready, "test_a_scram_sign_in_proves_the_server_and_reads_its_key_parameters_notices_and_ready", 256);
+  run_test(test_a_clear_password_and_an_md5_password_go_as_the_server_asks, "test_a_clear_password_and_an_md5_password_go_as_the_server_asks", 298);
+  run_test(test_a_server_that_offers_no_scram_or_a_system_with_no_secret_signs_nothing_in, "test_a_server_that_offers_no_scram_or_a_system_with_no_secret_signs_nothing_in", 319);
+  run_test(test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_nothing_in, "test_a_scram_message_out_of_its_turn_or_a_proof_that_does_not_agree_signs_nothing_in", 331);
+  run_test(test_a_startup_past_its_room_one_that_does_not_write_and_a_server_that_goes_silent_sign_nothing_in, "test_a_startup_past_its_room_one_that_does_not_write_and_a_server_that_goes_silent_sign_nothing_in", 368);
+  run_test(test_a_sign_in_that_the_server_asks_of_no_kind_or_refuses_says_why_and_ssl_gets_a_hint, "test_a_sign_in_that_the_server_asks_of_no_kind_or_refuses_says_why_and_ssl_gets_a_hint", 386);
+  run_test(test_a_key_too_short_or_with_a_secret_past_its_room_keeps_what_fits, "test_a_key_too_short_or_with_a_secret_past_its_room_keeps_what_fits", 405);
 
   return UNITY_END();
 }

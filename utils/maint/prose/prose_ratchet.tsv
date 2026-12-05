@@ -1429,7 +1429,6 @@ utils/test/ui/cli/src/databases/test_mysql_rsa/test_mysql_rsa.c	12
 utils/test/ui/cli/src/databases/test_pg/test_pg.c	2
 utils/test/ui/cli/src/databases/test_pg_cancel/test_pg_cancel.c	2
 utils/test/ui/cli/src/databases/test_pg_rows/test_pg_rows.c	3
-utils/test/ui/cli/src/databases/test_pg_sign/test_pg_sign.c	1
 utils/test/ui/cli/src/databases/test_sql/test_sql.c	4
 utils/test/ui/cli/src/databases/test_sql_does/test_sql_does.c	4
 utils/test/ui/cli/src/debug/test_recording_read/test_recording_read.c	1
