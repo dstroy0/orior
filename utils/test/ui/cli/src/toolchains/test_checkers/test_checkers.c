@@ -14,11 +14,16 @@
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
-// the manifest that the call reads, as JSON
+// the manifest that the call reads, as JSON. NULL reads the tree's own manifest
 static const char *s_manifest;
 
 static unsigned int manifest_given(const CliToolchainsJsonNodesMoreCfg *args)
 {
+    if (s_manifest == NULL)
+    {
+        return EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
+                          .json_out = args->json_out, .nodes_more = args->nodes_more, .text_more = args->text_more);
+    }
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = args->json_out,
@@ -398,4 +403,18 @@ void test_a_checker_that_does_not_check_the_tree_finds_nothing_there(void)
     TEST_ASSERT_TRUE(tree_checked("tree"));
     TEST_ASSERT_EQUAL_STRING("[]", s_out_text);
     TEST_ASSERT_EQUAL_STRING("", s_words_seen);
+}
+
+// ---- the case of the first suite of checkers.c ----
+
+void test_a_checker_reads_its_input_or_a_tree_as_its_spec_says(void)
+{
+    // the tree's own manifest, whose ruff reads its input and mypy reads a tree alone
+    s_manifest = NULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_checkers.reads_input, CliCheckersCfg, .id = "ruff"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_checkers.reads_tree, CliCheckersCfg, .id = "ruff"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_checkers.reads_input, CliCheckersCfg, .id = "mypy"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_checkers.reads_tree, CliCheckersCfg, .id = "mypy"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_checkers.reads_input, CliCheckersCfg, .id = "no-such-checker"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_checkers.reads_tree, CliCheckersCfg, .id = "no-such-checker"));
 }

@@ -38,6 +38,13 @@ extern void test_an_uninstall_leaves_the_folder_to_the_system_or_says_why_it_sta
 extern void test_an_uninstall_removes_the_reader_s_files_where_asked(void);
 extern void test_an_uninstall_keeps_the_reader_s_files_where_it_finds_none_or_the_reader_says_no(void);
 extern void test_an_uninstall_whose_files_stay_says_why(void);
+extern void test_the_words_fill_the_options(void);
+extern void test_the_checks_host_without_a_host_is_refused(void);
+extern void test_a_word_not_taken_is_refused(void);
+extern void test_the_default_folder_is_under_the_readers_programs(void);
+extern void test_no_base_gives_no_default_folder(void);
+extern void test_a_name_another_folder_answers_to_collides(void);
+extern void test_the_own_and_install_folders_do_not_collide(void);
 
 
 /*=======Mock Management=====*/
@@ -161,6 +168,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_uninstall_whose_files_stay_says_why");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_words_fill_the_options");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_checks_host_without_a_host_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_not_taken_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_default_folder_is_under_the_readers_programs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_base_gives_no_default_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_another_folder_answers_to_collides");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_own_and_install_folders_do_not_collide");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -194,6 +215,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_uninstall_removes_the_reader_s_files_where_asked, "test_an_uninstall_removes_the_reader_s_files_where_asked", 642);
   run_test(test_an_uninstall_keeps_the_reader_s_files_where_it_finds_none_or_the_reader_says_no, "test_an_uninstall_keeps_the_reader_s_files_where_it_finds_none_or_the_reader_says_no", 651);
   run_test(test_an_uninstall_whose_files_stay_says_why, "test_an_uninstall_whose_files_stay_says_why", 664);
+  run_test(test_the_words_fill_the_options, "test_the_words_fill_the_options", 675);
+  run_test(test_the_checks_host_without_a_host_is_refused, "test_the_checks_host_without_a_host_is_refused", 691);
+  run_test(test_a_word_not_taken_is_refused, "test_a_word_not_taken_is_refused", 700);
+  run_test(test_the_default_folder_is_under_the_readers_programs, "test_the_default_folder_is_under_the_readers_programs", 709);
+  run_test(test_no_base_gives_no_default_folder, "test_no_base_gives_no_default_folder", 721);
+  run_test(test_a_name_another_folder_answers_to_collides, "test_a_name_another_folder_answers_to_collides", 728);
+  run_test(test_the_own_and_install_folders_do_not_collide, "test_the_own_and_install_folders_do_not_collide", 750);
 
   return UNITY_END();
 }

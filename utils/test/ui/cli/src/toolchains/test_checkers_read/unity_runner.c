@@ -2,8 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/toolchains/checkers_internal.h"
 #include "ui/cli/src/text/text.h"
+#include "ui/cli/src/toolchains/checkers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -14,7 +14,6 @@ extern void test_ruffs_fix_title_is_read(void);
 extern void test_ruffs_fix_edits_are_read(void);
 extern void test_eslints_findings_are_read(void);
 extern void test_shellchecks_findings_are_read(void);
-extern void test_a_checker_reads_its_input_or_a_tree_as_its_spec_says(void);
 
 
 /*=======Mock Management=====*/
@@ -82,7 +81,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/src/ui/cli/unit/checkers/test_checkers/test_checkers.");
+      UnityPrint("utils/test/ui/cli/src/toolchains/test_checkers_read/test_checkers_read.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_findings_written_a_line_each_are_read");
       UNITY_PRINT_EOL();
@@ -96,21 +95,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_shellchecks_findings_are_read");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_checker_reads_its_input_or_a_tree_as_its_spec_says");
-      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/src/ui/cli/unit/checkers/test_checkers/test_checkers.c");
-  run_test(test_findings_written_a_line_each_are_read, "test_findings_written_a_line_each_are_read", 67);
-  run_test(test_ruffs_findings_are_read, "test_ruffs_findings_are_read", 76);
-  run_test(test_ruffs_fix_title_is_read, "test_ruffs_fix_title_is_read", 81);
-  run_test(test_ruffs_fix_edits_are_read, "test_ruffs_fix_edits_are_read", 90);
-  run_test(test_eslints_findings_are_read, "test_eslints_findings_are_read", 102);
-  run_test(test_shellchecks_findings_are_read, "test_shellchecks_findings_are_read", 109);
-  run_test(test_a_checker_reads_its_input_or_a_tree_as_its_spec_says, "test_a_checker_reads_its_input_or_a_tree_as_its_spec_says", 116);
+  UnityBegin("utils/test/ui/cli/src/toolchains/test_checkers_read/test_checkers_read.c");
+  run_test(test_findings_written_a_line_each_are_read, "test_findings_written_a_line_each_are_read", 91);
+  run_test(test_ruffs_findings_are_read, "test_ruffs_findings_are_read", 103);
+  run_test(test_ruffs_fix_title_is_read, "test_ruffs_fix_title_is_read", 109);
+  run_test(test_ruffs_fix_edits_are_read, "test_ruffs_fix_edits_are_read", 124);
+  run_test(test_eslints_findings_are_read, "test_eslints_findings_are_read", 148);
+  run_test(test_shellchecks_findings_are_read, "test_shellchecks_findings_are_read", 158);
 
   return UNITY_END();
 }

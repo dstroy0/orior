@@ -8,18 +8,11 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_the_lean_tool_reads_its_toolchain(void);
-extern void test_the_lean_tool_reads_its_barriers(void);
-extern void test_comments_and_strings_are_not_code(void);
-extern void test_flags_find_their_words(void);
-extern void test_each_flag_has_its_position_and_severity(void);
-extern void test_theorems_alloc_their_namespaces(void);
 extern void test_messages_read_leans_json_each_at_its_position(void);
 extern void test_information_is_a_note(void);
 extern void test_a_timeout_is_the_heartbeats_barrier(void);
 extern void test_a_stack_overflow_is_the_kernels_recursion_barrier(void);
 extern void test_a_theorems_axioms_are_read(void);
-extern void test_a_theorems_untrusted_axioms_are_reported_at_its_declaration(void);
 extern void test_a_theorem_with_no_axioms_is_read(void);
 extern void test_an_instance_timeout_is_its_own_barrier(void);
 extern void test_a_messages_type_names_its_barrier(void);
@@ -94,19 +87,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/src/ui/cli/unit/validate/test_validate/test_validate.");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_the_lean_tool_reads_its_toolchain");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_the_lean_tool_reads_its_barriers");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_comments_and_strings_are_not_code");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_flags_find_their_words");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_each_flag_has_its_position_and_severity");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_theorems_alloc_their_namespaces");
+      UnityPrint("utils/test/ui/cli/src/plugins/test_validate_messages/test_validate_messages.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_messages_read_leans_json_each_at_its_position");
       UNITY_PRINT_EOL();
@@ -117,8 +98,6 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UnityPrint("  test_a_stack_overflow_is_the_kernels_recursion_barrier");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_theorems_axioms_are_read");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_theorems_untrusted_axioms_are_reported_at_its_declaration");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_theorem_with_no_axioms_is_read");
       UNITY_PRINT_EOL();
@@ -139,26 +118,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/src/ui/cli/unit/validate/test_validate/test_validate.c");
-  run_test(test_the_lean_tool_reads_its_toolchain, "test_the_lean_tool_reads_its_toolchain", 90);
-  run_test(test_the_lean_tool_reads_its_barriers, "test_the_lean_tool_reads_its_barriers", 95);
-  run_test(test_comments_and_strings_are_not_code, "test_comments_and_strings_are_not_code", 105);
-  run_test(test_flags_find_their_words, "test_flags_find_their_words", 123);
-  run_test(test_each_flag_has_its_position_and_severity, "test_each_flag_has_its_position_and_severity", 138);
-  run_test(test_theorems_alloc_their_namespaces, "test_theorems_alloc_their_namespaces", 147);
-  run_test(test_messages_read_leans_json_each_at_its_position, "test_messages_read_leans_json_each_at_its_position", 160);
-  run_test(test_information_is_a_note, "test_information_is_a_note", 169);
-  run_test(test_a_timeout_is_the_heartbeats_barrier, "test_a_timeout_is_the_heartbeats_barrier", 175);
-  run_test(test_a_stack_overflow_is_the_kernels_recursion_barrier, "test_a_stack_overflow_is_the_kernels_recursion_barrier", 181);
-  run_test(test_a_theorems_axioms_are_read, "test_a_theorems_axioms_are_read", 187);
-  run_test(test_a_theorems_untrusted_axioms_are_reported_at_its_declaration, "test_a_theorems_untrusted_axioms_are_reported_at_its_declaration", 201);
-  run_test(test_a_theorem_with_no_axioms_is_read, "test_a_theorem_with_no_axioms_is_read", 225);
-  run_test(test_an_instance_timeout_is_its_own_barrier, "test_an_instance_timeout_is_its_own_barrier", 237);
-  run_test(test_a_messages_type_names_its_barrier, "test_a_messages_type_names_its_barrier", 246);
-  run_test(test_a_fault_of_the_proof_is_no_barrier, "test_a_fault_of_the_proof_is_no_barrier", 253);
-  run_test(test_the_copy_raises_the_files_limits_and_queries_each_theorems_axioms, "test_the_copy_raises_the_files_limits_and_queries_each_theorems_axioms", 260);
-  run_test(test_the_copy_reports_what_it_changed, "test_the_copy_reports_what_it_changed", 274);
-  run_test(test_a_limit_of_zero_is_unchanged, "test_a_limit_of_zero_is_unchanged", 285);
+  UnityBegin("utils/test/ui/cli/src/plugins/test_validate_messages/test_validate_messages.c");
+  run_test(test_messages_read_leans_json_each_at_its_position, "test_messages_read_leans_json_each_at_its_position", 93);
+  run_test(test_information_is_a_note, "test_information_is_a_note", 103);
+  run_test(test_a_timeout_is_the_heartbeats_barrier, "test_a_timeout_is_the_heartbeats_barrier", 110);
+  run_test(test_a_stack_overflow_is_the_kernels_recursion_barrier, "test_a_stack_overflow_is_the_kernels_recursion_barrier", 117);
+  run_test(test_a_theorems_axioms_are_read, "test_a_theorems_axioms_are_read", 124);
+  run_test(test_a_theorem_with_no_axioms_is_read, "test_a_theorem_with_no_axioms_is_read", 141);
+  run_test(test_an_instance_timeout_is_its_own_barrier, "test_an_instance_timeout_is_its_own_barrier", 155);
+  run_test(test_a_messages_type_names_its_barrier, "test_a_messages_type_names_its_barrier", 165);
+  run_test(test_a_fault_of_the_proof_is_no_barrier, "test_a_fault_of_the_proof_is_no_barrier", 172);
+  run_test(test_the_copy_raises_the_files_limits_and_queries_each_theorems_axioms, "test_the_copy_raises_the_files_limits_and_queries_each_theorems_axioms", 179);
+  run_test(test_the_copy_reports_what_it_changed, "test_the_copy_reports_what_it_changed", 196);
+  run_test(test_a_limit_of_zero_is_unchanged, "test_a_limit_of_zero_is_unchanged", 209);
 
   return UNITY_END();
 }
