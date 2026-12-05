@@ -2,14 +2,37 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/debug/debug.h"
+#include "ui/cli/src/debug/debug_pane.h"
+#include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/plugins/plugins.h"
 #include "ui/gui/src/window_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word(void);
+extern void test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting(void);
+extern void test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it(void);
+extern void test_the_place_on_display_is_its_file_and_its_cursors_line(void);
+extern void test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_line(void);
+extern void test_the_breakpoints_go_to_a_file_of_the_tree_and_come_back_from_it(void);
+extern void test_a_breakpoints_file_that_cannot_be_written_or_read_says_why(void);
+extern void test_the_debug_pane_shows_once_with_its_view(void);
+extern void test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_python_alone(void);
+extern void test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_process(void);
+extern void test_a_session_followed_that_ends_or_has_no_cell_goes(void);
+extern void test_a_session_with_no_cell_for_its_request_does_not_start(void);
+extern void test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_file_on_display(void);
 extern void test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other(void);
+extern void test_an_attach_with_no_words_lists_the_processes_in_a_menu_and_one_with_no_number_says_so(void);
+extern void test_an_attach_to_a_process_with_no_name_is_c_and_a_number_past_its_room_starts_nothing(void);
+extern void test_a_list_of_processes_or_sessions_past_its_cell_or_no_json_reads_as_none(void);
+extern void test_a_start_whose_text_passes_its_room_starts_nothing(void);
+extern void test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_records_nothing(void);
+extern void test_a_request_that_the_pool_has_no_room_to_read_starts_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -79,7 +102,45 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/gui/src/test_window_runs/test_window_runs.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_place_on_display_is_its_file_and_its_cursors_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_breakpoints_go_to_a_file_of_the_tree_and_come_back_from_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_breakpoints_file_that_cannot_be_written_or_read_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_debug_pane_shows_once_with_its_view");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_python_alone");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_process");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_followed_that_ends_or_has_no_cell_goes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_with_no_cell_for_its_request_does_not_start");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_file_on_display");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_attach_with_no_words_lists_the_processes_in_a_menu_and_one_with_no_number_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_attach_to_a_process_with_no_name_is_c_and_a_number_past_its_room_starts_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_of_processes_or_sessions_past_its_cell_or_no_json_reads_as_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_start_whose_text_passes_its_room_starts_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_records_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_that_the_pool_has_no_room_to_read_starts_nothing");
       UNITY_PRINT_EOL();
       return 0;
     }
@@ -87,7 +148,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/gui/src/test_window_runs/test_window_runs.c");
-  run_test(test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other, "test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other", 75);
+  run_test(test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word, "test_a_tool_is_found_by_its_name_and_a_switch_turns_or_takes_its_word", 394);
+  run_test(test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting, "test_each_switch_of_the_view_menu_turns_and_goes_into_its_setting", 408);
+  run_test(test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it, "test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it", 435);
+  run_test(test_the_place_on_display_is_its_file_and_its_cursors_line, "test_the_place_on_display_is_its_file_and_its_cursors_line", 467);
+  run_test(test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_line, "test_a_breakpoint_turns_at_the_cursor_and_is_set_and_taken_out_at_a_files_line", 487);
+  run_test(test_the_breakpoints_go_to_a_file_of_the_tree_and_come_back_from_it, "test_the_breakpoints_go_to_a_file_of_the_tree_and_come_back_from_it", 523);
+  run_test(test_a_breakpoints_file_that_cannot_be_written_or_read_says_why, "test_a_breakpoints_file_that_cannot_be_written_or_read_says_why", 538);
+  run_test(test_the_debug_pane_shows_once_with_its_view, "test_the_debug_pane_shows_once_with_its_view", 573);
+  run_test(test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_python_alone, "test_a_file_debugs_in_a_session_of_its_language_and_record_and_its_c_take_python_alone", 583);
+  run_test(test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_process, "test_a_session_that_starts_shows_the_debug_pane_and_its_c_follows_its_process", 615);
+  run_test(test_a_session_followed_that_ends_or_has_no_cell_goes, "test_a_session_followed_that_ends_or_has_no_cell_goes", 644);
+  run_test(test_a_session_with_no_cell_for_its_request_does_not_start, "test_a_session_with_no_cell_for_its_request_does_not_start", 656);
+  run_test(test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_file_on_display, "test_the_debug_panes_own_commands_ask_for_their_words_and_then_run_at_the_file_on_display", 672);
+  run_test(test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other, "test_an_attach_by_number_starts_python_for_a_python_program_and_c_for_any_other", 703);
+  run_test(test_an_attach_with_no_words_lists_the_processes_in_a_menu_and_one_with_no_number_says_so, "test_an_attach_with_no_words_lists_the_processes_in_a_menu_and_one_with_no_number_says_so", 726);
+  run_test(test_an_attach_to_a_process_with_no_name_is_c_and_a_number_past_its_room_starts_nothing, "test_an_attach_to_a_process_with_no_name_is_c_and_a_number_past_its_room_starts_nothing", 748);
+  run_test(test_a_list_of_processes_or_sessions_past_its_cell_or_no_json_reads_as_none, "test_a_list_of_processes_or_sessions_past_its_cell_or_no_json_reads_as_none", 769);
+  run_test(test_a_start_whose_text_passes_its_room_starts_nothing, "test_a_start_whose_text_passes_its_room_starts_nothing", 786);
+  run_test(test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_records_nothing, "test_a_plain_debug_that_starts_follows_no_process_and_a_call_with_no_key_records_nothing", 802);
+  run_test(test_a_request_that_the_pool_has_no_room_to_read_starts_nothing, "test_a_request_that_the_pool_has_no_room_to_read_starts_nothing", 819);
 
   return UNITY_END();
 }

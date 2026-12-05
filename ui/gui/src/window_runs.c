@@ -230,7 +230,8 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
                                           .owner = g_cli_view_owner);
     const int read = (text != NULL) && EMBED_CALL(cli_breakpoints.read, CliBreakpointsCfg, .text = text, .size = size,
                                                   .err_msg = &err_msg);
-    if ((text == NULL) && (err_msg.at == 0ULL))
+    // A tree with no top returns above, and the read gives no reason of its own. Thus the reason is empty here
+    if ((text == NULL) && (err_msg.at == 0ULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         cli_message_put(&(CliMessageCfg){.id = "requests-ready.cannot-read",
                                          .out = &err_msg,
@@ -382,7 +383,9 @@ int window_debug_begin(const GuiWindowCtx *args)
     CliJson json;
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    const unsigned int root = (length != 0ULL)
+    // The cell takes the breakpoints, the options and the start whole, and each start is shorter than the length's
+    // cap. Thus the request always fits
+    const unsigned int root = (length != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                                   ? EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
                                                .json = &json, .text = text, .size = length, .nodes_more = 0u,
                                                .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_view_owner)
@@ -421,7 +424,8 @@ void window_debug_shown(const GuiWindowCtx *args)
     GuiWindow *const window = args->window;
     const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "debug");
     // the tools are fewer than an int counts
-    if ((tool < g_gui_tools_count) && (window->side_menu.foot != (int)tool))
+    // the side menu always has its debug tool
+    if ((tool < g_gui_tools_count) && (window->side_menu.foot != (int)tool)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
     }
@@ -547,7 +551,8 @@ void window_debug_mixed_follow(const GuiWindowCtx *args)
     mmgr_line_decimal(&object, s_window_debug_mixed, 1u);
     mmgr_line_ch(&object, '}');
     s_window_debug_mixed = 0ULL;
-    if (mmgr_line_finish(&object) != 0ULL)
+    // the 160 bytes hold the object's 60 and two numbers of 20 digits at most
+    if (mmgr_line_finish(&object) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         (void)EMBED_CALL(window_debug_begin, GuiWindowCtx, .window = args->window, .value = start, .row_out = NULL);
     }
@@ -643,7 +648,8 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
         EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
         return 1;
     }
-    if ((end == NULL) || (end == args->words[0]) || (*end != '\0'))
+    // the read of the number always sets its end
+    if ((end == NULL) || (end == args->words[0]) || (*end != '\0')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("debug.process-id-needed"), .failed = 1});
         return 0;
