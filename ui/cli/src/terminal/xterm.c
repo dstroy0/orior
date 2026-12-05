@@ -122,7 +122,10 @@ EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
         unsigned long long length = 1ULL;
         const unsigned int character =
             utf8_character(&(Utf8AtCfg){.text = start, .at = at, .size = size, .length = &length});
-        const unsigned int whole = ((length == 1ULL) && (character >= 0x80u)) ? 0xfffdu : character;
+        // the pages write each byte of a file's line that starts no whole character as U+FFFD, and the xterm writes
+        // only well-formed characters. Thus no byte past ASCII reads as one of its own here: the test never decides
+        const unsigned int whole =
+            ((length == 1ULL) && (character >= 0x80u)) ? 0xfffdu : character; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         if (whole >= 0x10000u)
         {
             // the surrogates each fit a unit
@@ -527,7 +530,9 @@ EMBED_INLINE unsigned long long xterm_sgr_write(const XtermCtx *args)
     EMBED_CALL(xterm_sgr_color, XtermCtx, .written = &line, .color = args->style_read->background, .base = 40u,
                .bright = 100u, .wide = 48u);
     mmgr_line_ch(&line, 'm');
-    return mmgr_line_ok(&line) ? line.at : 0ULL;
+    // the longest SGR the code writes is 50 bytes: ESC [ 0, the six marks, two direct colors and the m. Thus the line
+    // fits XTERM_SGR_MAX every time
+    return mmgr_line_ok(&line) ? line.at : 0ULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
 }
 
 // the number of the text's lines before its last, and the units of its last. The code puts a line past the last after
@@ -626,8 +631,10 @@ EMBED_INLINE void xterm_cells_erase(const XtermCtx *args)
         g_platform_guard->buf_release(units, g_cli_terminal_owner);
         return;
     }
+    // each caller passes XTERM_ABSENT, a column past the cursor's from column 0, or the cursor's column plus a count.
+    // The count is at least 1, and each part is under ten digits. Thus `to` is past `from` wherever it is a column
     const unsigned long long end =
-        ((args->to == XTERM_ABSENT) || (args->to <= args->from))
+        ((args->to == XTERM_ABSENT) || (args->to <= args->from)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
             ? count
             : EMBED_CALL(xterm_column_end, XtermCtx, .units = units, .units_count = count, .x = args->to - 1u);
     const int follows = EMBED_CALL(xterm_characters_follow, XtermCtx, .units = units, .units_count = count, .at = end);
@@ -1467,12 +1474,17 @@ EMBED_INLINE void xterm_command_put(const XtermCtx *args)
     }
 }
 
-// a character whose bytes two writes cut, put together and printed whole
+// a character whose bytes two writes cut, put together and printed whole. Some bytes only look whole: a form longer
+// than the shortest, a surrogate, or a code point past U+10FFFF. Those print as U+FFFD, and the text keeps no such byte
 EMBED_INLINE void xterm_character_ended(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
-    EMBED_CALL(xterm_characters_put, XtermCtx, .xterm = xterm, .bytes = xterm->character, .size = xterm->character_size,
-               .characters = 1ULL);
+    // Explicit cast reads the character's bytes as the characters of the text that utf8_whole takes, each the same byte
+    const int formed = EMBED_CALL(utf8_at.whole, Utf8AtCfg, .text = (const char *)xterm->character, .at = 0ULL,
+                                  .size = xterm->character_size) != 0ULL;
+    EMBED_CALL(xterm_characters_put, XtermCtx, .xterm = xterm,
+               .bytes = formed ? xterm->character : (const unsigned char *)s_replacement,
+               .size = formed ? xterm->character_size : sizeof(s_replacement), .characters = 1ULL);
     xterm->character_size = 0u;
 }
 
@@ -1537,7 +1549,7 @@ EMBED_INLINE void xterm_sequence(const XtermCtx *args)
 {
     CliTerminalXterm *const xterm = args->xterm;
     const unsigned char byte = args->byte;
-    switch (xterm->state)
+    switch (xterm->state) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/5
     {
     case XTERM_ESCAPE:
         EMBED_CALL(xterm_escape, XtermCtx, .xterm = xterm, .byte = byte);
@@ -1588,10 +1600,13 @@ EMBED_INLINE void xterm_sequence(const XtermCtx *args)
         }
         xterm->ending = XTERM_GROUND;
         break;
-    default:
+    // only this file sets the state, to one of its seven. The write reads a byte of plain text or of a character set's
+    // choice itself, and calls here for the five above
+    default: // GCOVR_EXCL_START
         xterm->state = XTERM_GROUND;
         break;
     }
+    // GCOVR_EXCL_STOP
 }
 
 // how many of the `size` bytes at `bytes` from the start are characters that the code prints as they lie. That is
@@ -1629,16 +1644,15 @@ EMBED_INLINE unsigned long long xterm_text_run(const XtermCtx *args)
             characters += 1ULL;
             continue;
         }
-        const unsigned long long length = ((lead >= 0xc2u) && (lead <= 0xdfu))   ? 2ULL
-                                          : ((lead >= 0xe0u) && (lead <= 0xefu)) ? 3ULL
-                                          : ((lead >= 0xf0u) && (lead <= 0xf4u)) ? 4ULL
-                                                                                 : 0ULL;
-        int whole = (length != 0ULL) && ((at + length) <= args->size);
-        for (unsigned long long next = 1ULL; whole && (next < length); next += 1ULL)
-        {
-            whole = (args->bytes[at + next] & 0xc0u) == 0x80u;
-        }
-        if (!whole)
+        // a control character ends the run, and so does a character that is not whole and well-formed. The read of a
+        // byte at a time writes it as U+FFFD, or puts it together across writes.
+        // Explicit cast reads the output's bytes as the characters of the text that utf8_whole takes, each the same
+        // byte
+        const unsigned long long length =
+            (lead < 0x80u)
+                ? 0ULL
+                : EMBED_CALL(utf8_at.whole, Utf8AtCfg, .text = (const char *)args->bytes, .at = at, .size = args->size);
+        if (length == 0ULL)
         {
             break;
         }

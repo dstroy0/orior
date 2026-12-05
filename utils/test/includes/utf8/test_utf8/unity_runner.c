@@ -2,16 +2,15 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/terminal/xterm.h"
+#include "includes/utf8/utf8.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
-extern void test_a_line_without_a_sequence_is_its_text_with_no_span(void);
-extern void test_a_color_and_its_reset_are_one_span_without_the_escape_bytes(void);
-extern void test_bold_a_bright_color_and_a_change_of_color_are_a_span_each(void);
-extern void test_a_wide_or_direct_color_is_plain(void);
-extern void test_a_line_is_cut_at_the_plain_bytes_passed_in(void);
+extern void test_whole_takes_ascii_and_two_byte_characters(void);
+extern void test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range(void);
+extern void test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range(void);
+extern void test_whole_takes_no_character_cut_short_or_broken(void);
 
 
 /*=======Mock Management=====*/
@@ -79,29 +78,26 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.");
+      UnityPrint("utils/test/includes/utf8/test_utf8/test_utf8.");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_line_without_a_sequence_is_its_text_with_no_span");
+      UnityPrint("  test_whole_takes_ascii_and_two_byte_characters");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_color_and_its_reset_are_one_span_without_the_escape_bytes");
+      UnityPrint("  test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_bold_a_bright_color_and_a_change_of_color_are_a_span_each");
+      UnityPrint("  test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_wide_or_direct_color_is_plain");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_line_is_cut_at_the_plain_bytes_passed_in");
+      UnityPrint("  test_whole_takes_no_character_cut_short_or_broken");
       UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c");
-  run_test(test_a_line_without_a_sequence_is_its_text_with_no_span, "test_a_line_without_a_sequence_is_its_text_with_no_span", 42);
-  run_test(test_a_color_and_its_reset_are_one_span_without_the_escape_bytes, "test_a_color_and_its_reset_are_one_span_without_the_escape_bytes", 49);
-  run_test(test_bold_a_bright_color_and_a_change_of_color_are_a_span_each, "test_bold_a_bright_color_and_a_change_of_color_are_a_span_each", 57);
-  run_test(test_a_wide_or_direct_color_is_plain, "test_a_wide_or_direct_color_is_plain", 67);
-  run_test(test_a_line_is_cut_at_the_plain_bytes_passed_in, "test_a_line_is_cut_at_the_plain_bytes_passed_in", 74);
+  UnityBegin("utils/test/includes/utf8/test_utf8/test_utf8.c");
+  run_test(test_whole_takes_ascii_and_two_byte_characters, "test_whole_takes_ascii_and_two_byte_characters", 24);
+  run_test(test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range, "test_whole_holds_the_second_byte_of_three_byte_characters_to_its_range", 35);
+  run_test(test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range, "test_whole_holds_the_second_byte_of_four_byte_characters_to_its_range", 48);
+  run_test(test_whole_takes_no_character_cut_short_or_broken, "test_whole_takes_no_character_cut_short_or_broken", 60);
 
   return UNITY_END();
 }

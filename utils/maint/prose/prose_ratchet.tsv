@@ -517,7 +517,6 @@ includes/regexp/regexp_match.c	4
 includes/regexp/regexp_match_internal.h	1
 includes/regexp/regexp_read.c	3
 includes/regexp/regexp_walk.c	1
-includes/utf8/utf8.h	1
 includes/window/base.h	3
 includes/window/busy.c	4
 includes/window/busy.h	6

@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// utf8.h: a text of UTF-8 read character by character, and walked by a set of bytes: the character at a place and the
-// character before a place, each with the bytes it takes, a byte that starts no character or a character cut short read
-// as one character of its own byte; and the first place from a place whose byte a set holds, or does not hold, and the
-// place past the last such byte before a place, each the widest lane the build has, then a word at a time (utf8.c)
+// utf8.h: a text of UTF-8 read character by character, and walked by a set of bytes. It gives the character at a place
+// and the one before a place, each with its bytes. A byte that starts no character reads as a character of its own
+// byte, and so does a character cut short. It gives the bytes of the well-formed character at a place, 0 where none is
+// there. It gives the first place from a place whose byte a set holds or does not hold. It gives the place past the
+// last such byte before a place, with the widest lane the build has, then a word (utf8.c)
 #ifndef UTF8_H
 #define UTF8_H
 #include "embed_dispatch_layout.h"
@@ -30,6 +31,12 @@ typedef struct
 // before `end` and the bytes it takes
 unsigned int utf8_character(const Utf8AtCfg *args);
 unsigned int utf8_character_before(const Utf8EndCfg *args);
+// the bytes of the character at `at` of `size` bytes of `text`, 0 where they are no well-formed character of RFC 3629.
+// A byte that leads none fails, and so does a character that `size` cuts or a byte that does not continue it. A
+// surrogate fails, and so do a code point past U+10FFFF and a form longer than its shortest. The read of a character
+// takes those as a byte of their own, and a reader that keeps the text needs this answer instead. This call leaves
+// `length` unread
+unsigned long long utf8_whole(const Utf8AtCfg *args);
 // the first place from `at` below `size` whose byte the set `set` holds, `size` where none is; the first whose byte it
 // does not hold. The place past the last byte before `at` the set holds, and the place past the last it does not hold,
 // 0 where none is. A set is at max UTF8_SET_MAX bytes, and no walk reads a byte past the bounds that the caller gives
@@ -80,10 +87,12 @@ struct Utf8WordCfg
 typedef struct
 {
     unsigned int (*character)(const Utf8AtCfg *args);
+    unsigned long long (*whole)(const Utf8AtCfg *args);
 } Utf8AtNs;
-EMBED_TABLE_LAYOUT(Utf8AtNs, character);
+EMBED_TABLE_LAYOUT(Utf8AtNs, character, whole);
 EMBED_TABLE_STORAGE Utf8AtNs utf8_at EMBED_UNUSED = {
     .character = utf8_character,
+    .whole = utf8_whole,
 };
 
 typedef struct

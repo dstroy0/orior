@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // json_tree_write.c: a JSON tree written as serde_json writes it. That is on one line, or a member or item to a line
 // with a number of spaces to each level. Every object's keys go in order where the caller requests it
+#include "../../../includes/utf8/utf8.h"
 #include "json_tree.h"
 #include "text.h"
 
@@ -102,44 +103,8 @@ void cli_json_quote(const CliJsonTreeTextLengthCfg *args)
 // the bytes of the UTF-8 sequence that starts at `at`, or 0 where none whole and in its shortest form starts there
 EMBED_INLINE unsigned long long cli_sequence(const JsonTreeWriteCtx *args)
 {
-    const unsigned char lead = args->text[args->at];
-    unsigned long long bytes;
-    if (lead < 0x80u)
-    {
-        bytes = 1ULL;
-    }
-    else if ((lead >= 0xc2u) && (lead <= 0xdfu))
-    {
-        bytes = 2ULL;
-    }
-    else if ((lead >= 0xe0u) && (lead <= 0xefu))
-    {
-        bytes = 3ULL;
-    }
-    else if ((lead >= 0xf0u) && (lead <= 0xf4u))
-    {
-        bytes = 4ULL;
-    }
-    else
-    {
-        bytes = 0ULL;
-    }
-    if ((bytes == 0ULL) || ((args->at + bytes) > args->length))
-    {
-        return 0ULL;
-    }
-    for (unsigned long long step = 1ULL; step < bytes; step += 1ULL)
-    {
-        if ((args->text[args->at + step] & 0xc0u) != 0x80u)
-        {
-            return 0ULL;
-        }
-    }
-    const unsigned char second = (bytes > 1ULL) ? args->text[args->at + 1u] : 0x80u;
-    // the overlong, the surrogates and the characters past U+10FFFF are no characters
-    const int shortest = !((lead == 0xe0u) && (second < 0xa0u)) && !((lead == 0xedu) && (second >= 0xa0u)) &&
-                         !((lead == 0xf0u) && (second < 0x90u)) && !((lead == 0xf4u) && (second >= 0x90u));
-    return shortest ? bytes : 0ULL;
+    // Explicit cast reads the bytes as the characters of the text that utf8_whole takes, each the same byte
+    return EMBED_CALL(utf8_at.whole, Utf8AtCfg, .text = (const char *)args->text, .at = args->at, .size = args->length);
 }
 
 unsigned long long cli_lossy_character(const CliJsonTreeLengthCfg *args)

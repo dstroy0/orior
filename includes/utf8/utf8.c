@@ -57,6 +57,35 @@ unsigned int utf8_character(const Utf8AtCfg *args)
     return character;
 }
 
+unsigned long long utf8_whole(const Utf8AtCfg *args)
+{
+    // the text's bytes read as unsigned, each the same byte
+    const unsigned char *const bytes = (const unsigned char *)args->text;
+    const unsigned char lead = bytes[args->at];
+    const unsigned long long want = (lead < 0x80u)                         ? 1ULL
+                                    : ((lead >= 0xc2u) && (lead <= 0xdfu)) ? 2ULL
+                                    : ((lead >= 0xe0u) && (lead <= 0xefu)) ? 3ULL
+                                    : ((lead >= 0xf0u) && (lead <= 0xf4u)) ? 4ULL
+                                                                           : 0ULL;
+    if ((want == 0ULL) || ((args->at + want) > args->size))
+    {
+        return 0ULL;
+    }
+    for (unsigned long long next = 1ULL; next < want; next += 1ULL)
+    {
+        if ((bytes[args->at + next] & 0xc0u) != 0x80u)
+        {
+            return 0ULL;
+        }
+    }
+    // RFC 3629 section 4 narrows the second byte after four leads. Below its range, fewer bytes give the same
+    // character. Above it, the bytes give a surrogate or a code point past U+10FFFF
+    const unsigned char second = (want > 1ULL) ? bytes[args->at + 1ULL] : 0x80u;
+    const int shortest = !((lead == 0xe0u) && (second < 0xa0u)) && !((lead == 0xedu) && (second >= 0xa0u)) &&
+                         !((lead == 0xf0u) && (second < 0x90u)) && !((lead == 0xf4u) && (second >= 0x90u));
+    return shortest ? want : 0ULL;
+}
+
 unsigned int utf8_character_before(const Utf8EndCfg *args)
 {
     unsigned long long *length = args->length;
