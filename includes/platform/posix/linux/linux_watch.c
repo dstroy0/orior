@@ -417,10 +417,15 @@ int cli_watch_system_start(const CliRootContextCtx *args)
     CliChangeFn emit = args->emit;
     void *context = args->context;
     cli_watch_system_stop();
-    if (!cellul.copy(&(CatenaFinitaCfg){.dst = s_watch.root, .src = root, .cap = CLI_PATH_MAX_LEN}))
+    // The copy cuts a root past its room, which would watch another folder, and counts what it kept. Thus the length,
+    // read up to the room, refuses a root that does not fit. The systems' own calls refuse it on macOS and Windows.
+    // An empty root names no tree
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_PATH_MAX_LEN});
+    if ((length == 0ULL) || (length == CLI_PATH_MAX_LEN))
     {
         return 0;
     }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_watch.root, .src = root, .cap = CLI_PATH_MAX_LEN});
     EMBED_CALL(cli_symbols_context.tree_list, CliSymbolsContextCfg, .root = root);
     // the folders and their names are the tables of the reader thread. Thus they stay fixed outside the pool, where
     // they punch no hole in the persistent tier

@@ -74,9 +74,14 @@ static void calls_tree_set_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
     const ScriptsCallsJob *const call = (const ScriptsCallsJob *)context;
-    s_rooted =
-        (call->root != NULL) &&
-        (cellul.copy(&(CatenaFinitaCfg){.dst = s_root, .src = call->root, .cap = CLI_PATH_MAX_LEN}) < CLI_PATH_MAX_LEN);
+    // the copy cuts a root past its room and counts what it kept, at most the room less one. Thus the length, read up
+    // to the room, says whether the root fits
+    s_rooted = (call->root != NULL) &&
+               (cellul.len(&(CatenaFinitaCfg){.src = call->root, .cap = CLI_PATH_MAX_LEN}) < CLI_PATH_MAX_LEN);
+    if (s_rooted)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_root, .src = call->root, .cap = CLI_PATH_MAX_LEN});
+    }
 }
 
 // the job of a read of the tree: the tree's top copied into `tree_out`, sized for CLI_PATH_MAX_LEN. The result is 1,
@@ -649,20 +654,20 @@ static void calls_process_start(const ScriptsCallsCtx *args)
 
 static void calls_process_write(const ScriptsCallsCtx *args)
 {
-    cli_scripts_process_write(&(CliScriptsProcessCtx){.id = args->id, .lsp = args->lsp, .json = args->json,
-                                                      .args = args->args, .answer = args->answer});
+    cli_scripts_process_write(&(CliScriptsProcessCtx){
+        .id = args->id, .lsp = args->lsp, .json = args->json, .args = args->args, .answer = args->answer});
 }
 
 static void calls_process_close(const ScriptsCallsCtx *args)
 {
-    cli_scripts_process_close(&(CliScriptsProcessCtx){.id = args->id, .lsp = args->lsp, .json = args->json,
-                                                      .args = args->args, .answer = args->answer});
+    cli_scripts_process_close(&(CliScriptsProcessCtx){
+        .id = args->id, .lsp = args->lsp, .json = args->json, .args = args->args, .answer = args->answer});
 }
 
 static void calls_process_kill(const ScriptsCallsCtx *args)
 {
-    cli_scripts_process_kill(&(CliScriptsProcessCtx){.id = args->id, .lsp = args->lsp, .json = args->json,
-                                                     .args = args->args, .answer = args->answer});
+    cli_scripts_process_kill(&(CliScriptsProcessCtx){
+        .id = args->id, .lsp = args->lsp, .json = args->json, .args = args->args, .answer = args->answer});
 }
 
 // One entry of the calls: its name, the right that it needs, and what it does. An entry that waits on a server runs

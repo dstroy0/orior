@@ -503,9 +503,11 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         int ready = 1;
         if (served != NULL)
         {
-            ready = (cellul.copy(&(CatenaFinitaCfg){
-                         .dst = local->root, .src = address.folder, .cap = sizeof(local->root)}) != 0u) &&
-                    EMBED_CALL(relay_tree_ready, SessionsOpCtx, .root = local->root, .address = served + 7,
+            // The read of the address gives a folder that is never empty and is shorter than a path's room. Thus
+            // the root of the same room holds it whole
+            (void)cellul.copy(
+                &(CatenaFinitaCfg){.dst = local->root, .src = address.folder, .cap = sizeof(local->root)});
+            ready = EMBED_CALL(relay_tree_ready, SessionsOpCtx, .root = local->root, .address = served + 7,
                                .err_msg = args->err_msg);
         }
         else if (address.folder[0] != '\0')

@@ -11,6 +11,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names(void);
+extern void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room(void);
 
 
 /*=======Mock Management=====*/
@@ -82,13 +83,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/remote/test_remote_host/test_remote_host.c");
-  run_test(test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names, "test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names", 35);
+  run_test(test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names, "test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_path_names", 39);
+  run_test(test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room, "test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room", 69);
 
   return UNITY_END();
 }

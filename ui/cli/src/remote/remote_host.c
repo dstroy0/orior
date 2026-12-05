@@ -400,15 +400,19 @@ static int host_held(const char *path, const char *tree, VerbaLinea *err_msg)
     {
         return 0;
     }
+    // The copy cuts a text past its room and counts what it kept. Thus the length, read up to the room, says whether
+    // the tree fits. A tree cut short would be another folder
     if ((tree != NULL) &&
-        (cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = tree, .cap = sizeof(s_host.tree)}) == 0u))
+        (cellul.len(&(CatenaFinitaCfg){.src = tree, .cap = sizeof(s_host.tree)}) == sizeof(s_host.tree)))
     {
         mmgr_line_put(err_msg, cli_message("remote-host.folder-host-too-long"));
         cli_remote_host_ended();
         return 0;
     }
-    if (tree != NULL)
+    // an empty tree names no folder, and so the host holds none, as it does for no tree
+    if ((tree != NULL) && (tree[0] != '\0'))
     {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_host.tree, .src = tree, .cap = sizeof(s_host.tree)});
         EMBED_CALL(cli_toolchains_root.set_tree, CliToolchainsRootCfg, .root = s_host.tree);
         EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = s_host.tree);
         EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = s_host.tree);

@@ -17,11 +17,15 @@
 // The host takes each connection to the session that its hello names, and it echoes each body once over a new
 // connection. Each tree and each build of imp starts its own host. The far tree crosses the link whole, and the near
 // end lists each folder from it. The remote mode refuses each start of a program
+//
+// The source compiles here too. Thus a case reaches the hold of a host's tree
 #include "includes/codecs/blake3/blake3.h"
 #include "includes/codecs/zstd/zstd.h"
 #include "ui/cli/src/remote/remote.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+#include "ui/cli/src/remote/remote_host.c"
 
 void setUp(void)
 {
@@ -60,4 +64,28 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
                              cellul.len(&(CatenaFinitaCfg){.src = one, .cap = CLI_PATH_MAX_LEN}));
     TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = none, .other = one, .bytes = folder}));
     CLI_TEST_ASSERT_CONTAINS(".sock", one + folder + 32u);
+}
+
+void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_remote_host_table.path, CliRemoteCfg, .path_out = path, .tree = "/srv/held",
+                                .err_msg = &err_msg));
+    TEST_ASSERT_TRUE(host_held(path, "/srv/held", &err_msg));
+    TEST_ASSERT_EQUAL_STRING("/srv/held", cli_remote_host_tree());
+    cli_remote_host_ended();
+    TEST_ASSERT_TRUE(host_held(path, "", &err_msg));
+    TEST_ASSERT_NULL(cli_remote_host_tree());
+    cli_remote_host_ended();
+    // a tree past the room of a path, which a copy would cut to another folder
+    static char s_long[CLI_PATH_MAX_LEN + 8u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'f', .bytes = sizeof(s_long) - 1u});
+    s_long[0] = '/';
+    err_msg.at = 0ULL;
+    TEST_ASSERT_FALSE(host_held(path, s_long, &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-host.folder-host-too-long"), why);
+    TEST_ASSERT_NULL(cli_remote_host_tree());
 }
