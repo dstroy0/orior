@@ -1,0 +1,755 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_remote_mode.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/remote/remote_mode.c
+#include "ui/cli/src/comms/link.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/remote/remote_mode.h"
+#include "ui/cli/src/remote/remote_programs.h"
+#include "ui/cli/src/remote/remote_symbols.h"
+#include "ui/cli/src/remote/remote_tree.h"
+#include "ui/cli/src/remote/remote_views.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// whether the link begins, what each send answers, and whether a step of the link and of the ssh works
+static int s_link_begins;
+static unsigned int s_send_answer;
+static int s_link_steps;
+static int s_ssh_steps;
+// whether the ssh begins and the system gives its paths, and whether the way's program starts and the worker starts
+static int s_ssh_begins;
+static int s_paths_given;
+static int s_program_starts;
+static int s_worker_starts;
+// Whether the way's command passes the words' room, and what an offer to the program's input answers. Also what a
+// read of its output gives, and whether it ended
+static int s_words_full;
+static long long s_offer;
+static unsigned long long s_read_count;
+static int s_read_ended;
+// whether the program ends on its own once its input closes
+static int s_ends_alone;
+// The calls of the parts, each a word after a space: the link's, the ssh's, the program's and the parts' that take
+// the bodies. Also the channels that the link sent, each a digit after a space
+static char s_calls[1024];
+static char s_sent[256];
+// the reads of the clock, and how far each moves it
+static unsigned long long s_now;
+static unsigned long long s_step;
+// the receiver of the link's bodies, as the mode gave it to the link
+static CliRemoteRecvFn s_recv;
+
+// `word` put after a space at the end of the calls
+static void called(const char *word)
+{
+    const unsigned long long at = cellul.len(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls)});
+    VerbaLinea line = {s_calls, sizeof(s_calls), at};
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_put(&line, word);
+    (void)mmgr_line_finish(&line);
+}
+
+static int link_begun_given(const CliRemoteCfg *args)
+{
+    called("begun");
+    s_recv = args->recv;
+    if (!s_link_begins)
+    {
+        mmgr_line_put(args->err_msg, "no room for the link");
+    }
+    return s_link_begins;
+}
+
+static void link_attached_given(const CliRemoteCfg *args)
+{
+    called("attached");
+    args->link->attached = 1;
+}
+
+static void link_detached_given(const CliRemoteCfg *args)
+{
+    called("detached");
+    args->link->attached = 0;
+}
+
+static unsigned int link_sent_given(const CliRemoteCfg *args)
+{
+    const unsigned long long at = cellul.len(&(CatenaFinitaCfg){.src = s_sent, .cap = sizeof(s_sent)});
+    VerbaLinea line = {s_sent, sizeof(s_sent), at};
+    mmgr_line_ch(&line, ' ');
+    mmgr_line_decimal(&line, args->channel, 1u);
+    (void)mmgr_line_finish(&line);
+    return s_send_answer;
+}
+
+// whether a step moves the link's state, and the steps after which the mode stops, 0 for none
+static int s_state_moves;
+static unsigned int s_stop_after;
+// the word of the mode that says it runs, which the source holds and setUp points at
+static embed_atomic_u32 *s_running;
+
+static int link_step_given(const CliRemoteCfg *args)
+{
+    args->link->state += s_state_moves ? 1u : 0u;
+    if ((s_stop_after != 0u) && (--s_stop_after == 0u))
+    {
+        EMBED_ATOMIC_STORE(s_running, 0u);
+    }
+    return s_link_steps;
+}
+
+static void link_ended_given(const CliRemoteCfg *args)
+{
+    (void)args;
+    called("ended");
+}
+
+static int ssh_begun_given(const CliRemoteSshCfg *args)
+{
+    called("ssh-begun");
+    if (!s_ssh_begins)
+    {
+        mmgr_line_put(args->err_msg, "host key refused");
+    }
+    return s_ssh_begins;
+}
+
+static void ssh_transport_given(const CliRemoteSshCfg *args)
+{
+    *args->transport_out = (CliRemoteTransport){NULL, NULL, NULL};
+}
+
+static int ssh_step_given(const CliRemoteSshCfg *args)
+{
+    (void)args;
+    return s_ssh_steps;
+}
+
+static void ssh_ended_given(const CliRemoteSshCfg *args)
+{
+    (void)args;
+    called("ssh-ended");
+}
+
+static int ssh_paths_given(const CliRemoteSshCfg *args)
+{
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->key_path_out, .src = "/home/u/.ssh/id", .cap = 64u});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->known_hosts_path_out, .src = "/home/u/.ssh/known", .cap = 64u});
+    return s_paths_given;
+}
+
+static void runs_given(const CliLinkAddressCfg *args)
+{
+    called("runs");
+    args->words->count = 0u;
+    args->words->used = 0u;
+    args->words->full = 0;
+    EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
+               .word_text = "docker");
+    args->words->full = s_words_full;
+}
+
+static int program_started_given(const PlatformStart *start, PlatformProgram *program)
+{
+    called(start->words[0]);
+    if (!s_program_starts)
+    {
+        return 0;
+    }
+    program->process = 77ULL;
+    program->in = 5ULL;
+    program->out = 6ULL;
+    return 1;
+}
+
+static void pipe_unwaited_given(unsigned long long end)
+{
+    (void)end;
+}
+
+static long long pipe_offered_given(unsigned long long end, const void *bytes, unsigned long long size)
+{
+    (void)end;
+    (void)bytes;
+    (void)size;
+    return s_offer;
+}
+
+static unsigned long long read_ready_given(unsigned long long handle, void *piece, unsigned long long capacity,
+                                           int *ended)
+{
+    (void)handle;
+    (void)piece;
+    (void)capacity;
+    *ended = s_read_ended;
+    return s_read_count;
+}
+
+static void input_closed_given(PlatformProgram *program)
+{
+    (void)program;
+    called("input-closed");
+}
+
+static int ended_within_given(const PlatformProgram *program, unsigned long long microseconds)
+{
+    (void)program;
+    (void)microseconds;
+    return s_ends_alone;
+}
+
+static unsigned long long tree_stopped_given(PlatformProgram *program, unsigned long long grace, unsigned int code)
+{
+    (void)program;
+    (void)grace;
+    (void)code;
+    called("tree-stopped");
+    return 1ULL;
+}
+
+static long long waited_given(PlatformProgram *program)
+{
+    (void)program;
+    return 0LL;
+}
+
+static void closed_given(PlatformProgram *program)
+{
+    (void)program;
+    called("closed");
+}
+
+static int worker_started_given(PlatformWorker *worker, void (*run)(void *context), void *context)
+{
+    (void)worker;
+    (void)run;
+    (void)context;
+    return s_worker_starts;
+}
+
+static void worker_joined_given(PlatformWorker *worker)
+{
+    (void)worker;
+}
+
+static void programs_went_given(const unsigned char *bytes, unsigned long long size)
+{
+    (void)bytes;
+    (void)size;
+    called("went");
+}
+
+static void programs_taken_given(const unsigned char *bytes, unsigned long long size)
+{
+    (void)bytes;
+    (void)size;
+    called("programs");
+}
+
+static void programs_fresh_given(void)
+{
+    called("fresh");
+}
+
+// whether a step of the programs works
+static int s_programs_step;
+
+static int programs_step_given(void)
+{
+    return s_programs_step;
+}
+
+static void programs_linked_given(const CliRemoteProgramsCfg *args)
+{
+    called((args->link != NULL) ? "linked" : "unlinked");
+}
+
+static int tree_asked_given(CliRemoteLink *link)
+{
+    (void)link;
+    called("tree-asked");
+    return 1;
+}
+
+static void tree_taken_given(const unsigned char *bytes, unsigned long long size)
+{
+    (void)bytes;
+    (void)size;
+    called("tree");
+}
+
+static void tree_ended_given(void)
+{
+}
+
+static void views_taken_given(const unsigned char *bytes, unsigned long long size)
+{
+    (void)bytes;
+    (void)size;
+    called("views");
+}
+
+static void views_ended_given(void)
+{
+}
+
+static void symbols_taken_given(const unsigned char *bytes, unsigned long long size)
+{
+    (void)bytes;
+    (void)size;
+    called("symbols");
+}
+
+static void symbols_woken_given(void)
+{
+    called("woken");
+}
+
+static void symbols_ended_given(void)
+{
+}
+
+static unsigned long long clock_given(void)
+{
+    s_now += s_step;
+    return s_now;
+}
+
+static const CliRemoteNs s_test_link = {.begun = link_begun_given,
+                                        .attached = link_attached_given,
+                                        .detached = link_detached_given,
+                                        .sent = link_sent_given,
+                                        .step = link_step_given,
+                                        .ended = link_ended_given};
+static const CliRemoteSshNs s_test_ssh = {.begun = ssh_begun_given,
+                                          .step = ssh_step_given,
+                                          .transport = ssh_transport_given,
+                                          .ended = ssh_ended_given,
+                                          .paths = ssh_paths_given};
+static const CliLinkAddressNs s_test_runs = {.runs = runs_given};
+
+// the source compiled here, with the test's link, ssh, way's program, worker, parts and clock
+#define cli_remote s_test_link
+#define cli_remote_ssh s_test_ssh
+#define cli_link_address_table s_test_runs
+#define platform_program_started program_started_given
+#define platform_pipe_unwaited pipe_unwaited_given
+#define platform_pipe_offered pipe_offered_given
+#define platform_program_read_ready read_ready_given
+#define platform_program_input_closed input_closed_given
+#define platform_program_ended_within ended_within_given
+#define platform_program_tree_stopped tree_stopped_given
+#define platform_program_waited waited_given
+#define platform_program_closed closed_given
+#define platform_worker_started worker_started_given
+#define platform_worker_joined worker_joined_given
+#define cli_remote_programs_went programs_went_given
+#define cli_remote_programs_taken programs_taken_given
+#define cli_remote_programs_fresh programs_fresh_given
+#define cli_remote_programs_step programs_step_given
+#define cli_remote_programs_linked programs_linked_given
+#define cli_remote_tree_asked tree_asked_given
+#define cli_remote_tree_taken tree_taken_given
+#define cli_remote_tree_ended tree_ended_given
+#define cli_remote_views_taken views_taken_given
+#define cli_remote_views_ended views_ended_given
+#define cli_remote_symbols_taken symbols_taken_given
+#define cli_remote_symbols_woken symbols_woken_given
+#define cli_remote_symbols_ended symbols_ended_given
+#define cli_clock_milliseconds clock_given
+#include "ui/cli/src/remote/remote_mode.c"
+#undef cli_remote
+#undef cli_remote_ssh
+#undef cli_link_address_table
+#undef platform_program_started
+#undef platform_pipe_unwaited
+#undef platform_pipe_offered
+#undef platform_program_read_ready
+#undef platform_program_input_closed
+#undef platform_program_ended_within
+#undef platform_program_tree_stopped
+#undef platform_program_waited
+#undef platform_program_closed
+#undef platform_worker_started
+#undef platform_worker_joined
+#undef cli_remote_programs_went
+#undef cli_remote_programs_taken
+#undef cli_remote_programs_fresh
+#undef cli_remote_programs_step
+#undef cli_remote_programs_linked
+#undef cli_remote_tree_asked
+#undef cli_remote_tree_taken
+#undef cli_remote_tree_ended
+#undef cli_remote_views_taken
+#undef cli_remote_views_ended
+#undef cli_remote_symbols_taken
+#undef cli_remote_symbols_woken
+#undef cli_remote_symbols_ended
+#undef cli_clock_milliseconds
+
+// what a call says of why it failed
+static char s_why[CLI_ERR_MSG_MAX_LEN];
+static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+
+// the mode begun over `way`: whether it began
+static int begun_over(unsigned int way)
+{
+    return cli_remote_mode_begun(&(CliRemoteModeCfg){.host = "box",
+                                                     .user = "u",
+                                                     .command = "imp sessions remote-serve",
+                                                     .program = "/bin/imp",
+                                                     .folder = "/w",
+                                                     .way = way,
+                                                     .rekey_bytes = 1ULL << 30u,
+                                                     .err_msg = &s_err});
+}
+
+// the text of why the call failed, ended
+static const char *why_read(void)
+{
+    (void)mmgr_line_finish(&s_err);
+    return s_why;
+}
+
+// a message of `size` bytes queued on `channel`: what the queue answers
+static unsigned int queued(unsigned int channel, unsigned long long size)
+{
+    static const unsigned char bytes[8] = {1u, 2u, 3u, 4u, 5u, 6u, 7u, 8u};
+    return cli_remote_mode_sent(channel, bytes, size, &s_err);
+}
+
+// one turn of the mode's thread on the case's thread: whether it did work
+static int turned(void)
+{
+    int worked = 0;
+    (void)mode_turn(&worked);
+    return worked;
+}
+
+void setUp(void)
+{
+    cli_unity_begun();
+    s_running = &s_mode.running;
+    cli_remote_mode_ended();
+    EMBED_ATOMIC_STORE(&s_mode.running, 0u);
+    s_link_begins = 1;
+    s_send_answer = CLI_REMOTE_QUEUED;
+    s_link_steps = 0;
+    s_ssh_steps = 0;
+    s_ssh_begins = 1;
+    s_paths_given = 1;
+    s_program_starts = 1;
+    s_worker_starts = 1;
+    s_words_full = 0;
+    s_offer = 0LL;
+    s_read_count = 0ULL;
+    s_read_ended = 0;
+    s_ends_alone = 1;
+    s_state_moves = 1;
+    s_stop_after = 0u;
+    s_programs_step = 0;
+    s_calls[0] = '\0';
+    s_sent[0] = '\0';
+    s_now = 1000ULL;
+    s_step = 0ULL;
+    s_recv = NULL;
+    s_err.at = 0ULL;
+    s_why[0] = '\0';
+}
+
+void tearDown(void)
+{
+    cli_remote_mode_ended();
+    cli_unity_pool_emptied();
+}
+
+void test_the_mode_over_ssh_joins_asks_for_the_tree_and_links_the_programs(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    TEST_ASSERT_EQUAL_STRING(" begun ssh-begun attached tree-asked linked", s_calls);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_remote_mode_state());
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.remote-mode-runs-already"), why_read());
+    s_calls[0] = '\0';
+    cli_remote_mode_ended();
+    TEST_ASSERT_EQUAL_STRING(" unlinked fresh ssh-ended ended", s_calls);
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_NONE, cli_remote_mode_state());
+}
+
+void test_the_mode_on_this_machine_runs_the_far_imp_itself(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_LOCAL));
+    TEST_ASSERT_EQUAL_STRING(" begun /bin/imp attached tree-asked linked", s_calls);
+    s_calls[0] = '\0';
+    s_ends_alone = 0;
+    cli_remote_mode_ended();
+    TEST_ASSERT_EQUAL_STRING(" unlinked fresh input-closed tree-stopped closed ended", s_calls);
+}
+
+void test_the_mode_over_docker_runs_the_ways_command(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_DOCKER));
+    TEST_ASSERT_EQUAL_STRING(" begun runs docker attached tree-asked linked", s_calls);
+    s_calls[0] = '\0';
+    cli_remote_mode_ended();
+    TEST_ASSERT_EQUAL_STRING(" unlinked fresh input-closed closed ended", s_calls);
+}
+
+void test_a_way_of_no_name_the_mode_knows_names_the_host_alone(void)
+{
+    TEST_ASSERT_TRUE(begun_over(9u));
+}
+
+void test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_the_join(void)
+{
+    s_words_full = 1;
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_WSL));
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.command-remote-host-longer"), why_read());
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls), .other = " ended",
+                                                    .other_cap = CLI_POOL_BYTES}) != NULL);
+    s_words_full = 0;
+    s_program_starts = 0;
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_WSL));
+}
+
+void test_a_way_with_no_room_for_its_words_says_so(void)
+{
+    cli_unity_pool_filled(g_cli_remote_owner);
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_DOCKER));
+    cli_unity_pool_emptied();
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.not-enough-memory-start"), why_read());
+}
+
+void test_an_ssh_that_does_not_begin_reports_why(void)
+{
+    s_ssh_begins = 0;
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
+    TEST_ASSERT_EQUAL_STRING("host key refused", why_read());
+}
+
+void test_an_ssh_with_no_home_for_its_key_or_a_link_that_does_not_begin_fails(void)
+{
+    s_paths_given = 0;
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.system-no-home-folder"), why_read());
+    s_err.at = 0ULL;
+    s_paths_given = 1;
+    s_link_begins = 0;
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
+    TEST_ASSERT_EQUAL_STRING("no room for the link", why_read());
+}
+
+void test_a_mode_whose_thread_does_not_start_lets_every_part_go(void)
+{
+    s_worker_starts = 0;
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_SSH));
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.thread-remote-mode-did"), why_read());
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_calls, .cap = sizeof(s_calls),
+                                                    .other = " linked unlinked ssh-ended ended",
+                                                    .other_cap = CLI_POOL_BYTES}) != NULL);
+}
+
+void test_a_message_is_refused_where_the_mode_does_not_run(void)
+{
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_REFUSED, queued(CLI_REMOTE_TREE, 4ULL));
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.remote-mode-does-not"), why_read());
+}
+
+void test_each_message_queued_goes_into_the_link_in_order_and_the_programs_learn_theirs(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, queued(CLI_REMOTE_TREE, 4ULL));
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, queued(CLI_REMOTE_PROGRAMS, 0ULL));
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(turned());
+    TEST_ASSERT_EQUAL_STRING(" 2 1", s_sent);
+    TEST_ASSERT_EQUAL_STRING(" went woken", s_calls);
+    // a turn with nothing to send works on nothing
+    s_calls[0] = '\0';
+    TEST_ASSERT_FALSE(turned());
+}
+
+void test_a_message_that_finds_the_link_busy_waits_for_the_next_turn(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    (void)queued(CLI_REMOTE_PROGRAMS, 4ULL);
+    s_send_answer = CLI_REMOTE_BUSY;
+    TEST_ASSERT_FALSE(turned());
+    TEST_ASSERT_NOT_NULL(s_out_waiting);
+    s_send_answer = CLI_REMOTE_QUEUED;
+    TEST_ASSERT_TRUE(turned());
+    TEST_ASSERT_NULL(s_out_waiting);
+}
+
+void test_a_message_whose_bytes_find_no_cell_waits_and_a_message_with_no_cell_is_refused(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    (void)queued(CLI_REMOTE_TREE, 4ULL);
+    cli_unity_pool_filled(g_cli_remote_owner);
+    TEST_ASSERT_FALSE(turned());
+    TEST_ASSERT_NOT_NULL(s_out_waiting);
+    cli_unity_pool_emptied();
+    // a message past every movable cell
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_REFUSED,
+                           cli_remote_mode_sent(CLI_REMOTE_TREE, (const unsigned char *)"x", 1ULL << 40u, &s_err));
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.not-enough-memory-message"), why_read());
+}
+
+void test_the_bodies_of_the_link_go_to_their_parts_and_a_new_session_asks_for_the_tree(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    s_calls[0] = '\0';
+    const unsigned char body[1] = {0u};
+    s_recv(NULL, CLI_REMOTE_PROGRAMS, body, 1ULL);
+    s_recv(NULL, CLI_REMOTE_TREE, body, 1ULL);
+    s_recv(NULL, CLI_REMOTE_VIEWS, body, 1ULL);
+    s_recv(NULL, CLI_REMOTE_SYMBOLS, body, 1ULL);
+    s_recv(NULL, CLI_REMOTE_FRESH, body, 0ULL);
+    s_recv(NULL, 77u, body, 1ULL);
+    TEST_ASSERT_EQUAL_STRING(" programs tree views symbols fresh tree-asked", s_calls);
+}
+
+void test_a_lost_ssh_joins_again_once_its_moment_comes(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    s_ssh_steps = 1;
+    s_mode.ssh.state = CLI_SSH_FAILED;
+    s_calls[0] = '\0';
+    (void)turned();
+    TEST_ASSERT_EQUAL_STRING(" ssh-ended detached woken", s_calls);
+    // the next join comes once the moment of the retry passes
+    s_mode.ssh.state = 0u;
+    s_step = CLI_REMOTE_MODE_RETRY_MS;
+    s_calls[0] = '\0';
+    (void)turned();
+    TEST_ASSERT_EQUAL_STRING(" ssh-begun attached woken", s_calls);
+    // the mode loses an ssh that ended the same way
+    s_mode.ssh.state = CLI_SSH_ENDED;
+    s_step = 0ULL;
+    s_calls[0] = '\0';
+    (void)turned();
+    TEST_ASSERT_EQUAL_STRING(" ssh-ended detached woken", s_calls);
+}
+
+void test_a_link_that_let_go_of_its_stream_is_joined_again(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_DOCKER));
+    s_mode.link.attached = 0;
+    s_link_steps = 1;
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(turned());
+    TEST_ASSERT_EQUAL_STRING(" input-closed closed detached woken", s_calls);
+}
+
+void test_the_ways_program_carries_the_link_on_its_pipes(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_DOCKER));
+    const CliRemoteTransport transport = {mode_piped_write, mode_piped_read, NULL};
+    unsigned char bytes[4] = {0u};
+    s_offer = 4LL;
+    TEST_ASSERT_EQUAL_INT64(4LL, transport.write(NULL, bytes, 4ULL));
+    TEST_ASSERT_FALSE(s_mode.piped_ended);
+    s_read_count = 3ULL;
+    TEST_ASSERT_EQUAL_INT64(3LL, transport.read(NULL, bytes, 4ULL));
+    s_read_count = 0ULL;
+    TEST_ASSERT_EQUAL_INT64(0LL, transport.read(NULL, bytes, 4ULL));
+    TEST_ASSERT_FALSE(s_mode.piped_ended);
+    // a read that ended and a write that ended each mark the pipe ended
+    s_read_ended = 1;
+    TEST_ASSERT_EQUAL_INT64(-1LL, transport.read(NULL, bytes, 4ULL));
+    TEST_ASSERT_TRUE(s_mode.piped_ended);
+    s_mode.piped_ended = 0;
+    s_offer = -1LL;
+    TEST_ASSERT_EQUAL_INT64(-1LL, transport.write(NULL, bytes, 4ULL));
+    TEST_ASSERT_TRUE(mode_way_lost());
+}
+
+void test_the_modes_thread_turns_until_the_mode_ends(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    // the first turn works on nothing and the thread rests, and the mode stops at the second
+    s_stop_after = 2u;
+    mode_thread(NULL);
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_NONE, cli_remote_mode_state());
+}
+
+void test_a_mode_with_no_program_or_folder_named_begins_without_them(void)
+{
+    TEST_ASSERT_TRUE(cli_remote_mode_begun(&(CliRemoteModeCfg){
+        .host = "box", .user = "u", .command = "imp", .way = CLI_LINK_DOCKER, .err_msg = &s_err}));
+    TEST_ASSERT_EQUAL_STRING("", s_mode.program);
+    TEST_ASSERT_EQUAL_STRING("", s_mode.folder);
+}
+
+void test_the_messages_that_wait_as_the_mode_ends_go_back_unsent(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    (void)queued(CLI_REMOTE_TREE, 4ULL);
+    (void)queued(CLI_REMOTE_TREE, 4ULL);
+    s_send_answer = CLI_REMOTE_BUSY;
+    (void)turned();
+    TEST_ASSERT_NOT_NULL(s_out_waiting);
+    cli_remote_mode_ended();
+    TEST_ASSERT_NULL(s_out_waiting);
+    TEST_ASSERT_EQUAL_STRING(" 2", s_sent);
+}
+
+void test_a_turn_over_docker_while_joined_steps_no_ssh(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_DOCKER));
+    s_ssh_steps = 1;
+    s_state_moves = 0;
+    s_calls[0] = '\0';
+    TEST_ASSERT_FALSE(turned());
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+}
+
+void test_a_write_after_the_pipe_ended_keeps_it_ended(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_DOCKER));
+    s_mode.piped_ended = 1;
+    s_offer = 4LL;
+    unsigned char bytes[4] = {0u};
+    TEST_ASSERT_EQUAL_INT64(4LL, mode_piped_write(NULL, bytes, 4ULL));
+    TEST_ASSERT_TRUE(s_mode.piped_ended);
+}
+
+// the helper that pops the ring after a pause, which the case's thread waits on
+static void helper_turns(void *context)
+{
+    (void)context;
+    platform_paused(50ULL);
+    (void)turned();
+}
+
+void test_a_message_past_every_place_of_the_ring_waits_for_room(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    for (unsigned int at = 0u; at < (1u << MODE_OUT_SHIFT); at += 1u)
+    {
+        TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, queued(CLI_REMOTE_VIEWS, 1ULL));
+    }
+    CliThread helper = {helper_turns, NULL};
+    TEST_ASSERT_TRUE(cli_thread_job_start(&(CliThreadCtx){.thread = &helper}));
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_QUEUED, queued(CLI_REMOTE_VIEWS, 1ULL));
+    cli_thread_job_waited(&(CliThreadCtx){.thread = &helper});
+    (void)turned();
+}
+
+void test_a_step_of_the_programs_alone_is_work(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_DOCKER));
+    s_programs_step = 1;
+    TEST_ASSERT_TRUE(turned());
+}
+
+void test_the_modes_thread_turns_again_at_once_after_a_turn_that_worked(void)
+{
+    TEST_ASSERT_TRUE(begun_over(CLI_LINK_SSH));
+    s_link_steps = 1;
+    s_stop_after = 2u;
+    mode_thread(NULL);
+    TEST_ASSERT_EQUAL_UINT(CLI_REMOTE_NONE, cli_remote_mode_state());
+}
