@@ -49,6 +49,12 @@ RUNNER_OPTIONS = os.path.join(SUITES, "support", "unity_runner.yml")
 # The suffix of a coverage build's folders, as ORIOR_COVERAGE names them in ui/cli/build.sh.
 COVERAGE = "-coverage"
 
+# The seconds that a suite runs at max before the harness stops it. A suite under a sanitizer gets four times as long.
+# The thread sanitizer runs code up to fifteen times slower, and the builds of the other suites share the processors
+# while it runs
+SUITE_LIMIT_S = 300
+SANITIZED_LIMIT_S = 4 * SUITE_LIMIT_S
+
 # What Unity's generate_test_runner.rb collects, and the shape that a case has to have, which the generator collects.
 UNITY_CASE = re.compile(r"^[ \t]*void[ \t]+(test_\w+)[ \t]*\([ \t]*(?:void)?[ \t]*\)", re.M)
 NEAR_MISS = re.compile(r"^[ \t]*void[ \t]+(\w+)[ \t]*\([ \t]*(?:void)?[ \t]*\)[ \t]*\r?\n[ \t]*\{", re.M)
@@ -347,10 +353,11 @@ def sanitizer_reports(name, run):
     return len(reports)
 
 
-def program_ran(name, program, run, env):
+def program_ran(name, program, run, env, limit=SUITE_LIMIT_S):
     """A suite's program run in `run`, with a line for it: its tests, its failures, and whether the suite failed. A
     sanitizer's report fails it, and the call prints the pool's and owners' lines that it prints under
-    ORIOR_CELLS_OWNERS.
+    ORIOR_CELLS_OWNERS. The harness stops a suite that runs past `limit` seconds.
+
     The program writes into files and never into pipes. A process that a suite starts and leaves behind inherits the
     suite's output handles. A pipe stays open while that process lives, which a read of the pipe would wait out. A
     read meets a file's end as the program ends, whatever else holds the file."""
@@ -359,9 +366,9 @@ def program_ran(name, program, run, env):
     began = time.monotonic()
     with open(out_path, "w", encoding="utf-8") as out, open(err_path, "w", encoding="utf-8") as err:
         try:
-            ran = subprocess.run([program], cwd=run, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=300, check=False)
+            ran = subprocess.run([program], cwd=run, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err, timeout=limit, check=False)
         except subprocess.TimeoutExpired:
-            print("  %s: stopped after 300 s" % name, flush=True)
+            print("  %s: stopped after %d s" % (name, limit), flush=True)
             return 0, 0, True
     seconds = time.monotonic() - began
     with open(out_path, encoding="utf-8", errors="replace") as out:
@@ -420,7 +427,9 @@ def run_suites(root, names, library_built, sanitize=""):
     failures = 0
     failing = []
     suites = suite_dirs(root, names)
-    keys = suite_keys(root, library)
+    # A tree that is no checkout of git, as a container's copy, has no ids to key a suite with: each suite builds again
+    checkout = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=root, capture_output=True, check=False).returncode == 0
+    keys = suite_keys(root, library) if checkout else None
     # The suites build at once, one build to a processor, and each runs in its order as soon as its build ends. The
     # runs go one at a time, as suites share the fixtures of the tree
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 1) as pool:
@@ -432,7 +441,8 @@ def run_suites(root, names, library_built, sanitize=""):
                 print(report, flush=True)
                 failing.append(name)
                 continue
-            ran_tests, ran_failures, failed = program_ran(name, program, run, env)
+            ran_tests, ran_failures, failed = program_ran(name, program, run, env,
+                                                          SANITIZED_LIMIT_S if sanitize else SUITE_LIMIT_S)
             tests += ran_tests
             failures += ran_failures
             if failed:

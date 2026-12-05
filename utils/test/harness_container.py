@@ -1,31 +1,36 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py container: the window's systems as containers that stay up, each named orior-ui-<system> and holding a
-copy of the tree of its own, where the window is built and run on that system.
+"""harness.py container: the systems of the window as containers that stay up. Each has the name orior-ui-<system> and
+holds a copy of the tree of its own. The window builds and runs there on that system.
 
-    harness.py container list                      each system window_images.tsv gives a platform, its container's state
-    harness.py container build SYSTEM...           its image built for its platform, or pulled where it is built elsewhere
-    harness.py container start SYSTEM [--fresh]    its container made where there is none, started, and the tree copied in;
-                                                   --fresh makes it again, its volumes retained
-    harness.py container sync SYSTEM               the tree's parts copied into the container's copy
-    harness.py container exec SYSTEM -- COMMAND... a command run in the container's copy of ui
-    harness.py container stop SYSTEM
-    harness.py container remove SYSTEM [--volumes] the container taken away, and with --volumes its copy and builds
-    harness.py container engine linux|windows      Docker Desktop's engine switched, and waited on until it answers
+    `harness.py container list`                      each system with a platform, and the state of its container.
+    `harness.py container build SYSTEM...`           its image built for its platform, or pulled from where it builds.
+    `harness.py container start SYSTEM [--fresh]`    its container made where there is none, started, the tree copied
+                                                     in. `--fresh` makes it again, and keeps its volumes.
+    `harness.py container sync SYSTEM`               the parts of the tree copied into the copy of the container.
 
-The systems are the rows of utils/test/window_images.tsv with a platform: linux, Ubuntu 24.04 on x86-64; ubuntu_arm64,
-the same on arm64; rpi, Debian bookworm on arm64, as Raspberry Pi OS is; windows, Windows Server 2022; and macos.
+    `harness.py container exec SYSTEM -- COMMAND...` a command run in the copy of ui in the container.
+    `harness.py container stop SYSTEM`               the container stopped.
+    `harness.py container remove SYSTEM [--volumes]` the container taken away, with its copy and builds for `--volumes`.
+    `harness.py container engine linux|windows`      the engine of Docker Desktop switched, and waited on until it
+                                                     answers.
 
-A Linux container reads the tree at /host, read-only, and retains its copy on a volume at /top, its builds on a second
-at /top/build. The tree's parts the window's build reads
-are copied in with rsync, each file where its bytes differ: ui, utils, src/cu, includes, the license texts and bin_names.tsv. An arm64 container
-runs under Docker's emulation, at a fraction of the machine's speed. The Windows container is the same at C:\\host and
-C:\\top, copied with robocopy, and runs only while Docker's engine is Windows', which `engine` switches to and back.
+The systems are the rows of utils/test/window_images.tsv with a platform. `linux` is Ubuntu 24.04 on x86-64, and
+`ubuntu_arm64` is the same on arm64. `rpi` is Debian bookworm on arm64, as Raspberry Pi OS is. `windows` is Windows
+Server 2022, and `macos` is macOS.
 
-macOS runs as a virtual machine under KVM in a Linux container, dockurr/macos: its viewer is at
-http://localhost:8006, its disk on the volume orior-ui-macos-storage, and the tree is shared read-only at /shared,
-which macOS mounts with `sudo -S mount_9p shared`. Its first start installs macOS through the viewer, and what runs in
-it is reached there, never by exec or sync. Apple's license for macOS allows it on Apple's hardware alone."""
+A Linux container reads the tree at /host, read-only. It keeps its copy on a volume at /top. It keeps its builds on a
+second volume at /top/build. `rsync` copies in the parts of the tree that the build of the window reads, each file where
+its bytes differ. The parts are ui, utils, src/cu, src/sims, includes, examples, the license texts and bin_names.tsv.
+An arm64 container runs under the emulation of Docker, at a fraction of the speed of the machine.
+
+The Windows container is the same at C:\\host and C:\\top, and robocopy copies its parts. It runs only while the engine
+of Docker is the engine of Windows. `engine` switches the engine to Windows and back.
+
+macOS runs as a virtual machine under KVM in a Linux container, dockurr/macos. Its viewer is at http://localhost:8006,
+and its disk is on the volume orior-ui-macos-storage. The container shares the tree read-only at /shared, which macOS
+mounts with `sudo -S mount_9p shared`. Its first start installs macOS through the viewer. The viewer alone reaches
+what runs in it, and exec and sync do not. The license of Apple for macOS allows it on the hardware of Apple alone."""
 
 import json
 import os
@@ -45,7 +50,7 @@ DOCKER_INSTALL_SETTINGS = r"C:\ProgramData\DockerDesktop\install-settings.json"
 ENGINE_SWITCH = {"linux": "-SwitchLinuxEngine", "windows": "-SwitchWindowsEngine"}
 ENGINE_WAIT_S = 300
 ENGINE_POLL_S = 5
-# the parts of ui each copy retains of its own: what is built there and the suite's runs
+# the parts of ui that each copy keeps of its own: what the build makes there, and the runs of the suites
 UI_RETAINED = ["cli/target", "gui/src-tauri/target", "test/runs"]
 MACOS_VERSION = "15"
 MACOS_RAM = "8G"
@@ -98,7 +103,8 @@ def engine_now():
 
 
 def engine_ready(system):
-    """Whether Docker's engine runs the system's containers; where it does not, what switches it is said."""
+    """Whether the engine of Docker runs the containers of the system. Where it does not, the call says what switches
+    it."""
     now = engine_now()
     wanted = engine_of(system)
     if now == wanted:
@@ -120,8 +126,8 @@ def state_of(name):
 
 
 def image_made(system):
-    """The system's image built from its folder for its platform, with its build's arguments, or pulled where it has
-    no folder; the build's whole output goes to build/container_<system>.log."""
+    """The image of the system built from its folder for its platform, with the arguments of its build. A system with
+    no folder pulls its image. The whole output of the build goes to build/container_<system>.log."""
     os.makedirs(BUILD, exist_ok=True)
     log = os.path.join(BUILD, "container_%s.log" % system["id"])
     if system["folder"]:
@@ -182,11 +188,13 @@ def linux_sync():
     copied = "rsync -a --checksum --no-times --delete --exclude __pycache__"
     retained = " ".join("--exclude /" + part for part in UI_RETAINED)
     return " && ".join([
-        "mkdir -p /top/src/cu",
+        "mkdir -p /top/src/cu /top/src/sims",
         "%s %s /host/ui/ /top/ui/" % (copied, retained),
         "%s /host/utils/ /top/utils/" % copied,
         "%s /host/src/cu/ /top/src/cu/" % copied,
+        "%s /host/src/sims/ /top/src/sims/" % copied,
         "%s /host/includes/ /top/includes/" % copied,
+        "%s /host/examples/ /top/examples/" % copied,
         "%s /host/LICENSES/ /top/LICENSES/" % copied,
         "cp /host/LICENSE /top/LICENSE",
         "cp /host/bin_names.tsv /top/bin_names.tsv",
@@ -197,7 +205,7 @@ def windows_sync():
     """robocopy's mirror of each part, the folders each copy retains left out on both sides; its exit codes below 8
     are copies made."""
     lines = []
-    for part, retained in (("ui", UI_RETAINED), ("utils", []), ("src\\cu", [])):
+    for part, retained in (("ui", UI_RETAINED), ("utils", []), ("src\\cu", []), ("src\\sims", []), ("examples", [])):
         left_out = ["__pycache__"]
         for one in retained:
             left_out += ["C:\\host\\%s\\%s" % (part, one.replace("/", "\\")), "C:\\top\\%s\\%s" % (part, one.replace("/", "\\"))]
