@@ -254,7 +254,9 @@ EMBED_INLINE void query_enumerate_words(const LearnStepsCtx *args)
         mmgr_line_decimal(&print_line, seeded, 0u);
         mmgr_line_put(&print_line, " forms in ");
         mmgr_line_put(&print_line, forms);
-        if (mmgr_line_finish(&print_line) != 0ULL)
+        // The line holds a count of ten digits at most and one of two names, far below its room. The test never fails,
+        // and the coverage report drops it
+        if (mmgr_line_finish(&print_line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = line);
         }
@@ -274,8 +276,9 @@ EMBED_INLINE void query_rounds_words(const LearnStepsCtx *args)
     VerbaLinea rounds_line = {rounds, sizeof(rounds), 0ULL};
     mmgr_line_decimal(&rounds_line, args->step->rounds, 0u);
     mmgr_line_finish(&rounds_line);
-    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
-               .word_text = rounds);
+    // the list keeps each word's address, and this text ends with the call. A copy that outlives it goes in its place
+    EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = words,
+               .text = rounds);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                .word_text = "--");
     if (args->step->type == QUERY_LEARN_DRY)
@@ -299,7 +302,9 @@ EMBED_INLINE int query_dry_carried(const LearnStepsCtx *args)
     mmgr_line_put(&print_line, "  the protocol put ");
     mmgr_line_decimal(&print_line, args->questions, 0u);
     mmgr_line_put(&print_line, " questions; each checked by cubin_safe with the part taken out:");
-    if (mmgr_line_finish(&print_line) != 0ULL)
+    // The line holds a count of ten digits at most between two fixed texts, far below its room. The test never fails,
+    // and the coverage report drops it
+    if (mmgr_line_finish(&print_line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = line);
     }
