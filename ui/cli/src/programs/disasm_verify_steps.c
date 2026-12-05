@@ -309,7 +309,7 @@ CliRunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
     // A name holds at most CLI_NAME_MAX_LEN - 1 bytes before its NUL, and a comma comes before it. The cell holds one
     // name more than the count, and the list always fits. The coverage report drops the arm of a list that does not
     if (!mmgr_line_finish(&list_entries)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
-    { // GCOVR_EXCL_START
+    {                                     // GCOVR_EXCL_START
         mmgr_line_put(err_msg, cli_message("disasm-verify-steps.symbols-do-not-fit"));
         g_platform_guard->buf_release(symbol_list, g_cli_programs_owner);
         return NULL;

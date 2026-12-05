@@ -233,10 +233,12 @@ static int message_sent(CliRemoteLink *link, unsigned int kind, unsigned int key
                         unsigned long long size)
 {
     unsigned char head[PROGRAMS_HEAD + 16u];
-    if (size > 16ULL)
-    {
+    // Each caller gives nine bytes of fields at most, and the test of their room never passes. The coverage report
+    // drops it
+    if (size > 16ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    {                 // GCOVR_EXCL_START
         return 0;
-    }
+    } // GCOVR_EXCL_STOP
     // a kind of message, below 256
     head[0] = (unsigned char)kind;
     remote_number_put(&head[1], key, 4u);
@@ -253,10 +255,13 @@ static int message_bytes_sent(CliRemoteLink *link, unsigned int kind, unsigned i
                               const unsigned char *bytes, unsigned long long size)
 {
     unsigned char room_read[PROGRAMS_HEAD + 1u + PROGRAMS_PIECE];
-    if (size > PROGRAMS_PIECE)
-    {
+    // A read gives at most the room that it asks for (platform_program_read_ready), and no caller asks past
+    // PROGRAMS_PIECE. A refusal holds QUERY_LINE_MAX_LEN bytes at most. The test never passes, and the coverage report
+    // drops it
+    if (size > PROGRAMS_PIECE) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    {                          // GCOVR_EXCL_START
         return 0;
-    }
+    } // GCOVR_EXCL_STOP
     // a kind of message and a stream, each below 256
     room_read[0] = (unsigned char)kind;
     remote_number_put(&room_read[1], key, 4u);
@@ -633,10 +638,12 @@ static RemoteNearProgram *near_of(const PlatformProgram *program)
 static int message_given(unsigned int kind, unsigned int key, const unsigned char *fields, unsigned long long size)
 {
     unsigned char head[PROGRAMS_HEAD + 16u];
-    if (size > 16ULL)
-    {
+    // Each caller gives four bytes of fields at most, and the test of their room never passes. The coverage report
+    // drops it
+    if (size > 16ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    {                 // GCOVR_EXCL_START
         return 0;
-    }
+    } // GCOVR_EXCL_STOP
     // a kind of message, below 256
     head[0] = (unsigned char)kind;
     remote_number_put(&head[1], key, 4u);
@@ -956,7 +963,10 @@ static int far_output_sent_with(CliRemoteFarProgram *program, CliRemoteLink *lin
 {
     int *const done = (stream == 1u) ? &program->out_done : &program->err_done;
     const unsigned long long handle = (stream == 1u) ? program->program.out : program->program.err;
-    if (*done || (handle == 0ULL))
+    // The start asks for a pipe of output (PLATFORM_OUTPUT_APART), and a terminal gives its output on `out`. A program
+    // with no pipe of errors starts with its errors done. A stream with no handle thus comes here done. The test of the
+    // handle never decides, and the coverage report drops it
+    if (*done || (handle == 0ULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         *done = 1;
         return 0;
