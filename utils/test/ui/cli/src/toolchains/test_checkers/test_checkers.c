@@ -5,7 +5,8 @@
 // ui/cli/src/toolchains/checkers.c
 //
 // A manifest of the case names the checkers. Stand-ins take the trust of a tree, the PATH and the program found on it.
-// They also take the run of the checker and the read of its findings. The JSON, the words and the files stay the tree's
+// They also take the run of the checker and the read of its findings. The JSON, the words and the files stay the
+// tree's own
 #include "ui/cli/src/machine/trust.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/json_tree.h"

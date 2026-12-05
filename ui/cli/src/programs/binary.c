@@ -115,7 +115,10 @@ EMBED_INLINE int cli_cell_grown(const BinaryCtx *args)
         return 1;
     }
     const unsigned long long doubled = (store->bytes != 0ULL) ? (store->bytes * 2ULL) : CLI_BINARY_QUEUE_FIRST;
-    const unsigned long long bytes = (doubled < args->needed) ? args->needed : doubled;
+    // The queue asks one record more than it holds, and its cell holds a record at least. The doubled cell thus holds
+    // the ask, and the coverage report drops the arm of an ask past it
+    const unsigned long long bytes =
+        (doubled < args->needed) ? args->needed : doubled; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_programs_owner);
     if (cell == NULL)
     {
