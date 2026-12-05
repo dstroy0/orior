@@ -1245,11 +1245,14 @@ static void window_end_pushed(void *record)
     for (;;)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_end_wake);
-        if (cli_ticket_room(&s_ends, ticket))
+        // A clone and a picker each push one record and start no other until the step takes it. Thus two records
+        // wait at most, and the ring's four places always hold room
+        if (cli_ticket_room(&s_ends, ticket)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             break;
         }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, .seen = seen);
+        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_end_wake, // GCOVR_EXCL_LINE
+                   .seen = seen);
     }
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
     // Explicit cast carries the address of the record as the place that the passes enter at
@@ -1353,11 +1356,14 @@ int window_clone_open(const GuiWindowCtx *args)
     {
         return EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = s_clone.target);
     }
-    if (cellul.copy(&(CatenaFinitaCfg){.dst = s_clone.url, .src = args->name, .cap = sizeof(s_clone.url)}) == 0u)
+    // the copy cuts a text past its room and counts what it kept. Thus the length, read up to the room, says whether
+    // the address fits
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_clone.url)}) == sizeof(s_clone.url))
     {
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("git.url-too-long"), .failed = 1});
         return 0;
     }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_clone.url, .src = args->name, .cap = sizeof(s_clone.url)});
     s_clone.thread = (CliThread){window_clone_run, &s_clone};
     s_clone.out = 1;
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_clone.thread))
@@ -1406,10 +1412,12 @@ int window_pick_open(const GuiWindowCtx *args)
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("window-runs.system-s-picker-open"), .failed = 1});
         return 0;
     }
-    if (cellul.copy(&(CatenaFinitaCfg){.dst = s_pick.name, .src = args->name, .cap = sizeof(s_pick.name)}) == 0u)
+    // a command's name past its room would run another command, and so it runs none
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(s_pick.name)}) == sizeof(s_pick.name))
     {
         return 0;
     }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_pick.name, .src = args->name, .cap = sizeof(s_pick.name)});
     s_pick.type = args->at;
     s_pick.thread = (CliThread){window_pick_run, &s_pick};
     s_pick.out = 1;
@@ -1441,8 +1449,9 @@ void window_runs_ended_step(const GuiWindowCtx *args)
             }
         }
         // The picker's end runs its command on the path that the user chose. A picker that the user closed with no
-        // path ends with no notice
-        else if (record == &s_pick)
+        // path ends with no notice. The clone and the picker alone push their records, and so this record is the
+        // picker's
+        else if (record == &s_pick) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             s_pick.out = 0;
             if (s_pick.chosen)

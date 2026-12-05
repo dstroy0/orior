@@ -438,6 +438,216 @@ static int spawn_given(const CliWordsErrMsgCtx *args)
     return s_spawns;
 }
 
+// Git's clones: the parent folder of the clones, a clone's own folder, and the clone. Each refuses where the case says,
+// with why. A clone's folder is `repo` in the parent, or a name past a path's room where the case says
+static int s_parent_refused;
+static int s_folder_refused;
+static int s_long_target;
+static int s_clones;
+static const char *s_git_why;
+static char s_parent[CLI_PATH_MAX_LEN];
+
+static int opened_parent_given(const CliGitErrMsgFolderCfg *args)
+{
+    if (s_parent_refused)
+    {
+        mmgr_line_put(args->err_msg, s_git_why);
+        return 0;
+    }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->folder, .src = s_parent, .cap = CLI_PATH_MAX_LEN});
+    return 1;
+}
+
+static int clone_folder_given(const CliGitErrMsgFolderCfg *args)
+{
+    if (s_folder_refused)
+    {
+        mmgr_line_put(args->err_msg, s_git_why);
+        return 0;
+    }
+    if (s_long_target)
+    {
+        memor.set(&(MemoriaCfg){.dst = args->folder, .val = 'r', .bytes = CLI_PATH_MAX_LEN - 3u});
+        args->folder[CLI_PATH_MAX_LEN - 3u] = '\0';
+        return 1;
+    }
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->parent, .relative = "repo", .joined = args->folder);
+    return 1;
+}
+
+static int clone_given(const CliGitErrMsgCfg *args)
+{
+    args->progress_line(&(CliEachLineEndedCfg){.context = args->context, .line = "Cloning", .ended = 1});
+    if (!s_clones)
+    {
+        mmgr_line_put(args->err_msg, s_git_why);
+    }
+    return s_clones;
+}
+
+// a thread's start: it runs the thread's call at once, or refuses
+static int s_threads_start;
+
+static int thread_start_given(const CliThreadCtx *args)
+{
+    if (s_threads_start)
+    {
+        args->thread->run(args->thread->context);
+    }
+    return s_threads_start;
+}
+
+static int file_run_given(const GuiWindowCtx *args)
+{
+    char word[CLI_PATH_MAX_LEN + 16u];
+    VerbaLinea line = {word, sizeof(word), 0ULL};
+    mmgr_line_put(&line, "file-run-");
+    mmgr_line_put(&line, args->name);
+    mmgr_line_ch(&line, '-');
+    mmgr_line_put(&line, args->words[0]);
+    (void)mmgr_line_finish(&line);
+    called(word);
+    return 1;
+}
+
+// The trust of the tree: whether the reader answered, and what. The dialog opens where the case says, and records
+// its body. The store of an answer refuses where the case says, with why
+static int s_answered;
+static int s_trusted;
+static int s_dialog_opens;
+static char s_dialog_body[GUI_DIALOG_BODY];
+static unsigned int s_dialog_owner;
+static int s_answer_refused;
+
+static int trust_answer_given(const CliTrustTreeCfg *args)
+{
+    *args->trusted = s_trusted;
+    return s_answered;
+}
+
+static int dialog_ask_given(const GuiWindowDialogAskCfg *args)
+{
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_dialog_body, .src = args->body, .cap = sizeof(s_dialog_body)});
+    s_dialog_owner = args->owner;
+    called("dialog");
+    return s_dialog_opens;
+}
+
+static int answer_set_given(const CliTrustFolderCfg *args)
+{
+    if (s_answer_refused)
+    {
+        mmgr_line_put(args->err_msg, "read-only store");
+        return 0;
+    }
+    called(args->trusted_value ? "trusted" : "untrusted");
+    return 1;
+}
+
+// a script plugin's question of a right, where one waits, and the answer that it got
+static int s_question_waits;
+static unsigned int s_rights_answer;
+
+static int question_given(const CliScriptsQuestionCfg *args)
+{
+    if (s_question_waits)
+    {
+        mmgr_line_put(args->title, "A plugin");
+        mmgr_line_put(args->body, "wants the network");
+    }
+    return s_question_waits;
+}
+
+static void answered_given(const CliScriptsQuestionCfg *args)
+{
+    s_rights_answer = args->answer;
+    called("answered");
+}
+
+// The Run pane's runs: whether Select all finds lines, and the rows of the run on display. Then a job that the id
+// chooses, and a job's start and stop. A copy goes to the case's clipboard
+static int s_select_finds;
+static int s_selected;
+static unsigned int s_rows;
+static int s_job_chosen;
+static char s_clipboard[64];
+
+static void select_all_given(void)
+{
+    s_selected = s_select_finds;
+}
+
+static int selected_given(void)
+{
+    return s_selected;
+}
+
+static unsigned int rows_given(const CliJobRunsRowCfg *args)
+{
+    (void)args;
+    return s_rows;
+}
+
+// a row of the run that gives no line, ~0 for none
+static unsigned int s_row_lineless;
+
+static int line_given(const CliJobRunsRowCfg *args)
+{
+    if ((args->row_at >= s_rows) || (args->row_at == s_row_lineless))
+    {
+        return 0;
+    }
+    *args->line_out = (CliJobRunLine){.text = "out", .length = 3ULL};
+    return 1;
+}
+
+static int choose_given(const CliJobRunsRowCfg *args)
+{
+    if (s_job_chosen)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path_out, .src = "jobs/build.json", .cap = CLI_PATH_MAX_LEN});
+    }
+    return s_job_chosen;
+}
+
+static int job_start_given(const CliJobRunsRunCfg *args)
+{
+    (void)args;
+    called("job-start");
+    return 1;
+}
+
+static int job_stop_given(const CliJobRunsRunCfg *args)
+{
+    (void)args;
+    called("job-stop");
+    return 1;
+}
+
+static int clipboard_write_given(const CliSizeTextCtx *args)
+{
+    VerbaLinea line = {s_clipboard, sizeof(s_clipboard), 0ULL};
+    mmgr_line_put_n(&line, args->text, args->size);
+    (void)mmgr_line_finish(&line);
+    return 1;
+}
+
+static void clipboard_put_given(const GuiWindowCtx *args)
+{
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_clipboard, .src = args->name, .cap = sizeof(s_clipboard)});
+}
+
+static void save_all_given(void *context)
+{
+    (void)context;
+    called("save-all");
+}
+
+static void woken_given(void)
+{
+    called("woken");
+}
+
 // the workspace file that ORIOR_WORKSPACE names, NULL where the environment has no such name
 static const char *s_workspace;
 
@@ -496,6 +706,15 @@ static const CliPathErrMsgNameNs s_test_mount = {.mount = mount_given};
 static const CliPathCapacityNs s_test_program = {.program_own = program_own_given, .file_pick = file_pick_given};
 static const CliWordsErrMsgNs s_test_spawn = {.spawn = spawn_given};
 static const QueryNameValueNs s_test_environment = {.environment_read = environment_read_given};
+static const CliGitErrMsgNs s_test_git = {.clone = clone_given};
+static const CliGitErrMsgFolderNs s_test_git_folder = {.opened_parent = opened_parent_given,
+                                                       .clone_folder = clone_folder_given};
+static const CliThreadNs s_test_thread = {.thread_start = thread_start_given};
+static const GuiWindowDialogAskNs s_test_dialog = {.ask = dialog_ask_given};
+static const CliTrustFolderNs s_test_trust = {.answer_set = answer_set_given};
+static const CliScriptsQuestionNs s_test_question = {.question = question_given, .answered = answered_given};
+static const CliJobRunsRowNs s_test_rows = {.rows = rows_given, .line = line_given, .choose = choose_given};
+static const CliJobRunsRunNs s_test_runs = {.start = job_start_given, .stop = job_stop_given};
 static const CliDebugRootNs s_test_debug_root = {.start = start_given};
 static const CliDebugPaneCommandNs s_test_pane_commands = {
     .command_is = command_is_given, .least = least_given, .command = command_given, .options = options_given};
@@ -537,6 +756,21 @@ static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = langu
 #define cli_path_capacity_internal s_test_program
 #define cli_words_err_msg_internal s_test_spawn
 #define query_name_value_internal s_test_environment
+#define cli_git_err_msg s_test_git
+#define cli_git_err_msg_folder s_test_git_folder
+#define cli_thread_internal s_test_thread
+#define window_file_run file_run_given
+#define cli_trust_answer trust_answer_given
+#define gui_window_dialog_asking s_test_dialog
+#define cli_trust_folder s_test_trust
+#define cli_scripts_question_table s_test_question
+#define cli_job_runs_select_all select_all_given
+#define cli_job_runs_selected selected_given
+#define cli_job_runs_row s_test_rows
+#define cli_job_runs_run s_test_runs
+#define cli_clipboard_text_write clipboard_write_given
+#define window_clipboard_put clipboard_put_given
+#define window_save_all save_all_given
 #include "ui/gui/src/window_runs.c"
 #undef g_platform_guard
 #undef window_setting_save
@@ -572,6 +806,21 @@ static const CliPluginsLanguagesPathNs s_test_languages = {.language_for = langu
 #undef cli_path_capacity_internal
 #undef cli_words_err_msg_internal
 #undef query_name_value_internal
+#undef cli_git_err_msg
+#undef cli_git_err_msg_folder
+#undef cli_thread_internal
+#undef window_file_run
+#undef cli_trust_answer
+#undef gui_window_dialog_asking
+#undef cli_trust_folder
+#undef cli_scripts_question_table
+#undef cli_job_runs_select_all
+#undef cli_job_runs_selected
+#undef cli_job_runs_row
+#undef cli_job_runs_run
+#undef cli_clipboard_text_write
+#undef window_clipboard_put
+#undef window_save_all
 
 // ---- the fixture ----
 
@@ -606,8 +855,34 @@ void setUp(void)
     s_spawns = 1;
     s_spawn_why = "";
     s_workspace = NULL;
+    s_parent_refused = 0;
+    s_folder_refused = 0;
+    s_long_target = 0;
+    s_clones = 1;
+    s_git_why = "";
+    s_threads_start = 1;
+    s_answered = 0;
+    s_trusted = 0;
+    s_dialog_opens = 1;
+    s_dialog_body[0] = '\0';
+    s_dialog_owner = 99u;
+    s_answer_refused = 0;
+    s_question_waits = 1;
+    s_rights_answer = 99u;
+    s_select_finds = 1;
+    s_selected = 0;
+    s_rows = 0u;
+    s_row_lineless = ~0u;
+    s_job_chosen = 1;
+    s_clipboard[0] = '\0';
+    g_window_woken = NULL;
     memor.set(&(MemoriaCfg){.dst = &s_window, .val = 0, .bytes = sizeof(s_window)});
     memor.set(&(MemoriaCfg){.dst = &s_frame, .val = 0, .bytes = sizeof(s_frame)});
+    // a case that stopped early leaves the end of its clone or picker on the ring, and its mark that one is out
+    window_runs_ended_step(&(GuiWindowCtx){.window = &s_window});
+    s_clone.out = 0;
+    s_pick.out = 0;
+    s_window.pending = 0;
     s_calls[0] = '\0';
     s_notice[0] = '\0';
     s_tool_shown = 0;
@@ -617,6 +892,7 @@ void setUp(void)
     s_path_reads = 1;
     cli_unity_folder("window_runs_tree", s_tree);
     s_root = s_tree;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_parent, .src = s_tree, .cap = sizeof(s_parent)});
     s_processes = "[]";
     s_sessions = "[]";
     s_start_type[0] = '\0';
@@ -1479,4 +1755,312 @@ void test_a_file_of_orior_opens_mounted_beside_the_tree_and_a_refusal_says_why(v
     s_notice[0] = '\0';
     window_own_file_open(&(GuiWindowCtx){.window = &s_window, .name = "/nowhere"});
     TEST_ASSERT_TRUE(s_notice[0] != '\0');
+}
+
+// ---- the clone and the picker ----
+
+// a clone of the repository at `url`: what the call returns
+static int cloned(const char *url)
+{
+    return window_clone_open(&(GuiWindowCtx){.window = &s_window, .name = url});
+}
+
+// the ended threads taken at a step of the window
+static void ends_stepped(void)
+{
+    window_runs_ended_step(&(GuiWindowCtx){.window = &s_window});
+}
+
+void test_a_clone_runs_on_its_thread_and_its_end_opens_the_repository_in_a_window_of_its_own(void)
+{
+    g_window_woken = woken_given;
+    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
+    TEST_ASSERT_TRUE(holds(s_calls, "woken"));
+    TEST_ASSERT_TRUE(holds(s_notice, "repo"));
+    // one clone at a time, until the step takes its end
+    TEST_ASSERT_FALSE(cloned("https://host/other.git"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("git.clone-running"), s_notice);
+    s_calls[0] = '\0';
+    ends_stepped();
+    TEST_ASSERT_TRUE(holds(s_calls, " ORIOR_ROOT="));
+    TEST_ASSERT_TRUE(holds(s_calls, "repo"));
+    // no other thread ended
+    s_calls[0] = '\0';
+    ends_stepped();
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+}
+
+void test_a_clone_that_fails_says_why_at_its_end_and_one_made_before_opens_at_once(void)
+{
+    s_clones = 0;
+    s_git_why = "no such repository";
+    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
+    ends_stepped();
+    TEST_ASSERT_TRUE(holds(s_notice, "no such repository"));
+    // the folder holds a repository already: it opens with no clone
+    char git[CLI_PATH_MAX_LEN];
+    cli_unity_folder("window_runs_tree/repo/.git", git);
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
+    TEST_ASSERT_TRUE(holds(s_calls, " ORIOR_ROOT="));
+}
+
+void test_a_clone_with_no_folder_an_address_past_its_room_or_no_thread_says_so(void)
+{
+    s_parent_refused = 1;
+    s_git_why = "no home";
+    TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
+    TEST_ASSERT_TRUE(holds(s_notice, "no home"));
+    s_parent_refused = 0;
+    s_folder_refused = 1;
+    s_git_why = "";
+    s_notice[0] = '\0';
+    TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
+    TEST_ASSERT_TRUE(s_notice[0] != '\0');
+    s_folder_refused = 0;
+    static char s_url[CLI_PATH_MAX_LEN + 8u];
+    memor.set(&(MemoriaCfg){.dst = s_url, .val = 'u', .bytes = sizeof(s_url) - 1u});
+    TEST_ASSERT_FALSE(cloned(s_url));
+    TEST_ASSERT_EQUAL_STRING(cli_message("git.url-too-long"), s_notice);
+    s_threads_start = 0;
+    TEST_ASSERT_FALSE(cloned("https://host/repo.git"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("git.clone-not-started"), s_notice);
+    // a folder whose .git passes a path's room clones all the same
+    s_threads_start = 1;
+    s_long_target = 1;
+    TEST_ASSERT_TRUE(cloned("https://host/repo.git"));
+    ends_stepped();
+}
+
+// a picker opened for the File command `name`: what the call returns
+static int picked(const char *name)
+{
+    return window_pick_open(&(GuiWindowCtx){.window = &s_window, .name = name, .at = CLI_PICK_FOLDER});
+}
+
+void test_a_picker_runs_on_its_thread_and_its_end_runs_its_command_on_the_path_chosen(void)
+{
+    s_picked = "/chosen";
+    TEST_ASSERT_TRUE(picked("open-folder"));
+    TEST_ASSERT_FALSE(picked("open-folder"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.system-s-picker-open"), s_notice);
+    ends_stepped();
+    TEST_ASSERT_EQUAL_STRING(" file-run-open-folder-/chosen", s_calls);
+    TEST_ASSERT_TRUE(s_window.pending);
+    // a picker that the reader closes runs nothing
+    s_picked = NULL;
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(picked("open-folder"));
+    ends_stepped();
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+}
+
+void test_a_picker_for_a_name_past_its_room_or_with_no_thread_does_not_open(void)
+{
+    static char s_name[CLI_NAME_MAX_LEN + 8u];
+    memor.set(&(MemoriaCfg){.dst = s_name, .val = 'n', .bytes = sizeof(s_name) - 1u});
+    TEST_ASSERT_FALSE(picked(s_name));
+    s_threads_start = 0;
+    TEST_ASSERT_FALSE(picked("open-folder"));
+    TEST_ASSERT_EQUAL_STRING(cli_message("dialog.picker-failed"), s_notice);
+}
+
+// ---- the trust and the rights ----
+
+// the trust question asked: what the call returns
+static int trust_asked(void)
+{
+    return window_trust_ask(&(GuiWindowCtx){.window = &s_window});
+}
+
+void test_the_trust_question_says_what_the_tree_has_and_a_dialog_that_does_not_open_asks_nothing(void)
+{
+    TEST_ASSERT_TRUE(trust_asked());
+    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.trust-ask"), s_dialog_body);
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    TEST_ASSERT_TRUE(s_window.trust_asked);
+    s_answered = 1;
+    s_trusted = 1;
+    TEST_ASSERT_TRUE(trust_asked());
+    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.trust-on"), s_dialog_body);
+    s_trusted = 0;
+    s_window.preferences.displayed = 1;
+    s_window.preferences.focused = 1;
+    TEST_ASSERT_TRUE(trust_asked());
+    TEST_ASSERT_EQUAL_STRING(cli_message("window-runs.trust-off"), s_dialog_body);
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PREFERENCES, s_dialog_owner);
+    s_window.preferences.focused = 0;
+    TEST_ASSERT_TRUE(trust_asked());
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    s_window.trust_asked = 0;
+    s_dialog_opens = 0;
+    TEST_ASSERT_FALSE(trust_asked());
+    TEST_ASSERT_FALSE(s_window.trust_asked);
+}
+
+// the dialog ended with `type` and `button`, then the trust's answer taken
+static void trust_answered(int asked, unsigned int type, unsigned int button)
+{
+    s_window.trust_asked = asked;
+    s_window.dialog_answer = (GuiDialogChange){type, button};
+    window_trust_answered(&(GuiWindowCtx){.window = &s_window});
+}
+
+void test_the_trust_answer_goes_into_the_store_and_a_close_stores_nothing(void)
+{
+    trust_answered(0, GUI_DIALOG_ANSWERED, 0u);
+    trust_answered(1, GUI_DIALOG_NOTHING, 0u);
+    trust_answered(1, GUI_DIALOG_CLOSED, 0u);
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+    TEST_ASSERT_FALSE(s_window.trust_asked);
+    trust_answered(1, GUI_DIALOG_ANSWERED, 0u);
+    TEST_ASSERT_EQUAL_STRING(" trusted", s_calls);
+    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.trusted"), s_notice);
+    trust_answered(1, GUI_DIALOG_ANSWERED, 1u);
+    TEST_ASSERT_EQUAL_STRING(cli_message("window-notice.not-trusted"), s_notice);
+    s_answer_refused = 1;
+    trust_answered(1, GUI_DIALOG_ANSWERED, 0u);
+    TEST_ASSERT_TRUE(holds(s_notice, "read-only store"));
+}
+
+// a script plugin's question asked where it can be
+static void rights_asked(void)
+{
+    window_rights_ask(&(GuiWindowCtx){.window = &s_window});
+}
+
+void test_a_rights_question_waits_for_no_dialog_and_one_that_does_not_open_refuses_the_right(void)
+{
+    // a question asked already, a trust question that waits, and a dialog on display: no question now
+    s_window.rights_asked = 1;
+    rights_asked();
+    s_window.rights_asked = 0;
+    s_window.trust_asked = 1;
+    rights_asked();
+    s_window.trust_asked = 0;
+    s_window.dialog.displayed = 1;
+    rights_asked();
+    s_window.dialog.displayed = 0;
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+    // no question that waits, then one asked, then one whose dialog does not open
+    s_question_waits = 0;
+    rights_asked();
+    TEST_ASSERT_EQUAL_STRING("", s_calls);
+    s_question_waits = 1;
+    rights_asked();
+    TEST_ASSERT_TRUE(s_window.rights_asked);
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    s_window.rights_asked = 0;
+    s_window.preferences.displayed = 1;
+    s_window.preferences.focused = 1;
+    rights_asked();
+    TEST_ASSERT_TRUE(s_window.rights_asked);
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_PREFERENCES, s_dialog_owner);
+    TEST_ASSERT_EQUAL_STRING("wants the network", s_dialog_body);
+    // the dialog over the main window where Preferences do not have the keys
+    s_window.rights_asked = 0;
+    s_window.preferences.focused = 0;
+    rights_asked();
+    TEST_ASSERT_EQUAL_UINT(CLI_VIEW_MAIN, s_dialog_owner);
+    s_window.rights_asked = 0;
+    s_dialog_opens = 0;
+    rights_asked();
+    TEST_ASSERT_FALSE(s_window.rights_asked);
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, s_rights_answer);
+}
+
+// the dialog ended with `type` and `button`, then the right's answer taken
+static void rights_answered(int asked, unsigned int type, unsigned int button)
+{
+    s_window.rights_asked = asked;
+    s_window.dialog_answer = (GuiDialogChange){type, button};
+    window_rights_answered(&(GuiWindowCtx){.window = &s_window});
+}
+
+void test_a_rights_answer_allows_refuses_or_leaves_the_right_unasked(void)
+{
+    rights_answered(0, GUI_DIALOG_ANSWERED, 0u);
+    rights_answered(1, GUI_DIALOG_NOTHING, 0u);
+    TEST_ASSERT_EQUAL_UINT(99u, s_rights_answer);
+    rights_answered(1, GUI_DIALOG_ANSWERED, 0u);
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_ALLOWED, s_rights_answer);
+    rights_answered(1, GUI_DIALOG_ANSWERED, 1u);
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_REFUSED, s_rights_answer);
+    rights_answered(1, GUI_DIALOG_CLOSED, 0u);
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_UNASKED, s_rights_answer);
+}
+
+// ---- the jobs ----
+
+// the Run pane's command `name` with `count` words at `words`: what the call returns
+static int jobs_ran(const char *name, const char *const *words, unsigned int count)
+{
+    return window_jobs_run(&(GuiWindowCtx){.window = &s_window, .name = name, .words = words, .count = count});
+}
+
+void test_select_all_holds_the_runs_lines_and_copy_then_copies_them_all(void)
+{
+    TEST_ASSERT_TRUE(window_jobs_is(&(GuiWindowCtx){.name = "output-select-all"}));
+    TEST_ASSERT_FALSE(window_jobs_is(&(GuiWindowCtx){.name = "debug"}));
+    s_select_finds = 0;
+    TEST_ASSERT_FALSE(jobs_ran("output-select-all", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(cli_message("runs.none-shown"), s_notice);
+    s_select_finds = 1;
+    TEST_ASSERT_TRUE(jobs_ran("output-select-all", NULL, 0u));
+    s_rows = 2u;
+    TEST_ASSERT_TRUE(jobs_ran("output-copy", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("out\nout\n", s_clipboard);
+    // Copy all with no lines copies nothing
+    // a row that gives no line stays out of the copy
+    s_rows = 3u;
+    s_row_lineless = 1u;
+    TEST_ASSERT_TRUE(jobs_ran("output-copy-all", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("out\nout\n", s_clipboard);
+    s_row_lineless = ~0u;
+    s_rows = 0u;
+    TEST_ASSERT_FALSE(jobs_ran("output-copy-all", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(cli_message("runs.nothing-to-copy"), s_notice);
+}
+
+void test_copy_all_with_no_cell_copies_nothing(void)
+{
+    s_rows = 2u;
+    cli_unity_pool_filled(g_cli_view_owner);
+    const int copied = jobs_ran("output-copy-all", NULL, 0u);
+    cli_unity_pool_emptied();
+    TEST_ASSERT_FALSE(copied);
+    TEST_ASSERT_EQUAL_STRING("", s_clipboard);
+}
+
+void test_a_lines_copy_takes_its_row_and_a_word_that_names_no_row_says_so(void)
+{
+    s_rows = 2u;
+    const char *const one[1] = {"1"};
+    TEST_ASSERT_TRUE(jobs_ran("output-copy", one, 1u));
+    TEST_ASSERT_EQUAL_STRING("out", s_clipboard);
+    static const char *const s_rows_named[3] = {"x", "4294967296", "7"};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        s_notice[0] = '\0';
+        TEST_ASSERT_FALSE(jobs_ran("output-copy", &s_rows_named[at], 1u));
+        TEST_ASSERT_EQUAL_STRING(cli_message("runs.not-output-line"), s_notice);
+    }
+    // no words: the window asks for them
+    s_calls[0] = '\0';
+    TEST_ASSERT_TRUE(jobs_ran("output-copy", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING(" ask-output-copy", s_calls);
+}
+
+void test_a_jobs_commands_copy_its_path_open_stop_and_start_it(void)
+{
+    const char *const id[1] = {"build"};
+    TEST_ASSERT_TRUE(jobs_ran("job-copy-path", id, 1u));
+    TEST_ASSERT_EQUAL_STRING("jobs/build.json", s_clipboard);
+    TEST_ASSERT_TRUE(jobs_ran("job-edit", id, 1u));
+    TEST_ASSERT_TRUE(jobs_ran("job-stop", id, 1u));
+    TEST_ASSERT_TRUE(jobs_ran("job-start", id, 1u));
+    TEST_ASSERT_EQUAL_STRING(" open-jobs/build.json job-stop save-all job-start", s_calls);
+    s_job_chosen = 0;
+    TEST_ASSERT_FALSE(jobs_ran("job-start", id, 1u));
+    TEST_ASSERT_EQUAL_STRING(cli_message("jobs.unknown-id"), s_notice);
 }
