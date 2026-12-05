@@ -57,8 +57,18 @@
 #     utils/maint/engine/chain_check.sh
 #     utils/maint/engine/chain_check.sh sm_86 src/cu/transpiler/lstar/protocol/table/sm_86.kdm
 #
-# With arguments it writes that part's .kdm to that path; with none it runs every check and stops.
+# With arguments it writes that part's .kdm to that path; with none it runs every check and stops. The harness gives
+# each script the word of its run's place, --host or --device. No check here needs a device, and kdm_write takes no
+# such word
 set -u
+CHAIN_WORDS=()
+for word in "$@"; do
+    case "$word" in
+    --host | --device) ;;
+    *) CHAIN_WORDS+=("$word") ;;
+    esac
+done
+set -- "${CHAIN_WORDS[@]+"${CHAIN_WORDS[@]}"}"
 
 TOP="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 source "$TOP/includes/file_defs/file_defs.sh"
@@ -267,6 +277,11 @@ bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || 
 "$OUT/query_order_check" || exit 1
 "$OUT/stem_group_check" || exit 1
 "$OUT/branch_side_check" || exit 1
+# A platform with no shared page traces nothing and writes no trace, as the page checks above skip there. The read of
+# the scenario then has no trace to read. The trace of an earlier run goes first, which leaves no old trace to read
+rm -f "$OUT/gnascor_trace.txt"
 "$OUT/gnascor_trace" "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt" || exit 1
 python "$TOP/utils/maint/engine/gnascor_read.py" --check || exit 1
-python "$TOP/utils/maint/engine/gnascor_read.py" --scenario "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt"
+if [ -f "$OUT/gnascor_trace.txt" ]; then
+    python "$TOP/utils/maint/engine/gnascor_read.py" --scenario "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt"
+fi

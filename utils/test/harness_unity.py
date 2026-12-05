@@ -582,22 +582,27 @@ def coverage_report(root):
     prints the summary. The count leaves out test code, build products and MMgr, which has its own scan.
 
     The program gcovr runs one gcov to a pass, and its manual merges passes through their JSON. The gcov of llvm-cov
-    reads the counts of clang's --coverage: those of the CLI, its suites and the window's checks. GCC's gcov reads those of the suites of
-    the matrix, where a coverage run left any (gcc_counts_folders). A last pass merges the two into the report."""
+    reads the counts of clang's --coverage: those of the CLI, its suites and the window's checks. GCC's gcov reads those
+    of the suites of the matrix, where a coverage run left any. That pass names each .gcda of GCC as a file, which gcovr
+    then reads alone. A folder of build/ can also hold a .gcno of another compiler or of an earlier build, with no
+    .gcda. A last pass merges the two into the report."""
     target = host_target()[0]
     sonar = os.path.join("build", "sonarqube")
     os.makedirs(os.path.join(root, sonar), exist_ok=True)
     gcovr = [sys.executable, "-m", "gcovr", "--root", "."]
+    # gcovr calls a count past 2**32 suspicious, for the counts that GCC's bug 68080 garbles. Threads that update one
+    # counter with no atomics garble it. Each coverage build here updates 64-bit counters with atomics. A nested walk
+    # of chain_build.c counts 4865724864 for one line. The threshold 0 thus turns the guard off, as gcovr's manual says
     filters = ["--exclude", "utils/test/", "--exclude", "build/", "--exclude", "includes/mmgr/", "--exclude", "includes/embedded_types/",
-               "-j", str(os.cpu_count() or 1)]
+               "--gcov-suspicious-hits-threshold", "0", "-j", str(os.cpu_count() or 1)]
     passes = [("llvm-cov gcov", os.path.join(sonar, "coverage_clang.json"), [folder for folder in coverage_folders(root, target) if os.path.isdir(folder)])]
-    gcc_folders = gcc_counts_folders(root)
-    if gcc_folders:
+    gcc_counts = [os.path.join(folder, name) for folder in gcc_counts_folders(root) for name in sorted(os.listdir(folder)) if name.endswith(".gcda")]
+    if gcc_counts:
         gcov = gcc_tool("gcov")
         if gcov is None:
             print("coverage: gcov is not on the PATH, and the counts of the matrix are left out", flush=True)
             return 1
-        passes.append((gcov, os.path.join(sonar, "coverage_gcc.json"), gcc_folders))
+        passes.append((gcov, os.path.join(sonar, "coverage_gcc.json"), gcc_counts))
     traces = []
     for executable, trace, folders in passes:
         if not folders:

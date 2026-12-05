@@ -42,7 +42,9 @@ case "$(uname -s)" in
         CPP_WORDS=("$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -Wall -Wextra "${INCLUDES[@]}" -x c++)
         link_all()
         {
-            "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$BINARY" "$@"
+            # a program of the platform: the static link with no C library comes after every object
+            "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -o "$BINARY" "$@" \
+                "${EXACT_TYPES_LIBRARIES[@]+"${EXACT_TYPES_LIBRARIES[@]}"}"
         }
         ;;
 esac
@@ -52,7 +54,8 @@ rm -f "$BINARY"
 shared_objects_built C_WORDS "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_INTEGERS[@]}" "${EXACT_TYPES_PLATFORM[@]}" \
     "${EXACT_TYPES_CARCER[@]}" "$CYCLE/cycle.c" "$TEST/record_test.c" || exit 1
 OBJECTS=("${SHARED_OBJECTS[@]}")
-exact_types_split_built CPP_WORDS "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" || exit 1
+# keymath and key_schedule hold host code alone. They compile as C++ with no device pass, and the program links no cubin
+shared_objects_built CPP_WORDS "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 link_all "${OBJECTS[@]}"
 [ -f "$BINARY" ] || { echo "  build failed: the test did not link"; exit 1; }
