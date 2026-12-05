@@ -17,6 +17,8 @@
 
 // the calls of the parts, each a word after a space
 static char s_calls[2048];
+// whether each stand-in below calls the tree's own part, for the cases that run a fake tool through the real ring
+static int s_tree_own;
 
 static void called(const char *word)
 {
@@ -33,6 +35,10 @@ static int s_act_works;
 
 static int tool_given(const CliContainersVariableCtx *args)
 {
+    if (s_tree_own)
+    {
+        return cli_containers_variable_internal.tool(args);
+    }
     called(args->program);
     if (!s_tool_runs)
     {
@@ -49,6 +55,10 @@ static int tool_given(const CliContainersVariableCtx *args)
 
 static int act_given(const CliContainersCfg *args)
 {
+    if (s_tree_own)
+    {
+        return cli_containers.act(args);
+    }
     called(args->act);
     if (!s_act_works)
     {
@@ -63,6 +73,10 @@ static CliThread *s_pending;
 
 static int job_start_given(const CliThreadCtx *args)
 {
+    if (s_tree_own)
+    {
+        return cli_thread_internal.job_start(args);
+    }
     if (s_threads)
     {
         s_pending = args->thread;
@@ -72,7 +86,10 @@ static int job_start_given(const CliThreadCtx *args)
 
 static void job_waited_given(const CliThreadCtx *args)
 {
-    (void)args;
+    if (s_tree_own)
+    {
+        cli_thread_internal.job_waited(args);
+    }
 }
 
 // whether the pool closed before a job began
@@ -89,6 +106,10 @@ static unsigned int s_variable_count;
 
 static int program_words_given(const CliRunnerVariableCfg *args)
 {
+    if (s_tree_own)
+    {
+        return cli_runner_variable.program_words(args);
+    }
     for (unsigned int at = 0u; at < s_variable_count; at += 1u)
     {
         EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = args->words,
@@ -102,11 +123,19 @@ static char s_menu[2048];
 
 static void menu_begin_given(void)
 {
+    if (s_tree_own)
+    {
+        cli_menus_own_begin();
+    }
     s_menu[0] = '\0';
 }
 
 static int menu_named_given(const CliMenusCfg *args)
 {
+    if (s_tree_own)
+    {
+        return cli_menus_own_named(args);
+    }
     VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
     mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, args->command);
@@ -118,6 +147,11 @@ static int menu_named_given(const CliMenusCfg *args)
 
 static void menu_line_given(void)
 {
+    if (s_tree_own)
+    {
+        cli_menus_own_line();
+        return;
+    }
     VerbaLinea line = {s_menu, sizeof(s_menu), CLI_UNITY_LENGTH(s_menu)};
     mmgr_line_put(&line, " |");
     (void)mmgr_line_finish(&line);
@@ -128,7 +162,11 @@ static void (*s_at_wait)(void);
 
 static void wait_seen_given(const CliWakeCtx *args)
 {
-    (void)args;
+    if (s_tree_own)
+    {
+        cli_wake_internal.wake_wait_seen(args);
+        return;
+    }
     called("waited");
     TEST_ASSERT_NOT_NULL_MESSAGE(s_at_wait, "a wait with no other thread to end it");
     s_at_wait();
@@ -292,6 +330,7 @@ void setUp(void)
     s_guard.movable_buf_alloc = movable_refused;
     s_movable_refused = 0u;
     s_calls[0] = '\0';
+    s_tree_own = 0;
     s_tool_out = "";
     s_tool_runs = 1;
     s_act_works = 1;
@@ -743,4 +782,287 @@ void test_the_menu_of_no_item_offers_the_read_and_the_kind(void)
     TEST_ASSERT_EQUAL_STRING(" containers-read= containers-type=pods", s_menu);
     TEST_ASSERT_TRUE(cli_containers_pane_menu(&(CliContainersPaneCfg){.at = 5u}));
     TEST_ASSERT_EQUAL_STRING(" containers-read= containers-type=pods", s_menu);
+}
+
+// ---- the cases of the first suite of containers_pane.c ----
+//
+// The pane's list read on its thread from a fake docker and a fake kubectl, one Python file that the case
+// writes. ORIOR_DOCKER and ORIOR_KUBECTL name it with its kind, and the stand-ins call the tree's own parts
+
+static char s_root[CLI_PATH_MAX_LEN];
+
+// The fake tool. Its first word is its kind. docker's ps writes a JSON object a line. A start of db writes started.txt,
+// and db runs while it is there. An act on `missing` fails. kubectl's get writes one object with its pods in `items`
+static const char s_fake[] =
+    "import os, sys\n"
+    "here = os.path.dirname(os.path.abspath(__file__))\n"
+    "started = os.path.join(here, 'started.txt')\n"
+    "kind, words = sys.argv[1], sys.argv[2:]\n"
+    "long = 'x' * 200\n"
+    "if kind == 'docker' and words[0] == 'ps':\n"
+    "    print('{\"Names\":\"web\",\"Image\":\"nginx:1\",\"State\":\"running\",\"Status\":\"Up 2 hours\"}')\n"
+    "    if os.path.exists(started):\n"
+    "        print('{\"Names\":\"db\",\"Image\":\"postgres:16\",\"State\":\"running\",\"Status\":\"Up 1 second\"}')\n"
+    "    else:\n"
+    "        print('{\"Names\":\"db\",\"Image\":\"postgres:16\",\"State\":\"exited\",\"Status\":\"Exited (0) 3 "
+    "minutes ago\"}')\n"
+    "    print('{\"Names\":\"' + long + '\",\"Image\":\"a\",\"State\":\"running\",\"Status\":\"Up\"}')\n"
+    "elif kind == 'docker':\n"
+    "    if words[1] == 'missing':\n"
+    "        sys.stderr.write('Error response from daemon: No such container: missing\\n')\n"
+    "        sys.exit(1)\n"
+    "    if words[0] == 'start' and words[1] == 'db':\n"
+    "        open(started, 'w').write('db')\n"
+    "else:\n"
+    "    print('{\"items\":[{\"metadata\":{\"name\":\"web-7f\",\"namespace\":\"shop\"},\"spec\":{\"containers\":"
+    "[{\"name\":\"web\"},{\"name\":\"proxy\"}]},\"status\":{\"phase\":\"Running\"}},{\"metadata\":{\"name\":"
+    "\"job-1\",\"namespace\":\"batch\"},\"spec\":{\"containers\":[{\"name\":\"run\"}]},\"status\":{\"phase\":"
+    "\"Succeeded\"}}]}')\n";
+
+// The variable's text that runs the fake as `kind`: the Python of ORIOR_TEST_PYTHON, then the fake and the kind, each
+// path in single quotes. Unity ignores the test where ORIOR_TEST_PYTHON names no Python
+static void fake_line(char *text, unsigned long long capacity, const char *kind)
+{
+    char python[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_TEST_PYTHON",
+                    .value_out = python, .capacity = sizeof(python)))
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_TEST_PYTHON names no Python to run the fake tool");
+    }
+    VerbaLinea line = {text, capacity, 0ULL};
+    mmgr_line_ch(&line, '\'');
+    mmgr_line_put(&line, python);
+    mmgr_line_put(&line, "' -I '");
+    mmgr_line_put(&line, s_root);
+    mmgr_line_put(&line, "/fake.py' ");
+    mmgr_line_put(&line, kind);
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
+}
+
+// the fake written, and ORIOR_DOCKER and ORIOR_KUBECTL set to run it with its kind
+static void fake_named(void)
+{
+    s_tree_own = 1;
+    cli_unity_folder("containers_pane_tree", s_root);
+    cli_unity_file(s_root, "fake.py", s_fake);
+    static char s_docker[(2u * CLI_PATH_MAX_LEN) + 64u];
+    static char s_kubectl[(2u * CLI_PATH_MAX_LEN) + 64u];
+    fake_line(s_docker, sizeof(s_docker), "docker");
+    fake_line(s_kubectl, sizeof(s_kubectl), "kubectl");
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_DOCKER", .value = s_docker));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_KUBECTL", .value = s_kubectl));
+}
+
+// 1 where the menu's own rows hold the command `command` with the args `words`
+static int own_has(const char *command, const char *words)
+{
+    for (unsigned int at = 0u; at < cli_menus_own_count(); at += 1u)
+    {
+        CliItem row;
+        if (cli_menus_own_read(&(CliMenusCfg){.at = at, .item = &row}) && (row.command != NULL) && (row.args != NULL) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = row.command, .other = command, .cap = 64ULL}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = row.args, .other = words, .cap = 512ULL}))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// the job that is out waited for on its ticket, and its list taken: 1 where the step took it
+static int run_taken(void)
+{
+    EMBED_CALL(cli_containers_pane.waited, CliContainersPaneCfg, .kind = 0u);
+    return EMBED_CALL(cli_containers_pane.step, CliContainersPaneCfg, .kind = 0u);
+}
+
+// the pane's status line, ignored where the system has no python to run the fake
+static CliContainersPaneStatus status_taken(void)
+{
+    CliContainersPaneStatus status;
+    EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &status);
+    if (status.failed && cellul.starts(&(CatenaFinitaCfg){
+                             .src = status.text, .other = "python is not found", .cap = status.length + 1ULL}))
+    {
+        TEST_IGNORE_MESSAGE("the system has no python to run the fake tool");
+    }
+    return status;
+}
+
+// the pane begun on Docker, and its first list read through the first look at its rows
+static void docker_read(void)
+{
+    fake_named();
+    EMBED_CALL(cli_containers_pane.begin, CliContainersPaneCfg, .woken = NULL);
+    EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg, .kind = CLI_CONTAINERS_DOCKER);
+    TEST_ASSERT_TRUE(run_taken());
+}
+
+void test_docker_lists_each_container_with_its_image_status_and_run(void)
+{
+    docker_read();
+    const CliContainersPaneStatus status = status_taken();
+    TEST_ASSERT_FALSE(status.failed);
+    TEST_ASSERT_EQUAL_STRING("Docker: 2 containers, 1 running, 1 dropped (text too long)", status.text);
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_containers_pane.rows, CliContainersPaneCfg, .kind = 0u));
+    CliContainersPaneRow row;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 0u, .row = &row));
+    TEST_ASSERT_EQUAL_UINT(CLI_CONTAINERS_ROW_ITEM, row.type);
+    TEST_ASSERT_EQUAL_STRING("web", row.text);
+    TEST_ASSERT_EQUAL_STRING("nginx:1", row.second);
+    TEST_ASSERT_EQUAL_STRING("Up 2 hours", row.third);
+    TEST_ASSERT_TRUE(row.running);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 1u, .row = &row));
+    TEST_ASSERT_EQUAL_STRING("db", row.text);
+    TEST_ASSERT_FALSE(row.running);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 2u, .row = &row));
+}
+
+void test_kubectl_lists_each_pod_with_its_containers_and_phase(void)
+{
+    docker_read();
+    EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg, .kind = CLI_CONTAINERS_PODS);
+    TEST_ASSERT_TRUE(run_taken());
+    const CliContainersPaneStatus status = status_taken();
+    TEST_ASSERT_EQUAL_STRING("Kubernetes: 2 pods, 1 running", status.text);
+    TEST_ASSERT_EQUAL_UINT(CLI_CONTAINERS_PODS, status.kind);
+    CliContainersPaneRow row;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 0u, .row = &row));
+    TEST_ASSERT_EQUAL_STRING("shop/web-7f", row.text);
+    TEST_ASSERT_EQUAL_STRING("web, proxy", row.second);
+    TEST_ASSERT_EQUAL_STRING("Running", row.third);
+    TEST_ASSERT_EQUAL_STRING("web", row.container);
+    TEST_ASSERT_TRUE(row.running);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 1u, .row = &row));
+    TEST_ASSERT_EQUAL_STRING("batch/job-1", row.text);
+    TEST_ASSERT_FALSE(row.running);
+}
+
+void test_a_start_runs_before_the_list_comes_again(void)
+{
+    docker_read();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.act, CliContainersPaneCfg, .name = "db", .act = "start"));
+    CliContainersPaneStatus status;
+    EMBED_CALL(cli_containers_pane.status, CliContainersPaneCfg, .status_out = &status);
+    TEST_ASSERT_TRUE(status.running);
+    TEST_ASSERT_EQUAL_STRING("docker start db", status.text);
+    // a second run waits for the first to end
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.read, CliContainersPaneCfg, .kind = 0u));
+    TEST_ASSERT_TRUE(run_taken());
+    status = status_taken();
+    TEST_ASSERT_FALSE(status.failed);
+    TEST_ASSERT_EQUAL_STRING("Docker: 2 containers, 2 running, 1 dropped (text too long)", status.text);
+    CliContainersPaneRow row;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.row, CliContainersPaneCfg, .at = 1u, .row = &row));
+    TEST_ASSERT_EQUAL_STRING("db", row.text);
+    TEST_ASSERT_TRUE(row.running);
+    TEST_ASSERT_EQUAL_STRING("Up 1 second", row.third);
+}
+
+void test_an_act_that_fails_keeps_the_list_and_tells_why(void)
+{
+    docker_read();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.act, CliContainersPaneCfg, .name = "missing", .act = "stop"));
+    TEST_ASSERT_TRUE(run_taken());
+    const CliContainersPaneStatus status = status_taken();
+    TEST_ASSERT_TRUE(status.failed);
+    TEST_ASSERT_EQUAL_STRING("Error response from daemon: No such container: missing", status.text);
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_containers_pane.rows, CliContainersPaneCfg, .kind = 0u));
+}
+
+void test_a_row_menu_holds_the_commands_of_its_kind(void)
+{
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_commands.read, CliCommandsCfg, .err_msg = &err_msg));
+    docker_read();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.menu, CliContainersPaneCfg, .at = 0u));
+    TEST_ASSERT_TRUE(own_has("container-stop", "web"));
+    TEST_ASSERT_FALSE(own_has("container-start", "web"));
+    TEST_ASSERT_TRUE(own_has("containers-type", "pods"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.menu, CliContainersPaneCfg, .at = 1u));
+    TEST_ASSERT_TRUE(own_has("container-start", "db"));
+    EMBED_CALL(cli_containers_pane.kind_set, CliContainersPaneCfg, .kind = CLI_CONTAINERS_PODS);
+    TEST_ASSERT_TRUE(run_taken());
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.menu, CliContainersPaneCfg, .at = 0u));
+    TEST_ASSERT_TRUE(own_has("container-logs", "shop/web-7f\tweb"));
+    TEST_ASSERT_FALSE(own_has("container-run", "shop/web-7f"));
+}
+
+void test_the_line_puts_the_variable_words_first(void)
+{
+    fake_named();
+    const char *const words[3] = {"logs", "-f", "web"};
+    CliContainersLine line;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.line, CliContainersPaneCfg, .kind = CLI_CONTAINERS_DOCKER,
+                                .words = words, .count = 3u, .line_out = &line));
+    TEST_ASSERT_EQUAL_UINT(7u, line.count);
+    TEST_ASSERT_EQUAL_STRING("-I", line.word[1]);
+    TEST_ASSERT_EQUAL_STRING("docker", line.word[3]);
+    TEST_ASSERT_EQUAL_STRING("web", line.word[6]);
+    TEST_ASSERT_NULL(line.word[7]);
+}
+
+// The command line of `act` on `words`, `count` of them, with the words after the fake's 4 in `expected`, ended by
+// NULL. The fake's fourth word is its kind
+static void command_is(const char *act, const char *const *words, unsigned int count, const char *const *expected)
+{
+    fake_named();
+    CliContainersLine line;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = act, .words = words,
+                                .count = count, .line_out = &line));
+    unsigned int at = 0u;
+    while (expected[at] != NULL)
+    {
+        TEST_ASSERT_EQUAL_STRING(expected[at], line.word[4u + at]);
+        at += 1u;
+    }
+    TEST_ASSERT_EQUAL_UINT(4u + at, line.count);
+    TEST_ASSERT_NULL(line.word[line.count]);
+}
+
+void test_a_containers_logs_follow_its_last_lines_in_docker(void)
+{
+    const char *const words[1] = {"web"};
+    const char *const expected[] = {"logs", "-f", "--tail", "500", "web", NULL};
+    command_is("logs", words, 1u, expected);
+}
+
+void test_a_pods_terminal_runs_a_shell_in_its_namespace_and_container(void)
+{
+    const char *const words[2] = {"shop/web-7f", "web"};
+    const char *const expected[] = {"exec", "-it", "-n", "shop", "web-7f", "-c", "web", "--", "sh", NULL};
+    command_is("terminal", words, 2u, expected);
+}
+
+void test_a_pods_logs_with_no_container_name_none(void)
+{
+    const char *const words[1] = {"shop/web-7f"};
+    const char *const expected[] = {"logs", "-f", "--tail=500", "-n", "shop", "web-7f", NULL};
+    command_is("logs", words, 1u, expected);
+}
+
+void test_a_command_runs_in_a_container_with_its_words_after(void)
+{
+    const char *const words[3] = {"db", "ls", "/data"};
+    const char *const expected[] = {"exec", "-it", "db", "ls", "/data", NULL};
+    command_is("run", words, 3u, expected);
+}
+
+void test_a_command_line_refuses_no_name_a_pods_run_and_an_unknown_act(void)
+{
+    fake_named();
+    CliContainersLine line;
+    const char *const pod[2] = {"shop/web-7f", "ls"};
+    const char *const bare[1] = {"db"};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = "logs", .words = NULL,
+                                 .count = 0u, .line_out = &line));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = "run", .words = pod,
+                                 .count = 2u, .line_out = &line));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = "run", .words = bare,
+                                 .count = 1u, .line_out = &line));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_containers_pane.command, CliContainersPaneCfg, .act = "remove", .words = bare,
+                                 .count = 1u, .line_out = &line));
 }

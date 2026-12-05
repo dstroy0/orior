@@ -379,6 +379,10 @@ void test_a_name_that_another_folder_of_the_path_holds_collides(void)
                                    .name = "tab", .folders = folders, .folder_count = 5u, .own = NULL, .into = NULL}));
     TEST_ASSERT_EQUAL_UINT(0u, cli_install_collision(&(CliInstallCfg){
                                    .name = "none", .folders = folders, .folder_count = 5u, .own = NULL, .into = NULL}));
+    // with its own folder named and no install folder, the install folder's imp collides
+    cli_unity_file(s_into, "imp", "imp");
+    TEST_ASSERT_EQUAL_UINT(3u, cli_install_collision(&(CliInstallCfg){
+                                   .name = "imp", .folders = folders, .folder_count = 5u, .own = s_own, .into = NULL}));
 }
 
 // ---- the install ----
@@ -721,8 +725,8 @@ void test_the_default_folder_is_under_the_readers_programs(void)
 void test_no_base_gives_no_default_folder(void)
 {
     char folder[CLI_PATH_MAX_LEN];
-    TEST_ASSERT_FALSE(EMBED_CALL(cli_install.default_folder, CliInstallCfg, .home = "", .local_app_data = "",
-                                 .folder_out = folder));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_install.default_folder, CliInstallCfg, .home = "", .local_app_data = "", .folder_out = folder));
 }
 
 void test_a_name_another_folder_answers_to_collides(void)
