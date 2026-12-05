@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/job_ring.h"
+#include "ui/cli/src/machine/cores.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/test_runs_internal.h"
 
@@ -112,15 +113,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/tests/test_test_runs/test_test_runs.c");
-  run_test(test_a_run_is_spread_by_complete_files_the_largest_first, "test_a_run_is_spread_by_complete_files_the_largest_first", 219);
-  run_test(test_a_run_has_no_more_shares_than_files, "test_a_run_has_no_more_shares_than_files", 241);
-  run_test(test_a_run_has_one_share_where_one_is_requested, "test_a_run_has_one_share_where_one_is_requested", 253);
-  run_test(test_two_files_use_two_processes, "test_two_files_use_two_processes", 265);
-  run_test(test_a_runs_end_has_its_counts, "test_a_runs_end_has_its_counts", 272);
-  run_test(test_a_real_failure_has_its_message_and_line, "test_a_real_failure_has_its_message_and_line", 282);
-  run_test(test_a_real_skipped_test_is_reported_skipped, "test_a_real_skipped_test_is_reported_skipped", 305);
-  run_test(test_coverage_reports_a_files_lines_run_result_and_missed, "test_coverage_reports_a_files_lines_run_result_and_missed", 316);
-  run_test(test_a_stop_with_no_run_going_changes_nothing, "test_a_stop_with_no_run_going_changes_nothing", 344);
+  run_test(test_a_run_is_spread_by_complete_files_the_largest_first, "test_a_run_is_spread_by_complete_files_the_largest_first", 220);
+  run_test(test_a_run_has_no_more_shares_than_files, "test_a_run_has_no_more_shares_than_files", 242);
+  run_test(test_a_run_has_one_share_where_one_is_requested, "test_a_run_has_one_share_where_one_is_requested", 254);
+  run_test(test_two_files_use_two_processes, "test_two_files_use_two_processes", 266);
+  run_test(test_a_runs_end_has_its_counts, "test_a_runs_end_has_its_counts", 277);
+  run_test(test_a_real_failure_has_its_message_and_line, "test_a_real_failure_has_its_message_and_line", 287);
+  run_test(test_a_real_skipped_test_is_reported_skipped, "test_a_real_skipped_test_is_reported_skipped", 310);
+  run_test(test_coverage_reports_a_files_lines_run_result_and_missed, "test_coverage_reports_a_files_lines_run_result_and_missed", 321);
+  run_test(test_a_stop_with_no_run_going_changes_nothing, "test_a_stop_with_no_run_going_changes_nothing", 349);
 
   return UNITY_END();
 }

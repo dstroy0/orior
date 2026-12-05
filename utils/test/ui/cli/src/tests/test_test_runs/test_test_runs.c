@@ -11,6 +11,7 @@
 // coverage. The run reads the failures of unittest
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/job_ring.h"
+#include "ui/cli/src/machine/cores.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/test_runs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -266,7 +267,11 @@ void test_two_files_use_two_processes(void)
 {
     unsigned int lines = 0u;
     python_required();
-    TEST_ASSERT_EQUAL_INT64(2LL, integer_member(line_found("started", NULL, 0u, &lines), "workers"));
+    // a run takes a process for each file, as many as the machine gives work cores. A reservation of two processors,
+    // as harness.py run makes, gives one
+    const unsigned int cores = cli_cores_for_work();
+    TEST_ASSERT_EQUAL_INT64((cores < 2u) ? (long long)cores : 2LL,
+                            integer_member(line_found("started", NULL, 0u, &lines), "workers"));
 }
 
 void test_a_runs_end_has_its_counts(void)
