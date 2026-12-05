@@ -229,7 +229,9 @@ EMBED_INLINE int install_license(const InstallCtx *args)
     VerbaLinea line = {path, sizeof(path), 0ULL};
     EMBED_CALL(install_joined, InstallCtx, .line = &line, .folder = args->folder, .name = "LICENSE");
     const unsigned long long size = qry_member_file_read(path, (unsigned char *)s_license, sizeof(s_license) - 1u);
-    if ((size != QRY_MEMBER_UNREAD) && (size != 0ULL) && (size < sizeof(s_license)))
+    // A read gives at most its room, one byte below the text's, or QRY_MEMBER_UNREAD (qry_member_file_read). The test
+    // of the room never fails, and the coverage report drops it
+    if ((size != QRY_MEMBER_UNREAD) && (size != 0ULL) && (size < sizeof(s_license))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         s_license[size] = '\0';
         args->cfg->say(args->cfg->context, s_license);
@@ -522,7 +524,9 @@ int cli_install_run(const CliInstallCfg *args)
 EMBED_INLINE unsigned long long install_record_read(const InstallCtx *args)
 {
     const unsigned long long size = qry_member_file_read(args->path, (unsigned char *)s_record, sizeof(s_record) - 1u);
-    if ((size == QRY_MEMBER_UNREAD) || (size == 0ULL) || (size >= sizeof(s_record)))
+    // A read gives at most its room, one byte below the record's, or QRY_MEMBER_UNREAD (qry_member_file_read). The test
+    // of the room never passes, and the coverage report drops it
+    if ((size == QRY_MEMBER_UNREAD) || (size == 0ULL) || (size >= sizeof(s_record))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
     {
         return 0ULL;
     }
