@@ -1,16 +1,21 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py cu: every .cu under src/cu and includes given a thin wrapper, and nvcc building the wrappers through CMake.
+"""harness.py cu: a thin wrapper for each .cu under src/cu and includes, and nvcc builds the wrappers through CMake.
 
-    harness.py cu wrappers          each source's wrapper written under utils/test/src/cu/unit or utils/test/includes/unit, a wrapper
-                                    whose source is gone removed
-    harness.py cu build [name...]   nvcc builds the wrappers into build/cu_unit, every one where none is named, each by its source's name
-    harness.py cu test [name...]    the Unity suites of the .cu sources generated, built by nvcc and run, every one where none is named
+    harness.py cu wrappers          writes the wrapper of each source under utils/test/src/cu/unit or utils/test/includes/unit.
+                                    It removes each wrapper whose source does not exist.
+    harness.py cu build [name...]   nvcc builds the wrappers into build/cu_unit. A name is the name of a source. With no name,
+                                    it builds every one.
+    harness.py cu test [name...]    writes the Unity suites of the .cu sources, and nvcc builds them. Then it runs them. With no
+                                    name, it does this for every one.
 
-A .cu is C++ for nvcc: its static functions, kernels and device functions have no C linkage, and many of its signatures name std:: types
-no C caller could write. A wrapper is a translation unit that includes its source, and a Unity suite nvcc compiles includes the wrapper:
-the suite then calls every function of the source. A source with a `main` has it renamed <source>_main, the suite's runner holding the
-program's main. No two sources share a header's name, as utils/maint/engine/clangd_database.py checks, and one include path serves them all."""
+nvcc compiles a .cu as C++. Its static functions, kernels and device functions have no C linkage. Many of its signatures name std::
+types that no C caller can write.
+
+A wrapper is a translation unit that includes its source. A Unity suite that nvcc compiles includes the wrapper, and so the suite
+calls every function of the source. The wrapper of a source with a `main` renames it to <source>_main,
+and the runner of the suite holds the main of the program. No two sources share a header's name, as
+utils/maint/engine/clangd_database.py checks, and one include path serves them all."""
 
 import os
 import re
@@ -33,13 +38,15 @@ SUITES = tuple(suites for _, suites in TREES)
 WRAPPERS = os.path.join(ROOT, TREES[0][1])
 BUILD = os.path.join(ROOT, "build", "cu_unit")
 SUFFIX = "_wrap.cu"
+# Unity's generator options for the runner of each suite here, which holds the entry, as the suites do not link the platform
+RUNNER_OPTIONS = os.path.join(TREES[0][1], "unity_runner.yml")
 HEAD = "// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>\n// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational\n"
 PROGRAM_ENTRY = re.compile(r"^\s*int\s+main\s*\(", re.M)
 
 
 def sources():
-    """Every .cu under each tree but MMgr's and embedded_types', which have their own suites, each by its path from the top of
-    the tree with forward slashes, sorted."""
+    """Every .cu under each tree but those of MMgr and embedded_types, which have their own suites. Each comes as its path from
+    the top of the tree with forward slashes, in sorted order."""
     found = []
     for tree, _ in TREES:
         folder = os.path.join(ROOT, *tree.split("/"))
@@ -105,8 +112,8 @@ def msvc_compiler():
 
 
 def msvc_env(compiler):
-    """The environment vcvars64.bat sets beside the cl.exe at `compiler`: CMake links its test programs through MSVC's linker and
-    resource compiler, which read their tools and libraries from it."""
+    """The environment that vcvars64.bat sets beside the cl.exe at `compiler`. CMake links its test programs through the linker
+    and the resource compiler of MSVC, which read their tools and libraries from it."""
     studio = compiler[: compiler.lower().index(os.path.join("vc", "tools").lower())]
     script = os.path.join(studio, "VC", "Auxiliary", "Build", "vcvars64.bat")
     ran = subprocess.run('"%s" >nul && set' % script, shell=True, capture_output=True, text=True, check=False)
@@ -114,8 +121,8 @@ def msvc_env(compiler):
 
 
 def built(targets):
-    """The CMake project configured and `targets` built, every target where none are named: the exit code. Ninja's -k 0 goes on past a
-    target that does not compile, which lists every one that does not in one build."""
+    """Configures the CMake project and builds `targets`, or every target where `targets` is empty, and returns the exit code.
+    Ninja's -k 0 goes on past a target that does not compile, which lists every one that does not in one build."""
     cmake = toolchain_where.where("cmake")
     if cmake is None:
         return 1
@@ -148,7 +155,7 @@ def cmd_cu_test(a):
     unity = harness_unity.unity_folder(ROOT)
     suites = harness_unity.suite_dirs(ROOT, a.names, SUITES, ".cu")
     for suite_dir in suites:
-        harness_unity.generate_runner(ROOT, suite_dir, unity, ".cu")
+        harness_unity.generate_runner(ROOT, suite_dir, unity, ".cu", RUNNER_OPTIONS)
     names = [os.path.basename(suite_dir) for suite_dir in suites]
     code = built(names)
     run = os.path.join(BUILD, "run")

@@ -80,9 +80,10 @@ def unity_folder(root):
     return folder
 
 
-def generate_runner(root, suite_dir, unity, extension=".c"):
-    """Write suite_dir/unity_runner<extension> from the suite's one source of that extension, .cu for a suite nvcc compiles. Line ends
-    are LF and the path is relative to the tree, which leaves the tracked file the same on every machine."""
+def generate_runner(root, suite_dir, unity, extension=".c", options=RUNNER_OPTIONS):
+    """Write suite_dir/unity_runner<extension> from the one source of the suite with that extension, .cu for a suite that nvcc
+    compiles. The generator takes its options from `options`, a path from the top of the tree. Line ends are LF and the path is
+    relative to the tree, which leaves the tracked file the same on every machine."""
     runner = GENERATED_RUNNER[: -len(".c")] + extension
     sources = [name for name in sorted(os.listdir(suite_dir)) if name.endswith(extension) and name != runner]
     holding = [name for name in sources if runner_cases(os.path.join(suite_dir, name))[0]]
@@ -95,7 +96,7 @@ def generate_runner(root, suite_dir, unity, extension=".c"):
     # slashes, read from the top of the tree, is the same on every machine.
     source = os.path.relpath(os.path.join(suite_dir, holding[0]), root).replace("\\", "/")
     out = os.path.join(suite_dir, runner)
-    subprocess.run([ruby, os.path.join(unity, "auto", "generate_test_runner.rb"), os.path.join(root, RUNNER_OPTIONS), source, out],
+    subprocess.run([ruby, os.path.join(unity, "auto", "generate_test_runner.rb"), os.path.join(root, options), source, out],
                    check=True, cwd=root)
     with open(out, "rb") as written:
         text = written.read()

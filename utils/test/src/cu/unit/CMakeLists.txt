@@ -51,6 +51,8 @@ set(ORIOR_CU_DEFINES BODY_OVERLAP_BUILD_DLL=1 HEAVIEST_MATCHING_BUILD_DLL=1 SHIF
     MMGR_ENABLE_DMA=0 MMGR_ENABLE_EXTRAM=0 MMGR_ALIGN_BYTES=32
     MMGR_CARCER_REGIONS=16u MMGR_CARCER_REGION_BYTES=4194304u MMGR_CARCER_LARGE_REGION_BYTES=68157440u)
 set(ORIOR_CU_OPTIONS -fmad=false)
+# MMgr's tables are in device memory in the device pass, and each table holds the address of a function of another unit.
+# Separable compilation keeps that address for the device link, as -rdc=true does in src/build_engine.sh
 # the CUDA toolkit's headers refuse MSVC's traditional preprocessor
 if(MSVC)
     list(APPEND ORIOR_CU_OPTIONS "SHELL:-Xcompiler /Zc:preprocessor")
@@ -64,6 +66,7 @@ foreach(wrapper ${ORIOR_CU_WRAPPERS})
     target_include_directories(wrap_${name} PRIVATE ${ORIOR_CU_INCLUDES})
     target_compile_definitions(wrap_${name} PRIVATE ${ORIOR_CU_DEFINES})
     target_compile_options(wrap_${name} PRIVATE ${ORIOR_CU_OPTIONS})
+    set_target_properties(wrap_${name} PROPERTIES CUDA_SEPARABLE_COMPILATION ON)
 endforeach()
 
 # Unity from the clone harness.py makes under build/unity, built as C with C11's noreturn. A suite compiled as C++ uses the
@@ -76,25 +79,36 @@ target_compile_definitions(cu_unity PRIVATE UNITY_NORETURN=_Noreturn)
 set_property(TARGET cu_unity PROPERTY C_STANDARD 11)
 
 # MMgr's modules, which a source reaches through their tables, from MMgr's own build in includes/mmgr. That build matches
-# what src/cu configures, with the suites' settings of MMgr
+# what src/cu configures, with the suites' settings of MMgr. Each device module compiles in both passes of nvcc. It thus gives
+# the same functions to the host link and to the device link
 set(MMGR_BUILD_TESTS OFF)
 set(MMGR_LTO OFF)
+set(MMGR_DEVICE ON)
 set(FETCHCONTENT_SOURCE_DIR_EMBEDDED_TYPES "${ORIOR_INCLUDES}/embedded_types")
 set(ORIOR_CU_MMGR_DEFINES ${ORIOR_CU_DEFINES})
 list(FILTER ORIOR_CU_MMGR_DEFINES INCLUDE REGEX "^MMGR_")
 add_compile_definitions(${ORIOR_CU_MMGR_DEFINES})
 add_subdirectory("${ORIOR_INCLUDES}/mmgr" includes/mmgr)
-get_property(ORIOR_CU_MMGR_MODULES GLOBAL PROPERTY MMGR_TARGETS_host)
+get_property(ORIOR_CU_MMGR_MODULES GLOBAL PROPERTY MMGR_TARGETS_device)
 
 # A suite is a folder test_<source> that holds test_<source>.cu, which includes the source's wrapper, and the generated unity_runner.cu
 file(GLOB_RECURSE ORIOR_CU_SUITES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/test_*.cu" "${ORIOR_INCLUDES_UNIT}/test_*.cu")
 foreach(suite ${ORIOR_CU_SUITES})
     get_filename_component(name "${suite}" NAME_WE)
     get_filename_component(folder "${suite}" DIRECTORY)
-    add_executable(${name} "${suite}" "${folder}/unity_runner.cu")
-    target_include_directories(${name} PRIVATE ${ORIOR_CU_INCLUDES} "${CMAKE_CURRENT_SOURCE_DIR}" "${ORIOR_INCLUDES_UNIT}")
+    # suite_device_hooks.cu gives the device pass its hooks. MMgr's host_wait.c gives the host pass its hooks, as each device
+    # suite of MMgr links it
+    add_executable(${name} "${suite}" "${folder}/unity_runner.cu" "${CMAKE_CURRENT_SOURCE_DIR}/suite_device_hooks.cu"
+                   "${ORIOR_INCLUDES}/mmgr/test/support/host_wait.c")
+    target_include_directories(${name} PRIVATE ${ORIOR_CU_INCLUDES} "${CMAKE_CURRENT_SOURCE_DIR}" "${ORIOR_INCLUDES_UNIT}"
+                               "${ORIOR_INCLUDES}/mmgr/test/support")
     target_compile_definitions(${name} PRIVATE ${ORIOR_CU_DEFINES})
-    target_compile_options(${name} PRIVATE ${ORIOR_CU_OPTIONS})
+    target_compile_options(${name} PRIVATE "$<$<COMPILE_LANGUAGE:CUDA>:${ORIOR_CU_OPTIONS}>")
     target_link_libraries(${name} PRIVATE cu_unity ${ORIOR_CU_MMGR_MODULES})
-    set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/suites")
+    # the address wait of host_wait.c on Windows
+    if(WIN32)
+        target_link_libraries(${name} PRIVATE synchronization)
+    endif()
+    set_target_properties(${name} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/suites"
+                          CUDA_SEPARABLE_COMPILATION ON CUDA_RESOLVE_DEVICE_SYMBOLS ON)
 endforeach()

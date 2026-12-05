@@ -1,0 +1,8 @@
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+# Unity's generator options for the runner of each suite that nvcc compiles. A runner includes the local headers of a
+# suite and no system header, as the generator reads includes without regard to #if. The suites do not link the
+# platform, and so the runner holds the entry, main
+:unity:
+  :use_system_files: false
+  :cmdline_args: true
