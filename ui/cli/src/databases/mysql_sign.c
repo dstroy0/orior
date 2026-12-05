@@ -104,7 +104,9 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
     const unsigned long long rest = ((data_length > 8u) && (data_length - 8u > 13u)) ? data_length - 8u : 13ULL;
     if ((at + rest <= size) && (rest <= 56u))
     {
-        const unsigned long long more = ((rest > 0u) && (hello[at + rest - 1u] == 0u)) ? rest - 1u : rest;
+        // the rest is 13 bytes at the least
+        const unsigned long long more =
+            ((rest > 0u) && (hello[at + rest - 1u] == 0u)) ? rest - 1u : rest; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         memor.cpy(&(MemoriaCfg){.dst = args->scramble + 8u, .src = hello + at, .bytes = (embed_word)more});
         *scramble_size += more;
         at += rest;
@@ -141,17 +143,21 @@ EMBED_INLINE int sign_greeting(const MysqlSignCtx *args)
 // a length-encoded number written
 EMBED_INLINE void sign_lenenc(const MysqlSignCtx *args)
 {
-    if (args->value < 0xfbu)
+    // The one length that the call writes is the answer to the scramble. That is 20 bytes for the native password, 32
+    // for caching_sha2_password and none for an empty password, each below 0xfb. Thus the length takes its one byte
+    if (args->value < 0xfbu) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         mmgr_line_ch(args->out, (char)args->value);
         return;
     }
+    // GCOVR_EXCL_START
     const unsigned int width = (args->value < 0x10000u) ? 2u : 3u;
     mmgr_line_ch(args->out, (char)((width == 2u) ? 0xfcu : 0xfdu));
     for (unsigned int byte = 0u; byte < width; byte += 1u)
     {
         mmgr_line_ch(args->out, (char)((args->value >> (8u * byte)) & 0xffu));
     }
+    // GCOVR_EXCL_STOP
 }
 
 // the handshake's answer: the capabilities, the max packet, the charset, and the user. Also the answer to the scramble,
