@@ -10,6 +10,7 @@
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/command_line/command_line.h"
+#include "../../cli/src/command_line/job_ring.h"
 #include "../../cli/src/command_line/rings.h"
 #include "../../cli/src/messages/messages.h"
 #include "system.h"
@@ -34,6 +35,26 @@ typedef struct
     CliViewHits *buffer;
     CliViewHits *retained;
 } CliViewHitsTransfer;
+
+// A surface's resize as the system's thread last wrote it: its newest size, the scale and the milliseconds of one
+// refresh. Then whether a size waits that the view's thread did not take, and whether that size begins a resize. Also
+// whether the resize goes on after the last size. Only a job of the ring of the resizes reads and writes the record
+typedef struct
+{
+    unsigned int width;
+    unsigned int height;
+    int scale;
+    unsigned int frame_ms;
+    int waiting;
+    int fresh;
+    int sizing;
+} CliViewResize;
+
+// the ring of the jobs that read and write the resize of each surface
+static CliJobRing s_view_resizes_jobs = CLI_JOB_RING_INIT(s_view_resizes_jobs);
+
+// the resize of each surface, written by the system's thread and taken by the view's thread
+static CliViewResize s_view_resizes[CLI_VIEW_SURFACES];
 
 // A hand as last ordered onto its surface: whether its picture had a bake at any time. Also the shape, the scale and
 // the fill of the bake, the place and the picture's size, and whether it shows. Last, whether a picture is on its way
@@ -62,6 +83,7 @@ typedef struct
     mmgr_ring order_ring;
     EmbedTurnstiles hits_turnstiles;
     CliViewHitsTransfer hits[CLI_VIEW_SURFACES];
+    CliViewResize resizes_taken[CLI_VIEW_SURFACES];
     embed_u8 *cell;
     CliWake wake;
     CliThread thread;
@@ -428,6 +450,29 @@ void cli_view_event(const CliViewThreadCfg *args)
     }
 }
 
+// the job that writes a size into the resize of its surface. A size after the last size of a resize begins a new one
+static void view_resize_written_job(void *context)
+{
+    // Explicit cast reads the context as the size that the system's thread gave
+    const CliViewResizeCfg *const args = (const CliViewResizeCfg *)context;
+    CliViewResize *const record = &s_view_resizes[args->surface];
+    record->fresh = record->fresh || !record->sizing;
+    record->sizing = args->sizing;
+    record->width = args->width;
+    record->height = args->height;
+    record->scale = args->scale;
+    record->frame_ms = args->frame_ms;
+    record->waiting = 1;
+}
+
+void cli_view_resize(const CliViewResizeCfg *args)
+{
+    // Explicit cast passes the size as the job's context, which the job reads and does not change
+    cli_job_ring_run(&s_view_resizes_jobs, view_resize_written_job, (void *)args);
+    (void)EMBED_ATOMIC_ADD_32(&s_view.prompt_wakes, 1u);
+    EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
+}
+
 int cli_view_order(const CliViewThreadCfg *args)
 {
     embed_word at = 0u;
@@ -547,25 +592,6 @@ static void view_event(const ViewThreadCtx *args)
     GuiWindow *const window = &s_view.window;
     switch (args->event->type)
     {
-    case CLI_VIEW_EVENT_SIZED:
-        if (args->event->surface == CLI_VIEW_PREFERENCES)
-        {
-            EMBED_CALL(gui_window_width.preferences_resize, GuiWindowWidthCfg, .window = window,
-                       .width = args->event->width, .height = args->event->height, .system_scale = args->event->scale);
-        }
-        else if (args->event->surface == CLI_VIEW_DIALOG)
-        {
-            EMBED_CALL(gui_window_dialog_width.resize, GuiWindowWidthCfg, .window = window, .width = args->event->width,
-                       .height = args->event->height, .system_scale = args->event->scale);
-        }
-        else
-        {
-            s_view.frame_ms = args->event->frame_ms;
-            (void)EMBED_CALL(gui_window_width.resize, GuiWindowWidthCfg, .window = window, .width = args->event->width,
-                             .height = args->event->height, .system_scale = args->event->scale);
-            view_icons_order();
-        }
-        break;
     case CLI_VIEW_EVENT_INPUT:
         // While the dialog shows, it is modal. The window that owns it takes no input but the focus that comes and goes
         if (window->dialog.displayed && (args->event->surface == window->dialog_owner) &&
@@ -637,6 +663,68 @@ static void view_event(const ViewThreadCtx *args)
         break;
     default:
         break;
+    }
+}
+
+// A surface's client sized, with the scale that the system draws it at. The main window's takes the milliseconds of one
+// refresh of its monitor too
+static void view_sized(const CliViewResizeCfg *args)
+{
+    GuiWindow *const window = &s_view.window;
+    if (args->surface == CLI_VIEW_PREFERENCES)
+    {
+        EMBED_CALL(gui_window_width.preferences_resize, GuiWindowWidthCfg, .window = window, .width = args->width,
+                   .height = args->height, .system_scale = args->scale);
+    }
+    else if (args->surface == CLI_VIEW_DIALOG)
+    {
+        EMBED_CALL(gui_window_dialog_width.resize, GuiWindowWidthCfg, .window = window, .width = args->width,
+                   .height = args->height, .system_scale = args->scale);
+    }
+    else
+    {
+        s_view.frame_ms = args->frame_ms;
+        (void)EMBED_CALL(gui_window_width.resize, GuiWindowWidthCfg, .window = window, .width = args->width,
+                         .height = args->height, .system_scale = args->scale);
+        view_icons_order();
+    }
+}
+
+// One take of the resize of a surface as a job of the ring: the surface, and the resize as the job ends
+typedef struct
+{
+    unsigned int surface;
+    CliViewResize taken;
+} ViewJobResizeTaken;
+
+// the job that takes the newest size of the resize of the surface, and marks that no size waits
+static void view_resize_taken_job(void *context)
+{
+    // Explicit cast reads the context as the take that the job does
+    ViewJobResizeTaken *const call = (ViewJobResizeTaken *)context;
+    CliViewResize *const record = &s_view_resizes[call->surface];
+    call->taken = *record;
+    record->waiting = 0;
+    record->fresh = 0;
+}
+
+// The newest size of each surface's resize taken. The size goes to the surface where it begins a resize, or where it
+// changed since the last size that the surface took
+static void view_resizes_take(void)
+{
+    for (unsigned int surface = 0u; surface < CLI_VIEW_SURFACES; surface += 1u)
+    {
+        ViewJobResizeTaken call = {surface, {0u, 0u, 0, 0u, 0, 0, 0}};
+        cli_job_ring_run(&s_view_resizes_jobs, view_resize_taken_job, &call);
+        CliViewResize *const last = &s_view.resizes_taken[surface];
+        if (call.taken.waiting &&
+            (call.taken.fresh || (call.taken.width != last->width) || (call.taken.height != last->height) ||
+             (call.taken.scale != last->scale) || (call.taken.frame_ms != last->frame_ms)))
+        {
+            *last = call.taken;
+            EMBED_CALL(view_sized, CliViewResizeCfg, .surface = surface, .width = call.taken.width,
+                       .height = call.taken.height, .scale = call.taken.scale, .frame_ms = call.taken.frame_ms);
+        }
     }
 }
 
@@ -1083,6 +1171,7 @@ static void view_run(void *context)
         s_view.pass_ms = cli_clock_milliseconds();
         s_frame_telemetry.passes += 1ULL;
         const unsigned long long events_from_us = cli_clock_microseconds();
+        view_resizes_take();
         view_events_take();
         EMBED_CALL(gui_window_table.step, GuiWindowCfg, .window = window);
         // the inputs the window's own pointer drove in the step, each taken as the system's own is

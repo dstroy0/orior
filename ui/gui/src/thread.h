@@ -127,10 +127,8 @@ typedef struct
 #define GUI_ICON_SMALL 32u
 #define GUI_ICON_LARGE 128u
 
-// what the system's thread passes the view:
+// what the system's thread passes the view in the event ring. A resize goes in a record of its own, apart from them:
 //
-// - a surface's client sized, with the scale that the system draws it at and the milliseconds of one refresh of its
-//   monitor.
 // - an input.
 // - a request from the system to close Preferences' window.
 // - the window off the screen or back on it, `flag` 1 on.
@@ -139,7 +137,6 @@ typedef struct
 // - a refusal by the system of Preferences' window.
 // - a pointer's picture that the view ordered, copied.
 // - Preferences' window closed as the view ordered. The system reads its raster no more.
-#define CLI_VIEW_EVENT_SIZED 0u
 #define CLI_VIEW_EVENT_INPUT 1u
 #define CLI_VIEW_EVENT_CLOSING 2u
 #define CLI_VIEW_EVENT_DISPLAYED 3u
@@ -153,10 +150,6 @@ typedef struct
 {
     unsigned int type;
     unsigned int surface;
-    unsigned int width;
-    unsigned int height;
-    int scale;
-    unsigned int frame_ms;
     int flag;
     GuiInput input;
     // the pointer surface a taken picture was for, as the order named it
@@ -279,6 +272,21 @@ typedef struct
 // one event written from the system's thread alone, with its input's name or text. The call drops it where the ring
 // cannot hold it
 void cli_view_event(const CliViewThreadCfg *args);
+// A size of the client of `surface`, from the system's thread alone. It comes with the scale that the system draws the
+// client at, and the milliseconds of one refresh of its monitor. `sizing` is 1 while the resize goes on, and 0 where
+// this size completes it
+typedef struct
+{
+    unsigned int surface;
+    unsigned int width;
+    unsigned int height;
+    int scale;
+    unsigned int frame_ms;
+    int sizing;
+} CliViewResizeCfg;
+// The size written into the record of the resize of its surface, over the size before it. A size after the last size
+// of a resize begins a new one. The view's thread takes the newest size of each resize each pass
+void cli_view_resize(const CliViewResizeCfg *args);
 // the next order taken, from the system's thread alone. 1, or 0 where none waits
 int cli_view_order(const CliViewThreadCfg *args);
 // where a pixel of `surface` is, as the view last set it out, from the system's thread alone. It is one of the places

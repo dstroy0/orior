@@ -77,8 +77,11 @@ struct GuiSystem
     HWND modal_owner;
     // the wheel's units turned down that make no whole notch yet, kept for the next turn's count of rows
     int wheel_rest;
-    // whether the system moves or sizes the window, its own cursor shown for it
+    // whether the system moves or sizes the window, its own cursor shown for it. Also whether a size came during that
+    // drag, and whether the system minimized the window, off the screen
     int sizing;
+    int resized;
+    int minimized;
     // whether the window reads the raw input of the mouse, and whether the window locks the pointer in its middle
     int raw;
     int locked;
@@ -793,6 +796,19 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         return DefWindowProcW(window, message, pixel_width, low);
     case WM_EXITSIZEMOVE:
         system->sizing = 0;
+        // the drag ends: the client's size now completes the resize that the drag began
+        if (system->resized)
+        {
+            system->resized = 0;
+            RECT client;
+            GetClientRect(window, &client);
+            // the client's sides are not negative
+            EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context,
+                       .width = (unsigned int)(client.right - client.left),
+                       .height = (unsigned int)(client.bottom - client.top),
+                       .scale = EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = window),
+                       .frame_ms = system->frame_ms);
+        }
         return DefWindowProcW(window, message, pixel_width, low);
     case WM_NCCALCSIZE:
         if (pixel_width == 0u)
@@ -826,21 +842,27 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
                           .hit = EMBED_CALL(system->events->hit, GuiEachInputCfg, .context = system->context,
                                             .input = GUI_MOVED_INPUT(at.x, at.y)));
     }
-    case WM_SIZE:
-        if (pixel_width == SIZE_MINIMIZED)
+    case WM_SIZE: {
+        // the window goes off the screen or back on it once for each change, not once for each size
+        const int minimized = pixel_width == SIZE_MINIMIZED;
+        if (minimized != system->minimized)
         {
-            EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context, .displayed = 0);
+            system->minimized = minimized;
+            EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context,
+                       .displayed = !minimized);
         }
-        else
+        if (!minimized)
         {
-            EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context, .displayed = 1);
-            // the client's sides, as the message carries them, are not negative
+            // A size during a drag of the edge goes on with the drag's resize. The drag's end completes it. The
+            // client's sides, as the message carries them, are not negative
+            system->resized = system->resized || system->sizing;
             EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context,
                        .width = (unsigned int)LOWORD(low), .height = (unsigned int)HIWORD(low),
                        .scale = EMBED_CALL(system_scale_get, SystemWindowsCtx, .window = window),
-                       .frame_ms = system->frame_ms);
+                       .frame_ms = system->frame_ms, .sizing = system->sizing);
         }
         return 0;
+    }
     case WM_SETTINGCHANGE:
         if (pixel_width == SPI_SETCLIENTAREAANIMATION)
         {

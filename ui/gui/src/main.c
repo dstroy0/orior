@@ -44,13 +44,12 @@ static void main_woken_elsewhere(void *context)
 
 static void main_sized(const GuiEachWidthHeightScaleCfg *args)
 {
-    const CliViewEvent event = {.type = CLI_VIEW_EVENT_SIZED,
-                                .surface = *(const unsigned int *)args->context,
-                                .width = args->width,
-                                .height = args->height,
-                                .scale = args->scale,
-                                .frame_ms = args->frame_ms};
-    cli_view_event(&(CliViewThreadCfg){.event = &event});
+    cli_view_resize(&(CliViewResizeCfg){.surface = *(const unsigned int *)args->context,
+                                        .width = args->width,
+                                        .height = args->height,
+                                        .scale = args->scale,
+                                        .frame_ms = args->frame_ms,
+                                        .sizing = args->sizing});
 }
 
 static void main_input(const GuiEachInputCfg *args)
@@ -170,13 +169,11 @@ static void main_preferences_open(const MainCtx *args)
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
         return;
     }
-    const CliViewEvent sized = {
-        .type = CLI_VIEW_EVENT_SIZED,
+    cli_view_resize(&(CliViewResizeCfg){
         .surface = CLI_VIEW_PREFERENCES,
         .width = args->order->width,
         .height = height,
-        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_preferences)};
-    cli_view_event(&(CliViewThreadCfg){.event = &sized});
+        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_preferences)});
 }
 
 // The dialog's window opened modal in the middle of the window that owns it, at the size asked and no larger than the
@@ -210,13 +207,11 @@ static void main_dialog_open(const MainCtx *args)
         cli_view_event(&(CliViewThreadCfg){.event = &refused});
         return;
     }
-    const CliViewEvent sized = {
-        .type = CLI_VIEW_EVENT_SIZED,
+    cli_view_resize(&(CliViewResizeCfg){
         .surface = CLI_VIEW_DIALOG,
         .width = width,
         .height = height,
-        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_dialog)};
-    cli_view_event(&(CliViewThreadCfg){.event = &sized});
+        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_dialog)});
 }
 
 // the system that shows `surface`, NULL where its window no longer is

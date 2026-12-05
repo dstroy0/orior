@@ -624,7 +624,6 @@ ui/cli/src/code/structure.h	1
 ui/cli/src/code/symbols_effect.c	3
 ui/cli/src/code/symbols_effect_value.c	24
 ui/cli/src/code/symbols_internal.h	2
-ui/cli/src/command_line/callback_cfg.h	1
 ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1

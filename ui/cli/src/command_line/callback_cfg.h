@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // callback_cfg.h: the Cfg of each callback signature whose members are the language's own types and the line writer's
-// line. A function pointer of the signature and every function named as one take the same args, so any of them can
-// are for any other.
+// line. A function pointer of the signature and every function named as one take the same args. Thus any of them can
+// take the place of any other.
 #ifndef CALLBACK_CFG_H
 #define CALLBACK_CFG_H
 
@@ -521,6 +521,8 @@ typedef struct
     unsigned int height;
     int scale;
     unsigned int frame_ms;
+    // 1 while the system's drag of the window's edge goes on, and 0 where the size is the last of its resize
+    int sizing;
 } GuiEachWidthHeightScaleCfg;
 
 typedef struct
