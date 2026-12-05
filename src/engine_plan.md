@@ -283,11 +283,9 @@ reads has changed.
    (`src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.{h,c}`) holds each instruction a kernel reaches to the safe scheduler word, to
    no branch and no wait, to one instruction at max that no form holds, and to an EXIT every thread takes, and
    both `interface_sass_run` and `interface_sass_probe` refuse a cubin that breaks a rule before the driver sees it.
-   `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check.sh` holds the gate to one case a rule, 15 checks, 0 failed,
-   and finds 105 of the 106 cubins a fields run left safe, the one refused holding no code section.
-   `interface_sass_fields.sh` puts 7360 turned-bit cubins over the 75 forms to the part through the gate in 26
-   minutes: the gate refuses none, no pass hangs, and the 590 bits whose key holds a branch or a wait are skipped
-   before a cubin is written. A loop ask
+   `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check.sh` holds the gate to one case a rule, 15 checks, 0 failed.
+   `learn turns` puts each turned bit of a form to the part through the gate, and a bit whose key holds a branch or a
+   wait is skipped before it reaches the part. A loop ask
    branches by its nature and is withheld from the part until a rule says when a loop ends.
 
 7. **One function of 132 runs on the device.** `includes/exact_types/integerfloats/double_fields/double_fields.cu` holds
