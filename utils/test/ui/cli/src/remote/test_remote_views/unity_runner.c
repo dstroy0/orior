@@ -10,6 +10,13 @@
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_views.h"
 #include "ui/cli/src/servers/servers.h"
+#include "includes/codecs/chacha20/chacha20.h"
+#include "includes/codecs/ed25519/x25519.h"
+#include "ui/cli/src/comms/link.h"
+#include "ui/cli/src/remote/remote_programs.h"
+#include "ui/cli/src/remote/remote_ssh.h"
+#include "ui/cli/src/remote/remote_symbols.h"
+#include "ui/cli/src/remote/remote_tree.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -50,6 +57,7 @@ extern void test_the_far_step_drops_a_report_with_no_link_or_no_cell(void);
 extern void test_the_far_list_drops_the_reports_past_its_room(void);
 extern void test_a_far_report_with_no_cell_goes_nowhere(void);
 extern void test_a_far_report_waits_for_room_on_the_ring(void);
+extern void test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there(void);
 
 
 /*=======Mock Management=====*/
@@ -191,48 +199,51 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_far_report_waits_for_room_on_the_ring");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/remote/test_remote_views/test_remote_views.c");
-  run_test(test_a_text_asked_for_sends_an_open_and_waits, "test_a_text_asked_for_sends_an_open_and_waits", 391);
-  run_test(test_a_text_that_came_passes_to_the_caller_once, "test_a_text_that_came_passes_to_the_caller_once", 401);
-  run_test(test_a_refusal_that_came_passes_its_reason_to_the_caller, "test_a_refusal_that_came_passes_its_reason_to_the_caller", 413);
-  run_test(test_a_text_with_no_cell_to_hold_it_comes_as_a_refusal, "test_a_text_with_no_cell_to_hold_it_comes_as_a_refusal", 421);
-  run_test(test_a_text_with_no_cell_for_its_copy_says_so, "test_a_text_with_no_cell_for_its_copy_says_so", 430);
-  run_test(test_a_text_past_the_waits_that_the_near_end_holds_is_refused, "test_a_text_past_the_waits_that_the_near_end_holds_is_refused", 440);
-  run_test(test_an_open_that_the_mode_refuses_or_that_finds_no_cell_is_refused, "test_an_open_that_the_mode_refuses_or_that_finds_no_cell_is_refused", 450);
-  run_test(test_a_text_that_the_mode_fills_now_still_waits, "test_a_text_that_the_mode_fills_now_still_waits", 462);
-  run_test(test_a_text_that_another_caller_names_waits_on_that_caller, "test_a_text_that_another_caller_names_waits_on_that_caller", 470);
-  run_test(test_a_lower_caller_that_names_the_same_path_keeps_it, "test_a_lower_caller_that_names_the_same_path_keeps_it", 494);
-  run_test(test_a_lower_caller_that_names_another_path_leaves_the_open_to_the_call, "test_a_lower_caller_that_names_another_path_leaves_the_open_to_the_call", 507);
-  run_test(test_a_wait_that_the_text_took_first_stays_with_the_text, "test_a_wait_that_the_text_took_first_stays_with_the_text", 525);
-  run_test(test_a_refused_open_whose_wait_moved_on_leaves_it_where_it_is, "test_a_refused_open_whose_wait_moved_on_leaves_it_where_it_is", 548);
-  run_test(test_an_input_goes_to_the_far_end_for_a_files_view_alone, "test_an_input_goes_to_the_far_end_for_a_files_view_alone", 560);
-  run_test(test_a_save_goes_to_the_far_end_for_a_files_view_alone, "test_a_save_goes_to_the_far_end_for_a_files_view_alone", 577);
-  run_test(test_a_refused_save_leaves_its_reason_for_one_read, "test_a_refused_save_leaves_its_reason_for_one_read", 589);
-  run_test(test_a_refused_save_waits_while_a_caller_reads_the_last_reason, "test_a_refused_save_waits_while_a_caller_reads_the_last_reason", 609);
-  run_test(test_a_body_too_short_or_of_another_kind_changes_no_wait, "test_a_body_too_short_or_of_another_kind_changes_no_wait", 618);
-  run_test(test_a_far_report_goes_to_the_problems_of_the_window, "test_a_far_report_goes_to_the_problems_of_the_window", 633);
-  run_test(test_the_end_of_the_mode_lets_go_of_each_wait_that_no_caller_holds, "test_the_end_of_the_mode_lets_go_of_each_wait_that_no_caller_holds", 648);
-  run_test(test_a_far_open_sends_the_text_and_opens_the_view_in_its_server, "test_a_far_open_sends_the_text_and_opens_the_view_in_its_server", 667);
-  run_test(test_a_far_report_holds_the_bytes_of_its_cell_wherever_its_path_lies, "test_a_far_report_holds_the_bytes_of_its_cell_wherever_its_path_lies", 681);
-  run_test(test_a_far_open_with_no_report_and_no_language_sends_the_text_alone, "test_a_far_open_with_no_report_and_no_language_sends_the_text_alone", 693);
-  run_test(test_a_far_open_that_fails_sends_a_refusal, "test_a_far_open_that_fails_sends_a_refusal", 706);
-  run_test(test_a_far_path_outside_the_tree_or_past_its_room_is_refused, "test_a_far_path_outside_the_tree_or_past_its_room_is_refused", 721);
-  run_test(test_a_far_body_too_short_or_with_no_tree_is_dropped, "test_a_far_body_too_short_or_with_no_tree_is_dropped", 732);
-  run_test(test_a_refusal_with_no_link_or_no_cell_goes_nowhere, "test_a_refusal_with_no_link_or_no_cell_goes_nowhere", 745);
-  run_test(test_a_far_input_edits_the_view_and_gives_its_server_the_new_text, "test_a_far_input_edits_the_view_and_gives_its_server_the_new_text", 759);
-  run_test(test_a_far_input_that_breaks_its_fields_is_dropped, "test_a_far_input_that_breaks_its_fields_is_dropped", 776);
-  run_test(test_a_far_save_writes_the_file_and_says_so, "test_a_far_save_writes_the_file_and_says_so", 792);
-  run_test(test_a_far_save_of_no_view_sends_a_refusal, "test_a_far_save_of_no_view_sends_a_refusal", 810);
-  run_test(test_the_far_step_sends_the_reports_until_the_link_is_busy, "test_the_far_step_sends_the_reports_until_the_link_is_busy", 828);
-  run_test(test_the_far_step_drops_a_report_with_no_link_or_no_cell, "test_the_far_step_drops_a_report_with_no_link_or_no_cell", 841);
-  run_test(test_the_far_list_drops_the_reports_past_its_room, "test_the_far_list_drops_the_reports_past_its_room", 853);
-  run_test(test_a_far_report_with_no_cell_goes_nowhere, "test_a_far_report_with_no_cell_goes_nowhere", 860);
-  run_test(test_a_far_report_waits_for_room_on_the_ring, "test_a_far_report_waits_for_room_on_the_ring", 883);
+  run_test(test_a_text_asked_for_sends_an_open_and_waits, "test_a_text_asked_for_sends_an_open_and_waits", 403);
+  run_test(test_a_text_that_came_passes_to_the_caller_once, "test_a_text_that_came_passes_to_the_caller_once", 413);
+  run_test(test_a_refusal_that_came_passes_its_reason_to_the_caller, "test_a_refusal_that_came_passes_its_reason_to_the_caller", 425);
+  run_test(test_a_text_with_no_cell_to_hold_it_comes_as_a_refusal, "test_a_text_with_no_cell_to_hold_it_comes_as_a_refusal", 433);
+  run_test(test_a_text_with_no_cell_for_its_copy_says_so, "test_a_text_with_no_cell_for_its_copy_says_so", 442);
+  run_test(test_a_text_past_the_waits_that_the_near_end_holds_is_refused, "test_a_text_past_the_waits_that_the_near_end_holds_is_refused", 452);
+  run_test(test_an_open_that_the_mode_refuses_or_that_finds_no_cell_is_refused, "test_an_open_that_the_mode_refuses_or_that_finds_no_cell_is_refused", 462);
+  run_test(test_a_text_that_the_mode_fills_now_still_waits, "test_a_text_that_the_mode_fills_now_still_waits", 474);
+  run_test(test_a_text_that_another_caller_names_waits_on_that_caller, "test_a_text_that_another_caller_names_waits_on_that_caller", 482);
+  run_test(test_a_lower_caller_that_names_the_same_path_keeps_it, "test_a_lower_caller_that_names_the_same_path_keeps_it", 506);
+  run_test(test_a_lower_caller_that_names_another_path_leaves_the_open_to_the_call, "test_a_lower_caller_that_names_another_path_leaves_the_open_to_the_call", 519);
+  run_test(test_a_wait_that_the_text_took_first_stays_with_the_text, "test_a_wait_that_the_text_took_first_stays_with_the_text", 537);
+  run_test(test_a_refused_open_whose_wait_moved_on_leaves_it_where_it_is, "test_a_refused_open_whose_wait_moved_on_leaves_it_where_it_is", 560);
+  run_test(test_an_input_goes_to_the_far_end_for_a_files_view_alone, "test_an_input_goes_to_the_far_end_for_a_files_view_alone", 572);
+  run_test(test_a_save_goes_to_the_far_end_for_a_files_view_alone, "test_a_save_goes_to_the_far_end_for_a_files_view_alone", 589);
+  run_test(test_a_refused_save_leaves_its_reason_for_one_read, "test_a_refused_save_leaves_its_reason_for_one_read", 601);
+  run_test(test_a_refused_save_waits_while_a_caller_reads_the_last_reason, "test_a_refused_save_waits_while_a_caller_reads_the_last_reason", 621);
+  run_test(test_a_body_too_short_or_of_another_kind_changes_no_wait, "test_a_body_too_short_or_of_another_kind_changes_no_wait", 630);
+  run_test(test_a_far_report_goes_to_the_problems_of_the_window, "test_a_far_report_goes_to_the_problems_of_the_window", 645);
+  run_test(test_the_end_of_the_mode_lets_go_of_each_wait_that_no_caller_holds, "test_the_end_of_the_mode_lets_go_of_each_wait_that_no_caller_holds", 660);
+  run_test(test_a_far_open_sends_the_text_and_opens_the_view_in_its_server, "test_a_far_open_sends_the_text_and_opens_the_view_in_its_server", 679);
+  run_test(test_a_far_report_holds_the_bytes_of_its_cell_wherever_its_path_lies, "test_a_far_report_holds_the_bytes_of_its_cell_wherever_its_path_lies", 693);
+  run_test(test_a_far_open_with_no_report_and_no_language_sends_the_text_alone, "test_a_far_open_with_no_report_and_no_language_sends_the_text_alone", 705);
+  run_test(test_a_far_open_that_fails_sends_a_refusal, "test_a_far_open_that_fails_sends_a_refusal", 718);
+  run_test(test_a_far_path_outside_the_tree_or_past_its_room_is_refused, "test_a_far_path_outside_the_tree_or_past_its_room_is_refused", 733);
+  run_test(test_a_far_body_too_short_or_with_no_tree_is_dropped, "test_a_far_body_too_short_or_with_no_tree_is_dropped", 744);
+  run_test(test_a_refusal_with_no_link_or_no_cell_goes_nowhere, "test_a_refusal_with_no_link_or_no_cell_goes_nowhere", 757);
+  run_test(test_a_far_input_edits_the_view_and_gives_its_server_the_new_text, "test_a_far_input_edits_the_view_and_gives_its_server_the_new_text", 771);
+  run_test(test_a_far_input_that_breaks_its_fields_is_dropped, "test_a_far_input_that_breaks_its_fields_is_dropped", 788);
+  run_test(test_a_far_save_writes_the_file_and_says_so, "test_a_far_save_writes_the_file_and_says_so", 804);
+  run_test(test_a_far_save_of_no_view_sends_a_refusal, "test_a_far_save_of_no_view_sends_a_refusal", 822);
+  run_test(test_the_far_step_sends_the_reports_until_the_link_is_busy, "test_the_far_step_sends_the_reports_until_the_link_is_busy", 840);
+  run_test(test_the_far_step_drops_a_report_with_no_link_or_no_cell, "test_the_far_step_drops_a_report_with_no_link_or_no_cell", 853);
+  run_test(test_the_far_list_drops_the_reports_past_its_room, "test_the_far_list_drops_the_reports_past_its_room", 865);
+  run_test(test_a_far_report_with_no_cell_goes_nowhere, "test_a_far_report_with_no_cell_goes_nowhere", 872);
+  run_test(test_a_far_report_waits_for_room_on_the_ring, "test_a_far_report_waits_for_room_on_the_ring", 895);
+  run_test(test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there, "test_in_the_remote_mode_a_far_file_opens_here_and_each_keystroke_and_the_save_edit_it_there", 978);
 
   return UNITY_END();
 }

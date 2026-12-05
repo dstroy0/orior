@@ -4,6 +4,11 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/debug/debug_internal.h"
+#include "ui/cli/src/debug/debug_start.h"
+#include "ui/cli/src/debug/profile.h"
+#include "ui/cli/src/runs/runner.h"
+#include "ui/cli/src/tests/test_runs.h"
+#include "ui/cli/src/toolchains/toolchains.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -25,6 +30,7 @@ extern void test_a_names_history_writes_each_path_as_the_caller_names_it(void);
 extern void test_a_step_gone_to_is_sent_by_its_number(void);
 extern void test_memory_read_writes_its_address_its_bytes_decoded_and_what_was_unreadable(void);
 extern void test_the_instructions_are_written_with_their_lines_counted_from_zero_or_null(void);
+extern void test_a_frame_counts_its_line_from_zero(void);
 
 
 /*=======Mock Management=====*/
@@ -128,29 +134,32 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_instructions_are_written_with_their_lines_counted_from_zero_or_null");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_counts_its_line_from_zero");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/debug/test_debug_requests/test_debug_requests.c");
-  run_test(test_each_call_on_a_session_that_is_not_there_fails_with_why, "test_each_call_on_a_session_that_is_not_there_fails_with_why", 144);
-  run_test(test_each_call_whose_request_fails_lets_the_session_go_with_why, "test_each_call_whose_request_fails_lets_the_session_go_with_why", 159);
-  run_test(test_each_call_on_an_empty_answer_writes_what_it_falls_back_to, "test_each_call_on_an_empty_answer_writes_what_it_falls_back_to", 172);
-  run_test(test_the_exceptions_named_are_sent_and_turned_on_and_the_rest_off, "test_the_exceptions_named_are_sent_and_turned_on_and_the_rest_off", 195);
-  run_test(test_the_exception_stopped_on_gives_its_id_description_and_stack, "test_the_exception_stopped_on_gives_its_id_description_and_stack", 213);
-  run_test(test_the_threads_are_written_with_their_ids_and_names, "test_the_threads_are_written_with_their_ids_and_names", 223);
-  run_test(test_a_stack_writes_each_frame_with_its_place_counted_from_zero, "test_a_stack_writes_each_frame_with_its_place_counted_from_zero", 233);
-  run_test(test_a_stack_writes_each_path_as_the_caller_names_it, "test_a_stack_writes_each_path_as_the_caller_names_it", 246);
-  run_test(test_the_scopes_of_a_frame_are_written_with_whether_each_is_expensive, "test_the_scopes_of_a_frame_are_written_with_whether_each_is_expensive", 255);
-  run_test(test_the_variables_are_written_with_a_result_where_they_have_no_value, "test_the_variables_are_written_with_a_result_where_they_have_no_value", 267);
-  run_test(test_an_expression_is_evaluated_in_the_frame_chosen_and_named_as_written, "test_an_expression_is_evaluated_in_the_frame_chosen_and_named_as_written", 280);
-  run_test(test_an_expression_with_no_frame_chosen_leaves_the_frame_out, "test_an_expression_with_no_frame_chosen_leaves_the_frame_out", 291);
-  run_test(test_a_names_history_writes_each_change_with_its_step_place_and_value, "test_a_names_history_writes_each_change_with_its_step_place_and_value", 298);
-  run_test(test_a_names_history_writes_each_path_as_the_caller_names_it, "test_a_names_history_writes_each_path_as_the_caller_names_it", 310);
-  run_test(test_a_step_gone_to_is_sent_by_its_number, "test_a_step_gone_to_is_sent_by_its_number", 319);
-  run_test(test_memory_read_writes_its_address_its_bytes_decoded_and_what_was_unreadable, "test_memory_read_writes_its_address_its_bytes_decoded_and_what_was_unreadable", 328);
-  run_test(test_the_instructions_are_written_with_their_lines_counted_from_zero_or_null, "test_the_instructions_are_written_with_their_lines_counted_from_zero_or_null", 339);
+  run_test(test_each_call_on_a_session_that_is_not_there_fails_with_why, "test_each_call_on_a_session_that_is_not_there_fails_with_why", 156);
+  run_test(test_each_call_whose_request_fails_lets_the_session_go_with_why, "test_each_call_whose_request_fails_lets_the_session_go_with_why", 171);
+  run_test(test_each_call_on_an_empty_answer_writes_what_it_falls_back_to, "test_each_call_on_an_empty_answer_writes_what_it_falls_back_to", 184);
+  run_test(test_the_exceptions_named_are_sent_and_turned_on_and_the_rest_off, "test_the_exceptions_named_are_sent_and_turned_on_and_the_rest_off", 207);
+  run_test(test_the_exception_stopped_on_gives_its_id_description_and_stack, "test_the_exception_stopped_on_gives_its_id_description_and_stack", 225);
+  run_test(test_the_threads_are_written_with_their_ids_and_names, "test_the_threads_are_written_with_their_ids_and_names", 235);
+  run_test(test_a_stack_writes_each_frame_with_its_place_counted_from_zero, "test_a_stack_writes_each_frame_with_its_place_counted_from_zero", 245);
+  run_test(test_a_stack_writes_each_path_as_the_caller_names_it, "test_a_stack_writes_each_path_as_the_caller_names_it", 258);
+  run_test(test_the_scopes_of_a_frame_are_written_with_whether_each_is_expensive, "test_the_scopes_of_a_frame_are_written_with_whether_each_is_expensive", 267);
+  run_test(test_the_variables_are_written_with_a_result_where_they_have_no_value, "test_the_variables_are_written_with_a_result_where_they_have_no_value", 279);
+  run_test(test_an_expression_is_evaluated_in_the_frame_chosen_and_named_as_written, "test_an_expression_is_evaluated_in_the_frame_chosen_and_named_as_written", 292);
+  run_test(test_an_expression_with_no_frame_chosen_leaves_the_frame_out, "test_an_expression_with_no_frame_chosen_leaves_the_frame_out", 303);
+  run_test(test_a_names_history_writes_each_change_with_its_step_place_and_value, "test_a_names_history_writes_each_change_with_its_step_place_and_value", 310);
+  run_test(test_a_names_history_writes_each_path_as_the_caller_names_it, "test_a_names_history_writes_each_path_as_the_caller_names_it", 322);
+  run_test(test_a_step_gone_to_is_sent_by_its_number, "test_a_step_gone_to_is_sent_by_its_number", 331);
+  run_test(test_memory_read_writes_its_address_its_bytes_decoded_and_what_was_unreadable, "test_memory_read_writes_its_address_its_bytes_decoded_and_what_was_unreadable", 340);
+  run_test(test_the_instructions_are_written_with_their_lines_counted_from_zero_or_null, "test_the_instructions_are_written_with_their_lines_counted_from_zero_or_null", 351);
+  run_test(test_a_frame_counts_its_line_from_zero, "test_a_frame_counts_its_line_from_zero", 382);
 
   return UNITY_END();
 }

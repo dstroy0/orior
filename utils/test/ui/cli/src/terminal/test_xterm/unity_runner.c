@@ -5,6 +5,13 @@
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
 #include "ui/cli/src/terminal/xterm.h"
+#include "embed_types.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/editor/view.h"
+#include "ui/cli/src/machine/state.h"
+#include "ui/cli/src/terminal/keys.h"
+#include "ui/cli/src/terminal/shells.h"
+#include "ui/cli/src/terminal/terminal_tabs.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -72,6 +79,22 @@ extern void test_a_wide_or_direct_color_is_plain(void);
 extern void test_a_line_is_cut_at_the_plain_bytes_passed_in(void);
 extern void test_spans_part_where_the_color_breaks_off(void);
 extern void test_plain_text_walks_in_the_pieces_between_sequences(void);
+extern void test_what_the_xterm_writes_is_in_the_texts_file_once_written_through(void);
+extern void test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head(void);
+extern void test_characters_land_at_the_cursor_and_a_return_and_a_feed_start_the_next_line(void);
+extern void test_the_16_colors_and_bold_are_written_before_their_characters_and_a_reset_takes_them_off(void);
+extern void test_the_256_colors_and_direct_colors_are_read_an_empty_color_space_among_them(void);
+extern void test_characters_written_over_others_put_the_style_after_them_back_where_characters_follow(void);
+extern void test_characters_deleted_take_the_sequences_before_them_and_leave_the_style_after_them(void);
+extern void test_a_column_is_found_past_the_sequences_and_a_line_read_without_them(void);
+extern void test_where_the_cursor_is_is_answered_after_it_is_placed(void);
+extern void test_a_line_is_erased_from_the_cursor_to_its_end(void);
+extern void test_lines_scrolled_off_the_main_screen_join_the_history_and_a_clear_of_it_takes_them_out(void);
+extern void test_the_second_screen_is_drawn_on_after_the_main_one_and_left_with_the_main_screen_as_it_was(void);
+extern void test_the_folder_a_shell_reports_in_osc_7_is_written_as_a_path_ended_by_a_bell_or_a_string_terminator(void);
+extern void test_a_character_at_the_last_column_wraps_the_next_onto_the_next_line(void);
+extern void test_lines_inserted_and_deleted_stay_inside_the_region(void);
+extern void test_a_smaller_xterm_sends_the_lines_above_the_cursor_to_the_history(void);
 
 
 /*=======Mock Management=====*/
@@ -267,75 +290,123 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_plain_text_walks_in_the_pieces_between_sequences");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_what_the_xterm_writes_is_in_the_texts_file_once_written_through");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_characters_land_at_the_cursor_and_a_return_and_a_feed_start_the_next_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_16_colors_and_bold_are_written_before_their_characters_and_a_reset_takes_them_off");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_256_colors_and_direct_colors_are_read_an_empty_color_space_among_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_characters_written_over_others_put_the_style_after_them_back_where_characters_follow");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_characters_deleted_take_the_sequences_before_them_and_leave_the_style_after_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_column_is_found_past_the_sequences_and_a_line_read_without_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_where_the_cursor_is_is_answered_after_it_is_placed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_is_erased_from_the_cursor_to_its_end");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_scrolled_off_the_main_screen_join_the_history_and_a_clear_of_it_takes_them_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_second_screen_is_drawn_on_after_the_main_one_and_left_with_the_main_screen_as_it_was");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_folder_a_shell_reports_in_osc_7_is_written_as_a_path_ended_by_a_bell_or_a_string_terminator");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_character_at_the_last_column_wraps_the_next_onto_the_next_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_lines_inserted_and_deleted_stay_inside_the_region");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_smaller_xterm_sends_the_lines_above_the_cursor_to_the_history");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/terminal/test_xterm/test_xterm.c");
-  run_test(test_characters_fill_rows_and_wrap_or_stop_at_the_last_column, "test_characters_fill_rows_and_wrap_or_stop_at_the_last_column", 208);
-  run_test(test_a_style_goes_before_its_characters_and_back_after_them, "test_a_style_goes_before_its_characters_and_back_after_them", 230);
-  run_test(test_spaces_fill_a_row_out_to_a_far_column, "test_spaces_fill_a_row_out_to_a_far_column", 242);
-  run_test(test_bytes_of_utf_8_read_whole_cut_or_ill_formed, "test_bytes_of_utf_8_read_whole_cut_or_ill_formed", 253);
-  run_test(test_erase_in_line_takes_out_or_blanks_columns, "test_erase_in_line_takes_out_or_blanks_columns", 279);
-  run_test(test_an_erase_puts_back_the_style_after_it, "test_an_erase_puts_back_the_style_after_it", 298);
-  run_test(test_an_erase_of_many_columns_writes_its_blanks_in_runs, "test_an_erase_of_many_columns_writes_its_blanks_in_runs", 307);
-  run_test(test_an_erase_before_a_sequence_leaves_the_sequence_to_set_the_style, "test_an_erase_before_a_sequence_leaves_the_sequence_to_set_the_style", 319);
-  run_test(test_inserted_blanks_past_a_run_go_in_runs, "test_inserted_blanks_past_a_run_go_in_runs", 326);
-  run_test(test_a_character_before_a_sequence_leaves_the_sequence_to_set_the_style, "test_a_character_before_a_sequence_leaves_the_sequence_to_set_the_style", 336);
-  run_test(test_a_text_shorter_than_the_screen_takes_out_no_line_past_its_end, "test_a_text_shorter_than_the_screen_takes_out_no_line_past_its_end", 349);
-  run_test(test_a_region_from_the_top_row_scrolls_alone, "test_a_region_from_the_top_row_scrolls_alone", 356);
-  run_test(test_erase_in_display_clears_from_the_cursor_on, "test_erase_in_display_clears_from_the_cursor_on", 370);
-  run_test(test_erase_in_display_clears_up_to_the_cursor, "test_erase_in_display_clears_up_to_the_cursor", 380);
-  run_test(test_erase_in_display_clears_all_or_nothing, "test_erase_in_display_clears_all_or_nothing", 390);
-  run_test(test_erase_in_display_3_takes_out_the_history, "test_erase_in_display_3_takes_out_the_history", 403);
-  run_test(test_lines_go_in_and_out_at_the_cursor_row, "test_lines_go_in_and_out_at_the_cursor_row", 418);
-  run_test(test_a_line_outside_the_region_takes_no_insert, "test_a_line_outside_the_region_takes_no_insert", 438);
-  run_test(test_the_region_scrolls_up_and_down_alone, "test_the_region_scrolls_up_and_down_alone", 449);
-  run_test(test_a_line_feed_and_a_reverse_index_scroll_the_region_at_its_edges, "test_a_line_feed_and_a_reverse_index_scroll_the_region_at_its_edges", 470);
-  run_test(test_the_region_reads_its_bounds_and_falls_back_to_the_screen, "test_the_region_reads_its_bounds_and_falls_back_to_the_screen", 492);
-  run_test(test_cursor_moves_hold_to_the_screen, "test_cursor_moves_hold_to_the_screen", 511);
-  run_test(test_cursor_moves_outside_the_region_reach_the_screen_edges, "test_cursor_moves_outside_the_region_reach_the_screen_edges", 557);
-  run_test(test_control_characters_move_the_cursor, "test_control_characters_move_the_cursor", 573);
-  run_test(test_the_cursor_saved_comes_back_with_its_style, "test_the_cursor_saved_comes_back_with_its_style", 590);
-  run_test(test_escapes_index_and_reset_the_screen, "test_escapes_index_and_reset_the_screen", 603);
-  run_test(test_inserted_blanks_cut_the_row_at_its_last_column, "test_inserted_blanks_cut_the_row_at_its_last_column", 630);
-  run_test(test_insert_mode_writes_before_the_column_and_cuts_the_row, "test_insert_mode_writes_before_the_column_and_cuts_the_row", 641);
-  run_test(test_deleted_characters_close_the_row_and_keep_the_style, "test_deleted_characters_close_the_row_and_keep_the_style", 658);
-  run_test(test_the_second_screen_comes_and_goes, "test_the_second_screen_comes_and_goes", 673);
-  run_test(test_a_resize_of_the_second_screen_moves_its_rows_with_the_main_screen, "test_a_resize_of_the_second_screen_moves_its_rows_with_the_main_screen", 697);
-  run_test(test_a_resize_keeps_the_cursor_row_and_sends_the_top_to_history, "test_a_resize_keeps_the_cursor_row_and_sends_the_top_to_history", 723);
-  run_test(test_a_resize_with_the_cursor_at_the_top_cuts_the_foot, "test_a_resize_with_the_cursor_at_the_top_cuts_the_foot", 751);
-  run_test(test_a_resize_past_a_run_of_lines_puts_them_in_runs, "test_a_resize_past_a_run_of_lines_puts_them_in_runs", 768);
-  run_test(test_an_init_below_two_columns_and_rows_is_two_of_each, "test_an_init_below_two_columns_and_rows_is_two_of_each", 776);
-  run_test(test_a_trim_takes_history_from_the_top_in_runs, "test_a_trim_takes_history_from_the_top_in_runs", 784);
-  run_test(test_a_trim_of_more_history_than_the_text_holds_empties_it, "test_a_trim_of_more_history_than_the_text_holds_empties_it", 800);
-  run_test(test_private_modes_turn_on_and_off, "test_private_modes_turn_on_and_off", 810);
-  run_test(test_answers_report_the_device_and_the_cursor, "test_answers_report_the_device_and_the_cursor", 828);
-  run_test(test_an_answer_past_its_room_goes_unwritten, "test_an_answer_past_its_room_goes_unwritten", 839);
-  run_test(test_controls_with_marks_or_bytes_between_change_nothing, "test_controls_with_marks_or_bytes_between_change_nothing", 851);
-  run_test(test_a_control_sequence_reads_an_escape_or_a_control_character_inside_it, "test_a_control_sequence_reads_an_escape_or_a_control_character_inside_it", 861);
-  run_test(test_osc_7_names_the_folder_the_shell_is_in, "test_osc_7_names_the_folder_the_shell_is_in", 870);
-  run_test(test_a_folder_too_long_for_its_room_or_with_no_room_is_unnamed, "test_a_folder_too_long_for_its_room_or_with_no_room_is_unnamed", 889);
-  run_test(test_strings_and_character_sets_write_nothing, "test_strings_and_character_sets_write_nothing", 908);
-  run_test(test_a_text_that_refuses_an_edit_takes_no_more, "test_a_text_that_refuses_an_edit_takes_no_more", 929);
-  run_test(test_an_xterm_with_no_text_writes_nowhere, "test_an_xterm_with_no_text_writes_nowhere", 942);
-  run_test(test_a_refused_cell_reads_as_no_units, "test_a_refused_cell_reads_as_no_units", 952);
-  run_test(test_a_paged_text_reads_its_lines_as_units, "test_a_paged_text_reads_its_lines_as_units", 962);
-  run_test(test_a_form_of_no_character_goes_into_a_paged_text_as_u_fffd, "test_a_form_of_no_character_goes_into_a_paged_text_as_u_fffd", 977);
-  run_test(test_a_paged_text_whose_cell_is_refused_reads_as_no_units, "test_a_paged_text_whose_cell_is_refused_reads_as_no_units", 987);
-  run_test(test_a_key_with_no_pages_has_no_lines, "test_a_key_with_no_pages_has_no_lines", 995);
-  run_test(test_a_sequence_takes_its_units_or_the_rest_of_them, "test_a_sequence_takes_its_units_or_the_rest_of_them", 1012);
-  run_test(test_a_character_takes_one_unit_or_a_surrogate_pair, "test_a_character_takes_one_unit_or_a_surrogate_pair", 1028);
-  run_test(test_sgr_sets_each_mark_and_color, "test_sgr_sets_each_mark_and_color", 1057);
-  run_test(test_every_style_the_xterm_writes_goes_back_into_a_row, "test_every_style_the_xterm_writes_goes_back_into_a_row", 1097);
-  run_test(test_a_line_without_a_sequence_is_its_text_with_no_span, "test_a_line_without_a_sequence_is_its_text_with_no_span", 1136);
-  run_test(test_a_color_and_its_reset_are_one_span_without_the_escape_bytes, "test_a_color_and_its_reset_are_one_span_without_the_escape_bytes", 1142);
-  run_test(test_bold_a_bright_color_and_a_change_of_color_are_a_span_each, "test_bold_a_bright_color_and_a_change_of_color_are_a_span_each", 1149);
-  run_test(test_a_wide_or_direct_color_is_plain, "test_a_wide_or_direct_color_is_plain", 1158);
-  run_test(test_a_line_is_cut_at_the_plain_bytes_passed_in, "test_a_line_is_cut_at_the_plain_bytes_passed_in", 1164);
-  run_test(test_spans_part_where_the_color_breaks_off, "test_spans_part_where_the_color_breaks_off", 1171);
-  run_test(test_plain_text_walks_in_the_pieces_between_sequences, "test_plain_text_walks_in_the_pieces_between_sequences", 1222);
+  run_test(test_characters_fill_rows_and_wrap_or_stop_at_the_last_column, "test_characters_fill_rows_and_wrap_or_stop_at_the_last_column", 215);
+  run_test(test_a_style_goes_before_its_characters_and_back_after_them, "test_a_style_goes_before_its_characters_and_back_after_them", 237);
+  run_test(test_spaces_fill_a_row_out_to_a_far_column, "test_spaces_fill_a_row_out_to_a_far_column", 249);
+  run_test(test_bytes_of_utf_8_read_whole_cut_or_ill_formed, "test_bytes_of_utf_8_read_whole_cut_or_ill_formed", 260);
+  run_test(test_erase_in_line_takes_out_or_blanks_columns, "test_erase_in_line_takes_out_or_blanks_columns", 286);
+  run_test(test_an_erase_puts_back_the_style_after_it, "test_an_erase_puts_back_the_style_after_it", 305);
+  run_test(test_an_erase_of_many_columns_writes_its_blanks_in_runs, "test_an_erase_of_many_columns_writes_its_blanks_in_runs", 314);
+  run_test(test_an_erase_before_a_sequence_leaves_the_sequence_to_set_the_style, "test_an_erase_before_a_sequence_leaves_the_sequence_to_set_the_style", 326);
+  run_test(test_inserted_blanks_past_a_run_go_in_runs, "test_inserted_blanks_past_a_run_go_in_runs", 333);
+  run_test(test_a_character_before_a_sequence_leaves_the_sequence_to_set_the_style, "test_a_character_before_a_sequence_leaves_the_sequence_to_set_the_style", 343);
+  run_test(test_a_text_shorter_than_the_screen_takes_out_no_line_past_its_end, "test_a_text_shorter_than_the_screen_takes_out_no_line_past_its_end", 356);
+  run_test(test_a_region_from_the_top_row_scrolls_alone, "test_a_region_from_the_top_row_scrolls_alone", 363);
+  run_test(test_erase_in_display_clears_from_the_cursor_on, "test_erase_in_display_clears_from_the_cursor_on", 377);
+  run_test(test_erase_in_display_clears_up_to_the_cursor, "test_erase_in_display_clears_up_to_the_cursor", 387);
+  run_test(test_erase_in_display_clears_all_or_nothing, "test_erase_in_display_clears_all_or_nothing", 397);
+  run_test(test_erase_in_display_3_takes_out_the_history, "test_erase_in_display_3_takes_out_the_history", 410);
+  run_test(test_lines_go_in_and_out_at_the_cursor_row, "test_lines_go_in_and_out_at_the_cursor_row", 425);
+  run_test(test_a_line_outside_the_region_takes_no_insert, "test_a_line_outside_the_region_takes_no_insert", 445);
+  run_test(test_the_region_scrolls_up_and_down_alone, "test_the_region_scrolls_up_and_down_alone", 456);
+  run_test(test_a_line_feed_and_a_reverse_index_scroll_the_region_at_its_edges, "test_a_line_feed_and_a_reverse_index_scroll_the_region_at_its_edges", 477);
+  run_test(test_the_region_reads_its_bounds_and_falls_back_to_the_screen, "test_the_region_reads_its_bounds_and_falls_back_to_the_screen", 499);
+  run_test(test_cursor_moves_hold_to_the_screen, "test_cursor_moves_hold_to_the_screen", 518);
+  run_test(test_cursor_moves_outside_the_region_reach_the_screen_edges, "test_cursor_moves_outside_the_region_reach_the_screen_edges", 564);
+  run_test(test_control_characters_move_the_cursor, "test_control_characters_move_the_cursor", 580);
+  run_test(test_the_cursor_saved_comes_back_with_its_style, "test_the_cursor_saved_comes_back_with_its_style", 597);
+  run_test(test_escapes_index_and_reset_the_screen, "test_escapes_index_and_reset_the_screen", 610);
+  run_test(test_inserted_blanks_cut_the_row_at_its_last_column, "test_inserted_blanks_cut_the_row_at_its_last_column", 637);
+  run_test(test_insert_mode_writes_before_the_column_and_cuts_the_row, "test_insert_mode_writes_before_the_column_and_cuts_the_row", 648);
+  run_test(test_deleted_characters_close_the_row_and_keep_the_style, "test_deleted_characters_close_the_row_and_keep_the_style", 665);
+  run_test(test_the_second_screen_comes_and_goes, "test_the_second_screen_comes_and_goes", 680);
+  run_test(test_a_resize_of_the_second_screen_moves_its_rows_with_the_main_screen, "test_a_resize_of_the_second_screen_moves_its_rows_with_the_main_screen", 704);
+  run_test(test_a_resize_keeps_the_cursor_row_and_sends_the_top_to_history, "test_a_resize_keeps_the_cursor_row_and_sends_the_top_to_history", 730);
+  run_test(test_a_resize_with_the_cursor_at_the_top_cuts_the_foot, "test_a_resize_with_the_cursor_at_the_top_cuts_the_foot", 758);
+  run_test(test_a_resize_past_a_run_of_lines_puts_them_in_runs, "test_a_resize_past_a_run_of_lines_puts_them_in_runs", 775);
+  run_test(test_an_init_below_two_columns_and_rows_is_two_of_each, "test_an_init_below_two_columns_and_rows_is_two_of_each", 783);
+  run_test(test_a_trim_takes_history_from_the_top_in_runs, "test_a_trim_takes_history_from_the_top_in_runs", 791);
+  run_test(test_a_trim_of_more_history_than_the_text_holds_empties_it, "test_a_trim_of_more_history_than_the_text_holds_empties_it", 807);
+  run_test(test_private_modes_turn_on_and_off, "test_private_modes_turn_on_and_off", 817);
+  run_test(test_answers_report_the_device_and_the_cursor, "test_answers_report_the_device_and_the_cursor", 835);
+  run_test(test_an_answer_past_its_room_goes_unwritten, "test_an_answer_past_its_room_goes_unwritten", 846);
+  run_test(test_controls_with_marks_or_bytes_between_change_nothing, "test_controls_with_marks_or_bytes_between_change_nothing", 858);
+  run_test(test_a_control_sequence_reads_an_escape_or_a_control_character_inside_it, "test_a_control_sequence_reads_an_escape_or_a_control_character_inside_it", 868);
+  run_test(test_osc_7_names_the_folder_the_shell_is_in, "test_osc_7_names_the_folder_the_shell_is_in", 877);
+  run_test(test_a_folder_too_long_for_its_room_or_with_no_room_is_unnamed, "test_a_folder_too_long_for_its_room_or_with_no_room_is_unnamed", 896);
+  run_test(test_strings_and_character_sets_write_nothing, "test_strings_and_character_sets_write_nothing", 915);
+  run_test(test_a_text_that_refuses_an_edit_takes_no_more, "test_a_text_that_refuses_an_edit_takes_no_more", 936);
+  run_test(test_an_xterm_with_no_text_writes_nowhere, "test_an_xterm_with_no_text_writes_nowhere", 949);
+  run_test(test_a_refused_cell_reads_as_no_units, "test_a_refused_cell_reads_as_no_units", 959);
+  run_test(test_a_paged_text_reads_its_lines_as_units, "test_a_paged_text_reads_its_lines_as_units", 969);
+  run_test(test_a_form_of_no_character_goes_into_a_paged_text_as_u_fffd, "test_a_form_of_no_character_goes_into_a_paged_text_as_u_fffd", 984);
+  run_test(test_a_paged_text_whose_cell_is_refused_reads_as_no_units, "test_a_paged_text_whose_cell_is_refused_reads_as_no_units", 994);
+  run_test(test_a_key_with_no_pages_has_no_lines, "test_a_key_with_no_pages_has_no_lines", 1002);
+  run_test(test_a_sequence_takes_its_units_or_the_rest_of_them, "test_a_sequence_takes_its_units_or_the_rest_of_them", 1019);
+  run_test(test_a_character_takes_one_unit_or_a_surrogate_pair, "test_a_character_takes_one_unit_or_a_surrogate_pair", 1035);
+  run_test(test_sgr_sets_each_mark_and_color, "test_sgr_sets_each_mark_and_color", 1064);
+  run_test(test_every_style_the_xterm_writes_goes_back_into_a_row, "test_every_style_the_xterm_writes_goes_back_into_a_row", 1104);
+  run_test(test_a_line_without_a_sequence_is_its_text_with_no_span, "test_a_line_without_a_sequence_is_its_text_with_no_span", 1143);
+  run_test(test_a_color_and_its_reset_are_one_span_without_the_escape_bytes, "test_a_color_and_its_reset_are_one_span_without_the_escape_bytes", 1149);
+  run_test(test_bold_a_bright_color_and_a_change_of_color_are_a_span_each, "test_bold_a_bright_color_and_a_change_of_color_are_a_span_each", 1156);
+  run_test(test_a_wide_or_direct_color_is_plain, "test_a_wide_or_direct_color_is_plain", 1165);
+  run_test(test_a_line_is_cut_at_the_plain_bytes_passed_in, "test_a_line_is_cut_at_the_plain_bytes_passed_in", 1171);
+  run_test(test_spans_part_where_the_color_breaks_off, "test_spans_part_where_the_color_breaks_off", 1178);
+  run_test(test_plain_text_walks_in_the_pieces_between_sequences, "test_plain_text_walks_in_the_pieces_between_sequences", 1229);
+  run_test(test_what_the_xterm_writes_is_in_the_texts_file_once_written_through, "test_what_the_xterm_writes_is_in_the_texts_file_once_written_through", 1418);
+  run_test(test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head, "test_the_history_beyond_the_lines_retained_is_taken_out_of_the_texts_head", 1431);
+  run_test(test_characters_land_at_the_cursor_and_a_return_and_a_feed_start_the_next_line, "test_characters_land_at_the_cursor_and_a_return_and_a_feed_start_the_next_line", 1447);
+  run_test(test_the_16_colors_and_bold_are_written_before_their_characters_and_a_reset_takes_them_off, "test_the_16_colors_and_bold_are_written_before_their_characters_and_a_reset_takes_them_off", 1457);
+  run_test(test_the_256_colors_and_direct_colors_are_read_an_empty_color_space_among_them, "test_the_256_colors_and_direct_colors_are_read_an_empty_color_space_among_them", 1465);
+  run_test(test_characters_written_over_others_put_the_style_after_them_back_where_characters_follow, "test_characters_written_over_others_put_the_style_after_them_back_where_characters_follow", 1473);
+  run_test(test_characters_deleted_take_the_sequences_before_them_and_leave_the_style_after_them, "test_characters_deleted_take_the_sequences_before_them_and_leave_the_style_after_them", 1484);
+  run_test(test_a_column_is_found_past_the_sequences_and_a_line_read_without_them, "test_a_column_is_found_past_the_sequences_and_a_line_read_without_them", 1493);
+  run_test(test_where_the_cursor_is_is_answered_after_it_is_placed, "test_where_the_cursor_is_is_answered_after_it_is_placed", 1512);
+  run_test(test_a_line_is_erased_from_the_cursor_to_its_end, "test_a_line_is_erased_from_the_cursor_to_its_end", 1522);
+  run_test(test_lines_scrolled_off_the_main_screen_join_the_history_and_a_clear_of_it_takes_them_out, "test_lines_scrolled_off_the_main_screen_join_the_history_and_a_clear_of_it_takes_them_out", 1529);
+  run_test(test_the_second_screen_is_drawn_on_after_the_main_one_and_left_with_the_main_screen_as_it_was, "test_the_second_screen_is_drawn_on_after_the_main_one_and_left_with_the_main_screen_as_it_was", 1546);
+  run_test(test_the_folder_a_shell_reports_in_osc_7_is_written_as_a_path_ended_by_a_bell_or_a_string_terminator, "test_the_folder_a_shell_reports_in_osc_7_is_written_as_a_path_ended_by_a_bell_or_a_string_terminator", 1562);
+  run_test(test_a_character_at_the_last_column_wraps_the_next_onto_the_next_line, "test_a_character_at_the_last_column_wraps_the_next_onto_the_next_line", 1583);
+  run_test(test_lines_inserted_and_deleted_stay_inside_the_region, "test_lines_inserted_and_deleted_stay_inside_the_region", 1591);
+  run_test(test_a_smaller_xterm_sends_the_lines_above_the_cursor_to_the_history, "test_a_smaller_xterm_sends_the_lines_above_the_cursor_to_the_history", 1607);
 
   return UNITY_END();
 }

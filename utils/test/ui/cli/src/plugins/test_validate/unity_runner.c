@@ -152,28 +152,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/plugins/test_validate/test_validate.c");
-  run_test(test_a_clean_file_is_checked_once_in_a_copy_beside_it_and_reported_with_its_project, "test_a_clean_file_is_checked_once_in_a_copy_beside_it_and_reported_with_its_project", 403);
-  run_test(test_a_barrier_that_stops_the_check_grows_until_its_ceiling_and_each_check_is_written, "test_a_barrier_that_stops_the_check_grows_until_its_ceiling_and_each_check_is_written", 417);
-  run_test(test_the_checks_written_name_the_settings_the_errors_and_each_barrier_once, "test_the_checks_written_name_the_settings_the_errors_and_each_barrier_once", 431);
-  run_test(test_the_options_set_each_name_once_in_order_and_pass_over_lifts_that_are_not_defines, "test_the_options_set_each_name_once_in_order_and_pass_over_lifts_that_are_not_defines", 449);
-  run_test(test_a_lift_whose_name_passes_a_names_room_is_passed_over, "test_a_lift_whose_name_passes_a_names_room_is_passed_over", 464);
-  run_test(test_a_barrier_at_its_start_past_its_ceiling_is_stuck_and_the_checks_end, "test_a_barrier_at_its_start_past_its_ceiling_is_stuck_and_the_checks_end", 480);
-  run_test(test_a_step_that_would_wrap_saturates_at_the_ceiling, "test_a_step_that_would_wrap_saturates_at_the_ceiling", 488);
-  run_test(test_a_file_with_no_tool_plugin_says_so, "test_a_file_with_no_tool_plugin_says_so", 497);
-  run_test(test_a_file_that_cannot_be_read_or_is_not_utf8_says_so, "test_a_file_that_cannot_be_read_or_is_not_utf8_says_so", 504);
-  run_test(test_a_toolchain_the_manifest_does_not_hold_says_so, "test_a_toolchain_the_manifest_does_not_hold_says_so", 515);
-  run_test(test_a_toolchain_whose_program_is_not_found_names_it, "test_a_toolchain_whose_program_is_not_found_names_it", 522);
-  run_test(test_a_file_past_the_code_that_impero_holds_says_so, "test_a_file_past_the_code_that_impero_holds_says_so", 533);
-  run_test(test_a_copy_past_its_room_or_not_written_says_so_and_is_removed, "test_a_copy_past_its_room_or_not_written_says_so_and_is_removed", 540);
-  run_test(test_a_command_not_made_or_a_check_that_does_not_run_fails, "test_a_command_not_made_or_a_check_that_does_not_run_fails", 553);
-  run_test(test_a_file_with_no_project_above_it_reports_none, "test_a_file_with_no_project_above_it_reports_none", 565);
-  run_test(test_a_file_named_with_no_folder_or_stem_is_copied_where_it_is, "test_a_file_named_with_no_folder_or_stem_is_copied_where_it_is", 576);
-  run_test(test_an_empty_file_counts_no_lines, "test_an_empty_file_counts_no_lines", 586);
-  run_test(test_a_validation_with_no_room_for_its_work_says_so, "test_a_validation_with_no_room_for_its_work_says_so", 594);
-  run_test(test_more_checks_than_the_run_allows_end_it, "test_more_checks_than_the_run_allows_end_it", 602);
-  run_test(test_a_barrier_from_zero_grows_to_zero_and_the_checks_end, "test_a_barrier_from_zero_grows_to_zero_and_the_checks_end", 613);
-  run_test(test_own_changes_past_their_room_count_none, "test_own_changes_past_their_room_count_none", 623);
-  run_test(test_checks_past_their_text_keep_those_that_fit, "test_checks_past_their_text_keep_those_that_fit", 629);
+  run_test(test_a_clean_file_is_checked_once_in_a_copy_beside_it_and_reported_with_its_project, "test_a_clean_file_is_checked_once_in_a_copy_beside_it_and_reported_with_its_project", 404);
+  run_test(test_a_barrier_that_stops_the_check_grows_until_its_ceiling_and_each_check_is_written, "test_a_barrier_that_stops_the_check_grows_until_its_ceiling_and_each_check_is_written", 418);
+  run_test(test_the_checks_written_name_the_settings_the_errors_and_each_barrier_once, "test_the_checks_written_name_the_settings_the_errors_and_each_barrier_once", 432);
+  run_test(test_the_options_set_each_name_once_in_order_and_pass_over_lifts_that_are_not_defines, "test_the_options_set_each_name_once_in_order_and_pass_over_lifts_that_are_not_defines", 450);
+  run_test(test_a_lift_whose_name_passes_a_names_room_is_passed_over, "test_a_lift_whose_name_passes_a_names_room_is_passed_over", 465);
+  run_test(test_a_barrier_at_its_start_past_its_ceiling_is_stuck_and_the_checks_end, "test_a_barrier_at_its_start_past_its_ceiling_is_stuck_and_the_checks_end", 481);
+  run_test(test_a_step_that_would_wrap_saturates_at_the_ceiling, "test_a_step_that_would_wrap_saturates_at_the_ceiling", 489);
+  run_test(test_a_file_with_no_tool_plugin_says_so, "test_a_file_with_no_tool_plugin_says_so", 498);
+  run_test(test_a_file_that_cannot_be_read_or_is_not_utf8_says_so, "test_a_file_that_cannot_be_read_or_is_not_utf8_says_so", 505);
+  run_test(test_a_toolchain_the_manifest_does_not_hold_says_so, "test_a_toolchain_the_manifest_does_not_hold_says_so", 516);
+  run_test(test_a_toolchain_whose_program_is_not_found_names_it, "test_a_toolchain_whose_program_is_not_found_names_it", 523);
+  run_test(test_a_file_past_the_code_that_impero_holds_says_so, "test_a_file_past_the_code_that_impero_holds_says_so", 534);
+  run_test(test_a_copy_past_its_room_or_not_written_says_so_and_is_removed, "test_a_copy_past_its_room_or_not_written_says_so_and_is_removed", 541);
+  run_test(test_a_command_not_made_or_a_check_that_does_not_run_fails, "test_a_command_not_made_or_a_check_that_does_not_run_fails", 554);
+  run_test(test_a_file_with_no_project_above_it_reports_none, "test_a_file_with_no_project_above_it_reports_none", 566);
+  run_test(test_a_file_named_with_no_folder_or_stem_is_copied_where_it_is, "test_a_file_named_with_no_folder_or_stem_is_copied_where_it_is", 577);
+  run_test(test_an_empty_file_counts_no_lines, "test_an_empty_file_counts_no_lines", 587);
+  run_test(test_a_validation_with_no_room_for_its_work_says_so, "test_a_validation_with_no_room_for_its_work_says_so", 595);
+  run_test(test_more_checks_than_the_run_allows_end_it, "test_more_checks_than_the_run_allows_end_it", 603);
+  run_test(test_a_barrier_from_zero_grows_to_zero_and_the_checks_end, "test_a_barrier_from_zero_grows_to_zero_and_the_checks_end", 614);
+  run_test(test_own_changes_past_their_room_count_none, "test_own_changes_past_their_room_count_none", 624);
+  run_test(test_checks_past_their_text_keep_those_that_fit, "test_checks_past_their_text_keep_those_that_fit", 630);
 
   return UNITY_END();
 }

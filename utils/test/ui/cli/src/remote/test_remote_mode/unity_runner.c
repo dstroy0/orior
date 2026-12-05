@@ -2,14 +2,18 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
-#include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/remote/remote_mode.h"
 #include "ui/cli/src/remote/remote_programs.h"
 #include "ui/cli/src/remote/remote_symbols.h"
 #include "ui/cli/src/remote/remote_tree.h"
 #include "ui/cli/src/remote/remote_views.h"
+#include "includes/codecs/chacha20/chacha20.h"
+#include "includes/codecs/ed25519/x25519.h"
+#include "ui/cli/src/remote/remote_ssh.h"
+#include "ui/cli/src/servers/servers.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -40,6 +44,10 @@ extern void test_a_write_after_the_pipe_ended_keeps_it_ended(void);
 extern void test_a_message_past_every_place_of_the_ring_waits_for_room(void);
 extern void test_a_step_of_the_programs_alone_is_work(void);
 extern void test_the_modes_thread_turns_again_at_once_after_a_turn_that_worked(void);
+extern void test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link(void);
+extern void test_in_the_remote_mode_over_wsl_a_program_runs_in_the_distribution_and_its_output_and_code_cross_the_link(void);
+extern void test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder(void);
+extern void test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations(void);
 
 
 /*=======Mock Management=====*/
@@ -161,38 +169,50 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_modes_thread_turns_again_at_once_after_a_turn_that_worked");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_over_wsl_a_program_runs_in_the_distribution_and_its_output_and_code_cross_the_link");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/remote/test_remote_mode/test_remote_mode.c");
-  run_test(test_the_mode_over_ssh_joins_asks_for_the_tree_and_links_the_programs, "test_the_mode_over_ssh_joins_asks_for_the_tree_and_links_the_programs", 501);
-  run_test(test_the_mode_on_this_machine_runs_the_far_imp_itself, "test_the_mode_on_this_machine_runs_the_far_imp_itself", 514);
-  run_test(test_the_mode_over_docker_runs_the_ways_command, "test_the_mode_over_docker_runs_the_ways_command", 524);
-  run_test(test_a_way_of_no_name_the_mode_knows_names_the_host_alone, "test_a_way_of_no_name_the_mode_knows_names_the_host_alone", 533);
-  run_test(test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_the_join, "test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_the_join", 538);
-  run_test(test_a_way_with_no_room_for_its_words_says_so, "test_a_way_with_no_room_for_its_words_says_so", 550);
-  run_test(test_a_way_whose_address_finds_no_cell_after_its_words_did_gives_the_words_back, "test_a_way_whose_address_finds_no_cell_after_its_words_did_gives_the_words_back", 558);
-  run_test(test_an_ssh_that_does_not_begin_reports_why, "test_an_ssh_that_does_not_begin_reports_why", 566);
-  run_test(test_an_ssh_with_no_home_for_its_key_or_a_link_that_does_not_begin_fails, "test_an_ssh_with_no_home_for_its_key_or_a_link_that_does_not_begin_fails", 573);
-  run_test(test_a_mode_whose_thread_does_not_start_lets_every_part_go, "test_a_mode_whose_thread_does_not_start_lets_every_part_go", 585);
-  run_test(test_a_message_is_refused_where_the_mode_does_not_run, "test_a_message_is_refused_where_the_mode_does_not_run", 595);
-  run_test(test_each_message_queued_goes_into_the_link_in_order_and_the_programs_learn_theirs, "test_each_message_queued_goes_into_the_link_in_order_and_the_programs_learn_theirs", 601);
-  run_test(test_a_message_that_finds_the_link_busy_waits_for_the_next_turn, "test_a_message_that_finds_the_link_busy_waits_for_the_next_turn", 615);
-  run_test(test_a_message_whose_bytes_find_no_cell_waits_and_a_message_with_no_cell_is_refused, "test_a_message_whose_bytes_find_no_cell_waits_and_a_message_with_no_cell_is_refused", 627);
-  run_test(test_the_bodies_of_the_link_go_to_their_parts_and_a_new_session_asks_for_the_tree, "test_the_bodies_of_the_link_go_to_their_parts_and_a_new_session_asks_for_the_tree", 641);
-  run_test(test_a_lost_ssh_joins_again_once_its_moment_comes, "test_a_lost_ssh_joins_again_once_its_moment_comes", 655);
-  run_test(test_a_link_that_let_go_of_its_stream_is_joined_again, "test_a_link_that_let_go_of_its_stream_is_joined_again", 677);
-  run_test(test_the_ways_program_carries_the_link_on_its_pipes, "test_the_ways_program_carries_the_link_on_its_pipes", 687);
-  run_test(test_the_modes_thread_turns_until_the_mode_ends, "test_the_modes_thread_turns_until_the_mode_ends", 710);
-  run_test(test_a_mode_with_no_program_or_folder_named_begins_without_them, "test_a_mode_with_no_program_or_folder_named_begins_without_them", 719);
-  run_test(test_the_messages_that_wait_as_the_mode_ends_go_back_unsent, "test_the_messages_that_wait_as_the_mode_ends_go_back_unsent", 727);
-  run_test(test_a_turn_over_docker_while_joined_steps_no_ssh, "test_a_turn_over_docker_while_joined_steps_no_ssh", 740);
-  run_test(test_a_write_after_the_pipe_ended_keeps_it_ended, "test_a_write_after_the_pipe_ended_keeps_it_ended", 750);
-  run_test(test_a_message_past_every_place_of_the_ring_waits_for_room, "test_a_message_past_every_place_of_the_ring_waits_for_room", 768);
-  run_test(test_a_step_of_the_programs_alone_is_work, "test_a_step_of_the_programs_alone_is_work", 782);
-  run_test(test_the_modes_thread_turns_again_at_once_after_a_turn_that_worked, "test_the_modes_thread_turns_again_at_once_after_a_turn_that_worked", 789);
+  run_test(test_the_mode_over_ssh_joins_asks_for_the_tree_and_links_the_programs, "test_the_mode_over_ssh_joins_asks_for_the_tree_and_links_the_programs", 509);
+  run_test(test_the_mode_on_this_machine_runs_the_far_imp_itself, "test_the_mode_on_this_machine_runs_the_far_imp_itself", 522);
+  run_test(test_the_mode_over_docker_runs_the_ways_command, "test_the_mode_over_docker_runs_the_ways_command", 532);
+  run_test(test_a_way_of_no_name_the_mode_knows_names_the_host_alone, "test_a_way_of_no_name_the_mode_knows_names_the_host_alone", 541);
+  run_test(test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_the_join, "test_a_ways_command_past_its_room_or_a_program_that_does_not_start_fails_the_join", 546);
+  run_test(test_a_way_with_no_room_for_its_words_says_so, "test_a_way_with_no_room_for_its_words_says_so", 559);
+  run_test(test_a_way_whose_address_finds_no_cell_after_its_words_did_gives_the_words_back, "test_a_way_whose_address_finds_no_cell_after_its_words_did_gives_the_words_back", 567);
+  run_test(test_an_ssh_that_does_not_begin_reports_why, "test_an_ssh_that_does_not_begin_reports_why", 575);
+  run_test(test_an_ssh_with_no_home_for_its_key_or_a_link_that_does_not_begin_fails, "test_an_ssh_with_no_home_for_its_key_or_a_link_that_does_not_begin_fails", 582);
+  run_test(test_a_mode_whose_thread_does_not_start_lets_every_part_go, "test_a_mode_whose_thread_does_not_start_lets_every_part_go", 594);
+  run_test(test_a_message_is_refused_where_the_mode_does_not_run, "test_a_message_is_refused_where_the_mode_does_not_run", 605);
+  run_test(test_each_message_queued_goes_into_the_link_in_order_and_the_programs_learn_theirs, "test_each_message_queued_goes_into_the_link_in_order_and_the_programs_learn_theirs", 611);
+  run_test(test_a_message_that_finds_the_link_busy_waits_for_the_next_turn, "test_a_message_that_finds_the_link_busy_waits_for_the_next_turn", 625);
+  run_test(test_a_message_whose_bytes_find_no_cell_waits_and_a_message_with_no_cell_is_refused, "test_a_message_whose_bytes_find_no_cell_waits_and_a_message_with_no_cell_is_refused", 637);
+  run_test(test_the_bodies_of_the_link_go_to_their_parts_and_a_new_session_asks_for_the_tree, "test_the_bodies_of_the_link_go_to_their_parts_and_a_new_session_asks_for_the_tree", 651);
+  run_test(test_a_lost_ssh_joins_again_once_its_moment_comes, "test_a_lost_ssh_joins_again_once_its_moment_comes", 665);
+  run_test(test_a_link_that_let_go_of_its_stream_is_joined_again, "test_a_link_that_let_go_of_its_stream_is_joined_again", 687);
+  run_test(test_the_ways_program_carries_the_link_on_its_pipes, "test_the_ways_program_carries_the_link_on_its_pipes", 697);
+  run_test(test_the_modes_thread_turns_until_the_mode_ends, "test_the_modes_thread_turns_until_the_mode_ends", 720);
+  run_test(test_a_mode_with_no_program_or_folder_named_begins_without_them, "test_a_mode_with_no_program_or_folder_named_begins_without_them", 729);
+  run_test(test_the_messages_that_wait_as_the_mode_ends_go_back_unsent, "test_the_messages_that_wait_as_the_mode_ends_go_back_unsent", 737);
+  run_test(test_a_turn_over_docker_while_joined_steps_no_ssh, "test_a_turn_over_docker_while_joined_steps_no_ssh", 750);
+  run_test(test_a_write_after_the_pipe_ended_keeps_it_ended, "test_a_write_after_the_pipe_ended_keeps_it_ended", 760);
+  run_test(test_a_message_past_every_place_of_the_ring_waits_for_room, "test_a_message_past_every_place_of_the_ring_waits_for_room", 778);
+  run_test(test_a_step_of_the_programs_alone_is_work, "test_a_step_of_the_programs_alone_is_work", 792);
+  run_test(test_the_modes_thread_turns_again_at_once_after_a_turn_that_worked, "test_the_modes_thread_turns_again_at_once_after_a_turn_that_worked", 799);
+  run_test(test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link, "test_in_the_remote_mode_over_docker_a_program_runs_in_the_container_and_its_output_and_code_cross_the_link", 932);
+  run_test(test_in_the_remote_mode_over_wsl_a_program_runs_in_the_distribution_and_its_output_and_code_cross_the_link, "test_in_the_remote_mode_over_wsl_a_program_runs_in_the_distribution_and_its_output_and_code_cross_the_link", 944);
+  run_test(test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder, "test_in_the_remote_mode_the_far_tree_comes_whole_and_lists_each_folder", 956);
+  run_test(test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations, "test_in_the_remote_mode_the_far_tree_answers_an_ask_of_its_declarations", 1002);
 
   return UNITY_END();
 }

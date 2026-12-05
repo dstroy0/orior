@@ -10,6 +10,13 @@
 #include "ui/cli/src/remote/remote_ssh.h"
 #include "ui/cli/src/text/base64.h"
 #include "ui/cli/src/text/digest.h"
+#include "ui/cli/src/comms/link.h"
+#include "ui/cli/src/remote/remote_mode.h"
+#include "ui/cli/src/remote/remote_programs.h"
+#include "ui/cli/src/remote/remote_symbols.h"
+#include "ui/cli/src/remote/remote_tree.h"
+#include "ui/cli/src/remote/remote_views.h"
+#include "ui/cli/src/servers/servers.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -72,6 +79,9 @@ extern void test_the_transport_starts_a_new_exchange_once_the_keys_carry_their_b
 extern void test_the_transport_reads_the_data_and_gives_the_window_back_at_half(void);
 extern void test_the_transport_reads_the_end_once_the_data_is_gone(void);
 extern void test_the_end_closes_the_connection_once_and_leaves_no_key(void);
+extern void test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes(void);
+extern void test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection(void);
+extern void test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each(void);
 
 
 /*=======Mock Management=====*/
@@ -257,70 +267,79 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_end_closes_the_connection_once_and_leaves_no_key");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/remote/test_remote_ssh/test_remote_ssh.c");
-  run_test(test_a_begin_reads_the_key_and_the_host_key_and_starts_the_connection, "test_a_begin_reads_the_key_and_the_host_key_and_starts_the_connection", 911);
-  run_test(test_a_begin_on_another_port_names_the_host_in_brackets, "test_a_begin_on_another_port_names_the_host_in_brackets", 923);
-  run_test(test_a_key_that_cannot_be_read_says_so, "test_a_key_that_cannot_be_read_says_so", 936);
-  run_test(test_a_key_outside_the_frame_of_openssh_is_no_key, "test_a_key_outside_the_frame_of_openssh_is_no_key", 943);
-  run_test(test_a_key_whose_bytes_break_its_format_is_no_key, "test_a_key_whose_bytes_break_its_format_is_no_key", 958);
-  run_test(test_a_key_that_a_passphrase_locks_says_so, "test_a_key_that_a_passphrase_locks_says_so", 985);
-  run_test(test_known_hosts_that_cannot_be_read_names_no_key, "test_known_hosts_that_cannot_be_read_names_no_key", 994);
-  run_test(test_known_hosts_finds_the_key_on_a_hashed_line_past_the_others, "test_known_hosts_finds_the_key_on_a_hashed_line_past_the_others", 1011);
-  run_test(test_known_hosts_takes_a_salt_as_long_as_the_block_of_its_hash, "test_known_hosts_takes_a_salt_as_long_as_the_block_of_its_hash", 1024);
-  run_test(test_known_hosts_finds_the_hashed_name_of_a_host_on_another_port, "test_known_hosts_finds_the_hashed_name_of_a_host_on_another_port", 1033);
-  run_test(test_known_hosts_passes_over_names_and_keys_that_do_not_hold, "test_known_hosts_passes_over_names_and_keys_that_do_not_hold", 1040);
-  run_test(test_a_connection_that_cannot_begin_says_so, "test_a_connection_that_cannot_begin_says_so", 1073);
-  run_test(test_the_paths_come_from_the_home_of_the_reader, "test_the_paths_come_from_the_home_of_the_reader", 1082);
-  run_test(test_a_home_past_the_room_of_a_path_gives_no_paths, "test_a_home_past_the_room_of_a_path_gives_no_paths", 1098);
-  run_test(test_a_step_of_a_client_that_did_not_begin_or_failed_does_no_work, "test_a_step_of_a_client_that_did_not_begin_or_failed_does_no_work", 1117);
-  run_test(test_a_step_waits_for_the_connection_and_then_sends_the_version, "test_a_step_waits_for_the_connection_and_then_sends_the_version", 1128);
-  run_test(test_a_connection_that_fails_fails_the_client, "test_a_connection_that_fails_fails_the_client", 1140);
-  run_test(test_the_version_comes_after_the_servers_own_lines, "test_the_version_comes_after_the_servers_own_lines", 1148);
-  run_test(test_a_version_still_on_its_way_waits_and_a_long_line_with_none_fails, "test_a_version_still_on_its_way_waits_and_a_long_line_with_none_fails", 1157);
-  run_test(test_a_version_past_its_room_fails, "test_a_version_past_its_room_fails", 1173);
-  run_test(test_the_client_signs_in_and_opens_its_channel_and_runs_its_command, "test_the_client_signs_in_and_opens_its_channel_and_runs_its_command", 1188);
-  run_test(test_the_client_takes_the_old_name_of_the_exchange_from_a_list, "test_the_client_takes_the_old_name_of_the_exchange_from_a_list", 1199);
-  run_test(test_a_connection_that_ends_fails_the_client_before_its_channel_opens_and_ends_it_after, "test_a_connection_that_ends_fails_the_client_before_its_channel_opens_and_ends_it_after", 1205);
-  run_test(test_a_write_that_meets_the_end_fails_the_client_and_a_short_one_waits, "test_a_write_that_meets_the_end_fails_the_client_and_a_short_one_waits", 1219);
-  run_test(test_a_channel_that_does_not_open_in_its_time_fails_the_client, "test_a_channel_that_does_not_open_in_its_time_fails_the_client", 1231);
-  run_test(test_a_packet_whose_count_breaks_the_protocol_fails_the_client, "test_a_packet_whose_count_breaks_the_protocol_fails_the_client", 1246);
-  run_test(test_a_packet_still_on_its_way_waits, "test_a_packet_still_on_its_way_waits", 1262);
-  run_test(test_a_packet_whose_padding_or_payload_passes_its_bound_fails_the_client, "test_a_packet_whose_padding_or_payload_passes_its_bound_fails_the_client", 1274);
-  run_test(test_an_empty_packet_ends_the_turn_and_a_turn_with_no_cell_reads_none, "test_an_empty_packet_ends_the_turn_and_a_turn_with_no_cell_reads_none", 1293);
-  run_test(test_a_sealed_packet_whose_tag_breaks_fails_the_client, "test_a_sealed_packet_whose_tag_breaks_fails_the_client", 1307);
-  run_test(test_an_offer_past_its_bound_fails_the_client, "test_an_offer_past_its_bound_fails_the_client", 1318);
-  run_test(test_an_offer_with_no_algorithm_of_the_client_fails_it, "test_an_offer_with_no_algorithm_of_the_client_fails_it", 1328);
-  run_test(test_a_reply_that_breaks_the_protocol_fails_the_client, "test_a_reply_that_breaks_the_protocol_fails_the_client", 1368);
-  run_test(test_a_reply_with_another_host_key_fails_the_client, "test_a_reply_with_another_host_key_fails_the_client", 1388);
-  run_test(test_a_reply_whose_key_gives_no_secret_fails_the_client, "test_a_reply_whose_key_gives_no_secret_fails_the_client", 1397);
-  run_test(test_a_reply_whose_signature_does_not_verify_fails_the_client, "test_a_reply_whose_signature_does_not_verify_fails_the_client", 1404);
-  run_test(test_the_messages_that_say_no_more_change_nothing, "test_the_messages_that_say_no_more_change_nothing", 1413);
-  run_test(test_a_disconnect_fails_the_client_with_its_reason_cut_to_its_room, "test_a_disconnect_fails_the_client_with_its_reason_cut_to_its_room", 1426);
-  run_test(test_a_disconnect_with_a_short_reason_gives_all_of_it, "test_a_disconnect_with_a_short_reason_gives_all_of_it", 1440);
-  run_test(test_a_global_request_that_wants_an_answer_gets_a_refusal, "test_a_global_request_that_wants_an_answer_gets_a_refusal", 1457);
-  run_test(test_a_refused_sign_in_channel_or_command_fails_the_client, "test_a_refused_sign_in_channel_or_command_fails_the_client", 1473);
-  run_test(test_the_channel_takes_its_window_its_data_and_its_errors, "test_the_channel_takes_its_window_its_data_and_its_errors", 1490);
-  run_test(test_data_past_the_window_fails_the_client_once_the_read_data_makes_no_room, "test_data_past_the_window_fails_the_client_once_the_read_data_makes_no_room", 1518);
-  run_test(test_a_channel_request_that_wants_an_answer_gets_a_refusal, "test_a_channel_request_that_wants_an_answer_gets_a_refusal", 1540);
-  run_test(test_the_end_of_the_channel_ends_the_client, "test_the_end_of_the_channel_ends_the_client", 1555);
-  run_test(test_a_close_before_the_command_runs_fails_the_client, "test_a_close_before_the_command_runs_fails_the_client", 1573);
-  run_test(test_a_packet_past_the_room_of_the_buffer_fails_the_client, "test_a_packet_past_the_room_of_the_buffer_fails_the_client", 1586);
-  run_test(test_a_new_exchange_by_time_keeps_its_answers_back_until_it_ends, "test_a_new_exchange_by_time_keeps_its_answers_back_until_it_ends", 1603);
-  run_test(test_a_new_exchange_that_the_server_starts_goes_on_through, "test_a_new_exchange_that_the_server_starts_goes_on_through", 1631);
-  run_test(test_a_new_exchange_by_bytes_starts_on_a_step, "test_a_new_exchange_by_bytes_starts_on_a_step", 1640);
-  run_test(test_a_newkeys_with_no_reply_leaves_the_exchange_open, "test_a_newkeys_with_no_reply_leaves_the_exchange_open", 1649);
-  run_test(test_the_transport_writes_nothing_before_the_channel_opens_and_ends_with_the_client, "test_the_transport_writes_nothing_before_the_channel_opens_and_ends_with_the_client", 1662);
-  run_test(test_the_transport_writes_as_far_as_the_window_the_packet_and_the_data_reach, "test_the_transport_writes_as_far_as_the_window_the_packet_and_the_data_reach", 1673);
-  run_test(test_the_transport_writes_nothing_past_the_buffer_or_without_a_cell, "test_the_transport_writes_nothing_past_the_buffer_or_without_a_cell", 1690);
-  run_test(test_the_transport_starts_a_new_exchange_once_the_keys_carry_their_bytes, "test_the_transport_starts_a_new_exchange_once_the_keys_carry_their_bytes", 1701);
-  run_test(test_the_transport_reads_the_data_and_gives_the_window_back_at_half, "test_the_transport_reads_the_data_and_gives_the_window_back_at_half", 1711);
-  run_test(test_the_transport_reads_the_end_once_the_data_is_gone, "test_the_transport_reads_the_end_once_the_data_is_gone", 1733);
-  run_test(test_the_end_closes_the_connection_once_and_leaves_no_key, "test_the_end_closes_the_connection_once_and_leaves_no_key", 1754);
+  run_test(test_a_begin_reads_the_key_and_the_host_key_and_starts_the_connection, "test_a_begin_reads_the_key_and_the_host_key_and_starts_the_connection", 923);
+  run_test(test_a_begin_on_another_port_names_the_host_in_brackets, "test_a_begin_on_another_port_names_the_host_in_brackets", 935);
+  run_test(test_a_key_that_cannot_be_read_says_so, "test_a_key_that_cannot_be_read_says_so", 948);
+  run_test(test_a_key_outside_the_frame_of_openssh_is_no_key, "test_a_key_outside_the_frame_of_openssh_is_no_key", 955);
+  run_test(test_a_key_whose_bytes_break_its_format_is_no_key, "test_a_key_whose_bytes_break_its_format_is_no_key", 970);
+  run_test(test_a_key_that_a_passphrase_locks_says_so, "test_a_key_that_a_passphrase_locks_says_so", 997);
+  run_test(test_known_hosts_that_cannot_be_read_names_no_key, "test_known_hosts_that_cannot_be_read_names_no_key", 1006);
+  run_test(test_known_hosts_finds_the_key_on_a_hashed_line_past_the_others, "test_known_hosts_finds_the_key_on_a_hashed_line_past_the_others", 1023);
+  run_test(test_known_hosts_takes_a_salt_as_long_as_the_block_of_its_hash, "test_known_hosts_takes_a_salt_as_long_as_the_block_of_its_hash", 1036);
+  run_test(test_known_hosts_finds_the_hashed_name_of_a_host_on_another_port, "test_known_hosts_finds_the_hashed_name_of_a_host_on_another_port", 1045);
+  run_test(test_known_hosts_passes_over_names_and_keys_that_do_not_hold, "test_known_hosts_passes_over_names_and_keys_that_do_not_hold", 1052);
+  run_test(test_a_connection_that_cannot_begin_says_so, "test_a_connection_that_cannot_begin_says_so", 1085);
+  run_test(test_the_paths_come_from_the_home_of_the_reader, "test_the_paths_come_from_the_home_of_the_reader", 1094);
+  run_test(test_a_home_past_the_room_of_a_path_gives_no_paths, "test_a_home_past_the_room_of_a_path_gives_no_paths", 1110);
+  run_test(test_a_step_of_a_client_that_did_not_begin_or_failed_does_no_work, "test_a_step_of_a_client_that_did_not_begin_or_failed_does_no_work", 1129);
+  run_test(test_a_step_waits_for_the_connection_and_then_sends_the_version, "test_a_step_waits_for_the_connection_and_then_sends_the_version", 1140);
+  run_test(test_a_connection_that_fails_fails_the_client, "test_a_connection_that_fails_fails_the_client", 1152);
+  run_test(test_the_version_comes_after_the_servers_own_lines, "test_the_version_comes_after_the_servers_own_lines", 1160);
+  run_test(test_a_version_still_on_its_way_waits_and_a_long_line_with_none_fails, "test_a_version_still_on_its_way_waits_and_a_long_line_with_none_fails", 1169);
+  run_test(test_a_version_past_its_room_fails, "test_a_version_past_its_room_fails", 1185);
+  run_test(test_the_client_signs_in_and_opens_its_channel_and_runs_its_command, "test_the_client_signs_in_and_opens_its_channel_and_runs_its_command", 1200);
+  run_test(test_the_client_takes_the_old_name_of_the_exchange_from_a_list, "test_the_client_takes_the_old_name_of_the_exchange_from_a_list", 1211);
+  run_test(test_a_connection_that_ends_fails_the_client_before_its_channel_opens_and_ends_it_after, "test_a_connection_that_ends_fails_the_client_before_its_channel_opens_and_ends_it_after", 1217);
+  run_test(test_a_write_that_meets_the_end_fails_the_client_and_a_short_one_waits, "test_a_write_that_meets_the_end_fails_the_client_and_a_short_one_waits", 1231);
+  run_test(test_a_channel_that_does_not_open_in_its_time_fails_the_client, "test_a_channel_that_does_not_open_in_its_time_fails_the_client", 1243);
+  run_test(test_a_packet_whose_count_breaks_the_protocol_fails_the_client, "test_a_packet_whose_count_breaks_the_protocol_fails_the_client", 1258);
+  run_test(test_a_packet_still_on_its_way_waits, "test_a_packet_still_on_its_way_waits", 1274);
+  run_test(test_a_packet_whose_padding_or_payload_passes_its_bound_fails_the_client, "test_a_packet_whose_padding_or_payload_passes_its_bound_fails_the_client", 1286);
+  run_test(test_an_empty_packet_ends_the_turn_and_a_turn_with_no_cell_reads_none, "test_an_empty_packet_ends_the_turn_and_a_turn_with_no_cell_reads_none", 1305);
+  run_test(test_a_sealed_packet_whose_tag_breaks_fails_the_client, "test_a_sealed_packet_whose_tag_breaks_fails_the_client", 1319);
+  run_test(test_an_offer_past_its_bound_fails_the_client, "test_an_offer_past_its_bound_fails_the_client", 1330);
+  run_test(test_an_offer_with_no_algorithm_of_the_client_fails_it, "test_an_offer_with_no_algorithm_of_the_client_fails_it", 1340);
+  run_test(test_a_reply_that_breaks_the_protocol_fails_the_client, "test_a_reply_that_breaks_the_protocol_fails_the_client", 1380);
+  run_test(test_a_reply_with_another_host_key_fails_the_client, "test_a_reply_with_another_host_key_fails_the_client", 1400);
+  run_test(test_a_reply_whose_key_gives_no_secret_fails_the_client, "test_a_reply_whose_key_gives_no_secret_fails_the_client", 1409);
+  run_test(test_a_reply_whose_signature_does_not_verify_fails_the_client, "test_a_reply_whose_signature_does_not_verify_fails_the_client", 1416);
+  run_test(test_the_messages_that_say_no_more_change_nothing, "test_the_messages_that_say_no_more_change_nothing", 1425);
+  run_test(test_a_disconnect_fails_the_client_with_its_reason_cut_to_its_room, "test_a_disconnect_fails_the_client_with_its_reason_cut_to_its_room", 1438);
+  run_test(test_a_disconnect_with_a_short_reason_gives_all_of_it, "test_a_disconnect_with_a_short_reason_gives_all_of_it", 1452);
+  run_test(test_a_global_request_that_wants_an_answer_gets_a_refusal, "test_a_global_request_that_wants_an_answer_gets_a_refusal", 1469);
+  run_test(test_a_refused_sign_in_channel_or_command_fails_the_client, "test_a_refused_sign_in_channel_or_command_fails_the_client", 1485);
+  run_test(test_the_channel_takes_its_window_its_data_and_its_errors, "test_the_channel_takes_its_window_its_data_and_its_errors", 1502);
+  run_test(test_data_past_the_window_fails_the_client_once_the_read_data_makes_no_room, "test_data_past_the_window_fails_the_client_once_the_read_data_makes_no_room", 1530);
+  run_test(test_a_channel_request_that_wants_an_answer_gets_a_refusal, "test_a_channel_request_that_wants_an_answer_gets_a_refusal", 1552);
+  run_test(test_the_end_of_the_channel_ends_the_client, "test_the_end_of_the_channel_ends_the_client", 1567);
+  run_test(test_a_close_before_the_command_runs_fails_the_client, "test_a_close_before_the_command_runs_fails_the_client", 1585);
+  run_test(test_a_packet_past_the_room_of_the_buffer_fails_the_client, "test_a_packet_past_the_room_of_the_buffer_fails_the_client", 1598);
+  run_test(test_a_new_exchange_by_time_keeps_its_answers_back_until_it_ends, "test_a_new_exchange_by_time_keeps_its_answers_back_until_it_ends", 1615);
+  run_test(test_a_new_exchange_that_the_server_starts_goes_on_through, "test_a_new_exchange_that_the_server_starts_goes_on_through", 1643);
+  run_test(test_a_new_exchange_by_bytes_starts_on_a_step, "test_a_new_exchange_by_bytes_starts_on_a_step", 1652);
+  run_test(test_a_newkeys_with_no_reply_leaves_the_exchange_open, "test_a_newkeys_with_no_reply_leaves_the_exchange_open", 1661);
+  run_test(test_the_transport_writes_nothing_before_the_channel_opens_and_ends_with_the_client, "test_the_transport_writes_nothing_before_the_channel_opens_and_ends_with_the_client", 1674);
+  run_test(test_the_transport_writes_as_far_as_the_window_the_packet_and_the_data_reach, "test_the_transport_writes_as_far_as_the_window_the_packet_and_the_data_reach", 1685);
+  run_test(test_the_transport_writes_nothing_past_the_buffer_or_without_a_cell, "test_the_transport_writes_nothing_past_the_buffer_or_without_a_cell", 1702);
+  run_test(test_the_transport_starts_a_new_exchange_once_the_keys_carry_their_bytes, "test_the_transport_starts_a_new_exchange_once_the_keys_carry_their_bytes", 1713);
+  run_test(test_the_transport_reads_the_data_and_gives_the_window_back_at_half, "test_the_transport_reads_the_data_and_gives_the_window_back_at_half", 1723);
+  run_test(test_the_transport_reads_the_end_once_the_data_is_gone, "test_the_transport_reads_the_end_once_the_data_is_gone", 1745);
+  run_test(test_the_end_closes_the_connection_once_and_leaves_no_key, "test_the_end_closes_the_connection_once_and_leaves_no_key", 1766);
+  run_test(test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes, "test_the_client_signs_in_on_the_far_host_and_reads_what_its_command_writes", 1943);
+  run_test(test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection, "test_the_link_runs_over_the_client_to_the_far_host_and_goes_on_over_a_new_connection", 1948);
+  run_test(test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each, "test_the_client_starts_new_exchanges_of_keys_and_the_link_goes_on_through_each", 1990);
 
   return UNITY_END();
 }

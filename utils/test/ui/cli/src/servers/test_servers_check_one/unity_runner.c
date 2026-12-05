@@ -3,6 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/servers/servers_internal.h"
+#include "embed_atomic.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -32,6 +34,10 @@ extern void test_a_gather_past_its_room_saves_nothing_of_the_window(void);
 extern void test_a_sliced_file_whose_diagnostics_pass_their_room_passes_none_on(void);
 extern void test_a_wake_inside_the_quiet_starts_the_quiet_again(void);
 extern void test_a_refusal_that_another_checker_recorded_counts_once(void);
+extern void test_a_files_diagnostics_wake_the_checker_waiting_on_it(void);
+extern void test_diagnostics_after_a_release_pass_on_and_its_clearing_does_not_however_its_uri_is_written(void);
+extern void test_a_released_files_diagnostics_are_stored(void);
+extern void test_a_clearing_after_the_release_ends_passes_on(void);
 
 
 /*=======Mock Management=====*/
@@ -151,37 +157,49 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_refusal_that_another_checker_recorded_counts_once");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_diagnostics_wake_the_checker_waiting_on_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_diagnostics_after_a_release_pass_on_and_its_clearing_does_not_however_its_uri_is_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_released_files_diagnostics_are_stored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_clearing_after_the_release_ends_passes_on");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_check_one/test_servers_check_one.c");
-  run_test(test_the_check_keeps_the_files_that_it_opens_until_it_clears_them, "test_the_check_keeps_the_files_that_it_opens_until_it_clears_them", 410);
-  run_test(test_a_file_let_go_is_known_once, "test_a_file_let_go_is_known_once", 422);
-  run_test(test_a_wake_reaches_the_checker_that_waits_on_its_file, "test_a_wake_reaches_the_checker_that_waits_on_its_file", 434);
-  run_test(test_a_gather_reaches_the_checker_that_gathers_its_file, "test_a_gather_reaches_the_checker_that_gathers_its_file", 447);
-  run_test(test_a_reread_asks_again_for_each_file_that_the_editor_opens, "test_a_reread_asks_again_for_each_file_that_the_editor_opens", 463);
-  run_test(test_a_file_goes_to_its_server_and_its_diagnostics_to_the_sink, "test_a_file_goes_to_its_server_and_its_diagnostics_to_the_sink", 478);
-  run_test(test_a_file_that_the_editor_opens_goes_as_a_change_or_not_at_all, "test_a_file_that_the_editor_opens_goes_as_a_change_or_not_at_all", 487);
-  run_test(test_a_file_that_its_server_refuses_ends_the_check_of_it, "test_a_file_that_its_server_refuses_ends_the_check_of_it", 497);
-  run_test(test_a_file_that_the_editor_took_during_the_request_stays_open, "test_a_file_that_the_editor_took_during_the_request_stays_open", 512);
-  run_test(test_a_file_that_cannot_be_checked_is_let_go_where_the_check_opened_it, "test_a_file_that_cannot_be_checked_is_let_go_where_the_check_opened_it", 519);
-  run_test(test_an_answer_that_is_no_full_report_passes_nothing_on, "test_an_answer_that_is_no_full_report_passes_nothing_on", 540);
-  run_test(test_an_answer_with_no_list_of_items_passes_an_empty_list, "test_an_answer_with_no_list_of_items_passes_an_empty_list", 553);
-  run_test(test_a_server_that_refuses_the_query_is_waited_on_for_its_diagnostics, "test_a_server_that_refuses_the_query_is_waited_on_for_its_diagnostics", 565);
-  run_test(test_a_server_that_did_not_answer_in_time_is_not_refused, "test_a_server_that_did_not_answer_in_time_is_not_refused", 581);
-  run_test(test_the_servers_that_refuse_keep_their_room, "test_the_servers_that_refuse_keep_their_room", 589);
-  run_test(test_a_sliced_file_gathers_the_diagnostics_of_each_window_s_own_lines, "test_a_sliced_file_gathers_the_diagnostics_of_each_window_s_own_lines", 602);
-  run_test(test_a_sliced_window_with_no_diagnostics_passes_an_empty_list, "test_a_sliced_window_with_no_diagnostics_passes_an_empty_list", 615);
-  run_test(test_a_sliced_file_that_the_editor_takes_or_its_server_refuses_stops, "test_a_sliced_file_that_the_editor_takes_or_its_server_refuses_stops", 626);
-  run_test(test_a_sliced_file_whose_cut_fails_or_finds_no_cell_passes_nothing_on, "test_a_sliced_file_whose_cut_fails_or_finds_no_cell_passes_nothing_on", 647);
-  run_test(test_a_sliced_file_that_the_editor_took_during_the_cut_keeps_its_diagnostics_back, "test_a_sliced_file_that_the_editor_took_during_the_cut_keeps_its_diagnostics_back", 662);
-  run_test(test_a_sliced_window_whose_copy_finds_no_cell_saves_nothing, "test_a_sliced_window_whose_copy_finds_no_cell_saves_nothing", 681);
-  run_test(test_a_gather_past_its_room_saves_nothing_of_the_window, "test_a_gather_past_its_room_saves_nothing_of_the_window", 708);
-  run_test(test_a_sliced_file_whose_diagnostics_pass_their_room_passes_none_on, "test_a_sliced_file_whose_diagnostics_pass_their_room_passes_none_on", 717);
-  run_test(test_a_wake_inside_the_quiet_starts_the_quiet_again, "test_a_wake_inside_the_quiet_starts_the_quiet_again", 734);
-  run_test(test_a_refusal_that_another_checker_recorded_counts_once, "test_a_refusal_that_another_checker_recorded_counts_once", 750);
+  run_test(test_the_check_keeps_the_files_that_it_opens_until_it_clears_them, "test_the_check_keeps_the_files_that_it_opens_until_it_clears_them", 418);
+  run_test(test_a_file_let_go_is_known_once, "test_a_file_let_go_is_known_once", 430);
+  run_test(test_a_wake_reaches_the_checker_that_waits_on_its_file, "test_a_wake_reaches_the_checker_that_waits_on_its_file", 442);
+  run_test(test_a_gather_reaches_the_checker_that_gathers_its_file, "test_a_gather_reaches_the_checker_that_gathers_its_file", 455);
+  run_test(test_a_reread_asks_again_for_each_file_that_the_editor_opens, "test_a_reread_asks_again_for_each_file_that_the_editor_opens", 471);
+  run_test(test_a_file_goes_to_its_server_and_its_diagnostics_to_the_sink, "test_a_file_goes_to_its_server_and_its_diagnostics_to_the_sink", 486);
+  run_test(test_a_file_that_the_editor_opens_goes_as_a_change_or_not_at_all, "test_a_file_that_the_editor_opens_goes_as_a_change_or_not_at_all", 495);
+  run_test(test_a_file_that_its_server_refuses_ends_the_check_of_it, "test_a_file_that_its_server_refuses_ends_the_check_of_it", 505);
+  run_test(test_a_file_that_the_editor_took_during_the_request_stays_open, "test_a_file_that_the_editor_took_during_the_request_stays_open", 520);
+  run_test(test_a_file_that_cannot_be_checked_is_let_go_where_the_check_opened_it, "test_a_file_that_cannot_be_checked_is_let_go_where_the_check_opened_it", 527);
+  run_test(test_an_answer_that_is_no_full_report_passes_nothing_on, "test_an_answer_that_is_no_full_report_passes_nothing_on", 548);
+  run_test(test_an_answer_with_no_list_of_items_passes_an_empty_list, "test_an_answer_with_no_list_of_items_passes_an_empty_list", 561);
+  run_test(test_a_server_that_refuses_the_query_is_waited_on_for_its_diagnostics, "test_a_server_that_refuses_the_query_is_waited_on_for_its_diagnostics", 573);
+  run_test(test_a_server_that_did_not_answer_in_time_is_not_refused, "test_a_server_that_did_not_answer_in_time_is_not_refused", 589);
+  run_test(test_the_servers_that_refuse_keep_their_room, "test_the_servers_that_refuse_keep_their_room", 597);
+  run_test(test_a_sliced_file_gathers_the_diagnostics_of_each_window_s_own_lines, "test_a_sliced_file_gathers_the_diagnostics_of_each_window_s_own_lines", 610);
+  run_test(test_a_sliced_window_with_no_diagnostics_passes_an_empty_list, "test_a_sliced_window_with_no_diagnostics_passes_an_empty_list", 623);
+  run_test(test_a_sliced_file_that_the_editor_takes_or_its_server_refuses_stops, "test_a_sliced_file_that_the_editor_takes_or_its_server_refuses_stops", 634);
+  run_test(test_a_sliced_file_whose_cut_fails_or_finds_no_cell_passes_nothing_on, "test_a_sliced_file_whose_cut_fails_or_finds_no_cell_passes_nothing_on", 655);
+  run_test(test_a_sliced_file_that_the_editor_took_during_the_cut_keeps_its_diagnostics_back, "test_a_sliced_file_that_the_editor_took_during_the_cut_keeps_its_diagnostics_back", 670);
+  run_test(test_a_sliced_window_whose_copy_finds_no_cell_saves_nothing, "test_a_sliced_window_whose_copy_finds_no_cell_saves_nothing", 689);
+  run_test(test_a_gather_past_its_room_saves_nothing_of_the_window, "test_a_gather_past_its_room_saves_nothing_of_the_window", 716);
+  run_test(test_a_sliced_file_whose_diagnostics_pass_their_room_passes_none_on, "test_a_sliced_file_whose_diagnostics_pass_their_room_passes_none_on", 725);
+  run_test(test_a_wake_inside_the_quiet_starts_the_quiet_again, "test_a_wake_inside_the_quiet_starts_the_quiet_again", 742);
+  run_test(test_a_refusal_that_another_checker_recorded_counts_once, "test_a_refusal_that_another_checker_recorded_counts_once", 758);
+  run_test(test_a_files_diagnostics_wake_the_checker_waiting_on_it, "test_a_files_diagnostics_wake_the_checker_waiting_on_it", 923);
+  run_test(test_diagnostics_after_a_release_pass_on_and_its_clearing_does_not_however_its_uri_is_written, "test_diagnostics_after_a_release_pass_on_and_its_clearing_does_not_however_its_uri_is_written", 929);
+  run_test(test_a_released_files_diagnostics_are_stored, "test_a_released_files_diagnostics_are_stored", 935);
+  run_test(test_a_clearing_after_the_release_ends_passes_on, "test_a_clearing_after_the_release_ends_passes_on", 941);
 
   return UNITY_END();
 }

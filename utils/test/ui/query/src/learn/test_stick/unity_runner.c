@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/query/src/query_loops.h"
+#include "ui/query/src/learn/learn_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -28,6 +29,19 @@ extern void test_the_engine_s_codes_with_no_cell_for_their_list_end_the_run(void
 extern void test_the_engine_s_codes_with_no_room_to_list_them_read_none(void);
 extern void test_a_read_passes_its_words_to_the_reader(void);
 extern void test_a_read_with_no_reader_or_run_or_end_answers_minus_one(void);
+extern void test_the_sticks_text_is_found_by_its_name(void);
+extern void test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes(void);
+extern void test_windows_the_sticks_path_has_its_drive(void);
+extern void test_posix_the_sticks_path_starts_at_the_root(void);
+extern void test_the_same_text_is_not_compiled_again(void);
+extern void test_a_changed_text_is_compiled_again(void);
+extern void test_a_missing_container_is_compiled(void);
+extern void test_the_stick_with_no_words_reads_the_vendors_read_state(void);
+extern void test_the_stick_reads_vendor(void);
+extern void test_the_stick_reads_engine(void);
+extern void test_the_stick_reads_read_with_its_words(void);
+extern void test_the_stick_refuses_engine_with_more_words(void);
+extern void test_the_stick_refuses_an_unknown_word(void);
 
 
 /*=======Mock Management=====*/
@@ -137,32 +151,71 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_read_with_no_reader_or_run_or_end_answers_minus_one");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_sticks_text_is_found_by_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_the_sticks_path_has_its_drive");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_the_sticks_path_starts_at_the_root");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_same_text_is_not_compiled_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_changed_text_is_compiled_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_missing_container_is_compiled");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_with_no_words_reads_the_vendors_read_state");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_reads_vendor");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_reads_engine");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_reads_read_with_its_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_refuses_engine_with_more_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_refuses_an_unknown_word");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_stick/test_stick.c");
-  run_test(test_the_words_name_the_vendor_the_engine_or_a_read, "test_the_words_name_the_vendor_the_engine_or_a_read", 317);
-  run_test(test_the_paths_lie_in_the_stick_s_folder_of_the_tree, "test_the_paths_lie_in_the_stick_s_folder_of_the_tree", 334);
-  run_test(test_a_stick_changes_where_its_text_or_its_container_differs, "test_a_stick_changes_where_its_text_or_its_container_differs", 342);
-  run_test(test_the_vendor_s_stick_compiles_lists_and_reads_its_record, "test_the_vendor_s_stick_compiles_lists_and_reads_its_record", 365);
-  run_test(test_an_unchanged_stick_keeps_nvcc_s_container, "test_an_unchanged_stick_keeps_nvcc_s_container", 376);
-  run_test(test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once, "test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once", 388);
-  run_test(test_the_vendor_s_stick_whose_folder_cannot_be_made_says_so, "test_the_vendor_s_stick_whose_folder_cannot_be_made_says_so", 404);
-  run_test(test_each_program_of_the_vendor_that_the_system_lacks_ends_the_read, "test_each_program_of_the_vendor_that_the_system_lacks_ends_the_read", 412);
-  run_test(test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_read, "test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_read", 425);
-  run_test(test_a_listing_that_the_run_does_not_hold_or_file_ends_the_read, "test_a_listing_that_the_run_does_not_hold_or_file_ends_the_read", 446);
-  run_test(test_a_new_text_that_cannot_take_the_old_one_s_place_says_so, "test_a_new_text_that_cannot_take_the_old_one_s_place_says_so", 459);
-  run_test(test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them, "test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them", 473);
-  run_test(test_the_engine_s_stick_with_no_tool_or_folder_or_run_ends_at_once, "test_the_engine_s_stick_with_no_tool_or_folder_or_run_ends_at_once", 508);
-  run_test(test_the_engine_s_refusal_ends_the_loop_with_its_leaves, "test_the_engine_s_refusal_ends_the_loop_with_its_leaves", 526);
-  run_test(test_the_engine_s_stick_whose_reads_or_assembler_fail_ends_the_run, "test_the_engine_s_stick_whose_reads_or_assembler_fail_ends_the_run", 536);
-  run_test(test_the_engine_s_codes_whose_listing_fails_end_the_run, "test_the_engine_s_codes_whose_listing_fails_end_the_run", 549);
-  run_test(test_the_engine_s_codes_with_no_cell_for_their_list_end_the_run, "test_the_engine_s_codes_with_no_cell_for_their_list_end_the_run", 574);
-  run_test(test_the_engine_s_codes_with_no_room_to_list_them_read_none, "test_the_engine_s_codes_with_no_room_to_list_them_read_none", 585);
-  run_test(test_a_read_passes_its_words_to_the_reader, "test_a_read_passes_its_words_to_the_reader", 596);
-  run_test(test_a_read_with_no_reader_or_run_or_end_answers_minus_one, "test_a_read_with_no_reader_or_run_or_end_answers_minus_one", 604);
+  run_test(test_the_words_name_the_vendor_the_engine_or_a_read, "test_the_words_name_the_vendor_the_engine_or_a_read", 323);
+  run_test(test_the_paths_lie_in_the_stick_s_folder_of_the_tree, "test_the_paths_lie_in_the_stick_s_folder_of_the_tree", 340);
+  run_test(test_a_stick_changes_where_its_text_or_its_container_differs, "test_a_stick_changes_where_its_text_or_its_container_differs", 348);
+  run_test(test_the_vendor_s_stick_compiles_lists_and_reads_its_record, "test_the_vendor_s_stick_compiles_lists_and_reads_its_record", 371);
+  run_test(test_an_unchanged_stick_keeps_nvcc_s_container, "test_an_unchanged_stick_keeps_nvcc_s_container", 382);
+  run_test(test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once, "test_the_vendor_s_stick_with_no_tool_or_run_ends_at_once", 394);
+  run_test(test_the_vendor_s_stick_whose_folder_cannot_be_made_says_so, "test_the_vendor_s_stick_whose_folder_cannot_be_made_says_so", 410);
+  run_test(test_each_program_of_the_vendor_that_the_system_lacks_ends_the_read, "test_each_program_of_the_vendor_that_the_system_lacks_ends_the_read", 418);
+  run_test(test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_read, "test_each_program_of_the_vendor_that_fails_or_ends_with_a_code_ends_the_read", 431);
+  run_test(test_a_listing_that_the_run_does_not_hold_or_file_ends_the_read, "test_a_listing_that_the_run_does_not_hold_or_file_ends_the_read", 452);
+  run_test(test_a_new_text_that_cannot_take_the_old_one_s_place_says_so, "test_a_new_text_that_cannot_take_the_old_one_s_place_says_so", 465);
+  run_test(test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them, "test_the_engine_s_stick_clears_its_folder_writes_its_codes_and_reads_them", 479);
+  run_test(test_the_engine_s_stick_with_no_tool_or_folder_or_run_ends_at_once, "test_the_engine_s_stick_with_no_tool_or_folder_or_run_ends_at_once", 514);
+  run_test(test_the_engine_s_refusal_ends_the_loop_with_its_leaves, "test_the_engine_s_refusal_ends_the_loop_with_its_leaves", 532);
+  run_test(test_the_engine_s_stick_whose_reads_or_assembler_fail_ends_the_run, "test_the_engine_s_stick_whose_reads_or_assembler_fail_ends_the_run", 542);
+  run_test(test_the_engine_s_codes_whose_listing_fails_end_the_run, "test_the_engine_s_codes_whose_listing_fails_end_the_run", 555);
+  run_test(test_the_engine_s_codes_with_no_cell_for_their_list_end_the_run, "test_the_engine_s_codes_with_no_cell_for_their_list_end_the_run", 580);
+  run_test(test_the_engine_s_codes_with_no_room_to_list_them_read_none, "test_the_engine_s_codes_with_no_room_to_list_them_read_none", 591);
+  run_test(test_a_read_passes_its_words_to_the_reader, "test_a_read_passes_its_words_to_the_reader", 602);
+  run_test(test_a_read_with_no_reader_or_run_or_end_answers_minus_one, "test_a_read_with_no_reader_or_run_or_end_answers_minus_one", 610);
+  run_test(test_the_sticks_text_is_found_by_its_name, "test_the_sticks_text_is_found_by_its_name", 710);
+  run_test(test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes, "test_the_sticks_path_is_not_a_cygwin_path_and_uses_forward_slashes", 718);
+  run_test(test_windows_the_sticks_path_has_its_drive, "test_windows_the_sticks_path_has_its_drive", 728);
+  run_test(test_posix_the_sticks_path_starts_at_the_root, "test_posix_the_sticks_path_starts_at_the_root", 738);
+  run_test(test_the_same_text_is_not_compiled_again, "test_the_same_text_is_not_compiled_again", 748);
+  run_test(test_a_changed_text_is_compiled_again, "test_a_changed_text_is_compiled_again", 755);
+  run_test(test_a_missing_container_is_compiled, "test_a_missing_container_is_compiled", 764);
+  run_test(test_the_stick_with_no_words_reads_the_vendors_read_state, "test_the_stick_with_no_words_reads_the_vendors_read_state", 772);
+  run_test(test_the_stick_reads_vendor, "test_the_stick_reads_vendor", 777);
+  run_test(test_the_stick_reads_engine, "test_the_stick_reads_engine", 783);
+  run_test(test_the_stick_reads_read_with_its_words, "test_the_stick_reads_read_with_its_words", 788);
+  run_test(test_the_stick_refuses_engine_with_more_words, "test_the_stick_refuses_engine_with_more_words", 794);
+  run_test(test_the_stick_refuses_an_unknown_word, "test_the_stick_refuses_an_unknown_word", 799);
 
   return UNITY_END();
 }
