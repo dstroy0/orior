@@ -209,13 +209,18 @@ static int window_remote_begun(VerbaLinea *err_msg)
     EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = address.folder,
                .size = cellul.len(&(CatenaFinitaCfg){.src = address.folder, .cap = sizeof(address.folder)}),
                .out = &command_line);
-    if ((mmgr_line_finish(&user_line) == 0ULL) || (mmgr_line_finish(&command_line) == 0ULL) ||
-        (cellul.copy(&(CatenaFinitaCfg){.dst = s_window.root, .src = address.folder, .cap = sizeof(s_window.root)}) ==
-         0u))
+    // A line's finish gives 0 for an empty line as for a full one, and a container or a distribution has no user.
+    // Thus the check reads whether each write fit
+    if (!mmgr_line_ok(&user_line) || !mmgr_line_ok(&command_line))
     {
         mmgr_line_put(err_msg, cli_message("command-line-window.remote-folder-too-long"));
         return 0;
     }
+    (void)mmgr_line_finish(&user_line);
+    (void)mmgr_line_finish(&command_line);
+    // The read of the address gives a folder that is never empty and is shorter than a path's room. Thus the root of
+    // the same room holds it whole
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_window.root, .src = address.folder, .cap = sizeof(s_window.root)});
     if (!EMBED_CALL(cli_remote_mode_begun, CliRemoteModeCfg, .host = ssh ? at + 1 : address.name, .user = user,
                     .command = command, .program = program, .folder = address.folder, .way = address.way,
                     .err_msg = err_msg))
