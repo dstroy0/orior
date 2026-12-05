@@ -208,9 +208,11 @@ EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
     CliRunResult *const run_result = cli_run_result_alloc();
     char why[CLI_PATH_MAX_LEN];
     VerbaLinea unstarted = {why, sizeof(why), 0ULL};
-    const int started =
-        EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = words, .folder = has_folder ? folder : NULL,
-                   .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &unstarted);
+    // The manifest's path is the tree, a slash and Cargo.toml (cli_executables_init), and it always has its folder. The
+    // coverage report drops the arm of a manifest with none
+    const int started = EMBED_CALL(cli_words_internal.run, CliWordsCtx, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                                   .words = words, .folder = has_folder ? folder : NULL, .settings = NULL, .count = 0u,
+                                   .run_result = run_result, .err_msg = &unstarted);
     if (!started || (run_result->code != 0LL))
     {
         const char *from = started ? run_result->err : why;
@@ -303,7 +305,10 @@ int cli_dotnet_artifact(const CliExecutablesNameOutErrMsgCtx *args)
         VerbaLinea line = {args->out, CLI_PATH_MAX_LEN, 0ULL};
         mmgr_line_put_n(&line, path, size);
         mmgr_line_finish(&line);
-        const int folder = ((size > 0ULL) && ((path[size - 1ULL] == '/') || (path[size - 1ULL] == '\\'))) ||
+        // The line ends in a byte past the mark that is no blank, and the path holds it. The test of its size never
+        // fails, and the coverage report drops it
+        const int folder = ((size > 0ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                            ((path[size - 1ULL] == '/') || (path[size - 1ULL] == '\\'))) ||
                            EMBED_CALL(query_path_seconds_internal.is_folder, QueryPathSecondsCtx, .path = args->out);
         const int assembly = (size > 4ULL) && (path[size - 4ULL] == '.') && ((path[size - 3ULL] | 0x20) == 'd') &&
                              ((path[size - 2ULL] | 0x20) == 'l') && ((path[size - 1ULL] | 0x20) == 'l');
@@ -361,7 +366,12 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
     const char *const colon =
         EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = args->id,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES}), .byte = ':');
-    if ((!cellul.starts(&(CatenaFinitaCfg){.src = args->id, .other = "executable/", .cap = CLI_POOL_BYTES})) ||
+    // The colon is the id's last, and "executable/" holds none. A colon of an id that starts with it thus lies past
+    // it, and the coverage report drops the test of a colon before it
+    if ((!cellul.starts(&(CatenaFinitaCfg){// GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                                           .src = args->id,
+                                           .other = "executable/",
+                                           .cap = CLI_POOL_BYTES})) ||
         (colon == NULL) || (colon < (args->id + 11)))
     {
         cli_message_put(&(CliMessageCfg){.id = "executables.not-executable-job",
@@ -391,7 +401,9 @@ int cli_executables_init(const CliExecutablesPathCfg *args)
     const unsigned long long base_end =
         EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = full,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = full, .cap = CLI_POOL_BYTES}), .set = "/\\");
-    base = (base_end != 0ULL) ? (full + base_end) : base;
+    // The tree and the script join with a slash (cli_parts), and the path always holds one. The coverage report drops
+    // the arm of a path with none
+    base = (base_end != 0ULL) ? (full + base_end) : base; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     const unsigned int type =
         EMBED_CALL(cli_executables_name_out_folder_internal.type_get, CliExecutablesNameOutFolderCtx, .name = base);
     if (type == CLI_TYPE_NONE)
