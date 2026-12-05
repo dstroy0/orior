@@ -272,10 +272,12 @@ EMBED_INLINE int query_codes_dispatch(const StickCtx *args)
         mmgr_line_put(&list, args->codes->path[at]);
         mmgr_line_ch(&list, '\n');
     }
-    const int transferred =
-        mmgr_line_ok(&list) && EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx,
-                                          .writer = &args->run->writer, .name = "cubin_listing_codes.txt",
-                                          .bytes = text, .size = list.at, .priority = QRY_ORDINARY, .err_msg = err_msg);
+    // The cell holds each code and its newline with a 0 after them, and the list never passes it. The coverage report
+    // drops the test of the list
+    const int transferred = mmgr_line_ok(&list) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                            EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx,
+                                       .writer = &args->run->writer, .name = "cubin_listing_codes.txt", .bytes = text,
+                                       .size = list.at, .priority = QRY_ORDINARY, .err_msg = err_msg);
     g_platform_guard->buf_release(text, g_query_owner);
     return transferred;
 }
@@ -317,7 +319,9 @@ EMBED_INLINE int query_codes_list(const StickCtx *args)
         const char *name = EMBED_CALL(
             cli_text_byte.last, CliTextByteCfg, .text = inner_code,
             .length_value = cellul.len(&(CatenaFinitaCfg){.src = inner_code, .cap = CLI_POOL_BYTES}), .byte = '/');
-        name = (name != NULL) ? (name + 1) : inner_code;
+        // Each code's path is its folder, a slash and its name (query_code_walk), and the slash is always there. The
+        // coverage report drops the arm of a path with none
+        name = (name != NULL) ? (name + 1) : inner_code; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         char blob[QUERY_PATH_MAX_LEN];
         char dis[QUERY_PATH_MAX_LEN];
         VerbaLinea blob_line = {blob, sizeof(blob), 0ULL};
