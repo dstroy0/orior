@@ -156,12 +156,13 @@ exact_types_uncounted()
     exact_types_uncounted_given=("${kept[@]+"${kept[@]}"}")
 }
 
-# 0 where $1 is a word of gcov's counters (PLATFORM_COVERAGE_WORDS), else 1
+# 0 where $1 is a word of gcov's counters (PLATFORM_COVERAGE_WORDS), as it is or between the single quotes of nvcc's
+# form (platform.sh), else 1
 exact_types_counted_word()
 {
     local counted
     for counted in "${PLATFORM_COVERAGE_WORDS[@]}"; do
-        [ "$1" = "$counted" ] && return 0
+        [ "$1" = "$counted" ] || [ "$1" = "'$counted'" ] && return 0
     done
     return 1
 }

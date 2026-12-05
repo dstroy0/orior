@@ -97,10 +97,15 @@ if [[ -n "${ORIOR_COVERAGE:-}" ]] && [ "$(uname -s)" = Linux ]; then
     PLATFORM_LINUX_LINK+=(-lgcov)
 fi
 # The same words for the host compiler that nvcc runs, each one passed to it through -Xcompiler. An nvcc line that
-# compiles host code takes them, and its atomics and its math call into no library
+# compiles host code takes them, and its atomics and its math call into no library. The program nvcc runs the host
+# compiler through sh, which ends a command at a semicolon. A word that holds one goes between single quotes, which sh
+# takes off
 PLATFORM_LINUX_NVCC_WORDS=()
 for platform_word in "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}"; do
-    PLATFORM_LINUX_NVCC_WORDS+=(-Xcompiler "$platform_word")
+    case "$platform_word" in
+    *\;*) PLATFORM_LINUX_NVCC_WORDS+=(-Xcompiler "'$platform_word'") ;;
+    *) PLATFORM_LINUX_NVCC_WORDS+=(-Xcompiler "$platform_word") ;;
+    esac
 done
 unset platform_word
 
