@@ -23,13 +23,11 @@
 // The plan reads every case against every survivor at each level, and a good choice needs that work. This host does
 // it, against arithmetic that every system that computes agrees about. The target gets questions only on the cases
 // that the descent placed.
-#include "../../../../../../../includes/file_defs/kdm/kdm.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/engine/nbody/orior/orior.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/gate/chain_build.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/teacher/run_channel.h"
 #include "embed_types.h"
-#include "verba_scribo/verba_scribo.h"
 
 #include "memoria_operor/memoria_operor.h"
 
@@ -203,109 +201,6 @@ static void gate_queries_put(unsigned int anchor, unsigned int alignments, const
     }
 }
 
-// the folder that gets a target's half, or NULL where the command line names none
-static const char *s_put_folder;
-
-// The questions for a target about `anchor`, to the run's writer in s_put_folder where the command line names one.
-// The first file is <anchor>.kdm (kdm.h), with a who line of the descent's first. Each arrangement of the descent is a
-// row of it, with the verdict of the descent last: 1 located and 0 out. The second file is <anchor>_cases.txt, the
-// cases that the descent placed. Each line holds the two words of a case and the word that the relation gives them.
-// A target that runs every arrangement over the placed cases alone leaves located what the descent leaves located
-static void gate_put(unsigned int anchor, unsigned int alignments, const size_t *chosen, unsigned int placed)
-{
-    if (s_put_folder == NULL)
-    {
-        return;
-    }
-    static char s_rows_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    const size_t rows_room = sizeof(s_rows_bytes);
-    size_t rows = 0u;
-    for (unsigned int at = 0u; at < alignments; at += 1u)
-    {
-        char text[256];
-        chain_text(&s_fitted.chain[at], text, sizeof(text));
-        rows = verba_textus.put(
-            &(VerbaTextusCfg){.out = s_rows_bytes, .cap = rows_room, .at = rows, .text = s_anchor_text[anchor]});
-        rows = verba_littera.ch(&(VerbaLitteraCfg){.out = s_rows_bytes, .cap = rows_room, .at = rows, .ch = '\t'});
-        rows = verba_numerus.u64(
-            &(VerbaNumerusCfg){.out = s_rows_bytes, .cap = rows_room, .at = rows, .val = s_fitted.chain[at].nodes});
-        rows = verba_littera.ch(&(VerbaLitteraCfg){.out = s_rows_bytes, .cap = rows_room, .at = rows, .ch = '\t'});
-        rows = verba_textus.put(&(VerbaTextusCfg){.out = s_rows_bytes, .cap = rows_room, .at = rows, .text = text});
-        rows =
-            verba_textus.put(&(VerbaTextusCfg){.out = s_rows_bytes, .cap = rows_room, .at = rows, .text = "\t-\t0\t"});
-        rows = verba_numerus.u64(&(VerbaNumerusCfg){
-            .out = s_rows_bytes, .cap = rows_room, .at = rows, .val = (s_survivors[at] != 0u) ? 1u : 0u});
-        rows = verba_littera.ch(&(VerbaLitteraCfg){.out = s_rows_bytes, .cap = rows_room, .at = rows, .ch = '\n'});
-    }
-    static KdmFile s_rows;
-    const char **lines = NULL;
-    unsigned int count = 0u;
-    char path[1024];
-    {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
-        mmgr_line_put(&buffer_line, s_put_folder);
-        mmgr_line_put(&buffer_line, "/");
-        mmgr_line_put(&buffer_line, s_anchor_text[anchor]);
-        mmgr_line_put(&buffer_line, ".kdm");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    const int put = verba_finis.ok(&(VerbaFinisCfg){.cap = rows_room, .at = rows}) &&
-                    kfile_lines_cut(s_rows_bytes, rows, &lines, &count) &&
-                    ((count == 0u) || (kfile_lines_put(&s_rows, 0u, lines, count) != 0u)) && kdm_write(&s_rows, path);
-    platform_cell_released(lines, platform_place_g_program_owner);
-    kdm_free(&s_rows);
-    static char s_cases_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    const size_t cases_room = sizeof(s_cases_bytes);
-    size_t cases = 0u;
-    for (unsigned int at = 0u; at < placed; at += 1u)
-    {
-        const size_t which = chosen[at];
-        const unsigned long long words[3] = {s_gate.given[which].operand[0], s_gate.given[which].operand[1],
-                                             s_gate.expected[which]};
-        for (unsigned int word = 0u; word < 3u; word += 1u)
-        {
-            cases = verba_numerus.hex(&(VerbaNumerusCfg){
-                .out = s_cases_bytes, .cap = cases_room, .at = cases, .val = words[word], .min = 8u});
-            cases = verba_littera.ch(&(VerbaLitteraCfg){
-                .out = s_cases_bytes, .cap = cases_room, .at = cases, .ch = (word < 2u) ? ' ' : '\n'});
-        }
-    }
-    {
-        VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
-        mmgr_line_put(&buffer_line, s_put_folder);
-        mmgr_line_put(&buffer_line, "/");
-        mmgr_line_put(&buffer_line, s_anchor_text[anchor]);
-        mmgr_line_put(&buffer_line, "_cases.txt");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    const unsigned long long filed = verba_finis.ok(&(VerbaFinisCfg){.cap = cases_room, .at = cases})
-                                         ? qry_member_filed(path, s_cases_bytes, cases)
-                                         : 0ULL;
-    if (!put || (filed == 0ULL))
-    {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  ");
-            mmgr_line_put_columns(output_line, s_anchor_text[anchor], 8u);
-            mmgr_line_put(output_line, " the target's half was not written to ");
-            mmgr_line_put(output_line, s_put_folder);
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-        return;
-    }
-    // printed for the script that runs the descent, which reads the half from the run while the run runs
-    {
-        VerbaLinea *const output_line = platform_line_out();
-        mmgr_line_put(output_line, "  ");
-        mmgr_line_put_columns(output_line, s_anchor_text[anchor], 8u);
-        mmgr_line_put(output_line, " the target's half written to ");
-        mmgr_line_put(output_line, s_put_folder);
-        mmgr_line_ch(output_line, '\n');
-        platform_line_out_ended();
-    }
-}
-
 // one relation measured; 1 where every reading agrees with its ground truth
 static unsigned int gate_relation(unsigned int anchor, const LadderQuestion *cases, unsigned int found)
 {
@@ -409,7 +304,6 @@ static unsigned int gate_relation(unsigned int anchor, const LadderQuestion *cas
     }
     const unsigned int agreed =
         ((lost == 0u) && (verified == truth) && (retained != 0u) && (stopped == continued)) ? 1u : 0u;
-    gate_put(anchor, alignments, chosen, placed);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -443,11 +337,11 @@ static unsigned int gate_relation(unsigned int anchor, const LadderQuestion *cas
     return agreed;
 }
 
-// Each relation measured. With a folder, gate_put writes into it the arrangements of each relation, the verdict of
-// the descent on each, and the cases that it placed. A target answers those questions
+// Each relation measured
 int program_main(int count, char **words)
 {
-    s_put_folder = (count > 1) ? words[1] : NULL;
+    (void)count;
+    (void)words;
     static LadderQuestion cases[LADDER_CASE_COUNT];
     unsigned int agreed = 1u;
     for (unsigned int anchor = 0u; anchor < (unsigned int)LADDER_ANCHOR_COUNT; anchor += 1u)

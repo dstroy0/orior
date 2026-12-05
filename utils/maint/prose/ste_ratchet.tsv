@@ -168,12 +168,8 @@ src/cu/engine/runtime/daemon/README.md	124
 src/cu/transpiler/gnascor.md	230
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick.md	6
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/README.md	13
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_chains.md	3
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_descent.md	3
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_krs.md	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_unprinted.md	0
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_unprinted_forms.md	9
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_writings.md	5
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_differences.md	9
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.md	10
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler.md	12

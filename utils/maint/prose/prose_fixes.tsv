@@ -961,8 +961,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h	its code's name, its slot, the registers	its code's name, its position, the registers
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h	a distinct slot encoding	a distinct position encoding
 src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/msq_internal.h	and the slots it read clear	and the positions it read clear
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_run.c	are left, which makes a pass short	are left, making a pass short
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_writings.sh	words held to the writings found	words checked against the writings found
 src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c	and anything else unjudged	and anything else left undecided
 src/cu/transpiler/vendor_bin_layouts/nvidia/tables/nvidia_read.c	anything else is unjudged	anything else is left undecided
 src/engine_plan.md	A count of precepts held	A count of precepts satisfied

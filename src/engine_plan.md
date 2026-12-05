@@ -282,7 +282,7 @@ reads has changed.
    puts cubins our own assembler wrote on the part, and every one is read on the host first: `cubin_safe`
    (`src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_safe.{h,c}`) holds each instruction a kernel reaches to the safe scheduler word, to
    no branch and no wait, to one instruction at max that no form holds, and to an EXIT every thread takes, and
-   both `interface_sass_run` and `interface_sass_probe` refuse a cubin that breaks a rule before the driver sees it.
+   both `orior_cubin_run` and `interface_sass_probe` refuse a cubin that breaks a rule before the driver sees it.
    `src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/cubin_safe_check.sh` holds the gate to one case a rule, 15 checks, 0 failed.
    `learn turns` puts each turned bit of a form to the part through the gate, and a bit whose key holds a branch or a
    wait is skipped before it reaches the part. A loop ask

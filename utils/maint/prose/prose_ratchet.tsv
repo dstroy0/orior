@@ -585,7 +585,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_mac
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_main/interface_sass_probe_main_queries.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_query/cubin_queries.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_take.sh	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_withheld.py	3
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_emit.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.sh	3
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler.sh	3
