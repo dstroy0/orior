@@ -237,12 +237,20 @@ TESSERA_CORE const TesseraHistory *tessera_core_history(const TesseraLedger *led
 
 // the ledger reserves for a job its whole declaration. That is the bytes that its process allocated as it requested,
 // and the bytes that it declares on top. Or it reserves the tracked peak of its signum, when that is more. The ledger
-// reserves the capacity that the job will take from its start, and not only after a sweep sees it grow
+// reserves the capacity that the job will take from its start, and not only after a sweep sees it grow.
+//
+// The peak counts up to the device's capacity alone. A job ran within that capacity when the ledger measured its peak,
+// and a measure past it overshoots. A host job that declares its processors whole measures a few thousandths over
+// them. A peak past the capacity would hold the job out of an empty device, and every job behind it on the queue
 TESSERA_CORE unsigned long long tessera_core_wants(const TesseraLedger *ledger, const TesseraJob *job)
 {
     const TesseraHistory *const previous = tessera_core_history(ledger, &job->request.owner, &job->request.signum);
     const unsigned long long total = tessera_core_sum(job->request.located, job->request.declared);
-    return ((previous != NULL) && (previous->peak > total)) ? previous->peak : total;
+    const unsigned long long capacity =
+        (job->request.device < TESSERA_LEDGER_DEVICES) ? ledger->capacity[job->request.device] : 0ULL;
+    const unsigned long long peak =
+        (previous == NULL) ? 0ULL : (((capacity != 0ULL) && (previous->peak > capacity)) ? capacity : previous->peak);
+    return (peak > total) ? peak : total;
 }
 
 // the bytes that a job which waits must still find on the device. That is what it wants, less what its process already

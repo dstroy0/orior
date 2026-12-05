@@ -47,6 +47,37 @@ static void test_located(TestResults *results)
     tessera_ledger_close(&ledger);
 }
 
+// A job that declares the device whole measures a little past it, as a host job that declares its processors does. Its
+// recorded peak then passes the capacity. The next job of its signum still starts on the empty device: the ledger
+// counts the peak up to the capacity alone
+static void test_overshoot(TestResults *results)
+{
+    TesseraLedger ledger;
+    tessera_ledger_open(&ledger);
+    tessera_ledger_device(&ledger, 0u, 2000ULL, 0ULL);
+    TesseraEvent event;
+    TesseraEvent events[TEST_EVENTS];
+    const TesseraJobRequest request = test_request(21ULL, 2000ULL);
+    unsigned long long first = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &request, 0ULL, &first, &event) &&
+                            (tessera_ledger_admit(&ledger, 0ULL, events, TEST_EVENTS) == 1ULL));
+    test_check(results, tessera_ledger_measure(&ledger, first, 2058ULL, &event) &&
+                            tessera_ledger_release(&ledger, first, 10ULL, 1) &&
+                            (tessera_ledger_history(&ledger, &request.owner, &request.signum)->peak == 2058ULL));
+    unsigned long long second = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &request, 20ULL, &second, &event) &&
+                            (event.type == TESSERA_EVENT_NONE) &&
+                            (tessera_ledger_wants(&ledger, tessera_ledger_job(&ledger, second)) == 2000ULL));
+    test_check(results, (tessera_ledger_admit(&ledger, 20ULL, events, TEST_EVENTS) == 1ULL) &&
+                            (events[0].bytes == 2000ULL));
+    // a job that declares more than the device holds still wants its whole declaration
+    const TesseraJobRequest past = test_request(22ULL, 3000ULL);
+    unsigned long long third = 0ULL;
+    test_check(results, tessera_ledger_submit(&ledger, &past, 30ULL, &third, &event) &&
+                            (tessera_ledger_wants(&ledger, tessera_ledger_job(&ledger, third)) == 3000ULL));
+    tessera_ledger_close(&ledger);
+}
+
 static int test_idle_fired(TesseraLedger *ledger, unsigned long long now)
 {
     TesseraEvent event;
@@ -366,6 +397,7 @@ int program_main(int word_count, char **words)
     TestResults heap = {"deadlines in order", 0ULL, 0ULL};
     TestResults budget = {"budget, over-budget, override, lost", 0ULL, 0ULL};
     TestResults located = {"located beside the declaration", 0ULL, 0ULL};
+    TestResults overshoot = {"a peak past the capacity counts as the capacity", 0ULL, 0ULL};
     TestResults idle = {"idle teardown", 0ULL, 0ULL};
     TestResults head_results = {"backfill preserves the head", 0ULL, 0ULL};
     TestResults finished = {"every scenario finishes", 0ULL, 0ULL};
@@ -373,6 +405,7 @@ int program_main(int word_count, char **words)
     test_heap_order(&heap);
     test_budget(&budget);
     test_located(&located);
+    test_overshoot(&overshoot);
     test_idle(&idle);
     test_backfill(&head_results, &finished);
     test_devices(&devices);
@@ -385,11 +418,12 @@ int program_main(int word_count, char **words)
     test_report(&heap);
     test_report(&budget);
     test_report(&located);
+    test_report(&overshoot);
     test_report(&idle);
     test_report(&head_results);
     test_report(&finished);
     const unsigned long long failed = lend.failed + owners.failed + devices.failed + headroom.failed + heap.failed +
-                                      budget.failed + located.failed + idle.failed + head_results.failed +
+                                      budget.failed + located.failed + overshoot.failed + idle.failed + head_results.failed +
                                       finished.failed;
     {
         VerbaLinea *const output_line = platform_line_out();
