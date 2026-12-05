@@ -636,7 +636,7 @@ void test_a_request_past_the_waiters_is_refused(void)
     CliDap *const dap = dap_made(CLI_DAP_SOCKET);
     for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
     {
-        dap->waiters[at].waiting = 1;
+        dap->waiters[at].state = CLI_DAP_WAIT_ASKED;
     }
     unsigned long long seq = 0ULL;
     TEST_ASSERT_FALSE(EMBED_CALL(cli_dap_on_send, CliDapErrMsgCommandCfg, .dap = dap, .command = "pause",
@@ -653,7 +653,7 @@ void test_a_request_that_does_not_send_waits_on_nothing(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_dap_request, CliDapErrMsgCfg, .dap = dap, .command = "pause", .arguments = NULL,
                                  .length = 0ULL, .wait = 1000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("the pipe closed", why_read());
-    TEST_ASSERT_FALSE(dap->waiters[0].waiting);
+    TEST_ASSERT_EQUAL_UINT(CLI_DAP_WAIT_NONE, dap->waiters[0].state);
 }
 
 void test_a_request_answered_as_it_is_sent_gives_its_answer(void)
@@ -680,7 +680,7 @@ void test_a_request_that_no_answer_reaches_in_time_says_so(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_dap_wait, CliDapErrMsgCommandSeqCfg, .dap = dap, .command = "threads", .seq = 1ULL,
                                  .wait = 2000ULL, .answer = &answer, .err_msg = &s_err));
     TEST_ASSERT_EQUAL_STRING("threads did not answer in 2 s", why_read());
-    TEST_ASSERT_FALSE(dap->waiters[0].waiting);
+    TEST_ASSERT_EQUAL_UINT(CLI_DAP_WAIT_NONE, dap->waiters[0].state);
 }
 
 void test_a_wait_on_a_request_never_sent_says_it_did_not_answer(void)
@@ -837,7 +837,7 @@ void test_a_wait_passes_the_waiters_of_other_requests(void)
     (void)sent(dap, "threads");
     CliLspAnswer answer;
     TEST_ASSERT_FALSE(waited(dap, 42ULL, &answer));
-    TEST_ASSERT_TRUE(dap->waiters[0].waiting);
+    TEST_ASSERT_EQUAL_UINT(CLI_DAP_WAIT_ASKED, dap->waiters[0].state);
 }
 
 void test_a_wait_sleeps_on_the_wake_until_its_time_ends(void)
