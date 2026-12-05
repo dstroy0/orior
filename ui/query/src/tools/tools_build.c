@@ -10,6 +10,7 @@
 // compiles again. The times of the files cannot tell that the words changed.
 #include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
+#include "../query_loops.h"
 #include "tools_internal.h"
 
 // the max include folders that a tool names, MMgr's among them. Also the max words that one compile gets: the compiler,
@@ -34,6 +35,32 @@ static char s_includes[QUERY_INCLUDES_MAX][QUERY_PATH_MAX_LEN + 2u];
 // the stamp of the build of now, and the stamp that the folder of the objects holds
 static char s_stamp_now[QUERY_STAMP_BYTES];
 static char s_stamp_held[QUERY_STAMP_BYTES];
+
+// The device build of a tool that names .cu files (QueryTool). Its .cu files and g_query_device_line as the last walk
+// listed them. Then the objects of the two passes. The host objects of the .cu files come first, and the link takes
+// them. The device objects come after them, and the device link takes them
+static QueryPaths s_device_sources;
+static QueryPaths s_device_line;
+static QueryPaths s_device_objects;
+// nvcc, the words of its host compiler (query_nvcc_host), and the architecture of the part as two digits, as
+// `-arch=sm_<arch>`
+static char s_nvcc[QUERY_PATH_MAX_LEN];
+static QueryWords s_nvcc_host;
+static char s_arch[8];
+static char s_arch_word[16];
+// the architecture where nvidia-smi gives none, as exact_types_split_arches takes it
+#define QUERY_DEVICE_ARCH_DEFAULT "86"
+
+// the words of a host pass of a .cu file, and those of a device pass, after nvcc and its host compiler's words
+#if defined(_WIN32)
+static const char *const s_device_host_pass[] = {
+    "-Xcompiler", "/Zc:preprocessor", "-x", "c++", "-Xcompiler", "/std:c++20 /Zc:__cplusplus /EHsc /O2", NULL};
+static const char *const s_device_pass[] = {"-Xcompiler", "/Zc:preprocessor", "-x",  "cu", "-rdc=true",
+                                            "-dlto",      "-std=c++20",       "-O2", NULL};
+#else
+static const char *const s_device_host_pass[] = {"-x", "c++", "-std=c++20", "-O2", "-Xcompiler", "-fPIC", NULL};
+static const char *const s_device_pass[] = {"-x", "cu", "-rdc=true", "-dlto", "-std=c++20", "-O2", NULL};
+#endif
 
 typedef struct
 {
@@ -63,6 +90,11 @@ typedef struct
     unsigned long long stamp_bytes;
     const char *const *words;
     VerbaLinea *line;
+    const char *const *pass;
+    const char *phase;
+    const char *objects;
+    unsigned long long newest;
+    char *cubin;
 } ToolsBuildCtx;
 
 // each of the NULL-ended `words` put on `line`, one a line
@@ -206,6 +238,289 @@ EMBED_INLINE void query_compile_add(const ToolsBuildCtx *args)
     args->compile->source = source;
 }
 
+// The compile of `source` into `object` by nvcc, added to the compiles at `compile`. It takes nvcc's host words, the
+// words of `pass`, the architecture where the pass is the device pass, MMgr's settings and the includes. Then `phase`,
+// `-c` or `-dc`, the source and the object
+EMBED_INLINE void query_device_compile_add(const ToolsBuildCtx *args)
+{
+    unsigned int word_text = 0u;
+    args->compile->words[word_text++] = s_nvcc;
+    for (unsigned int at = 0u; at < s_nvcc_host.count; at += 1u)
+    {
+        args->compile->words[word_text++] = s_nvcc_host.word_text[at];
+    }
+    for (unsigned int at = 0u; args->pass[at] != NULL; at += 1u)
+    {
+        args->compile->words[word_text++] = args->pass[at];
+    }
+    if (args->pass == s_device_pass)
+    {
+        args->compile->words[word_text++] = s_arch_word;
+    }
+    for (unsigned int setting = 0u; g_query_mmgr_settings[setting] != NULL; setting += 1u)
+    {
+        args->compile->words[word_text++] = g_query_mmgr_settings[setting];
+    }
+    for (unsigned int include = 0u; (include < args->includes) && (word_text < (QUERY_COMPILE_WORDS - 5u));
+         include += 1u)
+    {
+        args->compile->words[word_text++] = s_includes[include];
+    }
+    args->compile->words[word_text++] = args->phase;
+    args->compile->words[word_text++] = args->source;
+    args->compile->words[word_text++] = "-o";
+    args->compile->words[word_text++] = args->object;
+    args->compile->words[word_text] = NULL;
+    args->compile->source = args->source;
+}
+
+// The architecture of the part, as nvidia-smi gives its compute capability, put in s_arch as two digits and in
+// s_arch_word as `-arch=sm_<arch>`. It is QUERY_DEVICE_ARCH_DEFAULT where nvidia-smi is not there or gives none, as
+// exact_types_split_arches reads it
+EMBED_INLINE void query_device_arch(const ToolsBuildCtx *args)
+{
+    VerbaLinea arch = mmgr_line_over(s_arch, sizeof(s_arch));
+    char smi[QUERY_PATH_MAX_LEN];
+    char unused[256];
+    VerbaLinea no_reason = {unused, sizeof(unused), 0ULL};
+    PlatformProgram asked;
+    const char *const words[4] = {smi, "--query-gpu=compute_cap", "--format=csv,noheader", NULL};
+    int known =
+        EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
+                   .role = QUERY_ROLE_NVIDIA_SMI, .path = smi, .capacity = sizeof(smi), .err_msg = &no_reason) &&
+        EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &asked, .words = words,
+                   .folder = NULL, .output = QUERY_OUTPUT_PIPED);
+    if (known)
+    {
+        // the first line of the answer, as `8.6`: the major before the dot and the minor after it
+        VerbaLinea output;
+        const long long code = EMBED_CALL(query_build_read, ToolsBuildCtx, .process = &asked, .output = &output);
+        const char *const dot = ((code == 0LL) && mmgr_line_ok(&output))
+                                    ? cellul.chr(&(CatenaFinitaCfg){.src = output.out, .cap = output.at, .byte = '.'})
+                                    : NULL;
+        known = (dot != NULL) && (dot != output.out) && (dot[1] != '\0');
+        if (known)
+        {
+            // Explicit cast takes the length of the major, a few digits before the dot
+            mmgr_line_put_max(&arch, output.out, (size_t)(dot - output.out));
+            mmgr_line_ch(&arch, dot[1]);
+        }
+        g_platform_guard->buf_release(output.out, g_query_owner);
+    }
+    if (!known)
+    {
+        mmgr_line_put(&arch, QUERY_DEVICE_ARCH_DEFAULT);
+    }
+    (void)mmgr_line_finish(&arch);
+    VerbaLinea arch_word = mmgr_line_over(s_arch_word, sizeof(s_arch_word));
+    mmgr_line_put(&arch_word, "-arch=sm_");
+    mmgr_line_put(&arch_word, s_arch);
+    (void)mmgr_line_finish(&arch_word);
+}
+
+// The cubin of the device link beside `binary`, into `cubin`, sized for QUERY_PATH_MAX_LEN:
+// <stem>.sm_<arch>.cubin, the stem the path past the extension of the file name, as exact_types_split_link names it
+EMBED_INLINE void query_device_cubin(const ToolsBuildCtx *args)
+{
+    const size_t length = cellul.len(&(CatenaFinitaCfg){.src = args->binary, .cap = QUERY_PATH_MAX_LEN});
+    const char *const slash = cellul.chr_last(&(CatenaFinitaCfg){.src = args->binary, .cap = length, .byte = '/'});
+    const char *const back = cellul.chr_last(&(CatenaFinitaCfg){.src = args->binary, .cap = length, .byte = '\\'});
+    const char *const folder = (back > slash) ? back : slash;
+    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = args->binary, .cap = length, .byte = '.'});
+    // Explicit cast takes the place of the extension, past the folder, as the end of the stem
+    const size_t stem = ((dot != NULL) && ((folder == NULL) || (dot > folder))) ? (size_t)(dot - args->binary) : length;
+    VerbaLinea line = mmgr_line_over(args->cubin, QUERY_PATH_MAX_LEN);
+    mmgr_line_put_max(&line, args->binary, stem);
+    mmgr_line_put(&line, ".sm_");
+    mmgr_line_put(&line, s_arch);
+    mmgr_line_put(&line, ".cubin");
+    (void)mmgr_line_finish(&line);
+}
+
+// The .cu files of `tool` and g_query_device_line listed under `root` into s_device_sources and s_device_line, each
+// list taken afresh. 1, or 0 where the cells refuse a list
+EMBED_INLINE int query_device_listed(const ToolsBuildCtx *args)
+{
+    QueryPaths *const lists[2] = {&s_device_sources, &s_device_line};
+    const char *const *const patterns[2] = {args->tool->device, g_query_device_line};
+    for (unsigned int list = 0u; list < 2u; list += 1u)
+    {
+        g_platform_guard->buf_release(lists[list]->path, g_query_owner);
+        *lists[list] = (QueryPaths){NULL, 0u, 0u};
+        if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = lists[list],
+                        .count = QUERY_SOURCES_MAX))
+        {
+            return 0;
+        }
+        lists[list]->count = EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = args->root,
+                                        .patterns = patterns[list], .found = lists[list]);
+    }
+    return 1;
+}
+
+// the device lists and objects given back
+EMBED_INLINE void query_device_released(void)
+{
+    QueryPaths *const lists[3] = {&s_device_sources, &s_device_line, &s_device_objects};
+    for (unsigned int list = 0u; list < 3u; list += 1u)
+    {
+        g_platform_guard->buf_release(lists[list]->path, g_query_owner);
+        *lists[list] = (QueryPaths){NULL, 0u, 0u};
+    }
+}
+
+// 1 where the device build of `tool` is stale against `binary`. The cubin beside it is not there, or a .cu file of
+// the tool is newer than the cubin. It is 0 where the tool names no .cu file
+EMBED_INLINE int query_device_stale(const ToolsBuildCtx *args)
+{
+    if (args->tool->device == NULL)
+    {
+        return 0;
+    }
+    char cubin[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(query_device_arch, ToolsBuildCtx, .programs = args->programs);
+    EMBED_CALL(query_device_cubin, ToolsBuildCtx, .binary = args->binary, .cubin = cubin);
+    unsigned long long built = 0ULL;
+    int stale = !EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = cubin, .seconds = &built);
+    stale = stale || !EMBED_CALL(query_device_listed, ToolsBuildCtx, .root = args->root, .tool = args->tool);
+    for (unsigned int at = 0u; !stale && (at < s_device_sources.count); at += 1u)
+    {
+        unsigned long long seconds = 0ULL;
+        stale = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = s_device_sources.path[at],
+                           .seconds = &seconds) &&
+                (seconds > built);
+    }
+    query_device_released();
+    return stale;
+}
+
+// The device build of `tool` after the host compiles of its C sources, as exact_types_device_program builds it. The
+// host pass of nvcc compiles each .cu file of the tool into an object, first in s_device_objects, for the link. The
+// device pass compiles each .cu file and each source of g_query_device_line for the architecture of the part. Then
+// the device link of the device objects writes the cubin beside `binary`. Each object compiles where `every`, or
+// where it is not fresh against its source and `newest`. 1, or 0 with why
+EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
+{
+    const unsigned int sources = s_device_sources.count;
+    const unsigned int line = s_device_line.count;
+    const unsigned int objects = sources + sources + line;
+    if (!EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
+                    .role = QUERY_ROLE_NVCC, .path = s_nvcc, .capacity = sizeof(s_nvcc), .err_msg = args->err_msg))
+    {
+        return 0;
+    }
+    memor.set(&(MemoriaCfg){.dst = &s_nvcc_host, .val = 0, .bytes = sizeof(s_nvcc_host)});
+    EMBED_CALL(query_nvcc_host, QueryNvccCtx, .words = &s_nvcc_host, .programs = args->programs);
+    EMBED_CALL(query_device_arch, ToolsBuildCtx, .programs = args->programs);
+    if (!EMBED_CALL(query_paths_internal.paths_alloc, QueryPathsCtx, .paths = &s_device_objects, .count = objects))
+    {
+        return 0;
+    }
+    // The compiles on the temporary tier, which the call gives back before it returns. The device link's words come
+    // after them: nvcc, its host words, five of the link, the architecture, the cubin, each device object, and NULL
+    const unsigned long long compile_bytes = (objects + 1ULL) * sizeof(QueryCompile);
+    const unsigned long long link_words = s_nvcc_host.count + sources + line + 10ULL;
+    char *const cell =
+        g_platform_guard->temporary_buf_alloc(compile_bytes + (link_words * sizeof(const char *)), g_query_owner);
+    if (cell == NULL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("tools-build.build-failed-no-memory"));
+        return 0;
+    }
+    QueryCompile *const compile_list = (QueryCompile *)(void *)cell;
+    const char **const link = (const char **)(void *)(cell + compile_bytes);
+    unsigned int compiles = 0u;
+    // the host pass of the .cu files, then the device pass of the .cu files and of the line
+    const QueryPaths *const lists[3] = {&s_device_sources, &s_device_sources, &s_device_line};
+    for (unsigned int list = 0u; list < 3u; list += 1u)
+    {
+        for (unsigned int at = 0u; at < lists[list]->count; at += 1u)
+        {
+            const char *const source = lists[list]->path[at];
+            char *const object = s_device_objects.path[s_device_objects.count];
+            EMBED_CALL(query_tools_root_objects_internal.object_get, QueryToolsRootObjectsCtx, .root = args->root,
+                       .objects = args->objects, .source_text = source, .object_capacity = object);
+            if (list != 0u)
+            {
+                // the device object of the source: its host object's name, its `.o` taken for the architecture's
+                const size_t length = cellul.len(&(CatenaFinitaCfg){.src = object, .cap = QUERY_PATH_MAX_LEN});
+                VerbaLinea device = mmgr_line_over(object + length - 2u, QUERY_PATH_MAX_LEN - (length - 2u));
+                mmgr_line_put(&device, ".sm_");
+                mmgr_line_put(&device, s_arch);
+                mmgr_line_put(&device, ".lto.o");
+                (void)mmgr_line_finish(&device);
+            }
+            s_device_objects.count += 1u;
+            unsigned long long source_time = 0ULL;
+            unsigned long long object_time = 0ULL;
+            const int source_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = source,
+                                                .seconds = &source_time);
+            const int object_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = object,
+                                                .seconds = &object_time);
+            if (args->every ||
+                !EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx,
+                            .source_known = source_known, .source = source_time, .object_known = object_known,
+                            .object = object_time, .newest_header = args->newest))
+            {
+                EMBED_CALL(query_device_compile_add, ToolsBuildCtx, .compile = &compile_list[compiles],
+                           .pass = (list == 0u) ? s_device_host_pass : s_device_pass,
+                           .phase = (list == 0u) ? "-c" : "-dc", .includes = args->includes, .source = source,
+                           .object = object);
+                compiles += 1u;
+            }
+        }
+    }
+    if (!EMBED_CALL(query_compiled_at_once, ToolsBuildCtx, .compiles = compile_list, .count = compiles,
+                    .err_msg = args->err_msg))
+    {
+        g_platform_guard->buf_release(cell, g_query_owner);
+        return 0;
+    }
+    static char s_cubin[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(query_device_cubin, ToolsBuildCtx, .binary = args->binary, .cubin = s_cubin);
+    unsigned int word_text = 0u;
+    link[word_text++] = s_nvcc;
+    for (unsigned int at = 0u; at < s_nvcc_host.count; at += 1u)
+    {
+        link[word_text++] = s_nvcc_host.word_text[at];
+    }
+    link[word_text++] = "-dlink";
+    link[word_text++] = "-dlto";
+    link[word_text++] = "-cubin";
+    link[word_text++] = s_arch_word;
+    link[word_text++] = "-o";
+    link[word_text++] = s_cubin;
+    for (unsigned int at = sources; at < s_device_objects.count; at += 1u)
+    {
+        link[word_text++] = s_device_objects.path[at];
+    }
+    link[word_text] = NULL;
+    PlatformProgram linked;
+    int built = EMBED_CALL(query_started_internal.process_start, QueryStartedCtx, .started = &linked, .words = link,
+                           .folder = NULL, .output = QUERY_OUTPUT_PIPED);
+    if (!built)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "tools-build.could-not-started",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"link"},
+                                         .values = (const char *const[]){link[0]},
+                                         .count = 1u});
+    }
+    VerbaLinea output;
+    if (built && (EMBED_CALL(query_build_read, ToolsBuildCtx, .process = &linked, .output = &output) != 0LL))
+    {
+        EMBED_CALL(query_build_fail, ToolsBuildCtx, .name = s_cubin, .what = "tools-build.link-failed",
+                   .output = &output, .err_msg = args->err_msg);
+        built = 0;
+    }
+    else if (built)
+    {
+        g_platform_guard->buf_release(output.out, g_query_owner);
+    }
+    g_platform_guard->buf_release(cell, g_query_owner);
+    return built;
+}
+
 // the stale tool `tool`, compiled and linked into `binary` as query_tool_built_into builds it. Its C compiler is
 // `c_compiler`. Where a source needs a C++ compiler, the call finds it into `cxx_compiler`, sized for
 // QUERY_PATH_MAX_LEN. 1, or 0 with why
@@ -235,7 +550,9 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
         return args->binary[0] != '\0';
     }
     const int timed_stale = EMBED_CALL(query_tools_root_tool_internal.stale, QueryToolsRootToolCtx, .root = args->root,
-                                       .tool = tool, .binary = args->binary);
+                                       .tool = tool, .binary = args->binary) ||
+                            EMBED_CALL(query_device_stale, ToolsBuildCtx, .root = args->root, .tool = tool,
+                                       .programs = args->programs, .binary = args->binary);
     // the compilers of now, each empty where the machine has none: a tool that is current needs no compiler
     static char s_c[QUERY_PATH_MAX_LEN];
     static char s_cxx[QUERY_PATH_MAX_LEN];
@@ -257,8 +574,9 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     mmgr_line_ch(&stamp, '\n');
     mmgr_line_put(&stamp, s_cxx);
     mmgr_line_ch(&stamp, '\n');
-    const char *const *const lists[8] = {tool->c_flags,         tool->cxx_flags, g_query_mmgr_settings, g_query_mmgr_includes,
-                                         tool->includes,        tool->link,      g_query_mmgr_link,     NULL};
+    const char *const *const lists[9] = {tool->c_flags,         tool->cxx_flags, g_query_mmgr_settings,
+                                         g_query_mmgr_includes, tool->includes,  tool->link,
+                                         g_query_mmgr_link,     tool->device,    NULL};
     for (unsigned int list = 0u; lists[list] != NULL; list += 1u)
     {
         EMBED_CALL(query_stamp_words, ToolsBuildCtx, .words = lists[list], .line = &stamp);
@@ -390,6 +708,18 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
         shared_link_words += 1u;
     }
     link_words += shared_link_words;
+    // the .cu files of a device build, whose host objects the link takes too
+    if ((tool->device != NULL) && !EMBED_CALL(query_device_listed, ToolsBuildCtx, .root = root, .tool = tool))
+    {
+        query_device_released();
+        cli_message_put(&(CliMessageCfg){.id = "tools-build.objects-could-not-given",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
+        return 0;
+    }
+    link_words += s_device_sources.count;
     const unsigned long long compile_bytes = (c + cxx + tools + 1ULL) * sizeof(QueryCompile);
     char *const cell = g_platform_guard->persistent_buf_alloc(
         compile_bytes + ((c + cxx + tools + link_words + 4ULL) * sizeof(const char *)), g_query_owner);
@@ -438,8 +768,13 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH",
                .value = args->programs->run_path(args->programs->context));
     if (!EMBED_CALL(query_compiled_at_once, ToolsBuildCtx, .compiles = compile_list, .count = compiles,
-                    .err_msg = args->err_msg))
+                    .err_msg = args->err_msg) ||
+        ((tool->device != NULL) &&
+         !EMBED_CALL(query_device_built, ToolsBuildCtx, .root = root, .programs = args->programs, .tool = tool,
+                     .binary = args->binary, .objects = objects, .includes = includes, .every = args->every,
+                     .newest = newest, .err_msg = args->err_msg)))
     {
+        query_device_released();
         g_platform_guard->buf_release(cell, g_query_owner);
         return 0;
     }
@@ -450,6 +785,11 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     for (unsigned int at = 0u; at < objected; at += 1u)
     {
         link[word_text++] = g_query_objects.path[at];
+    }
+    // the host objects of the device build's .cu files, first in its objects
+    for (unsigned int at = 0u; at < s_device_sources.count; at += 1u)
+    {
+        link[word_text++] = s_device_objects.path[at];
     }
     for (unsigned int at = 0u; at < (link_words - shared_link_words); at += 1u)
     {
@@ -487,6 +827,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
             (void)platform_file_written(args->stamp, s_stamp_now, args->stamp_bytes);
         }
     }
+    query_device_released();
     g_platform_guard->buf_release(cell, g_query_owner);
     return built;
 }

@@ -31,7 +31,7 @@ typedef struct
 } PreceptCase;
 
 // the word `leaf` is for: an operand by its place, a word of zeroes, or a word of ones
-static unsigned int precept_leaf(unsigned char leaf, const PreceptCase *given)
+static inline unsigned int precept_leaf(unsigned char leaf, const PreceptCase *given)
 {
     if (leaf == PRECEPT_ZERO)
     {
@@ -47,7 +47,7 @@ static unsigned int precept_leaf(unsigned char leaf, const PreceptCase *given)
 
 // `precept` applied to two words. A shift takes its count from the low five bits of the right word, as every part
 // that the program asked does. The count wraps at the width, and a count of 32 answers the word with no shift
-static unsigned int precept_applied(unsigned char precept, unsigned int left, unsigned int right)
+static inline unsigned int precept_applied(unsigned char precept, unsigned int left, unsigned int right)
 {
     const unsigned int count = right & (PRECEPT_WORD_BITS - 1u);
     switch (precept)
@@ -97,7 +97,8 @@ static unsigned int precept_applied(unsigned char precept, unsigned int left, un
 
 // The word `nodes` of `node` produce for `given`, with the root the last node, through `answered`. 1, or 0 where a
 // node names a child past the nodes before it or a precept that carries no word
-static int precept_value(const PreceptNode *node, unsigned int nodes, const PreceptCase *given, unsigned int *answered)
+static inline int precept_value(const PreceptNode *node, unsigned int nodes, const PreceptCase *given,
+                                unsigned int *answered)
 {
     unsigned int values[PRECEPT_NODES];
     if ((nodes == 0u) || (nodes > PRECEPT_NODES))

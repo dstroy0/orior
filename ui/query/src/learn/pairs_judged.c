@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pairs_judged.c: the modes over the stick's questions and the host's answers: `stall`, `register`, `end`, `queue`,
-// `pair`, `cost`, `curve`, `frame` and `fixed`. Each goes to the part through the airlock, and the decoder reads a pair
+// `pair`, `cost`, `writings`, `curve`, `frame` and `fixed`. Each goes to the part through the airlock, and the decoder
+// reads a pair
 // run's log back. Also the stick's questions sliced into identities, with the integer questions computed on the host
 // over every case. Each identity's verdict goes to `Lstar.klq`, beside the forms of the given rulesets. Last, the
 // engine's writing of the stick, sifted through what nvcc writes
+#include "../../../../includes/file_defs/kernel_blob/kernel_blob.h"
 #include "../../../cli/src/command_line/callback_cfg.h"
 #include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
@@ -41,7 +43,8 @@ void query_targets(const QueryPairsWordsCtx *args)
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg, .words_words_pointer = words,
                    .text = path);
     }
-    else if (cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "cost", .cap = CLI_POOL_BYTES}))
+    else if ((cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "cost", .cap = CLI_POOL_BYTES})) ||
+             (cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "writings", .cap = CLI_POOL_BYTES})))
     {
         EMBED_CALL(query_pairs_part_path_internal.part_file, QueryPairsPartPathCtx, .context_read = context,
                    .part = args->mode->part, .extension = ".kdm", .path = path);
@@ -62,12 +65,13 @@ void query_targets(const QueryPairsWordsCtx *args)
     }
 }
 
-// 1 where a mode opens with the kernel the system accepted: `frame` and `fixed`, which read it, and `pair`, whose
-// opening runs both
+// 1 where a mode opens with the kernel the system accepted: `frame`, `fixed` and `writings`, which read it, and `pair`,
+// whose opening runs both
 int query_kernel_dispatch(const QueryPairsCtx *args)
 {
     return (cellul.eq(&(CatenaFinitaCfg){.src = args->mode_text, .other = "frame", .cap = CLI_POOL_BYTES})) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = args->mode_text, .other = "fixed", .cap = CLI_POOL_BYTES})) ||
+           (cellul.eq(&(CatenaFinitaCfg){.src = args->mode_text, .other = "writings", .cap = CLI_POOL_BYTES})) ||
            (cellul.eq(&(CatenaFinitaCfg){.src = args->mode_text, .other = "pair", .cap = CLI_POOL_BYTES}));
 }
 
@@ -83,7 +87,7 @@ void query_kernel_words(const QueryPairsPartCtx *args)
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                .word_text = args->files->mnemonics);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
-               .word_text = "kernel.bin");
+               .word_text = KERNEL_BLOB_NAME);
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = words,
                .word_text = "kernel");
 }
@@ -171,7 +175,10 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
     }
     whole = whole && EMBED_CALL(query_pairs_part_context_internal.configs, QueryPairsPartContextCtx, .context = context,
                                 .run_out = &s_run, .part = args->mode->part, .err_msg = err_msg);
-    if (whole && (cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "cost", .cap = CLI_POOL_BYTES})))
+    const int costed = cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "cost", .cap = CLI_POOL_BYTES});
+    const int written =
+        cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "writings", .cap = CLI_POOL_BYTES});
+    if (whole && (costed || written))
     {
         char kdm[QUERY_PATH_MAX_LEN];
         EMBED_CALL(query_pairs_part_path_internal.part_file, QueryPairsPartPathCtx, .context_read = context,
@@ -197,12 +204,19 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
                .word_text = out);
     EMBED_CALL(query_pairs_words_internal.targets, QueryPairsWordsCtx, .context_read = context, .mode = args->mode,
                .words = &s_words);
-    if (whole && (cellul.eq(&(CatenaFinitaCfg){.src = args->mode->mode, .other = "cost", .cap = CLI_POOL_BYTES})))
+    if (whole && (costed || written))
     {
-        // the machine file's forms placed by the vendor's writer, passed to the run for the identity to cost in the
-        // part's clock beside the arrangements
-        const char *const positioned[8] = {s_writer,          args->mode->part, s_files.machine, s_files.layout,
-                                           s_files.mnemonics, "krs_forms.bin",  "krs",           NULL};
+        // the machine file's forms placed by the vendor's writer, passed to the run. The cost costs them in the
+        // part's clock beside the arrangements, and the writings put each at the probe place
+        const char *const blob = costed ? "krs_forms.bin" : "writings_forms.bin";
+        const char *const positioned[8] = {s_writer,
+                                           args->mode->part,
+                                           s_files.machine,
+                                           s_files.layout,
+                                           s_files.mnemonics,
+                                           blob,
+                                           costed ? "krs" : "writings",
+                                           NULL};
         whole = EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
                            .context = context, .run = &s_run, .name = "orior_khw_machine_write", .words = positioned,
                            .code = &code, .err_msg = err_msg);
@@ -212,7 +226,7 @@ int query_judged(const QueryPairsContextErrMsgCtx *args)
             whole = 0;
         }
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
-                   .word_text = "krs_forms.bin");
+                   .word_text = blob);
     }
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_words,
                .word_text = "--");

@@ -26,8 +26,12 @@ typedef struct QueryToolsCtx QueryToolsCtx;
 // the base-name prefixes of sources that the patterns skip, and the include folders, from the top of the tree.
 //
 // Then the words that the linker gets after the objects, with the C++ compiler as the linker where any C++ source is
-// there. Last, the folders whose .h files make the binary stale when newer, beyond the sources' own folders. Every list
-// ends at NULL
+// there. Then the folders whose .h files make the binary stale when newer, beyond the sources' own folders.
+//
+// Last, the .cu files of a program that reaches the device through platform_device.h, or NULL. nvcc compiles each in
+// two passes, as exact_types_device_program does. The host pass gives an object that the link takes. The device pass
+// of these files and of g_query_device_line goes into the device link, which writes <stem>.sm_<arch>.cubin beside
+// the binary. Every list ends at NULL
 typedef struct
 {
     const char *name;
@@ -41,7 +45,12 @@ typedef struct
     const char *const *cxx_flags;
     const char *const *link;
     const char *const *headers;
+    const char *const *device;
 } QueryTool;
+
+// the C sources whose device pass a device link takes beside a tool's .cu files: MMgr's line and the cellblock, as
+// exact_types_device_line compiles them
+extern const char *const g_query_device_line[];
 
 extern const char *const g_query_file_defs[];
 extern const char *const g_query_file_defs_headers[];

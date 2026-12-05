@@ -9,7 +9,7 @@
 // test_query_tools.c: the query's builds: compiles pace as the interface's queue does, every pattern of every tool
 // reaches a file of the tree, paths given the compilers use forward slashes, no two sources of a tool share an object,
 // a tool is stale where its binary is missing or older than a source, a missing compiler is reported before any build,
-// and the writer builds and runs
+// and the writer builds and runs. The C compiler is the first of its names on the whole PATH, before the folder order
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "ui/cli/src/text/text.h"
@@ -212,6 +212,55 @@ void test_paths_input_the_compilers_use_forward_slashes(void)
                .objects = objects, .source_text = source, .object_capacity = object);
     TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = source, .cap = CLI_POOL_BYTES, .byte = '\\'}));
     TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = object, .cap = CLI_POOL_BYTES, .byte = '\\'}));
+}
+
+// `name` as an empty program, with the ending a program takes on this system, in the folder `folder` made empty
+static void program_made(const char *folder, const char *name)
+{
+    char path[QUERY_PATH_MAX_LEN];
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = "", .size = 0ULL));
+}
+
+void test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc(void)
+{
+    static char s_held[QUERY_ENVIRONMENT_MAX_LEN];
+    char first[QUERY_PATH_MAX_LEN];
+    char second[QUERY_PATH_MAX_LEN];
+    char run_path[2u * QUERY_PATH_MAX_LEN];
+    char compiler[QUERY_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/on_path/first",
+               .joined = first);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = "build/query_test/on_path/second",
+               .joined = second);
+    program_made(first, "gcc");
+    program_made(second, "clang");
+    VerbaLinea line = {run_path, sizeof(run_path), 0ULL};
+    mmgr_line_put(&line, first);
+    mmgr_line_ch(&line, g_cli_system_facts.list_separator);
+    mmgr_line_put(&line, second);
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&line));
+    const int held = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
+                                .value_out = s_held, .capacity = sizeof(s_held));
+    TEST_ASSERT_TRUE(platform_environment_set("PATH", run_path));
+    const QueryPrograms programs = query_on_path();
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    const int found = EMBED_CALL(programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = programs.context,
+                                 .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler),
+                                 .err_msg = &err_msg);
+    TEST_ASSERT_TRUE(platform_environment_set("PATH", held ? s_held : ""));
+    TEST_ASSERT_TRUE(found);
+    TEST_ASSERT_NOT_NULL_MESSAGE(cellul.find(&(CatenaFinitaCfg){.src = compiler, .cap = CLI_POOL_BYTES,
+                                                                .other = "clang", .other_cap = CLI_POOL_BYTES}),
+                                 compiler);
 }
 
 void test_a_missing_binary_is_stale(void)

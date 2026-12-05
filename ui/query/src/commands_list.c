@@ -96,7 +96,7 @@ static const char *const s_learn_steps[] = {"discover", "seed", "turns",     "re
                                             "rounds",   "dry",  "enumerate", "clock"};
 static const char *const s_writers[] = {"bridge", "krs", "gsm"};
 static const char *const s_pairs_modes[] = {"frame", "fixed", "pair",  "cost",          "stall", "register",
-                                            "past",  "queue", "curve", "text_identity", "stick"};
+                                            "past",  "queue", "curve", "text_identity", "stick", "writings"};
 static const char *const s_stick_what[] = {"vendor", "engine", "read"};
 
 #define QUERY_COUNT(list_) ((unsigned int)(sizeof(list_) / sizeof((list_)[0])))

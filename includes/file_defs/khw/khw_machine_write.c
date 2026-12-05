@@ -7,9 +7,9 @@
 //
 //     orior_khw_machine_write <part> <path.khw> <layout> <mnemonics> <answers> <mode>
 //
-// Six modes. `assemble` assembles the texts that the protocol passes, and passes them back (assembled.c).
+// Seven modes. `assemble` assembles the texts that the protocol passes, and passes them back (assembled.c).
 //
-// `krs` and `kernel` write their output for the protocol to `answers`. `final` and `costs` read their input from the
+// `krs`, `writings` and `kernel` write their output for the protocol to `answers`. `final` and `costs` read their input from the
 // protocol from `answers`. Where a writer of a run runs, that is the blob of that name in the run (qry_member.h).
 // Where none runs, it is the file.
 //
@@ -21,6 +21,10 @@
 //     to name.
 //
 // The writer reads nothing else in `krs`.
+//
+// In `writings`, the writer reads the file at `path.khw`. It gives each form that writes a register from registers,
+// predicates and numbers alone, one row a form (writings_blob.h). The result, each register source and a truth table
+// show as places, for the protocol to fill (writings.c).
 //
 // In `kernel`, the writer reads the container in the layout. It appends the kernel that the system accepted, in the
 // form of kernel_blob.h:
@@ -121,6 +125,12 @@ int program_main(int count, char **word)
     {
         // the texts the protocol passed as `answers`, assembled against the machine file and passed back
         return khw_texts_assembled(path, answers) ? 0 : 1;
+    }
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "writings",
+                   .ci = EMBED_FALSE))
+    {
+        // each form of the machine file the protocol's search puts, one row a form, appended as `answers`
+        return khw_writings_appended(path, answers) ? 0 : 1;
     }
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "krs",
                    .ci = EMBED_FALSE))

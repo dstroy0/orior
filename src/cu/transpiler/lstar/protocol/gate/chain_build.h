@@ -17,6 +17,11 @@
 #include "../../../../engine/rmc/precept_value.h"
 #include "../counterexample/ladder.h"
 
+#ifdef __cplusplus
+extern "C"
+{
+#endif
+
 // the max nodes that a chain holds. One node means that the target has the operator outright. Two and three are the
 // arrangements worth a weigh against one another
 #define CHAIN_NODES 3u
@@ -65,5 +70,9 @@ void chain_shuffle(ChainSet *set, unsigned int seed);
 // `chain` written into `text`, which has room for `room`, as the operator applied to its operands. The count written,
 // and 0 with the text empty where it does not fit
 unsigned int chain_text(const Chain *chain, char *text, unsigned int room);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

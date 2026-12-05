@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// khw_machine_write_internal.h: what the modules of the machine writer share: its includes, the bounds of the pattern,
-// the kernel and the pieces, the pieces, the pattern, the kernel and the machine read, and the functions one module
-// reads from another
+// khw_machine_write_internal.h: what the modules of the machine writer share. That is its includes and the bounds of
+// the pattern, the kernel and the pieces. Then the pieces, the pattern, the kernel and the machine read, and the
+// functions one module reads from another
 #ifndef KHW_MACHINE_WRITE_INTERNAL_H
 #define KHW_MACHINE_WRITE_INTERNAL_H
 
@@ -11,6 +11,7 @@
 #include "../../../parsers/line_read.h"
 #include "../../kernel_blob/forms_blob.h"
 #include "../../kernel_blob/kernel_blob.h"
+#include "../../kernel_blob/writings_blob.h"
 #include "../../qry/writer/qry_member.h"
 
 // the max bytes a container takes, the max places its code contains, the bytes of one instruction, and the max
@@ -110,5 +111,10 @@ unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigned int r
 
 // the texts of the blob `answers` assembled against the machine file at `path` and appended as KHW_ASSEMBLED
 int khw_texts_assembled(const char *path, const char *answers);
+
+// Each form of the machine file at `path` that writes a register from registers, predicates and numbers alone. The
+// call appends one row a form (writings_blob.h) for the protocol as `answers`. 1, or 0 where the machine file does not
+// read or no writer of a run runs
+int khw_writings_appended(const char *path, const char *answers);
 
 #endif

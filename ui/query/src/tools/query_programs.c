@@ -82,27 +82,28 @@ static const char *query_run_path_read(void *context)
     return s_path;
 }
 
-// the first of `names`, `count` of them, found as a program in a folder of the PATH, written into `path`: 1, or 0
+// The first of `names`, `count` of them, that a folder of the PATH holds as a program, written into `path`. The call
+// looks for each name in every folder before it looks for the next name. 1, or 0
 EMBED_INLINE int query_on_path_find(const ProgramsCtx *args)
 {
     const char *const run_path = query_run_path_read(NULL);
-    const char *folder = run_path;
-    while (*folder != '\0')
+    for (unsigned int at = 0u; at < args->count; at += 1u)
     {
-        const char *const end =
-            cellul.chr(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES, .byte = QUERY_PATH_SEPARATOR});
-        const unsigned long long length = (end != NULL)
-                                              ? (unsigned long long)(end - folder)
-                                              : cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES});
-        for (unsigned int at = 0u; (length != 0ULL) && (at < args->count); at += 1u)
+        const char *folder = run_path;
+        while (*folder != '\0')
         {
-            if (EMBED_CALL(query_in_folder, ProgramsCtx, .folder = folder, .folder_length = length,
-                           .name = args->names[at], .path = args->path, .capacity = args->capacity))
+            const char *const end =
+                cellul.chr(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES, .byte = QUERY_PATH_SEPARATOR});
+            const unsigned long long length =
+                (end != NULL) ? (unsigned long long)(end - folder)
+                              : cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES});
+            if ((length != 0ULL) && EMBED_CALL(query_in_folder, ProgramsCtx, .folder = folder, .folder_length = length,
+                                               .name = args->names[at], .path = args->path, .capacity = args->capacity))
             {
                 return 1;
             }
+            folder += length + ((end != NULL) ? 1u : 0u);
         }
-        folder += length + ((end != NULL) ? 1u : 0u);
     }
     return 0;
 }

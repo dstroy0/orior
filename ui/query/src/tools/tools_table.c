@@ -59,6 +59,20 @@ const char *const g_query_mmgr[] = {
 #endif
     NULL};
 
+const char *const g_query_device_line[] = {"includes/mmgr/src/ascii_persona_bitorum/*.c",
+                                           "includes/mmgr/src/verba_scribo/*.c",
+                                           "includes/mmgr/src/cellularum_laboro/*.c",
+                                           "includes/mmgr/src/clz/*.c",
+                                           "includes/mmgr/src/fractio/*.c",
+                                           "includes/mmgr/src/memoria_operor/*.c",
+                                           "includes/mmgr/src/proximus_operor/*.c",
+                                           "includes/mmgr/src/transformo/*.c",
+                                           "includes/mmgr/src/verbum_scrutor/*.c",
+                                           "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
+                                           "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
+                                           "includes/platform/platform_carcer.c",
+                                           NULL};
+
 // MMgr's include folders, from the top of the tree, and the settings its build takes, given every compile
 const char *const g_query_mmgr_includes[] = {"includes/mmgr/include", "includes/mmgr/src",
                                              "includes/embedded_types/include", "includes/mmgr/test/support", NULL};
@@ -143,6 +157,13 @@ static const char *const s_tessera_client[] = {"src/cu/engine/runtime/daemon/tes
 static const char *const s_tessera_seal[] = {"src/cu/engine/runtime/obsignatio/obsignatio_hash.cu",
                                              "src/cu/engine/runtime/obsignatio/obsignatio_seal.cu", NULL};
 
+// The platform of the device and the job interface of tessera, which nvcc compiles in two passes. Then the defaults of
+// the settings of the device, a unit of C on the host alone (exact_types_device_line)
+static const char *const s_device_platform[] = {"includes/platform/platform_device.cu",
+                                                "src/cu/engine/runtime/daemon/tessera_job.cu", NULL};
+
+static const char *const s_device_defaults[] = {"includes/platform/platform_device_defaults.c", NULL};
+
 static const char *const s_cubin_run[] = {"src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/cubin_run/*.c",
                                           "src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/mmio_read.c",
@@ -226,7 +247,23 @@ static const char *const s_klq_write_headers[] = {"src/cu/transpiler/lstar/proto
                                                   "src/cu/transpiler/lstar/protocol/table", NULL};
 
 static const char *const s_klq_identity_c[] = {"src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c",
-                                               "src/cu/transpiler/lstar/protocol/overseer/*.c", NULL};
+                                               "src/cu/transpiler/lstar/protocol/overseer/*.c",
+                                               "src/cu/transpiler/lstar/protocol/gate/chain_build.c",
+                                               "src/cu/transpiler/lstar/protocol/gate/descent_placed.c",
+                                               "src/cu/engine/nbody/orior/orior_core.c",
+                                               "src/cu/engine/nbody/orior/orior_field.c",
+                                               "src/cu/engine/nbody/orior/orior_steer.c",
+                                               "src/cu/engine/nbody/orior/orior_steer_count.c",
+                                               "src/cu/engine/nbody/orior/orior_steer_plan.c",
+                                               "src/cu/engine/nbody/orior/scan.c",
+                                               "includes/exact_types/integers/exact_integer_add.c",
+                                               "includes/exact_types/integers/exact_integer_limbs.c",
+                                               "includes/exact_types/integers/exact_integer_multiply.c",
+                                               "includes/exact_types/integers/exact_integer_divide.c",
+                                               "includes/exact_types/integers/exact_integer_gcd.c",
+                                               "includes/exact_types/integers/exact_integer_decimal.c",
+                                               "includes/exact_types/integers/exact_integer_hash.c",
+                                               NULL};
 
 static const char *const s_klq_identity_cxx[] = {"src/cu/transpiler/lstar/protocol/table/klq_identity.cu",
                                                  "src/cu/transpiler/lstar/protocol/table/identity/*.cu",
@@ -237,6 +274,8 @@ static const char *const s_klq_identity_includes[] = {"src/cu/engine",
                                                       "includes/parsers",
                                                       "src/cu/transpiler/lstar/protocol",
                                                       "src/cu/transpiler/lstar/protocol/table",
+                                                      "src/cu/engine/nbody/orior",
+                                                      "includes/exact_types/integers",
                                                       NULL};
 
 static const char *const s_klq_identity_headers[] = {"src/cu/transpiler/lstar/protocol",
@@ -326,7 +365,7 @@ const QueryTool g_query_tools[] = {
      s_bus_clock_headers},
     {"orior_qry_writer", {s_qry_writer, NULL}, {NULL}, s_none, 0, s_none, s_none, s_c11, s_none, s_none, s_protocol},
     {"orior_cubin_run",
-     {s_cubin_run, s_tessera_client, NULL},
+     {s_cubin_run, s_tessera_client, s_device_defaults, NULL},
      {s_tessera_seal, NULL},
      s_none,
      1,
@@ -335,7 +374,8 @@ const QueryTool g_query_tools[] = {
      s_c11_plain,
      s_cxx20,
      s_none,
-     s_none},
+     s_none,
+     s_device_platform},
     {"orior_cubin_listing",
      {s_cubin_listing, s_interface, NULL},
      {NULL},

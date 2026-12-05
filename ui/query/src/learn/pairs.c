@@ -13,21 +13,21 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "pairs_internal.h"
 
-static const char *const s_modes[11] = {"frame", "past",  "pair",  "cost",          "stall", "register",
-                                        "queue", "curve", "fixed", "text_identity", "stick"};
+static const char *const s_modes[12] = {"frame", "past",  "pair",  "cost",          "stall", "register",
+                                        "queue", "curve", "fixed", "text_identity", "stick", "writings"};
 
 // the words of a pairs read into `mode`: 1, or 0 with why given
 int query_pairs_read(const QueryPairsErrMsgCtx *args)
 {
     QueryPairsMode *mode = args->mode_out;
-    static const char *const s_usage = "pairs takes frame|fixed|pair|cost|stall|register|past|queue|curve|"
+    static const char *const s_usage = "pairs takes frame|fixed|pair|cost|writings|stall|register|past|queue|curve|"
                                        "text_identity|stick [<words>] [--part <part>] [--to <language>] [--dry] "
                                        "[--seed <n>] [--trace <folder>]";
     memor.set(&(MemoriaCfg){.dst = mode, .val = 0, .bytes = sizeof(*mode)});
     mode->part = "sm_86";
     mode->to = "sass";
     int known = 0;
-    for (unsigned int at = 0u; (args->count != 0u) && (at < 11u); at += 1u)
+    for (unsigned int at = 0u; (args->count != 0u) && (at < (sizeof(s_modes) / sizeof(s_modes[0]))); at += 1u)
     {
         known = known || (cellul.eq(&(CatenaFinitaCfg){
                              .src = args->words_characters[0], .other = s_modes[at], .cap = CLI_POOL_BYTES}));

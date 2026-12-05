@@ -14,6 +14,7 @@ extern void test_every_pattern_of_every_tool_reaches_a_file_of_the_tree(void);
 extern void test_no_two_sources_of_a_tool_share_an_object(void);
 extern void test_the_file_definitions_are_what_every_program_links(void);
 extern void test_paths_input_the_compilers_use_forward_slashes(void);
+extern void test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc(void);
 extern void test_a_missing_binary_is_stale(void);
 extern void test_a_binary_newer_than_every_source_is_not_stale(void);
 extern void test_a_binary_older_than_its_sources_is_stale(void);
@@ -101,6 +102,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_paths_input_the_compilers_use_forward_slashes");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_missing_binary_is_stale");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_binary_newer_than_every_source_is_not_stale");
@@ -131,16 +134,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_no_two_sources_of_a_tool_share_an_object, "test_no_two_sources_of_a_tool_share_an_object", 132);
   run_test(test_the_file_definitions_are_what_every_program_links, "test_the_file_definitions_are_what_every_program_links", 176);
   run_test(test_paths_input_the_compilers_use_forward_slashes, "test_paths_input_the_compilers_use_forward_slashes", 203);
-  run_test(test_a_missing_binary_is_stale, "test_a_missing_binary_is_stale", 217);
-  run_test(test_a_binary_newer_than_every_source_is_not_stale, "test_a_binary_newer_than_every_source_is_not_stale", 225);
-  run_test(test_a_binary_older_than_its_sources_is_stale, "test_a_binary_older_than_its_sources_is_stale", 235);
-  run_test(test_an_object_newer_than_its_source_and_every_header_is_fresh, "test_an_object_newer_than_its_source_and_every_header_is_fresh", 247);
-  run_test(test_a_header_newer_than_the_object_compiles_it_again, "test_a_header_newer_than_the_object_compiles_it_again", 253);
-  run_test(test_a_source_newer_than_the_object_compiles_it_again, "test_a_source_newer_than_the_object_compiles_it_again", 259);
-  run_test(test_a_missing_object_is_compiled, "test_a_missing_object_is_compiled", 265);
-  run_test(test_an_object_with_no_newer_header_is_fresh, "test_an_object_with_no_newer_header_is_fresh", 271);
-  run_test(test_a_missing_compiler_is_reported_and_nothing_is_built, "test_a_missing_compiler_is_reported_and_nothing_is_built", 277);
-  run_test(test_a_built_tool_is_not_stale, "test_a_built_tool_is_not_stale", 299);
+  run_test(test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc, "test_the_c_compiler_is_clang_where_an_earlier_folder_of_the_path_holds_gcc", 233);
+  run_test(test_a_missing_binary_is_stale, "test_a_missing_binary_is_stale", 266);
+  run_test(test_a_binary_newer_than_every_source_is_not_stale, "test_a_binary_newer_than_every_source_is_not_stale", 274);
+  run_test(test_a_binary_older_than_its_sources_is_stale, "test_a_binary_older_than_its_sources_is_stale", 284);
+  run_test(test_an_object_newer_than_its_source_and_every_header_is_fresh, "test_an_object_newer_than_its_source_and_every_header_is_fresh", 296);
+  run_test(test_a_header_newer_than_the_object_compiles_it_again, "test_a_header_newer_than_the_object_compiles_it_again", 302);
+  run_test(test_a_source_newer_than_the_object_compiles_it_again, "test_a_source_newer_than_the_object_compiles_it_again", 308);
+  run_test(test_a_missing_object_is_compiled, "test_a_missing_object_is_compiled", 314);
+  run_test(test_an_object_with_no_newer_header_is_fresh, "test_an_object_with_no_newer_header_is_fresh", 320);
+  run_test(test_a_missing_compiler_is_reported_and_nothing_is_built, "test_a_missing_compiler_is_reported_and_nothing_is_built", 326);
+  run_test(test_a_built_tool_is_not_stale, "test_a_built_tool_is_not_stale", 348);
 
   return UNITY_END();
 }

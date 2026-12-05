@@ -1,0 +1,4 @@
+where	who	type	form	gloss
+row 0	orior_khw_machine_write	sources	4 bytes	the form's register sources past its result, at max 3
+row 1	orior_khw_machine_write	table	4 bytes	1 where the form holds a number eight bits wide, a truth table of three inputs, else 0
+row 2	orior_khw_machine_write	text	248 bytes	the form's text, its result {0}, its register sources {1} to {3} and its truth table {t}, ended by a NUL

@@ -8,6 +8,7 @@
 #include "../../../../../../../includes/file_defs/kdm/kdm.h"
 #include "../../../../../../../includes/file_defs/kernel_blob/forms_blob.h"
 #include "../../../../../../../includes/file_defs/kernel_blob/kernel_blob.h"
+#include "../../../../../../../includes/file_defs/kernel_blob/writings_blob.h"
 #include "../../../../../../../includes/file_defs/klq/query_trace.h"
 #include "../../../../../../../includes/file_defs/kqr/kqr_record.h"
 #include "../../../../../../../includes/file_defs/krf/krf.h"
@@ -1730,6 +1731,49 @@ void arrangement_probes(const char *engine, const HostAnswers *host, const char 
                         const char *machine_path, StallField stall, unsigned long long longest,
                         const StallPair *excluded, unsigned long long excluded_count, unsigned long long max,
                         PlatformArray *queries, PlatformArray *codes);
+
+// The link an operator's arrangements go at. The word they produce, the link, its two operands and the register it
+// writes, and the first register past the chain's own. Then the link's line and its lines. Last, the chain cut with the
+// clock read twice in the link's place, a text of the temporary tier the caller gives back
+struct OperatorLink
+{
+    const Word *word;
+    FoundLink link;
+    IdentityName operands[2];
+    IdentityName to;
+    unsigned int base;
+    long link_at;
+    long form_lines;
+    PlatformText clock_cut;
+};
+
+// the arrangement of the one node `precept` over `left` and `right`, written as arrangement_written writes it onto
+// `out`: 1, or 0 and nothing put
+int node_written(const Ruleset *sass, unsigned char precept, unsigned char left, unsigned char right,
+                 const char *const *operands, unsigned int count, const char *ones, const char *to, unsigned int next,
+                 PlatformText *out);
+// The link the arrangements of an operator go at, its `own_count` rows of `rows` at the places `own`. It is the first
+// of the links of the word of the web they produce (word_produced), in the order the pair puts links. A later link
+// reads its result, it carries the cases, and its operands and result are registers. Its chain names its registers,
+// and its chain takes the clock read in its place. 1; 0 with `link->word` NULL where they produce no word the ruleset
+// writes with two reads, and 0 where no link is such. The caller gives `link->clock_cut` back either way
+int operator_link(const Ruleset *sass, const Carriers *carriers, unsigned long seed, const char *operator_name,
+                  const CostRows *rows, const unsigned long long *own, unsigned long long own_count,
+                  OperatorLink *link);
+// the end of the run of one operator's rows in the rows' order by operator that begins at `at`
+unsigned long long operator_end(const CostRows *rows, unsigned long long at);
+
+// ---- writings.cu ----
+
+// The writings of the part (Open 1). The mode puts each form of the blob `writings` (writings_blob.h) as one encoding
+// at the probe place, over the two words of each case. It reads each against every relation. It writes each
+// arrangement of `kdm` from the writings found, puts it at its operator's link and checks it against the host.
+//
+// The descent of each relation goes the same way over the cases that it places. Then the mode looks for each word of
+// the ruleset that is one precept among the writings found. Each table is a blob of the run in `folder`. 0, or 1 with
+// the reason printed
+int identity_writings(const char *engine, const char *answers, const char *ksc, const char *folder, const char *kdm,
+                      const char *machine_path, const char *writings, const char *const *carrier);
 
 // ---- the walks ----
 

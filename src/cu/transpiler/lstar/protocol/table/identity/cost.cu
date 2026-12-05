@@ -6,26 +6,9 @@
 #include "identity_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// The link an operator's arrangements go at. The word they produce, the link, its two operands and the register it
-// writes, and the first register past the chain's own. Then the link's line and its lines. Last, the chain cut with the
-// clock read twice in the link's place, a text of the temporary tier the caller gives back
-struct OperatorLink
-{
-    const Word *word;
-    FoundLink link;
-    IdentityName operands[2];
-    IdentityName to;
-    unsigned int base;
-    long link_at;
-    long form_lines;
-    PlatformText clock_cut;
-};
-
-// the arrangement of the one node `precept` over `left` and `right`, written as arrangement_written writes it onto
-// `out`: 1, or 0 and nothing put
-static int node_written(const Ruleset *sass, unsigned char precept, unsigned char left, unsigned char right,
-                        const char *const *operands, unsigned int count, const char *ones, const char *to,
-                        unsigned int next, PlatformText *out)
+int node_written(const Ruleset *sass, unsigned char precept, unsigned char left, unsigned char right,
+                 const char *const *operands, unsigned int count, const char *ones, const char *to, unsigned int next,
+                 PlatformText *out)
 {
     PreceptTree tree;
     tree.count = 1u;
@@ -102,14 +85,9 @@ static int clock_cut_written(const Ruleset *sass, const CarrierChain *chain, con
     return cut_ok;
 }
 
-// The link the arrangements of an operator go at, its `own_count` rows of `rows` at the places `own`. It is the first
-// of the links of the word of the web they produce (word_produced), in the order the pair puts links. A later link
-// reads its result, it carries the cases, and its operands and result are registers. Its chain names its registers,
-// and its chain takes the clock read in its place. 1; 0 with `link->word` NULL where they produce no word the ruleset
-// writes with two reads, and 0 where no link is such
-static int operator_link(const Ruleset *sass, const Carriers *carriers, unsigned long seed, const char *operator_name,
-                         const CostRows *rows, const unsigned long long *own, unsigned long long own_count,
-                         OperatorLink *link)
+int operator_link(const Ruleset *sass, const Carriers *carriers, unsigned long seed, const char *operator_name,
+                  const CostRows *rows, const unsigned long long *own, unsigned long long own_count,
+                  OperatorLink *link)
 {
     link->word = NULL;
     identity_text_begun(&link->clock_cut);
@@ -273,8 +251,7 @@ static void row_left(CostRow *row, const char *verdict)
     }
 }
 
-// the end of the run of one operator's rows in the rows' order by operator that begins at `at`
-static unsigned long long operator_end(const CostRows *rows, unsigned long long at)
+unsigned long long operator_end(const CostRows *rows, unsigned long long at)
 {
     unsigned long long end = at;
     while ((end < rows->row_count) && identity_same(rows->row[rows->by_operator[end]].field[0].text,

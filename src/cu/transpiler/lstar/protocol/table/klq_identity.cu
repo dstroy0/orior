@@ -163,6 +163,12 @@ int program_main(int count, char **words)
         return identity_cost(words[2], words[3], words[4], words[5], words[6], words[7], with_forms ? words[8] : NULL,
                              carrier_words(words, with_forms ? 10 : 9));
     }
+    if ((count >= 11) && word_is(words[1], "writings") && word_is(words[9], "--"))
+    {
+        // the forms the vendor's writer appended as the blob words[8], put at the probe place
+        return identity_writings(words[2], words[3], words[4], words[5], words[6], words[7], words[8],
+                                 carrier_words(words, 10));
+    }
     if ((count >= 10) && word_is(words[1], "text_identity") && word_is(words[8], "--"))
     {
         return identity_text(words[2], words[3], words[4], words[6], words[7], carrier_words(words, 9));
@@ -320,6 +326,13 @@ int program_main(int count, char **words)
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "orior_klq_identity cost <ours folder> <host answers> <ksc> <folder> <kdm> "
                                    "<machine> [<placed forms>] -- <carrier>...");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+    }
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "orior_klq_identity writings <ours folder> <host answers> <ksc> <folder> <kdm> "
+                                   "<machine> <writings> -- <carrier>...");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
