@@ -170,7 +170,6 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick.md	6
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/README.md	13
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_chains.md	3
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_descent.md	3
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_fields.md	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_krs.md	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_unprinted.md	0
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_unprinted_forms.md	9
