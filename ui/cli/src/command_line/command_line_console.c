@@ -903,7 +903,8 @@ int cli_file_word(const CliCommandLineOutCtx *args)
         return 0;
     }
     const embed_word root = cellul.len(&(CatenaFinitaCfg){.src = root_text, .cap = CLI_POOL_BYTES});
-    const int separated = (root > 0u) && ((root_text[root - 1u] == '/') || (root_text[root - 1u] == '\\'));
+    // a root of no bytes holds every whole path, as a path of Windows begins with its drive and not a separator
+    const int separated = (root == 0u) || (root_text[root - 1u] == '/') || (root_text[root - 1u] == '\\');
     // A tree's root is a folder, and `full` names a file. A file's path that begins with the root thus runs past it,
     // and the test of its end never fails. The coverage report drops that test
     if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2

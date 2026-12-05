@@ -1135,16 +1135,21 @@ void test_a_file_outside_the_tree_answers_zero_with_why(void)
 
 void test_a_tree_named_with_its_separator_holds_its_files(void)
 {
+    // the separator that the file's whole path holds after the tree, as this system writes it
+    static char full[CLI_PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx,
+                                .path = word_of("a.c", ""), .full = full, .capacity = sizeof(full)));
+    const char separator = full[CLI_UNITY_LENGTH(s_root)];
     static char separated[CLI_PATH_MAX_LEN];
     VerbaLinea line = {separated, sizeof(separated), 0ULL};
     mmgr_line_put(&line, s_root);
-    mmgr_line_ch(&line, '/');
+    mmgr_line_ch(&line, separator);
     (void)mmgr_line_finish(&line);
     s_tree_given = separated;
     TEST_ASSERT_EQUAL_INT(1, file_word(word_of("a.c", "")));
     TEST_ASSERT_EQUAL_STRING("a.c", s_word_out_text);
-    // a tree named with the separator of Windows, which the file's path does not begin with
-    separated[CLI_UNITY_LENGTH(separated) - 1u] = '\\';
+    // a tree named with the other separator, which the file's path does not begin with
+    separated[CLI_UNITY_LENGTH(separated) - 1u] = (separator == '/') ? '\\' : '/';
     TEST_ASSERT_EQUAL_INT(0, file_word(word_of("a.c", "")));
 }
 
@@ -1156,14 +1161,17 @@ void test_a_tree_with_an_empty_name_holds_each_whole_path(void)
 
 void test_a_file_whose_name_holds_the_separator_of_windows_lies_in_its_tree(void)
 {
-    // the tree a, whose folder holds no file, and the file a\b.c beside it, whose name begins with that tree's
+    // The tree a, whose folder holds no file, and the file a\b.c beside it, whose name begins with that tree's. On
+    // Windows the file is b.c in the folder a
+    static char folder[CLI_PATH_MAX_LEN];
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = folder, .src = word_of("a", ""), .cap = sizeof(folder)});
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
     TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                 .path = word_of("a\\b.c", ""), .bytes = "b\n", .size = 2u));
+    // the tree named as this system writes its whole path
     static char tree[CLI_PATH_MAX_LEN];
-    VerbaLinea line = {tree, sizeof(tree), 0ULL};
-    mmgr_line_put(&line, s_root);
-    mmgr_line_put(&line, "/a");
-    (void)mmgr_line_finish(&line);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = folder,
+                                .full = tree, .capacity = sizeof(tree)));
     s_tree_given = tree;
     TEST_ASSERT_EQUAL_INT(1, file_word(word_of("a\\b.c", "")));
     TEST_ASSERT_EQUAL_STRING("b.c", s_word_out_text);

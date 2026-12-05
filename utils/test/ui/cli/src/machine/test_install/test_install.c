@@ -269,6 +269,18 @@ static const char *path_of(const char *folder, const char *name)
     return path;
 }
 
+// the file of the program `name` on this system, as install_program_file names it, then `rest`
+static const char *program_named(const char *name, const char *rest)
+{
+    static char named[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {named, sizeof(named), 0ULL};
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    mmgr_line_put(&line, rest);
+    (void)mmgr_line_finish(&line);
+    return named;
+}
+
 // the folder `name` made in `folder`
 static void folder_made(const char *folder, const char *name)
 {
@@ -294,8 +306,8 @@ void setUp(void)
     s_calls[0] = '\0';
     s_answer = 1;
     cli_unity_folder("install_own", s_own);
-    cli_unity_file(s_own, "imp", "imp");
-    cli_unity_file(s_own, "tab", "tab");
+    cli_unity_file(s_own, program_named("imp", ""), "imp");
+    cli_unity_file(s_own, program_named("tab", ""), "tab");
     cli_unity_file(s_own, "LICENSE", "the license\n");
     folder_made(s_own, "LICENSES");
     folder_made(s_own, "LICENSES/sub");
@@ -391,8 +403,8 @@ void test_an_install_copies_the_programs_and_the_licenses_and_keeps_its_record(v
 {
     TEST_ASSERT_TRUE(installed());
     TEST_ASSERT_TRUE(said_any("the license\n"));
-    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, "imp")}));
-    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, "tab")}));
+    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("imp", ""))}));
+    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("tab", ""))}));
     TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, "LICENSE")}));
     TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, "LICENSES/MIT.txt")}));
     TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_into, CLI_INSTALL_RECORD)}));
@@ -427,7 +439,7 @@ void test_an_install_with_no_folder_named_takes_the_default_or_says_there_is_non
 {
     s_options.folder[0] = '\0';
     TEST_ASSERT_TRUE(installed());
-    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_default, "imp")}));
+    TEST_ASSERT_TRUE(query_is_file(&(QueryPathSecondsCtx){.path = path_of(s_default, program_named("imp", ""))}));
     s_default_found = 0;
     TEST_ASSERT_FALSE(installed());
     TEST_ASSERT_EQUAL_STRING(cli_message("install.no-default-install-folder"), why_read());
@@ -443,26 +455,26 @@ void test_an_install_into_its_own_folder_copies_none(void)
 
 void test_an_install_whose_folder_cannot_be_made_says_so(void)
 {
-    (void)cellul.copy(
-        &(CatenaFinitaCfg){.dst = s_options.folder, .src = path_of(s_own, "imp/inside"), .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_options.folder, .src = path_of(s_own, program_named("imp", "/inside")), .cap = CLI_PATH_MAX_LEN});
     TEST_ASSERT_FALSE(installed());
 }
 
 void test_an_install_with_no_command_line_refuses_and_with_no_window_goes_on(void)
 {
-    TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_own, "tab")}));
+    TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_own, program_named("tab", ""))}));
     TEST_ASSERT_TRUE(installed());
     TEST_ASSERT_TRUE(said_any(cli_message("install.window-program-absent")));
     TEST_ASSERT_EQUAL_STRING(" imp path-add", s_calls);
-    TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_own, "imp")}));
+    TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_own, program_named("imp", ""))}));
     TEST_ASSERT_FALSE(installed());
 }
 
 void test_an_install_whose_copy_fails_or_stays_unrunnable_says_so(void)
 {
-    folder_made(s_into, "imp");
+    folder_made(s_into, program_named("imp", ""));
     TEST_ASSERT_FALSE(installed());
-    TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_into, "imp")}));
+    TEST_ASSERT_TRUE(query_remove(&(QueryPathSecondsCtx){.path = path_of(s_into, program_named("imp", ""))}));
     s_runnable = 0;
     TEST_ASSERT_FALSE(installed());
 }
@@ -531,7 +543,8 @@ void test_an_install_with_no_orior_folder_says_so(void)
     TEST_ASSERT_FALSE(installed());
     TEST_ASSERT_EQUAL_STRING(cli_message("install.orior-s-folder-could"), why_read());
     s_home_named = 1;
-    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_home, .src = path_of(s_own, "imp/home"), .cap = CLI_PATH_MAX_LEN});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = s_home, .src = path_of(s_own, program_named("imp", "/home")), .cap = CLI_PATH_MAX_LEN});
     TEST_ASSERT_FALSE(installed());
 }
 

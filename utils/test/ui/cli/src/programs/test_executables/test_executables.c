@@ -456,6 +456,17 @@ static const char *under_root(const char *rest, int made)
     return path;
 }
 
+// `rest` with the end of a program's file on this system after it, as cli_program_file names the file
+static const char *program_named(const char *rest)
+{
+    static char named[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {named, sizeof(named), 0ULL};
+    mmgr_line_put(&line, rest);
+    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    (void)mmgr_line_finish(&line);
+    return named;
+}
+
 void test_an_id_that_names_no_executable_job_or_build_script_says_so(void)
 {
     char path[CLI_PATH_MAX_LEN];
@@ -490,13 +501,16 @@ void test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target(void)
     static char target[CLI_PATH_MAX_LEN + 64u];
     VerbaLinea line = {target, sizeof(target), 0ULL};
     mmgr_line_put(&line, "{\"target_directory\":\"");
-    mmgr_line_put(&line, s_root);
+    // the folder escaped as a JSON string holds it, as a folder of Windows holds backslashes
+    // Explicit cast reads the folder's text as its bytes
+    cli_json_escaped_lossy(&(CliJsonTreeLengthOutCfg){
+        .length = CLI_UNITY_LENGTH(s_root), .out = &line, .text_bytes = (const unsigned char *)s_root});
     mmgr_line_put(&line, "/target\"}");
     (void)mmgr_line_finish(&line);
     s_out = target;
-    (void)under_root("target/debug/app", 1);
+    (void)under_root(program_named("target/debug/app"), 1);
     TEST_ASSERT_TRUE(artifact_of("executable/Cargo.toml:app", path));
-    TEST_ASSERT_EQUAL_STRING(under_root("target/debug/app", 0), path);
+    TEST_ASSERT_EQUAL_STRING(under_root(program_named("target/debug/app"), 0), path);
     static const char *const release[4] = {"profile", "release", "target", "x86_64-pc-windows-gnu"};
     s_values = release;
     (void)under_root("target/x86_64-pc-windows-gnu/release/app.exe", 1);
@@ -549,15 +563,15 @@ void test_cmake_and_meson_artifacts_come_from_their_build_folders(void)
 void test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them(void)
 {
     char path[CLI_PATH_MAX_LEN];
+    // the host's pair names the artifact where the job names none, and no artifact lies there yet
+    TEST_ASSERT_FALSE(artifact_of("executable/go.mod:app", path));
     static const char *const windows[4] = {"GOOS", "windows", "GOARCH", "amd64"};
     s_values = windows;
     (void)under_root("build/exe/windows-amd64/app.exe", 1);
     TEST_ASSERT_TRUE(artifact_of("executable/go.mod:app", path));
-    s_values = NULL;
-    TEST_ASSERT_FALSE(artifact_of("executable/go.mod:app", path));
-    (void)under_root("build/exe/app", 1);
+    (void)under_root(program_named("build/exe/app"), 1);
     TEST_ASSERT_TRUE(artifact_of("executable/package.json:app", path));
-    (void)under_root("tool/zig-out/bin/app", 1);
+    (void)under_root(program_named("tool/zig-out/bin/app"), 1);
     TEST_ASSERT_TRUE(artifact_of("executable/tool/build.zig:app", path));
 }
 
@@ -590,11 +604,11 @@ void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
                                          NULL};
     s_lines = lines;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
-    TEST_ASSERT_EQUAL_STRING("/out/app", path);
+    TEST_ASSERT_EQUAL_STRING(program_named("/out/app"), path);
     static const char *const published[2] = {"app -> /pub/", NULL};
     s_lines = published;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
-    TEST_ASSERT_EQUAL_STRING("/pub/app", path);
+    TEST_ASSERT_EQUAL_STRING(program_named("/pub/app"), path);
     // a folder on the disk that the line names with no slash, and an assembly with no folder
     static char folder_line[CLI_PATH_MAX_LEN + 16u];
     VerbaLinea line = {folder_line, sizeof(folder_line), 0ULL};
@@ -605,11 +619,11 @@ void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
     folder_lines[0] = folder_line;
     s_lines = folder_lines;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
-    TEST_ASSERT_EQUAL_STRING(under_root("app", 0), path);
+    TEST_ASSERT_EQUAL_STRING(under_root(program_named("app"), 0), path);
     static const char *const bare[2] = {"app -> app.DLL", NULL};
     s_lines = bare;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
-    TEST_ASSERT_EQUAL_STRING("app", path);
+    TEST_ASSERT_EQUAL_STRING(program_named("app"), path);
     // a line of a file that is neither, which the call takes as it is
     static const char *const other[2] = {"app -> /out/app.so", NULL};
     s_lines = other;
@@ -633,7 +647,7 @@ void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void)
     static const char *const windows[2] = {"app -> C:\\pub\\", NULL};
     s_lines = windows;
     TEST_ASSERT_TRUE(dotnet_of("app", path));
-    TEST_ASSERT_EQUAL_STRING("C:\\pub\\app", path);
+    TEST_ASSERT_EQUAL_STRING(program_named("C:\\pub\\app"), path);
 }
 
 void test_dotnet_s_lines_with_no_line_of_the_project_say_so(void)
