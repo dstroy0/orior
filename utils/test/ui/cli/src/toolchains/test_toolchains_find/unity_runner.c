@@ -4,6 +4,8 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/machine/report.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/cli/src/toolchains/toolchains_internal.h"
 
@@ -14,6 +16,13 @@ extern void test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_job
 extern void test_a_tree_uses_no_tool_whose_files_it_does_not_contain(void);
 extern void test_with_no_tree_open_only_the_tools_the_jobs_need_are_used(void);
 extern void test_a_changed_path_searches_again(void);
+extern void test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_the_path(void);
+extern void test_the_check_writes_each_tool_with_its_marks_and_the_version_of_each_tool_found(void);
+extern void test_a_version_is_the_first_line_with_a_dotted_number_else_the_first_line_cut_to_120_characters(void);
+extern void test_a_version_that_cannot_be_asked_says_why(void);
+extern void test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it(void);
+extern void test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none(void);
+extern void test_a_release_with_no_tree_lets_the_paths_folders_go(void);
 
 
 /*=======Mock Management=====*/
@@ -91,16 +100,37 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_changed_path_searches_again");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_the_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_check_writes_each_tool_with_its_marks_and_the_version_of_each_tool_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_version_is_the_first_line_with_a_dotted_number_else_the_first_line_cut_to_120_characters");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_version_that_cannot_be_asked_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_release_with_no_tree_lets_the_paths_folders_go");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_toolchains_find/test_toolchains_find.c");
-  run_test(test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need, "test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need", 67);
-  run_test(test_a_tree_uses_no_tool_whose_files_it_does_not_contain, "test_a_tree_uses_no_tool_whose_files_it_does_not_contain", 81);
-  run_test(test_with_no_tree_open_only_the_tools_the_jobs_need_are_used, "test_with_no_tree_open_only_the_tools_the_jobs_need_are_used", 93);
-  run_test(test_a_changed_path_searches_again, "test_a_changed_path_searches_again", 104);
+  run_test(test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need, "test_a_tree_of_python_files_uses_pythons_tools_and_the_tools_the_jobs_need", 264);
+  run_test(test_a_tree_uses_no_tool_whose_files_it_does_not_contain, "test_a_tree_uses_no_tool_whose_files_it_does_not_contain", 278);
+  run_test(test_with_no_tree_open_only_the_tools_the_jobs_need_are_used, "test_with_no_tree_open_only_the_tools_the_jobs_need_are_used", 290);
+  run_test(test_a_changed_path_searches_again, "test_a_changed_path_searches_again", 301);
+  run_test(test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_the_path, "test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_the_path", 394);
+  run_test(test_the_check_writes_each_tool_with_its_marks_and_the_version_of_each_tool_found, "test_the_check_writes_each_tool_with_its_marks_and_the_version_of_each_tool_found", 423);
+  run_test(test_a_version_is_the_first_line_with_a_dotted_number_else_the_first_line_cut_to_120_characters, "test_a_version_is_the_first_line_with_a_dotted_number_else_the_first_line_cut_to_120_characters", 503);
+  run_test(test_a_version_that_cannot_be_asked_says_why, "test_a_version_that_cannot_be_asked_says_why", 520);
+  run_test(test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it, "test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it", 541);
+  run_test(test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none, "test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none", 573);
+  run_test(test_a_release_with_no_tree_lets_the_paths_folders_go, "test_a_release_with_no_tree_lets_the_paths_folders_go", 597);
 
   return UNITY_END();
 }

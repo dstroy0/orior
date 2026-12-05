@@ -28,8 +28,7 @@ void cli_toolchains_find_release(const CliToolchainsJsonCtx *args)
 {
     if (args->json != NULL)
     {
-        g_platform_guard->buf_release(args->json->node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), args->json->node));
+        g_platform_guard->buf_release(args->json->node, mmgr_owner_of_buf(platform_pool_series(), args->json->node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
@@ -324,11 +323,18 @@ static int cli_version_get(const ToolchainsFindCtx *args)
 {
     const CliJson *json = args->json;
     VerbaLinea *err_msg = args->err_msg;
-    const char *const name =
+    const char *const named =
         EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                       .object = args->tool, .name = "name"),
                    .length_pointer = NULL);
+    const char *const id =
+        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                      .object = args->tool, .name = "id"),
+                   .length_pointer = NULL);
+    // A tool of the reader's own file can lack a name, as the setup line and the page take it. Its id names it then
+    const char *const name = (named != NULL) ? named : ((id != NULL) ? id : "");
     const unsigned int version = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                             .object = args->tool, .name = "version");
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = version,
