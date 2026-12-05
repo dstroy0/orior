@@ -1,0 +1,623 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_debug_session.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/debug/debug_session.c
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/debug/dap_internal.h"
+#include "ui/cli/src/debug/debug_internal.h"
+#include "ui/cli/src/messages/messages.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// how many times the call referenced, let go of and stopped an adapter
+static unsigned int s_refs;
+static unsigned int s_unrefs;
+static unsigned int s_stops;
+// What the adapter answers a request, NULL for one that fails. Also the command and arguments that the call sent last
+static const char *s_reply;
+static char s_command[64];
+static char s_arguments[256];
+// whether a thread starts, and whether the pool refuses a pass
+static int s_thread_runs;
+static int s_pass_refused;
+
+static void ref_given(const CliDapCfg *args)
+{
+    (void)args;
+    s_refs += 1u;
+}
+
+static void unref_given(const CliDapCfg *args)
+{
+    (void)args;
+    s_unrefs += 1u;
+}
+
+static void stop_given(const CliDapCfg *args)
+{
+    (void)args;
+    s_stops += 1u;
+}
+
+static int request_given(const CliDapErrMsgCfg *args)
+{
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_command, .src = args->command, .cap = sizeof(s_command)});
+    VerbaLinea sent = {s_arguments, sizeof(s_arguments), 0ULL};
+    mmgr_line_put_n(&sent, args->arguments, args->length);
+    (void)mmgr_line_finish(&sent);
+    if (s_reply == NULL)
+    {
+        mmgr_line_put(args->err_msg, "the adapter stopped");
+        return 0;
+    }
+    const unsigned long long size = CLI_UNITY_LENGTH(s_reply);
+    char *const message = g_platform_guard->persistent_buf_alloc(size + 1ULL, g_cli_debug_owner);
+    TEST_ASSERT_NOT_NULL(message);
+    memor.cpy(&(MemoriaCfg){.dst = message, .src = s_reply, .bytes = size + 1ULL});
+    *args->answer = (CliLspAnswer){message, message, size, 0};
+    return 1;
+}
+
+// a file that a session's language debugs: a file of the language's name after its dot
+static int allocs_given(const CliDebugFileCtx *args)
+{
+    const char *const dot = cellul.chr(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES, .byte = '.'});
+    return (dot != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = CLI_POOL_BYTES});
+}
+
+static void full_given(const CliRootCtx *args)
+{
+    VerbaLinea line = {args->joined, CLI_PATH_MAX_LEN, 0ULL};
+    mmgr_line_put(&line, args->root);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, args->relative);
+    (void)mmgr_line_finish(&line);
+}
+
+static int thread_given(const CliThreadCtx *args)
+{
+    (void)args;
+    return s_thread_runs;
+}
+
+static int pass_given(PlatformPoolPass *pass)
+{
+    return s_pass_refused ? 0 : platform_pool_pass_entered(pass);
+}
+
+static const CliDapNsTable s_test_dap = {
+    .ref = ref_given, .unref = unref_given, .complaint = cli_dap_complaint, .stop = stop_given};
+static const CliDapErrMsgNs s_test_request = {.request = request_given};
+static const CliDebugFileNs s_test_file = {.allocs = allocs_given};
+static const CliRootNs s_test_root = {.full = full_given};
+static const CliThreadNs s_test_threads = {.thread_start = thread_given};
+
+// the source compiled here, with the test's adapter, its request, files, root, thread and pool
+#define cli_dap s_test_dap
+#define cli_dap_err_msg s_test_request
+#define cli_debug_file_internal s_test_file
+#define cli_root_internal s_test_root
+#define cli_thread_internal s_test_threads
+#define platform_pool_pass_entered pass_given
+#include "ui/cli/src/debug/debug_session.c"
+#undef cli_dap
+#undef cli_dap_err_msg
+#undef cli_debug_file_internal
+#undef cli_root_internal
+#undef cli_thread_internal
+#undef platform_pool_pass_entered
+
+// what a call wrote, and what it says of why it failed
+static char s_written[2048];
+static VerbaLinea s_out = {s_written, sizeof(s_written), 0ULL};
+static char s_why[CLI_ERR_MSG_MAX_LEN];
+static VerbaLinea s_err = {s_why, sizeof(s_why), 0ULL};
+
+// the text of what `line` holds, ended
+static const char *text_of(VerbaLinea *line)
+{
+    (void)mmgr_line_finish(line);
+    return line->out;
+}
+
+// a place taken and listed as session `id` in `language`
+static CliDebugSession *listed(unsigned long long id, const char *language)
+{
+    CliDebugSession *const session = cli_debug_position();
+    TEST_ASSERT_NOT_NULL(session);
+    session->list_entries = 1;
+    session->info.id = id;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = session->info.language, .src = language, .cap = CLI_NAME_MAX_LEN});
+    return session;
+}
+
+void setUp(void)
+{
+    cli_unity_begun();
+    memor.set(&(MemoriaCfg){.dst = g_cli_debug.sessions, .val = 0, .bytes = sizeof(g_cli_debug.sessions)});
+    s_refs = 0u;
+    s_unrefs = 0u;
+    s_stops = 0u;
+    s_reply = "{}";
+    s_command[0] = '\0';
+    s_arguments[0] = '\0';
+    s_thread_runs = 0;
+    s_pass_refused = 0;
+    s_out.at = 0ULL;
+    s_written[0] = '\0';
+    s_err.at = 0ULL;
+    s_why[0] = '\0';
+}
+
+void tearDown(void)
+{
+    for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
+    {
+        EMBED_CALL(cli_debug_lists_released, CliDebugSessionErrMsgCtx, .session = &g_cli_debug.sessions[at]);
+    }
+    cli_unity_parsed_released();
+    cli_unity_pool_emptied();
+}
+
+void test_a_place_is_taken_with_its_lists_until_every_place_is_in_use(void)
+{
+    for (unsigned int at = 0u; at < CLI_DEBUG_SESSIONS; at += 1u)
+    {
+        CliDebugSession *const session = cli_debug_position();
+        TEST_ASSERT_NOT_NULL(session);
+        TEST_ASSERT_TRUE(session->reserved);
+        TEST_ASSERT_EQUAL_UINT(1u, session->users);
+        TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_POSITIONED, session->positioned_capacity);
+        TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_DATA, session->data_capacity);
+    }
+    TEST_ASSERT_NULL(cli_debug_position());
+}
+
+void test_the_lists_of_a_place_go_back_whole_and_twice_is_none(void)
+{
+    CliDebugSession *const session = cli_debug_position();
+    EMBED_CALL(cli_debug_lists_released, CliDebugSessionErrMsgCtx, .session = session);
+    TEST_ASSERT_NULL(session->positioned_cell);
+    TEST_ASSERT_NULL(session->data_cell);
+    TEST_ASSERT_EQUAL_UINT(0u, session->positioned_capacity);
+    EMBED_CALL(cli_debug_lists_released, CliDebugSessionErrMsgCtx, .session = session);
+}
+
+void test_a_listed_session_is_taken_by_its_number_and_its_adapter_referenced(void)
+{
+    (void)listed(7ULL, "c");
+    CliDebugSession *const session = listed(9ULL, "c");
+    TEST_ASSERT_EQUAL_PTR(session, EMBED_CALL(cli_debug_alloc, CliDebugErrMsgIdCtx, .id = 9ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_UINT(2u, session->users);
+    TEST_ASSERT_EQUAL_UINT(1u, s_refs);
+}
+
+void test_a_session_that_is_not_listed_is_not_taken(void)
+{
+    CliDebugSession *const unlisted = cli_debug_position();
+    unlisted->info.id = 3ULL;
+    TEST_ASSERT_NULL(EMBED_CALL(cli_debug_alloc, CliDebugErrMsgIdCtx, .id = 3ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING(cli_message("debug-session.session-ended"), text_of(&s_err));
+}
+
+void test_the_last_use_of_a_session_off_the_list_whose_adapter_ended_frees_its_place(void)
+{
+    CliDebugSession *const session = listed(4ULL, "c");
+    session->users = 2u;
+    // still listed, its adapter not ended, and used: the place stays
+    EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
+    TEST_ASSERT_TRUE(session->reserved);
+    session->list_entries = 0;
+    EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
+    TEST_ASSERT_TRUE(session->reserved);
+    session->users = 1u;
+    session->adapter_ended = 1;
+    session->list_entries = 1;
+    EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
+    TEST_ASSERT_TRUE(session->reserved);
+    session->users = 1u;
+    session->list_entries = 0;
+    EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
+    TEST_ASSERT_FALSE(session->reserved);
+    TEST_ASSERT_NULL(session->positioned_cell);
+    TEST_ASSERT_EQUAL_UINT(4u, s_unrefs);
+}
+
+void test_the_native_code_of_a_session_is_its_child_in_another_language_with_a_process(void)
+{
+    CliDebugSession *const python = listed(2ULL, "python");
+    python->info.has_parent = 1;
+    python->info.parent = 1ULL;
+    python->info.has_process = 1;
+    CliDebugSession *const no_process = listed(3ULL, "c");
+    no_process->info.has_parent = 1;
+    no_process->info.parent = 1ULL;
+    CliDebugSession *const other_parent = listed(4ULL, "c");
+    other_parent->info.has_parent = 1;
+    other_parent->info.parent = 9ULL;
+    other_parent->info.has_process = 1;
+    TEST_ASSERT_NULL(EMBED_CALL(cli_debug_native_get, CliDebugErrMsgIdCtx, .id = 1ULL, .err_msg = &s_err));
+    CliDebugSession *const native = &g_cli_debug.sessions[1];
+    native->info.has_process = 1;
+    TEST_ASSERT_EQUAL_PTR(native, EMBED_CALL(cli_debug_native_get, CliDebugErrMsgIdCtx, .id = 1ULL, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_UINT(1u, s_refs);
+    // the call passes over an unlisted session and one with no parent
+    native->list_entries = 0;
+    (void)listed(5ULL, "c");
+    TEST_ASSERT_NULL(EMBED_CALL(cli_debug_native_get, CliDebugErrMsgIdCtx, .id = 1ULL, .err_msg = &s_err));
+}
+
+// a request of `command` sent on a new answer whose arguments are `arguments`: what the request answers. The answer
+// goes back after it
+static int requested(const char *command, const char *arguments, unsigned int *root)
+{
+    CliDebugAnswer *const answer = cli_debug_answer_alloc();
+    mmgr_line_put(&answer->args.line, arguments);
+    const int answered = EMBED_CALL(cli_debug_request, CliDebugSessionCommandCtx, .session = &g_cli_debug.sessions[0],
+                                    .command = command, .answer = answer, .wait = 1000ULL, .err_msg = &s_err);
+    *root = answer->root;
+    EMBED_CALL(cli_debug_answer_free, CliDebugSessionCommandCtx, .answer = answer);
+    return answered;
+}
+
+void test_a_request_sends_its_arguments_and_reads_its_answer(void)
+{
+    s_reply = "{\"ok\":true}";
+    unsigned int root = CLI_JSON_NONE;
+    TEST_ASSERT_TRUE(requested("pause", "{\"threadId\":1}", &root));
+    TEST_ASSERT_EQUAL_STRING("pause", s_command);
+    TEST_ASSERT_EQUAL_STRING("{\"threadId\":1}", s_arguments);
+    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, root);
+}
+
+void test_a_request_with_no_arguments_sends_an_empty_object(void)
+{
+    unsigned int root = CLI_JSON_NONE;
+    TEST_ASSERT_TRUE(requested("threads", "", &root));
+    TEST_ASSERT_EQUAL_STRING("{}", s_arguments);
+}
+
+void test_a_request_that_the_adapter_fails_or_answers_with_no_json_fails(void)
+{
+    unsigned int root = CLI_JSON_NONE;
+    s_reply = NULL;
+    TEST_ASSERT_FALSE(requested("threads", "", &root));
+    TEST_ASSERT_EQUAL_STRING("the adapter stopped", text_of(&s_err));
+    s_reply = "{nope";
+    TEST_ASSERT_FALSE(requested("threads", "", &root));
+    TEST_ASSERT_EQUAL_UINT(CLI_JSON_NONE, root);
+}
+
+void test_a_request_whose_arguments_pass_their_line_is_not_sent(void)
+{
+    CliDebugAnswer *const answer = cli_debug_answer_alloc();
+    for (unsigned long long at = 0ULL; at <= CLI_DEBUG_ARGS; at += 1024ULL)
+    {
+        static char kilobyte[1025];
+        memor.set(&(MemoriaCfg){.dst = kilobyte, .val = 'x', .bytes = 1024u});
+        mmgr_line_put(&answer->args.line, kilobyte);
+    }
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_debug_request, CliDebugSessionCommandCtx, .session = &g_cli_debug.sessions[0],
+                                 .command = "evaluate", .answer = answer, .wait = 1000ULL, .err_msg = &s_err));
+    EMBED_CALL(cli_debug_answer_free, CliDebugSessionCommandCtx, .answer = answer);
+    TEST_ASSERT_EQUAL_STRING(cli_message("debug-session.arguments-request-too-large"), text_of(&s_err));
+    TEST_ASSERT_EQUAL_STRING("", s_command);
+}
+
+void test_what_a_session_is_is_written_with_its_filters_and_capabilities(void)
+{
+    CliDebugInfo info;
+    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
+    info.id = 3ULL;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.name, .src = "a.py", .cap = sizeof(info.name)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.tool, .src = "Python", .cap = sizeof(info.tool)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.language, .src = "python", .cap = sizeof(info.language)});
+    info.has_parent = 1;
+    info.parent = 1ULL;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.filters[0].filter, .src = "raised", .cap = 64u});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.filters[0].label, .src = "Raised", .cap = 64u});
+    info.filters[0].on = 1;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = info.filters[1].filter, .src = "uncaught", .cap = 64u});
+    info.filter_count = 2u;
+    info.conditions = 1;
+    info.data = 1;
+    info.has_process = 1;
+    info.process = 77u;
+    info.step_back = 1;
+    info.recorded = 1;
+    EMBED_CALL(cli_debug_info_write, CliDebugInfoCtx, .info = &info, .out = &s_out);
+    TEST_ASSERT_EQUAL_STRING("{\"id\":3,\"name\":\"a.py\",\"tool\":\"Python\",\"language\":\"python\",\"parent\":1,"
+                             "\"filters\":[{\"filter\":\"raised\",\"label\":\"Raised\",\"on\":true},{\"filter\":"
+                             "\"uncaught\",\"label\":\"\",\"on\":false}],\"conditions\":true,\"hits\":false,\"logs\":"
+                             "false,\"memory\":false,\"disassembly\":false,\"exception_info\":false,\"data\":true,"
+                             "\"process\":77,\"step_back\":true,\"recorded\":true}",
+                             text_of(&s_out));
+}
+
+void test_a_session_with_no_parent_or_process_writes_null_for_each(void)
+{
+    CliDebugInfo info;
+    memor.set(&(MemoriaCfg){.dst = &info, .val = 0, .bytes = sizeof(info)});
+    EMBED_CALL(cli_debug_info_write, CliDebugInfoCtx, .info = &info, .out = &s_out);
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = text_of(&s_out), .cap = CLI_POOL_BYTES,
+                                                    .other = "\"parent\":null", .other_cap = CLI_POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_written, .cap = CLI_POOL_BYTES,
+                                                    .other = "\"process\":null,\"step_back\":false,\"recorded\":false}",
+                                                    .other_cap = CLI_POOL_BYTES}) != NULL);
+}
+
+void test_the_listed_sessions_are_written_in_the_order_they_started(void)
+{
+    EMBED_CALL(cli_debug_sessions, CliDebugOutErrMsgIdStepCfg, .out = &s_out);
+    TEST_ASSERT_EQUAL_STRING("[]", text_of(&s_out));
+    TEST_ASSERT_FALSE(cli_debug_running());
+    (void)listed(3ULL, "c");
+    (void)listed(1ULL, "c");
+    (void)listed(2ULL, "c");
+    CliDebugSession *const unlisted = cli_debug_position();
+    unlisted->info.id = 4ULL;
+    TEST_ASSERT_TRUE(cli_debug_running());
+    s_out.at = 0ULL;
+    EMBED_CALL(cli_debug_sessions, CliDebugOutErrMsgIdStepCfg, .out = &s_out);
+    const char *const written = text_of(&s_out);
+    const char *const one = cellul.find(&(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":1,",
+                                                           .other_cap = CLI_POOL_BYTES});
+    const char *const two = cellul.find(&(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":2,",
+                                                           .other_cap = CLI_POOL_BYTES});
+    const char *const three = cellul.find(&(CatenaFinitaCfg){
+        .src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":3,", .other_cap = CLI_POOL_BYTES});
+    TEST_ASSERT_NOT_NULL(one);
+    TEST_ASSERT_TRUE((one < two) && (two < three));
+    TEST_ASSERT_NULL(cellul.find(&(CatenaFinitaCfg){.src = written, .cap = CLI_POOL_BYTES, .other = "{\"id\":4,",
+                                                    .other_cap = CLI_POOL_BYTES}));
+}
+
+// the breakpoints asked for, as the window gives them: three lines
+static const CliJson *asked(unsigned int *breakpoints)
+{
+    const char text[] = "[{\"line\":10},{\"line\":11},{\"line\":12}]";
+    return cli_unity_parsed(text, sizeof(text) - 1u, breakpoints);
+}
+
+void test_a_files_breakpoints_are_set_and_each_answer_paired_with_its_request(void)
+{
+    CliDebugSession *const session = listed(1ULL, "c");
+    s_reply = "{\"breakpoints\":[{\"id\":5,\"line\":3,\"verified\":true},{\"line\":0},{\"id\":\"x\"}]}";
+    unsigned int breakpoints = 0u;
+    const CliJson *const json = asked(&breakpoints);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_debug_set, CliDebugSessionCtx, .session = session, .file = "/r/a.c", .json = json,
+                                .breakpoints = breakpoints, .out = &s_out, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("setBreakpoints", s_command);
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = s_arguments, .cap = CLI_POOL_BYTES,
+                                                      .other = "{\"source\":{\"path\":\"/r/a.c\"},\"breakpoints\":"}));
+    // the line the adapter placed it at, else the line asked, and whether the adapter verified each
+    TEST_ASSERT_EQUAL_STRING("[[2,true],[0,false],[12,false]]", text_of(&s_out));
+    TEST_ASSERT_EQUAL_UINT(1u, session->positioned_count);
+}
+
+void test_breakpoints_past_a_sessions_list_are_not_kept(void)
+{
+    CliDebugSession *const session = listed(1ULL, "c");
+    session->positioned_count = session->positioned_capacity;
+    s_reply = "{\"breakpoints\":[{\"id\":5}]}";
+    unsigned int breakpoints = 0u;
+    const CliJson *const json = asked(&breakpoints);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_debug_set, CliDebugSessionCtx, .session = session, .file = "/r/a.c", .json = json,
+                                .breakpoints = breakpoints, .out = &s_out, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_POSITIONED, session->positioned_count);
+}
+
+void test_breakpoints_the_adapter_does_not_set_fail(void)
+{
+    CliDebugSession *const session = listed(1ULL, "c");
+    s_reply = NULL;
+    unsigned int breakpoints = 0u;
+    const CliJson *const json = asked(&breakpoints);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_debug_set, CliDebugSessionCtx, .session = session, .file = "/r/a.c", .json = json,
+                                 .breakpoints = breakpoints, .out = &s_out, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING("", text_of(&s_out));
+}
+
+void test_a_files_breakpoints_go_to_each_session_of_its_language_and_report_the_first(void)
+{
+    (void)listed(1ULL, "c");
+    (void)listed(2ULL, "c");
+    (void)listed(3ULL, "py");
+    (void)cli_debug_position();
+    s_reply = "{\"breakpoints\":[{\"line\":1,\"verified\":true}]}";
+    unsigned int breakpoints = 0u;
+    const CliJson *const json = asked(&breakpoints);
+    EMBED_CALL(cli_debug_breakpoints, CliDebugRootJsonCfg, .root = "/r", .path = "a.c", .json = json,
+               .breakpoints = breakpoints, .out = &s_out);
+    TEST_ASSERT_EQUAL_STRING("[[0,true]]", text_of(&s_out));
+    TEST_ASSERT_EQUAL_STRING(
+        "{\"source\":{\"path\":\"/r/a.c\"},\"breakpoints\":[{\"line\":11},{\"line\":12},{\"line\":13}]}", s_arguments);
+    TEST_ASSERT_EQUAL_UINT(2u, s_refs);
+    TEST_ASSERT_EQUAL_UINT(2u, s_unrefs);
+}
+
+void test_a_file_that_no_session_sets_writes_null(void)
+{
+    (void)listed(1ULL, "c");
+    unsigned int breakpoints = 0u;
+    const CliJson *const json = asked(&breakpoints);
+    EMBED_CALL(cli_debug_breakpoints, CliDebugRootJsonCfg, .root = "/r", .path = "a.py", .json = json,
+               .breakpoints = breakpoints, .out = &s_out);
+    TEST_ASSERT_EQUAL_STRING("null", text_of(&s_out));
+    s_reply = NULL;
+    s_out.at = 0ULL;
+    EMBED_CALL(cli_debug_breakpoints, CliDebugRootJsonCfg, .root = "/r", .path = "a.c", .json = json,
+               .breakpoints = breakpoints, .out = &s_out);
+    TEST_ASSERT_EQUAL_STRING("null", text_of(&s_out));
+}
+
+void test_the_process_a_session_reports_is_kept_with_it(void)
+{
+    CliDebugSession *const session = listed(6ULL, "c");
+    (void)listed(7ULL, "c");
+    // a place of the same number that the list does not hold
+    CliDebugSession *const unlisted = cli_debug_position();
+    unlisted->info.id = 6ULL;
+    EMBED_CALL(cli_debug_process, CliDebugCfg, .id = 6ULL, .pid = 4242u);
+    TEST_ASSERT_TRUE(session->info.has_process);
+    TEST_ASSERT_EQUAL_UINT(4242u, session->info.process);
+    TEST_ASSERT_FALSE(g_cli_debug.sessions[1].info.has_process);
+    TEST_ASSERT_FALSE(unlisted->info.has_process);
+}
+
+void test_an_end_takes_the_session_off_the_list_and_gives_its_use_back(void)
+{
+    CliDebugSession *const session = listed(6ULL, "c");
+    EMBED_CALL(cli_debug_end, CliDebugCfg, .id = 6ULL);
+    TEST_ASSERT_FALSE(session->list_entries);
+    TEST_ASSERT_EQUAL_UINT(1u, s_unrefs);
+    TEST_ASSERT_EQUAL_UINT(0u, session->users);
+    // an end of no session listed ends nothing
+    EMBED_CALL(cli_debug_end, CliDebugCfg, .id = 6ULL);
+    TEST_ASSERT_EQUAL_UINT(1u, s_unrefs);
+}
+
+void test_an_end_whose_thread_starts_gives_its_use_back_there(void)
+{
+    CliDebugSession *const session = listed(6ULL, "c");
+    s_thread_runs = 1;
+    EMBED_CALL(cli_debug_end, CliDebugCfg, .id = 6ULL);
+    TEST_ASSERT_FALSE(session->list_entries);
+    TEST_ASSERT_EQUAL_UINT(0u, s_unrefs);
+    TEST_ASSERT_EQUAL_PTR(session, session->provider.context);
+}
+
+void test_an_end_after_the_pool_closed_gives_nothing_back(void)
+{
+    CliDebugSession *const session = listed(6ULL, "c");
+    s_pass_refused = 1;
+    EMBED_CALL(cli_debug_end, CliDebugCfg, .id = 6ULL);
+    TEST_ASSERT_EQUAL_UINT(0u, s_unrefs);
+    TEST_ASSERT_EQUAL_UINT(1u, session->users);
+}
+
+void test_a_stop_ends_the_session_and_every_session_it_started(void)
+{
+    (void)listed(1ULL, "c");
+    CliDebugSession *const child = listed(2ULL, "c");
+    child->info.has_parent = 1;
+    child->info.parent = 1ULL;
+    CliDebugSession *const grandchild = listed(3ULL, "c");
+    grandchild->info.has_parent = 1;
+    grandchild->info.parent = 2ULL;
+    CliDebugSession *const other = listed(4ULL, "c");
+    EMBED_CALL(cli_debug_stop, CliDebugCfg, .id = 1ULL);
+    TEST_ASSERT_EQUAL_UINT(3u, s_stops);
+    TEST_ASSERT_EQUAL_UINT(3u, s_unrefs);
+    TEST_ASSERT_FALSE(grandchild->list_entries);
+    TEST_ASSERT_TRUE(other->list_entries);
+}
+
+void test_a_stop_of_every_session_ends_each_listed(void)
+{
+    (void)listed(1ULL, "c");
+    (void)listed(2ULL, "c");
+    (void)cli_debug_position();
+    cli_debug_stop_all();
+    TEST_ASSERT_EQUAL_UINT(2u, s_stops);
+    TEST_ASSERT_EQUAL_UINT(2u, s_unrefs);
+    TEST_ASSERT_FALSE(cli_debug_running());
+}
+
+// the helper that gives one answer back after a pause, which the case's thread waits on
+static CliDebugAnswer *s_held;
+
+static void helper_frees(void *context)
+{
+    (void)context;
+    platform_paused(50ULL);
+    EMBED_CALL(cli_debug_answer_free, CliDebugSessionCommandCtx, .answer = s_held);
+}
+
+void test_an_answer_past_every_place_waits_until_one_is_given_back(void)
+{
+    CliDebugAnswer *held[CLI_DEBUG_ANSWERS];
+    for (unsigned int at = 0u; at < CLI_DEBUG_ANSWERS; at += 1u)
+    {
+        held[at] = cli_debug_answer_alloc();
+    }
+    s_held = held[0];
+    CliThread helper = {helper_frees, NULL};
+    TEST_ASSERT_TRUE(cli_thread_job_start(&(CliThreadCtx){.thread = &helper}));
+    CliDebugAnswer *const next = cli_debug_answer_alloc();
+    cli_thread_job_waited(&(CliThreadCtx){.thread = &helper});
+    TEST_ASSERT_EQUAL_PTR(held[0], next);
+    EMBED_CALL(cli_debug_answer_free, CliDebugSessionCommandCtx, .answer = next);
+    for (unsigned int at = 1u; at < CLI_DEBUG_ANSWERS; at += 1u)
+    {
+        EMBED_CALL(cli_debug_answer_free, CliDebugSessionCommandCtx, .answer = held[at]);
+    }
+}
+
+void test_the_use_of_a_place_that_was_freed_frees_nothing_more(void)
+{
+    CliDebugSession *const session = &g_cli_debug.sessions[2];
+    session->users = 1u;
+    EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
+    TEST_ASSERT_FALSE(session->reserved);
+    TEST_ASSERT_EQUAL_UINT(0u, session->users);
+}
+
+void test_an_answer_of_more_breakpoints_than_a_list_holds_keeps_the_lists_max(void)
+{
+    CliDebugSession *const session = listed(1ULL, "c");
+    static char reply[1u << 17u];
+    VerbaLinea line = {reply, sizeof(reply), 0ULL};
+    mmgr_line_put(&line, "{\"breakpoints\":[");
+    for (unsigned int at = 0u; at < CLI_DEBUG_POSITIONED + 4u; at += 1u)
+    {
+        mmgr_line_put(&line, (at > 0u) ? ",{\"id\":1}" : "{\"id\":1}");
+    }
+    mmgr_line_put(&line, "]}");
+    TEST_ASSERT_TRUE(mmgr_line_finish(&line) != 0ULL);
+    s_reply = reply;
+    unsigned int breakpoints = 0u;
+    const CliJson *const json = asked(&breakpoints);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_debug_set, CliDebugSessionCtx, .session = session, .file = "/r/a.c", .json = json,
+                                .breakpoints = breakpoints, .out = &s_out, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_UINT(CLI_DEBUG_POSITIONED, session->positioned_count);
+}
+
+void test_a_place_whose_lists_find_no_cells_is_taken_with_none(void)
+{
+    // the movable cells taken until none stays, then one of the first list's size given back
+    static const CarcerMovableEntry *taken[1u << 16u];
+    const unsigned long long positioned = (unsigned long long)CLI_DEBUG_POSITIONED * sizeof(long long);
+    unsigned int count = 0u;
+    while ((count < (1u << 16u)) &&
+           ((taken[count] = g_platform_guard->movable_buf_alloc(positioned, g_cli_debug_owner)) != NULL))
+    {
+        count += 1u;
+    }
+    TEST_ASSERT_TRUE(count > 0u);
+    CliDebugSession *const none = cli_debug_position();
+    TEST_ASSERT_NULL(none->positioned_cell);
+    TEST_ASSERT_EQUAL_UINT(0u, none->positioned_capacity);
+    count -= 1u;
+    (void)g_platform_guard->movable_buf_release(taken[count], g_cli_debug_owner);
+    CliDebugSession *const half = cli_debug_position();
+    TEST_ASSERT_NULL(half->data_cell);
+    TEST_ASSERT_NULL(half->positioned_cell);
+    TEST_ASSERT_EQUAL_UINT(0u, half->data_capacity);
+    while (count > 0u)
+    {
+        count -= 1u;
+        (void)g_platform_guard->movable_buf_release(taken[count], g_cli_debug_owner);
+    }
+}
+
+void test_a_session_off_the_list_whose_adapter_ended_stays_while_it_is_used(void)
+{
+    CliDebugSession *const session = listed(4ULL, "c");
+    session->list_entries = 0;
+    session->adapter_ended = 1;
+    session->users = 2u;
+    EMBED_CALL(cli_debug_let_go, CliDebugSessionErrMsgCtx, .session = session);
+    TEST_ASSERT_TRUE(session->reserved);
+    TEST_ASSERT_EQUAL_UINT(1u, session->users);
+}
