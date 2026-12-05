@@ -32,8 +32,6 @@ extern void test_a_differing_raw_byte_is_reported_at_both_readers_units(void);
 extern void test_an_instruction_of_another_length_differs(void);
 extern void test_instructions_ghidra_lacks_end_its_raw_runs_differ(void);
 extern void test_a_raw_run_end_objdumps_read_state_is_skipped(void);
-extern void test_the_loop_over_a_module_finds_every_function_the_same(void);
-extern void test_a_path_is_made_of_its_parts_put_after_each_other(void);
 
 
 /*=======Mock Management=====*/
@@ -101,7 +99,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   {
     if (parse_status < 0)
     {
-      UnityPrint("utils/test/src/ui/cli/unit/disasm_verify/test_disasm_verify/test_disasm_verify.");
+      UnityPrint("utils/test/ui/cli/src/programs/test_disasm_verify_read/test_disasm_verify_read.");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_ir_defines_two_functions_and_skips_its_declaration");
       UNITY_PRINT_EOL();
@@ -151,42 +149,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_raw_run_end_objdumps_read_state_is_skipped");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_loop_over_a_module_finds_every_function_the_same");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_a_path_is_made_of_its_parts_put_after_each_other");
-      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
-  UnityBegin("utils/test/src/ui/cli/unit/disasm_verify/test_disasm_verify/test_disasm_verify.c");
-  run_test(test_the_ir_defines_two_functions_and_skips_its_declaration, "test_the_ir_defines_two_functions_and_skips_its_declaration", 99);
-  run_test(test_the_irs_functions_are_counted_with_no_names_to_write, "test_the_irs_functions_are_counted_with_no_names_to_write", 108);
-  run_test(test_a_defined_function_has_its_own_name_as_its_symbol, "test_a_defined_function_has_its_own_name_as_its_symbol", 114);
-  run_test(test_a_promoted_locals_symbol_has_the_link_time_suffix, "test_a_promoted_locals_symbol_has_the_link_time_suffix", 123);
-  run_test(test_a_function_the_program_lacks_has_no_symbol, "test_a_function_the_program_lacks_has_no_symbol", 132);
-  run_test(test_objdump_reads_six_instructions_and_two_of_fill, "test_objdump_reads_six_instructions_and_two_of_fill", 140);
-  run_test(test_an_instruction_stores_its_bytes, "test_an_instruction_stores_its_bytes", 146);
-  run_test(test_the_first_instruction_is_at_the_functions_address, "test_the_first_instruction_is_at_the_functions_address", 154);
-  run_test(test_a_lock_prefix_is_skipped_for_its_instruction, "test_a_lock_prefix_is_skipped_for_its_instruction", 160);
-  run_test(test_ghidra_reads_six_instructions_and_one_raw_run, "test_ghidra_reads_six_instructions_and_one_raw_run", 166);
-  run_test(test_a_raw_run_has_no_mnemonic_and_its_bytes, "test_a_raw_run_has_no_mnemonic_and_its_bytes", 172);
-  run_test(test_a_ghidra_row_stores_the_length_it_states, "test_a_ghidra_row_stores_the_length_it_states", 181);
-  run_test(test_the_two_read_states_of_a_function_are_the_same, "test_the_two_read_states_of_a_function_are_the_same", 187);
-  run_test(test_a_return_end_the_shorter_read_states_end_differs_there, "test_a_return_end_the_shorter_read_states_end_differs_there", 193);
-  run_test(test_a_promoted_local_is_read_by_its_symbol, "test_a_promoted_local_is_read_by_its_symbol", 201);
-  run_test(test_a_different_mnemonic_differs_at_its_index, "test_a_different_mnemonic_differs_at_its_index", 207);
-  run_test(test_a_read_state_that_ends_first_differs_at_its_end, "test_a_read_state_that_ends_first_differs_at_its_end", 215);
-  run_test(test_fill_after_a_jump_reads_five_instructions_from_objdump, "test_fill_after_a_jump_reads_five_instructions_from_objdump", 223);
-  run_test(test_fill_after_a_jump_reads_five_units_from_ghidra, "test_fill_after_a_jump_reads_five_units_from_ghidra", 229);
-  run_test(test_the_read_states_are_the_same_across_a_cut_in_the_fill, "test_the_read_states_are_the_same_across_a_cut_in_the_fill", 235);
-  run_test(test_a_differing_raw_byte_is_reported_at_both_readers_units, "test_a_differing_raw_byte_is_reported_at_both_readers_units", 241);
-  run_test(test_an_instruction_of_another_length_differs, "test_an_instruction_of_another_length_differs", 250);
-  run_test(test_instructions_ghidra_lacks_end_its_raw_runs_differ, "test_instructions_ghidra_lacks_end_its_raw_runs_differ", 258);
-  run_test(test_a_raw_run_end_objdumps_read_state_is_skipped, "test_a_raw_run_end_objdumps_read_state_is_skipped", 266);
-  run_test(test_the_loop_over_a_module_finds_every_function_the_same, "test_the_loop_over_a_module_finds_every_function_the_same", 277);
-  run_test(test_a_path_is_made_of_its_parts_put_after_each_other, "test_a_path_is_made_of_its_parts_put_after_each_other", 289);
+  UnityBegin("utils/test/ui/cli/src/programs/test_disasm_verify_read/test_disasm_verify_read.c");
+  run_test(test_the_ir_defines_two_functions_and_skips_its_declaration, "test_the_ir_defines_two_functions_and_skips_its_declaration", 102);
+  run_test(test_the_irs_functions_are_counted_with_no_names_to_write, "test_the_irs_functions_are_counted_with_no_names_to_write", 111);
+  run_test(test_a_defined_function_has_its_own_name_as_its_symbol, "test_a_defined_function_has_its_own_name_as_its_symbol", 117);
+  run_test(test_a_promoted_locals_symbol_has_the_link_time_suffix, "test_a_promoted_locals_symbol_has_the_link_time_suffix", 126);
+  run_test(test_a_function_the_program_lacks_has_no_symbol, "test_a_function_the_program_lacks_has_no_symbol", 135);
+  run_test(test_objdump_reads_six_instructions_and_two_of_fill, "test_objdump_reads_six_instructions_and_two_of_fill", 143);
+  run_test(test_an_instruction_stores_its_bytes, "test_an_instruction_stores_its_bytes", 149);
+  run_test(test_the_first_instruction_is_at_the_functions_address, "test_the_first_instruction_is_at_the_functions_address", 157);
+  run_test(test_a_lock_prefix_is_skipped_for_its_instruction, "test_a_lock_prefix_is_skipped_for_its_instruction", 163);
+  run_test(test_ghidra_reads_six_instructions_and_one_raw_run, "test_ghidra_reads_six_instructions_and_one_raw_run", 169);
+  run_test(test_a_raw_run_has_no_mnemonic_and_its_bytes, "test_a_raw_run_has_no_mnemonic_and_its_bytes", 175);
+  run_test(test_a_ghidra_row_stores_the_length_it_states, "test_a_ghidra_row_stores_the_length_it_states", 184);
+  run_test(test_the_two_read_states_of_a_function_are_the_same, "test_the_two_read_states_of_a_function_are_the_same", 190);
+  run_test(test_a_return_end_the_shorter_read_states_end_differs_there, "test_a_return_end_the_shorter_read_states_end_differs_there", 196);
+  run_test(test_a_promoted_local_is_read_by_its_symbol, "test_a_promoted_local_is_read_by_its_symbol", 204);
+  run_test(test_a_different_mnemonic_differs_at_its_index, "test_a_different_mnemonic_differs_at_its_index", 210);
+  run_test(test_a_read_state_that_ends_first_differs_at_its_end, "test_a_read_state_that_ends_first_differs_at_its_end", 218);
+  run_test(test_fill_after_a_jump_reads_five_instructions_from_objdump, "test_fill_after_a_jump_reads_five_instructions_from_objdump", 226);
+  run_test(test_fill_after_a_jump_reads_five_units_from_ghidra, "test_fill_after_a_jump_reads_five_units_from_ghidra", 232);
+  run_test(test_the_read_states_are_the_same_across_a_cut_in_the_fill, "test_the_read_states_are_the_same_across_a_cut_in_the_fill", 238);
+  run_test(test_a_differing_raw_byte_is_reported_at_both_readers_units, "test_a_differing_raw_byte_is_reported_at_both_readers_units", 244);
+  run_test(test_an_instruction_of_another_length_differs, "test_an_instruction_of_another_length_differs", 253);
+  run_test(test_instructions_ghidra_lacks_end_its_raw_runs_differ, "test_instructions_ghidra_lacks_end_its_raw_runs_differ", 261);
+  run_test(test_a_raw_run_end_objdumps_read_state_is_skipped, "test_a_raw_run_end_objdumps_read_state_is_skipped", 269);
 
   return UNITY_END();
 }

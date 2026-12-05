@@ -275,8 +275,8 @@ static int ghidra_read_given(const CliDisasmVerifySizeCfg *args)
 static int same_given(const CliDisasmVerifyOneCfg *args)
 {
     const int same = (args->one->count == args->other->count) && (args->one->count > 0u) &&
-                     cellul.eq(&(CatenaFinitaCfg){.src = args->other->instruction[1].mnemonic, .other = "nop",
-                                                  .cap = CLI_DISASM_MNEMONIC});
+                     cellul.eq(&(CatenaFinitaCfg){
+                         .src = args->other->instruction[1].mnemonic, .other = "nop", .cap = CLI_DISASM_MNEMONIC});
     // where the readings differ: past both readings for a short one, else at the second
     *args->at = (args->one->count == 1u) ? 5u : 1u;
     *args->other_at = (args->one->count == 1u) ? 5u : 1u;
@@ -318,23 +318,28 @@ static const CliDisasmVerifyOneNs s_test_same = {.disasm_same = same_given};
 static const CliCommandLineNsTable s_test_err = {.err = err_given};
 static const CliCommandLineTextSizeNs s_test_out = {.out_line = out_line_given};
 
-// the source compiled here, with the test's tree, files, programs, folder, steps, readings, output and guard
+// whether the source's parts are the tree's own, for the loop over a real module, else the test's
+static int s_tree_own;
+
+// The source compiled here, with the test's tree, files, programs, folder, steps, readings, output and guard. Each
+// name reads the tree's own part where s_tree_own holds 1: a macro's own name in its body stays the tree's
 #define g_platform_guard s_test_guard
-#define cli_tree_internal s_test_tree
-#define cli_path_internal s_test_file
-#define cli_executables_tool s_test_tool
-#define cli_disasm_verify_path s_test_adjacent
-#define cli_words_err_msg_internal s_test_folder
-#define cli_disasm_verify_compiler s_test_build
-#define cli_disasm_verify_ir s_test_ir
-#define cli_disasm_verify_count_err_msg_lister s_test_symbols
-#define cli_disasm_verify_count_err_msg s_test_runs
-#define cli_disasm_verify_count s_test_ghidra
-#define cli_disasm_verify_size s_test_read
-#define cli_disasm_verify_one s_test_same
-#define cli_command_line_internal s_test_err
-#define cli_command_line_text_size_internal s_test_out
-#define cli_disasm_steps_begin steps_begin_given
+#define cli_tree_internal (*(s_tree_own ? &cli_tree_internal : &s_test_tree))
+#define cli_path_internal (*(s_tree_own ? &cli_path_internal : &s_test_file))
+#define cli_executables_tool (*(s_tree_own ? &cli_executables_tool : &s_test_tool))
+#define cli_disasm_verify_path (*(s_tree_own ? &cli_disasm_verify_path : &s_test_adjacent))
+#define cli_words_err_msg_internal (*(s_tree_own ? &cli_words_err_msg_internal : &s_test_folder))
+#define cli_disasm_verify_compiler (*(s_tree_own ? &cli_disasm_verify_compiler : &s_test_build))
+#define cli_disasm_verify_ir (*(s_tree_own ? &cli_disasm_verify_ir : &s_test_ir))
+#define cli_disasm_verify_count_err_msg_lister                                                                         \
+    (*(s_tree_own ? &cli_disasm_verify_count_err_msg_lister : &s_test_symbols))
+#define cli_disasm_verify_count_err_msg (*(s_tree_own ? &cli_disasm_verify_count_err_msg : &s_test_runs))
+#define cli_disasm_verify_count (*(s_tree_own ? &cli_disasm_verify_count : &s_test_ghidra))
+#define cli_disasm_verify_size (*(s_tree_own ? &cli_disasm_verify_size : &s_test_read))
+#define cli_disasm_verify_one (*(s_tree_own ? &cli_disasm_verify_one : &s_test_same))
+#define cli_command_line_internal (*(s_tree_own ? &cli_command_line_internal : &s_test_err))
+#define cli_command_line_text_size_internal (*(s_tree_own ? &cli_command_line_text_size_internal : &s_test_out))
+#define cli_disasm_steps_begin (s_tree_own ? cli_disasm_steps_begin : steps_begin_given)
 #include "ui/cli/src/programs/disasm_verify.c"
 #undef g_platform_guard
 #undef cli_tree_internal
@@ -372,6 +377,7 @@ void setUp(void)
     s_guard.temporary_buf_alloc = temporary_refused;
     s_refused_size = 0u;
     s_refused_after = 0u;
+    s_tree_own = 0;
     s_reason_long = 0;
     s_top = "/top";
     s_bin_names = "gui\twin\ncli\timp\r\n";
@@ -454,8 +460,10 @@ void test_a_top_too_long_for_its_names_path_is_no_project(void)
     top[CLI_PATH_MAX_LEN] = '\0';
     s_top = top;
     TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, verified_alone());
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_errors, .cap = sizeof(s_errors),
-                                                    .other = "No orior project", .other_cap = CLI_POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = s_errors, .cap = sizeof(s_errors), .other = "No orior project", .other_cap = CLI_POOL_BYTES}) !=
+        NULL);
 }
 
 void test_each_program_not_found_says_why(void)
@@ -475,8 +483,9 @@ void test_each_program_not_found_says_why(void)
         s_beside_missing = beside[at];
         s_errors[0] = '\0';
         TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, verified_alone());
-        TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_errors, .cap = sizeof(s_errors), .other = beside[at],
-                                                        .other_cap = CLI_POOL_BYTES}) != NULL);
+        TEST_ASSERT_TRUE(
+            cellul.find(&(CatenaFinitaCfg){
+                .src = s_errors, .cap = sizeof(s_errors), .other = beside[at], .other_cap = CLI_POOL_BYTES}) != NULL);
     }
 }
 
@@ -601,7 +610,8 @@ void test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_ov
                                       7u));
     TEST_ASSERT_EQUAL_STRING(" same xgone", s_listed);
     TEST_ASSERT_EQUAL_STRING("\n_same\t2\t2\tsame", s_out);
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_given, .cap = sizeof(s_given),
+    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_given,
+                                                    .cap = sizeof(s_given),
                                                     .other = " gnu /top/build/cli/x86_64-unknown-linux-gnu/objects/"
                                                              "__elsewhere__a.c.o",
                                                     .other_cap = CLI_POOL_BYTES}) != NULL);
@@ -610,12 +620,16 @@ void test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_ov
 void test_a_module_beside_the_top_and_a_flag_with_no_value_are_modules(void)
 {
     TEST_ASSERT_EQUAL_INT(1, verified((const char *const[]){"/topx/a.c", "--toolchain", "apple"}, 3u));
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_given, .cap = sizeof(s_given), .other = "/objects/__topx__a.c.o",
-                                                    .other_cap = CLI_POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = s_given, .cap = sizeof(s_given), .other = "/objects/__topx__a.c.o", .other_cap = CLI_POOL_BYTES}) !=
+        NULL);
     s_given[0] = '\0';
     TEST_ASSERT_EQUAL_INT(1, verified((const char *const[]){"ui/a.c", "--function"}, 2u));
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = s_given, .cap = sizeof(s_given), .other = "/objects/--function.o",
-                                                    .other_cap = CLI_POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = s_given, .cap = sizeof(s_given), .other = "/objects/--function.o", .other_cap = CLI_POOL_BYTES}) !=
+        NULL);
 }
 
 void test_more_functions_named_than_the_loop_holds_keep_its_max(void)
@@ -646,4 +660,28 @@ void test_a_reading_that_fails_or_finds_no_room_says_why(void)
     TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, verified_alone());
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_STRING("\nNot enough memory for the readings", s_errors);
+}
+
+// ---- the cases of the first suite of disasm_verify.c ----
+
+void test_the_loop_over_a_module_finds_every_function_the_same(void)
+{
+    static char module[PLATFORM_ENVIRONMENT_PATH_BYTES];
+    if (platform_environment("ORIOR_DISASM_LOOP", module, sizeof(module)) == 0ULL)
+    {
+        TEST_IGNORE_MESSAGE("ORIOR_DISASM_LOOP names no module");
+    }
+    // the tree's own parts run the loop over the module
+    s_tree_own = 1;
+    const char *const words[1] = {module};
+    TEST_ASSERT_EQUAL_INT(
+        0, EMBED_CALL(cli_disasm_verify_words_table.words, CliDisasmVerifyWordsCfg, .words = words, .count = 1u));
+}
+
+void test_a_path_is_made_of_its_parts_put_after_each_other(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    const char *const parts[4] = {"build", "/", "module.o", NULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = path, .parts = parts));
+    TEST_ASSERT_EQUAL_STRING("build/module.o", path);
 }

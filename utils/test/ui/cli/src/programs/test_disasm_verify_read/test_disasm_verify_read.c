@@ -1,9 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// test_disasm_verify.c: the verification's readers on the texts their tools print: the functions an IR text defines, a
-// function's symbol among llvm-nm's lines, the instructions of a function as llvm-objdump prints them and as the ghidra
-// plugin's script writes them, and two readings compared the same or reported where they first differ. The loop itself
-// runs where ORIOR_DISASM_LOOP names a module
+// test_disasm_verify_read.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/programs/disasm_verify_read.c
+//
+// The verification's readers on the texts their tools print. They read the functions an IR text defines, and a
+// function's symbol among the lines of llvm-nm. They read a function's instructions as llvm-objdump prints them and as
+// the script of the ghidra plugin writes them. Two readings compare the same, or they differ at their first difference
 #include "ui/cli/src/command_line/command_line_internal.h"
 #include "ui/cli/src/programs/disasm_verify.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -40,8 +43,8 @@ static const char s_objdump[] = "\n/top/imp:\tfile format elf64-x86-64\n\nDisass
                                 "  401310: b8 01 00 00 00               \tmov\teax, 0x1\n"
                                 "  401315: c3                           \tret\n";
 
-// Ghidra's units: the tail after cells_release's return and the fill after cells_report's jump raw, the latter in two
-// runs that cut the ten-byte nop between them
+// Ghidra's units: the tail after cells_release's return and the fill after cells_report's jump, each raw. The fill
+// comes in two runs that cut the ten-byte nop between them
 static const char s_ghidra[] = "== cells_release\n"
                                "4198912 1 PUSH\n"
                                "4198913 3 MOV\n"
@@ -272,24 +275,4 @@ void test_a_raw_run_end_objdumps_read_state_is_skipped(void)
     s_ghidra_read_state.instruction[5].mnemonic[0] = '\0';
     s_ghidra_read_state.count = 6u;
     TEST_ASSERT_TRUE(read_states_same());
-}
-
-void test_the_loop_over_a_module_finds_every_function_the_same(void)
-{
-    static char module[PLATFORM_ENVIRONMENT_PATH_BYTES];
-    if (platform_environment("ORIOR_DISASM_LOOP", module, sizeof(module)) == 0ULL)
-    {
-        TEST_IGNORE_MESSAGE("ORIOR_DISASM_LOOP names no module");
-    }
-    const char *const words[1] = {module};
-    TEST_ASSERT_EQUAL_INT(
-        0, EMBED_CALL(cli_disasm_verify_words_table.words, CliDisasmVerifyWordsCfg, .words = words, .count = 1u));
-}
-
-void test_a_path_is_made_of_its_parts_put_after_each_other(void)
-{
-    char path[CLI_PATH_MAX_LEN];
-    const char *const parts[4] = {"build", "/", "module.o", NULL};
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = path, .parts = parts));
-    TEST_ASSERT_EQUAL_STRING("build/module.o", path);
 }
