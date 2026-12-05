@@ -165,7 +165,11 @@ def suite_dirs(root, names, suites=SUITES_FOUND, extension=".c"):
         for folder, _, files in os.walk(os.path.join(root, base)):
             leaf = os.path.basename(folder)
             if leaf.startswith("test_") and (leaf + extension) in files:
-                found[leaf[len("test_"):]] = folder
+                # a suite runs by its name, and two suites of one name would leave one of them unrun
+                name = leaf[len("test_"):]
+                if name in found:
+                    raise SystemExit("unit: two suites named %s, in %s and %s" % (name, found[name], folder))
+                found[name] = folder
     if not names:
         return [found[name] for name in sorted(found)]
     missing = [name for name in names if name not in found]

@@ -26,6 +26,8 @@ extern void test_a_pyinstaller_spec_names_the_folder_of_its_artifact(void);
 extern void test_dotnet_s_artifact_comes_from_the_last_line_of_its_project(void);
 extern void test_dotnet_s_lines_with_no_line_of_the_project_say_so(void);
 extern void test_a_job_of_dotnet_takes_its_artifact_from_its_lines(void);
+extern void test_a_dotnet_program_is_adjacent_the_assembly_built(void);
+extern void test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first(void);
 
 
 /*=======Mock Management=====*/
@@ -125,27 +127,33 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_job_of_dotnet_takes_its_artifact_from_its_lines");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dotnet_program_is_adjacent_the_assembly_built");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_executables/test_executables.c");
-  run_test(test_a_program_lies_beside_its_toolchain_s_tool, "test_a_program_lies_beside_its_toolchain_s_tool", 289);
-  run_test(test_a_program_of_no_toolchain_or_not_found_says_which, "test_a_program_of_no_toolchain_or_not_found_says_which", 296);
-  run_test(test_a_version_is_read_with_or_without_its_v, "test_a_version_is_read_with_or_without_its_v", 332);
-  run_test(test_a_version_of_fewer_than_three_numbers_or_no_run_says_so, "test_a_version_of_fewer_than_three_numbers_or_no_run_says_so", 345);
-  run_test(test_a_tool_s_output_comes_from_its_program_with_the_words_asked, "test_a_tool_s_output_comes_from_its_program_with_the_words_asked", 373);
-  run_test(test_a_tool_that_fails_or_is_not_found_says_why_in_one_trimmed_line, "test_a_tool_that_fails_or_is_not_found_says_why_in_one_trimmed_line", 386);
-  run_test(test_an_id_that_names_no_executable_job_or_build_script_says_so, "test_an_id_that_names_no_executable_job_or_build_script_says_so", 431);
-  run_test(test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target, "test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target", 458);
-  run_test(test_cargo_s_metadata_that_fails_or_names_no_target_says_why, "test_cargo_s_metadata_that_fails_or_names_no_target_says_why", 482);
-  run_test(test_cmake_and_meson_artifacts_come_from_their_build_folders, "test_cmake_and_meson_artifacts_come_from_their_build_folders", 502);
-  run_test(test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them, "test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them", 521);
-  run_test(test_a_pyinstaller_spec_names_the_folder_of_its_artifact, "test_a_pyinstaller_spec_names_the_folder_of_its_artifact", 536);
-  run_test(test_dotnet_s_artifact_comes_from_the_last_line_of_its_project, "test_dotnet_s_artifact_comes_from_the_last_line_of_its_project", 558);
-  run_test(test_dotnet_s_lines_with_no_line_of_the_project_say_so, "test_dotnet_s_lines_with_no_line_of_the_project_say_so", 611);
-  run_test(test_a_job_of_dotnet_takes_its_artifact_from_its_lines, "test_a_job_of_dotnet_takes_its_artifact_from_its_lines", 624);
+  run_test(test_a_program_lies_beside_its_toolchain_s_tool, "test_a_program_lies_beside_its_toolchain_s_tool", 317);
+  run_test(test_a_program_of_no_toolchain_or_not_found_says_which, "test_a_program_of_no_toolchain_or_not_found_says_which", 324);
+  run_test(test_a_version_is_read_with_or_without_its_v, "test_a_version_is_read_with_or_without_its_v", 360);
+  run_test(test_a_version_of_fewer_than_three_numbers_or_no_run_says_so, "test_a_version_of_fewer_than_three_numbers_or_no_run_says_so", 373);
+  run_test(test_a_tool_s_output_comes_from_its_program_with_the_words_asked, "test_a_tool_s_output_comes_from_its_program_with_the_words_asked", 401);
+  run_test(test_a_tool_that_fails_or_is_not_found_says_why_in_one_trimmed_line, "test_a_tool_that_fails_or_is_not_found_says_why_in_one_trimmed_line", 414);
+  run_test(test_an_id_that_names_no_executable_job_or_build_script_says_so, "test_an_id_that_names_no_executable_job_or_build_script_says_so", 459);
+  run_test(test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target, "test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target", 486);
+  run_test(test_cargo_s_metadata_that_fails_or_names_no_target_says_why, "test_cargo_s_metadata_that_fails_or_names_no_target_says_why", 510);
+  run_test(test_cmake_and_meson_artifacts_come_from_their_build_folders, "test_cmake_and_meson_artifacts_come_from_their_build_folders", 530);
+  run_test(test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them, "test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them", 549);
+  run_test(test_a_pyinstaller_spec_names_the_folder_of_its_artifact, "test_a_pyinstaller_spec_names_the_folder_of_its_artifact", 564);
+  run_test(test_dotnet_s_artifact_comes_from_the_last_line_of_its_project, "test_dotnet_s_artifact_comes_from_the_last_line_of_its_project", 586);
+  run_test(test_dotnet_s_lines_with_no_line_of_the_project_say_so, "test_dotnet_s_lines_with_no_line_of_the_project_say_so", 639);
+  run_test(test_a_job_of_dotnet_takes_its_artifact_from_its_lines, "test_a_job_of_dotnet_takes_its_artifact_from_its_lines", 652);
+  run_test(test_a_dotnet_program_is_adjacent_the_assembly_built, "test_a_dotnet_program_is_adjacent_the_assembly_built", 663);
+  run_test(test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first, "test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first", 679);
 
   return UNITY_END();
 }

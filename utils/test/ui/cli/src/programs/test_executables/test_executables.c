@@ -203,6 +203,9 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
     return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
 }
 
+// whether the stand-in of the lines' index reads the tree's own index, for the cases of the first suite
+static int s_tree_own;
+
 // the source compiled here, with the test's manifest, PATH, runs, lines, values, artifacts, spec and guard
 #define g_platform_guard s_test_guard
 #define cli_toolchains_json_nodes_more s_test_manifest
@@ -210,7 +213,7 @@ static void *temporary_refused(size_t size, const CellOwner *owner)
 #define cli_toolchains_json s_test_find
 #define cli_toolchains_dir s_test_program_in
 #define cli_words_internal s_test_words
-#define cli_runner_lines_index s_test_lines
+#define cli_runner_lines_index (*(s_tree_own ? &cli_runner_lines_index : &s_test_lines))
 #define cli_executables_key_internal s_test_first
 #define cli_executables_out_internal s_test_build_folder
 #define cli_executables_name_out_internal s_test_artifacts
@@ -247,9 +250,34 @@ static int why_holds(const char *text)
            NULL;
 }
 
+// ---- the fixture of the first suite of executables.c ----
+
+static const char s_dotnet_project[] = "app/Hello.csproj";
+// the lines' rings over bytes of the suite's own, as the runner positions its rings over its span of the rings block
+static CliRunLines s_run_lines;
+static embed_u8 s_run_lines_text[CLI_LINES_TEXT];
+static CliRunnerLine s_run_lines_records[CLI_LINES_MAX];
+
+// `path` joined under `folder`, in a static text, with the program's file name for this platform
+static const char *program_in(const char *folder, const char *program)
+{
+    static char s_requested[CLI_PATH_MAX_LEN];
+    char file[CLI_NAME_MAX_LEN];
+    VerbaLinea line = {s_requested, sizeof(s_requested), 0ULL};
+    EMBED_CALL(cli_executables_name_out_folder_internal.program_file, CliExecutablesNameOutFolderCtx, .name = program,
+               .out = file);
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, file);
+    (void)mmgr_line_finish(&line);
+    return s_requested;
+}
+
 void setUp(void)
 {
     cli_unity_begun();
+    s_tree_own = 0;
+    s_run_lines.text_bytes = s_run_lines_text;
+    s_run_lines.line_bytes = s_run_lines_records;
     s_guard = *pool_guard();
     s_guard.temporary_buf_alloc = temporary_refused;
     s_refused_size = 0u;
@@ -628,4 +656,38 @@ void test_a_job_of_dotnet_takes_its_artifact_from_its_lines(void)
     s_lines = lines;
     TEST_ASSERT_FALSE(artifact_of("executable/app.csproj:app", path));
     TEST_ASSERT_TRUE(why_holds("/none/app"));
+}
+
+// ---- the cases of the first suite of executables.c ----
+
+void test_a_dotnet_program_is_adjacent_the_assembly_built(void)
+{
+    static const char s_built[] = "  Hello -> C:/t/bin/Debug/net10.0/Hello.dll";
+    char out[CLI_PATH_MAX_LEN];
+    // the tree's own index reads the lines of the old suite's ring
+    s_tree_own = 1;
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_run_lines, .text = s_built,
+               .length = sizeof(s_built) - 1u);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_name_out_err_msg_internal.dotnet_artifact,
+                                CliExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
+                                .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Debug/net10.0/", "Hello"), out);
+}
+
+void test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first(void)
+{
+    static const char s_published[] = "  Hello -> C:/t/bin/Release/net10.0/win-x64/publish/";
+    char out[CLI_PATH_MAX_LEN];
+    // the tree's own index reads the lines of the old suite's ring
+    s_tree_own = 1;
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    EMBED_CALL(cli_runner_lines.lines_append, CliRunnerLinesCfg, .lines = &s_run_lines, .text = s_published,
+               .length = sizeof(s_published) - 1u);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_executables_name_out_err_msg_internal.dotnet_artifact,
+                                CliExecutablesNameOutErrMsgCtx, .name = "Hello", .lines = &s_run_lines, .out = out,
+                                .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_STRING(program_in("C:/t/bin/Release/net10.0/win-x64/publish/", "Hello"), out);
 }

@@ -151,11 +151,29 @@ def cmd_write(a):
         if unknown:
             print("mirror: no source of the scan at %s" % ", ".join(unknown))
             return 1
-    made = [suite for suite in (written(root, path, unity) for path in named) if suite]
+    # a suite runs by its folder's name among the suites of its suffix, and the harness refuses two of one name. The call
+    # writes no suite whose name another suite of its suffix holds at another place
+    def name_of(suite):
+        return (os.path.basename(os.path.dirname(suite)), os.path.splitext(suite)[1])
+
+    held = {}
+    for suite in suites(root):
+        held.setdefault(name_of(suite), suite)
+    clashes = []
+    for path in named:
+        suite = suite_of(path)
+        other = held.get(name_of(suite))
+        if (other is not None) and (other != suite):
+            clashes.append(path)
+            print("mirror: %s is the name of %s already; no suite written for %s" % (name_of(suite)[0], other, path))
+        else:
+            held[name_of(suite)] = suite
+    made = [suite for suite in (written(root, path, unity) for path in named if path not in clashes) if suite]
     for suite in made:
         print("  " + suite)
-    print("mirror: %d suites written, %d were there already" % (len(made), len(named) - len(made)))
-    return 0
+    print("mirror: %d suites written, %d were there already, %d share a name" %
+          (len(made), len(named) - len(made) - len(clashes), len(clashes)))
+    return 1 if clashes else 0
 
 
 def register(sub):
