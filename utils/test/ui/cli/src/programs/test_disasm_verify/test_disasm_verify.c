@@ -172,13 +172,46 @@ static unsigned int symbols_given(const CliDisasmVerifyCountErrMsgListerCfg *arg
     return s_symbols_found ? args->count : 0u;
 }
 
+// whether a program that does not run gives a reason past the room of any reason, as a long path and its errors do
+static int s_reason_long;
+
 static int execute_given(const CliDisasmVerifyCountErrMsgCfg *args)
 {
     if (!s_executes)
     {
         mmgr_line_put(args->err_msg, "the program crashed");
     }
+    for (unsigned int at = 0u; s_reason_long && (at <= CLI_ERR_MSG_MAX_LEN); at += 1u)
+    {
+        mmgr_line_ch(args->err_msg, 'x');
+    }
     return s_executes;
+}
+
+// the guard of the pool as the tree gives it, read before the test's guard takes its name
+static const MinimumSecurityGuard *pool_guard(void)
+{
+    return g_platform_guard;
+}
+
+// The test's guard: the pool's, which refuses one temporary cell of `s_refused_size` bytes. It refuses the cell after
+// `s_refused_after` others of its size, as another thread fills the pool between two takes. A size of 0 refuses none
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *const s_test_guard = &s_guard;
+static size_t s_refused_size;
+static unsigned int s_refused_after;
+
+static void *temporary_refused(size_t size, const CellOwner *owner)
+{
+    if ((s_refused_size != 0u) && (size == s_refused_size))
+    {
+        if (s_refused_after == 0u)
+        {
+            return NULL;
+        }
+        s_refused_after -= 1u;
+    }
+    return pool_guard()->temporary_buf_alloc(size, owner);
 }
 
 static CliRunResult *disassemble_given(const CliDisasmVerifyCountErrMsgCfg *args)
@@ -285,7 +318,8 @@ static const CliDisasmVerifyOneNs s_test_same = {.disasm_same = same_given};
 static const CliCommandLineNsTable s_test_err = {.err = err_given};
 static const CliCommandLineTextSizeNs s_test_out = {.out_line = out_line_given};
 
-// the source compiled here, with the test's tree, files, programs, folder, steps, readings and output
+// the source compiled here, with the test's tree, files, programs, folder, steps, readings, output and guard
+#define g_platform_guard s_test_guard
 #define cli_tree_internal s_test_tree
 #define cli_path_internal s_test_file
 #define cli_executables_tool s_test_tool
@@ -302,6 +336,7 @@ static const CliCommandLineTextSizeNs s_test_out = {.out_line = out_line_given};
 #define cli_command_line_text_size_internal s_test_out
 #define cli_disasm_steps_begin steps_begin_given
 #include "ui/cli/src/programs/disasm_verify.c"
+#undef g_platform_guard
 #undef cli_tree_internal
 #undef cli_path_internal
 #undef cli_executables_tool
@@ -333,6 +368,11 @@ static int verified_alone(void)
 void setUp(void)
 {
     cli_unity_begun();
+    s_guard = *pool_guard();
+    s_guard.temporary_buf_alloc = temporary_refused;
+    s_refused_size = 0u;
+    s_refused_after = 0u;
+    s_reason_long = 0;
     s_top = "/top";
     s_bin_names = "gui\twin\ncli\timp\r\n";
     s_tool_missing = "";
@@ -520,6 +560,22 @@ void test_a_program_with_none_of_the_functions_or_that_does_not_run_says_why(voi
     s_errors[0] = '\0';
     TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, verified_alone());
     TEST_ASSERT_EQUAL_STRING("\nthe program crashed", s_errors);
+}
+
+void test_a_program_whose_reason_passes_its_room_says_that_none_of_the_functions_ran(void)
+{
+    s_executes = 0;
+    s_reason_long = 1;
+    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, verified_alone());
+    TEST_ASSERT_EQUAL_STRING(cli_message("disasm-verify.no-functions"), s_errors + 1);
+}
+
+void test_a_second_reading_that_finds_no_cell_after_the_first_did_says_why(void)
+{
+    s_refused_size = CLI_DISASM_INSTRUCTIONS * sizeof(CliDisasmInstruction);
+    s_refused_after = 1u;
+    TEST_ASSERT_EQUAL_INT(CLI_NO_CODE, verified_alone());
+    TEST_ASSERT_EQUAL_STRING("\nNot enough memory for the readings", s_errors);
 }
 
 void test_the_loop_reads_each_function_and_writes_its_row_and_the_code_says_whether_any_differ(void)

@@ -338,7 +338,10 @@ EMBED_INLINE void dap_complaint_store(const DapCtx *args)
     if (args->dap->complaint_size > CLI_DAP_COMPLAINT)
     {
         unsigned long long cut = args->dap->complaint_size - CLI_DAP_COMPLAINT;
-        while ((cut < args->dap->complaint_size) && (((unsigned char)args->dap->complaint[cut] & 0xc0u) == 0x80u))
+        // The complaint ends in the newline put above, which is no UTF-8 continuation byte. The cut stops there at the
+        // latest, and its test of the end never fails. The coverage report drops that test
+        while ((cut < args->dap->complaint_size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+               (((unsigned char)args->dap->complaint[cut] & 0xc0u) == 0x80u))
         {
             cut += 1ULL;
         }

@@ -21,6 +21,8 @@ extern void test_the_loops_paths_too_long_or_its_folder_not_made_say_so(void);
 extern void test_a_build_or_lift_that_fails_or_counts_no_function_says_why(void);
 extern void test_a_count_with_no_room_for_the_names_says_so(void);
 extern void test_a_program_with_none_of_the_functions_or_that_does_not_run_says_why(void);
+extern void test_a_program_whose_reason_passes_its_room_says_that_none_of_the_functions_ran(void);
+extern void test_a_second_reading_that_finds_no_cell_after_the_first_did_says_why(void);
 extern void test_the_loop_reads_each_function_and_writes_its_row_and_the_code_says_whether_any_differ(void);
 extern void test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_over(void);
 extern void test_a_module_beside_the_top_and_a_flag_with_no_value_are_modules(void);
@@ -113,6 +115,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_program_with_none_of_the_functions_or_that_does_not_run_says_why");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_whose_reason_passes_its_room_says_that_none_of_the_functions_ran");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_second_reading_that_finds_no_cell_after_the_first_did_says_why");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_loop_reads_each_function_and_writes_its_row_and_the_code_says_whether_any_differ");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_over");
@@ -129,20 +135,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_disasm_verify/test_disasm_verify.c");
-  run_test(test_a_command_of_flags_alone_gives_its_usage, "test_a_command_of_flags_alone_gives_its_usage", 365);
-  run_test(test_a_toolchain_no_one_knows_names_those_there_are, "test_a_toolchain_no_one_knows_names_those_there_are", 373);
-  run_test(test_no_tree_or_no_command_line_in_its_names_is_no_project, "test_no_tree_or_no_command_line_in_its_names_is_no_project", 379);
-  run_test(test_a_top_too_long_for_its_names_path_is_no_project, "test_a_top_too_long_for_its_names_path_is_no_project", 409);
-  run_test(test_each_program_not_found_says_why, "test_each_program_not_found_says_why", 421);
-  run_test(test_the_loops_paths_too_long_or_its_folder_not_made_say_so, "test_the_loops_paths_too_long_or_its_folder_not_made_say_so", 443);
-  run_test(test_a_build_or_lift_that_fails_or_counts_no_function_says_why, "test_a_build_or_lift_that_fails_or_counts_no_function_says_why", 492);
-  run_test(test_a_count_with_no_room_for_the_names_says_so, "test_a_count_with_no_room_for_the_names_says_so", 505);
-  run_test(test_a_program_with_none_of_the_functions_or_that_does_not_run_says_why, "test_a_program_with_none_of_the_functions_or_that_does_not_run_says_why", 513);
-  run_test(test_the_loop_reads_each_function_and_writes_its_row_and_the_code_says_whether_any_differ, "test_the_loop_reads_each_function_and_writes_its_row_and_the_code_says_whether_any_differ", 525);
-  run_test(test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_over, "test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_over", 540);
-  run_test(test_a_module_beside_the_top_and_a_flag_with_no_value_are_modules, "test_a_module_beside_the_top_and_a_flag_with_no_value_are_modules", 554);
-  run_test(test_more_functions_named_than_the_loop_holds_keep_its_max, "test_more_functions_named_than_the_loop_holds_keep_its_max", 565);
-  run_test(test_a_reading_that_fails_or_finds_no_room_says_why, "test_a_reading_that_fails_or_finds_no_room_says_why", 577);
+  run_test(test_a_command_of_flags_alone_gives_its_usage, "test_a_command_of_flags_alone_gives_its_usage", 406);
+  run_test(test_a_toolchain_no_one_knows_names_those_there_are, "test_a_toolchain_no_one_knows_names_those_there_are", 414);
+  run_test(test_no_tree_or_no_command_line_in_its_names_is_no_project, "test_no_tree_or_no_command_line_in_its_names_is_no_project", 420);
+  run_test(test_a_top_too_long_for_its_names_path_is_no_project, "test_a_top_too_long_for_its_names_path_is_no_project", 450);
+  run_test(test_each_program_not_found_says_why, "test_each_program_not_found_says_why", 462);
+  run_test(test_the_loops_paths_too_long_or_its_folder_not_made_say_so, "test_the_loops_paths_too_long_or_its_folder_not_made_say_so", 484);
+  run_test(test_a_build_or_lift_that_fails_or_counts_no_function_says_why, "test_a_build_or_lift_that_fails_or_counts_no_function_says_why", 533);
+  run_test(test_a_count_with_no_room_for_the_names_says_so, "test_a_count_with_no_room_for_the_names_says_so", 546);
+  run_test(test_a_program_with_none_of_the_functions_or_that_does_not_run_says_why, "test_a_program_with_none_of_the_functions_or_that_does_not_run_says_why", 554);
+  run_test(test_a_program_whose_reason_passes_its_room_says_that_none_of_the_functions_ran, "test_a_program_whose_reason_passes_its_room_says_that_none_of_the_functions_ran", 566);
+  run_test(test_a_second_reading_that_finds_no_cell_after_the_first_did_says_why, "test_a_second_reading_that_finds_no_cell_after_the_first_did_says_why", 574);
+  run_test(test_the_loop_reads_each_function_and_writes_its_row_and_the_code_says_whether_any_differ, "test_the_loop_reads_each_function_and_writes_its_row_and_the_code_says_whether_any_differ", 582);
+  run_test(test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_over, "test_the_functions_named_alone_are_read_and_a_symbol_not_found_is_passed_over", 597);
+  run_test(test_a_module_beside_the_top_and_a_flag_with_no_value_are_modules, "test_a_module_beside_the_top_and_a_flag_with_no_value_are_modules", 611);
+  run_test(test_more_functions_named_than_the_loop_holds_keep_its_max, "test_more_functions_named_than_the_loop_holds_keep_its_max", 622);
+  run_test(test_a_reading_that_fails_or_finds_no_room_says_why, "test_a_reading_that_fails_or_finds_no_room_says_why", 634);
 
   return UNITY_END();
 }

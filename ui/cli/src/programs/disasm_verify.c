@@ -233,8 +233,10 @@ EMBED_INLINE void verify_row(const DisasmVerifyCtx *args)
             mmgr_line_put(&line, args->ghidra->instruction[args->ghidra_at].mnemonic);
         }
     }
-    EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = out_text,
-               .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+    // A row holds a name of at most CLI_NAME_MAX_LEN bytes, three counts and two instructions, far below the line's
+    // room. The coverage report drops the test of the room, which never fails
+    EMBED_CALL(cli_command_line_text_size_internal.out_line, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+               CliCommandLineTextSizeCtx, .text = out_text, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
 }
 
 // the toolchain `id` names, LLVM's where it names none: its row, or NULL with which given
@@ -463,8 +465,10 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
                     .parts = (const char *const[]){top, "/build/cli/", target, "/", cli_name, NULL}) ||
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = ir,
                     .parts = (const char *const[]){folder, "/module.ll", NULL}) ||
+        // "/llvm.txt" is a byte shorter than "/module.ll" in the same folder, and the path before it fit. The coverage
+        // report drops the arm of this one, which always fits
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = llvm_text,
-                    .parts = (const char *const[]){folder, "/llvm.txt", NULL}) ||
+                    .parts = (const char *const[]){folder, "/llvm.txt", NULL}) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         !EMBED_CALL(cli_disasm_verify.disasm_path, CliDisasmVerifyCfg, .path = ghidra_text,
                     .parts = (const char *const[]){folder, "/ghidra.txt", NULL}))
     {

@@ -58,10 +58,18 @@ static int request_given(const CliDapErrMsgCfg *args)
     return 1;
 }
 
-// a file that a session's language debugs: a file of the language's name after its dot
+// whether a session leaves the list as the call lists it, as an end on another thread takes it off
+static int s_unlisted;
+
+// A file that a session's language debugs: a file of the language's name after its dot. Where the case asks, every
+// session leaves the list here, after the call listed the first
 static int allocs_given(const CliDebugFileCtx *args)
 {
     const char *const dot = cellul.chr(&(CatenaFinitaCfg){.src = args->file, .cap = CLI_POOL_BYTES, .byte = '.'});
+    for (unsigned int at = 0u; s_unlisted && (at < CLI_DEBUG_SESSIONS); at += 1u)
+    {
+        g_cli_debug.sessions[at].list_entries = 0;
+    }
     return (dot != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = dot + 1, .other = args->language, .cap = CLI_POOL_BYTES});
 }
 
@@ -143,6 +151,7 @@ void setUp(void)
     s_arguments[0] = '\0';
     s_thread_runs = 0;
     s_pass_refused = 0;
+    s_unlisted = 0;
     s_out.at = 0ULL;
     s_written[0] = '\0';
     s_err.at = 0ULL;
@@ -449,6 +458,18 @@ void test_a_file_that_no_session_sets_writes_null(void)
     EMBED_CALL(cli_debug_breakpoints, CliDebugRootJsonCfg, .root = "/r", .path = "a.c", .json = json,
                .breakpoints = breakpoints, .out = &s_out);
     TEST_ASSERT_EQUAL_STRING("null", text_of(&s_out));
+}
+
+void test_a_session_that_leaves_the_list_after_the_call_listed_it_is_passed_over(void)
+{
+    (void)listed(1ULL, "c");
+    unsigned int breakpoints = 0u;
+    const CliJson *const json = asked(&breakpoints);
+    s_unlisted = 1;
+    EMBED_CALL(cli_debug_breakpoints, CliDebugRootJsonCfg, .root = "/r", .path = "a.c", .json = json,
+               .breakpoints = breakpoints, .out = &s_out);
+    TEST_ASSERT_EQUAL_STRING("null", text_of(&s_out));
+    TEST_ASSERT_EQUAL_STRING("", s_command);
 }
 
 void test_the_process_a_session_reports_is_kept_with_it(void)

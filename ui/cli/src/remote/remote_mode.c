@@ -75,10 +75,12 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
     const ModeOutHead head = {channel, size};
     const CarcerMovableEntry *const cell =
         g_platform_guard->movable_buf_alloc(sizeof(head) + ((size != 0ULL) ? size : 1ULL), g_cli_remote_owner);
+    // The writes land in this call's cell, sized to both. MMgr refuses a write only past a cell's end or on a free
+    // entry, and neither write fails. The coverage report drops their tests
     const int written =
         (cell != NULL) &&
-        g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) &&
+        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
         ((size == 0ULL) || g_platform_guard->movable_buf_write(
                                &(CarcerMovableCfg){.cell = cell, .offset = sizeof(head), .src = bytes, .bytes = size}));
     if (!written)

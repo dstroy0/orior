@@ -17,6 +17,7 @@ extern void test_a_send_with_no_commit_time_or_one_before_1970_still_sends(void)
 extern void test_a_send_that_removes_takes_the_files_away_where_they_are_in_place(void);
 extern void test_a_send_to_a_place_it_cannot_reach_fails_before_it_sends(void);
 extern void test_a_place_that_fails_its_send_takes_each_new_release_away_and_names_why(void);
+extern void test_a_failed_run_whose_summary_finds_no_cell_still_fails_and_prints_no_summary(void);
 extern void test_sends_whose_work_finds_no_cell_all_fail(void);
 extern void test_a_turn_that_does_not_run_names_the_place_and_why(void);
 extern void test_a_roll_back_goes_back_with_no_send(void);
@@ -110,6 +111,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_place_that_fails_its_send_takes_each_new_release_away_and_names_why");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failed_run_whose_summary_finds_no_cell_still_fails_and_prints_no_summary");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_sends_whose_work_finds_no_cell_all_fail");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_turn_that_does_not_run_names_the_place_and_why");
@@ -136,23 +139,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/deploy/test_deploy_run/test_deploy_run.c");
-  run_test(test_a_preview_shows_what_goes_where_and_sends_nothing, "test_a_preview_shows_what_goes_where_and_sends_nothing", 331);
-  run_test(test_a_preview_of_a_place_it_cannot_reach_says_so_and_goes_on, "test_a_preview_of_a_place_it_cannot_reach_says_so_and_goes_on", 344);
-  run_test(test_a_send_turns_each_machine_to_its_release_once_every_place_has_it, "test_a_send_turns_each_machine_to_its_release_once_every_place_has_it", 351);
-  run_test(test_a_send_with_no_commit_time_or_one_before_1970_still_sends, "test_a_send_with_no_commit_time_or_one_before_1970_still_sends", 361);
-  run_test(test_a_send_that_removes_takes_the_files_away_where_they_are_in_place, "test_a_send_that_removes_takes_the_files_away_where_they_are_in_place", 370);
-  run_test(test_a_send_to_a_place_it_cannot_reach_fails_before_it_sends, "test_a_send_to_a_place_it_cannot_reach_fails_before_it_sends", 378);
-  run_test(test_a_place_that_fails_its_send_takes_each_new_release_away_and_names_why, "test_a_place_that_fails_its_send_takes_each_new_release_away_and_names_why", 385);
-  run_test(test_sends_whose_work_finds_no_cell_all_fail, "test_sends_whose_work_finds_no_cell_all_fail", 397);
-  run_test(test_a_turn_that_does_not_run_names_the_place_and_why, "test_a_turn_that_does_not_run_names_the_place_and_why", 405);
-  run_test(test_a_roll_back_goes_back_with_no_send, "test_a_roll_back_goes_back_with_no_send", 412);
-  run_test(test_a_deployment_that_is_not_there_or_that_cannot_be_read_says_so, "test_a_deployment_that_is_not_there_or_that_cannot_be_read_says_so", 421);
-  run_test(test_a_deployment_with_no_destination_says_so, "test_a_deployment_with_no_destination_says_so", 431);
-  run_test(test_a_place_that_cannot_be_read_or_a_gather_that_fails_fails_the_run, "test_a_place_that_cannot_be_read_or_a_gather_that_fails_fails_the_run", 437);
-  run_test(test_more_places_than_the_pool_holds_say_so, "test_more_places_than_the_pool_holds_say_so", 449);
-  run_test(test_a_run_with_no_room_for_its_record_says_so, "test_a_run_with_no_room_for_its_record_says_so", 462);
-  run_test(test_a_deployment_in_place_sends_every_place_its_files_directly, "test_a_deployment_in_place_sends_every_place_its_files_directly", 470);
-  run_test(test_sends_whose_jobs_start_send_on_them, "test_sends_whose_jobs_start_send_on_them", 478);
+  run_test(test_a_preview_shows_what_goes_where_and_sends_nothing, "test_a_preview_shows_what_goes_where_and_sends_nothing", 354);
+  run_test(test_a_preview_of_a_place_it_cannot_reach_says_so_and_goes_on, "test_a_preview_of_a_place_it_cannot_reach_says_so_and_goes_on", 367);
+  run_test(test_a_send_turns_each_machine_to_its_release_once_every_place_has_it, "test_a_send_turns_each_machine_to_its_release_once_every_place_has_it", 374);
+  run_test(test_a_send_with_no_commit_time_or_one_before_1970_still_sends, "test_a_send_with_no_commit_time_or_one_before_1970_still_sends", 384);
+  run_test(test_a_send_that_removes_takes_the_files_away_where_they_are_in_place, "test_a_send_that_removes_takes_the_files_away_where_they_are_in_place", 393);
+  run_test(test_a_send_to_a_place_it_cannot_reach_fails_before_it_sends, "test_a_send_to_a_place_it_cannot_reach_fails_before_it_sends", 401);
+  run_test(test_a_place_that_fails_its_send_takes_each_new_release_away_and_names_why, "test_a_place_that_fails_its_send_takes_each_new_release_away_and_names_why", 408);
+  run_test(test_a_failed_run_whose_summary_finds_no_cell_still_fails_and_prints_no_summary, "test_a_failed_run_whose_summary_finds_no_cell_still_fails_and_prints_no_summary", 420);
+  run_test(test_sends_whose_work_finds_no_cell_all_fail, "test_sends_whose_work_finds_no_cell_all_fail", 433);
+  run_test(test_a_turn_that_does_not_run_names_the_place_and_why, "test_a_turn_that_does_not_run_names_the_place_and_why", 441);
+  run_test(test_a_roll_back_goes_back_with_no_send, "test_a_roll_back_goes_back_with_no_send", 448);
+  run_test(test_a_deployment_that_is_not_there_or_that_cannot_be_read_says_so, "test_a_deployment_that_is_not_there_or_that_cannot_be_read_says_so", 457);
+  run_test(test_a_deployment_with_no_destination_says_so, "test_a_deployment_with_no_destination_says_so", 467);
+  run_test(test_a_place_that_cannot_be_read_or_a_gather_that_fails_fails_the_run, "test_a_place_that_cannot_be_read_or_a_gather_that_fails_fails_the_run", 473);
+  run_test(test_more_places_than_the_pool_holds_say_so, "test_more_places_than_the_pool_holds_say_so", 485);
+  run_test(test_a_run_with_no_room_for_its_record_says_so, "test_a_run_with_no_room_for_its_record_says_so", 498);
+  run_test(test_a_deployment_in_place_sends_every_place_its_files_directly, "test_a_deployment_in_place_sends_every_place_its_files_directly", 506);
+  run_test(test_sends_whose_jobs_start_send_on_them, "test_sends_whose_jobs_start_send_on_them", 514);
 
   return UNITY_END();
 }

@@ -306,12 +306,14 @@ CliRunResult *cli_disasm_disassemble(const CliDisasmVerifyCountErrMsgCfg *args)
             any = 1;
         }
     }
-    if (!mmgr_line_finish(&list_entries))
-    {
+    // A name holds at most CLI_NAME_MAX_LEN - 1 bytes before its NUL, and a comma comes before it. The cell holds one
+    // name more than the count, and the list always fits. The coverage report drops the arm of a list that does not
+    if (!mmgr_line_finish(&list_entries)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    { // GCOVR_EXCL_START
         mmgr_line_put(err_msg, cli_message("disasm-verify-steps.symbols-do-not-fit"));
         g_platform_guard->buf_release(symbol_list, g_cli_programs_owner);
         return NULL;
-    }
+    } // GCOVR_EXCL_STOP
     verify_words_begin();
     EMBED_CALL(cli_words_words_internal.words_append, CliWordsWordsCtx, .words_words_pointer = &s_words,
                .word_text = args->disassembler);
@@ -397,7 +399,9 @@ const unsigned char *cli_disasm_ghidra(const CliDisasmVerifyCountCfg *args)
             mmgr_line_ch(&list_entries, '\n');
         }
     }
-    const int listed = made && mmgr_line_ok(&list_entries) &&
+    // A name holds at most CLI_NAME_MAX_LEN - 1 bytes and its newline, in a cell of one name more than the count. The
+    // list always fits, and the coverage report drops the test of its room
+    const int listed = made && mmgr_line_ok(&list_entries) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
                        EMBED_CALL(cli_path_bytes_internal.private_file_write, CliPathBytesCtx, .path = names,
                                   .bytes = names_text, .size = list_entries.at);
     g_platform_guard->buf_release(names_text, g_cli_programs_owner);

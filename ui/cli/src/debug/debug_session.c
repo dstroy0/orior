@@ -714,7 +714,10 @@ static void debug_ending_job(void *context)
             session->list_entries = 0;
             ending->ended[ending->count] = session;
             ending->count += 1u;
-            if (ending->children && (session->info.id != one) && (going < CLI_DEBUG_SESSIONS))
+            // Each session goes on the stack once at most, and the ending one never. The stack thus holds fewer than
+            // CLI_DEBUG_SESSIONS, and the coverage report drops the test of its room, which never fails
+            if (ending->children && (session->info.id != one) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
+                (going < CLI_DEBUG_SESSIONS))
             {
                 deleted[going] = session->info.id;
                 going += 1u;

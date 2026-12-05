@@ -330,7 +330,34 @@ static const CliRemoteSshNs s_test_ssh = {.begun = ssh_begun_given,
                                           .paths = ssh_paths_given};
 static const CliLinkAddressNs s_test_runs = {.runs = runs_given};
 
-// the source compiled here, with the test's link, ssh, way's program, worker, parts and clock
+// the guard of the pool as the tree gives it, read before the test's guard takes its name
+static const MinimumSecurityGuard *pool_guard(void)
+{
+    return g_platform_guard;
+}
+
+// The test's guard: the pool's, which refuses one temporary cell of `s_refused_size` bytes. It refuses the cell after
+// `s_refused_after` others of its size, as another thread fills the pool between two takes. A size of 0 refuses none
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *const s_test_guard = &s_guard;
+static size_t s_refused_size;
+static unsigned int s_refused_after;
+
+static void *temporary_refused(size_t size, const CellOwner *owner)
+{
+    if ((s_refused_size != 0u) && (size == s_refused_size))
+    {
+        if (s_refused_after == 0u)
+        {
+            return NULL;
+        }
+        s_refused_after -= 1u;
+    }
+    return pool_guard()->temporary_buf_alloc(size, owner);
+}
+
+// the source compiled here, with the test's link, ssh, way's program, worker, parts, clock and guard
+#define g_platform_guard s_test_guard
 #define cli_remote s_test_link
 #define cli_remote_ssh s_test_ssh
 #define cli_link_address_table s_test_runs
@@ -360,6 +387,7 @@ static const CliLinkAddressNs s_test_runs = {.runs = runs_given};
 #define cli_remote_symbols_ended symbols_ended_given
 #define cli_clock_milliseconds clock_given
 #include "ui/cli/src/remote/remote_mode.c"
+#undef g_platform_guard
 #undef cli_remote
 #undef cli_remote_ssh
 #undef cli_link_address_table
@@ -431,6 +459,10 @@ static int turned(void)
 void setUp(void)
 {
     cli_unity_begun();
+    s_guard = *pool_guard();
+    s_guard.temporary_buf_alloc = temporary_refused;
+    s_refused_size = 0u;
+    s_refused_after = 0u;
     s_running = &s_mode.running;
     cli_remote_mode_ended();
     EMBED_ATOMIC_STORE(&s_mode.running, 0u);
@@ -520,6 +552,14 @@ void test_a_way_with_no_room_for_its_words_says_so(void)
     TEST_ASSERT_FALSE(begun_over(CLI_LINK_DOCKER));
     cli_unity_pool_emptied();
     TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.not-enough-memory-start"), why_read());
+}
+
+void test_a_way_whose_address_finds_no_cell_after_its_words_did_gives_the_words_back(void)
+{
+    s_refused_size = sizeof(CliLinkAddress);
+    TEST_ASSERT_FALSE(begun_over(CLI_LINK_DOCKER));
+    TEST_ASSERT_EQUAL_STRING(cli_message("remote-mode.not-enough-memory-start"), why_read());
+    TEST_ASSERT_EQUAL_STRING(" begun ended", s_calls);
 }
 
 void test_an_ssh_that_does_not_begin_reports_why(void)

@@ -98,7 +98,9 @@ EMBED_INLINE int within_queue(const DapWithinCtx *args)
             (void)g_platform_guard->movable_buf_release(args->message, g_cli_debug_owner);
             return 0;
         }
-        if (cli_ticket_room(&queue->ring, ticket) &&
+        // The place of a ticket takes the grant of its holder alone, and the room test found it free. The grant there
+        // never fails (cli_ticket_room), and the coverage report drops its test
+        if (cli_ticket_room(&queue->ring, ticket) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
             EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &queue->turnstiles, address,
                        &queue->ring, stamp, &seen))
         {
@@ -322,7 +324,10 @@ static int within_frame(const CliSinkBytesSizeCfg *args)
             at += reserved;
             left -= reserved;
         }
-        if ((s_coming != NULL) && (s_coming_got == s_coming_size) && !within_request_complete())
+        // Both arms above leave a cell in s_coming, as the head's arm returns where none came. Its test of NULL never
+        // fails, and the coverage report drops it
+        if ((s_coming != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+            (s_coming_got == s_coming_size) && !within_request_complete())
         {
             return 0;
         }

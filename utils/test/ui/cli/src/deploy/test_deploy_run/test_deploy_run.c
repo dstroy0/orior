@@ -223,7 +223,26 @@ static const CliDeployOutSecondsNs s_test_release = {.release_name = release_nam
 static const CliGitRootCommitNs s_test_head = {.head = head_given};
 static const CliThreadNs s_test_threads = {.job_start = job_start_given, .job_waited = job_waited_given};
 
-// the source compiled here, with the test's deploy.json, places, files, remote runs, sends, release, head and work
+// the guard of the pool as the tree gives it, read before the test's guard takes its name
+static const MinimumSecurityGuard *pool_guard(void)
+{
+    return g_platform_guard;
+}
+
+// The test's guard: the pool's, which refuses each temporary cell of `s_refused_size` bytes, as another thread that
+// fills the pool before the take. A size of 0 refuses none
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *const s_test_guard = &s_guard;
+static size_t s_refused_size;
+
+static void *temporary_refused(size_t size, const CellOwner *owner)
+{
+    return ((s_refused_size != 0u) && (size == s_refused_size)) ? NULL : pool_guard()->temporary_buf_alloc(size, owner);
+}
+
+// the source compiled here, with the test's deploy.json, places, files, remote runs, sends, release, head, work and
+// guard
+#define g_platform_guard s_test_guard
 #define cli_deploy_root_internal s_test_read
 #define cli_deploy_text_internal s_test_text
 #define cli_deploy_size_internal s_test_size
@@ -237,6 +256,7 @@ static const CliThreadNs s_test_threads = {.job_start = job_start_given, .job_wa
 #define cli_deploy_work_taken work_given
 #define cli_deploy_work_released work_released_given
 #include "ui/cli/src/deploy/deploy_run.c"
+#undef g_platform_guard
 #undef cli_deploy_root_internal
 #undef cli_deploy_text_internal
 #undef cli_deploy_size_internal
@@ -286,6 +306,9 @@ static int printed_holds(const char *part)
 void setUp(void)
 {
     cli_unity_begun();
+    s_guard = *pool_guard();
+    s_guard.temporary_buf_alloc = temporary_refused;
+    s_refused_size = 0u;
     s_to[0] = "web1";
     s_to[1] = "here";
     s_exclude[0] = "*.log";
@@ -392,6 +415,19 @@ void test_a_place_that_fails_its_send_takes_each_new_release_away_and_names_why(
     TEST_ASSERT_EQUAL_STRING("\nrm -rf '/srv/app/releases/r1'", s_remote);
     TEST_ASSERT_TRUE(printed_holds("\nno machine was turned to the new release, and each runs the release it had: "
                                    "web2: the disk is full"));
+}
+
+void test_a_failed_run_whose_summary_finds_no_cell_still_fails_and_prints_no_summary(void)
+{
+    s_to[2] = "web2";
+    s_deployments[1].tos = 3u;
+    s_send_fails = 4u;
+    // the summary's cell for three places, as run_fail sizes it
+    s_refused_size = (3u * (CLI_ERR_MSG_MAX_LEN + (2u * CLI_PATH_MAX_LEN) + 8u)) + 128u;
+    TEST_ASSERT_FALSE(ran("prod", CLI_DEPLOY_SEND, 0));
+    TEST_ASSERT_EQUAL_STRING("1 of 3 places failed", why_read());
+    TEST_ASSERT_EQUAL_STRING("\nrm -rf '/srv/app/releases/r1'", s_remote);
+    TEST_ASSERT_FALSE(printed_holds("no machine was turned"));
 }
 
 void test_sends_whose_work_finds_no_cell_all_fail(void)
