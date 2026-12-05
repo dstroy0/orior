@@ -12,11 +12,18 @@
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
+// whether each stand-in below calls the tree's own part, for the cases that read a program on Windows itself
+static int s_tree_own;
+
 // the Windows folder that SystemRoot names, NULL where the environment names none
 static const char *s_windows;
 
 static int environment_given(const QueryNameValueCtx *args)
 {
+    if (s_tree_own)
+    {
+        return query_name_value_internal.environment_read(args);
+    }
     if (s_windows == NULL)
     {
         return 0;
@@ -32,7 +39,7 @@ static CliToolchainsFolders s_system_folders;
 
 static CliToolchainsFolders system_folders_given(void)
 {
-    return s_system_folders;
+    return s_tree_own ? cli_toolchains_system_folders() : s_system_folders;
 }
 
 // what a read of ELF answers
@@ -40,8 +47,7 @@ static int s_elf_read;
 
 static int elf_read_given(const CliBinaryPathReportCfg *args)
 {
-    (void)args;
-    return s_elf_read;
+    return s_tree_own ? cli_binary_path_report.elf_read(args) : s_elf_read;
 }
 
 static const CliBinaryPathReportNs s_test_elf = {.elf_read = elf_read_given};
@@ -230,6 +236,120 @@ static void file_put(const char *folder, const char *name, const char *text)
     cli_unity_file(folder, name, text);
 }
 
+// ---- the fixture of the first suite of binary.c ----
+
+// the bytes of a program made here
+#define BINARY_CAPACITY 0x1400u
+
+static unsigned char s_bytes[BINARY_CAPACITY];
+static char s_error[512];
+static VerbaLinea s_err_msg;
+
+// `value` written little-endian, `width` bytes of it, at `at`
+static void number_append(unsigned int at, unsigned long long value, unsigned int width)
+{
+    for (unsigned int each = 0u; each < width; each += 1u)
+    {
+        // a byte of the number, its low eight bits
+        s_bytes[at + each] = (unsigned char)((value >> (8u * each)) & 0xffu);
+    }
+}
+
+// a Windows program of one section that imports the `count` names, the last of them delay-loaded, into s_bytes
+static void windows_program_written(const char *const *names, unsigned int count)
+{
+    memor.set(&(MemoriaCfg){.dst = s_bytes, .val = 0, .bytes = sizeof(s_bytes)});
+    memor.cpy(&(MemoriaCfg){.dst = s_bytes, .src = "MZ", .bytes = 2u});
+    number_append(0x3Cu, 0x80u, 4u);
+    memor.cpy(&(MemoriaCfg){.dst = s_bytes + 0x80u, .src = "PE\0\0", .bytes = 4u});
+    number_append(0x84u, 0x8664u, 2u);
+    number_append(0x86u, 1u, 2u);
+    number_append(0x94u, 240u, 2u);
+    number_append(0x98u, 0x20bu, 2u);
+    const unsigned int section = 0x98u + 240u;
+    number_append(section + 8u, 0x1000u, 4u);
+    number_append(section + 12u, 0x1000u, 4u);
+    number_append(section + 16u, 0x1000u, 4u);
+    number_append(section + 20u, 0x400u, 4u);
+    const unsigned int directories = 0x98u + 112u;
+    number_append(directories + 8u, 0x1000u, 4u);
+    number_append(directories + 13u * 8u, 0x1200u, 4u);
+    unsigned int name_rva = 0x1300u;
+    for (unsigned int index = 0u; index + 1u < count; index += 1u)
+    {
+        number_append(0x400u + index * 20u + 12u, name_rva, 4u);
+        memor.cpy(&(MemoriaCfg){.dst = s_bytes + (name_rva - 0x1000u + 0x400u),
+                                .src = names[index],
+                                .bytes = CLI_UNITY_LENGTH(names[index])});
+        // a name of a dozen characters is far below what an unsigned int counts
+        name_rva += (unsigned int)CLI_UNITY_LENGTH(names[index]) + 1u;
+    }
+    number_append(0x600u, 1u, 4u);
+    number_append(0x604u, name_rva, 4u);
+    memor.cpy(&(MemoriaCfg){.dst = s_bytes + (name_rva - 0x1000u + 0x400u),
+                            .src = names[count - 1u],
+                            .bytes = CLI_UNITY_LENGTH(names[count - 1u])});
+}
+
+#if defined(_WIN32)
+static char s_main_program[CLI_PATH_MAX_LEN];
+static char s_app[CLI_PATH_MAX_LEN];
+
+// the reader finds the library `name` of the report as `found`, and `by` loads it where `by` is not NULL
+static void assert_found(const char *name, unsigned int found, const char *by)
+{
+    const CliLibrary *library = NULL;
+    for (unsigned int at = 0u; (library == NULL) && (at < s_report.libraries); at += 1u)
+    {
+        library = cellul.eq(&(CatenaFinitaCfg){.src = s_report.library[at].name, .other = name, .cap = CLI_POOL_BYTES})
+                      ? &s_report.library[at]
+                      : NULL;
+    }
+    TEST_ASSERT_NOT_NULL_MESSAGE(library, name);
+    TEST_ASSERT_EQUAL_UINT(found, library->found);
+    if (by != NULL)
+    {
+        TEST_ASSERT_EQUAL_STRING(by, library->by);
+    }
+}
+
+// a program that imports a library in the folders of orior, which imports a library that is not there, read into
+// s_report
+static void program_read(void)
+{
+    static const char *const s_main[3] = {"kernel32.dll", "helper.dll", "nowhere.dll"};
+    static const char *const s_helper[2] = {"kernel32.dll", "deeper.dll"};
+    static char s_dir[CLI_PATH_MAX_LEN];
+    static char s_tools[1][CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    // the system's own environment and folders read the program
+    s_tree_own = 1;
+    cli_unity_folder("binary", s_dir);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "app", .joined = s_app);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "tools", .joined = s_tools[0]);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_app));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_tools[0]));
+    windows_program_written(s_helper, 2u);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_tools[0], .relative = "helper.dll", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                .bytes = s_bytes, .size = sizeof(s_bytes)));
+    windows_program_written(s_main, 3u);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_app, .relative = "main.exe", .joined = s_main_program);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
+                                .path = s_main_program, .bytes = s_bytes, .size = sizeof(s_bytes)));
+    // the tools folder handed as orior's PATH in a movable cell, as the process hands its folders
+    const CarcerMovableEntry *const folders = g_platform_guard->movable_buf_alloc(CLI_PATH_MAX_LEN, g_cli_text_owner);
+    TEST_ASSERT_NOT_NULL(folders);
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = folders, .offset = 0u, .src = s_tools[0], .bytes = CLI_PATH_MAX_LEN});
+    const int read = EMBED_CALL(cli_binary_path_orior_path.read, CliBinaryPathOriorPathCfg, .path = s_main_program,
+                                .orior_path = folders, .count = 1u, .report = &s_report, .err_msg = &s_err_msg);
+    (void)g_platform_guard->movable_buf_release(folders, g_cli_text_owner);
+    TEST_ASSERT_TRUE(read);
+}
+#endif
+
 void setUp(void)
 {
     cli_unity_begun();
@@ -239,6 +359,8 @@ void setUp(void)
     s_refused_size = 0u;
     s_movable_refused = 0u;
     s_elf_read = 1;
+    s_tree_own = 0;
+    s_err_msg = (VerbaLinea){s_error, sizeof(s_error), 0ULL};
     cli_unity_folder("binary_program", s_program);
     cli_unity_folder("binary_windows", s_win);
     cli_unity_folder("binary_path", s_path_folder);
@@ -615,4 +737,72 @@ void test_a_file_that_cannot_be_read_says_so(void)
     TEST_ASSERT_FALSE(read_of("none.exe"));
     TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){
                          .src = s_why, .cap = sizeof(s_why), .other = "none.exe", .other_cap = 9u}) != NULL);
+}
+
+// ---- the cases of the first suite of binary.c ----
+
+void test_a_windows_program_releases_its_machine_imports_and_delayed_imports(void)
+{
+    static const char *const s_names[3] = {"KERNEL32.dll", "libstdc++-6.dll", "late.dll"};
+    static char s_found[8][CLI_NAME_MAX_LEN];
+    unsigned int machine = 0u;
+    windows_program_written(s_names, 3u);
+    TEST_ASSERT_EQUAL_INT(3, EMBED_CALL(cli_binary_err_msg.pe_imports, CliBinaryErrMsgCfg, .bytes = s_bytes,
+                                        .size = sizeof(s_bytes), .machine = &machine, .names = s_found, .count_i32 = 0,
+                                        .capacity_u32 = 8u, .err_msg = &s_err_msg));
+    TEST_ASSERT_EQUAL_HEX(0x8664u, machine);
+    TEST_ASSERT_EQUAL_STRING("KERNEL32.dll", s_found[0]);
+    TEST_ASSERT_EQUAL_STRING("libstdc++-6.dll", s_found[1]);
+    TEST_ASSERT_EQUAL_STRING("late.dll", s_found[2]);
+}
+
+void test_windows_a_system_library_is_the_systems(void)
+{
+#if defined(_WIN32)
+    program_read();
+    assert_found("kernel32.dll", CLI_FOUND_SYSTEM, "main.exe");
+#else
+    TEST_IGNORE_MESSAGE("the Windows loader's search");
+#endif
+}
+
+void test_windows_a_library_in_oriors_folders_is_found_through_them(void)
+{
+#if defined(_WIN32)
+    program_read();
+    assert_found("helper.dll", CLI_FOUND_ORIOR_PATH, "main.exe");
+#else
+    TEST_IGNORE_MESSAGE("the Windows loader's search");
+#endif
+}
+
+void test_windows_a_library_a_library_loads_found_nowhere_is_missing(void)
+{
+#if defined(_WIN32)
+    program_read();
+    assert_found("deeper.dll", CLI_FOUND_MISSING, "helper.dll");
+#else
+    TEST_IGNORE_MESSAGE("the Windows loader's search");
+#endif
+}
+
+void test_windows_a_library_two_files_load_is_reported_once_by_the_first(void)
+{
+#if defined(_WIN32)
+    program_read();
+    TEST_ASSERT_EQUAL_UINT(4u, s_report.libraries);
+    assert_found("kernel32.dll", CLI_FOUND_SYSTEM, "main.exe");
+#else
+    TEST_IGNORE_MESSAGE("the Windows loader's search");
+#endif
+}
+
+void test_windows_a_delayed_import_found_nowhere_is_missing(void)
+{
+#if defined(_WIN32)
+    program_read();
+    assert_found("nowhere.dll", CLI_FOUND_MISSING, NULL);
+#else
+    TEST_IGNORE_MESSAGE("the Windows loader's search");
+#endif
 }

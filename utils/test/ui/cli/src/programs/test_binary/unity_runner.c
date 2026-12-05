@@ -26,6 +26,12 @@ extern void test_a_program_named_with_no_folder_or_past_the_room_of_a_path_finds
 extern void test_a_file_of_elf_goes_to_its_own_read(void);
 extern void test_a_file_of_macos_or_of_no_program_says_what_the_read_takes(void);
 extern void test_a_file_that_cannot_be_read_says_so(void);
+extern void test_a_windows_program_releases_its_machine_imports_and_delayed_imports(void);
+extern void test_windows_a_system_library_is_the_systems(void);
+extern void test_windows_a_library_in_oriors_folders_is_found_through_them(void);
+extern void test_windows_a_library_a_library_loads_found_nowhere_is_missing(void);
+extern void test_windows_a_library_two_files_load_is_reported_once_by_the_first(void);
+extern void test_windows_a_delayed_import_found_nowhere_is_missing(void);
 
 
 /*=======Mock Management=====*/
@@ -129,29 +135,47 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_that_cannot_be_read_says_so");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_windows_program_releases_its_machine_imports_and_delayed_imports");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_system_library_is_the_systems");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_library_in_oriors_folders_is_found_through_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_library_a_library_loads_found_nowhere_is_missing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_library_two_files_load_is_reported_once_by_the_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_windows_a_delayed_import_found_nowhere_is_missing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_binary/test_binary.c");
-  run_test(test_a_number_is_read_low_byte_first_within_the_bytes, "test_a_number_is_read_low_byte_first_within_the_bytes", 271);
-  run_test(test_a_text_is_read_to_its_zero_within_the_bytes_and_its_room, "test_a_text_is_read_to_its_zero_within_the_bytes_and_its_room", 280);
-  run_test(test_the_imports_and_the_delay_loaded_imports_are_read_once_each, "test_the_imports_and_the_delay_loaded_imports_are_read_once_each", 317);
-  run_test(test_a_file_that_is_no_windows_program_says_why, "test_a_file_that_is_no_windows_program_says_why", 334);
-  run_test(test_a_table_outside_the_sections_or_cut_short_reads_none_past_it, "test_a_table_outside_the_sections_or_cut_short_reads_none_past_it", 363);
-  run_test(test_an_entry_whose_name_is_none_or_outside_the_file_is_passed_over, "test_an_entry_whose_name_is_none_or_outside_the_file_is_passed_over", 381);
-  run_test(test_each_library_is_looked_for_where_windows_looks_and_read_in_turn, "test_each_library_is_looked_for_where_windows_looks_and_read_in_turn", 413);
-  run_test(test_a_program_of_32_bits_on_a_system_of_64_looks_in_syswow64, "test_a_program_of_32_bits_on_a_system_of_64_looks_in_syswow64", 464);
-  run_test(test_a_program_that_breaks_its_form_reads_no_library, "test_a_program_that_breaks_its_form_reads_no_library", 483);
-  run_test(test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits, "test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits", 492);
-  run_test(test_a_queue_past_its_first_room_grows, "test_a_queue_past_its_first_room_grows", 505);
-  run_test(test_a_found_library_whose_imports_find_no_room_in_the_queue_queues_what_fits, "test_a_found_library_whose_imports_find_no_room_in_the_queue_queues_what_fits", 519);
-  run_test(test_a_report_that_holds_its_most_libraries_takes_no_more, "test_a_report_that_holds_its_most_libraries_takes_no_more", 535);
-  run_test(test_a_program_named_with_no_folder_or_past_the_room_of_a_path_finds_nothing_beside_it, "test_a_program_named_with_no_folder_or_past_the_room_of_a_path_finds_nothing_beside_it", 552);
-  run_test(test_a_file_of_elf_goes_to_its_own_read, "test_a_file_of_elf_goes_to_its_own_read", 587);
-  run_test(test_a_file_of_macos_or_of_no_program_says_what_the_read_takes, "test_a_file_of_macos_or_of_no_program_says_what_the_read_takes", 597);
-  run_test(test_a_file_that_cannot_be_read_says_so, "test_a_file_that_cannot_be_read_says_so", 613);
+  run_test(test_a_number_is_read_low_byte_first_within_the_bytes, "test_a_number_is_read_low_byte_first_within_the_bytes", 393);
+  run_test(test_a_text_is_read_to_its_zero_within_the_bytes_and_its_room, "test_a_text_is_read_to_its_zero_within_the_bytes_and_its_room", 402);
+  run_test(test_the_imports_and_the_delay_loaded_imports_are_read_once_each, "test_the_imports_and_the_delay_loaded_imports_are_read_once_each", 439);
+  run_test(test_a_file_that_is_no_windows_program_says_why, "test_a_file_that_is_no_windows_program_says_why", 456);
+  run_test(test_a_table_outside_the_sections_or_cut_short_reads_none_past_it, "test_a_table_outside_the_sections_or_cut_short_reads_none_past_it", 485);
+  run_test(test_an_entry_whose_name_is_none_or_outside_the_file_is_passed_over, "test_an_entry_whose_name_is_none_or_outside_the_file_is_passed_over", 503);
+  run_test(test_each_library_is_looked_for_where_windows_looks_and_read_in_turn, "test_each_library_is_looked_for_where_windows_looks_and_read_in_turn", 535);
+  run_test(test_a_program_of_32_bits_on_a_system_of_64_looks_in_syswow64, "test_a_program_of_32_bits_on_a_system_of_64_looks_in_syswow64", 586);
+  run_test(test_a_program_that_breaks_its_form_reads_no_library, "test_a_program_that_breaks_its_form_reads_no_library", 605);
+  run_test(test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits, "test_a_read_with_no_cell_for_its_names_or_its_queue_reads_what_fits", 614);
+  run_test(test_a_queue_past_its_first_room_grows, "test_a_queue_past_its_first_room_grows", 627);
+  run_test(test_a_found_library_whose_imports_find_no_room_in_the_queue_queues_what_fits, "test_a_found_library_whose_imports_find_no_room_in_the_queue_queues_what_fits", 641);
+  run_test(test_a_report_that_holds_its_most_libraries_takes_no_more, "test_a_report_that_holds_its_most_libraries_takes_no_more", 657);
+  run_test(test_a_program_named_with_no_folder_or_past_the_room_of_a_path_finds_nothing_beside_it, "test_a_program_named_with_no_folder_or_past_the_room_of_a_path_finds_nothing_beside_it", 674);
+  run_test(test_a_file_of_elf_goes_to_its_own_read, "test_a_file_of_elf_goes_to_its_own_read", 709);
+  run_test(test_a_file_of_macos_or_of_no_program_says_what_the_read_takes, "test_a_file_of_macos_or_of_no_program_says_what_the_read_takes", 719);
+  run_test(test_a_file_that_cannot_be_read_says_so, "test_a_file_that_cannot_be_read_says_so", 735);
+  run_test(test_a_windows_program_releases_its_machine_imports_and_delayed_imports, "test_a_windows_program_releases_its_machine_imports_and_delayed_imports", 744);
+  run_test(test_windows_a_system_library_is_the_systems, "test_windows_a_system_library_is_the_systems", 759);
+  run_test(test_windows_a_library_in_oriors_folders_is_found_through_them, "test_windows_a_library_in_oriors_folders_is_found_through_them", 769);
+  run_test(test_windows_a_library_a_library_loads_found_nowhere_is_missing, "test_windows_a_library_a_library_loads_found_nowhere_is_missing", 779);
+  run_test(test_windows_a_library_two_files_load_is_reported_once_by_the_first, "test_windows_a_library_two_files_load_is_reported_once_by_the_first", 789);
+  run_test(test_windows_a_delayed_import_found_nowhere_is_missing, "test_windows_a_delayed_import_found_nowhere_is_missing", 800);
 
   return UNITY_END();
 }
