@@ -32,7 +32,7 @@ int carriers_read(const char *engine, const HostAnswers *host, Carriers *carrier
         mmgr_line_put(&path_line, ".sass");
         (void)mmgr_line_finish(&path_line);
         size_t size = 0u;
-        char *const text = identity_file_read(path, &size);
+        char *const text = run_file_read(path, &size);
         if (text == NULL)
         {
             continue;

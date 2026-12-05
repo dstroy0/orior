@@ -279,7 +279,7 @@ static void stall_wide_ways(const char *engine, const char *machine_path, const 
     mmgr_line_put(&chain_line, ".sass");
     (void)mmgr_line_finish(&chain_line);
     size_t chain_size = 0u;
-    char *const chain_bytes = identity_file_read(chain_path, &chain_size);
+    char *const chain_bytes = run_file_read(chain_path, &chain_size);
     const CarrierPiece chain_text = {(chain_bytes != NULL) ? chain_bytes : "", chain_size};
     // the chain's lines, one cell taken at their count
     unsigned long long line_count = 0ULL;

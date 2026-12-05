@@ -505,7 +505,7 @@ static QuestionNamed *manifest_read(const char *manifest, unsigned long long *co
 {
     *count = 0ULL;
     size_t manifest_size = 0u;
-    char *const table = identity_file_read(manifest, &manifest_size);
+    char *const table = run_file_read(manifest, &manifest_size);
     const CarrierPiece rows = {(table != NULL) ? table : "", manifest_size};
     QuestionNamed *named = NULL;
     // two walks: the first counts the rows, and the second fills one cell taken once at that count
@@ -606,7 +606,7 @@ int questions_read(const char *listing, const char *manifest, Questions *questio
     unsigned long long named_count = 0ULL;
     QuestionNamed *const named = manifest_read(manifest, &named_count);
     size_t listing_size = 0u;
-    char *const file = identity_file_read(listing, &listing_size);
+    char *const file = run_file_read(listing, &listing_size);
     if ((file == NULL) || (named == NULL))
     {
         platform_cell_released(file, platform_place_g_program_owner);

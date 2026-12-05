@@ -314,23 +314,24 @@ static int operand_names(CarrierPiece operand, const char *source)
     return names;
 }
 
-// the file at `path` read whole into a cell of the temporary tier, its bytes into `size`; NULL where it does not read
+// The file at `path` as the run stores it (qry_member_file_blob), copied into a cell of the temporary tier, terminated,
+// its bytes into `size`. NULL where the file does not read or the pool cannot meet the cell
 static char *decoder_file_read(const char *path, size_t *size)
 {
-    unsigned long long bytes = 0ULL;
-    char *const text =
-        (platform_file_size(path, &bytes) != 0)
-            ? (char *)platform_cell_taken(bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
+    const unsigned char *bytes = NULL;
     unsigned long long read = 0ULL;
-    if ((text == NULL) || !platform_file_read(path, text, bytes, &read))
+    char *const text =
+        (qry_member_file_blob(path, &bytes, &read) != 0)
+            ? (char *)platform_cell_taken(read + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+            : NULL;
+    if (text == NULL)
     {
-        platform_cell_released(text, platform_place_g_program_owner);
         *size = 0u;
         return NULL;
     }
+    // the run's blob of a file is at max the buffer's bytes, which a size_t counts
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = bytes, .bytes = (size_t)read);
     text[read] = '\0';
-    // a file read whole is at max what a size_t counts
     *size = (size_t)read;
     return text;
 }

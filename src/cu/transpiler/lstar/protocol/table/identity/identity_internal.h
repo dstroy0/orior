@@ -375,28 +375,6 @@ static inline int identity_has(const char *text, const char *needle)
                       .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE) != NULL;
 }
 
-// the file at `path` read whole into a cell of the temporary tier, terminated, its bytes into `size`. NULL where it
-// does not read. The caller gives the cell back [RETURNS OWNERSHIP]
-static inline char *identity_file_read(const char *path, size_t *size)
-{
-    unsigned long long bytes = 0ULL;
-    char *const text =
-        (platform_file_size(path, &bytes) != 0)
-            ? (char *)platform_cell_taken(bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
-            : NULL;
-    unsigned long long read = 0ULL;
-    if ((text == NULL) || !platform_file_read(path, text, bytes, &read))
-    {
-        platform_cell_released(text, platform_place_g_program_owner);
-        *size = 0u;
-        return NULL;
-    }
-    text[read] = '\0';
-    // a file read whole is at max what a size_t counts
-    *size = (size_t)read;
-    return text;
-}
-
 // The next line of the text of a file from `*at` into `line`, and `*at` past its end: 0 where the text holds
 // no line past `*at`. A line
 // reads as std::getline reads it from a stream of text mode. On Windows that stream reads a carriage return before a

@@ -954,7 +954,7 @@ int candidates_read(const char *path, Questions *candidates)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = candidates, .bytes = sizeof(*candidates), .val = 0);
     size_t size = 0u;
-    char *const file = identity_file_read(path, &size);
+    char *const file = run_file_read(path, &size);
     static TablePatternOnce s_function;
     const TablePattern *const function_pattern = table_once(&s_function, "Function : ([A-Za-z0-9_]+)", 0);
     const char *const slash =

@@ -534,7 +534,7 @@ int identity_slice(const char *listing, const char *manifest, const char *stick_
     }
     // the stick's text, kept until the run writes the host's questions from it
     size_t stick_size = 0u;
-    char *const stick_bytes = identity_file_read(stick_path, &stick_size);
+    char *const stick_bytes = run_file_read(stick_path, &stick_size);
     if (stick_bytes != NULL)
     {
         identity_text_mode(stick_bytes, &stick_size);
@@ -622,8 +622,9 @@ int identity_slice(const char *listing, const char *manifest, const char *stick_
             mmgr_line_put(&path_line, question->number.text);
             mmgr_line_put(&path_line, ".bin");
             (void)mmgr_line_finish(&path_line);
+            const unsigned char *binary = NULL;
             unsigned long long bytes = 0ULL;
-            written = platform_file_size(path, &bytes) != 0;
+            written = qry_member_file_blob(path, &binary, &bytes);
         }
         if (question_integer(question) && (identity_same(question->category.text, "pressure") || (written != 0)))
         {

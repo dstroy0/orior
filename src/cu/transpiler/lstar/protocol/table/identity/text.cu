@@ -218,10 +218,10 @@ int identity_queue(const char *engine, const char *answers, const char *ksc, con
     // the engine's answer to each question and its note where it writes no chain
     const IdentityPath notes_path = identity_path_joined(engine, "/engine.tsv");
     size_t notes_size = 0u;
-    held.notes_text = identity_file_read(notes_path.text, &notes_size);
+    held.notes_text = run_file_read(notes_path.text, &notes_size);
     const CarrierPiece notes_text = {(held.notes_text != NULL) ? held.notes_text : "", notes_size};
     size_t manifest_size = 0u;
-    held.manifest_text = identity_file_read(manifest, &manifest_size);
+    held.manifest_text = run_file_read(manifest, &manifest_size);
     const CarrierPiece entries = {(held.manifest_text != NULL) ? held.manifest_text : "", manifest_size};
     const unsigned long long entry_lines = text_line_count(entries);
     held.notes = (PieceEntry *)platform_cell_taken(text_line_count(notes_text) * sizeof(PieceEntry),
@@ -538,7 +538,7 @@ int identity_text(const char *engine, const char *answers, const char *ksc, cons
     }
     // each side's text by its number, pieces of the manifest's text, a side given twice at its last number
     size_t manifest_size = 0u;
-    char *const listed = identity_file_read(manifest, &manifest_size);
+    char *const listed = run_file_read(manifest, &manifest_size);
     const CarrierPiece listed_text = {(listed != NULL) ? listed : "", manifest_size};
     PieceEntry *const numbered = (PieceEntry *)platform_cell_taken(
         text_line_count(listed_text) * sizeof(PieceEntry), platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);

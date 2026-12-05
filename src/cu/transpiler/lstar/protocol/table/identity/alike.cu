@@ -402,19 +402,20 @@ int chain_code_read(const char *engine, const char *number, IdentityCode *code, 
     char binary_path[PLATFORM_PATH_BYTES];
     chain_path(engine, number, ".dis", listing_path);
     chain_path(engine, number, ".bin", binary_path);
+    const unsigned char *binary = NULL;
     unsigned long long binary_size = 0ULL;
     size_t listing_size = 0u;
-    char *const listing = identity_file_read(listing_path, &listing_size);
-    if ((listing == NULL) || !platform_file_size(binary_path, &binary_size))
+    char *const listing = run_file_read(listing_path, &listing_size);
+    if ((listing == NULL) || !qry_member_file_blob(binary_path, &binary, &binary_size))
     {
         platform_cell_released(listing, platform_place_g_program_owner);
         return 0;
     }
-    unsigned long long read = 0ULL;
-    if (!platform_array_counted(code, binary_size) ||
-        ((binary_size != 0ULL) && !platform_file_read(binary_path, code->cell, binary_size, &read)))
+    const unsigned long long read = platform_array_counted(code, binary_size) ? binary_size : 0ULL;
+    if (read != 0ULL)
     {
-        (void)platform_array_counted(code, 0ULL);
+        // the run's blob of a file is at max the buffer's bytes, which a size_t counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = code->cell, .src = binary, .bytes = (size_t)read);
     }
     (void)platform_array_counted(code, read);
     // the links' cell taken once at the listing's lines, a link a line at max
@@ -451,7 +452,7 @@ unsigned int chain_registers(const char *engine, const char *number)
     char path[PLATFORM_PATH_BYTES];
     chain_path(engine, number, ".registers", path);
     size_t size = 0u;
-    char *const file = identity_file_read(path, &size);
+    char *const file = run_file_read(path, &size);
     if (file == NULL)
     {
         return 0u;
