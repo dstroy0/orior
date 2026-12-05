@@ -55,8 +55,8 @@ if [[ -n "$SANITIZE" ]]; then
     BUILD_SUFFIX="-$SANITIZE"
     SANITIZE_WORDS=("-fsanitize=$SANITIZE" "-fsanitize-recover=$SANITIZE" -fno-omit-frame-pointer)
     LINK_WORDS+=("-fsanitize=$SANITIZE")
-    # the address sanitizer leaves MMgr's whole-word string scans alone: the list says why
-    if [[ "$SANITIZE" = "address" ]]; then
+    # the address and memory sanitizers leave MMgr's whole-word string scans alone: the list says why
+    if [[ "$SANITIZE" = "address" ]] || [[ "$SANITIZE" = "memory" ]]; then
         IGNORED="$HERE/sanitize_ignore.txt"
         case "$(uname -s)" in
             MINGW*|MSYS*|CYGWIN*) IGNORED="$(cygpath -m "$IGNORED")" ;;
@@ -296,12 +296,14 @@ compiled() {
     # The stamp of the last run that compiled every source, with the words of that run. A run that stops before its end
     # writes no stamp, and the time of the folder moves with each object that it writes. Thus the stamp, not the
     # folder, says what is current. Every source compiles again where no stamp is, where build.sh is newer than it, or
-    # where the words differ from it
+    # where the words differ from it. A sanitized build also compiles every source where its ignore list is newer than
+    # the stamp. The list changes what each compile does, and it does not change the words
     local stamp="$objects/compiled.stamp"
     local words_now
     words_now="$(printf '%s\n' "${WORDS[@]}")"
     local every=""
-    if [[ ! -f "$stamp" ]] || [[ "${BASH_SOURCE[0]}" -nt "$stamp" ]] || [[ "$(cat "$stamp")" != "$words_now" ]]; then
+    if [[ ! -f "$stamp" ]] || [[ "${BASH_SOURCE[0]}" -nt "$stamp" ]] || [[ "$(cat "$stamp")" != "$words_now" ]] ||
+        { [[ -n "${IGNORED:-}" ]] && [[ "$IGNORED" -nt "$stamp" ]]; }; then
         every=1
     fi
     local changed=""

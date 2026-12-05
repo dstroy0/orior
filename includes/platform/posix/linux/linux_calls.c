@@ -11,6 +11,35 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
+// 1 where the build runs under the memory sanitizer, else 0
+#if defined(__has_feature)
+#if __has_feature(memory_sanitizer)
+#define LINUX_MEMORY_SANITIZED 1
+#endif
+#endif
+#ifndef LINUX_MEMORY_SANITIZED
+#define LINUX_MEMORY_SANITIZED 0
+#endif
+#if LINUX_MEMORY_SANITIZED
+#include <sanitizer/msan_interface.h>
+#endif
+// 1 where the build runs under the thread sanitizer, else 0
+#if defined(__has_feature)
+#if __has_feature(thread_sanitizer)
+#define LINUX_THREAD_SANITIZED 1
+#endif
+#endif
+#ifndef LINUX_THREAD_SANITIZED
+#define LINUX_THREAD_SANITIZED 0
+#endif
+#if LINUX_THREAD_SANITIZED
+#include <sanitizer/tsan_interface.h>
+
+// The one mark that each write to a descriptor releases and each read from a descriptor takes. The thread sanitizer's
+// own model of a socket does the same
+static char s_passage;
+#endif
+
 // the number of the error of the last call of this thread that failed
 static _Thread_local int t_error;
 
@@ -41,6 +70,39 @@ int linux_answered_int(long answer)
     return (int)linux_answered(answer);
 }
 
+void linux_written(long answer, const void *at, size_t bytes)
+{
+#if LINUX_MEMORY_SANITIZED
+    if (!linux_failed(answer) && (at != NULL))
+    {
+        __msan_unpoison(at, bytes);
+    }
+#else
+    (void)answer;
+    (void)at;
+    (void)bytes;
+#endif
+}
+
+void linux_passed(void)
+{
+#if LINUX_THREAD_SANITIZED
+    __tsan_release(&s_passage);
+#endif
+}
+
+void linux_taken(long answer)
+{
+#if LINUX_THREAD_SANITIZED
+    if (!linux_failed(answer))
+    {
+        __tsan_acquire(&s_passage);
+    }
+#else
+    (void)answer;
+#endif
+}
+
 // ---- descriptors and their files ----
 
 int kernel_openat(int folder, const char *path, int flags, kernel_mode mode)
@@ -62,11 +124,16 @@ int kernel_close(int descriptor)
 kernel_ssize kernel_read(int descriptor, void *bytes, size_t count)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered(linux_call3(LINUX_CALL_READ, (long)descriptor, (long)bytes, (long)count));
+    const long answer = linux_call3(LINUX_CALL_READ, (long)descriptor, (long)bytes, (long)count);
+    // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
+    linux_written(answer, bytes, (size_t)answer);
+    linux_taken(answer);
+    return linux_answered(answer);
 }
 
 kernel_ssize kernel_write(int descriptor, const void *bytes, size_t count)
 {
+    linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
     return linux_answered(linux_call3(LINUX_CALL_WRITE, (long)descriptor, (long)bytes, (long)count));
 }
@@ -74,11 +141,16 @@ kernel_ssize kernel_write(int descriptor, const void *bytes, size_t count)
 kernel_ssize kernel_pread(int descriptor, void *bytes, size_t count, kernel_offset at)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered(linux_call4(LINUX_CALL_PREAD64, (long)descriptor, (long)bytes, (long)count, (long)at));
+    const long answer = linux_call4(LINUX_CALL_PREAD64, (long)descriptor, (long)bytes, (long)count, (long)at);
+    // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
+    linux_written(answer, bytes, (size_t)answer);
+    linux_taken(answer);
+    return linux_answered(answer);
 }
 
 kernel_ssize kernel_pwrite(int descriptor, const void *bytes, size_t count, kernel_offset at)
 {
+    linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
     return linux_answered(linux_call4(LINUX_CALL_PWRITE64, (long)descriptor, (long)bytes, (long)count, (long)at));
 }
@@ -117,7 +189,9 @@ int kernel_dup2(int descriptor, int target)
 int kernel_pipe2(int ends[2], int flags)
 {
     // Explicit cast carries the address of the two ends as a word of the instruction
-    return linux_answered_int(linux_call2(LINUX_CALL_PIPE2, (long)ends, (long)flags));
+    const long answer = linux_call2(LINUX_CALL_PIPE2, (long)ends, (long)flags);
+    linux_written(answer, ends, 2u * sizeof(ends[0]));
+    return linux_answered_int(answer);
 }
 
 int kernel_ftruncate(int descriptor, kernel_offset length)
@@ -171,6 +245,7 @@ static int linux_facts_read(int folder, const char *path, int flags, KernelFacts
     LinuxFacts read;
     // the mask of the basic facts of statx
     const long answer = linux_call5(LINUX_CALL_STATX, (long)folder, (long)path, (long)flags, 0x7FFL, (long)&read);
+    linux_written(answer, &read, sizeof(read));
     if (linux_answered(answer) < 0L)
     {
         return -1;
@@ -306,8 +381,11 @@ int kernel_symlink(const char *target, const char *path)
 
 kernel_ssize kernel_readlink(const char *path, char *bytes, size_t capacity)
 {
-    return linux_answered(
-        linux_call4(LINUX_CALL_READLINKAT, (long)KERNEL_AT_FDCWD, (long)path, (long)bytes, (long)capacity));
+    const long answer =
+        linux_call4(LINUX_CALL_READLINKAT, (long)KERNEL_AT_FDCWD, (long)path, (long)bytes, (long)capacity);
+    // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
+    linux_written(answer, bytes, (size_t)answer);
+    return linux_answered(answer);
 }
 
 int kernel_chmod(const char *path, kernel_mode mode)
@@ -322,7 +400,11 @@ int kernel_utimensat(int folder, const char *path, const KernelTime times[2], in
 
 char *kernel_getcwd(char *bytes, size_t capacity)
 {
-    return (linux_answered(linux_call2(LINUX_CALL_GETCWD, (long)bytes, (long)capacity)) < 0L) ? NULL : bytes;
+    const long answer = linux_call2(LINUX_CALL_GETCWD, (long)bytes, (long)capacity);
+    // Explicit cast takes the length of the path with its terminator, which linux_written reads only where the answer
+    // is no error
+    linux_written(answer, bytes, (size_t)answer);
+    return (linux_answered(answer) < 0L) ? NULL : bytes;
 }
 
 int kernel_chdir(const char *path)
@@ -353,8 +435,11 @@ const KernelEntry *kernel_folder_next(KernelFolder *folder)
 {
     if (folder->at >= folder->held)
     {
-        const long read = linux_answered(linux_call3(LINUX_CALL_GETDENTS64, (long)folder->descriptor,
-                                                     (long)folder->bytes, (long)sizeof(folder->bytes)));
+        const long answer = linux_call3(LINUX_CALL_GETDENTS64, (long)folder->descriptor, (long)folder->bytes,
+                                        (long)sizeof(folder->bytes));
+        // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
+        linux_written(answer, folder->bytes, (size_t)answer);
+        const long read = linux_answered(answer);
         if (read <= 0L)
         {
             return NULL;
@@ -420,7 +505,9 @@ int kernel_memfd_create(const char *name, unsigned int flags)
 
 int kernel_clock_gettime(int clock, KernelTime *now)
 {
-    return linux_answered_int(linux_call2(LINUX_CALL_CLOCK_GETTIME, (long)clock, (long)now));
+    const long answer = linux_call2(LINUX_CALL_CLOCK_GETTIME, (long)clock, (long)now);
+    linux_written(answer, now, sizeof(*now));
+    return linux_answered_int(answer);
 }
 
 int kernel_nanosleep(const KernelTime *span)

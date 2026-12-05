@@ -324,6 +324,15 @@ void test_a_relay_that_ended_gives_no_answer(void)
     TEST_ASSERT_TRUE(stepped(&done));
     TEST_ASSERT_FALSE(done);
     TEST_ASSERT_EQUAL_STRING("gone: no response", s_text);
+    // The pipe of the far end closes before its process ends, and the list reads the end of the process. The check
+    // waits ten seconds at max for that end
+    const unsigned long long until = cli_clock_milliseconds() + 10000ULL;
     listed();
+    while (!cellul.eq(&(CatenaFinitaCfg){.src = s_text, .other = "gone ended", .cap = sizeof(s_text)}) &&
+           (cli_clock_milliseconds() < until))
+    {
+        EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 5u);
+        listed();
+    }
     TEST_ASSERT_EQUAL_STRING("gone ended", s_text);
 }

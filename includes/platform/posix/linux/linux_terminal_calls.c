@@ -67,7 +67,10 @@ int kernel_openpty(int *control, int *terminal, const KernelWindow *size)
 
 int kernel_bytes_ready(int descriptor, int *count)
 {
-    return kernel_ioctl(descriptor, LINUX_FIONREAD, count);
+    const int answer = kernel_ioctl(descriptor, LINUX_FIONREAD, count);
+    // the kernel writes the count where the call is no error, which kernel_ioctl answers as 0
+    linux_written((answer == 0) ? 0L : -1L, count, sizeof(*count));
+    return answer;
 }
 
 int kernel_window_set(int descriptor, const KernelWindow *size)

@@ -47,6 +47,18 @@ void linux_thread_pointer_set(void *pointer);
 long linux_answered(long answer);
 int linux_answered_int(long answer);
 
+// The `bytes` at `at` that a call through the instruction wrote, where its raw `answer` is no error, made known to the
+// memory sanitizer as written. The kernel writes past the C library, and so the sanitizer sees no write of its own. In
+// a build without the memory sanitizer the call does nothing
+void linux_written(long answer, const void *at, size_t bytes);
+
+// The kernel orders a write to a descriptor before the read that returns its bytes. The thread sanitizer sees neither
+// call, because each goes past the C library. Thus a write calls linux_passed before it goes, and a read calls
+// linux_taken with its raw `answer` after it returns. A read that fails takes nothing. In a build without the thread
+// sanitizer the two calls do nothing
+void linux_passed(void);
+void linux_taken(long answer);
+
 // The process stage and program_main, which the platform runs: the code of the process
 int linux_program_run(int count, char **words);
 // The destructors of the image, from its .fini_array, the last first, once in the life of the process. The two ends

@@ -877,8 +877,11 @@ int cli_text_find_last(const CliTextSizeAtCfg *args)
 int cli_text_order(const CliTextSizeOneCfg *args)
 {
     const char *other = args->other_pointer;
-    // `one` with its terminator: `other` differs from it there at the latest. The first difference is thus the order
-    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = CLI_POOL_BYTES}) + 1u;
+    // The shorter text with its terminator: the two differ there at the latest. The first difference is thus the
+    // order, and the compare reads no byte past the end of either text
+    const embed_word one_length = cellul.len(&(CatenaFinitaCfg){.src = args->one, .cap = CLI_POOL_BYTES});
+    const embed_word other_length = cellul.len(&(CatenaFinitaCfg){.src = other, .cap = CLI_POOL_BYTES});
+    const embed_word length = ((one_length < other_length) ? one_length : other_length) + 1u;
     const embed_iword order = memor.cmp(&(MemoriaCfg){.src = args->one, .other = other, .bytes = length});
     return (order > 0) - (order < 0);
 }

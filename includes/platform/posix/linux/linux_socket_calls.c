@@ -30,7 +30,10 @@ int kernel_listen(int socket, int backlog)
 int kernel_accept(int socket, void *address, kernel_socklen *length)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered_int(linux_call4(LINUX_CALL_ACCEPT4, (long)socket, (long)address, (long)length, 0L));
+    const long answer = linux_call4(LINUX_CALL_ACCEPT4, (long)socket, (long)address, (long)length, 0L);
+    linux_written(answer, length, sizeof(*length));
+    linux_written(answer, address, (length != NULL) ? (size_t)*length : 0u);
+    return linux_answered_int(answer);
 }
 
 int kernel_connect(int socket, const void *address, kernel_socklen length)
@@ -41,6 +44,7 @@ int kernel_connect(int socket, const void *address, kernel_socklen length)
 
 kernel_ssize kernel_send(int socket, const void *bytes, size_t count, int flags)
 {
+    linux_passed();
     // Explicit casts carry the words of the call as the words of the instruction
     return linux_answered(linux_call6(LINUX_CALL_SENDTO, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L));
 }
@@ -48,8 +52,11 @@ kernel_ssize kernel_send(int socket, const void *bytes, size_t count, int flags)
 kernel_ssize kernel_recv(int socket, void *bytes, size_t count, int flags)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered(
-        linux_call6(LINUX_CALL_RECVFROM, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L));
+    const long answer = linux_call6(LINUX_CALL_RECVFROM, (long)socket, (long)bytes, (long)count, (long)flags, 0L, 0L);
+    // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
+    linux_written(answer, bytes, (size_t)answer);
+    linux_taken(answer);
+    return linux_answered(answer);
 }
 
 int kernel_shutdown(int socket, int how)
@@ -67,14 +74,20 @@ int kernel_setsockopt(int socket, int level, int name, const void *value, kernel
 int kernel_getsockopt(int socket, int level, int name, void *value, kernel_socklen *length)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered_int(
-        linux_call5(LINUX_CALL_GETSOCKOPT, (long)socket, (long)level, (long)name, (long)value, (long)length));
+    const long answer =
+        linux_call5(LINUX_CALL_GETSOCKOPT, (long)socket, (long)level, (long)name, (long)value, (long)length);
+    linux_written(answer, length, sizeof(*length));
+    linux_written(answer, value, (size_t)*length);
+    return linux_answered_int(answer);
 }
 
 int kernel_getsockname(int socket, void *address, kernel_socklen *length)
 {
     // Explicit casts carry the words of the call as the words of the instruction
-    return linux_answered_int(linux_call3(LINUX_CALL_GETSOCKNAME, (long)socket, (long)address, (long)length));
+    const long answer = linux_call3(LINUX_CALL_GETSOCKNAME, (long)socket, (long)address, (long)length);
+    linux_written(answer, length, sizeof(*length));
+    linux_written(answer, address, (size_t)*length);
+    return linux_answered_int(answer);
 }
 
 // a message of sendmsg and recvmsg, as the kernel of Linux lays it
@@ -130,6 +143,7 @@ kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count
         message.control = control;
         message.control_length = LINUX_CONTROL_SPACE(sizeof(int) * descriptor_count);
     }
+    linux_passed();
     long answer = -KERNEL_EINTR;
     while (answer == -KERNEL_EINTR)
     {
@@ -154,6 +168,10 @@ kernel_ssize kernel_receive_descriptors(int socket, void *bytes, size_t count, i
     {
         answer = linux_call3(LINUX_CALL_RECVMSG, (long)socket, (long)&message, (long)KERNEL_MSG_CMSG_CLOEXEC);
     }
+    // Explicit cast takes the count of the bytes read, which linux_written reads only where the answer is no error
+    linux_written(answer, bytes, (size_t)answer);
+    linux_written(answer, control, message.control_length);
+    linux_taken(answer);
     *received = 0u;
     if (linux_answered(answer) < 0L)
     {
@@ -199,6 +217,8 @@ int kernel_poll(KernelWait *waits, unsigned int count, int milliseconds)
     // A negative wait has no bound. The mask of the signals is 8 bytes to the kernel, and the call takes none
     const long answer =
         linux_call5(LINUX_CALL_PPOLL, (long)waits, (long)count, (milliseconds < 0) ? 0L : (long)&span, 0L, 8L);
+    // the kernel writes the events of each wait that it read
+    linux_written(answer, waits, sizeof(*waits) * count);
     return linux_answered_int(answer);
 }
 

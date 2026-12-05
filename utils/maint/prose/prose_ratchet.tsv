@@ -488,7 +488,6 @@ includes/parsers/who.c	1
 includes/parsers/who.h	2
 includes/platform/folder_watch.h	1
 includes/platform/platform_carcer.c	1
-includes/platform/platform_pool.c	1
 includes/platform/platform_pool.h	1
 includes/platform/platform_shared.c	2
 includes/platform/posix/linux/linux_clipboard.c	3
@@ -612,7 +611,6 @@ theory/lng/Lng/matrix.lean	1
 theory/lng/LngLift.lean	1
 theory/theory/Salishan/generate.sh	3
 ui/ROADMAP.md	2
-ui/cli/sanitize_ignore.txt	1
 ui/cli/src/builds/compile_db_internal.h	22
 ui/cli/src/builds/gradle.c	3
 ui/cli/src/builds/version_catalog_aliases.c	1

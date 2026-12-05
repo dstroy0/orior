@@ -61,6 +61,8 @@ kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
     {
         answer = linux_call4(LINUX_CALL_WAIT4, (long)process, (long)status, (long)options, 0L);
     }
+    // the kernel writes the status where a child ended, and not where none did
+    linux_written((answer > 0L) ? answer : -1L, status, sizeof(*status));
     // Explicit cast narrows the number of the child that ended, or 0, or -1
     return (kernel_pid)linux_answered(answer);
 }
@@ -68,8 +70,10 @@ kernel_pid kernel_waitpid(kernel_pid process, int *status, int options)
 int kernel_waitid(int which, kernel_id id, KernelChild *child, int options)
 {
     // the use of the resources of the child, the fifth word, is none
+    const long answer = linux_call5(LINUX_CALL_WAITID, (long)which, (long)id, (long)child, (long)options, 0L);
+    linux_written(answer, child, sizeof(*child));
     // Explicit cast narrows an answer of -1 or 0
-    return (int)linux_answered(linux_call5(LINUX_CALL_WAITID, (long)which, (long)id, (long)child, (long)options, 0L));
+    return (int)linux_answered(answer);
 }
 
 int kernel_setpgid(kernel_pid process, kernel_pid group)
@@ -122,7 +126,9 @@ typedef struct
 int kernel_gethostname(char *name, size_t capacity)
 {
     LinuxNames names;
-    if (linux_answered(linux_call1(LINUX_CALL_UNAME, (long)&names)) < 0L)
+    const long answer = linux_call1(LINUX_CALL_UNAME, (long)&names);
+    linux_written(answer, &names, sizeof(names));
+    if (linux_answered(answer) < 0L)
     {
         return -1;
     }

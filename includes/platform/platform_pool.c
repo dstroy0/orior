@@ -151,7 +151,7 @@ static PlatformThread s_mover_thread;
 static void platform_mover_entered(void *context)
 {
     (void)context;
-    // the mover waits at the idle level between its moves, and so a reader's work comes first
+    // The mover waits at the idle level between its moves. Thus the work of a reader comes first
     platform_thread_priority(PLATFORM_PRIORITY_IDLE);
     s_mover_run(s_mover_context);
     EMBED_ATOMIC_STORE(&s_mover_ended, 1u);
@@ -185,8 +185,11 @@ static embed_bool platform_mover_started(void (*run)(void *context), void *conte
     EMBED_ATOMIC_STORE(&s_mover_ended, 0u);
     s_mover_thread = (PlatformThread){platform_mover_entered, NULL};
     const int started = platform_thread_let_go(&s_mover_thread);
-    // a thread that did not start leaves no mover to end
-    s_mover_run = started ? run : NULL;
+    // A thread that did not start leaves no mover to end. A thread that started reads the run, and so the run stays
+    if (!started)
+    {
+        s_mover_run = NULL;
+    }
     return (embed_bool)started;
 }
 
