@@ -1,59 +1,70 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gnascor_trace.c: a trace of real queries for gnascor_read.py, put to the host a cycle at a time
+// gnascor_trace.c: a trace of real queries for gnascor_read.py. The program puts it to the host one cycle at a time
 //
 //     gnascor_trace <scenario> <trace>
 //
-// A scenario contains one line a cycle, a spec for each side: satisfied, not, late or unasked. Each side is a run of
-// queries put through query_put (src/cu/transpiler/lstar/protocol/query/query_put.h) between two reads of the clock,
-// and the trace line written for it is the type its queries came back as and the clock's advance across the run:
+// A scenario holds one line for each cycle, with a spec for each side: satisfied, not, late or unasked. Each side is a
+// run of queries through query_put (src/cu/transpiler/lstar/protocol/query/query_put.h) between two reads of the clock.
+// Its trace line holds the type that its queries gave back, and the advance of the clock across the run. The specs give
+// these runs.
 //
-//     satisfied  QUERY_EQUALS at a word the program owns, carrying the word it contains
-//     not        QUERY_EQUALS at that word, carrying a word it does not contain
-//     late       QUERY_ADVANCES at the clock itself: it is satisfied, and each query waits out a step of the clock
-//     unasked    nothing is put, and the side is written as -
+//     `satisfied`  QUERY_EQUALS at a word that the program owns, with the word that it holds.
+//     `not`        QUERY_EQUALS at that word, with a word that it does not hold.
+//     `late`       QUERY_ADVANCES at the clock: the query holds, and each query waits for a step of the clock.
+//     `unasked`    the program puts nothing, and writes the side as -.
 //
-// The clock is the first word of the page every Windows process shares that the protocol finds advancing. The bound
-// is derived and never written in, and the count of runs it is read from is steered by the part, as a walk. Runs of
-// satisfied queries are put unbound, and the bound is the largest of every run put, plus their spread, plus one step of
-// the clock, the least the clock can distinguish. Each step of the walk puts as many runs again, each read against the
-// bound the record so far gives, and reads the bound again over the doubled record. The walk ends on the first step
-// whose runs all land under the bound, and only where that step is as long as the reach the trace leans on it for:
-// every side still to be queried. A short step that lands under the bound shows nothing about a longer reach, and a run
-// the part stalls lands in the record before the bound is taken. There is no count the walk stops at.
+// The clock is the first word of the page that every Windows process shares and that the protocol finds in motion. The
+// program finds the bound from the part and never writes it in. The part sets how many runs the bound comes from, as
+// a walk.
 //
-// The trace is put in sections, one a cycle. Before each cycle a satisfied run is put for every side the cycle queries,
-// each read against the bound. Where every one lands under it, the bound still applies to the part and the cycle is
-// put. Where one lands past it, the part moved since the bound was read, and the walk takes up the same record
-// again for the reach still ahead before the cycle is put.
+// First the program puts runs of satisfied queries with no bound. The bound is the largest run, plus the spread of the
+// runs, plus one step of the clock. One step of the clock is the least that the clock can show.
 //
-// How far the bound swings is recorded, section by section and in sum. The bound only grows, since a run can raise the
-// largest or lower the least and never the reverse. Its whole swing is the steer cost, how hard the part pulled on
-// the clock while the trace was put, and a section that swings where the sections before it did not marks work the
-// part did and did not name: an interrupt, a stall, another process on the core. The least satisfied run is the base
-// cost, and the base cost plus the steer cost is the cost indicator. Every figure is in the clock word's own counts,
-// and every section's swing is written into the trace as a line gnascor_read.py passes over.
+// Each step of the walk puts as many runs again, and reads each against the bound of the record so far. Then it reads
+// the bound again over the record of double length. The walk ends on the first step whose runs all land under the
+// bound. That step must also be as long as the reach of the trace, which is every side that the trace has yet to put.
+// A short step under the bound shows nothing about a longer reach. A run that the part stalls goes into the record
+// before the program reads the bound, and no count stops the walk.
 //
-// A run that is satisfied and costs past the bound is written PAST_BOUND. The four baseline cycles gnascor_read.py
-// reads its edge from are written at the head of the trace, from the first eight runs.
+// The program puts the trace in sections, one for each cycle. Before each cycle, it puts a satisfied run for each side
+// that the cycle asks, and reads each against the bound. Where each one lands under the bound, the bound still applies
+// to the part, and the program puts the cycle. Where one lands past the bound, the part moved after the program read
+// the bound. Then the walk takes up the same record again for the reach ahead, and the program puts the cycle after it.
+//
+// A satisfied side of the cycle that lands past the bound shows that the part moved while the cycle ran. The program
+// keeps that cycle in the trace as a line that starts with #. Then the walk takes up the record again, and the program
+// puts the cycle again.
+//
+// The program records how far the bound moves, in each section and in total. The bound only grows, because a run can
+// raise the largest or lower the least, and never the reverse. Its total movement is the steer cost, the pull of the
+// part on the clock during the trace. A section can move the bound where the sections before it did not. That shows
+// work that the part did not name: an interrupt, a stall, or another process on the core.
+//
+// The least satisfied run is the base cost. The base cost plus the steer cost is the cost indicator. Each figure is in
+// the counts of the clock word. The program writes the movement of each section into the trace as a line that
+// gnascor_read.py passes over. A satisfied run that costs past the bound is PAST_BOUND in the trace. The head of the
+// trace holds the four baseline cycles that gnascor_read.py reads its edge from, from the first eight runs.
 #include "../../../includes/platform/platform.h"
 #include "../../../src/cu/transpiler/lstar/protocol/query/query_put.h"
 
 #include "cellularum_laboro/cellularum_laboro.h"
 
-// queries in one side's run: enough for a satisfied run to span several steps of the clock
+// the queries in the run of one side: enough that a satisfied run lasts for several steps of the clock
 #define TRACE_RUN 1000000ULL
-// satisfied runs put unbound before the bound is first read: the eight the four baseline cycles are written from
+// the satisfied runs that the program puts with no bound before it first reads the bound. The four baseline cycles
+// come from these eight runs
 #define TRACE_BASELINE 8u
 
 #if defined(_WIN32)
 static volatile unsigned int s_owned = 0x5a5au;
-// The bound a late run has to pass, 0 until the bound is derived. The clock's step is not one length on every part,
-// and a run of so many steps can land short of a bound read off runs of so many queries: a late run is put until its
-// cost passes the bound, and late means that
+// The bound that a late run must pass, 0 until the program finds the bound. The step of the clock does not have one
+// length on every part. Thus a run of a fixed count of steps can land short of a bound from runs of a fixed count of
+// queries. The program puts a late run until its cost passes the bound
 static unsigned long long s_late_past = 0ULL;
 
-// the record the bound is read from: the largest and least satisfied run, how many runs, the clock's step and the bound
+// the record of the bound: the largest and least satisfied run, the count of runs, the step of the clock, and the
+// bound
 typedef struct
 {
     unsigned long long max;
@@ -63,7 +74,7 @@ typedef struct
     unsigned long long bound;
 } TraceRecord;
 
-// one side's run: the type its queries came back as, and the clock's advance across it
+// the run of one side: the type that its queries gave back, and the advance of the clock across it
 static unsigned int trace_run(const char *spec, unsigned long long clock, unsigned long long *cost)
 {
     Query query = {0};
@@ -112,8 +123,8 @@ static unsigned int trace_satisfied(TraceRecord *record, unsigned long long cloc
     return (*cost <= record->bound) ? 1u : 0u;
 }
 
-// The walk over `record` for `reach` sides still to be queried: steps of as many runs again, until a step at least as
-// long as the reach lands under the bound. The bound's swing across the walk is returned
+// The walk over `record` for the `reach` sides that the trace has yet to put. Each step puts as many runs again, until
+// a step at least as long as the reach lands under the bound. The return is how far the walk moves the bound
 static unsigned long long trace_walk(TraceRecord *record, unsigned long long clock, unsigned long long reach)
 {
     const unsigned long long from = record->bound;
@@ -156,24 +167,32 @@ static const char *trace_type(unsigned int type, unsigned long long cost, unsign
     return (cost > bound) ? "PAST_BOUND" : "SATISFIED";
 }
 
-static void trace_side(PlatformFile *out, const char *spec, unsigned long long clock, unsigned long long bound)
+// One side of a cycle put, and its type and cost written onto `line`. The return is 1 where the side holds the bound.
+// It is 0 where the spec of the side reads satisfied and its run costs past the bound. Then the part moved while the
+// cycle ran, and the call adds the cost of the run to `record`
+static unsigned int trace_side(VerbaLinea *line, const char *spec, unsigned long long clock, TraceRecord *record)
 {
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = spec, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "unasked",
                    .ci = EMBED_FALSE))
     {
-        {
-            mmgr_line_put(platform_file_line(out), "- - ");
-        }
-        return;
+        mmgr_line_put(line, "- - ");
+        return 1u;
     }
     unsigned long long cost = 0ULL;
     const unsigned int type = trace_run(spec, clock, &cost);
+    mmgr_line_put(line, trace_type(type, cost, record->bound));
+    mmgr_line_put(line, " ");
+    mmgr_line_decimal(line, cost, 1u);
+    mmgr_line_put(line, " ");
+    const int satisfied = (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = spec, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                      .other = "satisfied", .ci = EMBED_FALSE));
+    if (!satisfied || (cost <= record->bound))
     {
-        mmgr_line_put(platform_file_line(out), trace_type(type, cost, bound));
-        mmgr_line_put(platform_file_line(out), " ");
-        mmgr_line_decimal(platform_file_line(out), cost, 1u);
-        mmgr_line_put(platform_file_line(out), " ");
+        return 1u;
     }
+    record->max = (cost > record->max) ? cost : record->max;
+    record->runs += 1ULL;
+    return 0u;
 }
 #endif
 
@@ -227,7 +246,7 @@ int program_main(int count_of_words, char **words)
         record.step = (unsigned long long)(after - before);
     }
 
-    // the reach the bound is leaned on for: every side the scenario queries
+    // the reach of the bound: every side that the scenario asks
     PlatformFile *scenario = platform_file_open(words[1], "r");
     PlatformFile *out = platform_file_open(words[2], "w");
     if ((scenario == NULL) || (out == NULL))
@@ -313,6 +332,29 @@ int program_main(int count_of_words, char **words)
         {
             swing = trace_walk(&record, clock, ahead);
         }
+        // The program puts the cycle until both sides hold the bound. A satisfied side past the bound shows that the
+        // part moved while the cycle ran. The trace keeps that cycle as a line that starts with #, which
+        // gnascor_read.py passes over. Then the walk takes up the record again, and the program puts the cycle again
+        char cycle_text[160];
+        unsigned int disturbed = 0u;
+        for (;;)
+        {
+            const unsigned long long bound = record.bound;
+            VerbaLinea cycle_line = mmgr_line_over(cycle_text, sizeof(cycle_text));
+            const unsigned int left_held = trace_side(&cycle_line, left, clock, &record);
+            const unsigned int right_held = trace_side(&cycle_line, right, clock, &record);
+            mmgr_line_decimal(&cycle_line, bound, 1u);
+            (void)mmgr_line_finish(&cycle_line);
+            if ((left_held != 0u) && (right_held != 0u))
+            {
+                break;
+            }
+            mmgr_line_put(platform_file_line(out), "# disturbed ");
+            mmgr_line_put(platform_file_line(out), cycle_text);
+            mmgr_line_put(platform_file_line(out), "\n");
+            disturbed += 1u;
+            swing += trace_walk(&record, clock, ahead);
+        }
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  cycle ");
@@ -321,7 +363,9 @@ int program_main(int count_of_words, char **words)
             mmgr_line_decimal(output_line, swing, 1u);
             mmgr_line_put(output_line, ", to ");
             mmgr_line_decimal(output_line, record.bound, 1u);
-            mmgr_line_put(output_line, " counts");
+            mmgr_line_put(output_line, " counts, ");
+            mmgr_line_decimal(output_line, disturbed, 1u);
+            mmgr_line_put(output_line, " put again");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -333,11 +377,7 @@ int program_main(int count_of_words, char **words)
             mmgr_line_put(platform_file_line(out), " bound ");
             mmgr_line_decimal(platform_file_line(out), record.bound, 1u);
             mmgr_line_put(platform_file_line(out), "\n");
-        }
-        trace_side(out, left, clock, record.bound);
-        trace_side(out, right, clock, record.bound);
-        {
-            mmgr_line_decimal(platform_file_line(out), record.bound, 1u);
+            mmgr_line_put(platform_file_line(out), cycle_text);
             mmgr_line_put(platform_file_line(out), "\n");
         }
         ahead -= reach;
