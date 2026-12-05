@@ -1531,7 +1531,6 @@ utils/test/ui/cli/src/terminal/test_keys/test_keys.c	4
 utils/test/ui/cli/src/terminal/test_shells/test_shells.c	4
 utils/test/ui/cli/src/tests/test_cargo_found/test_cargo_found.c	2
 utils/test/ui/cli/src/tests/test_cargo_report/test_cargo_report.c	2
-utils/test/ui/cli/src/tests/test_cargo_run/test_cargo_run.c	2
 utils/test/ui/cli/src/tests/test_cargo_scan/test_cargo_scan.c	3
 utils/test/ui/cli/src/tests/test_testing/test_testing.c	2
 utils/test/ui/cli/src/tests/test_testing_found/test_testing_found.c	2
