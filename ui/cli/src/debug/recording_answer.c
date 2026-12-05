@@ -167,7 +167,9 @@ EMBED_INLINE int answer_evaluate(const RecordingAnswerCtx *args)
         const unsigned int one = (frame == 0u) ? serial : s_existing[frame - 1u][0];
         const CliRecordedFrame located =
             EMBED_CALL(cli_recording_index_internal.frame, CliRecordingIndexCtx, .index = one);
-        if ((frame > 0u) && !(located.seen && (located.parent == 0u)))
+        // The stack holds only frames with a step at or before the replay's, and a frame's first step marks it seen.
+        // Thus the read marked each frame of the stack seen
+        if ((frame > 0u) && !(located.seen && (located.parent == 0u))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
         {
             continue;
         }
