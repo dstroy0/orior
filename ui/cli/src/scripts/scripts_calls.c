@@ -453,6 +453,94 @@ static char *calls_json_alloc(const ScriptsCallsCtx *args, unsigned long long *s
     return text;
 }
 
+// the path of the plugin's own settings into `path_out`, sized for CLI_PATH_MAX_LEN: plugin_settings/<id>.json in
+// orior's own folder, which the sync of the settings carries. 1, or 0 with why in `answer` as a refusal
+EMBED_INLINE int calls_settings_path(const ScriptsCallsCtx *args)
+{
+    char name[CLI_NAME_MAX_LEN + 8u];
+    VerbaLinea named = {name, sizeof(name), 0ULL};
+    mmgr_line_put(&named, args->id);
+    mmgr_line_put(&named, ".json");
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int found = (mmgr_line_finish(&named) != 0ULL) &&
+                      EMBED_CALL(cli_scripts_internal.path, CliScriptsPathCtx, .leaf = "plugin_settings", .name = name,
+                                 .path_out = args->path_out, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    if (!found)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
+    }
+    return found;
+}
+
+// settings.read(): the plugin's own settings, as the JSON that the last settings.write wrote, null where it wrote none
+static void calls_settings_read(const ScriptsCallsCtx *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(calls_settings_path, ScriptsCallsCtx, .id = args->id, .path_out = path, .answer = args->answer))
+    {
+        return;
+    }
+    unsigned long long size = 0ULL;
+    const char *const text = (const char *)EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+                                                      .size_pointer = &size, .owner = g_cli_scripts_owner);
+    if ((text == NULL) || (size == 0ULL))
+    {
+        mmgr_line_put(args->answer, "null");
+        g_platform_guard->buf_release((void *)(embed_word)text, g_cli_scripts_owner);
+        return;
+    }
+    // the file goes back as the tree writes it, so that a file that is no JSON never reaches the host
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliJson json;
+    EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
+               .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
+    const unsigned int root = (size > CLI_SCRIPTS_FILE_MAX)
+                                  ? CLI_JSON_NONE
+                                  : EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                                               .json = &json, .text = text, .size = size, .nodes_more = 0u,
+                                               .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_scripts_owner);
+    if (root == CLI_JSON_NONE)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message((size > CLI_SCRIPTS_FILE_MAX) ? "scripts-calls.file-too-large"
+                                                                    : "scripts-calls.cannot-read-file"));
+    }
+    else
+    {
+        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &json, .node = root,
+                   .out = args->answer, .indent = 0u, .sorted = 0);
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    }
+    g_platform_guard->buf_release((void *)(embed_word)text, g_cli_scripts_owner);
+}
+
+// settings.write(values): the JSON `values` written whole as the plugin's own settings, null after
+static void calls_settings_write(const ScriptsCallsCtx *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    if (!EMBED_CALL(calls_settings_path, ScriptsCallsCtx, .id = args->id, .path_out = path, .answer = args->answer))
+    {
+        return;
+    }
+    unsigned long long length = 0ULL;
+    char *const values = calls_json_alloc(
+        &(ScriptsCallsCtx){.json = args->json, .args = args->args, .index = 0u, .size = args->json->used}, &length);
+    const int written = (values != NULL) && EMBED_CALL(cli_path_bytes_internal.private_file_write, CliPathBytesCtx,
+                                                       .path = path, .bytes = values, .size = length, .fresh = 1);
+    g_platform_guard->buf_release(values, g_cli_scripts_owner);
+    if (!written)
+    {
+        EMBED_CALL(
+            calls_refused, ScriptsCallsCtx, .answer = args->answer,
+            .why = cli_message((values == NULL) ? "scripts-calls.no-memory-call" : "scripts-calls.cannot-write-file"));
+        return;
+    }
+    mmgr_line_put(args->answer, "null");
+}
+
 // server.start(options, words): the plugin's server started at the tree's top, with the JSON `options` as its first
 // options. The strings of `words` come before the words of its plugin.json. Its messages go to the plugin's host
 static void calls_server_start(const ScriptsCallsCtx *args)
@@ -600,6 +688,8 @@ static const ScriptsCallEntry s_calls[] = {
     {"tree.relative", CLI_SCRIPTS_NO_RIGHT, calls_tree_relative, 0, 0},
     {"secrets.read", CLI_SCRIPTS_SECRETS, calls_secrets_read, 0, 1},
     {"secrets.write", CLI_SCRIPTS_SECRETS, calls_secrets_write, 0, 1},
+    {"settings.read", CLI_SCRIPTS_NO_RIGHT, calls_settings_read, 0, 0},
+    {"settings.write", CLI_SCRIPTS_NO_RIGHT, calls_settings_write, 0, 0},
     {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, 0, 1},
     {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, 0, 0},
     {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, 0, 0},

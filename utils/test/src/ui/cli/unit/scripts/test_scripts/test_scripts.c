@@ -9,8 +9,9 @@
 // outside gives null.
 //
 // A secret that the plugin keeps reads back, a secret that it forgets reads null, and a key that secrets does not list
-// fails. A program that starts lists runs, and its input and output pass through orior. A child of such a program runs
-// in the program's box. The host refuses a program that starts does not list.
+// fails. The settings that the plugin writes read back, and a plugin that wrote none reads null. A program that starts
+// lists runs, and its input and output pass through orior. A child of such a program runs in the program's box. The
+// host refuses a program that starts does not list.
 //
 // A host past its memory ends, and the next ask starts it again. A quiet stops the host
 #include "../../../../../../../../ui/cli/src/command_line/callback_cfg.h"
@@ -21,8 +22,10 @@
 
 // The plugin's code: a count that it keeps, and a growth past its memory. A read of a file that reads lists, and a
 // read of a file that it does not list. A write of a file that writes lists. The tree's files in order, and the path
-// in the tree of a whole path. A secret kept and then read, a secret forgotten and then read, and a secret of a key
-// that secrets does not list. Each call answers what it got, or 'refused'
+// in the tree of a whole path.
+//
+// A secret kept and then read, a secret forgotten and then read, and a secret of a key that secrets does not list. The
+// plugin's own settings read, written and read again. Each call answers what it got, or 'refused'
 static const char s_code[] =
     "let count = orior.state?.count ?? 0;\n"
     "orior.commands.on('count', (value) => { count += Number(value ?? 1); return { count }; });\n"
@@ -38,6 +41,8 @@ static const char s_code[] =
     "orior.commands.on('forget', () => tried(async () => { await orior.secrets.write('token', null); "
     "return orior.secrets.read('token'); }));\n"
     "orior.commands.on('storeUnlisted', () => tried(() => orior.secrets.write('other', 'kept')));\n"
+    "orior.commands.on('settings', async (value) => { const before = await orior.settings.read(); "
+    "await orior.settings.write(value); return [before, await orior.settings.read()]; });\n"
     "orior.commands.on('grow', () => { const all = []; for (;;) { all.push(new Array(1 << 20).fill(all.length)); } "
     "});\n"
     "orior.commands.on('spawn', (program) => new Promise((resolve) => {\n"
@@ -305,6 +310,12 @@ void test_a_secret_of_a_key_that_secrets_does_not_list_is_refused(void)
     counter_answered(CLI_SCRIPTS_SECRETS, CLI_SCRIPTS_ALLOWED);
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("storeUnlisted", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("\"refused\"", s_answer);
+}
+
+void test_the_settings_that_the_plugin_writes_read_back_and_none_read_null(void)
+{
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("settings", "{\"theme\": \"dark\"}"), s_why);
+    TEST_ASSERT_EQUAL_STRING("[null,{\"theme\":\"dark\"}]", s_answer);
 }
 
 void test_a_write_that_the_reader_allowed_writes_the_file(void)
