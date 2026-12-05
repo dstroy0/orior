@@ -620,7 +620,8 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
                 &(CliMenusCfg){.item = &(CliItem){label, "attach-process", "", number, "", "", 0, 0, 0, 0, 0u}});
         }
         else if ((pid == wanted) && (program != NULL) &&
-                 cellul.has(&(CatenaFinitaCfg){.src = program, .cap = name_length, .other = "python", .ci = 1}))
+                 cellul.has(&(CatenaFinitaCfg){
+                     .src = program, .cap = name_length, .other = "python", .other_cap = sizeof("python"), .ci = 1}))
         {
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = language, .src = "python", .cap = sizeof(language)});
         }
@@ -1632,7 +1633,8 @@ int window_jobs_run(const GuiWindowCtx *args)
     const int copy_path = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "job-copy-path");
     char path[CLI_PATH_MAX_LEN];
     path[0] = '\0';
-    if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path, .chosen_stays = copy_path))
+    if (!EMBED_CALL(cli_job_runs_row.choose, CliJobRunsRowCfg, .id = first, .path_out = path,
+                    .chosen_stays = copy_path))
     {
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("jobs.unknown-id"), .failed = 1});
         return 0;
