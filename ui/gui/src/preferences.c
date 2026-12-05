@@ -1789,9 +1789,8 @@ EMBED_INLINE void preferences_tabs_beads_draw(const PreferencesCtx *args)
         tall = box.height;
     }
     GuiLight lights[GUI_LIGHTS_MAX];
-    const unsigned int light_count =
-        EMBED_CALL(gui_lights_table.placed, GuiLightsCfg, .lights = lights, .width = tabs->width,
-                   .height = tabs->height, .key_x = (double)tabs->pixels.edge, .key_y = (double)tabs->pixels.edge);
+    const unsigned int light_count = EMBED_CALL(gui_lights_table.placed, GuiLightsCfg, .lights = lights,
+                                                .key_x = (double)tabs->pixels.edge, .key_y = (double)tabs->pixels.edge);
     // the sides are a few pixels, which an unsigned int holds. The atlas's pixels go over the first segment of the
     // block's tab beads part, the program's own
     const GuiButtonsBakeCfg sizes = {.width = (unsigned int)widest,

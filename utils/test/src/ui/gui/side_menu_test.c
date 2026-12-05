@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// side_menu_test.c: the side_menu's check: a side_menu starts with no tool pointed and its beads at rest; the pointer
-// on a tool's button points it and off the side_menu points none; the pointer leaving the window points none; a press
-// on a tool flattens that tool's bead alone, a press on another lets the first go, and the release springs the pressed
-// one back; a press past the tools does nothing; and the side_menu drawn positions the atlas out for every tool at its
-// place and bakes every tool's frames
+// side_menu_test.c: the side_menu's check. A side_menu starts with no tool pointed and its beads at rest. The pointer
+// on a tool's button points it, and off the side_menu it points none. The pointer that leaves the window points none.
+//
+// A press on a tool flattens that tool's bead alone. A press on another lets the first go, and the release springs the
+// pressed one back. A press past the tools does nothing. The side_menu drawn positions the atlas out for every tool at
+// its place, and bakes the frame that it draws of every tool
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/side_menu.h"
 #include "../cli/cli_check.h"
@@ -80,7 +81,8 @@ int program_main(int word_count, char **words)
                .at = GUI_SIDE_MENU_NONE, .time_ms = 1200ULL);
     cli_check(side_menu.buttons.pressed == GUI_BEAD_TOOLS_MAX, "a press past the tools does nothing");
 
-    // the side_menu drawn positions the atlas out for every tool at its place and bakes every tool's frames
+    // the side_menu drawn positions the atlas out for every tool at its place and bakes the frame that it draws of
+    // every tool
     const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     GuiIcons icons;
     EMBED_CALL(gui_icons.init, GuiIconsCfg, .icons = &icons);
@@ -97,7 +99,12 @@ int program_main(int word_count, char **words)
                   (side_menu.buttons.atlas.width == (unsigned int)GUI_SIDE_MENU_BUTTON) &&
                   (side_menu.buttons.atlas.origin[explorer].y == explorer_button.y - pad),
               "the side_menu drawn positions the atlas out for every tool at its place");
-    cli_check(side_menu.buttons.atlas.baked == (1u << g_gui_tools_count) - 1u, "and bakes every tool's frames");
+    unsigned int unbaked = 0u;
+    for (unsigned int tool = 0u; tool < g_gui_tools_count; tool += 1u)
+    {
+        unbaked += (side_menu.buttons.atlas.baked[tool] == 0u) ? 1u : 0u;
+    }
+    cli_check(unbaked == 0u, "and bakes the frame that it draws of every tool");
     EMBED_CALL(gui_side_menu_frame_x.press, GuiSideMenuFrameXCfg, .side_menu = &side_menu, .frame = &frame,
                .at = (int)search, .time_ms = 4000ULL);
     cli_check(EMBED_CALL(gui_buttons.end_ms, GuiButtonsCfg, .buttons_read = &side_menu.buttons, .time_ms = 4000ULL) ==

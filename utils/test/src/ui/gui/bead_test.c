@@ -1,12 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// bead_test.c: the bead's check: the atlas arranges for a size over the pixels its caller passes it and retains a
-// button's frames for the same size, place, lights and colors; the idle frame's center reads itself, its inner edge
-// reads toward the center, the ground just outside it is frosted, the cell's corner is untouched, the glint and the
-// shadow are lit; the pressed frame refracts less than the idle one and its glint is elsewhere, as a button at
-// the window's foot has its glint elsewhere than one at its head; the frames of the press shares; and the blit leaves
-// untouched pixels alone, lights the glint, shifts a line inside the bead away from the center, positions nothing at no
-// opacity and nothing outside its clip
+// bead_test.c: the bead's check. The atlas arranges for a size over the pixels that its caller passes it. It keeps a
+// button's frames for the same size, lights and colors, and through a move alone. A blit bakes the one frame that it
+// draws.
+//
+// The idle frame's center reads itself, and its inner edge reads toward the center. The frost covers the ground just
+// outside it, and nothing touches the cell's corner. The glint and the shadow have light. The pressed frame refracts
+// less than the idle one, and its glint is elsewhere. A button at the window's foot has its glint elsewhere than one at
+// its head.
+//
+// The check reads the frames of the press shares. The blit leaves untouched pixels alone and lights the glint. It
+// shifts a line inside the bead away from the center. It positions nothing at no opacity and nothing outside its clip
 #include "../../../../../includes/glass/bead.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
@@ -21,6 +25,8 @@
 #define BEAD_TEST_HEIGHT 920u
 // the press share's whole, as the check reads frames by
 #define BEAD_TEST_ONE 1000LL
+// the bits of a button's frames all baked
+#define BEAD_TEST_ALL ((1u << GUI_BEAD_FRAMES) - 1u)
 
 // plane A's word at x, y of `frame` of the button `tool`
 static GuiColor plane_a_at(const GuiBeadAtlas *atlas, unsigned int tool, unsigned int frame, unsigned int x,
@@ -97,6 +103,8 @@ int program_main(int word_count, char **words)
                          .height = CLI_CHECK_MONITOR_HEIGHT),
               "the block is reserved for the monitor");
     const GuiPalette *const palette = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
+    EMBED_CALL(gui_lights_table.display, GuiLightsCfg, .width = CLI_CHECK_MONITOR_WIDTH,
+               .height = CLI_CHECK_MONITOR_HEIGHT);
     GuiLight lights[GUI_LIGHTS_MAX];
     GuiFrame frame = {0};
     EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = BEAD_TEST_WIDTH,
@@ -128,35 +136,46 @@ int program_main(int word_count, char **words)
                          .light_count = light_count),
               "the atlas arranges for the side_menu's buttons");
     const GuiBeadAtlas *const atlas = &atlas_store;
-    cli_check(atlas->made && (atlas->baked == 0u) && (atlas->tools == 2u) &&
+    cli_check(atlas->made && (atlas->baked[0] == 0u) && (atlas->baked[1] == 0u) && (atlas->tools == 2u) &&
                   (atlas->cell_width == BEAD_TEST_SIDE + (2u * BEAD_TEST_PAD)) &&
                   (atlas->cell_height == atlas->cell_width) &&
                   (atlas->stride == atlas->cell_width + (2u * BEAD_TEST_REACH)),
               "the cell is the button with its margin, the stride the cell with its reach, no button baked yet");
     cli_check(EMBED_CALL(gui_bead_blit_table.tool_bake, GuiBeadBlitCfg, .atlas = &atlas_store, .tool = 0u) &&
-                  (atlas->baked == 1u),
+                  (atlas->baked[0] == BEAD_TEST_ALL),
               "a button's frames bake when asked");
     const GuiColor *const pixels = atlas->cells.pixels;
     cli_check(EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &atlas_store, .pixels = pixels_span,
                          .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
                          .reach = BEAD_TEST_REACH, .cells = cells, .tools = 2u, .lights = lights,
                          .light_count = light_count) &&
-                  (atlas->cells.pixels == pixels) && (atlas->baked == 1u),
+                  (atlas->cells.pixels == pixels) && (atlas->baked[0] == BEAD_TEST_ALL),
               "an atlas arranged again for the same sizes, places and lights retains its baked frames");
     const GuiRect moved[2] = {{18, 60, 0, 0}, {18, 700, 0, 0}};
     (void)EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &atlas_store, .pixels = pixels_span,
                      .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
                      .reach = BEAD_TEST_REACH, .cells = moved, .tools = 2u, .lights = lights,
                      .light_count = light_count);
-    cli_check(atlas->baked == 1u, "a button moved unbakes its own frames, the others retained");
-    // a button of its own width in the cell: its bead positioned from the cell's top left inside the margin, the cell's
-    // right side past it untouched
+    cli_check((atlas->baked[0] == BEAD_TEST_ALL) && (atlas->baked[1] == 0u) && (atlas->origin[1].y == 700),
+              "a button with no frame baked takes its new place");
+    const GuiRect elsewhere[2] = {{18, 100, 0, 0}, {18, 700, 0, 0}};
+    (void)EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &atlas_store, .pixels = pixels_span,
+                     .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
+                     .reach = BEAD_TEST_REACH, .cells = elsewhere, .tools = 2u, .lights = lights,
+                     .light_count = light_count);
+    cli_check((atlas->baked[0] == BEAD_TEST_ALL) && (atlas->origin[0].y == 60),
+              "a baked button moved alone keeps its frames, lit from the place they baked at");
+    // A button of its own width in the cell. Its bead starts at the cell's top left inside the margin. Nothing touches
+    // the cell's right side past it
+    cli_check(EMBED_CALL(gui_bead_blit_table.tool_bake, GuiBeadBlitCfg, .atlas = &atlas_store, .tool = 1u) &&
+                  (atlas->baked[1] == BEAD_TEST_ALL),
+              "the button at the foot bakes when asked");
     const GuiRect narrow[2] = {{18, 60, 0, 0}, {18, 700, (int)BEAD_TEST_SIDE / 2, (int)BEAD_TEST_SIDE}};
     (void)EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &atlas_store, .pixels = pixels_span,
                      .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
                      .reach = BEAD_TEST_REACH, .cells = narrow, .tools = 2u, .lights = lights,
                      .light_count = light_count);
-    cli_check((atlas->baked == 1u) &&
+    cli_check((atlas->baked[0] == BEAD_TEST_ALL) && (atlas->baked[1] == 0u) &&
                   EMBED_CALL(gui_bead_blit_table.tool_bake, GuiBeadBlitCfg, .atlas = &atlas_store, .tool = 1u),
               "a button sized anew unbakes its own frames and bakes again when asked");
     const unsigned int narrow_idle = EMBED_CALL(gui_bead.frame, GuiBeadCfg, .press = 0, .one = BEAD_TEST_ONE);
@@ -171,7 +190,7 @@ int program_main(int word_count, char **words)
                      .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
                      .reach = BEAD_TEST_REACH, .shape = GUI_BEAD_SHAPE_TAB, .radius = 6u, .cells = moved, .tools = 2u,
                      .lights = lights, .light_count = light_count);
-    cli_check((atlas->baked == 0u) && (atlas->shape == GUI_BEAD_SHAPE_TAB) &&
+    cli_check((atlas->baked[0] == 0u) && (atlas->baked[1] == 0u) && (atlas->shape == GUI_BEAD_SHAPE_TAB) &&
                   EMBED_CALL(gui_bead_blit_table.tool_bake, GuiBeadBlitCfg, .atlas = &atlas_store, .tool = 0u),
               "a shape chosen anew unbakes every button, and a button bakes again in the tab's shape");
     const unsigned int tab_idle = EMBED_CALL(gui_bead.frame, GuiBeadCfg, .press = 0, .one = BEAD_TEST_ONE);
@@ -189,8 +208,8 @@ int program_main(int word_count, char **words)
                      .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
                      .reach = BEAD_TEST_REACH, .cells = moved, .tools = 2u, .lights = lights,
                      .light_count = light_count);
-    // the dome's shape chosen again unbakes every button: the button bakes again before its frames are read
-    cli_check((atlas->baked == 0u) &&
+    // the dome's shape chosen again unbakes every button: the button bakes again before the check reads its frames
+    cli_check((atlas->baked[0] == 0u) &&
                   EMBED_CALL(gui_bead_blit_table.tool_bake, GuiBeadBlitCfg, .atlas = &atlas_store, .tool = 0u),
               "the dome's shape chosen again bakes the button anew");
 
@@ -250,6 +269,15 @@ int program_main(int word_count, char **words)
               "a wobble past the first frame is the first frame");
     cli_check((idle > 0u) && (idle < GUI_BEAD_FRAMES / 2u), "rest is near the first frames, the wobble before it");
 
+    // the tab's shape and then the dome's again unbake every frame. The blit then bakes the one frame that it draws
+    (void)EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &atlas_store, .pixels = pixels_span,
+                     .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
+                     .reach = BEAD_TEST_REACH, .shape = GUI_BEAD_SHAPE_TAB, .radius = 6u, .cells = moved, .tools = 2u,
+                     .lights = lights, .light_count = light_count);
+    (void)EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &atlas_store, .pixels = pixels_span,
+                     .colors = colors, .width = BEAD_TEST_SIDE, .height = BEAD_TEST_SIDE, .pad = BEAD_TEST_PAD,
+                     .reach = BEAD_TEST_REACH, .cells = moved, .tools = 2u, .lights = lights,
+                     .light_count = light_count);
     // the blit over a flat ground with one bright line inside the bead
     GuiRaster raster;
     cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 120u, .height = 120u),
@@ -266,13 +294,14 @@ int program_main(int word_count, char **words)
                .color = bright);
     EMBED_CALL(gui_bead_blit_table.blit, GuiBeadBlitCfg, .atlas = &atlas_store, .raster = &raster, .x = at_x, .y = at_y,
                .frame = idle, .opacity = 255u);
+    cli_check(atlas->baked[0] == (1u << idle), "a blit bakes the one frame that it draws, and no other");
     const unsigned int row = (unsigned int)(at_y + (int)center);
     cli_check(raster.pixels[((unsigned int)at_y * 120u) + (unsigned int)at_x + atlas->cell_width - 1u] == ground,
               "the cell's untouched corner stays the ground");
     cli_check(raster.pixels[((unsigned int)(at_y - 1) * 120u) + (unsigned int)line] == bright,
               "the line above the cell is");
-    // the dome magnifies: a pixel between the line and the edge reads the line, and the line's own pixel reads
-    // nearer the center
+    // The dome magnifies. A pixel between the line and the edge reads the line. The line's own pixel reads nearer the
+    // center
     // The read lies between pixels. The line then reads over two of them, each a share of its white. One of them
     // holds half the white at least
     unsigned int shifted = 0u;

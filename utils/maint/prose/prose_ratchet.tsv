@@ -478,8 +478,6 @@ includes/formats/parquet/parquet_thrift.c	2
 includes/formats/zarr/zarr_chunks.c	1
 includes/frame_buffer/framebuffer.c	3
 includes/frame_buffer/framebuffer.h	3
-includes/glass/bead.c	4
-includes/glass/bead.h	2
 includes/glass/glass.c	2
 includes/glass/glass.h	1
 includes/parsers/target_parse.cu	2
@@ -537,7 +535,6 @@ includes/window/glyphs.c	4
 includes/window/glyphs.h	1
 includes/window/icons.c	5
 includes/window/icons.h	2
-includes/window/lights.h	1
 includes/window/palette.c	2
 includes/window/palette.h	1
 includes/window/panel.c	1
@@ -1423,9 +1420,7 @@ utils/test/src/ui/cli/unit/view_edits/test_view_edits/test_view_edits.c	4
 utils/test/src/ui/cli/unit/vim/test_vim/test_vim.c	1
 utils/test/src/ui/cli/unit/xterm/test_xterm/test_xterm.c	3
 utils/test/src/ui/gui/base_test.c	5
-utils/test/src/ui/gui/bead_test.c	6
 utils/test/src/ui/gui/busy_test.c	5
-utils/test/src/ui/gui/button_test.c	3
 utils/test/src/ui/gui/change_peek_test.c	2
 utils/test/src/ui/gui/changes_test.c	7
 utils/test/src/ui/gui/claim_test.c	3
@@ -1444,7 +1439,6 @@ utils/test/src/ui/gui/gutter_test.c	1
 utils/test/src/ui/gui/icon_file.c	2
 utils/test/src/ui/gui/icons_test.c	5
 utils/test/src/ui/gui/input_event_test.c	2
-utils/test/src/ui/gui/lights_test.c	1
 utils/test/src/ui/gui/menubar_test.c	8
 utils/test/src/ui/gui/minimap_test.c	3
 utils/test/src/ui/gui/palette_test.c	3
@@ -1458,14 +1452,12 @@ utils/test/src/ui/gui/run_test.c	6
 utils/test/src/ui/gui/runs_test.c	4
 utils/test/src/ui/gui/scrollbar_test.c	5
 utils/test/src/ui/gui/search_test.c	3
-utils/test/src/ui/gui/side_menu_test.c	2
 utils/test/src/ui/gui/sides_test.c	7
 utils/test/src/ui/gui/stages_test.c	1
 utils/test/src/ui/gui/statusbar_test.c	4
 utils/test/src/ui/gui/structure_test.c	1
 utils/test/src/ui/gui/suggest_test.c	1
 utils/test/src/ui/gui/system_test.c	10
-utils/test/src/ui/gui/tabs_test.c	4
 utils/test/src/ui/gui/terminal_test.c	1
 utils/test/src/ui/gui/test_clock.h	1
 utils/test/src/ui/gui/tests_test.c	1

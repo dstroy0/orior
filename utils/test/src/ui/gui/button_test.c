@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// button_test.c: the buttons' check: they start at rest with nothing baked; their beads' atlas arranges over the
-// block's bead part in the palette's colors; a press flattens the button's own bead over the press's time and is
-// at the last frame; the release springs it back on the bead's curve, wobbles past rest and settles there; a release
-// with no button held and a press past the buttons do nothing; and a button drawn positions its bead at its cell
+// button_test.c: the buttons' check. They start at rest with nothing baked. Their beads' atlas arranges over the
+// block's bead part in the palette's colors.
+//
+// A press flattens the button's own bead over the press's time and stops at the last frame. The release springs it
+// back on the bead's curve, wobbles past rest and stops there. A release with no button pressed and a press past the
+// buttons do nothing. A button drawn positions its bead at its cell
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/button.h"
 #include "../../../../../includes/window/frame.h"
@@ -37,6 +39,8 @@ int program_main(int word_count, char **words)
     GuiFrame frame = {0};
     EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = BUTTON_TEST_WIDTH,
                .height = BUTTON_TEST_HEIGHT, .scale = 100);
+    EMBED_CALL(gui_lights_table.display, GuiLightsCfg, .width = CLI_CHECK_MONITOR_WIDTH,
+               .height = CLI_CHECK_MONITOR_HEIGHT);
     GuiLight lights[GUI_LIGHTS_MAX];
     const unsigned int light_count =
         EMBED_CALL(gui_lights_table.lights, GuiLightsCfg, .lights = lights, .frame = &frame);
@@ -93,7 +97,7 @@ int program_main(int word_count, char **words)
                .time_ms = 5000ULL);
     cli_check(buttons.pressed == GUI_BEAD_TOOLS_MAX, "a press past the buttons does nothing");
 
-    // a button drawn with its press located is blitted at the pressed frame, the cell's top right corner off its frost
+    // the blit draws a button with its press located at the pressed frame, the cell's top right corner off its frost
     GuiRaster raster;
     cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &raster, .width = 120u, .height = 120u,
                          .part = GUI_BLOCK_ICON_WORK),

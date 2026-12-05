@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tabs_test.c: the tabs row's check: a tab whose text has changes not saved is wider by the dot and the gap after it,
-// the dot drawn before its name in the hover's color, and a tab whose close waits on a second shows ×? for its close
-// mark, which is wider and still at the tab's right
+// tabs_test.c: the tabs row's check. A tab whose text has changes not saved is wider by the dot and the gap after it.
+// The dot is before its name in the hover's color. A tab whose close waits on a second shows ×? for its close mark,
+// which is wider and still at the tab's right
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/tabs.h"
 #include "../cli/cli_check.h"
@@ -44,7 +44,7 @@ int program_main(int word_count, char **words)
     GuiFrame frame = {0};
     EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &frame, .width = 1440u, .height = 920u, .scale = 100);
     cli_check(frame.tabs.width > 0, "the frame positions a tabs row");
-    // the same file's view as it opened, changed, and changed with its close waiting
+    // the same file's view as it opened, changed, and changed with its close on a wait
     static const char *const s_keys[3] = {"check:plain", "check:changed", "check:waiting"};
     for (unsigned int at = 0u; at < 3u; at += 1u)
     {
@@ -122,8 +122,8 @@ int program_main(int word_count, char **words)
     cli_check((risen.y == frame.tabs_row.y + GUI_TAB_CLEAR) &&
                   (risen.height == frame.tabs_row.height - GUI_TAB_CLEAR - 1) && (risen.y < frame.tabs.y),
               "halfway through the claim a tab is whole in the row risen out of the work's head");
-    // the tabs' beads bake at the row's rest, and keep their bake as the claim moves the row and as a side pane
-    // slides in beside it
+    // The tabs' beads bake at the row's rest. They keep their bake as the claim moves the row and as a side pane slides
+    // in beside it
     GuiButtons buttons;
     EMBED_CALL(gui_buttons.init, GuiButtonsCfg, .buttons = &buttons);
     GuiAutohideNumbers at_rest = frame.claim;
@@ -132,8 +132,10 @@ int program_main(int word_count, char **words)
     (void)EMBED_CALL(gui_tabs_glyphs_frame.draw, GuiTabsGlyphsFrameCfg, .glyphs = &glyphs, .frame = &frame,
                      .raster = &raster, .palette = palette, .buttons = &buttons, .time_ms = 1000ULL);
     const GuiRect origin = buttons.atlas.origin[0];
-    cli_check((buttons.atlas.baked == 7u) && (origin.width > 0), "the three tabs' beads bake at the row's rest");
-    // the bar and the strip back, the work halfway to giving them their insets: the row moves, the beads' cells do not
+    cli_check((buttons.atlas.baked[0] != 0u) && (buttons.atlas.baked[1] != 0u) && (buttons.atlas.baked[2] != 0u) &&
+                  (origin.width > 0),
+              "the three tabs' beads bake at the row's rest");
+    // the bar and the strip back, the work halfway to their insets: the row moves, the beads' cells do not
     GuiAutohideNumbers inset = at_rest;
     inset.claim = GUI_FIXED_ONE;
     inset.reveal_top = GUI_FIXED_ONE;

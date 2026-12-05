@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // bead.h: a bead of water on glass over a button, lit by lights its caller places. A press on a button sinks and
-// flattens its bead. The looks are baked once for each button into an atlas of frames, one frame a step of the press,
-// lit from the lights at that button's place so the glint, the caustic and the shadow move as the bead sinks. A frame
-// is a cell of two planes. The frame's blit reads the planes with integer work only, and warps what lies under the
-// bead through its refraction. The atlas's pixels, the lights and the four colors are the caller's (bead.c)
+// flattens its bead. The bake puts the looks of each button into an atlas of frames, one frame a step of the press.
+// The lights at the place of that button light each frame. Thus the glint, the caustic and the shadow move as the bead
+// sinks.
+//
+// A frame is a cell of two planes. The frame's blit reads the planes with integer work only, and warps what lies under
+// the bead through its refraction. The atlas's pixels, the lights and the four colors are the caller's (bead.c)
 #ifndef GUI_GLASS_BEAD_H
 #define GUI_GLASS_BEAD_H
 #include "../raster/raster.h"
@@ -74,13 +76,14 @@ typedef struct
 //   - the shape of the beads and, for tabs, the radius of their top corners in pixels.
 //   - the width and height of the cell, and the row stride of each plane.
 //   - how many buttons it holds frames for. Each button has the top left of its cell in the pixels of the caller.
-//     It also has its own width and height, 0 for those of the largest. Its bead sits from that corner inside the margin.
+//     It also has its own width and height, 0 for those of the largest. Its bead sits from that corner inside the
+//     margin.
 //   - the lights, and the four colors of the bead that they light it with.
-//   - a bit a button, which the bake of its frames sets.
+//   - for each button, a bit a frame, which the bake of that frame sets.
 //
 // The rows of the raster hold, in order, the frames of each button, each frame plane A then plane B. Then come three
-// patches with the reach as a margin, and three planes of float work for the bake. The patches are the own scratch of
-// the blit. The frames of a button bake the first time that the bead goes onto it
+// patches with the reach as a margin, and four planes of float work for the bake. The patches are the own scratch of
+// the blit. A frame of a button bakes the first time that the blit draws it
 typedef struct
 {
     GuiRaster cells;
@@ -99,8 +102,9 @@ typedef struct
     unsigned int lights;
     GuiColor color[GUI_BEAD_COLORS];
     unsigned int made;
-    unsigned int baked;
+    unsigned int baked[GUI_BEAD_TOOLS_MAX];
 } GuiBeadAtlas;
+_Static_assert(GUI_BEAD_FRAMES <= 32u, "GuiBeadAtlas: the frames of a button are more than the bits of its baked word");
 
 // an atlas with nothing arranged or baked
 void gui_bead_init(const GuiBeadBakeCfg *args);
@@ -115,8 +119,9 @@ unsigned long long gui_bead_bytes(const GuiBeadBakeCfg *args);
 // The result is 1, or 0 where there are no pixels or a size is 0. It is also 0 where the cell is too tall, the reach
 // is below 3 or there are too many tools.
 //
-// A button whose frames had a bake for the same sizes, shape, place, lights and colors keeps them. Any other button
-// bakes again when the bead next goes onto it
+// A button keeps its baked frames while the sizes, its own width and height, the shape, the lights and the colors
+// stay. A move of the button alone keeps them, lit from the place that they baked at. A button with no frame baked
+// takes its new place. Each other frame bakes again when the blit next draws it
 int gui_bead_bake(const GuiBeadBakeCfg *args);
 // the frames of the button `tool`, baked where they are not yet. The result is 1, or 0 where the atlas has no
 // arrangement
@@ -125,7 +130,7 @@ int gui_bead_tool_bake(const GuiBeadBlitCfg *args);
 unsigned int gui_bead_frame(const GuiBeadCfg *args);
 // the frame `frame` of the button `tool`, blitted with the top left of the cell at x, y on `raster`, at `opacity` of
 // 255. It stays inside `clip` where that is not empty.
-// The call bakes the frames of the button where they are not yet. It copies the patch under the cell into the scratch
+// The call bakes that one frame of the button where it is not yet. It copies the patch under the cell into the scratch
 // of the atlas. It frosts the patch, reads it through the refraction, mixes it and lights it
 void gui_bead_blit(const GuiBeadBlitCfg *args);
 

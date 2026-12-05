@@ -7,6 +7,7 @@
 // The window's own state is what moves on the screen, and the side_menu's displayed tool. Also whether the editor
 // takes the keys, and the settings that it draws with. Last, the rows' scroll offsets, and the marks that the
 // pointer leaves on them
+#include "../../../includes/window/lights.h"
 #include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
@@ -122,6 +123,8 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     args->window->scroll_top_sent = ~0ULL;
     args->window->display_width = args->display_width;
     args->window->display_height = args->display_height;
+    // the lights placed over the largest monitor, once: a size of the window moves no light
+    EMBED_CALL(gui_lights_table.display, GuiLightsCfg, .width = args->display_width, .height = args->display_height);
     return 1;
 }
 

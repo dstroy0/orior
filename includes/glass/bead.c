@@ -1,25 +1,32 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// bead.c: the bead of water baked and blitted. The bake runs once for a button. It positions a dome over the button,
-// reads its normals, refracts a ray down through the water, and lights the dome from each of the caller's lights at
-// the button's place: a glint where a light mirrors, a caustic crescent on the edge away from it, a dark rim where
-// the dome turns away, and a shadow cast away from it on the glass. A pressed frame sinks and flattens the dome, so
-// the glint slides, the caustic draws in and the shadow tightens, as a real button moves under a light. The blit
-// does integer work only. It copies the patch under the cell, frosts the copy with box passes of four, reads each
-// pixel through its offsets, mixes the sharp and the frosted reads by the plane's share, and positions the light over in
-// sixteen-bit lanes of a sixty-four-bit word
+// bead.c: the bead of water baked and blitted. The bake runs once for a frame of a button. It positions a dome over
+// the button and reads its normals. It refracts a ray down through the water. Each of the caller's lights at the
+// button's place lights the dome:
+//   - a glint where a light mirrors.
+//   - a caustic crescent on the edge away from it.
+//   - a dark rim where the dome turns away.
+//   - a shadow on the glass, away from it.
+//
+// A pressed frame sinks and flattens the dome. Thus the glint slides, the caustic draws in and the shadow tightens, as
+// a real button moves under a light.
+//
+// The blit does integer work only. It copies the patch under the cell and frosts the copy with box passes of four. It
+// reads each pixel through its offsets, and mixes the sharp and the frosted reads by the plane's share. It positions
+// the light over in sixteen-bit lanes of a sixty-four-bit word
 #include "bead.h"
 
 #include "../arith/arith.h"
 #include "memoria_operor/memoria_operor.h"
+
+_Static_assert((int)GUI_BEAD_SHAPE_POWER == 3, "bead_distance: the outline's power is not the cube that it takes");
 
 // The most pixels that an offset reaches. In eighths it is no more than a signed byte holds
 #define BEAD_OFFSET_MAX 15.0
 // the lanes of a spread pixel: blue at bit 0, red at 16, green at 32 and alpha at 48, a byte each
 #define BEAD_LANES 0x00ff00ff00ff00ffULL
 #define BEAD_LANE_CARRY 0x0001000100010001ULL
-// the rim's power, and the share of the rim that is all round, the rest on the side away from the light
-#define BEAD_RIM_POWER 2.0
+// the share of the rim that is all round, the rest on the side away from the light
 #define BEAD_RIM_ROUND 0.4
 // the caustic's band center at rest and its shift with the press, each a share of the way in, and its width
 #define BEAD_CAUSTIC_CENTER 0.18
@@ -223,10 +230,12 @@ EMBED_INLINE double bead_distance(const BeadCtx *args)
         const double nearer = (edge_x > edge_y) ? edge_x : edge_y;
         return arith_root((outside_x * outside_x) + (outside_y * outside_y)) + ((nearer < 0.0) ? nearer : 0.0);
     }
+    // the superellipse's power is three: each side's share is a cube, and their sum's root is the cube root
     const double half = (half_width < half_height) ? half_width : half_height;
-    const double reach = arith_pow(arith_pow(across / half_width, GUI_BEAD_SHAPE_POWER) +
-                                       arith_pow(arith_abs(down) / half_height, GUI_BEAD_SHAPE_POWER),
-                                   1.0 / GUI_BEAD_SHAPE_POWER);
+    const double share_x = across / half_width;
+    const double share_y = arith_abs(down) / half_height;
+    const double reach =
+        arith_pow((share_x * share_x * share_x) + (share_y * share_y * share_y), 1.0 / GUI_BEAD_SHAPE_POWER);
     return (reach - 1.0) * half;
 }
 
@@ -361,6 +370,7 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
     const double sink = side * GUI_BEAD_SINK * share;
     float *const height = EMBED_CALL(bead_work, BeadCtx, .atlas = atlas, .plane = 0u);
     float *const cover = EMBED_CALL(bead_work, BeadCtx, .atlas = atlas, .plane = 1u);
+    float *const distances = EMBED_CALL(bead_work, BeadCtx, .atlas = atlas, .plane = 3u);
     for (unsigned int y = 0u; y < cell_height; y += 1u)
     {
         for (unsigned int x = 0u; x < cell_width; x += 1u)
@@ -370,6 +380,7 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
             const double distance =
                 EMBED_CALL(bead_distance, BeadCtx, .width = width, .height = height_of, .shape = atlas->shape,
                            .radius = atlas->radius, .across = across, .down = down, .share = share);
+            distances[(y * stride) + x] = (float)distance;
             cover[(y * stride) + x] =
                 (float)EMBED_CALL(bead_held, BeadCtx, .value = 0.5 - distance, .low = 0.0, .high = 1.0);
             height[(y * stride) + x] = (distance < 0.5)
@@ -378,8 +389,13 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
                                            : 0.0f;
         }
     }
+    // a tab casts no shadow, and thus it blurs no cover
+    const int tab = atlas->shape == GUI_BEAD_SHAPE_TAB;
     const double sigma = side * BEAD_SHADOW_SPREAD * (1.0 - (BEAD_SHADOW_SPREAD_PRESSED * share));
-    EMBED_CALL(bead_shadow_blur, BeadCtx, .atlas = atlas, .sigma = (sigma < 0.5) ? 0.5 : sigma);
+    if (!tab)
+    {
+        EMBED_CALL(bead_shadow_blur, BeadCtx, .atlas = atlas, .sigma = (sigma < 0.5) ? 0.5 : sigma);
+    }
     // the way of each light from the center of the bead, and where it casts the shadow of the bead. That is away from
     // it, as far as the height of the bead above the glass lets it
     const double lift = arith_max(top - sink, 0.0) * BEAD_SHADOW_LIFT;
@@ -403,7 +419,6 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
     }
     // a tab is clear glass on the row. It casts no shadow, bends no light and frosts no halo. Its rim darkens half as
     // much as the rim of a dome. Its glint lies on its curved edges, with a faint sheen on its flat top
-    const int tab = atlas->shape == GUI_BEAD_SHAPE_TAB;
     const double shadow_strength = tab ? 0.0 : 1.0 - (BEAD_SHADOW_FADE_PRESSED * share);
     const double rim_strength = tab ? 0.5 : 1.0;
     const double glint_flat = tab ? BEAD_GLINT_FLAT_TAB : BEAD_GLINT_FLAT;
@@ -422,66 +437,11 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
         for (unsigned int x = 0u; x < cell_width; x += 1u)
         {
             const double covered = (double)cover[(y * stride) + x];
-            const double across = ((double)x + 0.5) - center_x;
-            const double down = ((double)y + 0.5) - center_y;
-            const double distance =
-                EMBED_CALL(bead_distance, BeadCtx, .width = width, .height = height_of, .shape = atlas->shape,
-                           .radius = atlas->radius, .across = across, .down = down, .share = share);
-            // the normal from the heights either side, the height its length up
-            const double slope_x = (EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x + 1.0, .down = (double)y) -
-                                    EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x - 1.0, .down = (double)y)) / 2.0;
-            const double slope_y = (EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x, .down = (double)y + 1.0) -
-                                    EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x, .down = (double)y - 1.0)) / 2.0;
-            const BeadWay normal = bead_unit((BeadWay){-slope_x, -slope_y, 1.0});
-            // the ray down through the water: Snell's law, the ray bent toward the normal, read where it meets the
-            // glass
-            int offset_x = 0;
-            int offset_y = 0;
-            if ((covered > 0.0) && !tab)
-            {
-                const double cosine = normal.z;
-                const double bent = 1.0 - (eta * eta * (1.0 - (cosine * cosine)));
-                const double factor = (eta * cosine) - arith_root((bent > 0.0) ? bent : 0.0);
-                const double ray_z = -eta + (factor * normal.z);
-                const double travel = (double)height[(y * stride) + x] / ((ray_z < -0.01) ? -ray_z : 0.01);
-                // The read point stays a pixel inside the reach. Then the four pixels that the blit weighs round it lie
-                // on the patch
-                const double held = arith_min(reach - 1.0, BEAD_OFFSET_MAX);
-                const double read_x =
-                    EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.x * travel, .low = -held, .high = held);
-                const double read_y =
-                    EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.y * travel, .low = -held, .high = held);
-                // an offset in eighths within BEAD_OFFSET_MAX is a small int
-                offset_x = (int)arith_round_whole(read_x * (double)GUI_BEAD_EIGHTHS);
-                offset_y = (int)arith_round_whole(read_y * (double)GUI_BEAD_EIGHTHS);
-            }
-            // the light from each light. That is the glint where the dome mirrors it to the eye, and the caustic on
-            // the edge away from it. Then the shadow that it casts. The lit point is at the height of the dome less the sink
-            const double lit_z = (double)height[(y * stride) + x] - sink;
-            const double in = EMBED_CALL(bead_held, BeadCtx, .value = -distance / (side / 2.0), .low = 0.0, .high = 1.0);
-            const double band = (in - caustic_center) / BEAD_CAUSTIC_WIDTH;
-            const double banded = arith_exp(-(band * band));
-            // water reflects little at the top of the dome, and nearly all at a low angle
-            const double grazing = (1.0 - normal.z) * (1.0 - normal.z);
-            const double fresnel = glint_flat + ((1.0 - glint_flat) * grazing);
-            double glint = 0.0;
-            double caustic = 0.0;
-            double facing_away = 0.0;
+            const double distance = (double)distances[(y * stride) + x];
+            // the shadow that each light casts, away from it. A tab casts none
             double unshaded = 1.0;
-            for (unsigned int at = 0u; at < atlas->lights; at += 1u)
+            for (unsigned int at = 0u; (at < atlas->lights) && !tab; at += 1u)
             {
-                const GuiLight light = atlas->light[at];
-                const BeadWay toward = bead_unit((BeadWay){light.x - ((double)origin.x + (double)x + 0.5),
-                                                           light.y - ((double)origin.y + (double)y + 0.5),
-                                                           light.z - lit_z});
-                const BeadWay half = bead_unit((BeadWay){toward.x, toward.y, toward.z + 1.0});
-                const double mirrored =
-                    arith_max((normal.x * half.x) + (normal.y * half.y) + (normal.z * half.z), 0.0);
-                glint += light.strength * BEAD_GLINT_LEVEL * fresnel * arith_pow(mirrored, sharp);
-                const BeadWay away = bead_unit((BeadWay){-toward.x, -toward.y, 0.0});
-                const double facing = arith_max((normal.x * away.x) + (normal.y * away.y), 0.0);
-                caustic += light.strength * facing * banded;
-                facing_away = (light.strength * facing > facing_away) ? light.strength * facing : facing_away;
                 const double cast = EMBED_CALL(bead_blur_at, BeadCtx, .atlas = atlas,
                                                .across = (double)x - arith_round(drop_x[at]),
                                                .down = (double)y - arith_round(drop_y[at]));
@@ -491,18 +451,89 @@ EMBED_INLINE void bead_frame_bake(const BeadCtx *args)
             const double halo = EMBED_CALL(bead_held, BeadCtx, .value = 1.0 - (outside / pad), .low = 0.0, .high = 1.0);
             const double mix = tab ? 0.0 : ((1.0 - covered) * halo * halo);
             const double shadow = (1.0 - unshaded) * shadow_strength * (1.0 - covered);
-            // the rim darkens where the dome turns away from the eye, max on the side away from the light
-            const double rim = arith_pow(1.0 - normal.z, BEAD_RIM_POWER) * covered * rim_strength *
-                               (BEAD_RIM_ROUND + ((1.0 - BEAD_RIM_ROUND) * facing_away));
             GuiColor lit = 0u;
             lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit, .share = shadow, .color = atlas->color[GUI_BEAD_COLOR_SHADOW]);
-            lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit, .share = rim, .color = atlas->color[GUI_BEAD_COLOR_RIM]);
-            lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit,
-                             .share = EMBED_CALL(bead_held, BeadCtx, .value = caustic * covered, .low = 0.0, .high = 1.0),
-                             .color = atlas->color[GUI_BEAD_COLOR_CAUSTIC]);
-            lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit,
-                             .share = EMBED_CALL(bead_held, BeadCtx, .value = glint * glint_strength * covered, .low = 0.0, .high = 1.0),
-                             .color = atlas->color[GUI_BEAD_COLOR_GLINT]);
+            // A pixel that the bead does not cover takes no light of the bead, and it reads itself. Its halo and its
+            // shadow are all of it
+            int offset_x = 0;
+            int offset_y = 0;
+            if (covered > 0.0)
+            {
+                // the normal from the heights either side, the height its length up
+                const double slope_x =
+                    (EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x + 1.0, .down = (double)y) -
+                     EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x - 1.0,
+                                .down = (double)y)) /
+                    2.0;
+                const double slope_y =
+                    (EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x, .down = (double)y + 1.0) -
+                     EMBED_CALL(bead_height_at, BeadCtx, .atlas = atlas, .across = (double)x,
+                                .down = (double)y - 1.0)) /
+                    2.0;
+                const BeadWay normal = bead_unit((BeadWay){-slope_x, -slope_y, 1.0});
+                // the ray down through the water: Snell's law, the ray bent toward the normal, read where it meets the
+                // glass. A tab bends no light
+                if (!tab)
+                {
+                    const double cosine = normal.z;
+                    const double bent = 1.0 - (eta * eta * (1.0 - (cosine * cosine)));
+                    const double factor = (eta * cosine) - arith_root((bent > 0.0) ? bent : 0.0);
+                    const double ray_z = -eta + (factor * normal.z);
+                    const double travel = (double)height[(y * stride) + x] / ((ray_z < -0.01) ? -ray_z : 0.01);
+                    // The read point stays a pixel inside the reach. Then the four pixels that the blit weighs round it
+                    // lie on the patch
+                    const double held = arith_min(reach - 1.0, BEAD_OFFSET_MAX);
+                    const double read_x =
+                        EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.x * travel, .low = -held, .high = held);
+                    const double read_y =
+                        EMBED_CALL(bead_held, BeadCtx, .value = factor * normal.y * travel, .low = -held, .high = held);
+                    // an offset in eighths within BEAD_OFFSET_MAX is a small int
+                    offset_x = (int)arith_round_whole(read_x * (double)GUI_BEAD_EIGHTHS);
+                    offset_y = (int)arith_round_whole(read_y * (double)GUI_BEAD_EIGHTHS);
+                }
+                // the light from each light. That is the glint where the dome mirrors it to the eye, and the caustic on
+                // the edge away from it. The lit point is at the height of the dome less the sink
+                const double lit_z = (double)height[(y * stride) + x] - sink;
+                const double in =
+                    EMBED_CALL(bead_held, BeadCtx, .value = -distance / (side / 2.0), .low = 0.0, .high = 1.0);
+                const double band = (in - caustic_center) / BEAD_CAUSTIC_WIDTH;
+                const double banded = arith_exp(-(band * band));
+                // water reflects little at the top of the dome, and nearly all at a low angle
+                const double turned = 1.0 - normal.z;
+                const double fresnel = glint_flat + ((1.0 - glint_flat) * turned * turned);
+                double glint = 0.0;
+                double caustic = 0.0;
+                double facing_away = 0.0;
+                for (unsigned int at = 0u; at < atlas->lights; at += 1u)
+                {
+                    const GuiLight light = atlas->light[at];
+                    const BeadWay toward =
+                        bead_unit((BeadWay){light.x - ((double)origin.x + (double)x + 0.5),
+                                            light.y - ((double)origin.y + (double)y + 0.5), light.z - lit_z});
+                    const BeadWay half = bead_unit((BeadWay){toward.x, toward.y, toward.z + 1.0});
+                    const double mirrored =
+                        arith_max((normal.x * half.x) + (normal.y * half.y) + (normal.z * half.z), 0.0);
+                    glint += light.strength * BEAD_GLINT_LEVEL * fresnel * arith_pow(mirrored, sharp);
+                    const BeadWay away = bead_unit((BeadWay){-toward.x, -toward.y, 0.0});
+                    const double facing = arith_max((normal.x * away.x) + (normal.y * away.y), 0.0);
+                    caustic += light.strength * facing * banded;
+                    facing_away = (light.strength * facing > facing_away) ? light.strength * facing : facing_away;
+                }
+                // the rim darkens where the dome turns away from the eye, max on the side away from the light. Its
+                // power is the square
+                const double rim = turned * turned * covered * rim_strength *
+                                   (BEAD_RIM_ROUND + ((1.0 - BEAD_RIM_ROUND) * facing_away));
+                lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit, .share = rim,
+                                 .color = atlas->color[GUI_BEAD_COLOR_RIM]);
+                lit = EMBED_CALL(
+                    bead_light_over, BeadCtx, .had = lit,
+                    .share = EMBED_CALL(bead_held, BeadCtx, .value = caustic * covered, .low = 0.0, .high = 1.0),
+                    .color = atlas->color[GUI_BEAD_COLOR_CAUSTIC]);
+                lit = EMBED_CALL(bead_light_over, BeadCtx, .had = lit,
+                                 .share = EMBED_CALL(bead_held, BeadCtx, .value = glint * glint_strength * covered,
+                                                     .low = 0.0, .high = 1.0),
+                                 .color = atlas->color[GUI_BEAD_COLOR_GLINT]);
+            }
             // shares of 255, rounded, are bytes
             const unsigned int mix_byte = (unsigned int)((mix * 255.0) + 0.5);
             const unsigned int cover_byte = (unsigned int)((covered * 255.0) + 0.5);
@@ -521,7 +552,7 @@ void gui_bead_init(const GuiBeadBakeCfg *args)
 {
     GuiBeadAtlas *const atlas = args->atlas;
     atlas->made = 0u;
-    atlas->baked = 0u;
+    memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
     atlas->tools = 0u;
     atlas->lights = 0u;
     atlas->shape = GUI_BEAD_SHAPE_DOME;
@@ -541,12 +572,12 @@ EMBED_INLINE int bead_sizes_refused(const GuiBeadBakeCfg *args)
 }
 
 // the rows the atlas's raster holds for the sizes: each button's frames, two planes a frame. The three patches with
-// the reach as a margin; and the three planes of float work
+// the reach as a margin; and the four planes of float work: the heights, the cover, the blur and the distances
 EMBED_INLINE unsigned int bead_rows(const GuiBeadBakeCfg *args)
 {
     const unsigned int cell_height = args->height + (2u * args->pad);
     return (args->tools * GUI_BEAD_FRAMES * 2u * cell_height) + (3u * (cell_height + (2u * args->reach))) +
-           (3u * cell_height);
+           (4u * cell_height);
 }
 
 unsigned long long gui_bead_bytes(const GuiBeadBakeCfg *args)
@@ -568,7 +599,7 @@ int gui_bead_bake(const GuiBeadBakeCfg *args)
     if (bead_sizes_refused(args) || (args->pixels == NULL))
     {
         atlas->made = 0u;
-        atlas->baked = 0u;
+        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
         return 0;
     }
     // the raster arranged again for new sizes, every button's frames unbaked
@@ -576,7 +607,7 @@ int gui_bead_bake(const GuiBeadBakeCfg *args)
         (atlas->pad != args->pad) || (atlas->reach != args->reach) || (atlas->tools != args->tools))
     {
         atlas->made = 0u;
-        atlas->baked = 0u;
+        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
         atlas->width = args->width;
         atlas->height = args->height;
         atlas->pad = args->pad;
@@ -610,19 +641,36 @@ int gui_bead_bake(const GuiBeadBakeCfg *args)
         relit = relit || (atlas->color[at] != colors[at]);
         atlas->color[at] = colors[at];
     }
-    atlas->baked = relit ? 0u : atlas->baked;
-    // a button moved or sized anew unbakes its own frames
+    if (relit)
+    {
+        memor.set(&(MemoriaCfg){.dst = atlas->baked, .val = 0, .bytes = sizeof(atlas->baked)});
+    }
+    // A button sized anew unbakes its own frames. A button moved alone keeps them and the place that they baked at. A
+    // button with no frame baked takes its new place
     for (unsigned int tool = 0u; tool < args->tools; tool += 1u)
     {
         const GuiRect origin = args->cells[tool];
-        if ((atlas->origin[tool].x != origin.x) || (atlas->origin[tool].y != origin.y) ||
-            (atlas->origin[tool].width != origin.width) || (atlas->origin[tool].height != origin.height))
+        if ((atlas->origin[tool].width != origin.width) || (atlas->origin[tool].height != origin.height))
         {
-            atlas->baked &= ~(1u << tool);
+            atlas->baked[tool] = 0u;
+        }
+        if (atlas->baked[tool] == 0u)
+        {
             atlas->origin[tool] = origin;
         }
     }
     return 1;
+}
+
+// The frame `frame` of the button `tool`, baked where it is not yet
+EMBED_INLINE void bead_frame_ready(const BeadCtx *args)
+{
+    GuiBeadAtlas *const atlas = args->atlas;
+    if ((atlas->baked[args->tool] & (1u << args->frame)) == 0u)
+    {
+        EMBED_CALL(bead_frame_bake, BeadCtx, .atlas = atlas, .tool = args->tool, .frame = args->frame);
+        atlas->baked[args->tool] |= 1u << args->frame;
+    }
 }
 
 int gui_bead_tool_bake(const GuiBeadBlitCfg *args)
@@ -632,15 +680,10 @@ int gui_bead_tool_bake(const GuiBeadBlitCfg *args)
     {
         return 0;
     }
-    if ((atlas->baked & (1u << args->tool)) != 0u)
-    {
-        return 1;
-    }
     for (unsigned int frame = 0u; frame < GUI_BEAD_FRAMES; frame += 1u)
     {
-        EMBED_CALL(bead_frame_bake, BeadCtx, .atlas = atlas, .tool = args->tool, .frame = frame);
+        EMBED_CALL(bead_frame_ready, BeadCtx, .atlas = atlas, .tool = args->tool, .frame = frame);
     }
-    atlas->baked |= 1u << args->tool;
     return 1;
 }
 
@@ -683,10 +726,11 @@ void gui_bead_blit(const GuiBeadBlitCfg *args)
 {
     GuiBeadAtlas *const atlas = args->atlas;
     GuiRaster *const raster = args->raster;
-    if ((args->opacity == 0u) || (args->frame >= GUI_BEAD_FRAMES) || !gui_bead_tool_bake(args))
+    if ((args->opacity == 0u) || (args->frame >= GUI_BEAD_FRAMES) || !atlas->made || (args->tool >= atlas->tools))
     {
         return;
     }
+    EMBED_CALL(bead_frame_ready, BeadCtx, .atlas = atlas, .tool = args->tool, .frame = args->frame);
     // the cell's sides are far inside an int
     const int reach = (int)atlas->reach;
     GuiRect on = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
