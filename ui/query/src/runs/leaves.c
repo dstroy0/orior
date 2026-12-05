@@ -396,27 +396,27 @@ void query_leaf_show(const QueryPathTreeCtx *args)
             mmgr_line_put(args->displayed, name);
             mmgr_line_ch(args->displayed, ':');
             EMBED_CALL(query_render, LeavesCtx, .diff_read = &diff, .changes = changes, .displayed = args->displayed);
-            g_platform_guard->persistent_buf_release((void *)diff.before, g_query_owner);
-            g_platform_guard->persistent_buf_release(diff.before_length, g_query_owner);
-            g_platform_guard->persistent_buf_release((void *)diff.after, g_query_owner);
-            g_platform_guard->persistent_buf_release(diff.after_length, g_query_owner);
-            g_platform_guard->persistent_buf_release(diff.reach, g_query_owner);
-            g_platform_guard->persistent_buf_release(diff.band, g_query_owner);
-            g_platform_guard->persistent_buf_release(diff.change, g_query_owner);
-            g_platform_guard->persistent_buf_release((void *)diff.change_line, g_query_owner);
-            g_platform_guard->persistent_buf_release(diff.change_length, g_query_owner);
+            g_platform_guard->buf_release((void *)diff.before, g_query_owner);
+            g_platform_guard->buf_release(diff.before_length, g_query_owner);
+            g_platform_guard->buf_release((void *)diff.after, g_query_owner);
+            g_platform_guard->buf_release(diff.after_length, g_query_owner);
+            g_platform_guard->buf_release(diff.reach, g_query_owner);
+            g_platform_guard->buf_release(diff.band, g_query_owner);
+            g_platform_guard->buf_release(diff.change, g_query_owner);
+            g_platform_guard->buf_release((void *)diff.change_line, g_query_owner);
+            g_platform_guard->buf_release(diff.change_length, g_query_owner);
             memor.set(&(MemoriaCfg){.dst = (&diff), .val = 0, .bytes = sizeof(diff)});
             return;
         }
-        g_platform_guard->persistent_buf_release((void *)diff.before, g_query_owner);
-        g_platform_guard->persistent_buf_release(diff.before_length, g_query_owner);
-        g_platform_guard->persistent_buf_release((void *)diff.after, g_query_owner);
-        g_platform_guard->persistent_buf_release(diff.after_length, g_query_owner);
-        g_platform_guard->persistent_buf_release(diff.reach, g_query_owner);
-        g_platform_guard->persistent_buf_release(diff.band, g_query_owner);
-        g_platform_guard->persistent_buf_release(diff.change, g_query_owner);
-        g_platform_guard->persistent_buf_release((void *)diff.change_line, g_query_owner);
-        g_platform_guard->persistent_buf_release(diff.change_length, g_query_owner);
+        g_platform_guard->buf_release((void *)diff.before, g_query_owner);
+        g_platform_guard->buf_release(diff.before_length, g_query_owner);
+        g_platform_guard->buf_release((void *)diff.after, g_query_owner);
+        g_platform_guard->buf_release(diff.after_length, g_query_owner);
+        g_platform_guard->buf_release(diff.reach, g_query_owner);
+        g_platform_guard->buf_release(diff.band, g_query_owner);
+        g_platform_guard->buf_release(diff.change, g_query_owner);
+        g_platform_guard->buf_release((void *)diff.change_line, g_query_owner);
+        g_platform_guard->buf_release(diff.change_length, g_query_owner);
         memor.set(&(MemoriaCfg){.dst = (&diff), .val = 0, .bytes = sizeof(diff)});
     }
     mmgr_line_put(args->displayed, name);
@@ -476,7 +476,7 @@ EMBED_INLINE void query_leaf_printed(const LeavesCtx *args)
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = text);
     }
-    g_platform_guard->persistent_buf_release(text, g_query_owner);
+    g_platform_guard->buf_release(text, g_query_owner);
 }
 
 // the answer for the file `what`: yes where the run leaves every file, no where it leaves none, else the `prompter`'s

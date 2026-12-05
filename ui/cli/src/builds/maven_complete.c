@@ -71,7 +71,7 @@ EMBED_INLINE void complete_properties_with(const MavenCompleteCtx *args, CliComp
                    .value_size = cell->model.name_size[at], .type = "constant",
                    .detail = cell->model.text + cell->model.value_at[at], .detail_size = cell->model.value_size[at]);
     }
-    g_platform_guard->persistent_buf_release(cell->model.name_at, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(cell->model.name_at, g_cli_maven_model_owner);
     cell->model = (CliMavenModel){NULL, NULL, NULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, 0, 0, NULL, 0u, 0u};
     for (unsigned int at = 0u; at < 11u; at += 1u)
     {
@@ -102,7 +102,7 @@ EMBED_INLINE void complete_properties(const MavenCompleteCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     complete_properties_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(cell, g_cli_maven_model_owner);
 }
 
 // the elements the element left open before `end` may contain, put after `token`, each written with its closing tag
@@ -113,7 +113,7 @@ EMBED_INLINE void complete_elements(const MavenCompleteCtx *args)
     const char *token = args->token;
     unsigned long long token_size = args->token_size;
     CliCompletions *items = args->items;
-    g_platform_guard->persistent_buf_release(args->xml->element, g_cli_xml_owner);
+    g_platform_guard->buf_release(args->xml->element, g_cli_xml_owner);
     *args->xml = (CliXml){args->xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
     EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = text, .size = args->end,
                .xml_out = args->xml);
@@ -252,7 +252,7 @@ EMBED_INLINE void complete_repository(const MavenCompleteCtx *args)
                    .value_size = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES}), .type = "module",
                    .detail = cli_message("maven-complete.local-repository"), .detail_size = 16u);
     }
-    g_platform_guard->persistent_buf_release(folders, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(folders, g_cli_maven_model_owner);
 }
 
 // `size` bytes of a group joined to `repository` with its dots as slashes into `out`
@@ -278,7 +278,7 @@ EMBED_INLINE void complete_coordinates(const MavenCompleteCtx *args)
     {
         return;
     }
-    g_platform_guard->persistent_buf_release(args->xml->element, g_cli_xml_owner);
+    g_platform_guard->buf_release(args->xml->element, g_cli_xml_owner);
     *args->xml = (CliXml){args->xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
     EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = text, .size = args->tag_end,
                .xml_out = args->xml);
@@ -405,7 +405,7 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
     else if (EMBED_CALL(cli_text_size_suffix.ends, CliTextSizeSuffixCfg, .text = lead, .size = comment_prefix_size,
                         .suffix = "</"))
     {
-        g_platform_guard->persistent_buf_release(xml->element, g_cli_xml_owner);
+        g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
         *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
         EMBED_CALL(cli_maven_xml_text_internal.xml_parse, CliMavenXmlTextCtx, .text = args->text, .size = token - 2u,
                    .xml_out = xml);
@@ -464,7 +464,7 @@ static void cli_maven_complete_with(const CliMavenTextSizeCtx *args, CliXml *xml
             }
         }
     }
-    g_platform_guard->persistent_buf_release(xml->element, g_cli_xml_owner);
+    g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
     *xml = (CliXml){xml->text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
 }
 
@@ -479,6 +479,6 @@ void cli_maven_complete(const CliMavenTextSizeCtx *args)
     memor.set(&(MemoriaCfg){.dst = xml, .val = 0, .bytes = sizeof(*xml)});
     cli_maven_complete_with(args, xml);
     // the call gives back the lists of its last parse, then the cell
-    g_platform_guard->persistent_buf_release(xml->element, g_cli_xml_owner);
-    g_platform_guard->persistent_buf_release(xml, g_cli_xml_owner);
+    g_platform_guard->buf_release(xml->element, g_cli_xml_owner);
+    g_platform_guard->buf_release(xml, g_cli_xml_owner);
 }

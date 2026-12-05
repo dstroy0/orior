@@ -193,6 +193,6 @@ void cli_git_repositories(const CliGitRootFoundRepositoriesCfg *args)
         EMBED_CALL(cli_repository_append, GitRepositoriesCtx, .found = args->found_repositories_pointer,
                    .relative = relative, .folder = search->nested[at]);
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    g_platform_guard->buf_release(cell, g_cli_git_owner);
     EMBED_CALL(cli_git_text.text_end, CliGitTextCfg, .text = &args->found_repositories_pointer->text);
 }

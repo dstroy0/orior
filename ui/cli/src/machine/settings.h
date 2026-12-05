@@ -126,7 +126,7 @@ const char *cli_settings_system(void);
 int cli_settings_is_file_key(const CliSettingsKeyCfg *args);
 // the file at `path` and each file it takes, the one taken first, into `chain`, which contains nothing before. Each
 // shows by its path from `root` where it is under it, else as it is. A file not there gives none. A file taken that is
-// not there, or that a chain takes twice, is a problem. The chain's tree goes back through persistent_buf_release
+// not there, or that a chain takes twice, is a problem. The chain's tree goes back through buf_release
 // (settings.c)
 void cli_settings_chain(const CliSettingsPathCfg *args);
 // the tree's settings, its file and each file it takes, shown from the tree's top folder, into `chain` as

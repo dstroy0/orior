@@ -59,7 +59,7 @@ static void assert_full_text_pages(const char *name, unsigned int pages)
     TEST_ASSERT_EQUAL_UINT64(pages * PAGE,
                              cellul.len(&(CatenaFinitaCfg){.src = (const char *)bytes, .cap = CLI_POOL_BYTES}));
     TEST_ASSERT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = (const char *)bytes, .cap = CLI_POOL_BYTES, .byte = '!'}));
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_checks_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
 }
 
 void setUp(void)
@@ -94,21 +94,21 @@ void test_a_cell_is_allocated_from_a_pool_emptied_for_a_request(void)
     TEST_ASSERT_TRUE(cli_pool_made(64ULL << 20u));
     unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     TEST_ASSERT_NOT_NULL(cell);
-    g_platform_guard->persistent_buf_release(cell, g_checks_owner);
+    g_platform_guard->buf_release(cell, g_checks_owner);
 }
 
 void test_the_pool_is_not_emptied_while_a_cell_is_allocated(void)
 {
     unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     const int made = cli_pool_made(32ULL << 20u);
-    g_platform_guard->persistent_buf_release(cell, g_checks_owner);
+    g_platform_guard->buf_release(cell, g_checks_owner);
     TEST_ASSERT_FALSE(made);
 }
 
 void test_the_pool_is_emptied_once_the_cell_is_released(void)
 {
     unsigned char *const cell = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
-    g_platform_guard->persistent_buf_release(cell, g_checks_owner);
+    g_platform_guard->buf_release(cell, g_checks_owner);
     TEST_ASSERT_TRUE(cli_pool_made(32ULL << 20u));
 }
 
@@ -220,7 +220,7 @@ void test_a_take_is_counted_to_its_owner(void)
     void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     TEST_ASSERT_NOT_NULL(counted);
     const unsigned long long in_use = mmgr_owner_in_use(g_checks_owner);
-    g_platform_guard->persistent_buf_release(counted, g_checks_owner);
+    g_platform_guard->buf_release(counted, g_checks_owner);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(1000ULL, in_use);
 }
 
@@ -250,14 +250,14 @@ void test_the_audit_lists_the_owner_with_its_bytes(void)
     (void)mmgr_line_finish(&listing);
     const unsigned long long in_use = mmgr_owner_in_use(g_checks_owner);
     const unsigned long long list_entries = listed_in_use(s_list_result, "checks");
-    g_platform_guard->persistent_buf_release(counted, g_checks_owner);
+    g_platform_guard->buf_release(counted, g_checks_owner);
     TEST_ASSERT_EQUAL_UINT64(in_use, list_entries);
 }
 
 void test_a_released_cell_comes_off_its_owner(void)
 {
     void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
-    g_platform_guard->persistent_buf_release(counted, g_checks_owner);
+    g_platform_guard->buf_release(counted, g_checks_owner);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
@@ -265,7 +265,7 @@ void test_a_cell_answers_the_owner_it_counts_to(void)
 {
     void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
     TEST_ASSERT_EQUAL_PTR(g_checks_owner, mmgr_owner_of_buf(platform_pool_series(), counted));
-    g_platform_guard->persistent_buf_release(counted, g_checks_owner);
+    g_platform_guard->buf_release(counted, g_checks_owner);
     TEST_ASSERT_NULL(mmgr_owner_of_buf(platform_pool_series(), counted));
 }
 
@@ -360,7 +360,7 @@ void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports
     VerbaLinea out = mmgr_line_over(text, sizeof(text));
     VerbaLinea pool_line = mmgr_line_over(pool, sizeof(pool));
     void *const counted = g_platform_guard->persistent_buf_alloc(1000ULL, g_checks_owner);
-    g_platform_guard->persistent_buf_release(counted, g_checks_owner);
+    g_platform_guard->buf_release(counted, g_checks_owner);
     cli_pool_owner_usage_write(g_checks_owner, &out);
     (void)mmgr_line_finish(&out);
     mmgr_line_decimal(&pool_line, CLI_POOL_BYTES, 1u);
@@ -404,7 +404,7 @@ void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
                                   &(CarcerMovableCfg){.cell = cell, .src = s_written, .bytes = CELL_BYTES + 1u}),
                               "a write past its end");
     const size_t gap = g_platform_guard->buf_available();
-    g_platform_guard->persistent_buf_release(hole, g_checks_owner);
+    g_platform_guard->buf_release(hole, g_checks_owner);
     const unsigned long long began = cli_clock_milliseconds();
     while ((g_platform_guard->buf_available() <= gap) && ((cli_clock_milliseconds() - began) < PATIENCE_MS))
     {

@@ -373,8 +373,8 @@ CliLsp *cli_servers_owner_start(const CliServersPathLspCtx *args)
             EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
             server = NULL;
         }
-        g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
-        g_platform_guard->persistent_buf_release(spec, g_cli_servers_owner);
+        g_platform_guard->buf_release(text, g_cli_servers_owner);
+        g_platform_guard->buf_release(spec, g_cli_servers_owner);
     }
     return server;
 }

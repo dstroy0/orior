@@ -150,7 +150,7 @@ EMBED_INLINE int pane_docker_row(const ContainersPaneCtx *args)
                                 .text_out = state, .length_out = &state_length);
     if (json.node != NULL)
     {
-        g_platform_guard->persistent_buf_release(json.node, g_cli_containers_pane_owner);
+        g_platform_guard->buf_release(json.node, g_cli_containers_pane_owner);
     }
     if (!read || (row->text_length == 0ULL))
     {
@@ -326,7 +326,7 @@ EMBED_INLINE int pane_pods_read(const ContainersPaneCtx *args)
     }
     if (json.node != NULL)
     {
-        g_platform_guard->persistent_buf_release(json.node, g_cli_containers_pane_owner);
+        g_platform_guard->buf_release(json.node, g_cli_containers_pane_owner);
     }
     run->report.why_length = err_msg.at;
     return read;

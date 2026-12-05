@@ -43,7 +43,7 @@ EMBED_INLINE void run_cell_take(void)
 // the run's take given back
 EMBED_INLINE void run_cell_release(void)
 {
-    g_platform_guard->persistent_buf_release(s_run_cell, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_run_cell, g_cli_cargo_owner);
     s_run_cell = NULL;
     s_groups = NULL;
     s_order = NULL;
@@ -499,7 +499,7 @@ EMBED_INLINE int run_target_start(const CargoRunCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = run_target_start_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_cargo_owner);
+    g_platform_guard->buf_release(cell, g_cli_cargo_owner);
     return done;
 }
 
@@ -528,10 +528,10 @@ int cli_cargo_workers_start(const CliTestRunsRunInputCtx *args)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->persistent_buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
         piece = next;
     }
-    g_platform_guard->persistent_buf_release(s_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_tests.found, g_cli_cargo_owner);
     s_tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
     return started;
 }

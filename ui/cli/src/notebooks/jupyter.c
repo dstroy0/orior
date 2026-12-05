@@ -453,7 +453,7 @@ EMBED_INLINE int jupyter_process_start(const JupyterCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = jupyter_process_start_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_notebook_owner);
+    g_platform_guard->buf_release(cell, g_cli_notebook_owner);
     return done;
 }
 

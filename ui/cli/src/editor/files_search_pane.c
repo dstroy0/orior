@@ -172,7 +172,7 @@ EMBED_INLINE unsigned int search_sets_read(const FilesSearchPaneCtx *args)
                    .size = ((args->set != 0u) && (lines_to > lines_from)) ? lines_to - lines_from : 0ULL,
                    .patterns_out = args->patterns);
     }
-    g_platform_guard->persistent_buf_release(sets_text, g_cli_search_pane_owner);
+    g_platform_guard->buf_release(sets_text, g_cli_search_pane_owner);
     return count;
 }
 
@@ -355,7 +355,7 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     {
         search->searched = 0;
         cli_search_located_free();
-        g_platform_guard->persistent_buf_release(scratch, g_cli_search_pane_owner);
+        g_platform_guard->buf_release(scratch, g_cli_search_pane_owner);
         return;
     }
     search->files = files;
@@ -424,7 +424,7 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
                                          .count = 2u});
     }
     search->report_length = mmgr_line_finish(&report) ? report.at : 0ULL;
-    g_platform_guard->persistent_buf_release(scratch, g_cli_search_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_search_pane_owner);
 }
 
 // a change to the query or its choices at `now_ms`: the rest begins
@@ -458,7 +458,7 @@ void cli_search_pane_begin(const CliSearchPaneCfg *args)
             &(CarcerMovableCfg){.cell = s_sets, .offset = 0ULL, .src = sets_text, .bytes = sets_size + 1ULL});
         s_sets_bytes = sets_size;
     }
-    g_platform_guard->persistent_buf_release(sets_text, g_cli_search_pane_owner);
+    g_platform_guard->buf_release(sets_text, g_cli_search_pane_owner);
     Search *const search = &s_search;
     // the set saved found by its name among the sets listed
     char saved_name[CLI_SEARCH_NAME_MAX];
@@ -539,7 +539,7 @@ void cli_search_pane_option(const CliSearchPaneCfg *args)
             (void)cli_state_value_save(
                 &(CliStateValueCfg){.folder = folder, .key = SEARCH_SET_KEY, .value = value, .err_msg = &err_msg});
         }
-        g_platform_guard->persistent_buf_release(folder, g_cli_search_pane_owner);
+        g_platform_guard->buf_release(folder, g_cli_search_pane_owner);
         break;
     }
     default:

@@ -147,7 +147,7 @@ EMBED_INLINE int cli_grammar_resolved_store(const PluginsGrammarCtx *args)
     const int stored =
         (grammar != CLI_JSON_NONE) && EMBED_CALL(cli_highlight_key_json.store, CliHighlightKeyJsonCfg, .key = key,
                                                  .json = &json, .def = grammar, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return stored;
@@ -242,7 +242,7 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
         EMBED_CALL(embed_turnstiles_drain, EmbedTurnstilesDrainCfg, &s_grammars_turnstiles);
         (void)g_platform_guard->movable_buf_release(old, g_cli_plugins_owner);
     }
-    g_platform_guard->persistent_buf_release(grammars, g_cli_plugins_owner);
+    g_platform_guard->buf_release(grammars, g_cli_plugins_owner);
 }
 
 int cli_plugins_grammar_store(const CliPluginsIdKeyCfg *args)

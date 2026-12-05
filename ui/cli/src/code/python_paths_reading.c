@@ -99,7 +99,7 @@ int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args)
 
 void cli_py_read_state_free(CliPy *py)
 {
-    g_platform_guard->persistent_buf_release(py->read_state, g_cli_python_owner);
+    g_platform_guard->buf_release(py->read_state, g_cli_python_owner);
     py->read_state = NULL;
     memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = sizeof(*py)});
     EMBED_CALL(cli_python_paths_text_text_max_internal.py_lines_position, CliPythonPathsTextTextMaxCtx, .py = py,

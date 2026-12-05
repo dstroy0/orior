@@ -123,7 +123,7 @@ EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
                           .src = executable,
                           .bytes = cellul.len(&(CatenaFinitaCfg){.src = executable, .cap = CLI_POOL_BYTES}) + 1u});
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return named;
@@ -241,7 +241,7 @@ EMBED_INLINE int binary_build(const CargoBinaryCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = binary_build_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_tests_owner);
+    g_platform_guard->buf_release(cell, g_cli_tests_owner);
     return done;
 }
 
@@ -295,10 +295,10 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->persistent_buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
         piece = next;
     }
-    g_platform_guard->persistent_buf_release(cell->binary_tests.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(cell->binary_tests.found, g_cli_cargo_owner);
     cell->binary_tests = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
     return built;
 }
@@ -313,6 +313,6 @@ int cli_cargo_binary(const CliCargoTestsIdCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_cargo_binary_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_tests_owner);
+    g_platform_guard->buf_release(cell, g_cli_tests_owner);
     return done;
 }

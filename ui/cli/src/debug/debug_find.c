@@ -42,11 +42,11 @@ typedef struct
 // a search's toolchains and the PATH's folders `folders` given back
 EMBED_INLINE void find_release(const DebugFindCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->manifest->node,
+    g_platform_guard->buf_release(args->manifest->node,
                                              mmgr_owner_of_buf(platform_pool_series(), args->manifest->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->manifest,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(args->folders, g_cli_debug_owner);
+    g_platform_guard->buf_release(args->folders, g_cli_debug_owner);
 }
 
 // whether the array `array` of `json` contains the string `text`
@@ -333,7 +333,7 @@ int cli_debug_build_program(const CliDebugErrMsgProgramCtx *args)
             EMBED_CALL(find_tail, DebugFindCtx, .text = both, .size = run_result->out_size + run_result->err_size,
                        .out = args->err_msg);
         }
-        g_platform_guard->persistent_buf_release(both, g_cli_debug_owner);
+        g_platform_guard->buf_release(both, g_cli_debug_owner);
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
     }
@@ -584,7 +584,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     }
     if (!filled || (build_words->count == 0u))
     {
-        g_platform_guard->persistent_buf_release(build_words, g_cli_debug_owner);
+        g_platform_guard->buf_release(build_words, g_cli_debug_owner);
         return 0;
     }
     char run_path[CLI_PATH_TEXT];
@@ -638,7 +638,7 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     }
     const int done = run_result_well && !run_result->stopped && (run_result->code == 0LL);
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
-    g_platform_guard->persistent_buf_release(build_words, g_cli_debug_owner);
+    g_platform_guard->buf_release(build_words, g_cli_debug_owner);
     if (done)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->program,

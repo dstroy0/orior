@@ -94,7 +94,7 @@ int cli_file_put_write(const CliPathPutCtx *args)
         return 0;
     }
     const int written = EMBED_CALL(file_put_write_with, FileWritingCtx, .put = args, .scratch = scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return written;
 }
 
@@ -136,6 +136,6 @@ int cli_file_pieces_write(const CliPathCountCtx *args)
         return 0;
     }
     const int written = EMBED_CALL(file_pieces_write_with, FileWritingCtx, .pieces = args, .scratch = scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return written;
 }

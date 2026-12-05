@@ -417,7 +417,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
                    .names = imported, .count_i32 = 0, .capacity_u32 = CLI_BINARY_LIBRARIES, .err_msg = args->err_msg);
     if (imports < 0)
     {
-        g_platform_guard->persistent_buf_release(imported, g_cli_programs_owner);
+        g_platform_guard->buf_release(imported, g_cli_programs_owner);
         return 0;
     }
     const unsigned int system = EMBED_CALL(cli_windows_folders, BinaryCtx, .machine = machine, .folders = windows);
@@ -525,7 +525,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
                                   .by = library->name);
                 queued += room ? 1u : 0u;
             }
-            g_platform_guard->persistent_buf_release((void *)(embed_word)more, g_cli_programs_owner);
+            g_platform_guard->buf_release((void *)(embed_word)more, g_cli_programs_owner);
         }
         next += 1u;
     }
@@ -533,7 +533,7 @@ EMBED_INLINE int cli_pe_read(const BinaryCtx *args)
     {
         (void)g_platform_guard->movable_buf_release(queue.cell, g_cli_programs_owner);
     }
-    g_platform_guard->persistent_buf_release(imported, g_cli_programs_owner);
+    g_platform_guard->buf_release(imported, g_cli_programs_owner);
     return 1;
 }
 
@@ -586,6 +586,6 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
                                          .values = (const char *const[]){path},
                                          .count = 1u});
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_programs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_programs_owner);
     return read;
 }

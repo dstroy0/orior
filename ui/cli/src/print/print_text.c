@@ -120,7 +120,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     char *const pdf = (json_text != NULL) ? g_platform_guard->temporary_buf_alloc(pdf_bytes, g_cli_print_owner) : NULL;
     if (pdf == NULL)
     {
-        g_platform_guard->persistent_buf_release(json_text, g_cli_print_owner);
+        g_platform_guard->buf_release(json_text, g_cli_print_owner);
         mmgr_line_put(args->err_msg, cli_message("print-text.not-enough-memory-print"));
         return 0;
     }
@@ -142,7 +142,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     CliPrintLaying laying = {&json, root, &pdf_line, &pages, &layout, args->err_msg, 0};
     cli_job_ring_run(&s_print_jobs, print_laid_job, &laying);
     printed = laying.printed;
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     if (printed && (args->uri != NULL) && (args->uri[0] != '\0'))
     {
         int id = 0;
@@ -173,7 +173,7 @@ int cli_print_document(const CliPrintTextOutCfg *args)
     {
         *args->pages_out = pages;
     }
-    g_platform_guard->persistent_buf_release(pdf, g_cli_print_owner);
-    g_platform_guard->persistent_buf_release(json_text, g_cli_print_owner);
+    g_platform_guard->buf_release(pdf, g_cli_print_owner);
+    g_platform_guard->buf_release(json_text, g_cli_print_owner);
     return printed;
 }

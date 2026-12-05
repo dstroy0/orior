@@ -55,7 +55,7 @@ EMBED_INLINE void read_changes(const RecordingValuesCtx *args)
             EMBED_CALL(args->each, CliEachNameValueCfg, .context = args->context, .name = name, .value = NULL);
         }
     }
-    g_platform_guard->persistent_buf_release(tree.node, g_cli_debug_owner);
+    g_platform_guard->buf_release(tree.node, g_cli_debug_owner);
 }
 
 // The values stored as the call reads the steps of a frame: a cell of `capacity` of them for `owner`, and how many

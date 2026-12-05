@@ -18,9 +18,9 @@ static embed_atomic_u32 s_next = {1u};
 // the request and the answer, given back once the call reads the answer
 static void cli_jobs_let_go(CliIppJobsExchange *exchange)
 {
-    g_platform_guard->persistent_buf_release(exchange->request.group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(exchange->request.group, g_cli_ipp_owner);
     exchange->request = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
-    g_platform_guard->persistent_buf_release(exchange->answer.group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(exchange->answer.group, g_cli_ipp_owner);
     exchange->answer = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
 }
 

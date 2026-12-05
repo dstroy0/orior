@@ -198,7 +198,7 @@ static CliCargoTargets s_targets;
 
 void cli_cargo_firsts_free(void)
 {
-    g_platform_guard->persistent_buf_release(s_targets.firsts, g_cli_cargo_owner);
+    g_platform_guard->buf_release(s_targets.firsts, g_cli_cargo_owner);
     s_targets.firsts = NULL;
     s_targets.count = 0u;
     s_targets.capacity = 0u;
@@ -521,7 +521,7 @@ const CliCargoFirst *cli_cargo_targets(const CliCargoTestsTextSizeCtx *args)
         EMBED_CALL(found_auto, CargoTargetsCtx, .dir = "tests", .type = CLI_CARGO_TEST, .from = listing_first,
                    .to = reserved);
     }
-    g_platform_guard->persistent_buf_release(work, g_cli_cargo_owner);
+    g_platform_guard->buf_release(work, g_cli_cargo_owner);
     s_targets.entries = NULL;
     s_targets.entry_count = 0u;
     s_targets.entry_capacity = 0u;

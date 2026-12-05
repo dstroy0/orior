@@ -72,7 +72,7 @@ static inline int notebook_texts_contain(const CliNotebookModel *model, const ch
     const int found =
         cellul.find(&(CatenaFinitaCfg){
             .src = texts, .cap = model->output_used, .other = text, .other_cap = CLI_UNITY_LENGTH(text)}) != NULL;
-    g_platform_guard->persistent_buf_release(texts, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(texts, g_cli_notebook_open_owner);
     return found;
 }
 

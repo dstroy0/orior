@@ -73,7 +73,7 @@ typedef struct QueryProcessCtx QueryProcessCtx;
 #define QUERY_RETAIN_MAX 64u
 
 // A list of paths, each in a row of QUERY_PATH_MAX_LEN, in a cell of `capacity` taken at its max with
-// query_paths_alloc and released through persistent_buf_release
+// query_paths_alloc and released through buf_release
 typedef struct
 {
     char (*path)[QUERY_PATH_MAX_LEN];

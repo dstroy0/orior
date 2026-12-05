@@ -152,7 +152,7 @@ void cli_deploy_difference(const CliDeployOldCtx *args)
         EMBED_CALL(existing_line_print, DeployStandingCtx, .work = args->work, .run = args->run, .mark = "+ ",
                    .text = args->new_text + news_lines.start[at], .size = news_lines.size[at]);
     }
-    g_platform_guard->persistent_buf_release(counted, g_cli_deploy_owner);
+    g_platform_guard->buf_release(counted, g_cli_deploy_owner);
 }
 
 // the copy of `path` that the place at `index` holds, read as text into a cell. The cell is the max that the call
@@ -178,7 +178,7 @@ EMBED_INLINE char *existing_theirs(const DeployStandingCtx *args)
             EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &text, .text_bytes = bytes,
                        .length = mapped);
         }
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
     }
     else
     {
@@ -198,7 +198,7 @@ EMBED_INLINE char *existing_theirs(const DeployStandingCtx *args)
     if (!read || !mmgr_line_ok(&text) || (*size > CLI_DEPLOY_COMPARED) ||
         (memor.chr(&(MemoriaCfg){.src = theirs, .bytes = (embed_word)*size, .val = 0u}) != NULL))
     {
-        g_platform_guard->persistent_buf_release(theirs, g_cli_deploy_owner);
+        g_platform_guard->buf_release(theirs, g_cli_deploy_owner);
         return NULL;
     }
     return theirs;
@@ -253,10 +253,10 @@ EMBED_INLINE void existing_change(const DeployStandingCtx *args)
             EMBED_CALL(cli_deploy_old_internal.difference, CliDeployOldCtx, .work = args->work, .run = args->run,
                        .old = theirs, .old_size = theirs_size, .new_text = (const char *)ours_index, .new_size = size);
         }
-        g_platform_guard->persistent_buf_release((void *)(embed_word)ours_index, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)(embed_word)ours_index, g_cli_deploy_owner);
         break;
     }
-    g_platform_guard->persistent_buf_release(theirs, g_cli_deploy_owner);
+    g_platform_guard->buf_release(theirs, g_cli_deploy_owner);
 }
 
 // the call prints a file at the place at `index` that the tree no longer has, and what becomes of it

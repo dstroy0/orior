@@ -100,7 +100,7 @@ EMBED_INLINE unsigned long long xterm_text_lines(const XtermCtx *args)
 }
 
 // the line `line` of a paged text, read through the pages into a cell of the temporary tier as UTF-16 units. Their
-// count goes into `characters_out`, and the caller gives the cell back with persistent_buf_release. Returns the cell,
+// count goes into `characters_out`, and the caller gives the cell back with buf_release. Returns the cell,
 // or NULL with the count 0 where the line has no units or the cells cannot meet them. A character past the plane is its
 // two surrogates, and an ill-formed byte is the replacement character
 EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
@@ -138,13 +138,13 @@ EMBED_INLINE unsigned short *xterm_paged_units(const XtermCtx *args)
         }
         at += length;
     }
-    g_platform_guard->persistent_buf_release(read, g_cli_terminal_owner);
+    g_platform_guard->buf_release(read, g_cli_terminal_owner);
     *args->characters_out = (units != NULL) ? made : 0ULL;
     return units;
 }
 
 // the units of the text's line `line`, copied into a cell of the temporary tier, with their count into
-// `characters_out`. The caller gives the cell back with persistent_buf_release. Returns the cell, or NULL with the
+// `characters_out`. The caller gives the cell back with buf_release. Returns the cell, or NULL with the
 // count 0 where the line has no units or the cells cannot meet them
 EMBED_INLINE unsigned short *xterm_line_units(const XtermCtx *args)
 {
@@ -176,7 +176,7 @@ EMBED_INLINE unsigned long long xterm_line_count(const XtermCtx *args)
     unsigned long long count = 0ULL;
     unsigned short *const units = EMBED_CALL(xterm_line_units, XtermCtx, .xterm_read = args->xterm_read,
                                              .line = args->line, .characters_out = &count);
-    g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+    g_platform_guard->buf_release(units, g_cli_terminal_owner);
     return count;
 }
 
@@ -623,7 +623,7 @@ EMBED_INLINE void xterm_cells_erase(const XtermCtx *args)
         EMBED_CALL(xterm_column_start, XtermCtx, .units = units, .units_count = count, .x = args->from);
     if (start >= count)
     {
-        g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+        g_platform_guard->buf_release(units, g_cli_terminal_owner);
         return;
     }
     const unsigned long long end =
@@ -633,7 +633,7 @@ EMBED_INLINE void xterm_cells_erase(const XtermCtx *args)
     const int follows = EMBED_CALL(xterm_characters_follow, XtermCtx, .units = units, .units_count = count, .at = end);
     if (!follows)
     {
-        g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+        g_platform_guard->buf_release(units, g_cli_terminal_owner);
         (void)EMBED_CALL(xterm_edit, XtermCtx, .xterm = xterm, .place = (CliPosition){line, start},
                          .past = (CliPosition){line, count}, .text = "", .size = 0ULL);
         return;
@@ -647,7 +647,7 @@ EMBED_INLINE void xterm_cells_erase(const XtermCtx *args)
          EMBED_CALL(xterm_style_same, XtermCtx, .style_read = &before, .style = &after))
             ? 0ULL
             : EMBED_CALL(xterm_sgr_write, XtermCtx, .style_read = &after, .out = put_back);
-    g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+    g_platform_guard->buf_release(units, g_cli_terminal_owner);
     unsigned long long blanks = (unsigned long long)args->to - args->from;
     // the edits go from the right. Thus each place is as the code read it
     if (put_back_size != 0ULL)
@@ -799,7 +799,7 @@ EMBED_INLINE void xterm_row_put(const XtermCtx *args)
          EMBED_CALL(xterm_style_same, XtermCtx, .style_read = &after, .style = &xterm->cursor.style))
             ? 0ULL
             : EMBED_CALL(xterm_sgr_write, XtermCtx, .style_read = &after, .out = put_back);
-    g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+    g_platform_guard->buf_release(units, g_cli_terminal_owner);
     if (put_back_size != 0ULL)
     {
         (void)EMBED_CALL(xterm_edit, XtermCtx, .xterm = xterm, .place = (CliPosition){line, end},
@@ -827,7 +827,7 @@ EMBED_INLINE void xterm_row_put(const XtermCtx *args)
             EMBED_CALL(xterm_line_units, XtermCtx, .xterm_read = xterm, .line = line, .characters_out = &now);
         const unsigned long long cut =
             EMBED_CALL(xterm_column_end, XtermCtx, .units = row, .units_count = now, .x = xterm->columns - 1u);
-        g_platform_guard->persistent_buf_release(row, g_cli_terminal_owner);
+        g_platform_guard->buf_release(row, g_cli_terminal_owner);
         if (cut < now)
         {
             (void)EMBED_CALL(xterm_edit, XtermCtx, .xterm = xterm, .place = (CliPosition){line, cut},
@@ -1076,7 +1076,7 @@ EMBED_INLINE void xterm_cells_insert(const XtermCtx *args)
         EMBED_CALL(xterm_column_start, XtermCtx, .units = units, .units_count = count, .x = xterm->cursor.x);
     if (start >= count)
     {
-        g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+        g_platform_guard->buf_release(units, g_cli_terminal_owner);
         return;
     }
     if (args->on)
@@ -1097,7 +1097,7 @@ EMBED_INLINE void xterm_cells_insert(const XtermCtx *args)
             blanks -= run;
         }
         xterm->inserts = inserted;
-        g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+        g_platform_guard->buf_release(units, g_cli_terminal_owner);
         return;
     }
     const unsigned long long end =
@@ -1116,7 +1116,7 @@ EMBED_INLINE void xterm_cells_insert(const XtermCtx *args)
          EMBED_CALL(xterm_style_same, XtermCtx, .style_read = &before, .style = &after))
             ? 0ULL
             : EMBED_CALL(xterm_sgr_write, XtermCtx, .style_read = &after, .out = put_back);
-    g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+    g_platform_guard->buf_release(units, g_cli_terminal_owner);
     (void)EMBED_CALL(xterm_edit, XtermCtx, .xterm = xterm, .place = (CliPosition){line, from},
                      .past = (CliPosition){line, end}, .text = put_back, .size = put_back_size);
 }

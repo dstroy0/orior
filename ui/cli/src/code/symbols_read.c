@@ -245,7 +245,7 @@ static int cli_symbols_leaves_at(const SymbolsReadCtx *args)
                                 .src = (length != 0ULL) ? ended_text : "root",
                                 .bytes = (length != 0ULL) ? (length + 1u) : 5u});
     }
-    g_platform_guard->persistent_buf_release(lines, g_cli_code_owner);
+    g_platform_guard->buf_release(lines, g_cli_code_owner);
     return colored;
 }
 

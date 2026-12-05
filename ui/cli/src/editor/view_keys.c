@@ -218,7 +218,7 @@ static int view_lines_sort(const ViewCtx *args)
         (made != NULL) ? g_platform_guard->temporary_buf_alloc(table, g_cli_views_owner) : NULL;
     if (start == NULL)
     {
-        g_platform_guard->persistent_buf_release(made, g_cli_views_owner);
+        g_platform_guard->buf_release(made, g_cli_views_owner);
         return 0;
     }
     unsigned int *const order = (unsigned int *)(start + count + 1u);
@@ -282,7 +282,7 @@ static int view_lines_sort(const ViewCtx *args)
         }
     }
     made->append_length = at;
-    g_platform_guard->persistent_buf_release(start, g_cli_views_owner);
+    g_platform_guard->buf_release(start, g_cli_views_owner);
     return EMBED_CALL(view_cell_replace, ViewCtx, .view = args->view, .made = made, .err_msg = args->err_msg);
 }
 
@@ -1304,7 +1304,7 @@ EMBED_INLINE int view_input_text(const ViewCtx *args)
             EMBED_CALL(view_query_append, ViewCtx, .view = view, .units_read = units,
                        .count = EMBED_CALL(view_units_get, ViewCtx, .text = input->text, .size = input->length,
                                            .units = units, .capacity = input->length + 1ULL));
-            g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+            g_platform_guard->buf_release(units, g_cli_views_owner);
         }
         return 1;
     }

@@ -116,7 +116,7 @@ EMBED_INLINE void at_terminal_branches(const AtTerminalCtx *args)
         }
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &found->text);
-    g_platform_guard->persistent_buf_release(found, g_cli_git_owner);
+    g_platform_guard->buf_release(found, g_cli_git_owner);
 }
 
 // every stash with its line, a line each
@@ -140,7 +140,7 @@ EMBED_INLINE void at_terminal_stashes(const AtTerminalCtx *args)
                                             .at = found->item[at].subject));
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &found->text);
-    g_platform_guard->persistent_buf_release(found, g_cli_git_owner);
+    g_platform_guard->buf_release(found, g_cli_git_owner);
 }
 
 // the commits of the other branches the branch open does not contain, each by its short id with its subject, a line
@@ -166,7 +166,7 @@ EMBED_INLINE void at_terminal_elsewhere(const AtTerminalCtx *args)
                                             .at = found->item[at].subject));
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &found->text);
-    g_platform_guard->persistent_buf_release(found, g_cli_git_owner);
+    g_platform_guard->buf_release(found, g_cli_git_owner);
 }
 
 // a branch deleted, with --force where the caller gives it. The call refuses a branch whose commits no other branch
@@ -256,7 +256,7 @@ EMBED_INLINE int at_terminal_files_run(const AtTerminalCtx *args)
     }
     const int good = EMBED_CALL(cli_at_terminal_root.tests, CliAtTerminalRootCfg, .root = root, .supplied = files,
                                 .count = args->found->count, .cover = cover, .out = out, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(files, g_cli_git_owner);
+    g_platform_guard->buf_release(files, g_cli_git_owner);
     return good;
 }
 

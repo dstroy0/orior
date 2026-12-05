@@ -183,7 +183,7 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
         (void)mmgr_line_finish(&joined);
         each(context, folder, child, 1);
     }
-    g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
+    g_platform_guard->buf_release(copy, g_cli_remote_owner);
     return 1;
 }
 
@@ -253,5 +253,5 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = link, .channel = CLI_REMOTE_TREE, .bytes = message,
                      .size = put, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_cli_remote_owner);
 }

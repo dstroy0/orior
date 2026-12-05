@@ -385,7 +385,7 @@ void test_a_branchs_copy_gives_its_path_and_declarations_and_a_moved_stamp_is_re
                          (name[3] == 'a');
     }
     TEST_ASSERT_TRUE_MESSAGE(area_declared, "area is declared in src/area.c");
-    g_platform_guard->persistent_buf_release(scratch, mmgr_owner_of_buf(platform_pool_series(), scratch));
+    g_platform_guard->buf_release(scratch, mmgr_owner_of_buf(platform_pool_series(), scratch));
     // a file written anew moves its stamp, which the tree reports where nothing else reports its changes
     s_stamp_line = (VerbaLinea){s_stamps, sizeof(s_stamps), 0ULL};
     cli_unity_file(s_tree, "src/use.c",

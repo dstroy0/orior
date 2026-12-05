@@ -329,7 +329,7 @@ EMBED_INLINE int run_fail(const DeployRunCtx *args)
     {
         EMBED_CALL(cli_deploy_internal.print, CliDeployCtx, .work = args->work, .run = args->run, .line = &print_buf);
     }
-    g_platform_guard->persistent_buf_release(print_text, g_cli_deploy_owner);
+    g_platform_guard->buf_release(print_text, g_cli_deploy_owner);
     cli_message_put(&(CliMessageCfg){
         .id = "deploy-run.places-failed",
         .out = err_msg,
@@ -396,7 +396,7 @@ static void run_free(CliDeployRun *run)
 {
     run->pool.used = 0ULL;
     run->pool.refused = 0;
-    g_platform_guard->persistent_buf_release(run->tree.json.node,
+    g_platform_guard->buf_release(run->tree.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), run->tree.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&run->tree.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);

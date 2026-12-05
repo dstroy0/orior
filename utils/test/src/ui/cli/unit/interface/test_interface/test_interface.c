@@ -515,5 +515,5 @@ void test_every_position_is_released_once_its_process_is_removed(void)
         EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 20u);
     }
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_ipc_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_ipc_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_ipc_owner));
 }

@@ -63,10 +63,10 @@ void cli_archive_release(CliLevels *levels)
 {
     for (unsigned int at = 0u; at < CLI_ARCHIVE_BUFFERS; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(
+        g_platform_guard->buf_release(
             EMBED_CALL(cli_archive_buffers, ArchivePathCtx, .at = at, .levels = levels)->bytes, g_cli_editor_owner);
     }
-    g_platform_guard->persistent_buf_release(levels, g_cli_editor_owner);
+    g_platform_guard->buf_release(levels, g_cli_editor_owner);
 }
 
 int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
@@ -95,7 +95,7 @@ int cli_archive_buffer_reserve(const CliArchiveErrMsgBufferCtx *args)
                                          .count = 1u});
         return 0;
     }
-    g_platform_guard->persistent_buf_release(buffer->bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release(buffer->bytes, g_cli_editor_owner);
     buffer->bytes = cell;
     buffer->capacity = args->need;
     return 1;
@@ -506,7 +506,7 @@ int cli_archive_list(const CliArchiveErrMsgRootCfg *args)
         EMBED_CALL(cli_children, ArchivePathCtx, .descent = &descent, .parts = parts, .prefix = prefix,
                    .found = args->found, .levels = levels);
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
     cli_archive_release(levels);
     return done;
 }
@@ -575,7 +575,7 @@ int cli_archive_each(const CliArchiveErrMsgCfg *args)
     {
         mmgr_line_put(args->err_msg, cli_message("archive-path.cannot-store-file-archive"));
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_editor_owner);
     cli_archive_release(levels);
     if (written)
     {

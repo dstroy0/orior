@@ -88,7 +88,7 @@ static void plugin_given(const CliPluginsEachCfg *args, const TestPlugin *plugin
                             .json = (root != CLI_JSON_NONE) ? &json : NULL,
                             .root = root};
     args->each(&(CliEachPluginCfg){.context = args->context, .plugin = &made});
-    g_platform_guard->persistent_buf_release(json.node, g_cli_command_line_owner);
+    g_platform_guard->buf_release(json.node, g_cli_command_line_owner);
 }
 
 static void each_given(const CliPluginsEachCfg *args)

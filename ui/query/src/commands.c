@@ -182,7 +182,7 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     *code = EMBED_CALL(query_process_internal.process_wait, QueryProcessCtx, .process_out = &process);
     if (!whole)
     {
-        g_platform_guard->persistent_buf_release(output, g_query_owner);
+        g_platform_guard->buf_release(output, g_query_owner);
         cli_message_put(&(CliMessageCfg){.id = "commands.output-could-not-stored",
                                          .out = err_msg,
                                          .names = (const char *const[]){"words"},
@@ -193,7 +193,7 @@ int query_context_dispatch(const QueryLoopsContextErrMsgNameRunCfg *args)
     const int appended =
         EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &args->run->writer,
                    .name = name, .bytes = output, .size = used, .priority = QRY_ORDINARY, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(output, g_query_owner);
+    g_platform_guard->buf_release(output, g_query_owner);
     return appended;
 }
 

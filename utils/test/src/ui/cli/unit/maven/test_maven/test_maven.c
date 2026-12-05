@@ -185,7 +185,7 @@ static int file_reads(const char *path, const char *text)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES});
     const int same = (bytes != NULL) && (size == length) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = text, .bytes = length}) == 0);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_checks_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_checks_owner);
     return same;
 }
 
@@ -230,12 +230,12 @@ void test_every_xml_files_memory_is_released(void)
 {
     (void)findings_of("/tree", "/tree/pom.xml", s_pom);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_xml_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_xml_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_xml_owner));
 }
 
 void test_every_models_memory_is_released(void)
 {
     (void)findings_of("/tree", "/tree/pom.xml", s_pom);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_maven_model_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_maven_model_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_maven_model_owner));
 }

@@ -19,7 +19,7 @@ char (*g_cli_toolchains_path)[CLI_PATH_MAX_LEN];
 unsigned int cli_toolchains_find_path(void)
 {
     unsigned int count = 0u;
-    g_platform_guard->persistent_buf_release(g_cli_toolchains_path, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(g_cli_toolchains_path, g_cli_toolchains_owner);
     g_cli_toolchains_path = cli_toolchains_path_allocated(&count, g_cli_toolchains_owner);
     return count;
 }
@@ -28,12 +28,12 @@ void cli_toolchains_find_release(const CliToolchainsJsonCtx *args)
 {
     if (args->json != NULL)
     {
-        g_platform_guard->persistent_buf_release(args->json->node,
+        g_platform_guard->buf_release(args->json->node,
                                                  mmgr_owner_of_buf(platform_pool_series(), args->json->node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
-    g_platform_guard->persistent_buf_release(g_cli_toolchains_path, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(g_cli_toolchains_path, g_cli_toolchains_owner);
     g_cli_toolchains_path = NULL;
 }
 

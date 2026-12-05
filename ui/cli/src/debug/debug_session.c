@@ -259,7 +259,7 @@ CliDebugAnswer *cli_debug_answer_alloc(void)
 void cli_debug_answer_free(const CliDebugSessionCommandCtx *args)
 {
     platform_text_ended(&args->answer->args);
-    g_platform_guard->persistent_buf_release(args->answer->json.node,
+    g_platform_guard->buf_release(args->answer->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), args->answer->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -281,7 +281,7 @@ int cli_debug_request(const CliDebugSessionCommandCtx *args)
     }
     // the arguments as written, an empty object where none are; and the work state emptied for a request after this one
     const unsigned long long written = platform_text_size(&answer->args);
-    g_platform_guard->persistent_buf_release(answer->json.node,
+    g_platform_guard->buf_release(answer->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -298,7 +298,7 @@ int cli_debug_request(const CliDebugSessionCommandCtx *args)
     answer->root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
                               .json = &answer->json, .text = reply.text, .size = reply.size, .nodes_more = 0u,
                               .text_more = 0ULL, .err_msg = err_msg, .owner = g_cli_debug_owner);
-    g_platform_guard->persistent_buf_release(reply.message, g_cli_debug_owner);
+    g_platform_guard->buf_release(reply.message, g_cli_debug_owner);
     return answer->root != CLI_JSON_NONE;
 }
 

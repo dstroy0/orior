@@ -256,7 +256,7 @@ EMBED_INLINE int lsp_message(const LspCtx *args)
         }
         // The error has its copy. The call releases the body before the answer wakes the request. A woken request
         // then reads no cell of this message in the pool
-        g_platform_guard->persistent_buf_release(body, g_cli_servers_owner);
+        g_platform_guard->buf_release(body, g_cli_servers_owner);
         (void)EMBED_CALL(lsp_answer, LspCtx, .lsp = args->lsp, .id = id, .message = NULL, .result = NULL,
                          .length = 0ULL, .error = error, .waited = &waited);
         if (!waited)
@@ -310,7 +310,7 @@ static void lsp_read(void *context)
     {
         if (!EMBED_CALL(lsp_message, LspCtx, .lsp = lsp, .body_out = body, .size = size))
         {
-            g_platform_guard->persistent_buf_release(body, g_cli_servers_owner);
+            g_platform_guard->buf_release(body, g_cli_servers_owner);
         }
     }
     (void)mmgr_line_finish(&refused);
@@ -646,7 +646,7 @@ void cli_lsp_stop(const CliLspContextCfg *args)
     VerbaLinea err_buf = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = args->lsp, .method = "shutdown",
                      .params = "null", .length = 4ULL, .wait = 2000ULL, .answer = &answer, .err_msg = &err_buf);
-    g_platform_guard->persistent_buf_release(answer.message, g_cli_servers_owner);
+    g_platform_guard->buf_release(answer.message, g_cli_servers_owner);
     (void)EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = args->lsp, .method = "exit",
                      .params = "null", .length = 4ULL, .err_msg = &err_buf);
     // the server gets 100 ms to end on its own after its exit, and the system's wait ends at its end

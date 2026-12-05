@@ -65,7 +65,7 @@ void cli_git_text_end(const CliGitTextCfg *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = text->cell, .src = text->bytes, .bytes = text->used});
     }
-    g_platform_guard->persistent_buf_release(text->bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(text->bytes, g_cli_git_owner);
     text->bytes = NULL;
     text->capacity = 0ULL;
     text->used = (text->cell != NULL) ? text->used : 0ULL;
@@ -75,7 +75,7 @@ void cli_git_text_end(const CliGitTextCfg *args)
 void cli_git_text_release(const CliGitTextCfg *args)
 {
     CliGitText *const text = args->text;
-    g_platform_guard->persistent_buf_release(text->bytes, g_cli_git_owner);
+    g_platform_guard->buf_release(text->bytes, g_cli_git_owner);
     (void)g_platform_guard->movable_buf_release(text->cell, g_cli_git_owner);
     text->bytes = NULL;
     text->cell = NULL;
@@ -133,7 +133,7 @@ CliGitResult *cli_git_alloc(void)
     platform_text_begun(&work_state->out, CLI_GIT_OUT, platform_place_g_cli_git_owner, PLATFORM_TIER_TEMPORARY);
     if (work_state->out.cell == NULL)
     {
-        g_platform_guard->persistent_buf_release(work_state, g_cli_git_owner);
+        g_platform_guard->buf_release(work_state, g_cli_git_owner);
         // Explicit cast passes out the read-only refusal, which no call writes
         return (CliGitResult *)&s_refused;
     }
@@ -160,7 +160,7 @@ void cli_git_free(const CliGitResultCtx *args)
     {
         CliGitWorkState *const work_state = EMBED_CALL(cli_capacity_get, GitRunCtx, .result = args->result);
         platform_text_ended(&work_state->out);
-        g_platform_guard->persistent_buf_release(work_state, g_cli_git_owner);
+        g_platform_guard->buf_release(work_state, g_cli_git_owner);
     }
 }
 
@@ -379,7 +379,7 @@ int cli_git_on_run(const CliGitRootCtx *args)
     {
         mmgr_line_put_n(args->err_msg, from, (unsigned long long)(to - from));
     }
-    g_platform_guard->persistent_buf_release(joined.out, g_cli_git_owner);
+    g_platform_guard->buf_release(joined.out, g_cli_git_owner);
     EMBED_CALL(cli_git_result_internal.free, CliGitResultCtx, .result = result);
     return ok;
 }

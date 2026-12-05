@@ -604,7 +604,7 @@ int cli_debug_memory(const CliDebugOutErrMsgIdReferenceOffsetCfg *args)
         mmgr_line_put(args->out, (at > 0ULL) ? "," : "");
         mmgr_line_decimal(args->out, decoded[at], 1u);
     }
-    g_platform_guard->persistent_buf_release(decoded, g_cli_debug_owner);
+    g_platform_guard->buf_release(decoded, g_cli_debug_owner);
     mmgr_line_put(args->out, "],\"unreadable\":");
     mmgr_line_decimal(args->out, unreadable, 1u);
     mmgr_line_ch(args->out, '}');

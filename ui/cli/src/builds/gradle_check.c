@@ -371,7 +371,7 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
                           EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases,
                                      CliVersionCatalogTextSizeAliasesCtx, .text = (const char *)catalog, .size = read,
                                      .aliases = &aliases);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)catalog, g_cli_gradle_owner);
+        g_platform_guard->buf_release((void *)(embed_word)catalog, g_cli_gradle_owner);
         if (!whole)
         {
             continue;
@@ -382,14 +382,14 @@ void cli_gradle_check(const CliGradleTextSizeCtx *args)
         EMBED_CALL(cli_version_catalog_lines_internal.gradle_references, CliVersionCatalogLinesCtx, .script = script,
                    .lines = lines, .found = found, .name = work->catalogs.name[at], .displayed = displayed,
                    .aliases_read = &aliases);
-        g_platform_guard->persistent_buf_release(aliases.text, g_cli_versions_owner);
-        g_platform_guard->persistent_buf_release(aliases.alias, g_cli_versions_owner);
+        g_platform_guard->buf_release(aliases.text, g_cli_versions_owner);
+        g_platform_guard->buf_release(aliases.alias, g_cli_versions_owner);
         aliases.alias = NULL;
         aliases.text = NULL;
         aliases.count = 0u;
         aliases.used = 0u;
         aliases.capacity = 0u;
     }
-    g_platform_guard->persistent_buf_release(work, g_cli_gradle_owner);
+    g_platform_guard->buf_release(work, g_cli_gradle_owner);
     cli_gradle_release(script);
 }

@@ -309,8 +309,8 @@ void test_a_reports_tags_and_texts_are_in_cells_sized_to_it_and_released(void)
     report_ready();
     EMBED_CALL(cli_test_runs_worker_internal.test_report_emit, CliTestRunsWorkerCtx, .worker = &s_run.workers[0], .xml = s_xml, .size = sizeof(s_xml) - 1u);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_test_report_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_test_report_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_xml) * 4u, mmgr_owner_hw(g_cli_test_report_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_test_report_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_xml) * 4u, mmgr_owner_high_water(g_cli_test_report_owner));
 }
 
 void test_unittests_failures_are_read(void)

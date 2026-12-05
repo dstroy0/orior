@@ -71,7 +71,7 @@ void cli_catalog_short(const CliCatalogOutCtx *args);
 void cli_catalog_script_job(const CliCatalogPathCtx *args);
 // a bash script that takes free words as its job, traced where it is a build
 void cli_catalog_bash_alone(const CliCatalogPathCtx *args);
-// a script's text in a cell of its size with a 0 after, given back by persistent_buf_release. NULL where the code could
+// a script's text in a cell of its size with a 0 after, given back by buf_release. NULL where the code could
 // not read it or the pool refuses the cell
 char *cli_catalog_script_alloc(const CliCatalogPathOutCtx *args);
 // the files of a folder whose names pass `filter`, each by its path in the tree, into `list` from `at`, with its

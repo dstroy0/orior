@@ -90,7 +90,7 @@ EMBED_INLINE void request_answer(const RecordingRequestCtx *args)
     {
         (void)EMBED_CALL(cli_dap_message.send, CliDapMessageCfg, .dap = dap, .message = reply.out, .size = reply.at);
     }
-    g_platform_guard->persistent_buf_release(sent, g_cli_debug_owner);
+    g_platform_guard->buf_release(sent, g_cli_debug_owner);
 }
 
 // the breakpoints of one file set, each line once. It keeps the place among the files that its path's key had, or takes
@@ -340,7 +340,7 @@ static int request_served(const CliDapServeCfg *args)
 int cli_recording_serve(const CliDapServeCfg *args)
 {
     const int served = request_served(args);
-    g_platform_guard->persistent_buf_release(s_json.node, g_cli_debug_owner);
+    g_platform_guard->buf_release(s_json.node, g_cli_debug_owner);
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return served;

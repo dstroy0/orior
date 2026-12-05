@@ -418,7 +418,7 @@ EMBED_INLINE int motions_searched(const CliVimCtx *args)
         (text != NULL) && (length != 0ULL) &&
         EMBED_CALL(cli_view_vim.find, CliViewVimCfg, .key = args->key, .text = text, .length = length,
                    .from = args->from, .back = args->back, .word_text = view.searched_word, .place = args->place_out);
-    g_platform_guard->persistent_buf_release(text, g_cli_vim_owner);
+    g_platform_guard->buf_release(text, g_cli_vim_owner);
     return found;
 }
 

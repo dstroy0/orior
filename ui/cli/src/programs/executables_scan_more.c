@@ -299,8 +299,8 @@ void cli_zig_exes(const CliExecutablesNamesCtx *args)
                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .value = NULL);
         }
     }
-    g_platform_guard->persistent_buf_release(calls, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(code_cell, g_cli_executables_owner);
+    g_platform_guard->buf_release(calls, g_cli_executables_owner);
+    g_platform_guard->buf_release(code_cell, g_cli_executables_owner);
 }
 
 int cli_spec_init(const CliExecutablesTextExeCtx *args)
@@ -328,7 +328,7 @@ int cli_spec_init(const CliExecutablesTextExeCtx *args)
             at += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(calls, g_cli_executables_owner);
+    g_platform_guard->buf_release(calls, g_cli_executables_owner);
     calls = NULL;
     found = found && named;
     char folder[CLI_NAME_MAX_LEN];
@@ -346,8 +346,8 @@ int cli_spec_init(const CliExecutablesTextExeCtx *args)
             at += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(calls, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(code, g_cli_executables_owner);
+    g_platform_guard->buf_release(calls, g_cli_executables_owner);
+    g_platform_guard->buf_release(code, g_cli_executables_owner);
     if (!found)
     {
         return 0;
@@ -390,7 +390,7 @@ void cli_npm_bins(const CliExecutablesNamesTextModuleCtx *args)
     if ((package == CLI_JSON_NONE) || !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                                   .json_read = &json, .node = package, .type = CFG_JSON_OBJECT))
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return;
@@ -442,7 +442,7 @@ void cli_npm_bins(const CliExecutablesNamesTextModuleCtx *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }

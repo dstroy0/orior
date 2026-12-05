@@ -70,11 +70,11 @@ void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args)
     }
     // what a request sent and what came back can carry a secret. Thus the call zeroes its bytes before the place is
     // free
-    mmgr_zero_buf(args->work_state->raw.out, args->work_state->raw.at);
-    mmgr_zero_buf(args->work_state->body.out, args->work_state->body.at);
-    mmgr_zero_buf(args->work_state->unpacked, args->work_state->answer.size);
+    mmgr_buf_zero(args->work_state->raw.out, args->work_state->raw.at);
+    mmgr_buf_zero(args->work_state->body.out, args->work_state->body.at);
+    mmgr_buf_zero(args->work_state->unpacked, args->work_state->answer.size);
     const unsigned int place = (unsigned int)(args->work_state - s_work_states);
-    mmgr_zero_buf(args->work_state, sizeof(*args->work_state));
+    mmgr_buf_zero(args->work_state, sizeof(*args->work_state));
     cli_ticket_place_given(&s_work_ring, &s_work_turnstiles, s_work_stamps[place]);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
 }

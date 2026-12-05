@@ -216,8 +216,8 @@ EMBED_INLINE int commands_evaluated(const CommandsCtx *args)
     {
         args->path[0] = '\0';
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     if (!valued)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
@@ -292,8 +292,8 @@ EMBED_INLINE int commands_memory(const CommandsCtx *args)
         (void)mmgr_line_finish(&line);
         EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = CLI_DEBUG_LINE_RESULT);
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     if (!addressed || (at == 0u))
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
@@ -356,7 +356,7 @@ EMBED_INLINE int commands_code_written(const CommandsCtx *args)
         (void)mmgr_line_finish(&line);
         EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = CLI_DEBUG_LINE_RESULT);
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
     return at != 0u;
 }
 
@@ -402,7 +402,7 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
                      .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
                                         .object = frame, .name = "line"),
                      .value = &line);
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
     out.at = 0ULL;
     err_msg.at = 0ULL;
     const unsigned long long path_length =
@@ -432,7 +432,7 @@ EMBED_INLINE int commands_frame_code(const CommandsCtx *args)
     }
     const int written = answered && mmgr_line_ok(&out) &&
                         EMBED_CALL(commands_code_written, CommandsCtx, .text = scratch, .length = out.at);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     if (!written)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
@@ -573,7 +573,7 @@ EMBED_INLINE int commands_exception(const CommandsCtx *args)
     const int sent = (root != CLI_JSON_NONE) &&
                      g_cli_debug_pane.requests->exceptions(&(CliDebugJsonCfg){
                          .json = &json, .out = &out, .err_msg = &err_msg, .id = g_cli_debug_pane.session, .on = root});
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
     if (!sent)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
@@ -802,8 +802,8 @@ EMBED_INLINE int commands_history(const CommandsCtx *args)
         (void)mmgr_line_finish(&said);
         EMBED_CALL(commands_said, CommandsCtx, .text = text, .type = CLI_DEBUG_LINE_RESULT);
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     if (root == CLI_JSON_NONE)
     {
         return EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
@@ -940,7 +940,7 @@ int cli_debug_pane_command(const CliDebugPaneCommandCfg *args)
                 g_cli_debug_pane.requests->bytecode(&(CliDebugRootOutCfg){
                     .root = args->root, .out = &out, .err_msg = &err_msg, .path = args->path, .line = args->line}) &&
                 mmgr_line_ok(&out) && EMBED_CALL(commands_code_written, CommandsCtx, .text = scratch, .length = out.at);
-            g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+            g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
             return written ? 1
                            : EMBED_CALL(commands_failed, CommandsCtx, .out = &err_msg,
                                         .text = cli_message("debug-pane-commands.line-no-bytecode"));

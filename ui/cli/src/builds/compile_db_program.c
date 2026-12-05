@@ -553,7 +553,7 @@ static int cli_compile_db_program_get_with(const CliCompileDbRootFileCfg *args, 
     {
         *program = search->best;
     }
-    g_platform_guard->persistent_buf_release(search->folders.path, g_cli_compile_owner);
+    g_platform_guard->buf_release(search->folders.path, g_cli_compile_owner);
     search->folders = (CliFoundFolders){NULL, 0u, 0u};
     return found;
 }
@@ -568,6 +568,6 @@ int cli_compile_db_program_get(const CliCompileDbRootFileCfg *args)
     // the cell starts zero, as the static did
     memor.set(&(MemoriaCfg){.dst = search, .val = 0, .bytes = sizeof(*search)});
     const int done = cli_compile_db_program_get_with(args, search);
-    g_platform_guard->persistent_buf_release(search, g_cli_compile_owner);
+    g_platform_guard->buf_release(search, g_cli_compile_owner);
     return done;
 }

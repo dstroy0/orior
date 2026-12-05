@@ -159,7 +159,7 @@ static void cli_shell_read_state(void *context)
                                                   .shell = shell, .path = text, .size = CLI_PATH_TEXT);
     ToolchainsShellRead retained = {text, read};
     cli_job_ring_run(&s_shell_jobs, cli_shell_read_stored, &retained);
-    g_platform_guard->persistent_buf_release(text, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(text, g_cli_toolchains_owner);
     platform_pool_pass_left(&pass);
 }
 
@@ -311,7 +311,7 @@ EMBED_INLINE unsigned int cli_registry_folders(const ToolchainsPathCtx *args)
                                .capacity = capacity);
         }
     }
-    g_platform_guard->persistent_buf_release(registry_buf, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(registry_buf, g_cli_toolchains_owner);
     return count;
 }
 
@@ -335,7 +335,7 @@ unsigned int cli_toolchains_path_folders(const CliToolchainsCountCfg *args)
         count = EMBED_CALL(cli_split, ToolchainsPathCtx, .text = text, .folders = folders, .count = count,
                            .capacity = capacity);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(text, g_cli_toolchains_owner);
     return count;
 }
 
@@ -381,7 +381,7 @@ char (*cli_toolchains_path_allocated(unsigned int *count, const CellOwner *owner
     max += EMBED_CALL(cli_shell_path, ToolchainsPathCtx, .path = text, .size = CLI_PATH_TEXT)
                ? EMBED_CALL(cli_parts, ToolchainsPathCtx, .text = text)
                : 0u;
-    g_platform_guard->persistent_buf_release(text, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(text, g_cli_toolchains_owner);
     char (*const folders)[CLI_PATH_MAX_LEN] =
         g_platform_guard->temporary_buf_alloc((unsigned long long)max * CLI_PATH_MAX_LEN, owner);
     *count = (folders != NULL) ? EMBED_CALL(cli_toolchains_count.path_folders, CliToolchainsCountCfg,
@@ -402,7 +402,7 @@ int cli_toolchains_on_path(const CliToolchainsNamesCfg *args)
                            .count = args->count, .path = args->program);
         at += 1u;
     }
-    g_platform_guard->persistent_buf_release(path, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(path, g_cli_toolchains_owner);
     return found;
 }
 
@@ -423,7 +423,7 @@ unsigned int cli_toolchains_system_path(const CliToolchainsCountCfg *args)
             ? EMBED_CALL(cli_split, ToolchainsPathCtx, .text = text, .folders = folders, .count = 0u,
                          .capacity = capacity)
             : 0u;
-    g_platform_guard->persistent_buf_release(text, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(text, g_cli_toolchains_owner);
     return count;
 }
 
@@ -494,7 +494,7 @@ void cli_toolchains_run_path_with(const CliToolchainsCountPathCfg *args)
         g_platform_guard->temporary_buf_alloc((unsigned long long)max * CLI_PATH_MAX_LEN, g_cli_toolchains_owner);
     if (folders == NULL)
     {
-        g_platform_guard->persistent_buf_release(path_folders, g_cli_toolchains_owner);
+        g_platform_guard->buf_release(path_folders, g_cli_toolchains_owner);
         EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
                    .value_out = args->path, .capacity = args->size);
         return;
@@ -512,7 +512,7 @@ void cli_toolchains_run_path_with(const CliToolchainsCountPathCfg *args)
     list_entries =
         EMBED_CALL(cli_folders_append, ToolchainsPathCtx, .folders = folders, .list_entries = chosen.count,
                    .capacity = max, .from = (const char (*)[CLI_PATH_MAX_LEN])path_folders, .count = path_count);
-    g_platform_guard->persistent_buf_release(path_folders, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(path_folders, g_cli_toolchains_owner);
     // each folder once by its key, in order
     VerbaLinea line = {args->path, args->size, 0ULL};
     unsigned int folder_count = 0u;
@@ -539,7 +539,7 @@ void cli_toolchains_run_path_with(const CliToolchainsCountPathCfg *args)
             folder_count += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(folders, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(folders, g_cli_toolchains_owner);
     if (mmgr_line_finish(&line) == 0ULL)
     {
         EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
@@ -626,7 +626,7 @@ CliToolchainsFolders cli_toolchains_run_folders(void)
     folders.cell = s_run_cell;
     folders.count =
         (s_run_cell != NULL) ? EMBED_CALL(cli_cell_split, ToolchainsPathCtx, .text = text, .cell = s_run_cell) : 0u;
-    g_platform_guard->persistent_buf_release(text, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(text, g_cli_toolchains_owner);
     return folders;
 }
 
@@ -655,7 +655,7 @@ CliToolchainsFolders cli_toolchains_system_folders(void)
     }
     folders.cell = s_system_cell;
     folders.count = (s_system_cell != NULL) ? count : 0u;
-    g_platform_guard->persistent_buf_release(scratch, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(scratch, g_cli_toolchains_owner);
     return folders;
 }
 

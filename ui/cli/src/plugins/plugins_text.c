@@ -346,7 +346,7 @@ int cli_plugins_create_in(const CliPluginsErrMsgCfg *args)
     const int written = (plugin != CLI_JSON_NONE) &&
                         EMBED_CALL(plugins_write, PluginsTextCtx, .dir = args->dir, .json = &draft, .plugin = plugin,
                                    .replace = args->replace, .folder = args->folder, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(draft.node, mmgr_owner_of_buf(platform_pool_series(), draft.node));
+    g_platform_guard->buf_release(draft.node, mmgr_owner_of_buf(platform_pool_series(), draft.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&draft),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return written;

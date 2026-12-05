@@ -38,7 +38,7 @@ typedef struct
 } CliStamped;
 
 // What a look reads: the tree's own database, where it has one, or each build impero configured, in a cell at their
-// max, released through persistent_buf_release
+// max, released through buf_release
 typedef struct
 {
     int own;
@@ -47,7 +47,7 @@ typedef struct
     unsigned int capacity;
 } CliInputs;
 
-// Folders a search below a build finds, in a cell at their max, released through persistent_buf_release
+// Folders a search below a build finds, in a cell at their max, released through buf_release
 typedef struct
 {
     char (*path)[CLI_PATH_MAX_LEN];

@@ -442,10 +442,10 @@ int cli_bridge_words(const CliCommandLineWordCtx *args)
     }
     const int code = EMBED_CALL(bridge_words, CommandLineBridgeCtx, .work_state = work_state, .root = args->root,
                                 .word_text = args->word_text);
-    g_platform_guard->persistent_buf_release(work_state->json.node,
+    g_platform_guard->buf_release(work_state->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work_state->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work_state->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(work_state, g_cli_command_line_owner);
+    g_platform_guard->buf_release(work_state, g_cli_command_line_owner);
     return code;
 }

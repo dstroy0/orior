@@ -545,7 +545,7 @@ static int cli_sessions_join_run(const CliSessionsCfg *args)
     // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_sessions_join_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_cli_comms_owner);
     return done;
 }
 
@@ -753,7 +753,7 @@ static int cli_sessions_send_run(const CliSessionsCfg *args)
     // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_sessions_send_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_cli_comms_owner);
     return done;
 }
 
@@ -1319,7 +1319,7 @@ EMBED_INLINE void relay_answered(const SessionsOpCtx *args)
     // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     relay_answered_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_cli_comms_owner);
 }
 
 // The job of a session on this machine. It reads its request into a cell of this call, and answers it as
@@ -1335,7 +1335,7 @@ static void sessions_local_job(void *context)
             &(CarcerMovableCfg){.cell = local->request, .offset = 0ULL, .dst = body, .bytes = local->size});
         EMBED_CALL(relay_answered, SessionsOpCtx, .root = (local->root[0] != '\0') ? local->root : NULL,
                    .bytes_read = body, .size = local->size, .bytes = local->answer, .size_out = &local->answer_size);
-        g_platform_guard->persistent_buf_release(body, g_cli_comms_owner);
+        g_platform_guard->buf_release(body, g_cli_comms_owner);
     }
     EMBED_ATOMIC_STORE(&local->answered, 1u);
 }
@@ -1389,6 +1389,6 @@ int cli_sessions_relay(const CliSessionsCfg *args)
     // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_sessions_relay_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_cli_comms_owner);
     return done;
 }

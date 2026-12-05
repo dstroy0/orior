@@ -198,7 +198,7 @@ static unsigned int cli_diff_view_option_toggle_run(const CliDiffViewOptionOnCfg
                    .path = path, .other_path = has_other_path ? other_path : NULL, .id = has_id ? id : NULL,
                    .other_id = has_other_id ? other_id : NULL, .at_ms = view->at_ms, .text = text, .size = size,
                    .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(text, g_cli_diff_view_owner);
+    g_platform_guard->buf_release(text, g_cli_diff_view_owner);
     if (!opened)
     {
         return 0u;

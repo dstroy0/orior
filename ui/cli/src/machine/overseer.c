@@ -160,7 +160,7 @@ static void overseer_changed(OverseerChange *change)
             made && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_records,
                                .expected = &expected, .value = (embed_atomic_word_value)(embed_word)cell);
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_records_turnstiles, place);
-        g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+        g_platform_guard->buf_release(records, g_cli_overseer_owner);
         if (!swapped)
         {
             (void)g_platform_guard->movable_buf_release(cell, g_cli_overseer_owner);
@@ -430,7 +430,7 @@ int cli_overseer_tick(const CliOverseerCfg *args)
             cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1, .name = record.name});
         }
     }
-    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_cli_overseer_owner);
     // whether a state changed since the last tick, and the mark cleared, in one exchange
     return EMBED_CALL(embed_atomic_u32_table.exchange, EmbedAtomicU32ExchangeCfg, .word = &s_changed, .value = 0u) !=
            0u;
@@ -474,7 +474,7 @@ unsigned int cli_overseer_seen(const CliOverseerCfg *args)
         seen->cpu_percent = record.cpu_now;
         count += 1u;
     }
-    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_cli_overseer_owner);
     return count;
 }
 
@@ -488,7 +488,7 @@ unsigned int cli_overseer_worst(const CliOverseerCfg *args)
     {
         worst = ((records[at].role == args->role) && (records[at].state > worst)) ? records[at].state : worst;
     }
-    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_cli_overseer_owner);
     return worst;
 }
 
@@ -517,7 +517,7 @@ int cli_overseer_blinking(void)
     {
         blinking = overseer_blinks(records[at].state);
     }
-    g_platform_guard->persistent_buf_release(records, g_cli_overseer_owner);
+    g_platform_guard->buf_release(records, g_cli_overseer_owner);
     return blinking;
 }
 

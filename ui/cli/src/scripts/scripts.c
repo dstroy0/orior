@@ -284,8 +284,8 @@ EMBED_INLINE int scripts_options(const ScriptsCtx *args)
                         ((state != NULL) && (state_size > 0ULL)) ? state_size : 4ULL);
         mmgr_line_put(out, "}");
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)state, g_cli_scripts_owner);
-    g_platform_guard->persistent_buf_release(code_text, g_cli_scripts_owner);
+    g_platform_guard->buf_release((void *)(embed_word)state, g_cli_scripts_owner);
+    g_platform_guard->buf_release(code_text, g_cli_scripts_owner);
     if (read && !mmgr_line_ok(out))
     {
         mmgr_line_put(args->err_msg, cli_message("scripts.plugin-s-code-state"));
@@ -389,7 +389,7 @@ EMBED_INLINE int scripts_start(const ScriptsCtx *args)
                            .overseen = args->id, .overseen_role = CLI_OVERSEER_PLUGIN,
                            .methods = s_scripts_host_methods, .method_count = CLI_SCRIPTS_HOST_METHODS)
               : NULL;
-    g_platform_guard->persistent_buf_release(options_text, g_cli_scripts_owner);
+    g_platform_guard->buf_release(options_text, g_cli_scripts_owner);
     if (lsp == NULL)
     {
         hosts_freed(args->at);
@@ -441,7 +441,7 @@ EMBED_INLINE void scripts_state_stop(const ScriptsCtx *args)
                              .bytes = answer.text, .size = answer.size, .fresh = 1);
         }
     }
-    g_platform_guard->persistent_buf_release(answer.message, g_cli_servers_owner);
+    g_platform_guard->buf_release(answer.message, g_cli_servers_owner);
     cli_scripts_processes_end(args->lsp);
     EMBED_CALL(cli_lsp_context.stop, CliLspContextCfg, .lsp = args->lsp);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = args->lsp);
@@ -632,8 +632,8 @@ int cli_scripts_ask(const CliScriptsCfg *args)
     {
         mmgr_line_put_n(args->answer, answer.text, answer.size);
     }
-    g_platform_guard->persistent_buf_release(answer.message, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(asked_text, g_cli_scripts_owner);
+    g_platform_guard->buf_release(answer.message, g_cli_servers_owner);
+    g_platform_guard->buf_release(asked_text, g_cli_scripts_owner);
     // the end of the ask counted on the place where it still runs this server, and the host quiet from now
     const unsigned int place = hosts_entered(&lsp);
     if ((EMBED_ATOMIC_LOAD(&s_hosts[at].state) == SCRIPTS_HOST_RUNNING) && (s_hosts[at].lsp == lsp))

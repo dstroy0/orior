@@ -54,5 +54,5 @@ void cli_git_failed_after(const CliGitLengthCtx *args)
     EMBED_CALL(cli_git_from_internal.trim, CliGitFromCtx, .from = &start, .to = &stop);
     // the trimmed text's length, a difference of two places in it, `stop` never before `start`
     mmgr_line_put_n(args->err_msg, start, (unsigned long long)(stop - start));
-    g_platform_guard->persistent_buf_release(joined.out, g_cli_code_owner);
+    g_platform_guard->buf_release(joined.out, g_cli_code_owner);
 }

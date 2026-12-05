@@ -550,7 +550,7 @@ EMBED_INLINE void window_servers_idle_stop(const GuiWindowCtx *args)
     const unsigned int stopped = ((count == 0u) || (cell != NULL))
                                      ? cli_servers_stop_idle(&(CliServersPathsCfg){.paths = paths, .count = given})
                                      : 0u;
-    g_platform_guard->persistent_buf_release(cell, g_cli_view_owner);
+    g_platform_guard->buf_release(cell, g_cli_view_owner);
     char said[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea line = {said, sizeof(said), 0ULL};
     cli_message_put(&(CliMessageCfg){.id = "window-commands.language-servers-stopped",

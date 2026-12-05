@@ -88,7 +88,7 @@ EMBED_INLINE void scan_tokens_append(const CargoScanCtx *args)
 
 void cli_cargo_tokens(const CliCargoTestsCtx *args)
 {
-    g_platform_guard->persistent_buf_release(g_cli_cargo_scan.tokens, g_cli_cargo_owner);
+    g_platform_guard->buf_release(g_cli_cargo_scan.tokens, g_cli_cargo_owner);
     g_cli_cargo_scan.tokens = NULL;
     g_cli_cargo_scan.token_capacity = 0ULL;
     g_cli_cargo_scan.token_count = 0u;
@@ -106,7 +106,7 @@ void cli_cargo_tokens(const CliCargoTestsCtx *args)
         EMBED_CALL(scan_tokens_append, CargoScanCtx, .read = &read);
         g_cli_cargo_scan.token_count = (unsigned int)g_cli_cargo_scan.token_capacity;
     }
-    g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
 }
 
 // the type of the token at `at`, CLI_RUST_NONE past the tokens

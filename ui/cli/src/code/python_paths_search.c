@@ -279,7 +279,7 @@ EMBED_INLINE void cli_script_read(const PythonPathsSearchCtx *args)
         CliPy *const py = g_platform_guard->temporary_buf_alloc(sizeof(*py), g_cli_python_owner);
         if (py == NULL)
         {
-            g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_python_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_python_owner);
             return;
         }
         memor.set(&(MemoriaCfg){.dst = py, .val = 0, .bytes = sizeof(*py)});
@@ -302,10 +302,10 @@ EMBED_INLINE void cli_script_read(const PythonPathsSearchCtx *args)
             }
         }
         cli_py_read_state_free(py);
-        g_platform_guard->persistent_buf_release(py, g_cli_python_owner);
+        g_platform_guard->buf_release(py, g_cli_python_owner);
         cli_seen_count(args->search);
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_python_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_python_owner);
 }
 
 // each of the tree's files the search reads, its scripts read, with the root and the top the context holds
@@ -454,6 +454,6 @@ unsigned int cli_python_paths(const CliPythonPathsCfg *args)
     {
         EMBED_CALL(args->each, CliEachPathCfg, .context = args->context, .path = records[at].path);
     }
-    g_platform_guard->persistent_buf_release(records, g_cli_python_owner);
+    g_platform_guard->buf_release(records, g_cli_python_owner);
     return count;
 }

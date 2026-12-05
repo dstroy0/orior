@@ -284,7 +284,7 @@ void cli_view_session_save(const CliViewAtCfg *args)
         (void)cli_state_value_save(
             &(CliStateValueCfg){.folder = folder, .key = key, .value = cell, .err_msg = &err_msg});
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
+    g_platform_guard->buf_release(cell, g_cli_views_owner);
 }
 
 void cli_view_session_restore(const char *root, const CliStateEntries *entries, unsigned int rows, unsigned int columns)
@@ -302,7 +302,7 @@ void cli_view_session_restore(const char *root, const CliStateEntries *entries, 
     if ((session == NULL) || (cli_state_entry_value(&(CliStateEntryCfg){
                                   .entries = entries, .key = key, .out = session, .capacity = size + 1ULL}) == NULL))
     {
-        g_platform_guard->persistent_buf_release(session, g_cli_editor_owner);
+        g_platform_guard->buf_release(session, g_cli_editor_owner);
         return;
     }
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -330,5 +330,5 @@ void cli_view_session_restore(const char *root, const CliStateEntries *entries, 
     {
         (void)cli_view_file_open(root, displayed, rows, columns, NULL, &err_msg);
     }
-    g_platform_guard->persistent_buf_release(session, g_cli_editor_owner);
+    g_platform_guard->buf_release(session, g_cli_editor_owner);
 }

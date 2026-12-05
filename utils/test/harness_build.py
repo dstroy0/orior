@@ -570,7 +570,7 @@ def family_of(path, files):
 
 
 CELL_TAKE = re.compile(r"persistent_buf_alloc\(")
-CELL_RELEASE = re.compile(r"persistent_buf_release\(\s*(?:\(void \*\)\s*(?:\(uintptr_t\)\s*)?)?([A-Za-z_][\w>.\[\]-]*)")
+CELL_RELEASE = re.compile(r"\bbuf_release\(\s*(?:\(void \*\)\s*(?:\(uintptr_t\)\s*)?)?([A-Za-z_][\w>.\[\]-]*)")
 CELL_OWNER = re.compile(r"(g_\w+_owner|args->owner|owner)\s*\)")
 CELL_FUNCTION = re.compile(r"^(?:static |EMBED_INLINE |[A-Za-z_][\w *]*\b)[\w *]*?\b([A-Za-z_]\w*)\s*\([^;]*$")
 CELL_ASSIGN = re.compile(r"(?<![=!<>])=(?!=)")
@@ -652,7 +652,7 @@ def cell_type(body, target):
     released = any(match.group(1) == target for text in body for match in CELL_RELEASE.finditer(text))
     name = re.escape(target)
     store = re.compile(CELL_STORE % name)
-    others = [text for text in body if "persistent_buf_alloc" not in text and "persistent_buf_release" not in text]
+    others = [text for text in body if "persistent_buf_alloc" not in text and not re.search(r"\bbuf_release\b", text)]
     returned = any(re.search(r"return\s+\(?\s*" + name + r"\b", text) or store.search(text) or re.search(r"EXCHANGE\w*\(.*\b" + name + r"\s*\)", text) for text in others)
     if returned:
         return "returned"

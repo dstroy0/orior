@@ -248,7 +248,7 @@ void test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit
     }
     (void)EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "large", .text = text, .size = size,
                      .shape = &shape);
-    g_platform_guard->persistent_buf_release(text, g_checks_owner);
+    g_platform_guard->buf_release(text, g_checks_owner);
     cli_pool_report(&pool, &before, &temporary);
     int edited = 1;
     for (unsigned int at = 0u; at < 20u; at += 1u)
@@ -441,7 +441,7 @@ void test_a_small_text_is_searched_while_the_pool_has_little_capacity(void)
     if (reserved != 0u)
     {
         reserved -= 1u;
-        g_platform_guard->persistent_buf_release(s_allocated[reserved], g_checks_owner);
+        g_platform_guard->buf_release(s_allocated[reserved], g_checks_owner);
     }
     (void)EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = "little", .text = "one line\ntwo lines",
                      .size = 18ULL, .shape = &shape);
@@ -449,7 +449,7 @@ void test_a_small_text_is_searched_while_the_pool_has_little_capacity(void)
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = "little");
     for (unsigned int at = 0u; at < reserved; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(s_allocated[at], g_checks_owner);
+        g_platform_guard->buf_release(s_allocated[at], g_checks_owner);
     }
 }
 
@@ -546,7 +546,7 @@ static void pool_starved(void)
            (g_platform_guard->buf_available() < (DOCUMENT_COMPACT_LEFT + DOCUMENT_COMPACT_MARGIN)))
     {
         s_starved_count -= 1u;
-        g_platform_guard->persistent_buf_release(s_starved[s_starved_count], g_checks_owner);
+        g_platform_guard->buf_release(s_starved[s_starved_count], g_checks_owner);
         pool_trimmed();
     }
     const unsigned long long before = g_platform_guard->buf_available();
@@ -557,7 +557,7 @@ static void pool_starved(void)
     s_starved_count += 1u;
     TEST_ASSERT_TRUE(pool_taken_until_refused(DOCUMENT_COMPACT_HOLE, 0) &&
                      pool_taken_until_refused(DOCUMENT_COMPACT_HOLE, 1));
-    g_platform_guard->persistent_buf_release(s_starved[cut], g_checks_owner);
+    g_platform_guard->buf_release(s_starved[cut], g_checks_owner);
     pool_trimmed();
     const unsigned long long available = g_platform_guard->buf_available();
     TEST_ASSERT_TRUE(available >= DOCUMENT_COMPACT_LEFT);
@@ -570,11 +570,11 @@ static void pool_given_back(void)
 {
     for (unsigned int at = 0u; at < s_starved_temporary_count; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(s_starved_temporary[at], g_checks_owner);
+        g_platform_guard->buf_release(s_starved_temporary[at], g_checks_owner);
     }
     for (unsigned int at = 0u; at < s_starved_count; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(s_starved[at], g_checks_owner);
+        g_platform_guard->buf_release(s_starved[at], g_checks_owner);
     }
     s_starved_temporary_count = 0u;
     s_starved_count = 0u;

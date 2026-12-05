@@ -74,7 +74,7 @@ EMBED_INLINE void find_line_write(const SymbolsFindCtx *args)
     const unsigned long long length = ((end - start) < CLI_SYMBOL_LINE_MAX) ? (end - start) : CLI_SYMBOL_LINE_MAX;
     EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = out, .text_bytes = bytes + start,
                .length = length);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_code_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_code_owner);
 }
 
 // two runs of bytes in two stored files' cells ordered by their first difference over the shorter
@@ -226,7 +226,7 @@ static int cli_tree_names_each_run(const CliSymbolsPathEachCfg *args)
         EMBED_CALL(args->each, CliEachTextLengthCfg, .context = args->context, .text = scratch + declared[at].name,
                    .length = declared[at].length);
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_cli_code_owner);
     return 1;
 }
 
@@ -293,7 +293,7 @@ static void cli_tree_ranked_job(void *context)
                            .count = ranking->count, .capacity = ranking->capacity);
         }
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_cli_code_owner);
 }
 
 // One found declaration as the tree holds it: its place in the ranked list. Then its name, type, path from the
@@ -344,7 +344,7 @@ static void cli_tree_found_job(void *context)
     (void)mmgr_line_finish(&pathed);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = g_cli_tree_root, .relative = path, .joined = found->full);
     found->line = symbol->line;
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_cli_code_owner);
 }
 
 int cli_tree_declarations_each(const CliSymbolsQueryMaxCfg *args)

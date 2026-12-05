@@ -122,7 +122,7 @@ int cli_terminal_xterm_resize(const CliTerminalXtermSizeCfg *args);
 // was among the rest. The call returns how many it took out
 unsigned long long cli_terminal_xterm_trim(const CliTerminalXtermRetainCfg *args);
 // the units of the text's line `line`, read through the pages for a paged text. They are in a cell of the temporary
-// tier that the caller gives back with persistent_buf_release, and their count goes into `count`. The cell, or NULL
+// tier that the caller gives back with buf_release, and their count goes into `count`. The cell, or NULL
 // with the count 0 where the line has no units or the cells cannot meet them
 unsigned short *cli_terminal_xterm_line_units_alloc(const CliTerminalXtermLineCfg *args);
 // `size` bytes of a shell's output read into the text, a character or a sequence cut by the end read on with the next

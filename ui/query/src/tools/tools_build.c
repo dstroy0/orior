@@ -116,7 +116,7 @@ EMBED_INLINE void query_build_fail(const ToolsBuildCtx *args)
                                      .count = 1u});
     mmgr_line_ch(args->err_msg, '\n');
     mmgr_line_put_n(args->err_msg, args->output->out, mmgr_line_ok(args->output) ? args->output->at : 0ULL);
-    g_platform_guard->persistent_buf_release(args->output->out, g_query_owner);
+    g_platform_guard->buf_release(args->output->out, g_query_owner);
 }
 
 // Every compile of `compiles`, `count` of them, started at once and then read in their order: 1, or 0 with the first
@@ -168,9 +168,9 @@ EMBED_INLINE int query_compiled_at_once(const ToolsBuildCtx *args)
             whole = 0;
             continue;
         }
-        g_platform_guard->persistent_buf_release(output.out, g_query_owner);
+        g_platform_guard->buf_release(output.out, g_query_owner);
     }
-    g_platform_guard->persistent_buf_release(running, g_query_owner);
+    g_platform_guard->buf_release(running, g_query_owner);
     return whole;
 }
 
@@ -294,13 +294,13 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
                                  .c_compiler = s_c, .cxx_compiler = s_cxx, .every = !stamped,
                                  .stamp = stamp_known ? stamp_path : NULL, .stamp_bytes = stamp_bytes,
                                  .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(g_query_c_sources.path, g_query_owner);
+    g_platform_guard->buf_release(g_query_c_sources.path, g_query_owner);
     g_query_c_sources = (QueryPaths){NULL, 0u, 0u};
-    g_platform_guard->persistent_buf_release(g_query_cxx_sources.path, g_query_owner);
+    g_platform_guard->buf_release(g_query_cxx_sources.path, g_query_owner);
     g_query_cxx_sources = (QueryPaths){NULL, 0u, 0u};
-    g_platform_guard->persistent_buf_release(g_query_tool_sources.path, g_query_owner);
+    g_platform_guard->buf_release(g_query_tool_sources.path, g_query_owner);
     g_query_tool_sources = (QueryPaths){NULL, 0u, 0u};
-    g_platform_guard->persistent_buf_release(g_query_objects.path, g_query_owner);
+    g_platform_guard->buf_release(g_query_objects.path, g_query_owner);
     g_query_objects = (QueryPaths){NULL, 0u, 0u};
     return built;
 }
@@ -440,7 +440,7 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     if (!EMBED_CALL(query_compiled_at_once, ToolsBuildCtx, .compiles = compile_list, .count = compiles,
                     .err_msg = args->err_msg))
     {
-        g_platform_guard->persistent_buf_release(cell, g_query_owner);
+        g_platform_guard->buf_release(cell, g_query_owner);
         return 0;
     }
     unsigned int word_text = 0u;
@@ -480,13 +480,13 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     }
     else if (built)
     {
-        g_platform_guard->persistent_buf_release(output.out, g_query_owner);
+        g_platform_guard->buf_release(output.out, g_query_owner);
         // the stamp of this build, written once its link took: a build that stops before writes none
         if (args->stamp != NULL)
         {
             (void)platform_file_written(args->stamp, s_stamp_now, args->stamp_bytes);
         }
     }
-    g_platform_guard->persistent_buf_release(cell, g_query_owner);
+    g_platform_guard->buf_release(cell, g_query_owner);
     return built;
 }

@@ -205,7 +205,7 @@ void cli_db_close(const CliDbErrMsgCfg *args)
     // the record lies in the table of the places, at or past its start
     const unsigned int place = (unsigned int)(args->open - s_places);
     // the connection's password lies in its record, zeroed as it closes. Then its place goes free
-    mmgr_zero_buf(args->open, sizeof(*args->open));
+    mmgr_buf_zero(args->open, sizeof(*args->open));
     cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }
 

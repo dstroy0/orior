@@ -113,8 +113,8 @@ int cli_requests_on_parse(const CliRequestsTextCfg *args)
                    .values = parsed->variable_value, .count = parsed->variables, .out = args->out);
         mmgr_line_ch(args->out, '}');
     }
-    g_platform_guard->persistent_buf_release(parsed_file.requests, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(parsed_file.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.requests, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.text, g_cli_requests_owner);
     parsed_file.requests = NULL;
     parsed_file.requests_capacity = 0u;
     parsed_file.text = NULL;
@@ -157,8 +157,8 @@ int cli_requests_key_at(const CliRequestsTextCfg *args)
         EMBED_CALL(cli_requests_parsed_internal.key, CliRequestsParsedCtx, .parsed_read = &parsed_file,
                    .request = request, .out = args->out);
     }
-    g_platform_guard->persistent_buf_release(parsed_file.requests, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(parsed_file.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.requests, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.text, g_cli_requests_owner);
     parsed_file.requests = NULL;
     parsed_file.requests_capacity = 0u;
     parsed_file.text = NULL;

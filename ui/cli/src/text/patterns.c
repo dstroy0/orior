@@ -446,7 +446,7 @@ static int cli_patterns_set_run(const CliPatternsLinesCountCfg *args)
                                 .other_list = read->include, .count = read->includes);
     memor.cpy(&(MemoriaCfg){.dst = set_at, .src = read, .bytes = sizeof(*read)});
     s_created[args->part] = 1;
-    g_platform_guard->persistent_buf_release(read, g_cli_text_owner);
+    g_platform_guard->buf_release(read, g_cli_text_owner);
     return !same;
 }
 

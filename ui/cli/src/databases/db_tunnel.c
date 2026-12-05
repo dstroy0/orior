@@ -172,7 +172,7 @@ int cli_db_tunnel_open(const CliDbHostCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_db_tunnel_open_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_owner);
     return done;
 }
 

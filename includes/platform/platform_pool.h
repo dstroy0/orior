@@ -13,7 +13,7 @@ EMBED_BEGIN_DECLS
 #define PLATFORM_POOL_MOVABLE 131073u
 
 // the guard of the cellblock of the pool. A module takes a cell with persistent_buf_alloc(bytes, owner), and gives it
-// back with persistent_buf_release(cell, owner). The owner is the line of the module in owners.h. A take that the
+// back with buf_release(cell, owner). The owner is the line of the module in owners.h. A take that the
 // cellblock cannot meet answers NULL, and every take before platform_open answers NULL
 extern const MinimumSecurityGuard *const g_platform_guard;
 

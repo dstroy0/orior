@@ -252,7 +252,7 @@ EMBED_INLINE void rows_index(const GitLogCtx *args)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = log->opened, .offset = 0ULL, .src = opened, .bytes = bytes});
-        g_platform_guard->persistent_buf_release(opened, g_cli_git_log_owner);
+        g_platform_guard->buf_release(opened, g_cli_git_log_owner);
     }
     log->rows = log->listed ? 1u + log->commits + extra : 0u;
 }
@@ -358,10 +358,10 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
         {
             (void)g_platform_guard->movable_buf_release(records, g_cli_git_log_owner);
         }
-        g_platform_guard->persistent_buf_release(opened, g_cli_git_log_owner);
-        g_platform_guard->persistent_buf_release(file, g_cli_git_log_owner);
+        g_platform_guard->buf_release(opened, g_cli_git_log_owner);
+        g_platform_guard->buf_release(file, g_cli_git_log_owner);
         EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &touched->text);
-        g_platform_guard->persistent_buf_release(touched, g_cli_git_log_owner);
+        g_platform_guard->buf_release(touched, g_cli_git_log_owner);
         return;
     }
     char *const text = (char *)(void *)(file + touched->count);
@@ -400,10 +400,10 @@ EMBED_INLINE void files_read(const GitLogCtx *args)
         .cell = records, .offset = 0ULL, .src = opened, .bytes = before_bytes + sizeof(GitLogOpened)});
     log->opened = records;
     log->opens += 1u;
-    g_platform_guard->persistent_buf_release(opened, g_cli_git_log_owner);
-    g_platform_guard->persistent_buf_release(file, g_cli_git_log_owner);
+    g_platform_guard->buf_release(opened, g_cli_git_log_owner);
+    g_platform_guard->buf_release(file, g_cli_git_log_owner);
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &touched->text);
-    g_platform_guard->persistent_buf_release(touched, g_cli_git_log_owner);
+    g_platform_guard->buf_release(touched, g_cli_git_log_owner);
 }
 
 // the opened commits found again in the graph by their ids. A query can leave one out, and the graph then does not list
@@ -529,9 +529,9 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     char *const root = g_platform_guard->temporary_buf_alloc(CLI_PATH_MAX_LEN, g_cli_git_log_owner);
     if ((repositories == NULL) || (graph == NULL) || (root == NULL))
     {
-        g_platform_guard->persistent_buf_release(root, g_cli_git_log_owner);
-        g_platform_guard->persistent_buf_release(graph, g_cli_git_log_owner);
-        g_platform_guard->persistent_buf_release(repositories, g_cli_git_log_owner);
+        g_platform_guard->buf_release(root, g_cli_git_log_owner);
+        g_platform_guard->buf_release(graph, g_cli_git_log_owner);
+        g_platform_guard->buf_release(repositories, g_cli_git_log_owner);
         return 0;
     }
     repositories->count = 0u;
@@ -566,7 +566,7 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     EMBED_CALL(cli_git_root_query.graph, CliGitRootQueryCfg, .root = root, .query = query, .authors = log->authors,
                .found_graph_pointer = graph);
     log->graph_text = graph->text;
-    g_platform_guard->persistent_buf_release(root, g_cli_git_log_owner);
+    g_platform_guard->buf_release(root, g_cli_git_log_owner);
     // the listing's texts: the label `name: branch`, the commits' count, and each commit's day, sized to them
     const CliRepository *const chosen = (repositories->count != 0u) ? &repositories->item[log->chosen] : NULL;
     char name_copied[CLI_NAME_MAX_LEN];
@@ -590,9 +590,9 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
                                   .out = (char *)(void *)graph);
     if (!stored)
     {
-        g_platform_guard->persistent_buf_release(days, g_cli_git_log_owner);
-        g_platform_guard->persistent_buf_release(graph, g_cli_git_log_owner);
-        g_platform_guard->persistent_buf_release(repositories, g_cli_git_log_owner);
+        g_platform_guard->buf_release(days, g_cli_git_log_owner);
+        g_platform_guard->buf_release(graph, g_cli_git_log_owner);
+        g_platform_guard->buf_release(repositories, g_cli_git_log_owner);
         EMBED_CALL(listing_released, GitLogCtx, .at = 0u);
         return 0;
     }
@@ -618,10 +618,10 @@ EMBED_INLINE int listing_read(const GitLogCtx *args)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = log->days, .offset = 0ULL, .src = days, .bytes = days_bytes});
-        g_platform_guard->persistent_buf_release(days, g_cli_git_log_owner);
+        g_platform_guard->buf_release(days, g_cli_git_log_owner);
     }
-    g_platform_guard->persistent_buf_release(graph, g_cli_git_log_owner);
-    g_platform_guard->persistent_buf_release(repositories, g_cli_git_log_owner);
+    g_platform_guard->buf_release(graph, g_cli_git_log_owner);
+    g_platform_guard->buf_release(repositories, g_cli_git_log_owner);
     log->listed = 1;
     EMBED_CALL(opened_found, GitLogCtx, .at = 0u);
     EMBED_CALL(rows_index, GitLogCtx, .at = 0u);
@@ -810,7 +810,7 @@ static void cli_git_log_authors_set_run(const CliGitLogCfg *args)
                                                            .value = args->on ? "true" : "false",
                                                            .err_msg = &err_msg});
         }
-        g_platform_guard->persistent_buf_release(folder, g_cli_git_log_owner);
+        g_platform_guard->buf_release(folder, g_cli_git_log_owner);
     }
     EMBED_CALL(changed, GitLogCtx, .now_ms = args->now_ms - CLI_GIT_LOG_REST_MS);
 }
@@ -1331,7 +1331,7 @@ static int cli_git_log_message_run(const CliGitLogCfg *args)
     const char *const request[4] = {"log", "-1", "--format=%B", args->name};
     const int read = EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = root,
                                 .out = args->out, .count = 4u, .err_msg = &err_msg, .request = request);
-    g_platform_guard->persistent_buf_release(root, g_cli_git_log_owner);
+    g_platform_guard->buf_release(root, g_cli_git_log_owner);
     return read;
 }
 

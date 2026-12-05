@@ -116,7 +116,7 @@ EMBED_INLINE int macros_cell_ready(void)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = macros_cell_ready_with(cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_cli_comms_owner);
     return done;
 }
 

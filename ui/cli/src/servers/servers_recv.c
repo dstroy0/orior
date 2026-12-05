@@ -98,13 +98,13 @@ EMBED_INLINE void recv_diagnostics(const ServersRecvCtx *args)
         EMBED_CALL(cli_servers_size_key_internal.gather, CliServersSizeKeyCtx, .key = key, .all = all,
                    .size = all_length))
     {
-        g_platform_guard->persistent_buf_release(mapped, g_cli_servers_owner);
+        g_platform_guard->buf_release(mapped, g_cli_servers_owner);
         return;
     }
     EMBED_CALL(cli_servers_key_checker_internal.wake, CliServersKeyCheckerCtx, .key = key);
     (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published, .key = key,
                      .adjacent_value = uri, .text = all, .size_value = all_length);
-    g_platform_guard->persistent_buf_release(mapped, g_cli_servers_owner);
+    g_platform_guard->buf_release(mapped, g_cli_servers_owner);
     EMBED_CALL(cli_servers_sink_key_internal.emit_file, CliServersSinkKeyCtx, .key = key, .uri = uri, .sink = sink);
 }
 
@@ -133,7 +133,7 @@ EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
                    .json = edits.cell, .size = platform_text_size(&edits));
     }
     platform_text_ended(&edits);
-    g_platform_guard->persistent_buf_release(read_state_read->json.node,
+    g_platform_guard->buf_release(read_state_read->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -246,7 +246,7 @@ EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
         }
     }
     mmgr_line_ch(args->answer, ']');
-    g_platform_guard->persistent_buf_release(read_state_read->json.node,
+    g_platform_guard->buf_release(read_state_read->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);

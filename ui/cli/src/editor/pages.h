@@ -87,7 +87,7 @@ int cli_pages_whole(const CliPagesCfg *args);
 // the lines of the text from `from` to before `to` as far as the index read, as the walk of its colors reads them. The
 // code writes each as UTF-8, ended by a NUL, into a cell taken for `owner`, and puts its start into `line`. The cell
 // has capacity for `to` - `from` of them, and how many it read goes into `count`. Returns the cell, which
-// persistent_buf_release gives back, or NULL where the key holds no text or the code could not read them (pages.c)
+// buf_release gives back, or NULL where the key holds no text or the code could not read them (pages.c)
 char *cli_pages_lines_alloc(const CliPagesFromCfg *args);
 
 // the page's changes written, each as its document writes it, `edits[at]` edits of `changes[at]`, `count` changes.

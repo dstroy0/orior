@@ -519,8 +519,8 @@ EMBED_INLINE void read_section(const VersionCatalogReadCtx *args)
 
 void cli_versions_free(CliVersionsRead *versions)
 {
-    g_platform_guard->persistent_buf_release(versions->libraries.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(versions->libraries.at, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions->libraries.text, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions->libraries.at, g_cli_versions_owner);
     versions->libraries.at = NULL;
     versions->libraries.size = NULL;
     versions->libraries.text = NULL;
@@ -528,8 +528,8 @@ void cli_versions_free(CliVersionsRead *versions)
     versions->libraries.max = 0u;
     versions->libraries.used = 0u;
     versions->libraries.capacity = 0u;
-    g_platform_guard->persistent_buf_release(versions->known.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(versions->known.at, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions->known.text, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions->known.at, g_cli_versions_owner);
     versions->known.at = NULL;
     versions->known.size = NULL;
     versions->known.text = NULL;
@@ -538,12 +538,12 @@ void cli_versions_free(CliVersionsRead *versions)
     versions->known.used = 0u;
     versions->known.capacity = 0u;
     CliVersionsParsed *const parsed = &versions->parsed;
-    g_platform_guard->persistent_buf_release(parsed->line, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->pool, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->error, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->item, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->field, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(parsed->section, g_cli_versions_owner);
+    g_platform_guard->buf_release(parsed->line, g_cli_versions_owner);
+    g_platform_guard->buf_release(parsed->pool, g_cli_versions_owner);
+    g_platform_guard->buf_release(parsed->error, g_cli_versions_owner);
+    g_platform_guard->buf_release(parsed->item, g_cli_versions_owner);
+    g_platform_guard->buf_release(parsed->field, g_cli_versions_owner);
+    g_platform_guard->buf_release(parsed->section, g_cli_versions_owner);
     parsed->line = NULL;
     parsed->pool = NULL;
     parsed->error = NULL;

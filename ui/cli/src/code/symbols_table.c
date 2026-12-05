@@ -131,7 +131,7 @@ EMBED_INLINE void cli_run_merged(const SymbolsTableCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_run_merged_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_cli_code_owner);
 }
 
 // the first record of the order at or past `hash`, by a binary search: its place in the order, `s_ordered` where none

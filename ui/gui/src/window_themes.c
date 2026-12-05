@@ -168,7 +168,7 @@ void window_themes_read(const GuiWindowCtx *args)
             : NULL;
     EMBED_CALL(gui_themes_text_table.read, GuiThemesTextCfg, .themes = &window->themes, .text = text,
                .size = (text != NULL) ? size : 0ULL, .owner = g_cli_view_owner);
-    g_platform_guard->persistent_buf_release(text_cell, g_cli_view_owner);
+    g_platform_guard->buf_release(text_cell, g_cli_view_owner);
     char chosen_text[CLI_NAME_MAX_LEN];
     const char *const chosen = cli_state_entry_value(&(CliStateEntryCfg){
         .entries = args->entries, .key = GUI_WINDOW_THEME_KEY, .out = chosen_text, .capacity = sizeof(chosen_text)});
@@ -348,7 +348,7 @@ EMBED_INLINE int window_theme_import_run(const GuiWindowCtx *args)
     {
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("themes.clipboard-no-theme"), .failed = 1});
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_view_owner);
+    g_platform_guard->buf_release(cell, g_cli_view_owner);
     return taken;
 }
 
@@ -378,7 +378,7 @@ EMBED_INLINE void window_theme_export_run(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = cell);
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_view_owner);
+    g_platform_guard->buf_release(cell, g_cli_view_owner);
 }
 
 // theme-color <name> [color]: the palette's color `name` set to the color, or put back to the scheme's where the words

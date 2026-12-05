@@ -214,7 +214,7 @@ int view_edit_cell_write(const ViewCtx *args)
     if (!EMBED_CALL(view_write, ViewCtx, .view = args->view, .edits = edits, .counts = counts,
                     .err_msg = args->err_msg))
     {
-        g_platform_guard->persistent_buf_release(args->made, g_cli_views_owner);
+        g_platform_guard->buf_release(args->made, g_cli_views_owner);
         return 0;
     }
     args->made->end = EMBED_CALL(view_position_end, ViewCtx, .from = args->made->from, .text = args->made->put,
@@ -236,7 +236,7 @@ int view_edit_cell_write(const ViewCtx *args)
                        (now - step.at_ms <= CLI_VIEW_JOINED) && (step.edits < CLI_VIEW_STEP_EDITS);
     if (!joined && !view_steps_room(args))
     {
-        g_platform_guard->persistent_buf_release(args->made, g_cli_views_owner);
+        g_platform_guard->buf_release(args->made, g_cli_views_owner);
         mmgr_line_put(args->err_msg, cli_message("view-write.not-enough-memory-undo"));
         return 0;
     }
@@ -244,7 +244,7 @@ int view_edit_cell_write(const ViewCtx *args)
         EMBED_CALL(view_edit_published, ViewCtx, .made_read = args->made, .before = joined ? step.last : NULL);
     if (retained == NULL)
     {
-        g_platform_guard->persistent_buf_release(args->made, g_cli_views_owner);
+        g_platform_guard->buf_release(args->made, g_cli_views_owner);
         mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
@@ -278,7 +278,7 @@ int view_edit_cell_write(const ViewCtx *args)
                             .offset = (unsigned long long)(args->view->steps - 1u) * sizeof(CliViewStep),
                             .src = &step,
                             .bytes = sizeof(CliViewStep)});
-    g_platform_guard->persistent_buf_release(args->made, g_cli_views_owner);
+    g_platform_guard->buf_release(args->made, g_cli_views_owner);
     return 1;
 }
 
@@ -329,7 +329,7 @@ int view_undone(const ViewCtx *args)
         const unsigned int counts[1] = {1u};
         const int written = EMBED_CALL(view_write, ViewCtx, .view = args->view, .edits = edits, .counts = counts,
                                        .err_msg = args->err_msg);
-        g_platform_guard->persistent_buf_release(consumed, g_cli_views_owner);
+        g_platform_guard->buf_release(consumed, g_cli_views_owner);
         if (!written)
         {
             return 0;
@@ -372,7 +372,7 @@ int view_redone(const ViewCtx *args)
         const unsigned int counts[1] = {1u};
         const int written = EMBED_CALL(view_write, ViewCtx, .view = args->view, .edits = edits, .counts = counts,
                                        .err_msg = args->err_msg);
-        g_platform_guard->persistent_buf_release(put, g_cli_views_owner);
+        g_platform_guard->buf_release(put, g_cli_views_owner);
         if (!written)
         {
             return 0;
@@ -543,7 +543,7 @@ EMBED_INLINE int view_opens_block(const ViewCtx *args)
     unsigned short *const units = EMBED_CALL(view_units_copy, ViewCtx, .view_read = args->view);
     if (units == NULL)
     {
-        g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
+        g_platform_guard->buf_release(cell, g_cli_views_owner);
         return 0;
     }
     {
@@ -558,7 +558,7 @@ EMBED_INLINE int view_opens_block(const ViewCtx *args)
             at += 1ULL;
         }
     }
-    g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+    g_platform_guard->buf_release(units, g_cli_views_owner);
     char error_text[256];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
     Regexp regexp;
@@ -589,7 +589,7 @@ EMBED_INLINE int view_opens_block(const ViewCtx *args)
             at += 1ULL;
         }
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
+    g_platform_guard->buf_release(cell, g_cli_views_owner);
     return matched;
 }
 
@@ -805,7 +805,7 @@ void view_span_write(const ViewCtx *args)
         {
             EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = out,
                        .units = units + start, .count = end - start);
-            g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+            g_platform_guard->buf_release(units, g_cli_views_owner);
         }
         if (line < args->to.line)
         {
@@ -837,7 +837,7 @@ EMBED_INLINE int view_character_wrap(const ViewCtx *args)
                .character = args->character);
     const int written = EMBED_CALL(view_edit, ViewCtx, .view = args->view, .from = from, .to = args->to, .text = cell,
                                    .length = wrapped.at, .type = CLI_VIEW_TYPE_NONE, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
+    g_platform_guard->buf_release(cell, g_cli_views_owner);
     if (!written)
     {
         return 0;
@@ -1028,7 +1028,7 @@ static int view_edit_trim(const ViewCtx *args)
     }
     if ((same == shorter) && (args->made->append_length == args->made->consumed_length))
     {
-        g_platform_guard->persistent_buf_release(args->made, g_cli_views_owner);
+        g_platform_guard->buf_release(args->made, g_cli_views_owner);
         return 0;
     }
     args->made->put += head;
@@ -1606,7 +1606,7 @@ int view_lines_comment(const ViewCtx *args)
     }
     if (!any)
     {
-        g_platform_guard->persistent_buf_release(made, g_cli_views_owner);
+        g_platform_guard->buf_release(made, g_cli_views_owner);
         return 1;
     }
     const int after = EMBED_CALL(view_select, ViewCtx, .view_read = args->view) &&

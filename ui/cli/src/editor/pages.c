@@ -238,7 +238,7 @@ static void cli_index_read(void *context)
         }
         EMBED_ATOMIC_STORE(&index->lines, lines);
         stop = EMBED_ATOMIC_LOAD(&index->cancel) || (chunk == NULL) || (len == 0ULL);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)chunk, g_cli_editor_owner);
+        g_platform_guard->buf_release((void *)(embed_word)chunk, g_cli_editor_owner);
         offset += CLI_PAGE_CHUNK;
         platform_pool_pass_left(&pass);
         if (!platform_pool_pass_entered(&pass))
@@ -265,7 +265,7 @@ EMBED_INLINE const char *cli_eol_get(const PagesCtx *args)
     const unsigned char *const newline =
         (bytes != NULL) ? memor.chr(&(MemoriaCfg){.src = bytes, .val = '\n', .bytes = size}) : NULL;
     const int crlf = (newline != NULL) && (newline > bytes) && (newline[-1] == '\r');
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
     return crlf ? "\r\n" : "\n";
 }
 
@@ -620,7 +620,7 @@ EMBED_INLINE int cli_file_lines(const PagesCtx *args)
             break;
         }
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
     while (((lines->count - first) < (args->to - from)) && !lines->full)
     {
         EMBED_CALL(cli_pages_lines_bytes_internal.page_lines_append, CliPagesLinesBytesCtx, .lines = lines, .bytes = "",
@@ -642,7 +642,7 @@ EMBED_INLINE int cli_write_lines(const PagesCtx *args)
         .count_u64 = args->piece->to - args->piece->from, .size_pointer = &size, .owner = g_cli_editor_owner);
     if ((bytes == NULL) || (size < (args->piece->to - args->piece->from)))
     {
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
         cli_message_put(&(CliMessageCfg){.id = "pages.cannot-read-3",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"shadow"},
@@ -664,7 +664,7 @@ EMBED_INLINE int cli_write_lines(const PagesCtx *args)
         }
         at = (end < size) ? (end + 1ULL) : size;
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
     return 1;
 }
 

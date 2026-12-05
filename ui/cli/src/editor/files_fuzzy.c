@@ -281,6 +281,6 @@ int cli_files_fuzzy(const CliFilesQueryCfg *args)
         cli_files_bytes_requested_internal.fuzzy_characters, CliFilesBytesRequestedCtx, .required = requested,
         .requested_count = required, .displayed = displayed, .lower = lower, .count_u32 = characters, .from_u32 = start,
         .bytes_i32 = 0, .latest = latest, .score = args->score, .hits = args->hits, .hit_count = args->count_pointer);
-    g_platform_guard->persistent_buf_release(scratch, args->owner);
+    g_platform_guard->buf_release(scratch, args->owner);
     return matched;
 }

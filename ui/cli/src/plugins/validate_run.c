@@ -150,7 +150,7 @@ int cli_validate_command_for(const CliValidateProgramCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_validate_command_for_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_plugins_owner);
+    g_platform_guard->buf_release(cell, g_cli_plugins_owner);
     return done;
 }
 
@@ -187,7 +187,7 @@ int cli_validate_check(const CliValidateErrMsgCtx *args)
                                        ? run_result->err_size
                                        : 0ULL;
     // the output stored in a cell of its size, the one stored before given back
-    g_platform_guard->persistent_buf_release(args->work->output, g_cli_plugins_owner);
+    g_platform_guard->buf_release(args->work->output, g_cli_plugins_owner);
     args->work->output_size = 0ULL;
     args->work->output = g_platform_guard->temporary_buf_alloc(out + err + 2ULL, g_cli_plugins_owner);
     if (args->work->output == NULL)

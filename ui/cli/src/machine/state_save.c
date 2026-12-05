@@ -103,7 +103,7 @@ EMBED_INLINE int cli_map_write(const StateSaveCtx *args)
     mmgr_line_ch(&out, '\n');
     if (!mmgr_line_ok(&out))
     {
-        g_platform_guard->persistent_buf_release(written, g_cli_state_owner);
+        g_platform_guard->buf_release(written, g_cli_state_owner);
         cli_message_put(&(CliMessageCfg){.id = "state-save.too-large-not-enough",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"path"},
@@ -113,7 +113,7 @@ EMBED_INLINE int cli_map_write(const StateSaveCtx *args)
     }
     const int whole = EMBED_CALL(cli_atomic_write, StateSaveCtx, .path = args->path, .text = out.out, .size = out.at,
                                  .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(written, g_cli_state_owner);
+    g_platform_guard->buf_release(written, g_cli_state_owner);
     return whole;
 }
 
@@ -150,8 +150,8 @@ EMBED_INLINE unsigned int cli_write(const StateSaveCtx *args)
         same = mmgr_line_ok(&back) && (back.at == length) &&
                (memor.cmp(&(MemoriaCfg){.src = back_text, .other = text, .bytes = length}) == 0);
     }
-    g_platform_guard->persistent_buf_release(back_text, g_cli_state_owner);
-    g_platform_guard->persistent_buf_release(tokens, g_cli_state_owner);
+    g_platform_guard->buf_release(back_text, g_cli_state_owner);
+    g_platform_guard->buf_release(tokens, g_cli_state_owner);
     if (same)
     {
         return value;
@@ -284,9 +284,9 @@ EMBED_INLINE int cli_themes_save(const StateSaveCtx *args)
                                                            .text = out.out, .size = out.at, .err_msg = err_msg);
         if (!whole)
         {
-            g_platform_guard->persistent_buf_release(written, g_cli_state_owner);
-            g_platform_guard->persistent_buf_release(saved_names, g_cli_state_owner);
-            g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+            g_platform_guard->buf_release(written, g_cli_state_owner);
+            g_platform_guard->buf_release(saved_names, g_cli_state_owner);
+            g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
             EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                        .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
             return 0;
@@ -299,7 +299,7 @@ EMBED_INLINE int cli_themes_save(const StateSaveCtx *args)
             names += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(written, g_cli_state_owner);
+    g_platform_guard->buf_release(written, g_cli_state_owner);
     CliJsonFiles files = {NULL, 0u};
     EMBED_CALL(cli_state_folder_internal.json_files, CliStateFolderCtx, .folder = folder, .files = &files);
     for (unsigned int at = 0u; at < files.count; at += 1u)
@@ -319,11 +319,11 @@ EMBED_INLINE int cli_themes_save(const StateSaveCtx *args)
             EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path);
         }
     }
-    g_platform_guard->persistent_buf_release(files.name, g_cli_state_owner);
+    g_platform_guard->buf_release(files.name, g_cli_state_owner);
     files.name = NULL;
     files.count = 0u;
-    g_platform_guard->persistent_buf_release(saved_names, g_cli_state_owner);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(saved_names, g_cli_state_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return 1;
@@ -423,7 +423,7 @@ EMBED_INLINE int cli_backup_saved(const StateSaveCtx *args)
                                    .json = &backup, .text = args->text, .length = args->length));
     const int done = EMBED_CALL(cli_map_write, StateSaveCtx, .path = path, .json = &backup, .object = object,
                                 .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(backup.node, mmgr_owner_of_buf(platform_pool_series(), backup.node));
+    g_platform_guard->buf_release(backup.node, mmgr_owner_of_buf(platform_pool_series(), backup.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&backup),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;
@@ -441,7 +441,7 @@ int cli_state_save(const CliStateFolderCfg *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &supplied, .node = changed,
                     .type = CFG_JSON_OBJECT))
     {
-        g_platform_guard->persistent_buf_release(supplied.node,
+        g_platform_guard->buf_release(supplied.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), supplied.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&supplied),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -508,13 +508,13 @@ int cli_state_save(const CliStateFolderCfg *args)
         done = EMBED_CALL(cli_atomic_write, StateSaveCtx, .path = path, .text = "{}\n", .size = 3ULL,
                           .err_msg = args->err_msg);
     }
-    g_platform_guard->persistent_buf_release(state.node, mmgr_owner_of_buf(platform_pool_series(), state.node));
+    g_platform_guard->buf_release(state.node, mmgr_owner_of_buf(platform_pool_series(), state.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&state),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(settings.node, mmgr_owner_of_buf(platform_pool_series(), settings.node));
+    g_platform_guard->buf_release(settings.node, mmgr_owner_of_buf(platform_pool_series(), settings.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&settings),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(supplied.node, mmgr_owner_of_buf(platform_pool_series(), supplied.node));
+    g_platform_guard->buf_release(supplied.node, mmgr_owner_of_buf(platform_pool_series(), supplied.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&supplied),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;

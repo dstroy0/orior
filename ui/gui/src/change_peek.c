@@ -355,7 +355,7 @@ static void peek_revert_applied(const CliChangeRevertCfg *each)
     const CliEdit edit = {each->from, each->to, text, each->length};
     revert->applied = EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = revert->key, .edit = &edit, .count = 1u,
                                  .err_msg = revert->err_msg);
-    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+    g_platform_guard->buf_release(text, g_cli_view_owner);
 }
 
 int gui_change_peek_revert(const GuiChangePeekCfg *args)

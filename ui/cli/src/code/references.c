@@ -128,7 +128,7 @@ static char *references_open_text(const CliOpenTextCfg *args)
     if ((text == NULL) || !EMBED_CALL(cli_servers_path_out_err_msg_from_to.text_get, CliServersPathOutErrMsgFromToCfg,
                                       .path = args->path, .out = &line))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_code_owner);
+        g_platform_guard->buf_release(text, g_cli_code_owner);
         return NULL;
     }
     *args->size = mmgr_line_finish(&line);
@@ -213,8 +213,8 @@ static unsigned long long references_line_read(const char *root, const char *pat
         memor.cpy(&(MemoriaCfg){.dst = out, .src = text + at, .bytes = (embed_word)length});
     }
     out[length] = '\0';
-    g_platform_guard->persistent_buf_release(held, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(disk, g_cli_code_owner);
+    g_platform_guard->buf_release(held, g_cli_code_owner);
+    g_platform_guard->buf_release(disk, g_cli_code_owner);
     return length;
 }
 

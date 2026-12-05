@@ -209,6 +209,6 @@ int cli_text_apply(const CliEditsOutCfg *args)
         cursor = (to > from) ? to : from;
     }
     mmgr_line_put_n(args->out, args->text + cursor, args->size - cursor);
-    g_platform_guard->persistent_buf_release(cell, g_cli_text_owner);
+    g_platform_guard->buf_release(cell, g_cli_text_owner);
     return 1;
 }

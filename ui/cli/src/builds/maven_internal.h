@@ -79,7 +79,7 @@ typedef struct
 
 // An XML file after a read: its text, its elements, the spans of its comments, and the reason that stopped the read.
 // Then the elements that its text leaves open, the outermost first. All the lists share one cell. Its size comes from
-// the tags that the text can hold, up to the max. persistent_buf_release releases it
+// the tags that the text can hold, up to the max. buf_release releases it
 typedef struct
 {
     const char *text;
@@ -147,7 +147,7 @@ extern const char *const g_cli_maven_project_properties[11];
 // management gives a version, by `group:artifact`. Then whether the read reached it and each parent above it, and
 // whether a managed dependency imports a POM. Each is a text of the model.
 //
-// The lists and the texts share one cell, which the read takes at the max. persistent_buf_release releases it
+// The lists and the texts share one cell, which the read takes at the max. buf_release releases it
 typedef struct
 {
     unsigned int *name_at;

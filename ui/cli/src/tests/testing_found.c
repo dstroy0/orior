@@ -118,7 +118,7 @@ EMBED_INLINE int found_declared_alloc(CliTestsWorkState *work)
         memor.cpy(&(MemoriaCfg){
             .dst = grown, .src = work->declared, .bytes = (embed_word)work->count * sizeof(TestsDeclared)});
     }
-    g_platform_guard->persistent_buf_release(work->declared, g_cli_tests_owner);
+    g_platform_guard->buf_release(work->declared, g_cli_tests_owner);
     work->declared = grown;
     work->capacity = capacity;
     return 1;
@@ -378,15 +378,15 @@ EMBED_INLINE int found_read(const TestingFoundCtx *args)
 // the file's cells given back
 EMBED_INLINE void found_release(CliTestsWorkState *work)
 {
-    g_platform_guard->persistent_buf_release(work->read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(work->read.leaf, g_cli_leaves_owner);
     work->read.leaf = NULL;
     work->read.count = 0u;
     work->read.capacity = 0u;
-    g_platform_guard->persistent_buf_release(work->declared, g_cli_tests_owner);
+    g_platform_guard->buf_release(work->declared, g_cli_tests_owner);
     work->declared = NULL;
     work->count = 0u;
     work->capacity = 0u;
-    g_platform_guard->persistent_buf_release(work->line_start, g_cli_tests_owner);
+    g_platform_guard->buf_release(work->line_start, g_cli_tests_owner);
     work->line_start = NULL;
 }
 
@@ -525,7 +525,7 @@ static void python_files_found(const CliFilesEachCfg *view)
             EMBED_CALL(found_in, TestingFoundCtx, .work = args->work, .file = file, .text = text, .size = read,
                        .rules = &args->work->rules, .each = args->each, .context = args->context);
         }
-        g_platform_guard->persistent_buf_release(bytes, g_cli_tests_owner);
+        g_platform_guard->buf_release(bytes, g_cli_tests_owner);
     }
 }
 
@@ -558,7 +558,7 @@ void cli_tests_in(const CliTestingRulesTextCfg *args)
     {
         EMBED_CALL(found_in, TestingFoundCtx, .work = work, .file = args->file, .text = args->text, .size = args->size,
                    .rules = args->rules_read, .each = args->each, .context = args->context);
-        g_platform_guard->persistent_buf_release(work, g_cli_tests_owner);
+        g_platform_guard->buf_release(work, g_cli_tests_owner);
     }
 }
 
@@ -569,7 +569,7 @@ void cli_tests_python_find(const CliTestingRootCfg *args)
     {
         EMBED_CALL(found_python, TestingFoundCtx, .work = work, .root = args->root, .each = args->each,
                    .context = args->context);
-        g_platform_guard->persistent_buf_release(work, g_cli_tests_owner);
+        g_platform_guard->buf_release(work, g_cli_tests_owner);
     }
 }
 
@@ -591,10 +591,10 @@ void cli_tests_find(const CliTestingRootCfg *args)
     while (piece != NULL)
     {
         CliCargoPiece *const next = piece->next;
-        g_platform_guard->persistent_buf_release(piece, g_cli_cargo_owner);
+        g_platform_guard->buf_release(piece, g_cli_cargo_owner);
         piece = next;
     }
-    g_platform_guard->persistent_buf_release(work->cargo.found, g_cli_cargo_owner);
+    g_platform_guard->buf_release(work->cargo.found, g_cli_cargo_owner);
     work->cargo = (CliCargoTests){NULL, 0u, 0u, NULL, 0ULL, 0};
-    g_platform_guard->persistent_buf_release(work, g_cli_tests_owner);
+    g_platform_guard->buf_release(work, g_cli_tests_owner);
 }

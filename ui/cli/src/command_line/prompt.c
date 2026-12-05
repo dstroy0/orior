@@ -264,7 +264,7 @@ static int prompt_answered(const PromptAnswerCtx *args)
     {
         EMBED_CALL(cli_typed.release, CliTypedCfg, .typed = &answered->field, .owner = g_cli_command_line_owner);
     }
-    g_platform_guard->persistent_buf_release(answered, g_cli_command_line_owner);
+    g_platform_guard->buf_release(answered, g_cli_command_line_owner);
     return job.out;
 }
 

@@ -557,6 +557,6 @@ int cli_zip_with(const CliArchiveBytesSizeCtx *args)
         used += tail;
         *out_size = used;
     }
-    g_platform_guard->persistent_buf_release(writing, g_cli_editor_owner);
+    g_platform_guard->buf_release(writing, g_cli_editor_owner);
     return done;
 }

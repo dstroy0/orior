@@ -435,11 +435,11 @@ EMBED_INLINE void window_preference_force_add(const GuiWindowCtx *args)
     {
         if (chains[chain]->json.node != NULL)
         {
-            g_platform_guard->persistent_buf_release(
+            g_platform_guard->buf_release(
                 chains[chain]->json.node, mmgr_owner_of_buf(platform_pool_series(), chains[chain]->json.node));
         }
     }
-    g_platform_guard->persistent_buf_release(read, g_cli_settings_owner);
+    g_platform_guard->buf_release(read, g_cli_settings_owner);
 }
 
 // One row of the section `section` for the catalog's setting `item`, where the chain `name` puts the item in that

@@ -15,7 +15,7 @@ typedef struct
 {
     const char *name;
     unsigned long long in_use;
-    unsigned long long hw;
+    unsigned long long high_water;
 } PoolOwnerRead;
 
 typedef struct
@@ -64,7 +64,7 @@ EMBED_INLINE unsigned int pool_owners_read(const PoolCtx *args)
     {
         const CellOwner *const owner = &mmgr_owner_table[at];
         args->owners[count] = (PoolOwnerRead){owner->name, (unsigned long long)mmgr_owner_in_use(owner),
-                                              (unsigned long long)mmgr_owner_hw(owner)};
+                                              (unsigned long long)mmgr_owner_high_water(owner)};
         count += 1u;
     }
     return count;
@@ -132,8 +132,8 @@ void cli_pool_report(unsigned long long *pool, unsigned long long *persistent, u
 {
     const SeriesCellularum *const record = platform_pool_series();
     *pool = pool_bytes();
-    *persistent = (unsigned long long)mmgr_series_cellularum_persistent_hw(record);
-    *temporary = (unsigned long long)mmgr_series_cellularum_temporary_hw(record);
+    *persistent = (unsigned long long)mmgr_series_cellularum_persistent_high_water(record);
+    *temporary = (unsigned long long)mmgr_series_cellularum_temporary_high_water(record);
 }
 
 void cli_pool_usage_write(VerbaLinea *out)
@@ -147,7 +147,7 @@ void cli_pool_usage_write(VerbaLinea *out)
 
 void cli_pool_owner_usage_write(const CellOwner *owner, VerbaLinea *out)
 {
-    EMBED_CALL(pool_write, PoolCtx, .out = out, .persistent = (unsigned long long)mmgr_owner_hw(owner),
+    EMBED_CALL(pool_write, PoolCtx, .out = out, .persistent = (unsigned long long)mmgr_owner_high_water(owner),
                .temporary = 0ULL);
 }
 
@@ -161,7 +161,7 @@ void cli_pool_owners_write(VerbaLinea *out)
         mmgr_line_ch(out, '\t');
         mmgr_line_decimal(out, owners[at].in_use, 1u);
         mmgr_line_ch(out, '\t');
-        mmgr_line_decimal(out, owners[at].hw, 1u);
+        mmgr_line_decimal(out, owners[at].high_water, 1u);
         mmgr_line_ch(out, '\n');
     }
 }
@@ -233,7 +233,7 @@ static void cli_pool_telemetry_log_run(void)
             mmgr_line_ch(&line, ' ');
             mmgr_line_decimal(&line, owners[at].in_use, 1u);
             mmgr_line_ch(&line, ' ');
-            mmgr_line_decimal(&line, owners[at].hw, 1u);
+            mmgr_line_decimal(&line, owners[at].high_water, 1u);
             EMBED_CALL(pool_log, PoolCtx, .type = "owner", .line = &line);
         }
     }
@@ -285,7 +285,7 @@ void cli_pool_peaks_report(void)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         line.at = 0u;
-        EMBED_CALL(pool_write, PoolCtx, .out = &line, .persistent = owners[at].hw, .temporary = 0ULL);
+        EMBED_CALL(pool_write, PoolCtx, .out = &line, .persistent = owners[at].high_water, .temporary = 0ULL);
         cli_pool_reported(owners[at].name, &line);
     }
 }

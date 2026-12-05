@@ -95,7 +95,7 @@ typedef struct
 // the lines of `size` bytes of `text`, with their starts stored in `starts`, sized for `max` (builds_help.c)
 void cli_build_lines_get(const CliBuildsTextSizeCfg *args);
 // the lines of `size` bytes of `text`, indexed whole, with their starts in a cell counted to g_cli_build_owner and
-// sized to them. Returns the cell, which g_platform_guard->persistent_buf_release gives back once the code has no more
+// sized to them. Returns the cell, which g_platform_guard->buf_release gives back once the code has no more
 // use for the lines. Else NULL, with no line indexed, where the cells refuse it (builds_help.c)
 unsigned int *cli_build_lines_alloc(const CliBuildsTextSizeCfg *args);
 // the line and the column, in UTF-16 units, of byte `at` (builds_help.c)

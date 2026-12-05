@@ -104,7 +104,7 @@ EMBED_INLINE void cli_value_write(const SettingsSyncImportCtx *args)
                .node = args->value, .out = &line, .indent = 0u, .sorted = 0);
     EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = out, .text = line.out,
                .length = mmgr_line_ok(&line) ? line.at : 0ULL);
-    g_platform_guard->persistent_buf_release(line.out, g_cli_machine_owner);
+    g_platform_guard->buf_release(line.out, g_cli_machine_owner);
 }
 
 // the settings that differ between two settings texts written, each with its value here and there: 1 where any do
@@ -269,7 +269,7 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
     mmgr_line_ch(args->out, ']');
     EMBED_CALL(cli_settings_sync_transferred_position_internal.transferred_clear, CliSettingsSyncTransferredPositionCtx,
                .transferred_out = &s_alloc.here);
-    g_platform_guard->persistent_buf_release(s_alloc.work_state.json.node,
+    g_platform_guard->buf_release(s_alloc.work_state.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -407,7 +407,7 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
     // of a view of one that it cut is a fault elsewhere. What the write needs of it is in the written settings and the
     // saved copy already
     const unsigned int existed = (before != NULL) ? 1u : 0u;
-    g_platform_guard->persistent_buf_release((void *)(embed_word)before, g_cli_machine_owner);
+    g_platform_guard->buf_release((void *)(embed_word)before, g_cli_machine_owner);
     if (reserved && (text != NULL))
     {
         reserved = EMBED_CALL(cli_write_on_to, SettingsSyncImportCtx, .to = path, .text = text, .size = size,
@@ -481,11 +481,11 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
         EMBED_CALL(cli_settings_sync_out_internal.allocating_write, CliSettingsSyncOutCtx, .allocating = allocating,
                    .pretty = 0, .out = args->out);
     }
-    g_platform_guard->persistent_buf_release(s_alloc.work_state.json.node,
+    g_platform_guard->buf_release(s_alloc.work_state.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(allocating->place, g_cli_machine_owner);
+    g_platform_guard->buf_release(allocating->place, g_cli_machine_owner);
     allocating->place = NULL;
     platform_text_ended(&written);
     return reserved;

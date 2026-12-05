@@ -200,7 +200,7 @@ EMBED_INLINE int data_stop_rewritten(const DebugEventsCtx *args)
                    .text_more = CLI_DEBUG_EVENT_MORE_TEXT, .err_msg = &err_msg, .owner = g_cli_debug_owner);
     const int written = EMBED_CALL(stop_rewritten, DebugEventsCtx, .session = args->session, .json = &json,
                                    .root = root, .out = args->out);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return written;
@@ -231,7 +231,7 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
         {
             EMBED_ATOMIC_STORE(&session->pid, pid);
         }
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
@@ -261,7 +261,7 @@ void cli_debug_event(void *context, const char *event, const char *body, unsigne
     EMBED_CALL(session->sink.emit, CliDebugEventCfg, .context = session->sink.context, .session = session->info.id,
                .event = event, .body = rewritten ? rewritten_body.out : body,
                .size = rewritten ? rewritten_body.at : size);
-    g_platform_guard->persistent_buf_release(rewritten_body.out, g_cli_debug_owner);
+    g_platform_guard->buf_release(rewritten_body.out, g_cli_debug_owner);
     if (cellul.eq(&(CatenaFinitaCfg){.src = event, .other = "adapterStopped", .cap = CLI_POOL_BYTES}))
     {
         // the adapter's last event: the call can free its place once nothing else uses it

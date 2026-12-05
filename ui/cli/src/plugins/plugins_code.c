@@ -77,7 +77,7 @@ EMBED_INLINE int code_mains_read(const PluginsCodeCtx *args)
     {
         EMBED_CALL(code_main_append, PluginsCodeCtx, .mains = mains, .name = (one != NULL) ? one : "plugin.js");
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return root != CLI_JSON_NONE;
@@ -182,6 +182,6 @@ int cli_plugins_code_in(const CliPluginsIdCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_plugins_code_in_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_plugins_owner);
+    g_platform_guard->buf_release(cell, g_cli_plugins_owner);
     return done;
 }

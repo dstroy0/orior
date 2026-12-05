@@ -87,8 +87,8 @@ void test_a_comments_memory_is_sized_to_its_text_and_released(void)
 {
     assert_comment("", "a.js", "const a = 1;\n// late\n");
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_purpose_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_purpose_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(65536ULL, mmgr_owner_hw(g_cli_purpose_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_purpose_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(65536ULL, mmgr_owner_high_water(g_cli_purpose_owner));
 }
 
 void test_an_import_uses_a_script(void)

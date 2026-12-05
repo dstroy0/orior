@@ -28,10 +28,10 @@ void cli_deploy_work_released(CliDeployWork *work)
     if (work != NULL)
     {
         cli_deploy_there_free(work);
-        g_platform_guard->persistent_buf_release((void *)work->releases, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)work->releases, g_cli_deploy_owner);
         platform_text_ended(&work->releases_listing);
     }
-    g_platform_guard->persistent_buf_release(work, g_cli_deploy_owner);
+    g_platform_guard->buf_release(work, g_cli_deploy_owner);
 }
 
 // One folder of a place hashed: its path under the place's folder, and the work of the send
@@ -51,7 +51,7 @@ void cli_deploy_there_free(CliDeployWork *work)
     work->pool.used = 0ULL;
     work->pool.refused = 0;
     platform_text_ended(&work->listing);
-    g_platform_guard->persistent_buf_release(work->record.node,
+    g_platform_guard->buf_release(work->record.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work->record.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->record),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -165,7 +165,7 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
 {
     args->work->last = NULL;
     args->work->last_count = 0u;
-    g_platform_guard->persistent_buf_release(args->work->record.node,
+    g_platform_guard->buf_release(args->work->record.node,
                                              mmgr_owner_of_buf(platform_pool_series(), args->work->record.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->work->record),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -261,7 +261,7 @@ static void there_walk(const CliEachNameIsFolderCfg *args)
     char digest[65];
     VerbaLinea digest_line = {digest, sizeof(digest), 0ULL};
     EMBED_CALL(cli_digest_bytes.sha256_text, CliDigestBytesCfg, .bytes = bytes, .size = size, .text = &digest_line);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
     EMBED_CALL(there_pair_append, DeployThereCtx, .work = work,
                .path = EMBED_CALL(cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = work,
                                   .pool = &work->pool, .text = path, .size = path_line.at),

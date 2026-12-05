@@ -56,7 +56,7 @@ static void readers_run(void *context)
         const unsigned char *const bytes =
             EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = corpus->paths[index], .size_pointer = &size,
                        .owner = g_checks_owner);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, (g_checks_owner));
+        g_platform_guard->buf_release((void *)(embed_word)bytes, (g_checks_owner));
     }
     s_readers.running -= 1u;
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_readers.wake);
@@ -148,6 +148,6 @@ BenchMeasure bench_search(const BenchCorpus *corpus, const char *needle)
         measure.bytes = corpus->whole;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
     }
-    g_platform_guard->persistent_buf_release(out.out, g_checks_owner);
+    g_platform_guard->buf_release(out.out, g_checks_owner);
     return measure;
 }

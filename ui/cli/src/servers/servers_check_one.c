@@ -255,7 +255,7 @@ void cli_servers_reread_open(const CliServersServerCommandCtx *args)
                              .err_msg = &ignored);
         }
     }
-    g_platform_guard->persistent_buf_release(open, g_cli_servers_owner);
+    g_platform_guard->buf_release(open, g_cli_servers_owner);
 }
 
 static void cli_servers_let_go_clear_run(const CliServersKeyCheckerCtx *args)
@@ -680,7 +680,7 @@ static void check_one_request(const ServersCheckOneCtx *args)
                     .out_capacity = type, .capacity = sizeof(type)) ||
         (!cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "full", .cap = CLI_POOL_BYTES})))
     {
-        g_platform_guard->persistent_buf_release(reply.message, g_cli_servers_owner);
+        g_platform_guard->buf_release(reply.message, g_cli_servers_owner);
         return;
     }
     const int has_items = EMBED_CALL(cli_lsp_body.member, CliLspBodyCfg, .body = answer, .size_value = size,
@@ -700,13 +700,13 @@ static void check_one_request(const ServersCheckOneCtx *args)
             (void)EMBED_CALL(cli_servers_size_key_internal.gather, CliServersSizeKeyCtx, .key = key, .all = mapped,
                              .size = mapped_size);
         }
-        g_platform_guard->persistent_buf_release(mapped, g_cli_servers_owner);
-        g_platform_guard->persistent_buf_release(reply.message, g_cli_servers_owner);
+        g_platform_guard->buf_release(mapped, g_cli_servers_owner);
+        g_platform_guard->buf_release(reply.message, g_cli_servers_owner);
         return;
     }
     (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_published, .key = key,
                      .adjacent_value = uri, .text = items, .size_value = items_size);
-    g_platform_guard->persistent_buf_release(reply.message, g_cli_servers_owner);
+    g_platform_guard->buf_release(reply.message, g_cli_servers_owner);
     EMBED_CALL(cli_servers_sink_key_internal.emit_file, CliServersSinkKeyCtx, .key = key, .uri = uri, .sink = sink);
 }
 
@@ -743,7 +743,7 @@ EMBED_INLINE void check_one_window_save(const ServersCheckOneCtx *args)
                    .out = &args->sliced->all.line, .indent = 0u, .sorted = 0);
         args->sliced->written = 1;
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
@@ -795,7 +795,7 @@ static int check_one_window(const CliServersWindowCfg *args)
         EMBED_CALL(check_one_window_save, ServersCheckOneCtx, .sliced = sliced, .gathered = gathered, .size = size,
                    .first = first, .last = last);
     }
-    g_platform_guard->persistent_buf_release(gathered, g_cli_servers_owner);
+    g_platform_guard->buf_release(gathered, g_cli_servers_owner);
     return 1;
 }
 
@@ -862,7 +862,7 @@ EMBED_INLINE void check_one_slice(const ServersCheckOneCtx *args)
     // the wait's line set to none in a job before its cell goes back, so that no reader writes into the cell after
     ReceivedWait unlined = {args->checker, NULL, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
     received_run(received_line_job, &unlined);
-    g_platform_guard->persistent_buf_release(gathered_cell, g_cli_servers_owner);
+    g_platform_guard->buf_release(gathered_cell, g_cli_servers_owner);
 }
 
 // one file checked by the checker `checker`, its `size` bytes of `text` as the disk stores them. Where `text` is NULL,
@@ -927,5 +927,5 @@ void cli_servers_check_one(const CliServersPathSinkCtx *args)
     EMBED_CALL(check_one_run, ServersCheckOneCtx, .checker = args->checker, .path = args->path,
                .text = (const char *)mapped, .size = size, .one = args->one_servers_waiting_pointer,
                .sink = args->sink);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
 }

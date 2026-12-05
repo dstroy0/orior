@@ -238,7 +238,7 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         s_counts[place] = 1ULL;
         verdicts += 1u;
     }
-    g_platform_guard->persistent_buf_release(dry, g_query_owner);
+    g_platform_guard->buf_release(dry, g_query_owner);
     for (unsigned int place = 0u; place < verdicts; place += 1u)
     {
         char text[160];

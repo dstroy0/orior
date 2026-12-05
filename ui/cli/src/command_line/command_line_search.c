@@ -57,7 +57,7 @@ EMBED_INLINE void search_hit_write(const CommandLineSearchCtx *args)
     mmgr_line_put_n(&line, found + from, to - from);
     EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = line.out,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
-    g_platform_guard->persistent_buf_release(line.out, g_cli_command_line_owner);
+    g_platform_guard->buf_release(line.out, g_cli_command_line_owner);
 }
 
 // What one call of cli_console_search works in, a cell of the temporary tier that the call takes and gives back
@@ -143,7 +143,7 @@ static int cli_console_search_with(const CliCommandLineWordsCountCtx *args, CliC
     {
         EMBED_CALL(search_hit_write, CommandLineSearchCtx, .hits = &hits, .hit = hit);
     }
-    g_platform_guard->persistent_buf_release(hits.node, mmgr_owner_of_buf(platform_pool_series(), hits.node));
+    g_platform_guard->buf_release(hits.node, mmgr_owner_of_buf(platform_pool_series(), hits.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&hits),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return any ? 0 : 1;
@@ -159,6 +159,6 @@ int cli_console_search(const CliCommandLineWordsCountCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_console_search_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }

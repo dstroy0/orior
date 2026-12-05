@@ -77,7 +77,7 @@ EMBED_INLINE void cli_on_lower(const GitGraphCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_on_lower_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    g_platform_guard->buf_release(cell, g_cli_git_owner);
 }
 
 // a stroke of the row of `drawn` recorded: from column `from` to column `to`, in the row's top half or its bottom
@@ -278,7 +278,7 @@ void cli_git_layout_out(const CliGitFoundCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_git_layout_out_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    g_platform_guard->buf_release(cell, g_cli_git_owner);
 }
 
 // What one call of cli_commit_matches works in, a cell of the temporary tier that the call takes and gives back
@@ -341,7 +341,7 @@ EMBED_INLINE int cli_commit_matches(const GitGraphCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_commit_matches_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    g_platform_guard->buf_release(cell, g_cli_git_owner);
     return done;
 }
 
@@ -504,5 +504,5 @@ void cli_git_graph(const CliGitRootQueryCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_git_graph_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_git_owner);
+    g_platform_guard->buf_release(cell, g_cli_git_owner);
 }

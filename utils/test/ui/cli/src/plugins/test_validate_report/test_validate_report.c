@@ -318,7 +318,7 @@ void test_an_audit_takes_out_the_mathematics_that_a_better_message_repeats_and_n
     finding_put(&s_work, "note", 1u, 0u, 3u, "a note");
     finding_put(&s_work, "math", 4u, 2u, 1u, "another column");
     reported(NULL);
-    g_platform_guard->persistent_buf_release(s_work.json.node, g_cli_plugins_owner);
+    g_platform_guard->buf_release(s_work.json.node, g_cli_plugins_owner);
     TEST_ASSERT_EQUAL_UINT(3u, s_work.finding_count);
     CLI_TEST_ASSERT_CONTAINS("pi_irrational", s_report_text);
     CLI_TEST_ASSERT_CONTAINS("propext, Quot.sound", s_report_text);

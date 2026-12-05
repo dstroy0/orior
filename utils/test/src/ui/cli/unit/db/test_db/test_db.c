@@ -497,7 +497,7 @@ void test_every_connection_closed_is_released(void)
         s_lite = NULL;
     }
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_db_owner));
-    TEST_ASSERT_TRUE((mmgr_owner_hw(g_cli_db_owner) != 0ULL) || !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python));
+    TEST_ASSERT_TRUE((mmgr_owner_high_water(g_cli_db_owner) != 0ULL) || !EMBED_CALL(cli_test_runs.test_python, CliTestRunsCfg, .python = python));
 }
 
 void test_a_failure_of_a_message_alone_is_written_with_its_empty_code_detail_and_hint_and_the_pane_head_has_two_rows(void)

@@ -78,7 +78,7 @@ static unsigned int manifest_given(const CliToolchainsJsonNodesMoreCfg *args)
     const unsigned int root =
         EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = args->json_out,
                    .text = s_manifest, .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(tokens, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(tokens, g_cli_toolchains_owner);
     return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json_out,
                       .object = root, .name = "tools");
 }
@@ -290,7 +290,7 @@ void setUp(void)
 void tearDown(void)
 {
     cli_unity_pool_emptied();
-    g_platform_guard->persistent_buf_release(s_spec.node, g_cli_debug_owner);
+    g_platform_guard->buf_release(s_spec.node, g_cli_debug_owner);
 }
 
 void test_a_language_that_no_toolchain_debugs_names_no_debugger(void)

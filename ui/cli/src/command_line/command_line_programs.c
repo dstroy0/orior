@@ -133,7 +133,7 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
                                 .err_msg = &err_msg);
     if (!read)
     {
-        g_platform_guard->persistent_buf_release(read_state, g_cli_command_line_owner);
+        g_platform_guard->buf_release(read_state, g_cli_command_line_owner);
         return EMBED_CALL(programs_fail, CommandLineProgramsCtx, .err_msg = &err_msg, .code = CLI_WRONG);
     }
     const CliBinaryReport *const report = &read_state->report;
@@ -151,7 +151,7 @@ EMBED_INLINE int programs_libraries(const CommandLineProgramsCtx *args)
     }
     const QuerySink sink = {programs_err, NULL};
     EMBED_CALL(cli_binary_report.report_print, CliBinaryReportCfg, .report_read = report, .sink = sink);
-    g_platform_guard->persistent_buf_release(read_state, g_cli_command_line_owner);
+    g_platform_guard->buf_release(read_state, g_cli_command_line_owner);
     return 0;
 }
 
@@ -251,6 +251,6 @@ int cli_line_program(const CliCommandLineWordsCtx *args)
     // the cell starts zero, as the statics did
     memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
     const int done = cli_line_program_with(args, scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return done;
 }

@@ -120,8 +120,8 @@ void cli_vim_store(const CliVimCtx *args)
                              .length = mmgr_line_finish(&line));
             state->register_lines[at] = (before == 0ULL) ? lines : (joined_lines ? 1u : 0u);
         }
-        g_platform_guard->persistent_buf_release(joined, g_cli_vim_owner);
-        g_platform_guard->persistent_buf_release(was, g_cli_vim_owner);
+        g_platform_guard->buf_release(joined, g_cli_vim_owner);
+        g_platform_guard->buf_release(was, g_cli_vim_owner);
     }
     (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = CLI_VIM_REGISTER_UNNAMED, .text = args->text,
                      .length = args->length);
@@ -168,7 +168,7 @@ void cli_vim_insert_left(const CliVimCtx *args)
                          .part = EMBED_CALL(cli_vim_internal.part_of, CliVimCtx, .at = args->at,
                                             .part = (each == 0u) ? CLI_VIM_PART_LAST_KEYS : CLI_VIM_PART_LAST_INSERT),
                          .text = (taken != NULL) ? taken : "", .length = length);
-        g_platform_guard->persistent_buf_release(taken, g_cli_vim_owner);
+        g_platform_guard->buf_release(taken, g_cli_vim_owner);
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = g_cli_vim_state.view,
@@ -247,11 +247,11 @@ void cli_vim_apply(const CliVimCtx *args)
                                               : 0ULL;
         EMBED_CALL(commands_edit, CliVimCtx, .key = args->key, .from = span->start, .to = span->end,
                    .text = (lead != NULL) ? lead : "", .length = blanks, .err_msg = args->err_msg);
-        g_platform_guard->persistent_buf_release(lead, g_cli_vim_owner);
+        g_platform_guard->buf_release(lead, g_cli_vim_owner);
         EMBED_CALL(cli_vim_commands_internal.insert_at, CliVimCtx, .at = args->at, .key = args->key,
                    .place = (CliPosition){span->start.line, span->start.col + blanks});
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_vim_owner);
+    g_platform_guard->buf_release(text, g_cli_vim_owner);
 }
 
 void cli_vim_operate(const CliVimCtx *args)
@@ -391,7 +391,7 @@ void cli_vim_case_turned(const CliVimCtx *args)
     const unsigned long long length = mmgr_line_finish(&out);
     EMBED_CALL(commands_edit, CliVimCtx, .key = args->key, .from = args->from, .to = args->to, .text = cell,
                .length = length, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(cell, g_cli_vim_owner);
+    g_platform_guard->buf_release(cell, g_cli_vim_owner);
 }
 
 void cli_vim_join(const CliVimCtx *args)
@@ -448,7 +448,7 @@ void cli_vim_join(const CliVimCtx *args)
     const unsigned long long length = mmgr_line_finish(&out);
     EMBED_CALL(commands_edit, CliVimCtx, .key = args->key, .from = (CliPosition){first, col},
                .to = (CliPosition){last, lead_last}, .text = cell, .length = length, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(cell, g_cli_vim_owner);
+    g_platform_guard->buf_release(cell, g_cli_vim_owner);
     EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key,
                .place = (CliPosition){first, col});
 }
@@ -550,7 +550,7 @@ EMBED_INLINE void commands_paste(const CliVimCtx *args)
         EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key,
                    .place = (CliPosition){after.line, (after.col > 0ULL) ? after.col - 1ULL : 0ULL});
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_vim_owner);
+    g_platform_guard->buf_release(cell, g_cli_vim_owner);
 }
 
 // the word under the cursor or after it on its line, searched for as a whole word, back where `back`
@@ -591,7 +591,7 @@ EMBED_INLINE void commands_word_searched(const CliVimCtx *args)
     const unsigned long long written = mmgr_line_finish(&out);
     EMBED_CALL(cli_vim_commands_internal.search, CliVimCtx, .at = args->at, .key = args->key, .text = word_text,
                .length = written, .back = args->back, .word_text = 1);
-    g_platform_guard->persistent_buf_release(word_text, g_cli_vim_owner);
+    g_platform_guard->buf_release(word_text, g_cli_vim_owner);
 }
 
 // o and O: a line opened below the cursor's, or above it for O, with its blanks, and insert mode entered on it
@@ -611,7 +611,7 @@ EMBED_INLINE void commands_line_opened(const CliVimCtx *args)
     const CliPosition where = below ? (CliPosition){head.line, length} : (CliPosition){head.line, 0ULL};
     EMBED_CALL(commands_edit, CliVimCtx, .key = args->key, .from = where, .to = where, .text = cell,
                .length = lead + 1ULL, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(cell, g_cli_vim_owner);
+    g_platform_guard->buf_release(cell, g_cli_vim_owner);
     EMBED_CALL(cli_vim_commands_internal.insert_at, CliVimCtx, .at = args->at, .key = args->key,
                .place = (CliPosition){below ? head.line + 1ULL : head.line, lead});
 }
@@ -680,7 +680,7 @@ EMBED_INLINE void commands_characters(const CliVimCtx *args)
         EMBED_CALL(commands_edit, CliVimCtx, .key = args->key, .from = head,
                    .to = (CliPosition){head.line, head.col + times}, .text = cell, .length = written,
                    .err_msg = args->err_msg);
-        g_platform_guard->persistent_buf_release(cell, g_cli_vim_owner);
+        g_platform_guard->buf_release(cell, g_cli_vim_owner);
         EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key,
                    .place = (CliPosition){head.line, head.col + times - 1ULL});
     }

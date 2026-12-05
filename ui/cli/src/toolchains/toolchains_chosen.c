@@ -105,7 +105,7 @@ static void found_read(const ToolchainsChosenCtx *args)
     args->tool->state = s_found_states[head.state & 3u];
 }
 // The folders that the reader gave, by tool, in a tree sized to them with space for one more folder. The result is the
-// object of the folders. persistent_buf_release gives back the tree
+// object of the folders. buf_release gives back the tree
 EMBED_INLINE unsigned int cli_chosen_read(const ToolchainsChosenCtx *args)
 {
     CliJson *json = args->json;
@@ -133,7 +133,7 @@ static int cli_toolchains_on_choose_run(const CliToolchainsIdFolderCfg *args)
                                 .src = supplied,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = supplied, .cap = CLI_POOL_BYTES}) + 1u});
     }
-    g_platform_guard->persistent_buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
+    g_platform_guard->buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = ((&json)),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return supplied != NULL;
@@ -202,7 +202,7 @@ static void chosen_records_job(void *context)
     // a read the cells refused has no tree, and tells nothing
     if (chosen == CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release((&json)->node,
+        g_platform_guard->buf_release((&json)->node,
                                                  mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = ((&json)),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -241,7 +241,7 @@ static void chosen_records_job(void *context)
             chosen_records->count += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
+    g_platform_guard->buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = ((&json)),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     chosen_records->records =
@@ -270,7 +270,7 @@ void cli_toolchains_chosen_each(const CliToolchainsContextCfg *args)
         EMBED_CALL(args->each_callback, CliEachIdFolderCfg, .context = args->context, .id = record,
                    .folder = record + CLI_NAME_MAX_LEN);
     }
-    g_platform_guard->persistent_buf_release(chosen_records.records, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(chosen_records.records, g_cli_toolchains_owner);
 }
 
 int cli_toolchains_choose(const CliToolchainsIdCfg *args)
@@ -286,7 +286,7 @@ int cli_toolchains_choose(const CliToolchainsIdCfg *args)
                    .manifest = manifest, .id = args->id, .err_msg = args->err_msg);
     if (tool == CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release(manifest_json.node,
+        g_platform_guard->buf_release(manifest_json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&manifest_json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -310,13 +310,13 @@ int cli_toolchains_choose(const CliToolchainsIdCfg *args)
                                                 .json_read = &manifest_json, .node = item, .length_pointer = NULL);
             mmgr_line_put(args->err_msg, (name != NULL) ? name : "");
         }
-        g_platform_guard->persistent_buf_release(manifest_json.node,
+        g_platform_guard->buf_release(manifest_json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&manifest_json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return 0;
     }
-    g_platform_guard->persistent_buf_release(manifest_json.node,
+    g_platform_guard->buf_release(manifest_json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&manifest_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -331,7 +331,7 @@ int cli_toolchains_choose(const CliToolchainsIdCfg *args)
     const int saved = (path[0] != '\0') &&
                       EMBED_CALL(cli_toolchains_path_internal.file_save, CliToolchainsPathCtx, .json_read = &json,
                                  .node = chosen, .path_read = path, .sorted = 1, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
+    g_platform_guard->buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = ((&json)),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if ((path[0] == '\0') && !saved)
@@ -355,7 +355,7 @@ int cli_toolchains_forget(const CliToolchainsIdErrMsgCfg *args)
         saved = EMBED_CALL(cli_toolchains_path_internal.file_save, CliToolchainsPathCtx, .json_read = &json,
                            .node = chosen, .path_read = path, .sorted = 1, .err_msg = args->err_msg);
     }
-    g_platform_guard->persistent_buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
+    g_platform_guard->buf_release((&json)->node, mmgr_owner_of_buf(platform_pool_series(), (&json)->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = ((&json)),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return saved;
@@ -379,7 +379,7 @@ int cli_toolchains_chosen_program(const CliToolchainsIdPathCfg *args)
     const int found =
         (tool != CLI_JSON_NONE) && EMBED_CALL(cli_toolchains_json_dir.tool_program_in, CliToolchainsJsonDirCfg,
                                               .json = &manifest_json, .tool = tool, .dir = folder, .path = args->path);
-    g_platform_guard->persistent_buf_release(manifest_json.node,
+    g_platform_guard->buf_release(manifest_json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&manifest_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -566,7 +566,7 @@ static void found_current(const ToolchainsChosenCtx *args)
                                  .state = state, .program = (program != NULL) ? program : "");
             }
         }
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         s_found.changed = 0;

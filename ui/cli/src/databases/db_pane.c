@@ -208,7 +208,7 @@ static void cli_db_pane_labels_positioned_run(const CliDbPaneCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = pane->labels, .offset = 0ULL, .src = positioned, .bytes = starts + line.at});
     }
-    g_platform_guard->persistent_buf_release(positioned, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(positioned, g_cli_db_pane_owner);
 }
 
 // One cli_db_pane_labels_positioned as a job: what the caller asks
@@ -426,8 +426,8 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
         }
         read_count += 1u;
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
-    g_platform_guard->persistent_buf_release(listed, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(listed, g_cli_db_pane_owner);
     // the code closes an open connection that the tree no longer lists. A kept tree moves to its connection's new
     // place, and the code releases one of a connection that the tree no longer lists
     CliDbConnection before;
@@ -485,7 +485,7 @@ static void cli_db_pane_read_run(const CliDbPaneCfg *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = pane->connections_cell, .offset = 0ULL, .src = cell, .bytes = bytes});
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_pane_owner);
     pane->open_at = connection_bytes;
     pane->transaction_at = connection_bytes + open_bytes;
     pane->retained_at = connection_bytes + open_bytes + transaction_bytes;
@@ -942,7 +942,7 @@ EMBED_INLINE void confirm_asked(const DbPaneCtx *args)
                                          .count = 1u});
     }
     (void)mmgr_line_finish(&line);
-    g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
     // the statement that the ask confirms stays until the reader answers it, copied into a buffer of its own outside
     // the pool
     static char s_confirming[CLI_DB_PANE_STATEMENT];

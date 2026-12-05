@@ -85,6 +85,6 @@ int program_main(int count, char **supplied)
     // the cell starts zero, as the statics did
     memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
     const int code = EMBED_CALL(impero_with, ImperoCtx, .count = count, .supplied = supplied, .scratch = scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return code;
 }

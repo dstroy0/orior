@@ -61,7 +61,7 @@ EMBED_INLINE int cli_clangd_names(const CompileDbLookCtx *args)
             named = 1;
         }
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_compile_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_compile_owner);
     return named;
 }
 
@@ -83,7 +83,7 @@ EMBED_INLINE int cli_input_append(const CompileDbLookCtx *args)
 void cli_compile_inputs(const CliCompileDbInputsCtx *args)
 {
     static const char *const s_reply[4] = {".cmake", "api", "v1", "reply"};
-    g_platform_guard->persistent_buf_release(args->inputs->file, g_cli_compile_owner);
+    g_platform_guard->buf_release(args->inputs->file, g_cli_compile_owner);
     *args->inputs = (CliInputs){0, NULL, 0u, 0u};
     args->inputs->file = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)CLI_COMPILE_INPUTS * sizeof(CliStamped), g_cli_compile_owner);
@@ -134,7 +134,7 @@ void cli_compile_inputs(const CliCompileDbInputsCtx *args)
     {
         (void)EMBED_CALL(cli_input_append, CompileDbLookCtx, .inputs = args->inputs, .path = found.path[at]);
     }
-    g_platform_guard->persistent_buf_release(found.path, g_cli_compile_owner);
+    g_platform_guard->buf_release(found.path, g_cli_compile_owner);
     found = (CliFoundFolders){NULL, 0u, 0u};
     // sorted by path, then time
     for (unsigned int at = 1u; (args->inputs->file != NULL) && (at < args->inputs->count); at += 1u)
@@ -197,7 +197,7 @@ EMBED_INLINE void cli_inputs_save(const CompileDbLookCtx *args)
             &(CarcerMovableCfg){.cell = s_cache.files, .offset = 0ULL, .src = args->read_state->file, .bytes = bytes});
         s_cache.count = args->read_state->count;
     }
-    g_platform_guard->persistent_buf_release(args->read_state->file, g_cli_compile_owner);
+    g_platform_guard->buf_release(args->read_state->file, g_cli_compile_owner);
     *args->read_state = (CliInputs){0, NULL, 0u, 0u};
 }
 
@@ -242,7 +242,7 @@ static int cli_compile_db_refresh_run(const CliCompileDbRootDatabaseCfg *args)
                .inputs = &read_state);
     if (same && EMBED_CALL(cli_same_inputs, CompileDbLookCtx, .other = &read_state))
     {
-        g_platform_guard->persistent_buf_release(read_state.file, g_cli_compile_owner);
+        g_platform_guard->buf_release(read_state.file, g_cli_compile_owner);
         read_state = (CliInputs){0, NULL, 0u, 0u};
         s_cache.at = cli_clock_milliseconds();
         *database = s_cache.database;

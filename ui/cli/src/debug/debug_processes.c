@@ -150,7 +150,7 @@ void cli_debug_processes(const CliDebugOutErrMsgIdStepCfg *args)
         mmgr_line_ch(args->out, '}');
     }
     mmgr_line_ch(args->out, ']');
-    g_platform_guard->persistent_buf_release(listing.sorted, g_cli_debug_processes_owner);
-    g_platform_guard->persistent_buf_release(listing.text, g_cli_debug_processes_owner);
-    g_platform_guard->persistent_buf_release(listing.process, g_cli_debug_processes_owner);
+    g_platform_guard->buf_release(listing.sorted, g_cli_debug_processes_owner);
+    g_platform_guard->buf_release(listing.text, g_cli_debug_processes_owner);
+    g_platform_guard->buf_release(listing.process, g_cli_debug_processes_owner);
 }

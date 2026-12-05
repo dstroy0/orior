@@ -93,7 +93,7 @@ static void jobs_worker(void *context)
         {
             EMBED_CALL(job.run, CliServersJobCfg, .job = bytes, .size = job.size);
         }
-        g_platform_guard->persistent_buf_release(bytes, g_cli_servers_owner);
+        g_platform_guard->buf_release(bytes, g_cli_servers_owner);
         (void)g_platform_guard->movable_buf_release(cell, g_cli_servers_owner);
         platform_pool_pass_left(&pass);
         (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_turnstiles, &s_ring, stamp,

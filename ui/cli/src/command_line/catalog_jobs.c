@@ -84,7 +84,7 @@ EMBED_INLINE void cli_driver(const CatalogJobsCtx *args)
             ? EMBED_CALL(cli_catalog_capacity_internal.driver_parts, CliCatalogCapacityCtx, .source = text,
                          .parts = args->jobs->parts.name, .capacity = args->jobs->parts.capacity)
             : 0u;
-    g_platform_guard->persistent_buf_release(text, g_cli_catalog_owner);
+    g_platform_guard->buf_release(text, g_cli_catalog_owner);
     EMBED_CALL(cli_path_root_internal.relative, CliPathRootCtx, .root = root, .path = source, .relative_out = file);
     char *const reserved = EMBED_CALL(cli_catalog_path_internal.about_alloc, CliCatalogPathCtx, .path = source);
     const char *const about = (reserved != NULL) ? reserved : "";
@@ -181,7 +181,7 @@ EMBED_INLINE void cli_driver(const CatalogJobsCtx *args)
     EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = catalog, .type_u32 = CLI_ARG_WORDS, .a = "arguments",
                .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     EMBED_CALL(cli_set, CatalogJobsCtx, .jobs = args->jobs, .catalog = catalog);
-    g_platform_guard->persistent_buf_release(reserved, g_cli_catalog_owner);
+    g_platform_guard->buf_release(reserved, g_cli_catalog_owner);
 }
 
 // The other runners: the Navier-Stokes programs on their cfgs and the qasm circuits
@@ -207,7 +207,7 @@ EMBED_INLINE void cli_runners(const CatalogJobsCtx *args)
                              .text_read = text, .variable = "PROGRAM", .names_callback = args->jobs->parts.name,
                              .capacity = args->jobs->parts.capacity)
                 : 0u;
-        g_platform_guard->persistent_buf_release(text, g_cli_catalog_owner);
+        g_platform_guard->buf_release(text, g_cli_catalog_owner);
         EMBED_CALL(cli_catalog_folder_name_internal.join, CliCatalogFolderNameCtx, .folder = root,
                    .name = "examples/navier_stokes/cfg", .path_out = folder);
         const unsigned int configs =
@@ -465,7 +465,7 @@ EMBED_INLINE void cli_stages(const CatalogJobsCtx *args)
                 : NULL;
         EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = catalog, .id = id, .group = "pipeline",
                    .title = name, .file = file, .about = (about != NULL) ? about : "", .opens = "");
-        g_platform_guard->persistent_buf_release(about, g_cli_catalog_owner);
+        g_platform_guard->buf_release(about, g_cli_catalog_owner);
         for (unsigned int each = 0u; each < every; each += 1u)
         {
             EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = catalog,
@@ -510,7 +510,7 @@ static unsigned int cli_collect(const CatalogJobsCtx *args)
         count = EMBED_CALL(cli_collect, CatalogJobsCtx, .jobs = args->jobs, .under = dir, .name = name, .count = count,
                            .depth = args->depth + 1u);
     }
-    g_platform_guard->persistent_buf_release((&args->jobs->dirs[args->depth])->name, g_cli_catalog_owner);
+    g_platform_guard->buf_release((&args->jobs->dirs[args->depth])->name, g_cli_catalog_owner);
     (&args->jobs->dirs[args->depth])->name = NULL;
     (&args->jobs->dirs[args->depth])->count = 0u;
     (&args->jobs->dirs[args->depth])->capacity = 0u;
@@ -568,34 +568,34 @@ void cli_catalog_read(const CliCatalogRootCfg *args)
     EMBED_CALL(cli_views, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
     EMBED_CALL(cli_stages, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
     EMBED_CALL(cli_tests, CatalogJobsCtx, .jobs = jobs, .root = args->root, .catalog = args->catalog);
-    g_platform_guard->persistent_buf_release(jobs->runs.path, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->runs.path, g_cli_catalog_owner);
     jobs->runs.path = NULL;
     jobs->runs.capacity = 0u;
-    g_platform_guard->persistent_buf_release(jobs->parts.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->parts.name, g_cli_catalog_owner);
     jobs->parts.name = NULL;
     jobs->parts.count = 0u;
     jobs->parts.capacity = 0u;
-    g_platform_guard->persistent_buf_release(jobs->paths.path, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->paths.path, g_cli_catalog_owner);
     jobs->paths.path = NULL;
     jobs->paths.capacity = 0u;
-    g_platform_guard->persistent_buf_release(jobs->subjects.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->subjects.name, g_cli_catalog_owner);
     jobs->subjects.name = NULL;
     jobs->subjects.count = 0u;
     jobs->subjects.capacity = 0u;
-    g_platform_guard->persistent_buf_release(jobs->inner.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->inner.name, g_cli_catalog_owner);
     jobs->inner.name = NULL;
     jobs->inner.count = 0u;
     jobs->inner.capacity = 0u;
-    g_platform_guard->persistent_buf_release(jobs->files.name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs->files.name, g_cli_catalog_owner);
     jobs->files.name = NULL;
     jobs->files.count = 0u;
     jobs->files.capacity = 0u;
     for (unsigned int depth = 0u; depth < 17u; depth += 1u)
     {
-        g_platform_guard->persistent_buf_release((&jobs->dirs[depth])->name, g_cli_catalog_owner);
+        g_platform_guard->buf_release((&jobs->dirs[depth])->name, g_cli_catalog_owner);
         (&jobs->dirs[depth])->name = NULL;
         (&jobs->dirs[depth])->count = 0u;
         (&jobs->dirs[depth])->capacity = 0u;
     }
-    g_platform_guard->persistent_buf_release(jobs, g_cli_catalog_owner);
+    g_platform_guard->buf_release(jobs, g_cli_catalog_owner);
 }

@@ -187,8 +187,8 @@ EMBED_INLINE void window_block_copied(const GuiWindowCtx *args)
         }
         EMBED_CALL(window_clipboard_put, GuiWindowCtx, .name = (mmgr_line_finish(&out) != 0ULL) ? text : "");
     }
-    g_platform_guard->persistent_buf_release(units, g_cli_view_owner);
-    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+    g_platform_guard->buf_release(units, g_cli_view_owner);
+    g_platform_guard->buf_release(text, g_cli_view_owner);
 }
 
 // The input `view_input` taken by the block of Column Selection Mode, a selection across lines while the mode is on.
@@ -274,7 +274,7 @@ EMBED_INLINE int window_column_input(const GuiWindowCtx *args)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int applied = (count == 0u) || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = key, .edit = edits,
                                                     .count = count, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(edits, g_cli_view_owner);
+    g_platform_guard->buf_release(edits, g_cli_view_owner);
     if (!applied)
     {
         cli_notice_post(&(CliNoticesCfg){
@@ -429,7 +429,7 @@ void window_tab_save(const GuiWindowCtx *args)
                              .before = (const char *)before, .before_size = before_size, .text = (const char *)written,
                              .size = size, .err_msg = &history_msg);
         }
-        g_platform_guard->persistent_buf_release((void *)(embed_word)written, g_cli_view_owner);
+        g_platform_guard->buf_release((void *)(embed_word)written, g_cli_view_owner);
     }
     else
     {
@@ -437,7 +437,7 @@ void window_tab_save(const GuiWindowCtx *args)
             .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-save-file"),
             .failed = 1});
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)before, g_cli_view_owner);
+    g_platform_guard->buf_release((void *)(embed_word)before, g_cli_view_owner);
     args->window->pending = 1;
 }
 

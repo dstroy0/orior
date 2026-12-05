@@ -113,13 +113,13 @@ static int files_init(void)
         (empty != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_lsp_files_owner) : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->persistent_buf_release(empty, g_cli_lsp_files_owner);
+        g_platform_guard->buf_release(empty, g_cli_lsp_files_owner);
         return 0;
     }
     memor.set(&(MemoriaCfg){.dst = empty, .val = 0, .bytes = (embed_word)bytes});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = empty, .bytes = bytes});
-    g_platform_guard->persistent_buf_release(empty, g_cli_lsp_files_owner);
+    g_platform_guard->buf_release(empty, g_cli_lsp_files_owner);
     s_files = cell;
     s_files_capacity = CLI_LSP_FILES;
     return 1;
@@ -428,7 +428,7 @@ static int cli_lsp_text_run(const CliLspPathOutCfg *args)
         const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = saved_path,
                                                       .size_pointer = &size, .owner = g_cli_lsp_files_owner);
         mmgr_line_put_n(args->out, (bytes != NULL) ? (const char *)bytes : "", size);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_lsp_files_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_lsp_files_owner);
         read = 1;
     }
     return read;
@@ -472,7 +472,7 @@ int cli_lsp_read_again(const CliLspErrMsgTextCfg *args)
     const int changed =
         EMBED_CALL(cli_lsp_err_msg_text.change, CliLspErrMsgTextCfg, .lsp = args->lsp, .path = args->path,
                    .text = (bytes != NULL) ? (const char *)bytes : "", .length = size, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_lsp_files_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_lsp_files_owner);
     return changed;
 }
 
@@ -698,10 +698,10 @@ void cli_lsp_open_each(const CliLspContextCfg *args)
         EMBED_CALL(args->each, CliEachPathTextLengthCfg, .context = args->context, .path = path,
                    .text = (inner_bytes != NULL) ? (const char *)inner_bytes : "",
                    .length = (inner_bytes != NULL) ? size : 0ULL);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)inner_bytes, g_cli_lsp_files_owner);
+        g_platform_guard->buf_release((void *)(embed_word)inner_bytes, g_cli_lsp_files_owner);
     }
-    g_platform_guard->persistent_buf_release(uris, g_cli_lsp_files_owner);
-    g_platform_guard->persistent_buf_release(positions, g_cli_lsp_files_owner);
+    g_platform_guard->buf_release(uris, g_cli_lsp_files_owner);
+    g_platform_guard->buf_release(positions, g_cli_lsp_files_owner);
 }
 
 static void cli_lsp_files_let_go_run(const CliLspTypeCtx *args)

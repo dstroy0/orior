@@ -227,7 +227,7 @@ EMBED_INLINE int lsp_table_read(const LspTableCtx *args)
     }
     (void)memor.sort(&(MemoriaCfg){
         .dst = args->table, .scratch = room, .count = args->count, .bytes = args->width, .order = args->order});
-    g_platform_guard->persistent_buf_release(room, g_cli_servers_owner);
+    g_platform_guard->buf_release(room, g_cli_servers_owner);
     *args->retained = args->count;
     return 1;
 }
@@ -292,7 +292,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
                                             .spawned = &lsp->spawned, .words = lsp->words.word_text,
                                             .folder = args->root, .settings = lsp->settings, .count = settings_used,
                                             .detached = 1, .confined = 1, .box = &box->box, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(box, g_cli_servers_owner);
+    g_platform_guard->buf_release(box, g_cli_servers_owner);
     if (!spawned)
     {
         EMBED_CALL(cli_lsp_internal.overseen, CliLspCtx, .lsp = lsp, .event = CLI_OVERSEER_FAILED);
@@ -319,7 +319,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
         mmgr_line_ok(&params) && EMBED_CALL(cli_lsp_err_msg_length.request, CliLspErrMsgLengthCfg, .lsp = lsp,
                                             .method = "initialize", .params = params.out, .length = params.at,
                                             .wait = CLI_LSP_STARTING, .answer = &answer, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(params_text, g_cli_servers_owner);
+    g_platform_guard->buf_release(params_text, g_cli_servers_owner);
     if (!initialized)
     {
         // the server gets 200 ms to write why it failed, and the system's wait ends at its end
@@ -358,7 +358,7 @@ CliLsp *cli_lsp_start(const CliLspErrMsgCfg *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = lsp->capabilities, .offset = lsp->capabilities_size, .src = &end, .bytes = 1ULL});
     }
-    g_platform_guard->persistent_buf_release(answer.message, g_cli_servers_owner);
+    g_platform_guard->buf_release(answer.message, g_cli_servers_owner);
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea unsent = {why, sizeof(why), 0ULL};
     (void)EMBED_CALL(cli_lsp_err_msg_length.notify, CliLspErrMsgLengthCfg, .lsp = lsp, .method = "initialized",

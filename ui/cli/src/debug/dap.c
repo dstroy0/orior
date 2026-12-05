@@ -287,7 +287,7 @@ static void dap_read(void *context)
         }
         if (!transferred)
         {
-            g_platform_guard->persistent_buf_release(message, g_cli_debug_owner);
+            g_platform_guard->buf_release(message, g_cli_debug_owner);
         }
     }
     // a refused message ends the adapter's whole group at once, and its reason goes to every request that still waits
@@ -544,7 +544,7 @@ void cli_dap_stop(const CliDapCfg *args)
                      .arguments = arguments,
                      .length = cellul.len(&(CatenaFinitaCfg){.src = arguments, .cap = CLI_POOL_BYTES}), .wait = 3000ULL,
                      .answer = &answer, .err_msg = &err_buf);
-    g_platform_guard->persistent_buf_release(answer.message, g_cli_debug_owner);
+    g_platform_guard->buf_release(answer.message, g_cli_debug_owner);
     // the adapter that runs as a program gets 100 ms to end on its own, and the system's wait ends at its end
     if ((args->dap->type == CLI_DAP_PROGRAM) && !args->dap->ended && (args->dap->spawned.process != 0ULL))
     {
@@ -588,7 +588,7 @@ void cli_dap_unref(const CliDapCfg *args)
     // the answers no request took, with no reader left to hand another
     for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(args->dap->waiters[at].answer.message, g_cli_debug_owner);
+        g_platform_guard->buf_release(args->dap->waiters[at].answer.message, g_cli_debug_owner);
         args->dap->waiters[at].answer = (CliLspAnswer){NULL, NULL, 0ULL};
     }
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->dap->socket);

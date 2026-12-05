@@ -71,7 +71,7 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
         (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_machine_owner) : NULL;
     if ((bytes != 0ULL) && (retained == NULL))
     {
-        g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
+        g_platform_guard->buf_release(cell, g_cli_machine_owner);
         return;
     }
     unsigned int positioned = 0u;
@@ -97,7 +97,7 @@ EMBED_INLINE void recent_positioned(const RecentCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = retained, .offset = 0ULL, .src = cell, .bytes = bytes});
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
+    g_platform_guard->buf_release(cell, g_cli_machine_owner);
     (void)g_platform_guard->movable_buf_release(list->text, g_cli_machine_owner);
     list->text = retained;
     list->bytes = bytes;
@@ -131,7 +131,7 @@ EMBED_INLINE void recent_read(const RecentCtx *args)
     {
         EMBED_CALL(recent_positioned, RecentCtx, .list = args->list, .text = value, .length = size);
     }
-    g_platform_guard->persistent_buf_release(value, g_cli_machine_owner);
+    g_platform_guard->buf_release(value, g_cli_machine_owner);
     cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
 }
 
@@ -162,7 +162,7 @@ void cli_recent_push(const CliRecentCfg *args)
     char *const joined = g_platform_guard->temporary_buf_alloc(bytes + CLI_ERR_MSG_MAX_LEN, g_cli_machine_owner);
     if (joined == NULL)
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_machine_owner);
+        g_platform_guard->buf_release(text, g_cli_machine_owner);
         return;
     }
     VerbaLinea line = {joined, bytes, 0ULL};
@@ -185,8 +185,8 @@ void cli_recent_push(const CliRecentCfg *args)
         (void)cli_state_value_save(&(CliStateValueCfg){
             .folder = folder, .key = s_recent_keys[args->list], .value = joined, .err_msg = &err_msg});
     }
-    g_platform_guard->persistent_buf_release(joined, g_cli_machine_owner);
-    g_platform_guard->persistent_buf_release(text, g_cli_machine_owner);
+    g_platform_guard->buf_release(joined, g_cli_machine_owner);
+    g_platform_guard->buf_release(text, g_cli_machine_owner);
 }
 
 unsigned long long cli_recent_bytes(const CliRecentCfg *args)

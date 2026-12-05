@@ -145,7 +145,7 @@ EMBED_INLINE void breakpoints_saved(const BreakpointsCtx *args)
     if ((s_root[0] == '\0') || (mmgr_line_finish(&keyed) == 0ULL) || (text == NULL) ||
         !EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_debug_owner);
+        g_platform_guard->buf_release(text, g_cli_debug_owner);
         return;
     }
     VerbaLinea json = {text, bytes, 0ULL};
@@ -158,7 +158,7 @@ EMBED_INLINE void breakpoints_saved(const BreakpointsCtx *args)
     {
         mmgr_line_put(args->err_msg, why);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_debug_owner);
+    g_platform_guard->buf_release(text, g_cli_debug_owner);
 }
 
 // The breakpoints of the tree `json`'s object at `node`, read into `staged`, sized for CLI_BREAKPOINTS_MAX, with their
@@ -244,8 +244,8 @@ int cli_breakpoints_read(const CliBreakpointsCfg *args)
         s_count = count;
         EMBED_CALL(breakpoints_saved, BreakpointsCtx, .err_msg = args->err_msg);
     }
-    g_platform_guard->persistent_buf_release(staged, g_cli_debug_owner);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(staged, g_cli_debug_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     return read;
 }
 
@@ -283,7 +283,7 @@ void cli_breakpoints_begin(const CliBreakpointsCfg *args)
             .text = saved, .size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}),
             .err_msg = &err_msg});
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_debug_owner);
+    g_platform_guard->buf_release(text, g_cli_debug_owner);
 }
 
 int cli_breakpoints_toggle(const CliBreakpointsCfg *args)

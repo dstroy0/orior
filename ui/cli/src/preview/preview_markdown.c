@@ -1458,7 +1458,7 @@ static void container_positioned(const MarkdownCtx *args)
     EMBED_CALL(blocks_positioned, MarkdownCtx, .text = args->text, .items = args->items, .writing = args->writing,
                .flow = args->flow, .lines = inner, .count = args->count, .x = args->x, .y = args->y,
                .width = args->width, .depth = args->depth, .tight = args->tight, .role = args->role);
-    g_platform_guard->persistent_buf_release(inner, g_cli_preview_owner);
+    g_platform_guard->buf_release(inner, g_cli_preview_owner);
 }
 
 // the list whose first item is at `at` of `lines`, `count` in all, set out at `x`, `*y`, `width` wide, `depth` deep.
@@ -1879,9 +1879,9 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
                                        : NULL;
     if (((cell_bytes != 0ULL) && (positioning == NULL)) || ((counted.text_bytes != 0u) && (positioning_text == NULL)))
     {
-        g_platform_guard->persistent_buf_release(positioning, g_cli_preview_owner);
-        g_platform_guard->persistent_buf_release(positioning_text, g_cli_preview_owner);
-        g_platform_guard->persistent_buf_release(lines, g_cli_preview_owner);
+        g_platform_guard->buf_release(positioning, g_cli_preview_owner);
+        g_platform_guard->buf_release(positioning_text, g_cli_preview_owner);
+        g_platform_guard->buf_release(lines, g_cli_preview_owner);
         return 0;
     }
     MarkdownLaid positioned = {(CliPreviewItem *)(void *)positioning,
@@ -1942,8 +1942,8 @@ int cli_preview_markdown_layout(const CliPreviewMarkdownCfg *args)
         EMBED_CALL(cell_released, MarkdownCtx, .cell = cell);
         EMBED_CALL(cell_released, MarkdownCtx, .cell = text_cell);
     }
-    g_platform_guard->persistent_buf_release(positioning, g_cli_preview_owner);
-    g_platform_guard->persistent_buf_release(positioning_text, g_cli_preview_owner);
-    g_platform_guard->persistent_buf_release(lines, g_cli_preview_owner);
+    g_platform_guard->buf_release(positioning, g_cli_preview_owner);
+    g_platform_guard->buf_release(positioning_text, g_cli_preview_owner);
+    g_platform_guard->buf_release(lines, g_cli_preview_owner);
     return stored;
 }

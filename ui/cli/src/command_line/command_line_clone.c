@@ -78,7 +78,7 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
     if (!EMBED_CALL(cli_git_err_msg.clone, CliGitErrMsgCfg, .url = url, .target = target,
                     .progress_line = files_clone_line, .context = &displayed, .err_msg = &err_msg))
     {
-        g_platform_guard->persistent_buf_release(displayed.line, g_cli_command_line_owner);
+        g_platform_guard->buf_release(displayed.line, g_cli_command_line_owner);
         // where git wrote why, it is on the screen already
         if (!displayed.wrote)
         {
@@ -103,6 +103,6 @@ int cli_clone_words(const CliCommandLineWordsCountCtx *args)
                                      .count = 1u});
     EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = displayed.line,
                .size = mmgr_line_ok(&line) ? line.at : 0ULL);
-    g_platform_guard->persistent_buf_release(displayed.line, g_cli_command_line_owner);
+    g_platform_guard->buf_release(displayed.line, g_cli_command_line_owner);
     return 0;
 }

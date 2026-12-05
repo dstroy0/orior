@@ -521,7 +521,7 @@ int cli_schema_matches(const CliSchemaTextCtx *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(source, g_cli_schema_owner);
-    g_platform_guard->persistent_buf_release(characters, g_cli_schema_owner);
+    g_platform_guard->buf_release(source, g_cli_schema_owner);
+    g_platform_guard->buf_release(characters, g_cli_schema_owner);
     return found;
 }

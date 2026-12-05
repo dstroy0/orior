@@ -49,7 +49,7 @@ unsigned int cli_menu_jobs(const CliCommandLineCatalogMenuCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const unsigned int done = cli_menu_jobs_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -188,7 +188,7 @@ int cli_menu_lines(const CliCommandLineWordCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_menu_lines_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -299,6 +299,6 @@ int cli_menu_job(const CliCommandLineWordsCountMenuCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_menu_job_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }

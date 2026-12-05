@@ -172,7 +172,7 @@ static int config_read(const DbConfigCtx *args)
                                      .json = &json, .text = (const char *)bytes, .size = size, .nodes_more = 0u,
                                      .text_more = 0ULL, .err_msg = &read_err_msg, .owner = g_cli_db_owner)
                         : CLI_JSON_NONE;
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_db_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_db_owner);
     const unsigned int connections = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                 .json_read = &json, .object = root_node, .name = "connections");
     unsigned int named = 0u;
@@ -186,7 +186,7 @@ static int config_read(const DbConfigCtx *args)
         g_platform_guard->temporary_buf_alloc((named + 1ULL) * sizeof(*(*args->connections)), g_cli_db_owner);
     if ((*args->connections) == NULL)
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, cli_message("db-config.databases-json-not-enough"));
@@ -218,7 +218,7 @@ static int config_read(const DbConfigCtx *args)
                    .type = CFG_JSON_OBJECT) &&
         ((connections == CLI_JSON_NONE) || EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                                       .json_read = &json, .node = connections, .type = CFG_JSON_ARRAY));
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!object || (read_err_msg.at > 0ULL))
@@ -337,11 +337,11 @@ int cli_db_by_name(const CliDbRootNameCfg *args)
         if (cellul.eq(&(CatenaFinitaCfg){.src = connections[at].name, .other = args->name, .cap = CLI_POOL_BYTES}))
         {
             *connection = connections[at];
-            g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+            g_platform_guard->buf_release(connections, g_cli_db_owner);
             return 1;
         }
     }
-    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+    g_platform_guard->buf_release(connections, g_cli_db_owner);
     if (count >= 0)
     {
         cli_message_put(&(CliMessageCfg){.id = "db-config.databases-json-no-connection",
@@ -384,7 +384,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
         EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (count < 0)
     {
-        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+        g_platform_guard->buf_release(connections, g_cli_db_owner);
         return 0;
     }
     const char *const old = (args->was != NULL) ? args->was : args->connection->name;
@@ -395,7 +395,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
             (cellul.eq(&(CatenaFinitaCfg){
                 .src = connections[at].name, .other = args->connection->name, .cap = CLI_POOL_BYTES})))
         {
-            g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+            g_platform_guard->buf_release(connections, g_cli_db_owner);
             cli_message_put(&(CliMessageCfg){.id = "db-config.project-connection-already",
                                              .out = args->err_msg,
                                              .names = (const char *const[]){"name"},
@@ -410,7 +410,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
     }
     if ((found < 0) && (count == (int)CLI_DB_CONNECTIONS))
     {
-        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+        g_platform_guard->buf_release(connections, g_cli_db_owner);
         mmgr_line_put(args->err_msg, cli_message("db-config.databases-json-maximum-number"));
         return 0;
     }
@@ -418,7 +418,7 @@ int cli_db_save(const CliDbConnectionCfg *args)
     const int written =
         EMBED_CALL(config_write, DbConfigCtx, .connections = &connections, .root = args->root,
                    .count = (found >= 0) ? (unsigned int)count : (unsigned int)count + 1u, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+    g_platform_guard->buf_release(connections, g_cli_db_owner);
     return written;
 }
 
@@ -429,7 +429,7 @@ int cli_db_remove(const CliDbRootNameCfg *args)
         EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (count < 0)
     {
-        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+        g_platform_guard->buf_release(connections, g_cli_db_owner);
         return 0;
     }
     unsigned int remaining = 0u;
@@ -453,7 +453,7 @@ int cli_db_remove(const CliDbRootNameCfg *args)
     }
     const int written = EMBED_CALL(config_write, DbConfigCtx, .connections = &connections, .root = args->root,
                                    .count = remaining, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+    g_platform_guard->buf_release(connections, g_cli_db_owner);
     return written;
 }
 
@@ -464,7 +464,7 @@ int cli_db_list(const CliDbOutRootCfg *args)
         EMBED_CALL(config_read, DbConfigCtx, .connections = &connections, .root = args->root, .err_msg = args->err_msg);
     if (read < 0)
     {
-        g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+        g_platform_guard->buf_release(connections, g_cli_db_owner);
         return 0;
     }
     mmgr_line_ch(args->out, '[');
@@ -520,6 +520,6 @@ int cli_db_list(const CliDbOutRootCfg *args)
         mmgr_line_put(args->out, list_entries ? ",\"passwordKept\":true}" : ",\"passwordKept\":false}");
     }
     mmgr_line_ch(args->out, ']');
-    g_platform_guard->persistent_buf_release(connections, g_cli_db_owner);
+    g_platform_guard->buf_release(connections, g_cli_db_owner);
     return 1;
 }

@@ -108,7 +108,7 @@ EMBED_INLINE void profile_output_emit(const ProfileCtx *args)
         EMBED_CALL(args->profile->sink.emit, CliEachJsonSizeCfg, .context = args->profile->sink.context,
                    .json = out.out, .size = out.at);
     }
-    g_platform_guard->persistent_buf_release(json_buf, g_cli_profile_owner);
+    g_platform_guard->buf_release(json_buf, g_cli_profile_owner);
 }
 
 // a line of the program's output received. Where it starts with the mark, it is the counts so far. Where the counts
@@ -169,7 +169,7 @@ static void profile_line(const CliProfileLineSizeCfg *args)
         EMBED_CALL(profile->sink.emit, CliEachJsonSizeCfg, .context = profile->sink.context, .json = out.out,
                    .size = out.at);
     }
-    g_platform_guard->persistent_buf_release(json_buf, g_cli_profile_owner);
+    g_platform_guard->buf_release(json_buf, g_cli_profile_owner);
 }
 
 // The lines of a pipe, read until it ends, each in one cell of CLI_PROFILE_LINE. The code passes each on with its "\r"
@@ -239,7 +239,7 @@ static int profile_lines(const ProfileCtx *args)
     {
         EMBED_CALL(args->each_line, CliProfileLineSizeCfg, .profile = args->profile, .line = line, .size = used);
     }
-    g_platform_guard->persistent_buf_release(line, g_cli_profile_owner);
+    g_platform_guard->buf_release(line, g_cli_profile_owner);
     platform_pool_pass_left(&pass);
     return 1;
 }
@@ -415,8 +415,8 @@ int cli_profile_start(const CliProfileCfg *args)
         ((words != NULL) && !far) ? g_platform_guard->temporary_buf_alloc(CLI_PATH_TEXT, g_cli_profile_owner) : NULL;
     if ((words == NULL) || (!far && (path == NULL)))
     {
-        g_platform_guard->persistent_buf_release(path, g_cli_profile_owner);
-        g_platform_guard->persistent_buf_release(words, g_cli_profile_owner);
+        g_platform_guard->buf_release(path, g_cli_profile_owner);
+        g_platform_guard->buf_release(words, g_cli_profile_owner);
         EMBED_CALL(profile_let_go, ProfileCtx, .profile = profile);
         mmgr_line_put(args->err_msg, cli_message("profile.not-enough-memory-run"));
         return 0;
@@ -463,8 +463,8 @@ int cli_profile_start(const CliProfileCfg *args)
         EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .spawned = &profile->spawned,
                    .words = words->word_text, .folder = far ? NULL : args->root, .settings = settings,
                    .count = settings_count, .detached = 1, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(path, g_cli_profile_owner);
-    g_platform_guard->persistent_buf_release(words, g_cli_profile_owner);
+    g_platform_guard->buf_release(path, g_cli_profile_owner);
+    g_platform_guard->buf_release(words, g_cli_profile_owner);
     if (!started)
     {
         EMBED_CALL(profile_let_go, ProfileCtx, .profile = profile);

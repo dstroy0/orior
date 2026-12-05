@@ -521,15 +521,15 @@ EMBED_INLINE int parse_read(const RequestsParseCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = parse_read_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_requests_owner);
+    g_platform_guard->buf_release(cell, g_cli_requests_owner);
     return done;
 }
 
 int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args)
 {
     const char *text = args->text;
-    g_platform_guard->persistent_buf_release(args->parsed->requests, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(args->parsed->text, g_cli_requests_owner);
+    g_platform_guard->buf_release(args->parsed->requests, g_cli_requests_owner);
+    g_platform_guard->buf_release(args->parsed->text, g_cli_requests_owner);
     args->parsed->requests = NULL;
     args->parsed->requests_capacity = 0u;
     args->parsed->text = NULL;
@@ -552,8 +552,8 @@ int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args)
     const int read = (s_line_end != NULL) &&
                      EMBED_CALL(parse_read, RequestsParseCtx, .text = text, .size = args->size, .parsed = args->parsed);
     args->parsed->full = args->parsed->full || (s_line_end == NULL);
-    g_platform_guard->persistent_buf_release(s_line_end, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(s_line_start, g_cli_requests_owner);
+    g_platform_guard->buf_release(s_line_end, g_cli_requests_owner);
+    g_platform_guard->buf_release(s_line_start, g_cli_requests_owner);
     s_line_end = NULL;
     s_line_start = NULL;
     return read;

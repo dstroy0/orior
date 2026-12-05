@@ -80,7 +80,7 @@ static int cli_settings_off(void)
     VerbaLinea plain = mmgr_line_over(plain_text, size + 1ULL);
     EMBED_CALL(cli_devcontainer_text.plain_json, CliDevcontainerTextCfg, .text = (const char *)bytes, .size = size,
                .plain = &plain);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
     unsigned int count = 0u;
     CfgJsonToken *const tokens =
         (plain_text != NULL) ? EMBED_CALL(cli_net_tokens, NetCtx, .text = plain_text, .size = plain.at, .count = &count)
@@ -93,8 +93,8 @@ static int cli_settings_off(void)
                                      : 0u;
     const int off = (network != 0u) && cfg_json_string(plain_text, &tokens[network], value, sizeof(value)) &&
                     (cellul.eq(&(CatenaFinitaCfg){.src = value, .other = "off", .cap = CLI_POOL_BYTES}));
-    g_platform_guard->persistent_buf_release(tokens, g_cli_machine_owner);
-    g_platform_guard->persistent_buf_release(plain_text, g_cli_machine_owner);
+    g_platform_guard->buf_release(tokens, g_cli_machine_owner);
+    g_platform_guard->buf_release(plain_text, g_cli_machine_owner);
     return off;
 }
 
@@ -237,7 +237,7 @@ EMBED_INLINE void net_log_run(const NetCtx *args)
     mmgr_line_put(&line, "}\n");
     if (!mmgr_line_ok(&line))
     {
-        g_platform_guard->persistent_buf_release(line.out, g_cli_machine_owner);
+        g_platform_guard->buf_release(line.out, g_cli_machine_owner);
         return;
     }
     // the lines counted from the end, the file cut from the CLI_NET_LOG_MAX_LINES-th last where it contains more than
@@ -256,7 +256,7 @@ EMBED_INLINE void net_log_run(const NetCtx *args)
     EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                .bytes = line.out + ((lines > (2u * CLI_NET_LOG_MAX_LINES)) ? from : 0ULL),
                .size = line.at - ((lines > (2u * CLI_NET_LOG_MAX_LINES)) ? from : 0ULL));
-    g_platform_guard->persistent_buf_release(line.out, g_cli_machine_owner);
+    g_platform_guard->buf_release(line.out, g_cli_machine_owner);
 }
 
 // One call of net_log as a job of the net: its arguments, and its result as the job ends

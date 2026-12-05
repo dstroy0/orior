@@ -293,5 +293,5 @@ void cli_servers_workspace_edit_get(const CliServersJsonTreeOutCtx *args)
         mmgr_line_put(args->out, "]}");
     }
     mmgr_line_ch(args->out, ']');
-    g_platform_guard->persistent_buf_release(cell, g_cli_servers_edits_owner);
+    g_platform_guard->buf_release(cell, g_cli_servers_edits_owner);
 }

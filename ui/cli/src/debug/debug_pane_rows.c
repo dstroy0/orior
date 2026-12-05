@@ -273,7 +273,7 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
         (answered && mmgr_line_ok(&out))
             ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)
             : CLI_JSON_NONE;
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     for (unsigned int at = 0u; root != CLI_JSON_NONE; at += 1u)
     {
         const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -335,7 +335,7 @@ EMBED_INLINE void rows_variables_under(const DebugPaneRowsCtx *args)
                        .depth = args->depth + 1u, .text = key, .length = key_line.at);
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
 }
 
 // a watch's row put into the store. Its expression is `length` bytes of `text`, with its end after them. The call
@@ -402,8 +402,8 @@ EMBED_INLINE void rows_watch(const DebugPaneRowsCtx *args)
                                                                   .offset = CLI_DEBUG_PANE_ENTRY_AT(place),
                                                                   .src = &entry,
                                                                   .bytes = sizeof(CliDebugPaneEntry)});
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
 }
 
 // the chosen frame's scopes put into the store, each open one's variables under it
@@ -424,7 +424,7 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
         (answered && mmgr_line_ok(&out))
             ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)
             : CLI_JSON_NONE;
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     for (unsigned int at = 0u; root != CLI_JSON_NONE; at += 1u)
     {
         const unsigned int one = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -478,7 +478,7 @@ EMBED_INLINE void rows_scopes(const DebugPaneRowsCtx *args)
                        .depth = 1u, .text = key, .length = key_line.at);
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
 }
 
 void cli_debug_pane_variables_read(const CliDebugPaneCtx *args)
@@ -549,7 +549,7 @@ void cli_debug_pane_frames_read(const CliDebugPaneCtx *args)
                                           .json_read = &json, .array = threads, .index = 0u),
                        .name = "id", .value = &thread);
         g_cli_debug_pane.thread = thread;
-        g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+        g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
         json = (CliJson){0};
         out.at = 0ULL;
     }
@@ -566,7 +566,7 @@ void cli_debug_pane_frames_read(const CliDebugPaneCtx *args)
         (answered && mmgr_line_ok(&out))
             ? EMBED_CALL(rows_answer_read, DebugPaneRowsCtx, .tree = &json, .text = scratch, .length = out.at)
             : CLI_JSON_NONE;
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     CliDebugPaneStore *const frames = &g_cli_debug_pane.frames;
     for (unsigned int at = 0u; root != CLI_JSON_NONE; at += 1u)
     {
@@ -624,7 +624,7 @@ void cli_debug_pane_frames_read(const CliDebugPaneCtx *args)
                                                                       .src = &entry,
                                                                       .bytes = sizeof(CliDebugPaneEntry)});
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
 }
 
 void cli_debug_pane_ended(const CliDebugPaneCtx *args)
@@ -695,7 +695,7 @@ EMBED_INLINE int rows_console_fit(const DebugPaneRowsCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = used});
     }
-    g_platform_guard->persistent_buf_release(copied, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(copied, g_cli_debug_pane_owner);
     if (console->text != NULL)
     {
         (void)g_platform_guard->movable_buf_release(console->text, g_cli_debug_pane_owner);

@@ -161,7 +161,7 @@ static void view_pair_job(const CliServersJobCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = read, .src = args->job, .bytes = sizeof(*read)});
     if (read->asked != EMBED_ATOMIC_LOAD(&s_pair_asked))
     {
-        g_platform_guard->persistent_buf_release(read, g_cli_views_owner);
+        g_platform_guard->buf_release(read, g_cli_views_owner);
         return;
     }
     EMBED_CALL(view_pair_read, ViewCtx, .read = read);
@@ -172,7 +172,7 @@ static void view_pair_job(const CliServersJobCfg *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = landed, .src = read, .bytes = sizeof(*read)});
     }
-    g_platform_guard->persistent_buf_release(read, g_cli_views_owner);
+    g_platform_guard->buf_release(read, g_cli_views_owner);
     if (landed == NULL)
     {
         return;
@@ -369,7 +369,7 @@ EMBED_INLINE void view_frame_paged(const ViewCtx *args)
             memor.cpy(&(MemoriaCfg){.dst = frame->bytes + bytes->at, .src = row_text, .bytes = cut});
             bytes->at += cut;
         }
-        g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
+        g_platform_guard->buf_release(cell, g_cli_views_owner);
         at = end + 1ULL;
     }
 }
@@ -416,7 +416,7 @@ EMBED_INLINE void view_frame_stored_read(const ViewCtx *args)
             EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = bytes, .units = copied,
                        .count = units);
             row->length = bytes->at - began;
-            g_platform_guard->persistent_buf_release(copied, g_cli_views_owner);
+            g_platform_guard->buf_release(copied, g_cli_views_owner);
         }
     }
 }
@@ -483,7 +483,7 @@ EMBED_INLINE void view_frame_folds(const ViewCtx *args)
         const unsigned long long began = bytes->at;
         EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = bytes, .units = units + start,
                    .count = displayed);
-        g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+        g_platform_guard->buf_release(units, g_cli_views_owner);
         frame->fold[at].closer_length = bytes->at - began;
     }
 }
@@ -500,7 +500,7 @@ EMBED_INLINE void view_frame_find(const ViewCtx *args)
     {
         EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &query_line, .units = units,
                    .count = view->find_length);
-        g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+        g_platform_guard->buf_release(units, g_cli_views_owner);
     }
     frame->find.query_length = query_line.at;
     frame->find.focus = view->find_focus;
@@ -523,7 +523,7 @@ EMBED_INLINE void view_frame_find(const ViewCtx *args)
             frame->matches += 1ULL;
         }
     }
-    g_platform_guard->persistent_buf_release(match, g_cli_views_owner);
+    g_platform_guard->buf_release(match, g_cli_views_owner);
 }
 
 // whether the line's text is its brace alone, blanks either side left off
@@ -743,7 +743,7 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     CliViewFrame *const frame = g_platform_guard->temporary_buf_alloc(frame_bytes, g_cli_views_owner);
     if (frame == NULL)
     {
-        g_platform_guard->persistent_buf_release(number, g_cli_views_owner);
+        g_platform_guard->buf_release(number, g_cli_views_owner);
         return 0ULL;
     }
     memor.set(&(MemoriaCfg){.dst = frame, .val = 0, .bytes = sizeof(*frame)});
@@ -844,14 +844,14 @@ EMBED_INLINE unsigned long long view_frame_made(const ViewCtx *args)
     // line
     const int walked = EMBED_CALL(cli_document_runs.runs_walk, CliDocumentRunsCfg, .key = view->key,
                                   .number = displayed.number, .count = displayed.count, .mirrored = 1);
-    g_platform_guard->persistent_buf_release(number, g_cli_views_owner);
+    g_platform_guard->buf_release(number, g_cli_views_owner);
     memor.cpy(
         &(MemoriaCfg){.dst = frame->key,
                       .src = view->key,
                       .bytes = cellul.len(&(CatenaFinitaCfg){.src = view->key, .cap = CLI_NAME_MAX_LEN - 1u}) + 1u});
     const int retained =
         walked && EMBED_CALL(view_frame_cell_written, ViewCtx, .view = view, .frame_read = frame, .bytes = frame_bytes);
-    g_platform_guard->persistent_buf_release(frame, g_cli_views_owner);
+    g_platform_guard->buf_release(frame, g_cli_views_owner);
     if (!retained)
     {
         return 0ULL;

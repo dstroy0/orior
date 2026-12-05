@@ -121,7 +121,7 @@ EMBED_INLINE unsigned int cli_words_get(const SqlDoesCtx *args)
 // the words' cell given back, then the tokens' under it
 EMBED_INLINE void cli_words_release(CliSqlRead *read)
 {
-    g_platform_guard->persistent_buf_release(read->words, g_cli_db_owner);
+    g_platform_guard->buf_release(read->words, g_cli_db_owner);
     read->words = NULL;
     EMBED_CALL(cli_sql_text_length_dialect.tokens_free, CliSqlTextLengthDialectCfg, .tokens = &read->words_tokens);
 }
@@ -435,7 +435,7 @@ int cli_sql_unbounded(const CliSqlLengthDialectCfg *args)
         EMBED_CALL(cli_unbounded_lock, SqlDoesCtx, .read = read, .statement = args->statement, .length = args->length,
                    .dialect = args->dialect, .out = args->out, .out_capacity = source, .capacity = capacity);
     cli_words_release(read);
-    g_platform_guard->persistent_buf_release(source, g_cli_db_owner);
+    g_platform_guard->buf_release(source, g_cli_db_owner);
     return found;
 }
 

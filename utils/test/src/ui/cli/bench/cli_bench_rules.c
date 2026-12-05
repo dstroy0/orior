@@ -136,10 +136,10 @@ static void rules_cut_down(const CliJson *json, unsigned int grammar, const Benc
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
-        g_platform_guard->persistent_buf_release(cut.node, mmgr_owner_of_buf(platform_pool_series(), cut.node));
+        g_platform_guard->buf_release(cut.node, mmgr_owner_of_buf(platform_pool_series(), cut.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cut),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        g_platform_guard->persistent_buf_release(made.out, g_checks_owner);
+        g_platform_guard->buf_release(made.out, g_checks_owner);
     }
 }
 
@@ -218,10 +218,10 @@ void bench_rules(const char *root, const BenchFile *files, unsigned int count, u
         (void)mmgr_line_finish(&name_line);
         bench_row(name, measure);
     }
-    g_platform_guard->persistent_buf_release(characters, g_checks_owner);
+    g_platform_guard->buf_release(characters, g_checks_owner);
     rules_cut_down(&json, grammar, files, count, repeat, largest);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
+    g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
 }

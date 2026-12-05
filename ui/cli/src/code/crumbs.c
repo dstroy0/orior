@@ -253,7 +253,7 @@ static void cli_crumbs_read_run(const CliCrumbsCfg *args)
         memor.cpy(&(MemoriaCfg){.dst = s_crumbs.path, .src = args->path, .bytes = path_length});
         s_crumbs.path[path_length] = '\0';
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_widgets_owner);
+    g_platform_guard->buf_release(cell, g_cli_widgets_owner);
 }
 
 // One cli_crumbs_read as a job: what the caller asks
@@ -393,7 +393,7 @@ EMBED_INLINE int crumbs_menu_built(const CrumbsMenuCtx *args)
         cli_menus_own_row(
             &(CliMenusCfg){.item = &(CliItem){label, args->command, "", word_copy, "", "", 0, 0, 0, 0, 0u}});
     }
-    g_platform_guard->persistent_buf_release(texts, g_cli_widgets_owner);
+    g_platform_guard->buf_release(texts, g_cli_widgets_owner);
     return 1;
 }
 
@@ -589,7 +589,7 @@ static void cli_crumbs_displayed_set_run(const CliCrumbsCfg *args)
         (void)cli_state_value_save(&(CliStateValueCfg){
             .folder = folder, .key = CLI_CRUMBS_KEY, .value = args->on ? "true" : "false", .err_msg = &err_msg});
     }
-    g_platform_guard->persistent_buf_release(folder, g_cli_widgets_owner);
+    g_platform_guard->buf_release(folder, g_cli_widgets_owner);
 }
 
 // One cli_crumbs_displayed_set as a job: what the caller asks

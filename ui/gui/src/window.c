@@ -346,7 +346,7 @@ static const CliViewFrame *window_frame_read(const char *key, void **cell_out)
         (cell != NULL) ? cli_view_frame_read(&(CliViewAtCfg){.key = key, .frame_out = cell, .capacity = bytes}) : NULL;
     if (frame == NULL)
     {
-        g_platform_guard->persistent_buf_release(cell, g_cli_view_owner);
+        g_platform_guard->buf_release(cell, g_cli_view_owner);
         return NULL;
     }
     *cell_out = cell;
@@ -356,7 +356,7 @@ static const CliViewFrame *window_frame_read(const char *key, void **cell_out)
 // The editor's frame read anew for the view on display, in place of the one the call read before
 void window_editor_frame_read(const GuiWindowCtx *args)
 {
-    g_platform_guard->persistent_buf_release(s_frames.cell[0], g_cli_view_owner);
+    g_platform_guard->buf_release(s_frames.cell[0], g_cli_view_owner);
     s_frames.cell[0] = NULL;
     const char *const key = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     args->window->editor.frame = (key != NULL) ? window_frame_read(key, &s_frames.cell[0]) : NULL;
@@ -379,7 +379,7 @@ const char *window_beside_key(const GuiWindowCtx *args)
 // none while the split has no rectangle
 void window_beside_frame_read(const GuiWindowCtx *args)
 {
-    g_platform_guard->persistent_buf_release(s_frames.cell[3], g_cli_view_owner);
+    g_platform_guard->buf_release(s_frames.cell[3], g_cli_view_owner);
     s_frames.cell[3] = NULL;
     const char *const key = (args->window->frame.split.width > 0)
                                 ? EMBED_CALL(window_beside_key, GuiWindowCtx, .window = args->window)
@@ -391,7 +391,7 @@ void window_beside_frame_read(const GuiWindowCtx *args)
 EMBED_INLINE void window_terminal_frame_read(const GuiWindowCtx *args)
 {
     GuiTerminal *const terminal = &args->window->terminal;
-    g_platform_guard->persistent_buf_release(s_frames.cell[1u + args->at], g_cli_view_owner);
+    g_platform_guard->buf_release(s_frames.cell[1u + args->at], g_cli_view_owner);
     s_frames.cell[1u + args->at] = NULL;
     terminal->frame[args->at] = terminal->framed[args->at]
                                     ? window_frame_read(terminal->view[args->at].key, &s_frames.cell[1u + args->at])
@@ -426,7 +426,7 @@ void window_frames_given(void)
     }
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(s_frames.cell[at], g_cli_view_owner);
+        g_platform_guard->buf_release(s_frames.cell[at], g_cli_view_owner);
         s_frames.cell[at] = NULL;
     }
     if (g_window != NULL)

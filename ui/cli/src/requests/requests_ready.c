@@ -92,7 +92,7 @@ EMBED_INLINE int ready_body_file(const RequestsReadyCtx *args)
     {
         *size = length;
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_requests_owner);
     if (!whole)
     {
         cli_message_put(&(CliMessageCfg){.id = "requests-ready.cannot-read",
@@ -240,7 +240,7 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
         ready = EMBED_CALL(ready_init, RequestsReadyCtx, .values_stored = values_stored, .root = args->root,
                            .path = args->path, .parsed = parsed, .request = request, .env = args->env,
                            .sent = args->sent_out, .body = args->body, .err_msg = args->err_msg);
-        g_platform_guard->persistent_buf_release(values_stored->text, g_cli_requests_owner);
+        g_platform_guard->buf_release(values_stored->text, g_cli_requests_owner);
         values_stored->text = NULL;
         values_stored->capacity = 0ULL;
         values_stored->used = 0ULL;
@@ -252,8 +252,8 @@ int cli_requests_ready(const CliRequestsTextCtx *args)
         }
     }
     // the call copied what it sends out of the read file. Thus it gives back the read file here
-    g_platform_guard->persistent_buf_release(parsed_file.requests, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(parsed_file.text, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.requests, g_cli_requests_owner);
+    g_platform_guard->buf_release(parsed_file.text, g_cli_requests_owner);
     parsed_file.requests = NULL;
     parsed_file.requests_capacity = 0u;
     parsed_file.text = NULL;

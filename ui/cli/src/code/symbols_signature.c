@@ -288,7 +288,7 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
         }
         file += 1u;
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_cli_code_owner);
     char full[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->signature->root, .relative = args->signature->needle,
                .joined = full);
@@ -328,11 +328,11 @@ EMBED_INLINE void cli_signature_tree_type(const SymbolsSignatureCtx *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_code_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_code_owner);
 }
 
 // the type of the argument at `argument`: a literal's where every leaf of it is a number's or every one a string's. For
@@ -419,7 +419,7 @@ EMBED_INLINE void cli_signature_heads(const SymbolsSignatureCtx *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_cli_code_owner);
     const CliSymbolCall *const call = &args->signature->call;
     unsigned int supplied = 0u;
     for (unsigned int argument = 0u; argument < call->arguments; argument += 1u)
@@ -551,11 +551,11 @@ static int cli_symbols_signature_read_run(const CliSymbolsPathTextSizeOutCfg *ar
                              .store = args->store);
     }
     const int refused = read.refused;
-    g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;
-    g_platform_guard->persistent_buf_release(signature, g_cli_code_owner);
+    g_platform_guard->buf_release(signature, g_cli_code_owner);
     if (refused)
     {
         mmgr_line_put(args->err_msg, cli_message("symbols-signature.not-enough-memory-syntax"));

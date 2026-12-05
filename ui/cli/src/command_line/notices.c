@@ -187,7 +187,7 @@ EMBED_INLINE int notices_built(const CliNoticesCtx *args)
         (positioned != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_command_line_owner) : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->persistent_buf_release(positioned, g_cli_command_line_owner);
+        g_platform_guard->buf_release(positioned, g_cli_command_line_owner);
         return 0;
     }
     // the newline that ends the first line becomes its NUL, the lines after it located where they was
@@ -207,7 +207,7 @@ EMBED_INLINE int notices_built(const CliNoticesCtx *args)
     }
     (void)mmgr_line_finish(&type);
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = positioned, .bytes = bytes});
-    g_platform_guard->persistent_buf_release(positioned, g_cli_command_line_owner);
+    g_platform_guard->buf_release(positioned, g_cli_command_line_owner);
     *args->notice = (CliNotice){cell, bytes, rest_at, size + 1ULL, args->failed, cli_clock_milliseconds()};
     return 1;
 }
@@ -273,7 +273,7 @@ EMBED_INLINE void notices_displayed(const CliNoticesCtx *args)
     VerbaLinea type = {s_notices.displayed_type, sizeof(s_notices.displayed_type), 0ULL};
     mmgr_line_put(&type, text + notice.type_at);
     (void)mmgr_line_finish(&type);
-    g_platform_guard->persistent_buf_release(text, g_cli_command_line_owner);
+    g_platform_guard->buf_release(text, g_cli_command_line_owner);
     s_notices.displayed = notice.cell;
     s_notices.displayed_failed = notice.failed;
     s_notices.displayed_until_ms =
@@ -295,7 +295,7 @@ EMBED_INLINE int notices_away(const CliNoticesCtx *args)
         found = (end == length) && (memor.cmp(&(MemoriaCfg){.src = line, .other = args->type, .bytes = length}) == 0);
         line += (end < size) ? (end + 1ULL) : end;
     }
-    g_platform_guard->persistent_buf_release(away, g_cli_command_line_owner);
+    g_platform_guard->buf_release(away, g_cli_command_line_owner);
     return found;
 }
 
@@ -362,7 +362,7 @@ static void cli_notice_post_run(const CliNoticesCfg *args)
     }
     char *const copy = EMBED_CALL(notices_text_copy, CliNoticesCtx, .notice_read = &notice);
     const int away = (copy != NULL) && EMBED_CALL(notices_away, CliNoticesCtx, .type = copy + notice.type_at);
-    g_platform_guard->persistent_buf_release(copy, g_cli_command_line_owner);
+    g_platform_guard->buf_release(copy, g_cli_command_line_owner);
     if (away)
     {
         (void)EMBED_CALL(notices_listed, CliNoticesCtx, .notice_read = &notice, .seen = 1);
@@ -528,8 +528,8 @@ static void cli_notices_press_run(const CliNoticesCfg *args)
             (void)mmgr_line_finish(&line);
             EMBED_CALL(notices_away_set, CliNoticesCtx, .owned = joined);
         }
-        g_platform_guard->persistent_buf_release(joined, g_cli_command_line_owner);
-        g_platform_guard->persistent_buf_release(away, g_cli_command_line_owner);
+        g_platform_guard->buf_release(joined, g_cli_command_line_owner);
+        g_platform_guard->buf_release(away, g_cli_command_line_owner);
     }
     if ((args->part == CLI_NOTICES_PRESS_NOTICE) || (args->part == CLI_NOTICES_PRESS_SILENCE))
     {
@@ -609,7 +609,7 @@ char *cli_notices_away_alloc(void)
 
 void cli_notices_away_end(const CliNoticesCfg *args)
 {
-    g_platform_guard->persistent_buf_release(args->away, g_cli_command_line_owner);
+    g_platform_guard->buf_release(args->away, g_cli_command_line_owner);
 }
 
 static void cli_notices_show_again_run(const CliNoticesCfg *args)
@@ -617,7 +617,7 @@ static void cli_notices_show_again_run(const CliNoticesCfg *args)
     char *const away = EMBED_CALL(notices_away_copy, CliNoticesCtx, .seen = 0);
     if ((away == NULL) || !EMBED_CALL(notices_away, CliNoticesCtx, .type = args->type))
     {
-        g_platform_guard->persistent_buf_release(away, g_cli_command_line_owner);
+        g_platform_guard->buf_release(away, g_cli_command_line_owner);
         return;
     }
     const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = away, .cap = CLI_POOL_BYTES});
@@ -625,7 +625,7 @@ static void cli_notices_show_again_run(const CliNoticesCfg *args)
     char *const left = g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_command_line_owner);
     if (left == NULL)
     {
-        g_platform_guard->persistent_buf_release(away, g_cli_command_line_owner);
+        g_platform_guard->buf_release(away, g_cli_command_line_owner);
         return;
     }
     VerbaLinea line = {left, size + 1ULL, 0ULL};
@@ -644,8 +644,8 @@ static void cli_notices_show_again_run(const CliNoticesCfg *args)
     }
     (void)mmgr_line_finish(&line);
     EMBED_CALL(notices_away_set, CliNoticesCtx, .owned = left);
-    g_platform_guard->persistent_buf_release(left, g_cli_command_line_owner);
-    g_platform_guard->persistent_buf_release(away, g_cli_command_line_owner);
+    g_platform_guard->buf_release(left, g_cli_command_line_owner);
+    g_platform_guard->buf_release(away, g_cli_command_line_owner);
 }
 
 // One cli_notices_show_again as a job: what the caller asks
@@ -753,7 +753,7 @@ static void cli_notices_restore_run(const CliNoticesCfg *args)
              .entries = args->entries, .key = CLI_NOTICES_AWAY_KEY, .out = away_text, .capacity = size + 1ULL}) ==
          NULL))
     {
-        g_platform_guard->persistent_buf_release(away_text, g_cli_command_line_owner);
+        g_platform_guard->buf_release(away_text, g_cli_command_line_owner);
         if (away != NULL)
         {
             (void)g_platform_guard->movable_buf_release(away, g_cli_command_line_owner);
@@ -762,7 +762,7 @@ static void cli_notices_restore_run(const CliNoticesCfg *args)
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = away, .src = away_text, .bytes = size + 1ULL});
-    g_platform_guard->persistent_buf_release(away_text, g_cli_command_line_owner);
+    g_platform_guard->buf_release(away_text, g_cli_command_line_owner);
     if (s_notices.away_owned)
     {
         (void)g_platform_guard->movable_buf_release(s_notices.away, g_cli_command_line_owner);

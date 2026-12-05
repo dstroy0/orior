@@ -273,7 +273,7 @@ int cli_document_change_revert(const CliChangeCfg *args)
         }
         EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &out, .units = units,
                    .count = (units != NULL) ? count : 0ULL);
-        g_platform_guard->persistent_buf_release(units, g_cli_editor_owner);
+        g_platform_guard->buf_release(units, g_cli_editor_owner);
         if (!at_end)
         {
             mmgr_line_put(&out, "\n");
@@ -300,13 +300,13 @@ int cli_document_change_revert(const CliChangeCfg *args)
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(length + 1ULL, g_cli_editor_owner);
     if (cell == NULL)
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+        g_platform_guard->buf_release(text, g_cli_editor_owner);
         mmgr_line_put(args->err_msg, cli_message("document-changes.not-enough-memory-revert"));
         return 0;
     }
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = text, .bytes = length + 1ULL});
-    g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_cli_editor_owner);
     args->each(&(CliChangeRevertCfg){.context = args->context, .from = from, .to = to, .cell = cell, .length = length});
     (void)g_platform_guard->movable_buf_release(cell, g_cli_editor_owner);
     return 1;

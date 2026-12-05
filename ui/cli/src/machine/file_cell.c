@@ -22,7 +22,7 @@ unsigned char *cli_file_piece_alloc(const CliPathCtx *args)
                     .bytes_bytes = cell, .count_u64 = args->count_u64, .got = size) &&
         (args->count_u64 != 0ULL))
     {
-        g_platform_guard->persistent_buf_release(cell, args->owner);
+        g_platform_guard->buf_release(cell, args->owner);
         *size = 0ULL;
         return NULL;
     }
@@ -50,7 +50,7 @@ unsigned char *cli_file_alloc_utf8(const CliPathCtx *args)
     if ((bytes != NULL) &&
         !EMBED_CALL(cli_text_size_type.utf8_valid, CliTextSizeTypeCfg, .text_bytes = bytes, .size = *size))
     {
-        g_platform_guard->persistent_buf_release(bytes, args->owner);
+        g_platform_guard->buf_release(bytes, args->owner);
         *size = 0ULL;
         return NULL;
     }
@@ -136,6 +136,6 @@ unsigned long long cli_tree_bytes(const CliPathRootCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const unsigned long long done = cli_tree_bytes_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
+    g_platform_guard->buf_release(cell, g_cli_machine_owner);
     return done;
 }

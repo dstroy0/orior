@@ -130,7 +130,7 @@ EMBED_INLINE int stored_work_enter(const DocumentStoreCtx *args)
 // the work cell given back, `lines` left empty
 EMBED_INLINE void stored_work_exit(const DocumentStoreCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->lines->unit, g_cli_editor_owner);
+    g_platform_guard->buf_release(args->lines->unit, g_cli_editor_owner);
     *args->lines = (CliLines){NULL, 0ULL, 0ULL, NULL, NULL, 0u, 0u, 0};
 }
 
@@ -304,7 +304,7 @@ static int stored_states_grow(const DocumentStoreCtx *args)
     unsigned short *const cell = work.unit;
     work.unit = NULL;
     const int taken = EMBED_CALL(stored_cells_take, DocumentStoreCtx, .stored = stored, .lines_read = &work);
-    g_platform_guard->persistent_buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_cli_editor_owner);
     return taken;
 }
 
@@ -651,7 +651,7 @@ static int paged_edit_locked(const CliDocumentOutCfg *args)
             work.unit = NULL;
             carried = carried &&
                       EMBED_CALL(stored_cells_take, DocumentStoreCtx, .stored = &branch->lines, .lines_read = &work);
-            g_platform_guard->persistent_buf_release(cell, g_cli_editor_owner);
+            g_platform_guard->buf_release(cell, g_cli_editor_owner);
         }
     }
     if (written && (branch != NULL))
@@ -1188,7 +1188,7 @@ EMBED_INLINE void hunks_replayed(const DocumentStoreCtx *args)
         const unsigned int *const change = hunk_words + ((unsigned long long)at * CLI_DOC_HUNK_WORDS);
         args->each(&(CliEachHunkCfg){args->context, change[0], change[1], change[2], change[3]});
     }
-    g_platform_guard->persistent_buf_release(hunk_words, g_cli_editor_owner);
+    g_platform_guard->buf_release(hunk_words, g_cli_editor_owner);
 }
 
 // the diff of the head against the lines run, with each change passed to `each` when the diff finds it. Where they all
@@ -1232,7 +1232,7 @@ EMBED_INLINE int hunks_found(const DocumentStoreCtx *args)
             one->hunks_known = 1;
         }
     }
-    g_platform_guard->persistent_buf_release(hunk_words, g_cli_editor_owner);
+    g_platform_guard->buf_release(hunk_words, g_cli_editor_owner);
     if (now.unit != NULL)
     {
         EMBED_CALL(stored_work_exit, DocumentStoreCtx, .lines = &now);

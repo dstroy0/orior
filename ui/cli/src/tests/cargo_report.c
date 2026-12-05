@@ -356,8 +356,8 @@ void cli_cargo_failures_each(const CliCargoReportSizeOutCfg *args)
                        .line = failure->line);
         }
     }
-    g_platform_guard->persistent_buf_release(texts, g_cli_tests_owner);
-    g_platform_guard->persistent_buf_release(failures, g_cli_tests_owner);
+    g_platform_guard->buf_release(texts, g_cli_tests_owner);
+    g_platform_guard->buf_release(failures, g_cli_tests_owner);
 }
 
 int cli_cargo_build_error(const CliCargoReportSizeCfg *args)
@@ -475,7 +475,7 @@ void cli_cargo_workspace_get(const CliCargoReportCfg *args)
                 (length == 11ULL) &&
                 (memor.cmp(&(MemoriaCfg){.src = bytes + start, .other = "[workspace]", .bytes = 11u}) == 0);
         }
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_tests_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_tests_owner);
         if (workspace_table)
         {
             memor.cpy(

@@ -203,7 +203,7 @@ EMBED_INLINE int files_run_words(const CommandLineFilesCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = files_run_words_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -647,7 +647,7 @@ int cli_run_file_words(const CliCommandLineWordsCountCtx *args)
     }
     const int code = EMBED_CALL(files_run_words, CommandLineFilesCtx, .work_state = work_state, .named = args->named,
                                 .words = args->words, .count = args->count);
-    g_platform_guard->persistent_buf_release(work_state, g_cli_command_line_owner);
+    g_platform_guard->buf_release(work_state, g_cli_command_line_owner);
     return code;
 }
 
@@ -660,7 +660,7 @@ int cli_validate_files(const CliCommandLineWordsCountCtx *args)
     }
     const int code = EMBED_CALL(files_validate, CommandLineFilesCtx, .work_state = work_state, .words = args->words,
                                 .count = args->count);
-    g_platform_guard->persistent_buf_release(work_state, g_cli_command_line_owner);
+    g_platform_guard->buf_release(work_state, g_cli_command_line_owner);
     return code;
 }
 
@@ -673,6 +673,6 @@ int cli_format_files(const CliCommandLineWordsCountCtx *args)
     }
     const int code = EMBED_CALL(files_format, CommandLineFilesCtx, .work_state = work_state, .words = args->words,
                                 .count = args->count);
-    g_platform_guard->persistent_buf_release(work_state, g_cli_command_line_owner);
+    g_platform_guard->buf_release(work_state, g_cli_command_line_owner);
     return code;
 }

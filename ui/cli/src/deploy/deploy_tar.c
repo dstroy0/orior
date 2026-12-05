@@ -203,7 +203,7 @@ int cli_deploy_tar(const CliDeployErrMsgPathCtx *args)
                                        .path = args->path, .bytes = header, .size = sizeof(header)) &&
                             EMBED_CALL(tar_append, DeployTarCtx, .work = args->work, .run = args->run,
                                        .path = args->path, .bytes = bytes, .size = size);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
         if (!written)
         {
             cli_message_put(&(CliMessageCfg){.id = "deploy-tar.cannot-write",

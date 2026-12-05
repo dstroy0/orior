@@ -358,8 +358,8 @@ void test_a_changed_branch_walked_releases_no_cell_it_did_not_take(void)
     {
         stale[at] = located;
     }
-    g_platform_guard->persistent_buf_release(stale, g_cli_code_owner);
+    g_platform_guard->buf_release(stale, g_cli_code_owner);
     EMBED_CALL(cli_symbols_root.tree_branches_walk, CliSymbolsRootCfg, .root = s_root, .paths = s_changed, .count = 1u);
     TEST_ASSERT_EQUAL_PTR(g_cli_code_owner, mmgr_owner_of_buf(platform_pool_series(), located));
-    g_platform_guard->persistent_buf_release(located, g_cli_code_owner);
+    g_platform_guard->buf_release(located, g_cli_code_owner);
 }

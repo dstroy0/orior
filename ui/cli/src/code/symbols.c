@@ -130,11 +130,11 @@ typedef struct
 EMBED_INLINE void symbols_walk_released(const SymbolsCtx *args)
 {
     CliTreeWalk *const walk = args->walk;
-    g_platform_guard->persistent_buf_release(walk->read_text, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(walk->read_symbols, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(walk->file_bytes, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(walk->mount_name, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(walk, g_cli_code_owner);
+    g_platform_guard->buf_release(walk->read_text, g_cli_code_owner);
+    g_platform_guard->buf_release(walk->read_symbols, g_cli_code_owner);
+    g_platform_guard->buf_release(walk->file_bytes, g_cli_code_owner);
+    g_platform_guard->buf_release(walk->mount_name, g_cli_code_owner);
+    g_platform_guard->buf_release(walk, g_cli_code_owner);
 }
 // a file's stamp, one word its time and its size both change, never 0, which a branch not stamped reads
 EMBED_INLINE unsigned long long cli_branch_stamp(const SymbolsCtx *args)
@@ -986,8 +986,8 @@ void cli_tree_mirror(const CliSymbolsRootCfg *args)
     unsigned char *const ignored = g_platform_guard->temporary_buf_alloc(args->count, g_cli_code_owner);
     if ((joining == NULL) || (ignored == NULL))
     {
-        g_platform_guard->persistent_buf_release((void *)joining, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(ignored, g_cli_code_owner);
+        g_platform_guard->buf_release((void *)joining, g_cli_code_owner);
+        g_platform_guard->buf_release(ignored, g_cli_code_owner);
         return;
     }
     CliTreeListing listing = {generation, NULL, NULL};
@@ -1016,7 +1016,7 @@ void cli_tree_mirror(const CliSymbolsRootCfg *args)
             joins += 1u;
         }
     }
-    mmgr_zero_buf(ignored, args->count);
+    mmgr_buf_zero(ignored, args->count);
     if (git && (joins != 0u))
     {
         EMBED_CALL(cli_files_root_paths.ignored_read, CliFilesRootPathsCfg, .root = args->root, .paths = joining,
@@ -1024,8 +1024,8 @@ void cli_tree_mirror(const CliSymbolsRootCfg *args)
     }
     CliMirrorJoins joined = {joining, ignored, joins, generation};
     cli_tree_run(cli_mirror_joins_job, &joined);
-    g_platform_guard->persistent_buf_release((void *)joining, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(ignored, g_cli_code_owner);
+    g_platform_guard->buf_release((void *)joining, g_cli_code_owner);
+    g_platform_guard->buf_release(ignored, g_cli_code_owner);
 }
 
 // each branch that no mount holds marked unseen, run as a job of the tree
@@ -1295,11 +1295,11 @@ void cli_tree_on_walk(const CliSymbolsRootCfg *args)
         EMBED_ATOMIC_STORE(&s_running, 0u);
         EMBED_ATOMIC_STORE(&g_cli_tree_walking, 0u);
         EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_wake);
-        g_platform_guard->persistent_buf_release(walk->read_text, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(walk->read_symbols, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(walk->file_bytes, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(walk->mount_name, g_cli_code_owner);
-        g_platform_guard->persistent_buf_release(walk, g_cli_code_owner);
+        g_platform_guard->buf_release(walk->read_text, g_cli_code_owner);
+        g_platform_guard->buf_release(walk->read_symbols, g_cli_code_owner);
+        g_platform_guard->buf_release(walk->file_bytes, g_cli_code_owner);
+        g_platform_guard->buf_release(walk->mount_name, g_cli_code_owner);
+        g_platform_guard->buf_release(walk, g_cli_code_owner);
     }
 }
 

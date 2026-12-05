@@ -123,7 +123,7 @@ int cli_format_nearest(const CliFormatPathCtx *args)
                 continue;
             }
             // the settings stored in a cell sized to the file, ended by a 0, the ones stored before given back
-            g_platform_guard->persistent_buf_release(args->work->settings, g_cli_toolchains_owner);
+            g_platform_guard->buf_release(args->work->settings, g_cli_toolchains_owner);
             args->work->settings = EMBED_CALL(cli_format_bytes_internal.utf8, CliFormatBytesCtx, .work = args->work,
                                               .bytes = (const char *)bytes, .size = size)
                                        ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_toolchains_owner)
@@ -135,7 +135,7 @@ int cli_format_nearest(const CliFormatPathCtx *args)
                 args->work->settings[size] = '\0';
             }
             args->work->settings_size = text ? size : 0ULL;
-            g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_toolchains_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_toolchains_owner);
             if (text)
             {
                 return 1;
@@ -326,11 +326,11 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     }
     if (names == NULL)
     {
-        g_platform_guard->persistent_buf_release(work->json.node,
+        g_platform_guard->buf_release(work->json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
+        g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
         work->settings = NULL;
         work->settings_size = 0ULL;
         return 0;
@@ -340,11 +340,11 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     if ((cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "markdown", .cap = CLI_POOL_BYTES})) &&
         !(settings && EMBED_CALL(cli_wraps_prose, FormatWidthCtx, .work = work, .text = work->settings)))
     {
-        g_platform_guard->persistent_buf_release(work->json.node,
+        g_platform_guard->buf_release(work->json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
+        g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
         work->settings = NULL;
         work->settings_size = 0ULL;
         return 0;
@@ -362,11 +362,11 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
                    .length_pointer = NULL);
     EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = args->by, .text = name, .otherwise = "");
     *width = found;
-    g_platform_guard->persistent_buf_release(work->json.node,
+    g_platform_guard->buf_release(work->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
     work->settings = NULL;
     work->settings_size = 0ULL;
     return found > 0u;

@@ -289,7 +289,7 @@ static void near_freed(RemoteNearProgram *program)
             platform_pipe_closed(ends[at]);
         }
     }
-    g_platform_guard->persistent_buf_release(program->held, g_cli_remote_owner);
+    g_platform_guard->buf_release(program->held, g_cli_remote_owner);
     // every member after the state is zero, and the move to free gives the record back last
     memor.set(&(MemoriaCfg){.dst = (unsigned char *)program + offsetof(RemoteNearProgram, key),
                             .val = 0,
@@ -393,7 +393,7 @@ int cli_remote_program_started(const CliRemoteProgramsCfg *args)
     const int sent = made && whole &&
                      (cli_remote_mode_sent(CLI_REMOTE_PROGRAMS, (const unsigned char *)s_message, line.at, &refused) ==
                       CLI_REMOTE_QUEUED);
-    g_platform_guard->persistent_buf_release(s_message, g_cli_remote_owner);
+    g_platform_guard->buf_release(s_message, g_cli_remote_owner);
     if (!sent)
     {
         // no start went, and so the mode's thread touches none of the record
@@ -617,7 +617,7 @@ int cli_remote_programs_step(void)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_remote_programs_step_with(cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_cli_remote_owner);
     return done;
 }
 
@@ -992,7 +992,7 @@ static int far_output_sent(CliRemoteFarProgram *program, CliRemoteLink *link, un
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = far_output_sent_with(program, link, stream, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_cli_remote_owner);
     return done;
 }
 

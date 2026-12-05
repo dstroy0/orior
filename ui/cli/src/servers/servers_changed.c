@@ -228,7 +228,7 @@ EMBED_INLINE int changed_names(const ServersChangedCtx *args)
         EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)mapped, .size = size) &&
         EMBED_CALL(changed_text_names, ServersChangedCtx, .batch = args->batch, .text = (const char *)mapped,
                    .size = size, .tool = args->tool, .files = args->files, .count = args->count);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
     return names;
 }
 
@@ -405,25 +405,25 @@ EMBED_INLINE void changed_emit(const ServersChangedCtx *args)
     {
         EMBED_CALL(changed_servers_send, ServersChangedCtx, .batch = args->batch, .events = line.out, .size = line.at);
     }
-    g_platform_guard->persistent_buf_release(changes_json, g_cli_servers_owner);
+    g_platform_guard->buf_release(changes_json, g_cli_servers_owner);
     const unsigned long long removed_size = mmgr_line_ok(&deleted) ? deleted.at : 0ULL;
     for (unsigned long long at = 0ULL; at < removed_size;
          at += cellul.len(&(CatenaFinitaCfg){.src = uris + at, .cap = CLI_POOL_BYTES}) + 1ULL)
     {
         EMBED_CALL(changed_removed_emit, ServersChangedCtx, .batch = args->batch, .uri = uris + at, .sink = args->sink);
     }
-    g_platform_guard->persistent_buf_release(uris, g_cli_servers_owner);
+    g_platform_guard->buf_release(uris, g_cli_servers_owner);
 }
 
 // the round's cells given back, and the round cleared
 EMBED_INLINE void changed_released(CliServersChanged *batch)
 {
-    g_platform_guard->persistent_buf_release(batch->tree_paths, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(batch->tree, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(batch->again, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(batch->file_tool, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(batch->tool, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(batch->tool_language, g_cli_servers_owner);
+    g_platform_guard->buf_release(batch->tree_paths, g_cli_servers_owner);
+    g_platform_guard->buf_release(batch->tree, g_cli_servers_owner);
+    g_platform_guard->buf_release(batch->again, g_cli_servers_owner);
+    g_platform_guard->buf_release(batch->file_tool, g_cli_servers_owner);
+    g_platform_guard->buf_release(batch->tool, g_cli_servers_owner);
+    g_platform_guard->buf_release(batch->tool_language, g_cli_servers_owner);
     memor.set(&(MemoriaCfg){.dst = batch, .val = 0, .bytes = sizeof(*batch)});
 }
 
@@ -494,7 +494,7 @@ void cli_servers_on_change(const CliServersRootSinkCountCfg *args)
                                                        .size_pointer = &size, .owner = g_cli_servers_owner);
         const int integer = (mapped != NULL) && EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg,
                                                            .bytes = (const char *)mapped, .size = size);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+        g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
         if (integer)
         {
             EMBED_CALL(cli_servers_path_size_root_sink_internal.run_checkers, CliServersPathSizeRootSinkCtx,

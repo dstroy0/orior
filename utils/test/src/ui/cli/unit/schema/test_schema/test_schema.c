@@ -140,7 +140,7 @@ void test_json_reads_with_its_faults(void)
     TEST_ASSERT_TRUE(error_contains("Trailing comma"));
     TEST_ASSERT_TRUE(error_contains("`tru` is not a valid value"));
     TEST_ASSERT_TRUE(error_contains("Duplicate key \"a\""));
-    g_platform_guard->persistent_buf_release(s_read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(s_read.node, g_cli_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
     s_read.pool = NULL;
@@ -157,7 +157,7 @@ void test_json_reads_with_its_positions(void)
     TEST_ASSERT_EQUAL_INT(CLI_SCHEMA_OBJECT, root->type);
     TEST_ASSERT_EQUAL_UINT(3u, root->count);
     TEST_ASSERT_EQUAL_UINT64(4ULL, s_read.member[root->first].from);
-    g_platform_guard->persistent_buf_release(s_read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(s_read.node, g_cli_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
     s_read.pool = NULL;
@@ -182,7 +182,7 @@ void test_a_file_of_many_values_reads_complete_with_its_lists_in_one_cell(void)
     TEST_ASSERT_EQUAL_UINT(6001u, s_read.nodes);
     TEST_ASSERT_EQUAL_UINT(3000u, s_read.members);
     TEST_ASSERT_GREATER_OR_EQUAL_UINT(s_read.nodes, s_read.nodes_max);
-    g_platform_guard->persistent_buf_release(s_read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(s_read.node, g_cli_schema_owner);
     s_read.node = NULL;
     s_read.member = NULL;
     s_read.pool = NULL;
@@ -318,12 +318,12 @@ void test_every_schemas_text_and_tokens_are_released(void)
 {
     (void)file_findings();
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_schema_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_schema_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_schema_owner));
 }
 
 void test_a_files_findings_and_indexed_lines_are_released(void)
 {
     (void)file_findings();
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_build_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_build_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_build_owner));
 }

@@ -553,6 +553,6 @@ int cli_remote_serve(const CliRemoteCfg *args)
     // the record starts at zero
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_remote_serve_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_cli_remote_owner);
     return done;
 }

@@ -205,11 +205,11 @@ static void files_archived_stored(const CliArchiveEachCfg *args)
     if ((bytes == NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                                .cell = args->cell, .offset = 0ULL, .dst = bytes, .bytes = args->size + 1ULL}))
     {
-        g_platform_guard->persistent_buf_release(bytes, g_cli_editor_owner);
+        g_platform_guard->buf_release(bytes, g_cli_editor_owner);
         return;
     }
     files_bytes_stored(&(CliEachBytesSizeCfg){.context = args->context, .bytes = bytes, .size = args->size});
-    g_platform_guard->persistent_buf_release(bytes, g_cli_editor_owner);
+    g_platform_guard->buf_release(bytes, g_cli_editor_owner);
 }
 
 // the text of a far file stored under the key of `context`
@@ -265,7 +265,7 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
             const unsigned long long probe = (got < CLI_PROBE_BYTES) ? got : CLI_PROBE_BYTES;
             const int paged_text = !EMBED_CALL(cli_probe_zero, FilesReadCtx, .bytes = first, .size = got) &&
                                    EMBED_CALL(cli_utf8, FilesReadCtx, .bytes = first, .size = probe, .cut = 1);
-            g_platform_guard->persistent_buf_release((void *)(embed_word)first, g_cli_editor_owner);
+            g_platform_guard->buf_release((void *)(embed_word)first, g_cli_editor_owner);
             if (!paged_text)
             {
                 return CLI_FILES_OPEN_NOT_TEXT;
@@ -295,7 +295,7 @@ unsigned int cli_files_open(const CliFilesOpenCfg *args)
             return CLI_FILES_OPEN_REFUSED;
         }
         files_bytes_stored(&(CliEachBytesSizeCfg){.context = &retained, .bytes = (const char *)bytes, .size = size});
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
     }
     const int text = retained.text;
     const int stored = retained.stored;

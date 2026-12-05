@@ -219,8 +219,8 @@ void gui_themes_read(const GuiThemesTextCfg *args)
             themes->count += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(one, args->owner);
-    g_platform_guard->persistent_buf_release(json.node, args->owner);
+    g_platform_guard->buf_release(one, args->owner);
+    g_platform_guard->buf_release(json.node, args->owner);
 }
 
 int gui_theme_read(const GuiThemeTextCfg *args)
@@ -233,7 +233,7 @@ int gui_theme_read(const GuiThemeTextCfg *args)
         return 0;
     }
     const int read = EMBED_CALL(theme_object_read, ThemesCtx, .json = &json, .node = root, .theme = args->theme_out);
-    g_platform_guard->persistent_buf_release(json.node, args->owner);
+    g_platform_guard->buf_release(json.node, args->owner);
     return read;
 }
 
@@ -338,7 +338,7 @@ void gui_themes_text(const GuiThemesOutCfg *args)
         mmgr_line_put(args->out, (at != 0u) ? "," : "");
         EMBED_CALL(theme_write, ThemesCtx, .theme_read = one, .out = args->out, .pretty = 0, .indent = 0u);
     }
-    g_platform_guard->persistent_buf_release(one, themes->owner);
+    g_platform_guard->buf_release(one, themes->owner);
     mmgr_line_ch(args->out, ']');
 }
 
@@ -436,7 +436,7 @@ unsigned int gui_theme_add(const GuiThemesAtNameCfg *args)
     EMBED_CALL(theme_text_copy, ThemesCtx, .text = args->name, .out_text = theme->name,
                .capacity = sizeof(theme->name));
     EMBED_CALL(theme_at_write, ThemesCtx, .themes_read = themes, .at = themes->count, .theme_read = theme);
-    g_platform_guard->persistent_buf_release(theme, themes->owner);
+    g_platform_guard->buf_release(theme, themes->owner);
     themes->count += 1u;
     return themes->count - 1u;
 }
@@ -455,7 +455,7 @@ void gui_theme_remove(const GuiThemesAtCfg *args)
         EMBED_CALL(theme_at_read, ThemesCtx, .themes_read = themes, .at = at, .theme = moved);
         EMBED_CALL(theme_at_write, ThemesCtx, .themes_read = themes, .at = at - 1u, .theme_read = moved);
     }
-    g_platform_guard->persistent_buf_release(moved, themes->owner);
+    g_platform_guard->buf_release(moved, themes->owner);
     themes->count -= (moved != NULL) ? 1u : 0u;
 }
 
@@ -481,7 +481,7 @@ EMBED_INLINE int theme_changed(const GuiThemesAtCfg *args, int (*each)(const The
     {
         EMBED_CALL(theme_at_write, ThemesCtx, .themes_read = themes, .at = args->at, .theme_read = theme);
     }
-    g_platform_guard->persistent_buf_release(theme, themes->owner);
+    g_platform_guard->buf_release(theme, themes->owner);
     return changed;
 }
 
@@ -569,7 +569,7 @@ int gui_theme_color_get(const GuiThemesAtColorCfg *args)
     {
         *args->color_pointer = theme->color[place].color;
     }
-    g_platform_guard->persistent_buf_release(theme, themes->owner);
+    g_platform_guard->buf_release(theme, themes->owner);
     return set;
 }
 

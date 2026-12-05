@@ -563,7 +563,7 @@ int cli_job_runs_step(const CliJobRunsWokenCfg *args)
                 }
             }
         }
-        g_platform_guard->persistent_buf_release(text, g_cli_job_runs_owner);
+        g_platform_guard->buf_release(text, g_cli_job_runs_owner);
     }
     if (!read)
     {
@@ -668,7 +668,7 @@ void cli_job_runs_read(const CliJobRunsRootCfg *args)
         (void)EMBED_CALL(cli_job_runs_cells.group_write, CliJobRunsCellCfg, .at = store->groups, .group = &one);
         store->groups += 1u;
     }
-    g_platform_guard->persistent_buf_release(was, g_cli_job_runs_owner);
+    g_platform_guard->buf_release(was, g_cli_job_runs_owner);
     // the job chosen followed by its id, its form located where it is still listed, and each run's job found again
     const unsigned int chosen =
         ((store->chosen_id[0] != '\0') && (catalog != NULL))
@@ -719,7 +719,7 @@ int cli_job_runs_start(const CliJobRunsRunCfg *args)
         (values != NULL) && EMBED_CALL(cli_runner_err_msg.runs_start, CliRunnerErrMsgCfg, .err_msg = &err_msg,
                                        .root = args->root, .catalog = store->catalog, .job = store->chosen,
                                        .values = values, .sink = cli_job_runs_sink, .run_number_pointer = &run);
-    g_platform_guard->persistent_buf_release(values, g_cli_job_runs_owner);
+    g_platform_guard->buf_release(values, g_cli_job_runs_owner);
     if (started)
     {
         store->displayed = run;
@@ -786,7 +786,7 @@ void cli_job_runs_end(const CliJobRunsWokenCfg *args)
         {
             break;
         }
-        g_platform_guard->persistent_buf_release(text, g_cli_job_runs_owner);
+        g_platform_guard->buf_release(text, g_cli_job_runs_owner);
     }
     while (store->runs != 0u)
     {
@@ -794,7 +794,7 @@ void cli_job_runs_end(const CliJobRunsWokenCfg *args)
     }
     if (store->own.cells != NULL)
     {
-        g_platform_guard->persistent_buf_release(store->own.job, store->own.cells);
+        g_platform_guard->buf_release(store->own.job, store->own.cells);
     }
     EMBED_CALL(groups_released, JobRunsCtx, .at = 0u);
     (void)g_platform_guard->movable_buf_release(store->order, g_cli_job_runs_owner);

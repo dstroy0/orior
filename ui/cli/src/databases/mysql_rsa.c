@@ -245,7 +245,7 @@ int cli_big_pow_mod(const CliMysqlOutBigCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_big_pow_mod_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_owner);
     return done;
 }
 
@@ -397,7 +397,7 @@ EMBED_INLINE int rsa_public_key(const MysqlRsaCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = rsa_public_key_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_owner);
     return done;
 }
 
@@ -505,6 +505,6 @@ int cli_mysql_rsa_seal(const CliMysqlSizeCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_mysql_rsa_seal_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_owner);
     return done;
 }

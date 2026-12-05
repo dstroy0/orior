@@ -67,7 +67,7 @@ static void cli_entry_each(const CliEachNameIsFolderCfg *args)
 void cli_catalog_entries(const CliCatalogFolderCtx *args)
 {
     CliEntries *entries = args->entries;
-    g_platform_guard->persistent_buf_release(entries->name, g_cli_catalog_owner);
+    g_platform_guard->buf_release(entries->name, g_cli_catalog_owner);
     entries->name = NULL;
     entries->count = 0u;
     entries->capacity = 0u;

@@ -122,6 +122,6 @@ void test_a_search_sizes_its_memory_to_its_text_and_releases_it(void)
 {
     (void)matches_of("python", s_total, "a + b", NULL);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_shape_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_shape_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(1ULL << 16u, mmgr_owner_hw(g_cli_shape_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_shape_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(1ULL << 16u, mmgr_owner_high_water(g_cli_shape_owner));
 }

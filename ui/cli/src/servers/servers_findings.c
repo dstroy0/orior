@@ -88,7 +88,7 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
     {
         return 0;
     }
-    g_platform_guard->persistent_buf_release(stored, g_cli_servers_owner);
+    g_platform_guard->buf_release(stored, g_cli_servers_owner);
     entry = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json, .node = entry,
                        .type = CFG_JSON_OBJECT)
                 ? entry
@@ -98,7 +98,7 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
     if ((had != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_one.json_same, CliJsonTreeOneCfg, .json_read = &json,
                                              .one = had, .other_json = &args->found->json, .other = args->items))
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return 0;
@@ -119,8 +119,8 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
         (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_checked,
                          .key = key, .adjacent_value = args->uri_read, .text = written.out, .size_value = written.at);
     }
-    g_platform_guard->persistent_buf_release(entry_written, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(entry_written, g_cli_servers_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return 1;
@@ -199,8 +199,8 @@ void cli_servers_findings_store(const CliServersSizeCtx *args)
                        .sink = args->sink);
         }
     }
-    g_platform_guard->persistent_buf_release(changed_files, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(found->json.node,
+    g_platform_guard->buf_release(changed_files, g_cli_servers_owner);
+    g_platform_guard->buf_release(found->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), found->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&found->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);

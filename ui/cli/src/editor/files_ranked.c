@@ -202,7 +202,7 @@ int cli_files_ranked_find(const CliFilesRootRowsCfg *args)
                       : NULL;
     if ((count != 0u) && (cell == NULL))
     {
-        g_platform_guard->persistent_buf_release(list_cell, g_cli_files_views_owner);
+        g_platform_guard->buf_release(list_cell, g_cli_files_views_owner);
         if (files != NULL)
         {
             EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);
@@ -241,7 +241,7 @@ int cli_files_ranked_find(const CliFilesRootRowsCfg *args)
         used += length + 1ULL;
     }
     // the module lets its work go before the answer goes to the caller
-    g_platform_guard->persistent_buf_release(list_cell, g_cli_files_views_owner);
+    g_platform_guard->buf_release(list_cell, g_cli_files_views_owner);
     if (files != NULL)
     {
         EMBED_CALL(cli_files_let_internal.let, CliFilesCfg, .files = files);

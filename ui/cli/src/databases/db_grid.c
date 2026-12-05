@@ -271,7 +271,7 @@ EMBED_INLINE int stretch_positioned(const GridCtx *args)
         s_grid.first = args->from;
         s_grid.stored = args->rows;
     }
-    g_platform_guard->persistent_buf_release(stretch, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(stretch, g_cli_db_pane_owner);
     return cell != NULL;
 }
 
@@ -369,7 +369,7 @@ EMBED_INLINE int head_stored(const GridCtx *args)
         (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_cli_db_pane_owner);
     }
     s_grid.head_cell = cell;
-    g_platform_guard->persistent_buf_release(s_grid.head_positioned, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(s_grid.head_positioned, g_cli_db_pane_owner);
     s_grid.head_positioned = NULL;
     s_grid.head_bytes = 0ULL;
     s_grid.column = NULL;
@@ -400,7 +400,7 @@ static void cli_db_grid_clear_run(const CliDbGridCfg *args)
     {
         (void)g_platform_guard->movable_buf_release(s_grid.head_cell, g_cli_db_pane_owner);
     }
-    g_platform_guard->persistent_buf_release(s_grid.head_positioned, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(s_grid.head_positioned, g_cli_db_pane_owner);
     memor.set(&(MemoriaCfg){.dst = &s_grid, .val = 0, .bytes = sizeof(s_grid)});
     if (args->title == NULL)
     {
@@ -669,7 +669,7 @@ static int cli_db_grid_adopt_run(const CliDbGridCfg *args)
             s_grid.ms = (s_grid.ms * 10ULL) + (unsigned long long)(json.text[json.node[ms].text + at] - '0');
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
     if (adopted)
     {
         EMBED_CALL(widths_positioned, GridCtx, .rows = 0u);
@@ -1211,9 +1211,9 @@ static int cli_db_grid_read_ahead_with(const CliDbGridStepCfg *args, CliDbGridRe
             EMBED_CALL(sentence_positioned, GridCtx, .rows = 0u);
             changed = 1;
         }
-        g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
+        g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
     }
-    g_platform_guard->persistent_buf_release(answer, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(answer, g_cli_db_pane_owner);
     // A read can leave part of the view without rows, or the pool can refuse it. The code does not try that read again
     // until the view moves
     s_grid.refused = !EMBED_CALL(view_covered, GridCtx, .rows = 0u);
@@ -1230,7 +1230,7 @@ static int cli_db_grid_read_ahead_run(const CliDbGridStepCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_db_grid_read_ahead_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_owner);
     return done;
 }
 

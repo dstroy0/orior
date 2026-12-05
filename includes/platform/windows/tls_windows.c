@@ -131,15 +131,15 @@ void cli_tls_close(const CliTlsOutCfg *args)
     // what came and went in the clear, which the pool would leave as it is
     if (args->tls->plain != NULL)
     {
-        mmgr_zero_buf(args->tls->plain, args->tls->plain_capacity);
+        mmgr_buf_zero(args->tls->plain, args->tls->plain_capacity);
     }
     if (args->tls->message != NULL)
     {
-        mmgr_zero_buf(args->tls->message, args->tls->message_capacity);
+        mmgr_buf_zero(args->tls->message, args->tls->message_capacity);
     }
-    g_platform_guard->persistent_buf_release(args->tls->sealed, g_cli_tls_owner);
-    g_platform_guard->persistent_buf_release(args->tls->plain, g_cli_tls_owner);
-    g_platform_guard->persistent_buf_release(args->tls->message, g_cli_tls_owner);
+    g_platform_guard->buf_release(args->tls->sealed, g_cli_tls_owner);
+    g_platform_guard->buf_release(args->tls->plain, g_cli_tls_owner);
+    g_platform_guard->buf_release(args->tls->message, g_cli_tls_owner);
     args->tls->sealed = NULL;
     args->tls->plain = NULL;
     args->tls->message = NULL;

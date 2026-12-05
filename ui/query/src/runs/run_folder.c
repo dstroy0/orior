@@ -132,8 +132,8 @@ int query_runs_alloc(const QueryFolderRunsCtx *args)
                                         : NULL;
     if (runs->path == NULL)
     {
-        g_platform_guard->persistent_buf_release(runs->number, g_query_owner);
-        g_platform_guard->persistent_buf_release(runs->path, g_query_owner);
+        g_platform_guard->buf_release(runs->number, g_query_owner);
+        g_platform_guard->buf_release(runs->path, g_query_owner);
         *runs = (QueryRuns){NULL, NULL, 0u};
         return 0;
     }
@@ -308,8 +308,8 @@ void query_runs_prune(const QueryFolderMaxCtx *args)
     {
         EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = runs.path[at]);
     }
-    g_platform_guard->persistent_buf_release(runs.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(runs.path, g_query_owner);
+    g_platform_guard->buf_release(runs.number, g_query_owner);
+    g_platform_guard->buf_release(runs.path, g_query_owner);
     runs = (QueryRuns){NULL, NULL, 0u};
 }
 
@@ -358,8 +358,8 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
             latest = (args->found[0] != '\0') ? 1 : -1;
         }
     }
-    g_platform_guard->persistent_buf_release(runs.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(runs.path, g_query_owner);
+    g_platform_guard->buf_release(runs.number, g_query_owner);
+    g_platform_guard->buf_release(runs.path, g_query_owner);
     runs = (QueryRuns){NULL, NULL, 0u};
     return latest == 1;
 }

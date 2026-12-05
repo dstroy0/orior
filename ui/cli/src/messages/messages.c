@@ -171,7 +171,7 @@ EMBED_INLINE int messages_text_read(const MessagesCtx *args)
         mmgr_line_put(args->err_msg, "The message catalog ");
         mmgr_line_put(args->err_msg, args->tag);
         mmgr_line_put(args->err_msg, ".json is not valid JSON.");
-        g_platform_guard->persistent_buf_release(token, g_cli_messages_owner);
+        g_platform_guard->buf_release(token, g_cli_messages_owner);
         return 0;
     }
     const unsigned int messages = cfg_json_member(args->text, token, 0u, "messages");
@@ -190,9 +190,9 @@ EMBED_INLINE int messages_text_read(const MessagesCtx *args)
         mmgr_line_put(args->err_msg, "Not enough memory for the message catalog ");
         mmgr_line_put(args->err_msg, args->tag);
         mmgr_line_put(args->err_msg, ".json.");
-        g_platform_guard->persistent_buf_release(entry, g_cli_messages_owner);
-        g_platform_guard->persistent_buf_release(decoded, g_cli_messages_owner);
-        g_platform_guard->persistent_buf_release(token, g_cli_messages_owner);
+        g_platform_guard->buf_release(entry, g_cli_messages_owner);
+        g_platform_guard->buf_release(decoded, g_cli_messages_owner);
+        g_platform_guard->buf_release(token, g_cli_messages_owner);
         return 0;
     }
     char *at_text = decoded;
@@ -229,7 +229,7 @@ EMBED_INLINE int messages_text_read(const MessagesCtx *args)
         }
         key = token[value].next;
     }
-    g_platform_guard->persistent_buf_release(token, g_cli_messages_owner);
+    g_platform_guard->buf_release(token, g_cli_messages_owner);
     if (english)
     {
         EMBED_CALL(cli_sort, CliSortCfg, .base = entry, .count = kept, .size = sizeof(CliMessageEntry),
@@ -265,7 +265,7 @@ EMBED_INLINE int messages_file_read(const MessagesCtx *args)
     }
     const int read = EMBED_CALL(messages_text_read, MessagesCtx, .text = (const char *)text, .size = size,
                                 .tag = locale->name, .column = args->column, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(text, g_cli_messages_owner);
+    g_platform_guard->buf_release(text, g_cli_messages_owner);
     return read;
 }
 

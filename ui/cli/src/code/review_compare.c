@@ -455,7 +455,7 @@ EMBED_INLINE void cli_file_compare(const ReviewCompareCtx *args)
                                        .path = args->file->was_path, .decl = &was->decl[min], .how = "removed",
                                        .was = was->decl[min].text, .now = empty));
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_cli_code_owner);
 }
 
 // whether a piece comes before another: by path, then line

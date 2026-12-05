@@ -198,7 +198,7 @@ int cli_trust_names_a_hook(const CliTrustCfg *args)
 }
 
 // The file `name` under `folder` read whole, a zero after it, into a cell of its size. The caller gives it back with
-// g_platform_guard->persistent_buf_release. Returns the cell, or NULL where the read fails or the cellblock cannot meet
+// g_platform_guard->buf_release. Returns the cell, or NULL where the read fails or the cellblock cannot meet
 // it
 EMBED_INLINE char *cli_read_in(const TrustCodeCtx *args)
 {
@@ -218,7 +218,7 @@ EMBED_INLINE char *cli_read_in(const TrustCodeCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = text, .src = bytes, .bytes = (embed_word)size});
         text[size] = '\0';
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_trust_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_trust_owner);
     return text;
 }
 
@@ -316,7 +316,7 @@ static void trust_files_looked(const CliFilesEachCfg *view)
         {
             char *const text = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = looked->tree, .name = file);
             is_code = (text != NULL) && EMBED_CALL(cli_proc_macro, TrustCodeCtx, .text = text);
-            g_platform_guard->persistent_buf_release(text, g_cli_trust_owner);
+            g_platform_guard->buf_release(text, g_cli_trust_owner);
         }
         else
         {
@@ -346,7 +346,7 @@ int cli_trust_looked_for(const CliTrustTreeCodeCfg *args)
         mmgr_line_put_n(&paths.line, ".git/config", sizeof(".git/config"));
         found += 1u;
     }
-    g_platform_guard->persistent_buf_release(config, g_cli_trust_owner);
+    g_platform_guard->buf_release(config, g_cli_trust_owner);
     const int done =
         mmgr_line_ok(&paths.line) && EMBED_CALL(cli_code_copy, TrustCodeCtx, .paths = paths.cell,
                                                 .size = platform_text_size(&paths), .count = found, .code = args->code);
@@ -454,7 +454,7 @@ int cli_trust_block(const CliTrustTreeWordsCfg *args)
     const int blocked =
         !EMBED_CALL(cli_trust_tree_code.own_code, CliTrustTreeCodeCfg, .tree = args->tree, .code = &code) ||
         (code.count != 0u);
-    g_platform_guard->persistent_buf_release(code.paths, g_cli_trust_owner);
+    g_platform_guard->buf_release(code.paths, g_cli_trust_owner);
     code = (CliTrustCode){NULL, 0ULL, 0u};
     return blocked;
 }
@@ -477,7 +477,7 @@ int cli_trust_prettier_block(const CliTrustTreeWordsCfg *args)
                              .names = s_prettier, .count = 6u);
         path += length + 1u;
     }
-    g_platform_guard->persistent_buf_release(code.paths, g_cli_trust_owner);
+    g_platform_guard->buf_release(code.paths, g_cli_trust_owner);
     code = (CliTrustCode){NULL, 0ULL, 0u};
     return blocked;
 }
@@ -502,7 +502,7 @@ unsigned int cli_trust_git_words(const CliTrustTreeWordsCfg *args)
         {
             char *const config = EMBED_CALL(cli_read_in, TrustCodeCtx, .folder = folder, .name = ".git/config");
             hook = (config != NULL) && EMBED_CALL(cli_trust_table.names_a_hook, CliTrustCfg, .config = config);
-            g_platform_guard->persistent_buf_release(config, g_cli_trust_owner);
+            g_platform_guard->buf_release(config, g_cli_trust_owner);
             going = 0;
             continue;
         }

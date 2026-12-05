@@ -117,7 +117,7 @@ unsigned int remote_payload_sent(CliRemoteLink *link, unsigned int channel, cons
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = cell, .offset = 0u, .src = packed, .bytes = (unsigned long long)count});
     }
-    g_platform_guard->persistent_buf_release(packed, g_cli_remote_owner);
+    g_platform_guard->buf_release(packed, g_cli_remote_owner);
     if (cell == NULL)
     {
         mmgr_line_put(err_msg, cli_message("remote-payload.not-enough-memory-payload"));
@@ -159,7 +159,7 @@ int remote_payload_step(CliRemoteLink *link)
         out->sent += size;
         put = 1;
     }
-    g_platform_guard->persistent_buf_release(piece, g_cli_remote_owner);
+    g_platform_guard->buf_release(piece, g_cli_remote_owner);
     if ((out->sent == out->packed) && remote_named_put(link, out->channel, out->name, out->size))
     {
         char key[(2u * CLI_REMOTE_NAME) + 1u];
@@ -199,8 +199,8 @@ static void remote_incoming_whole(CliRemoteLink *link)
             (void)remote_keyed_put(&link->peer_holds, key, (const unsigned char *)"", 0ULL);
         }
     }
-    g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
-    g_platform_guard->persistent_buf_release(packed, g_cli_remote_owner);
+    g_platform_guard->buf_release(bytes, g_cli_remote_owner);
+    g_platform_guard->buf_release(packed, g_cli_remote_owner);
     remote_cell_released(in->cell);
     memor.set(&(MemoriaCfg){.dst = in, .val = 0, .bytes = sizeof(*in)});
 }
@@ -268,5 +268,5 @@ void remote_named_taken(CliRemoteLink *link, const unsigned char *body, unsigned
     (void)g_platform_guard->movable_buf_read(
         &(CarcerMovableCfg){.cell = one.cell, .offset = one.text_at, .dst = bytes, .bytes = one.text_size});
     link->recv(link->context, channel, bytes, one.text_size);
-    g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
+    g_platform_guard->buf_release(bytes, g_cli_remote_owner);
 }

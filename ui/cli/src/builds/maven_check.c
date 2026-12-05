@@ -281,7 +281,7 @@ EMBED_INLINE void check_parent(const MavenCheckCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     check_parent_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_xml_owner);
+    g_platform_guard->buf_release(cell, g_cli_xml_owner);
 }
 
 // an execution's phase no lifecycle of Maven's has, with the phases near it
@@ -384,7 +384,7 @@ static void cli_maven_check_with(const CliMavenTextCtx *args, CliMavenCheckCell 
     if ((project == CLI_XML_NONE) || !EMBED_CALL(cli_maven_xml_name_internal.xml_by_name, CliMavenXmlNameCtx,
                                                  .xml = &cell->xml, .element = project, .name = "project"))
     {
-        g_platform_guard->persistent_buf_release(cell->xml.element, g_cli_xml_owner);
+        g_platform_guard->buf_release(cell->xml.element, g_cli_xml_owner);
         cell->xml = (CliXml){cell->xml.text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
         return;
     }
@@ -446,9 +446,9 @@ static void cli_maven_check_with(const CliMavenTextCtx *args, CliMavenCheckCell 
             EMBED_CALL(check_phase, MavenCheckCtx, .check = &cell->check, .index = index);
         }
     }
-    g_platform_guard->persistent_buf_release(cell->xml.element, g_cli_xml_owner);
+    g_platform_guard->buf_release(cell->xml.element, g_cli_xml_owner);
     cell->xml = (CliXml){cell->xml.text, 0ULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u};
-    g_platform_guard->persistent_buf_release(cell->model.name_at, g_cli_maven_model_owner);
+    g_platform_guard->buf_release(cell->model.name_at, g_cli_maven_model_owner);
     cell->model = (CliMavenModel){NULL, NULL, NULL, NULL, 0u, 0u, NULL, NULL, 0u, 0u, 0, 0, NULL, 0u, 0u};
 }
 
@@ -462,5 +462,5 @@ void cli_maven_check(const CliMavenTextCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_maven_check_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_xml_owner);
+    g_platform_guard->buf_release(cell, g_cli_xml_owner);
 }

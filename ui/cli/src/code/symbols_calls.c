@@ -253,19 +253,19 @@ EMBED_INLINE void calls_file_released(const SymbolsCallsCtx *args)
     platform_text_ended(&args->file_out->functions);
     if (args->file_out->leaved)
     {
-        g_platform_guard->persistent_buf_release(args->file_out->read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(args->file_out->read.leaf, g_cli_leaves_owner);
         args->file_out->read.leaf = NULL;
         args->file_out->read.count = 0u;
         args->file_out->read.capacity = 0u;
     }
     if (args->file_out->mapped && (args->file_out->text != NULL))
     {
-        g_platform_guard->persistent_buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text),
+        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text),
                                                  g_cli_code_owner);
     }
     else
     {
-        g_platform_guard->persistent_buf_release(args->file_out->text, g_cli_code_owner);
+        g_platform_guard->buf_release(args->file_out->text, g_cli_code_owner);
     }
 }
 

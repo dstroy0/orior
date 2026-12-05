@@ -909,7 +909,7 @@ void cli_paths_sort(const CliTextPathsCfg *args)
                                    .count = args->count,
                                    .bytes = CLI_PATH_MAX_LEN,
                                    .order = cli_paths_order});
-    g_platform_guard->persistent_buf_release(room, g_cli_text_owner);
+    g_platform_guard->buf_release(room, g_cli_text_owner);
 }
 
 int cli_text_utf8_valid(const CliTextSizeTypeCfg *args)

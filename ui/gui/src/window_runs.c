@@ -212,7 +212,7 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
         const int written =
             (length != 0ULL) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                            .path = full, .bytes = text, .size = length);
-        g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+        g_platform_guard->buf_release(text, g_cli_view_owner);
         if (!written)
         {
             cli_message_put(&(CliMessageCfg){.id = "window-runs.cannot-write",
@@ -239,7 +239,7 @@ EMBED_INLINE int window_breakpoints_filed(const GuiWindowCtx *args)
                                          .count = 1u});
     }
     (void)mmgr_line_finish(&err_msg);
-    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+    g_platform_guard->buf_release(text, g_cli_view_owner);
     return read;
 }
 
@@ -396,8 +396,8 @@ int window_debug_begin(const GuiWindowCtx *args)
                                          .object = root, .name = "options"),
                    .sink = EMBED_CALL(cli_debug_pane_view.sink, CliDebugPaneViewCfg, .root = cli_command_line_root()),
                    .out = &out, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    g_platform_guard->persistent_buf_release(text, g_cli_view_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(text, g_cli_view_owner);
     if (!begun)
     {
         cli_notice_post(&(CliNoticesCfg){
@@ -528,8 +528,8 @@ void window_debug_mixed_follow(const GuiWindowCtx *args)
             process = EMBED_CALL(window_json_whole, WindowRunsJsonCtx, .json = &json, .node = one, .name = "process");
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    g_platform_guard->persistent_buf_release(listed, g_cli_view_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(listed, g_cli_view_owner);
     if (!found)
     {
         s_window_debug_mixed = 0ULL;
@@ -625,8 +625,8 @@ EMBED_INLINE int window_attach_process(const GuiWindowCtx *args)
             (void)cellul.copy(&(CatenaFinitaCfg){.dst = language, .src = "python", .cap = sizeof(language)});
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
-    g_platform_guard->persistent_buf_release(listed, g_cli_view_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(listed, g_cli_view_owner);
     if (args->count == 0u)
     {
         if (cli_menus_own_count() == 0u)
@@ -889,7 +889,7 @@ int window_line_history_set(const GuiWindowCtx *args)
         if (g_window_line_history != NULL)
         {
             EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &g_window_line_history->text);
-            g_platform_guard->persistent_buf_release(g_window_line_history, g_cli_view_owner);
+            g_platform_guard->buf_release(g_window_line_history, g_cli_view_owner);
         }
         g_window_line_history = NULL;
         return 1;
@@ -1074,7 +1074,7 @@ int window_workspace_folder(const GuiWindowCtx *args)
         mmgr_line_put_n(&given_line, path, length);
     }
     int found = (path != NULL) && (length != 0ULL) && (mmgr_line_finish(&given_line) != 0ULL);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     if (found)
     {
         VerbaLinea line = {args->value_out, CLI_PATH_MAX_LEN, 0ULL};

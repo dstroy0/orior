@@ -124,7 +124,7 @@ EMBED_INLINE int ring_grown(const NotebookCellsCtx *args)
             .cell = model->ring_cell, .offset = 0ULL, .dst = carried, .bytes = (embed_word)model->ring_used});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = carried, .bytes = (embed_word)model->ring_used});
-        g_platform_guard->persistent_buf_release(carried, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(carried, g_cli_notebook_open_owner);
     }
     if (model->ring_cell != NULL)
     {
@@ -448,7 +448,7 @@ int cli_notebook_model_cells_positioned(const CliNotebookModelCtx *args)
         model->first_row_at = cell_bytes;
         model->cells = count;
     }
-    g_platform_guard->persistent_buf_release(positioned, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(positioned, g_cli_notebook_open_owner);
     return cells_cell != NULL;
 }
 
@@ -503,8 +503,8 @@ EMBED_INLINE int texts_positioned(const NotebookCellsCtx *args)
         {
             (void)g_platform_guard->movable_buf_release(text_cell, g_cli_notebook_open_owner);
         }
-        g_platform_guard->persistent_buf_release(positioned, g_cli_notebook_open_owner);
-        g_platform_guard->persistent_buf_release(output, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(positioned, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(output, g_cli_notebook_open_owner);
         return 0;
     }
     unsigned long long used = 0ULL;
@@ -540,8 +540,8 @@ EMBED_INLINE int texts_positioned(const NotebookCellsCtx *args)
     }
     model->text_cell = text_cell;
     model->output_used = used;
-    g_platform_guard->persistent_buf_release(positioned, g_cli_notebook_open_owner);
-    g_platform_guard->persistent_buf_release(output, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(positioned, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(output, g_cli_notebook_open_owner);
     return 1;
 }
 
@@ -651,7 +651,7 @@ EMBED_INLINE int outputs_positioned(const NotebookCellsCtx *args)
         {
             (void)g_platform_guard->movable_buf_release(grown, g_cli_notebook_open_owner);
         }
-        g_platform_guard->persistent_buf_release(positioned, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(positioned, g_cli_notebook_open_owner);
         return 0;
     }
     if (positioned != NULL)
@@ -682,7 +682,7 @@ EMBED_INLINE int outputs_positioned(const NotebookCellsCtx *args)
     }
     model->outputs_cell = grown;
     model->outputs = args->tokens;
-    g_platform_guard->persistent_buf_release(positioned, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(positioned, g_cli_notebook_open_owner);
     return 1;
 }
 
@@ -878,7 +878,7 @@ EMBED_INLINE int stream_put(const NotebookCellsCtx *args)
         EMBED_CALL(cli_notebook_model_internal.outputs_settled, CliNotebookModelCtx, .model = model,
                    .cell = args->cell);
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(scratch, g_cli_notebook_open_owner);
     return put;
 }
 
@@ -952,7 +952,7 @@ EMBED_INLINE int node_output_put(const NotebookCellsCtx *args)
     const int put = EMBED_CALL(output_put, NotebookCellsCtx, .model = args->model, .cell = args->cell,
                                .type = args->type, .stderr_stream = args->type == CLI_NOTEBOOK_ERROR, .text = scratch,
                                .size = text.at, .json_text = written.out, .json_size = written.at);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(scratch, g_cli_notebook_open_owner);
     return put;
 }
 
@@ -1112,7 +1112,7 @@ EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
     unsigned int root = CLI_JSON_NONE;
     for (unsigned int tried = 0u; (token != NULL) && (root == CLI_JSON_NONE) && (tried < CELLS_READS); tried += 1u)
     {
-        g_platform_guard->persistent_buf_release(model->json.node, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(model->json.node, g_cli_notebook_open_owner);
         model->json = (CliJson){0};
         if (!EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &model->json,
                         .nodes_max = nodes, .text_max = text_max, .owner = g_cli_notebook_open_owner))
@@ -1134,7 +1134,7 @@ EMBED_INLINE unsigned int tree_read(const NotebookCellsCtx *args)
             break;
         }
     }
-    g_platform_guard->persistent_buf_release(token, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(token, g_cli_notebook_open_owner);
     return root;
 }
 
@@ -1160,7 +1160,7 @@ EMBED_INLINE void model_released(const NotebookCellsCtx *args)
             (void)g_platform_guard->movable_buf_release(cells[at], g_cli_notebook_open_owner);
         }
     }
-    g_platform_guard->persistent_buf_release(model->json.node, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(model->json.node, g_cli_notebook_open_owner);
     unsigned int place = s_models;
     for (unsigned int at = 0u; at < s_models; at += 1u)
     {
@@ -1499,8 +1499,8 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     if ((token == NULL) || !EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &json,
                                        .nodes_max = nodes, .text_max = text, .owner = g_cli_notebook_open_owner))
     {
-        g_platform_guard->persistent_buf_release(token, g_cli_notebook_open_owner);
-        g_platform_guard->persistent_buf_release(texts, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(token, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(texts, g_cli_notebook_open_owner);
         cli_message_put(&(CliMessageCfg){.id = "notebook-cells.not-enough-memory-notebook-2",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"full"},
@@ -1528,8 +1528,8 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     {
         EMBED_CALL(kernelspec_written, NotebookCellsCtx, .model = model, .json_out = &json, .node = root);
     }
-    g_platform_guard->persistent_buf_release(token, g_cli_notebook_open_owner);
-    g_platform_guard->persistent_buf_release(texts, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(token, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(texts, g_cli_notebook_open_owner);
     // the file's text, Jupyter's lines a line end and a level's space past the tree's one line each
     const unsigned long long capacity =
         (2ULL * EMBED_CALL(cli_json_tree_node_out.json_pretty_capacity, CliJsonTreeNodeOutCfg, .json_read = &json,
@@ -1546,8 +1546,8 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
         saved = mmgr_line_ok(&out) && EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx,
                                                  .path = args->full, .count = 1u, .pieces = &piece);
     }
-    g_platform_guard->persistent_buf_release(file, g_cli_notebook_open_owner);
-    g_platform_guard->persistent_buf_release(json.node, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(file, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(json.node, g_cli_notebook_open_owner);
     if (!saved)
     {
         cli_message_put(&(CliMessageCfg){.id = "view-serve.cannot-write",
@@ -1714,7 +1714,7 @@ EMBED_INLINE unsigned int message_applied(const NotebookCellsCtx *args)
     {
         EMBED_CALL(cli_notebook_model_internal.rows_settled, CliNotebookModelCtx, .model = model, .cell = cell);
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(json.node, g_cli_notebook_open_owner);
     return applied;
 }
 
@@ -1754,7 +1754,7 @@ int cli_notebook_model_step(const CliNotebookCellsStepCfg *args)
             ran = ran || (applied == 1u);
             at += sizeof(size) + size;
         }
-        g_platform_guard->persistent_buf_release(ring, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(ring, g_cli_notebook_open_owner);
         // then each message that the receiver pushed since, in the order of its ticket
         for (const CarcerMovableEntry *cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = model); cell != NULL;
              cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = model))
@@ -1776,7 +1776,7 @@ int cli_notebook_model_step(const CliNotebookCellsStepCfg *args)
                 }
                 ran = ran || (applied == 1u);
             }
-            g_platform_guard->persistent_buf_release(message, g_cli_notebook_open_owner);
+            g_platform_guard->buf_release(message, g_cli_notebook_open_owner);
             (void)g_platform_guard->movable_buf_release(cell, g_cli_notebook_open_owner);
         }
         if (ran)

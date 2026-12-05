@@ -248,7 +248,7 @@ int cli_deploy_send_to(const CliDeployErrMsgCtx *args)
     }
     else
     {
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_deploy_owner);
     }
     (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = tar);
     return sent && (!args->releases ||
@@ -271,7 +271,7 @@ static int send_releases(const DeploySendCtx *args)
     const char **current = args->current;
     VerbaLinea *err_msg = args->err_msg;
     const CliDeployPosition *const place = &args->run->place[args->index];
-    g_platform_guard->persistent_buf_release((void *)args->work->releases, g_cli_deploy_owner);
+    g_platform_guard->buf_release((void *)args->work->releases, g_cli_deploy_owner);
     args->work->releases = NULL;
     args->work->release_count = 0u;
     platform_text_ended(&args->work->releases_listing);
@@ -293,7 +293,7 @@ static int send_releases(const DeploySendCtx *args)
     const unsigned long long size = platform_text_size(&args->work->releases_listing);
     if (!run_result)
     {
-        g_platform_guard->persistent_buf_release((void *)args->work->releases, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)args->work->releases, g_cli_deploy_owner);
         args->work->releases = NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
@@ -301,7 +301,7 @@ static int send_releases(const DeploySendCtx *args)
     }
     if (!mmgr_line_ok(&args->work->releases_listing.line))
     {
-        g_platform_guard->persistent_buf_release((void *)args->work->releases, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)args->work->releases, g_cli_deploy_owner);
         args->work->releases = NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
@@ -328,7 +328,7 @@ static int send_releases(const DeploySendCtx *args)
         (unsigned long long)lines * sizeof(args->work->releases[0]), g_cli_deploy_owner);
     if (args->work->releases == NULL)
     {
-        g_platform_guard->persistent_buf_release((void *)args->work->releases, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)args->work->releases, g_cli_deploy_owner);
         args->work->releases = NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);
@@ -406,7 +406,7 @@ static void cli_deploy_prune_with(const CliDeployIndexCtx *args)
             old += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release((void *)args->work->releases, g_cli_deploy_owner);
+    g_platform_guard->buf_release((void *)args->work->releases, g_cli_deploy_owner);
     args->work->releases = NULL;
     args->work->release_count = 0u;
     platform_text_ended(&args->work->releases_listing);
@@ -500,7 +500,7 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
         }
         if ((current == NULL) || (at == args->work->release_count) || (at == 0u))
         {
-            g_platform_guard->persistent_buf_release((void *)args->work->releases, g_cli_deploy_owner);
+            g_platform_guard->buf_release((void *)args->work->releases, g_cli_deploy_owner);
             args->work->releases = NULL;
             args->work->release_count = 0u;
             platform_text_ended(&args->work->releases_listing);
@@ -515,7 +515,7 @@ static int cli_deploy_roll_back_with(const CliDeployTextCtx *args)
             cli_deploy_pool_internal.text_store, CliDeployPoolCtx, .work = args->work, .run = args->run,
             .pool = &run->pool, .text = args->work->releases[at - 1u],
             .size = cellul.len(&(CatenaFinitaCfg){.src = args->work->releases[at - 1u], .cap = CLI_POOL_BYTES}));
-        g_platform_guard->persistent_buf_release((void *)args->work->releases, g_cli_deploy_owner);
+        g_platform_guard->buf_release((void *)args->work->releases, g_cli_deploy_owner);
         args->work->releases = NULL;
         args->work->release_count = 0u;
         platform_text_ended(&args->work->releases_listing);

@@ -452,7 +452,7 @@ CliMysql *cli_mysql_connect(const CliMysqlHostCfg *args)
     if (!connected)
     {
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
-        mmgr_zero_buf(mysql, sizeof(*mysql));
+        mmgr_buf_zero(mysql, sizeof(*mysql));
         cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
@@ -469,6 +469,6 @@ void cli_mysql_close(const CliMysqlFailureSqlCfg *args)
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->mysql_out->socket);
     // the password lies in the link's record, zeroed as it closes. Then its place goes free
     const unsigned int place = args->mysql_out->place;
-    mmgr_zero_buf(args->mysql_out, sizeof(*args->mysql_out));
+    mmgr_buf_zero(args->mysql_out, sizeof(*args->mysql_out));
     cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }

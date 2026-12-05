@@ -605,8 +605,8 @@ void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
                        .size = out.at);
         }
     }
-    g_platform_guard->persistent_buf_release(out.out, g_cli_tests_owner);
-    g_platform_guard->persistent_buf_release(s_cover->capacity, g_cli_tests_owner);
+    g_platform_guard->buf_release(out.out, g_cli_tests_owner);
+    g_platform_guard->buf_release(s_cover->capacity, g_cli_tests_owner);
     s_cover->capacity = NULL;
     s_cover = NULL;
 }

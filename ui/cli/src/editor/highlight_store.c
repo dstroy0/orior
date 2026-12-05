@@ -291,7 +291,7 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
                        .value = 1u) +
             1u;
     }
-    g_platform_guard->persistent_buf_release(table, g_cli_grammars_owner);
+    g_platform_guard->buf_release(table, g_cli_grammars_owner);
     return cell != NULL;
 }
 
@@ -369,7 +369,7 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
             (void)g_platform_guard->movable_buf_release(replaced.name_table, g_cli_grammars_owner);
         }
     }
-    g_platform_guard->persistent_buf_release(entries, g_cli_grammars_owner);
+    g_platform_guard->buf_release(entries, g_cli_grammars_owner);
     return published;
 }
 
@@ -400,7 +400,7 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
         (arranged != NULL) ? g_platform_guard->movable_buf_alloc(size, g_cli_grammars_owner) : NULL;
     if (region == NULL)
     {
-        g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
+        g_platform_guard->buf_release(arranged, g_cli_grammars_owner);
         mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
@@ -414,13 +414,13 @@ EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
     if (!EMBED_CALL(cli_grammar_names_build, HighlightStoreCtx, .read = &read, .entry_out = &grammar))
     {
         (void)g_platform_guard->movable_buf_release(region, g_cli_grammars_owner);
-        g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
+        g_platform_guard->buf_release(arranged, g_cli_grammars_owner);
         mmgr_line_put(err_msg, cli_message("highlight-store.stored-grammars-larger-than"));
         return 0;
     }
     EMBED_CALL(cli_copy, HighlightStoreCtx, .read = &read, .region = arranged, .copy = &grammar.grammar);
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = region, .src = arranged, .bytes = size});
-    g_platform_guard->persistent_buf_release(arranged, g_cli_grammars_owner);
+    g_platform_guard->buf_release(arranged, g_cli_grammars_owner);
     // the entry retains the parts' counts; a reader positions the pointers out over its own copy
     grammar.grammar = positioned;
     grammar.used = 1;
@@ -444,7 +444,7 @@ static unsigned char *cli_grammar_copied(const HighlightStoreCtx *args)
     if (!g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = args->listed->region, .dst = copy, .bytes = args->listed->size}))
     {
-        g_platform_guard->persistent_buf_release(copy, g_cli_grammars_owner);
+        g_platform_guard->buf_release(copy, g_cli_grammars_owner);
         return NULL;
     }
     *args->grammar = args->listed->grammar;
@@ -632,7 +632,7 @@ int cli_highlight_store(const CliHighlightKeyJsonCfg *args)
     const int stored =
         (cell != NULL) && EMBED_CALL(cli_grammar_store, HighlightStoreCtx, .key = args->key, .json = args->json,
                                      .def = args->def, .work_state = &work_state, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(cell, g_cli_grammars_owner);
+    g_platform_guard->buf_release(cell, g_cli_grammars_owner);
     if (cell == NULL)
     {
         mmgr_line_put(args->err_msg, cli_message("highlight-store.no-capacity-read-grammar"));
@@ -706,8 +706,8 @@ static int cli_color(const HighlightStoreCtx *args)
                    .work_state = work_state, .state = args->colored->state, .lines = args->colored->lines,
                    .count = args->colored->count, .out = args->colored->out);
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_grammars_owner);
-    g_platform_guard->persistent_buf_release(region, g_cli_grammars_owner);
+    g_platform_guard->buf_release(cell, g_cli_grammars_owner);
+    g_platform_guard->buf_release(region, g_cli_grammars_owner);
     if (work_state == NULL)
     {
         mmgr_line_put(args->err_msg, cli_message("highlight-store.not-enough-memory-syntax"));
@@ -750,7 +750,7 @@ unsigned int cli_highlight_names_each(const CliHighlightKeyContextCfg *args)
         EMBED_CALL(args->each_name_each, CliNameEachCfg, .context = args->context, .place = at,
                    .name = grammar.text + grammar.name[at]);
     }
-    g_platform_guard->persistent_buf_release(region, g_cli_grammars_owner);
+    g_platform_guard->buf_release(region, g_cli_grammars_owner);
     return grammar.names;
 }
 

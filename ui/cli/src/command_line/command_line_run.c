@@ -220,7 +220,7 @@ static void run_window(const CommandLineRunCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     run_window_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
 }
 
 // the help written to the output, its spaces at the end not
@@ -449,7 +449,7 @@ EMBED_INLINE void run_menus(const CommandLineRunCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     run_menus_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
 }
 
 // the words that the command line runs before the menus: the help, the completions, and the words after a menu. Also
@@ -611,5 +611,5 @@ void cli_command_line_run(const CliCommandLineInputCfg *args)
     // the cell starts zero, as the statics did
     memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
     cli_command_line_run_with(args, scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
 }

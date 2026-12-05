@@ -227,7 +227,7 @@ EMBED_INLINE int cli_shortest(const DiffCtx *args)
             // the rounds before `d` are in the first d * d entries
             memor.cpy(&(MemoriaCfg){
                 .dst = grown, .src = args->diff->trace, .bytes = (unsigned long long)(d * d) * sizeof(long long)});
-            g_platform_guard->persistent_buf_release(args->diff->trace, g_cli_text_owner);
+            g_platform_guard->buf_release(args->diff->trace, g_cli_text_owner);
             args->diff->trace = grown;
             rounds = wider;
         }
@@ -366,7 +366,7 @@ int cli_diff_line_changes(const CliDocumentOutThenCfg *args)
         line += (at < diff.steps) ? 1u : 0u;
         then_line += (at < diff.steps) ? 1u : 0u;
     }
-    g_platform_guard->persistent_buf_release(diff.trace, g_cli_text_owner);
-    g_platform_guard->persistent_buf_release(diff.cell, g_cli_text_owner);
+    g_platform_guard->buf_release(diff.trace, g_cli_text_owner);
+    g_platform_guard->buf_release(diff.cell, g_cli_text_owner);
     return found;
 }

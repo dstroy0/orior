@@ -252,7 +252,7 @@ static int slice_save_run(const ServersSliceCtx *args)
     const int saved = (stored != NULL) &&
                       EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &s_slices, .key = key,
                                  .adjacent_value = args->path, .text = stored, .size_value = stored_size);
-    g_platform_guard->persistent_buf_release(stored, g_cli_servers_owner);
+    g_platform_guard->buf_release(stored, g_cli_servers_owner);
     return saved;
 }
 
@@ -281,7 +281,7 @@ static int slice_save(const ServersSliceCtx *args)
 // the slice of the file at `path` in the tree at `root`, cut from `size` bytes of `text` for the view of `head` and its
 // openers `opener`. The call stores it by `key` with the view and its map, as slice_save stores it. Its server gets it
 // as `version` where `*fresh` is 1. The call returns its text, in a cell that the caller gives back with
-// g_platform_guard->persistent_buf_release, and its size into `slice_size`. Or NULL, with why
+// g_platform_guard->buf_release, and its size into `slice_size`. Or NULL, with why
 static char *slice_cut(const ServersSliceCtx *args)
 {
     const char *path = args->path;
@@ -473,7 +473,7 @@ static int cli_servers_slice_send_run(const CliServersPathSizeRootCtx *args)
                                      .language_id = args->id, .text = slice, .length = slice_size, .err_msg = err_msg)
                         : EMBED_CALL(cli_lsp_err_msg_text.change, CliLspErrMsgTextCfg, .lsp = args->server,
                                      .path = path, .text = slice, .length = slice_size, .err_msg = err_msg)));
-    g_platform_guard->persistent_buf_release(slice, g_cli_servers_owner);
+    g_platform_guard->buf_release(slice, g_cli_servers_owner);
     if (sent && fresh)
     {
         EMBED_CALL(cli_servers_internal.request_note, CliServersCtx, .server_read = args->server);
@@ -594,7 +594,7 @@ int cli_servers_slices_cut(const CliServersPathSizeRootErrMsgCtx *args)
     platform_text_ended(&cut->slicing.text);
     platform_text_ended(&cut->slicing.map);
     platform_text_ended(&cut->slicing.paths);
-    g_platform_guard->persistent_buf_release(cut, g_cli_servers_owner);
+    g_platform_guard->buf_release(cut, g_cli_servers_owner);
     return integer;
 }
 
@@ -808,7 +808,7 @@ int cli_servers_slices_pending(void)
 // It holds the lines that `opener` names, `head->openers` of them, then the lines `head->first` to `head->last`, each
 // with its line. The call stores it by `key` as slice_save stores it. Where `*fresh` is 1, its server gets it as
 // `version`. The call returns its text, in a cell that the caller gives back with
-// g_platform_guard->persistent_buf_release, and its size into `slice_size`. Or NULL, with why
+// g_platform_guard->buf_release, and its size into `slice_size`. Or NULL, with why
 static char *slice_view_cut(const ServersSliceCtx *args)
 {
     char own[CLI_PATH_MAX_LEN];
@@ -934,8 +934,8 @@ static void slice_gather_job(const CliServersJobCfg *args)
     {
         EMBED_CALL(cli_servers_internal.request_note, CliServersCtx, .server_read = server);
     }
-    g_platform_guard->persistent_buf_release(slice, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
+    g_platform_guard->buf_release(slice, g_cli_servers_owner);
+    g_platform_guard->buf_release(text, g_cli_servers_owner);
     if (server != NULL)
     {
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
@@ -1012,7 +1012,7 @@ static int cli_servers_view_run(const CliServersPathOutErrMsgCfg *args)
         sent = (slice != NULL) &&
                (!cut || EMBED_CALL(cli_lsp_err_msg_text.change, CliLspErrMsgTextCfg, .lsp = server, .path = path,
                                    .text = slice, .length = slice_size, .err_msg = err_msg));
-        g_platform_guard->persistent_buf_release(slice, g_cli_servers_owner);
+        g_platform_guard->buf_release(slice, g_cli_servers_owner);
         if (sent)
         {
             CliServersGather gather;
@@ -1037,7 +1037,7 @@ static int cli_servers_view_run(const CliServersPathOutErrMsgCfg *args)
     {
         EMBED_CALL(cli_servers_internal.request_note, CliServersCtx, .server_read = server);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
+    g_platform_guard->buf_release(text, g_cli_servers_owner);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
     if (!sent)
     {
@@ -1386,12 +1386,12 @@ static char *cli_servers_slice_diagnostics_run(const CliServersPathSizeCtx *args
         }
         mmgr_line_ch(&mapped, ']');
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!made || !mmgr_line_ok(&mapped))
     {
-        g_platform_guard->persistent_buf_release(mapped.out, args->owner);
+        g_platform_guard->buf_release(mapped.out, args->owner);
         return NULL;
     }
     *mapped_size = mapped.at;

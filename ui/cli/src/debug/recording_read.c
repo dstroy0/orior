@@ -328,7 +328,7 @@ void cli_recording_record(const CliRecordingCtx *args)
         .cell = recording->cell, .offset = recording->text_at + args->at_u64, .dst = line, .bytes = length});
     line[length] = '\0';
     *args->record = EMBED_CALL(record_read, RecordingReadCtx, .json = json, .text = line, .size = length);
-    g_platform_guard->persistent_buf_release(line, g_cli_debug_owner);
+    g_platform_guard->buf_release(line, g_cli_debug_owner);
 }
 
 // the whole number at place `at` of a record, 0 where it contains none
@@ -555,7 +555,7 @@ static void read_stacks_released(void)
 {
     for (unsigned int thread = 0u; thread < CLI_RECORDING_THREADS; thread += 1u)
     {
-        g_platform_guard->persistent_buf_release(s_stacks[thread], g_cli_debug_owner);
+        g_platform_guard->buf_release(s_stacks[thread], g_cli_debug_owner);
         s_stacks[thread] = NULL;
         s_capacities[thread] = 0u;
         s_depths[thread] = 0u;
@@ -566,8 +566,8 @@ static void read_stacks_released(void)
 // the read's cells given back
 static void read_work_released(const RecordingReadCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->work->cell, g_cli_debug_owner);
-    g_platform_guard->persistent_buf_release(args->work->text, g_cli_debug_owner);
+    g_platform_guard->buf_release(args->work->cell, g_cli_debug_owner);
+    g_platform_guard->buf_release(args->work->text, g_cli_debug_owner);
     memor.set(&(MemoriaCfg){.dst = args->work, .val = 0, .bytes = sizeof(*args->work)});
 }
 
@@ -707,7 +707,7 @@ void cli_recording_read(const CliRecordingPathCtx *args)
         !EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = args->path, .from = 0ULL,
                     .bytes_bytes = (unsigned char *)text, .count_u64 = size, .got = &size))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_debug_owner);
+        g_platform_guard->buf_release(text, g_cli_debug_owner);
         text = NULL;
     }
     if (text == NULL)
@@ -737,7 +737,7 @@ void cli_recording_read(const CliRecordingPathCtx *args)
         {
             EMBED_CALL(read_store, RecordingReadCtx, .work = &work, .json = &json, .record = record, .at = at);
         }
-        g_platform_guard->persistent_buf_release(json.node, g_cli_debug_owner);
+        g_platform_guard->buf_release(json.node, g_cli_debug_owner);
         memor.set(&(MemoriaCfg){.dst = text + line.stop, .val = 0, .bytes = (embed_word)(line.next - line.stop)});
         at = line.next;
     }

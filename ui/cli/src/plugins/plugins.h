@@ -254,7 +254,7 @@ void cli_plugins_slug(const CliPluginsIdNameCfg *args);
 // The answers are `{name, id, extensions, from, lineComment, blockComment, keywords, types, constants, quotes}`, and
 // each can be absent (plugins_draft.c).
 //
-// The second call puts a tree into `draft`, and persistent_buf_release gives it back. The tree has room for the
+// The second call puts a tree into `draft`, and buf_release gives it back. The tree has room for the
 // answers, for the plugin that they start from, and for what a draft of them makes. The call copies the answers into
 // it: their node there, or CLI_JSON_NONE with why given
 unsigned int cli_plugins_draft(const CliPluginsErrMsgJsonSpecTypeCfg *args);

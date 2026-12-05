@@ -199,14 +199,14 @@ EMBED_INLINE unsigned int json_alloc_in(const JsonTakenCtx *args)
         !EMBED_CALL(json_reserved_in, JsonTakenCtx, .json = json, .nodes_max = tokens_max + args->nodes_more,
                     .text_max = size + args->text_more, .owner = args->owner))
     {
-        g_platform_guard->persistent_buf_release(tokens, args->owner);
+        g_platform_guard->buf_release(tokens, args->owner);
         mmgr_line_put(err_msg, cli_message("json-taken.not-enough-memory-read"));
         return CLI_JSON_NONE;
     }
     const unsigned int root =
         EMBED_CALL(cli_json_tree_text_size_tokens.json_read, CliJsonTreeTextSizeTokensCfg, .json = json, .text = text,
                    .size = size, .tokens = tokens, .tokens_max = tokens_max, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(tokens, args->owner);
+    g_platform_guard->buf_release(tokens, args->owner);
     return root;
 }
 
@@ -263,6 +263,6 @@ unsigned int cli_json_file_alloc(const CliJsonTreeErrMsgCfg *args)
         EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = args->json,
                    .text = (const char *)bytes, .size = size, .nodes_more = args->nodes_more,
                    .text_more = args->text_more, .err_msg = args->err_msg, .owner = args->owner);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_text_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_text_owner);
     return root;
 }

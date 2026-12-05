@@ -665,7 +665,7 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
     effect->refused |= (effect->seens != 0u) && (slice.written == NULL);
     if (slice.written != NULL)
     {
-        mmgr_zero_buf(slice.written, (embed_word)effect->seens);
+        mmgr_buf_zero(slice.written, (embed_word)effect->seens);
     }
     unsigned int head_first[CLI_SLICE_OPENERS];
     unsigned int head_end[CLI_SLICE_OPENERS];
@@ -734,8 +734,8 @@ static int cli_slice_cut(const SymbolsSliceCtx *args)
         EMBED_CALL(cli_slice_dispatch, SymbolsSliceCtx, .slice_read = &slice, .each = args->each,
                    .context = args->context);
     }
-    g_platform_guard->persistent_buf_release(lists, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(slice.written, g_cli_code_owner);
+    g_platform_guard->buf_release(lists, g_cli_code_owner);
+    g_platform_guard->buf_release(slice.written, g_cli_code_owner);
     return !effect->refused;
 }
 
@@ -804,7 +804,7 @@ int cli_symbols_slice_each(const CliSymbolsPathCfg *args)
         }
         carry.rounds_left -= 1u;
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_cli_code_owner);
     if (!cut)
     {
         mmgr_line_put(args->err_msg, cli_message("symbols-slice.not-enough-memory-slice"));

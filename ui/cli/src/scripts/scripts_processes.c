@@ -262,7 +262,7 @@ static void processes_read(void *context)
     open = open && platform_pool_pass_entered(&pass);
     if (open)
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_scripts_owner);
+        g_platform_guard->buf_release(text, g_cli_scripts_owner);
     }
     if (processes_reader_ended(process))
     {
@@ -354,7 +354,7 @@ void cli_scripts_process_start(const CliScriptsProcessCtx *args)
         boxed && EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .spawned = &process->spawned,
                             .words = words, .folder = args->root, .settings = temporary, .count = 3u, .detached = 1,
                             .confined = 1, .box = &box->box, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(box, g_cli_scripts_owner);
+    g_platform_guard->buf_release(box, g_cli_scripts_owner);
     if (!spawned)
     {
         // no pass found the place, which was in `SCRIPTS_PROCESS_STARTING`
@@ -405,7 +405,7 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
                                                       .length = length, .out_bytes = bytes, .capacity = capacity,
                                                       .size_pointer = &size);
     const int written = decoded && processes_used(args->lsp, key, bytes, size, 0);
-    g_platform_guard->persistent_buf_release(bytes, g_cli_scripts_owner);
+    g_platform_guard->buf_release(bytes, g_cli_scripts_owner);
     if (written)
     {
         mmgr_line_put(args->answer, "null");

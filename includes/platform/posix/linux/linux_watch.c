@@ -230,7 +230,7 @@ EMBED_INLINE void inotify_walk(const PosixWatchCtx *args)
         EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = full,
                    .each = inotify_walk_each, .context_bytess = &walk);
     }
-    g_platform_guard->persistent_buf_release(walk.pending, g_cli_watch_folders_owner);
+    g_platform_guard->buf_release(walk.pending, g_cli_watch_folders_owner);
 }
 
 // an inotify opened, every folder of the tree watched: 1, or 0 where the system refuses, none left open

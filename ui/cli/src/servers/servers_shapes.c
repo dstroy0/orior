@@ -19,7 +19,7 @@ void cli_servers_read_state_begin(const CliServersReadStateAnswerCtx *args)
 
 unsigned int cli_servers_read(const CliServersReadStateCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->read_state->json.node,
+    g_platform_guard->buf_release(args->read_state->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), args->read_state->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->read_state->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -35,7 +35,7 @@ unsigned int cli_servers_answer_read(const CliServersReadStateAnswerCtx *args)
     const unsigned int root =
         EMBED_CALL(cli_servers_read_state_internal.read, CliServersReadStateCtx, .read_state = args->read_state,
                    .text = args->answer->text, .size = args->answer->size);
-    g_platform_guard->persistent_buf_release(args->answer->message, g_cli_servers_owner);
+    g_platform_guard->buf_release(args->answer->message, g_cli_servers_owner);
     args->answer->message = NULL;
     return root;
 }
@@ -339,7 +339,7 @@ void cli_servers_item_get(const CliServersJsonOneCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_servers_item_get_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    g_platform_guard->buf_release(cell, g_cli_servers_owner);
 }
 
 void cli_servers_diagnostic_get(const CliServersJsonCtx *args)

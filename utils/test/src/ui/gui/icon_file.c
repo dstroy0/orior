@@ -126,7 +126,7 @@ int program_main(int word_count, char **words)
         {
             put(file, 0u, 1u);
         }
-        g_platform_guard->persistent_buf_release(icon.pixels, g_gui_raster_owner);
+        g_platform_guard->buf_release(icon.pixels, g_gui_raster_owner);
         icon.pixels = NULL;
         icon.width = 0u;
         icon.height = 0u;

@@ -280,10 +280,10 @@ int cli_shape_tokens(const CliShapeLanguagesCtx *args)
         EMBED_CALL(shape_leaves_append, ShapeCtx, .tokens = args->tokens, .src = src, .size = args->size, .read = &read,
                    .holes = args->holes, .positions_read = positions);
     }
-    g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
     read.leaf = NULL;
     read.count = 0u;
     read.capacity = 0u;
-    g_platform_guard->persistent_buf_release(blank, g_cli_shape_owner);
+    g_platform_guard->buf_release(blank, g_cli_shape_owner);
     return leaved;
 }

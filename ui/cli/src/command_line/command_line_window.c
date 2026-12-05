@@ -162,7 +162,7 @@ static void window_watch_take(const CliWatchBatchCfg *args)
         EMBED_CALL(cli_servers_root_sink_count.change, CliServersRootSinkCountCfg, .root = root, .files = path,
                    .count = unique);
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
 }
 
 // The remote mode begun where ORIOR_REMOTE names a far tree as `user@host:folder`, `docker:container:folder`,

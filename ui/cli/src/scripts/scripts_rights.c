@@ -172,9 +172,9 @@ int cli_scripts_rights_named(const CliScriptsRightsCfg *args)
                     !EMBED_CALL(cli_patterns_path.hides, CliPatternsPathCfg, .patterns = patterns, .path = args->name,
                                 .dir = 0);
         }
-        g_platform_guard->persistent_buf_release(patterns, g_cli_scripts_owner);
+        g_platform_guard->buf_release(patterns, g_cli_scripts_owner);
     }
-    g_platform_guard->persistent_buf_release(list, g_cli_scripts_owner);
+    g_platform_guard->buf_release(list, g_cli_scripts_owner);
     return named;
 }
 
@@ -217,7 +217,7 @@ unsigned int cli_scripts_rights_answer(const CliScriptsRightsCfg *args)
     }
     if (root != CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     }
     return answer;
 }

@@ -164,7 +164,7 @@ void test_every_scripts_memory_is_released(void)
 {
     (void)script_findings();
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_gradle_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_gradle_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_gradle_owner));
 }
 
 void test_every_catalogs_memory_is_released(void)
@@ -177,5 +177,5 @@ void test_the_findings_memory_is_released_once_written(void)
 {
     (void)script_findings();
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_build_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_build_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_build_owner));
 }

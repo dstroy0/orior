@@ -169,7 +169,7 @@ EMBED_INLINE int cli_list_contains(const ToolchainsAddedCtx *args)
     return 0;
 }
 
-// orior's own tools, read whole into a tree sized to them, which persistent_buf_release releases: the array of them
+// orior's own tools, read whole into a tree sized to them, which buf_release releases: the array of them
 EMBED_INLINE unsigned int cli_on_bundle(const ToolchainsAddedCtx *args)
 {
     CliJson *json = args->json;
@@ -259,10 +259,10 @@ void cli_toolchains_groups(const CliToolchainsEachCfg *args)
                .tools = &added_tools);
     EMBED_CALL(cli_groups_get, ToolchainsAddedCtx, .bundled = &bundled, .tools_value = tools, .json_read = &json,
                .added_tools = added_tools, .added_groups = groups, .each = each, .context = context);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
+    g_platform_guard->buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
@@ -522,10 +522,10 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
     }
     if (refused != NULL)
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        g_platform_guard->persistent_buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
+        g_platform_guard->buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&bundled),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         if (refused[0] == '\0')
@@ -561,10 +561,10 @@ int cli_toolchains_add(const CliToolchainsErrMsgCfg *args)
                .value = made);
     const int saved = EMBED_CALL(cli_toolchains_path_internal.file_save, CliToolchainsPathCtx, .json_read = &json,
                                  .node = added, .path_read = path, .sorted = 0, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
+    g_platform_guard->buf_release(bundled.node, mmgr_owner_of_buf(platform_pool_series(), bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return saved;
@@ -676,11 +676,11 @@ static int cli_toolchains_add_group_with(const CliToolchainsErrMsgNameCfg *args,
             EMBED_CALL(cli_toolchains_path_internal.file_save, CliToolchainsPathCtx, .json_read = &cell->read.json,
                        .node = cell->read.added, .path_read = cell->read.path, .sorted = 0, .err_msg = args->err_msg);
     }
-    g_platform_guard->persistent_buf_release(cell->read.json.node,
+    g_platform_guard->buf_release(cell->read.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(cell->read.bundled.node,
+    g_platform_guard->buf_release(cell->read.bundled.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -698,7 +698,7 @@ int cli_toolchains_add_group(const CliToolchainsErrMsgNameCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_toolchains_add_group_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(cell, g_cli_toolchains_owner);
     return done;
 }
 
@@ -730,11 +730,11 @@ static int cli_toolchains_remove_with(const CliToolchainsIdErrMsgCfg *args, CliT
             EMBED_CALL(cli_toolchains_path_internal.file_save, CliToolchainsPathCtx, .json_read = &cell->read.json,
                        .node = cell->read.added, .path_read = cell->read.path, .sorted = 0, .err_msg = args->err_msg);
     }
-    g_platform_guard->persistent_buf_release(cell->read.json.node,
+    g_platform_guard->buf_release(cell->read.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(cell->read.bundled.node,
+    g_platform_guard->buf_release(cell->read.bundled.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -751,7 +751,7 @@ int cli_toolchains_remove(const CliToolchainsIdErrMsgCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_toolchains_remove_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(cell, g_cli_toolchains_owner);
     return done;
 }
 
@@ -794,11 +794,11 @@ static int cli_toolchains_remove_group_with(const CliToolchainsErrMsgNameCfg *ar
             EMBED_CALL(cli_toolchains_path_internal.file_save, CliToolchainsPathCtx, .json_read = &cell->read.json,
                        .node = cell->read.added, .path_read = cell->read.path, .sorted = 0, .err_msg = args->err_msg);
     }
-    g_platform_guard->persistent_buf_release(cell->read.json.node,
+    g_platform_guard->buf_release(cell->read.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(cell->read.bundled.node,
+    g_platform_guard->buf_release(cell->read.bundled.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -816,7 +816,7 @@ int cli_toolchains_remove_group(const CliToolchainsErrMsgNameCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_toolchains_remove_group_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(cell, g_cli_toolchains_owner);
     return done;
 }
 
@@ -834,11 +834,11 @@ static int cli_toolchains_on_add_with(const CliToolchainsIdFolderCfg *args, CliT
     const int added = EMBED_CALL(cli_added_read, ToolchainsAddedCtx, .read = &cell->read, .err_msg = &err_msg) &&
                       EMBED_CALL(cli_list_contains, ToolchainsAddedCtx, .json_read = &cell->read.json,
                                  .list = cell->read.added_tools, .key = "id", .text = args->id);
-    g_platform_guard->persistent_buf_release(cell->read.json.node,
+    g_platform_guard->buf_release(cell->read.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(cell->read.bundled.node,
+    g_platform_guard->buf_release(cell->read.bundled.node,
                                              mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -855,6 +855,6 @@ int cli_toolchains_on_add(const CliToolchainsIdFolderCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_toolchains_on_add_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(cell, g_cli_toolchains_owner);
     return done;
 }

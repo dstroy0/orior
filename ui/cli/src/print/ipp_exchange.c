@@ -472,6 +472,6 @@ int cli_ipp_exchange(const CliIppSizeCfg *args)
     // back
     args->answer->data = NULL;
     args->answer->data_length = 0ULL;
-    g_platform_guard->persistent_buf_release(answer, g_cli_print_owner);
+    g_platform_guard->buf_release(answer, g_cli_print_owner);
     return done;
 }

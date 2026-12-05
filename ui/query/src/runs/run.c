@@ -84,9 +84,9 @@ EMBED_INLINE int query_run_writer(const RunCtx *args)
 
 int query_run_joining(const QueryErrMsgRootCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->run->read.path, g_query_owner);
+    g_platform_guard->buf_release(args->run->read.path, g_query_owner);
     args->run->read = (QueryPaths){NULL, 0u, 0u};
-    g_platform_guard->persistent_buf_release(args->run->left.path, g_query_owner);
+    g_platform_guard->buf_release(args->run->left.path, g_query_owner);
     args->run->left = (QueryPaths){NULL, 0u, 0u};
     if (!EMBED_CALL(query_run_writer, RunCtx, .run = args->run, .root = args->root, .qry = args->qry,
                     .programs = args->programs, .err_msg = args->err_msg))
@@ -112,9 +112,9 @@ int query_run_joining(const QueryErrMsgRootCtx *args)
 int query_run_start(const QueryFolderContextCtx *args)
 {
     QueryRun *run = args->run;
-    g_platform_guard->persistent_buf_release(run->read.path, g_query_owner);
+    g_platform_guard->buf_release(run->read.path, g_query_owner);
     run->read = (QueryPaths){NULL, 0u, 0u};
-    g_platform_guard->persistent_buf_release(run->left.path, g_query_owner);
+    g_platform_guard->buf_release(run->left.path, g_query_owner);
     run->left = (QueryPaths){NULL, 0u, 0u};
     char qry_path[QUERY_PATH_MAX_LEN];
     if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "QRY", .value_out = qry_path,
@@ -299,12 +299,12 @@ int query_run_files_add(const QueryCountFolderCtx *args)
         EMBED_CALL(query_count_name_internal.writer_records_import, QueryCountNameCtx, .writer = &args->run->writer,
                    .from = named, .names = s_missing, .count = missing, .err_msg = &transferred_line);
     }
-    g_platform_guard->persistent_buf_release(transferred_from, g_query_owner);
-    g_platform_guard->persistent_buf_release(course_runs.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(course_runs.path, g_query_owner);
+    g_platform_guard->buf_release(transferred_from, g_query_owner);
+    g_platform_guard->buf_release(course_runs.number, g_query_owner);
+    g_platform_guard->buf_release(course_runs.path, g_query_owner);
     course_runs = (QueryRuns){NULL, NULL, 0u};
-    g_platform_guard->persistent_buf_release(folder_runs.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(folder_runs.path, g_query_owner);
+    g_platform_guard->buf_release(folder_runs.number, g_query_owner);
+    g_platform_guard->buf_release(folder_runs.path, g_query_owner);
     folder_runs = (QueryRuns){NULL, NULL, 0u};
     for (unsigned int file = 0u; file < args->count; file += 1u)
     {
@@ -406,9 +406,9 @@ void query_run_leave(const QueryCountErrMsgCtx *args)
 
 int query_run_stop(const QueryContextErrMsgRunCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->run->read.path, g_query_owner);
+    g_platform_guard->buf_release(args->run->read.path, g_query_owner);
     args->run->read = (QueryPaths){NULL, 0u, 0u};
-    g_platform_guard->persistent_buf_release(args->run->left.path, g_query_owner);
+    g_platform_guard->buf_release(args->run->left.path, g_query_owner);
     args->run->left = (QueryPaths){NULL, 0u, 0u};
     // this process leaves the run's members before the call asks the writer to stop
     const unsigned long long process = args->run->process;
@@ -442,15 +442,15 @@ int query_run_end(const QueryContextErrMsgRunCtx *args)
             EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = args->context, .text = left);
         }
     }
-    g_platform_guard->persistent_buf_release(args->run->left.path, g_query_owner);
+    g_platform_guard->buf_release(args->run->left.path, g_query_owner);
     args->run->left = (QueryPaths){NULL, 0u, 0u};
     if (!EMBED_CALL(query_context_err_msg_internal.leaves_settle, QueryContextErrMsgCtx, .run_read = args->run,
                     .leave = args->leave, .prompter = args->prompter, .context = args->context,
                     .err_msg = args->err_msg))
     {
-        g_platform_guard->persistent_buf_release(args->run->read.path, g_query_owner);
+        g_platform_guard->buf_release(args->run->read.path, g_query_owner);
         args->run->read = (QueryPaths){NULL, 0u, 0u};
-        g_platform_guard->persistent_buf_release(args->run->left.path, g_query_owner);
+        g_platform_guard->buf_release(args->run->left.path, g_query_owner);
         args->run->left = (QueryPaths){NULL, 0u, 0u};
         return 0;
     }

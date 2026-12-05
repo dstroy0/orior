@@ -256,7 +256,7 @@ EMBED_INLINE int cli_joined_get(const DocumentCtx *args)
 EMBED_INLINE void cli_joined_let_go(const DocumentCtx *args)
 {
     CliJoined *joined = args->joined;
-    g_platform_guard->persistent_buf_release(joined->unit, g_cli_editor_owner);
+    g_platform_guard->buf_release(joined->unit, g_cli_editor_owner);
     *joined = (CliJoined){NULL, 0ULL, NULL, 0u};
 }
 
@@ -417,7 +417,7 @@ static int cli_found_pattern(const DocumentCtx *args)
             at += 1ULL;
         }
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_cli_editor_owner);
     return read;
 }
 
@@ -490,9 +490,9 @@ int cli_document_find_each(const CliDocumentLinesCfg *args)
         (!needle_any || EMBED_CALL(cli_found_each, DocumentCtx, .work_state = &work_state, .lines = args->lines,
                                    .size = size, .needle = args->needle, .max = args->max, .each = args->each,
                                    .context = args->context, .err_msg = args->err_msg));
-    g_platform_guard->persistent_buf_release(work_state.match, g_cli_editor_owner);
+    g_platform_guard->buf_release(work_state.match, g_cli_editor_owner);
     EMBED_CALL(cli_joined_let_go, DocumentCtx, .joined = &work_state.joined);
-    g_platform_guard->persistent_buf_release(work_state.required, g_cli_editor_owner);
+    g_platform_guard->buf_release(work_state.required, g_cli_editor_owner);
     return done;
 }
 

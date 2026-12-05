@@ -108,7 +108,7 @@ typedef struct
 // the nodes and texts of `json_read`, written into a movable cell of `owner` as `stored`. The one stored there before
 // goes back. 1, or 0 where the cells refuse the cell
 int cli_json_stored(const CliJsonTreeStoredCfg *args);
-// `stored_read` read into `json`, a tree in a cell of the call's own that persistent_buf_release gives back. Its
+// `stored_read` read into `json`, a tree in a cell of the call's own that buf_release gives back. Its
 // capacity is what the store holds. 1, or 0 where the cells refuse the cell
 int cli_json_pinned(const CliJsonTreeStoredCfg *args);
 typedef struct

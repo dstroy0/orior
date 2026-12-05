@@ -86,7 +86,7 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
                    .id = id, .err_msg = &unknown);
     if (tool == CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         cli_message_put(&(CliMessageCfg){.id = "checkers.not-manifest",
@@ -108,8 +108,8 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = tool,
                .path_callback = (const char (*)[CLI_PATH_MAX_LEN])path, .count = folders,
                .found = &s_work_state->found);
-    g_platform_guard->persistent_buf_release(path, g_cli_toolchains_owner);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(path, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!s_work_state->found.has_program)
@@ -168,7 +168,7 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
     }
-    g_platform_guard->persistent_buf_release(s_work_state->output, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(s_work_state->output, g_cli_toolchains_owner);
     s_work_state->output = g_platform_guard->temporary_buf_alloc(run_result->out_size + 1ULL, g_cli_toolchains_owner);
     if (s_work_state->output == NULL)
     {
@@ -201,7 +201,7 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
                    .err_msg = &unread, .owner = g_cli_toolchains_owner);
     if (root == CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, cli_message("envs-resolve.nix"));
@@ -259,7 +259,7 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
             args->environment->has_python = 1;
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return 1;
@@ -334,8 +334,8 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
                           .src = args->place,
                           .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_POOL_BYTES}) + 1u});
     }
-    g_platform_guard->persistent_buf_release(s_work_state->output, g_cli_toolchains_owner);
-    g_platform_guard->persistent_buf_release(s_work_state, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(s_work_state->output, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(s_work_state, g_cli_toolchains_owner);
     s_work_state = NULL;
     return made;
 }

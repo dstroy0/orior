@@ -252,7 +252,7 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
                            : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->persistent_buf_release(value, g_cli_code_owner);
+        g_platform_guard->buf_release(value, g_cli_code_owner);
         return 0LL;
     }
     CliEffectCalled called = {(CliEffectToken *)(void *)cell,
@@ -330,8 +330,8 @@ EMBED_INLINE long long cli_effect_call(const SymbolsEffectValueCtx *args)
                                             : EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx,
                                                          .effect = effect, .token = called.token, .count = called.count,
                                                          .through = args->read_state->through + 1u);
-    g_platform_guard->persistent_buf_release(cell, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(value, g_cli_code_owner);
+    g_platform_guard->buf_release(cell, g_cli_code_owner);
+    g_platform_guard->buf_release(value, g_cli_code_owner);
     return result;
 }
 
@@ -363,7 +363,7 @@ EMBED_INLINE long long cli_effect_by_name(const SymbolsEffectValueCtx *args)
             ? EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx, .effect = effect,
                          .token = value, .count = effect->macro[macro].count, .through = args->read_state->through + 1u)
             : 0LL;
-    g_platform_guard->persistent_buf_release(value, g_cli_code_owner);
+    g_platform_guard->buf_release(value, g_cli_code_owner);
     return result;
 }
 

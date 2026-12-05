@@ -38,7 +38,7 @@ unsigned int cli_state_position(const CliStateCtx *args);
 // the object that the file at `path` contains, read as JSON with comments and commas at the end, into `json`. That is a
 // tree of its own sized to the file's tokens and bytes, with `nodes_more` nodes and `text_more` bytes over to begin
 // with. It is an empty one where the file is not there or does not read. Its root, CLI_JSON_NONE where the pool refuses
-// the tree's cell. The call releases the tree through persistent_buf_release either way
+// the tree's cell. The call releases the tree through buf_release either way
 unsigned int cli_state_map_read(const CliStateJsonCtx *args);
 // the JSON files of `folder` into `files`, by name, in order, with the cell that holds them given back
 void cli_state_json_files(const CliStateFolderCtx *args);

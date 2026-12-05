@@ -45,7 +45,7 @@ void cli_toolchains_found_let(void);
 // the file `name` in orior's own folder, into `path`: 1, or 0 with `path` empty where impero has no folder of its own
 int cli_toolchains_file(const CliToolchainsCtx *args);
 // the file at `path`, read into the tree in a cell sized to it: its node. The cell has `nodes_more` nodes and
-// `text_more` bytes over for what the caller puts in it, and persistent_buf_release releases it. The tree is an empty
+// `text_more` bytes over for what the caller puts in it, and buf_release releases it. The tree is an empty
 // object where the file is not there or does not read
 unsigned int cli_toolchains_file_read(const CliToolchainsJsonCtx *args);
 // the node written to `path` as serde_json's pretty writer lays it out, with its keys in order where `sorted`, and its

@@ -8,7 +8,7 @@ void cli_ipp_begin(const CliIppMessageCodeCfg *args)
 {
     unsigned int code = args->code;
     unsigned int request_id = args->request_id;
-    g_platform_guard->persistent_buf_release(args->message->group, g_cli_ipp_owner);
+    g_platform_guard->buf_release(args->message->group, g_cli_ipp_owner);
     *args->message = (CliIppMessage){0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0ULL, 0};
     args->message->code = code;
     args->message->request_id = request_id;

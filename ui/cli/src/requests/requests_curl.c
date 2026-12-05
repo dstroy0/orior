@@ -654,7 +654,7 @@ int cli_requests_from_curl(const CliRequestsCfg *args)
                    .text = curl->written, .length = written.at);
     }
     // a request's headers may carry a secret, and the pool leaves a cell as it is
-    mmgr_zero_buf(curl, sizeof(*curl));
-    g_platform_guard->persistent_buf_release(curl, g_cli_requests_owner);
+    mmgr_buf_zero(curl, sizeof(*curl));
+    g_platform_guard->buf_release(curl, g_cli_requests_owner);
     return read;
 }

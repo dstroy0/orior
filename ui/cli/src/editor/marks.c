@@ -37,7 +37,7 @@ EMBED_INLINE void marks_saved(const MarksCtx *args)
     if ((s_root[0] == '\0') || (mmgr_line_finish(&keyed) == 0ULL) || (text == NULL) ||
         !EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+        g_platform_guard->buf_release(text, g_cli_editor_owner);
         return;
     }
     VerbaLinea json = {text, bytes, 0ULL};
@@ -57,7 +57,7 @@ EMBED_INLINE void marks_saved(const MarksCtx *args)
     {
         mmgr_line_put(args->err_msg, why);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_cli_editor_owner);
 }
 
 // the saved JSON array of `size` bytes of `text` read into the list, each path that fits, CLI_MARKS_MAX at most
@@ -88,7 +88,7 @@ EMBED_INLINE void marks_read(const MarksCtx *args)
         mmgr_line_put(&retained, (path != NULL) ? path : "");
         s_count += ((path != NULL) && (mmgr_line_finish(&retained) != 0ULL)) ? 1u : 0u;
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
 }
 
 void cli_marks_begin(const CliMarksCfg *args)
@@ -116,7 +116,7 @@ void cli_marks_begin(const CliMarksCfg *args)
         EMBED_CALL(marks_read, MarksCtx, .text = saved,
                    .size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}));
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_cli_editor_owner);
 }
 
 unsigned int cli_marks_place(const CliMarksCfg *args)

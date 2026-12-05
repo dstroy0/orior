@@ -312,7 +312,7 @@ unsigned int cli_path_folders(const CliCapacityFoldersCtx *args)
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH", .value_out = path,
                     .capacity = QUERY_ENVIRONMENT_MAX_LEN))
     {
-        g_platform_guard->persistent_buf_release(path, g_cli_platform_owner);
+        g_platform_guard->buf_release(path, g_cli_platform_owner);
         return 0u;
     }
     const char separators[2] = {g_platform_list_separator, '\0'};
@@ -336,7 +336,7 @@ unsigned int cli_path_folders(const CliCapacityFoldersCtx *args)
         }
         from += length + 1u;
     }
-    g_platform_guard->persistent_buf_release(path, g_cli_platform_owner);
+    g_platform_guard->buf_release(path, g_cli_platform_owner);
     return count;
 }
 

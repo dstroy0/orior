@@ -298,7 +298,7 @@ unsigned int cli_job_by_name(const CliCommandLineCatalogAmongCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const unsigned int done = cli_job_by_name_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_line_catalog_owner);
+    g_platform_guard->buf_release(cell, g_cli_line_catalog_owner);
     return done;
 }
 

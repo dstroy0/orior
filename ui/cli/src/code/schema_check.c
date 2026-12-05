@@ -85,7 +85,7 @@ EMBED_INLINE void bases_release(const SchemaCheckCtx *args)
     while (args->work->bases != args->mark.piece)
     {
         SchemaBasesPiece *const before = args->work->bases->before;
-        g_platform_guard->persistent_buf_release(args->work->bases, g_cli_schema_owner);
+        g_platform_guard->buf_release(args->work->bases, g_cli_schema_owner);
         args->work->bases = before;
     }
     if (args->work->bases != NULL)

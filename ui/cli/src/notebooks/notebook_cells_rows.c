@@ -644,7 +644,7 @@ int cli_notebook_model_frame_alloc(const CliNotebookCellsFrameCfg *args)
                    .output = row[at].output, .out = &positioned);
         framed->label_length = positioned.at - framed->label;
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(scratch, g_cli_notebook_open_owner);
     if (frame == NULL)
     {
         return 0;
@@ -667,6 +667,6 @@ void cli_notebook_model_frame_release(const CliNotebookCellsFrameCfg *args)
     {
         return;
     }
-    g_platform_guard->persistent_buf_release(frame, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(frame, g_cli_notebook_open_owner);
     *args->frame_out = NULL;
 }

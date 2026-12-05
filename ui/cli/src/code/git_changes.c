@@ -293,7 +293,7 @@ EMBED_INLINE int remote_run(const ChangesCtx *args)
     const int ran = args->run(&(CliGitRootOutCountErrMsgCfg){.root = args->root, .out = &out, .err_msg = &err_msg});
     const unsigned long long refused = (!ran && mmgr_line_ok(&err_msg)) ? err_msg.at : 0ULL;
     EMBED_CALL(refusal_put, ChangesCtx, .text = scratch + CHANGES_OUT, .size = refused);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_git_owner);
+    g_platform_guard->buf_release(scratch, g_cli_git_owner);
     return ran;
 }
 
@@ -338,7 +338,7 @@ EMBED_INLINE int head_stored(const ChangesCtx *args)
     const int found = EMBED_CALL(cli_document_out_key_head_input.changes, CliDocumentOutKeyHeadInputCfg,
                                  .key = args->key_text, .head_given = 1, .head = scratch,
                                  .head_size = tracked ? out.at : 0ULL, .each = changes_counted, .context = args->count);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_git_owner);
+    g_platform_guard->buf_release(scratch, g_cli_git_owner);
     return found;
 }
 
@@ -636,7 +636,7 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
                                     .src = &positioned,
                                     .bytes = sizeof(ChangesPart)});
         }
-        g_platform_guard->persistent_buf_release(was, g_cli_git_owner);
+        g_platform_guard->buf_release(was, g_cli_git_owner);
         if (!relaid)
         {
             EMBED_CALL(part_closed, ChangesCtx, .at = at);
@@ -785,7 +785,7 @@ EMBED_INLINE unsigned long long part_line_written(const ChangesCtx *args)
         }
         EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = line, .units = units,
                    .count = (units != NULL) ? count : 0ULL);
-        g_platform_guard->persistent_buf_release(units, g_cli_git_owner);
+        g_platform_guard->buf_release(units, g_cli_git_owner);
     }
     return count;
 }
@@ -1733,7 +1733,7 @@ static int cli_changes_commit_run(const CliGitChangesCfg *args)
     // git's refusal
     const unsigned long long refused = (!committed && mmgr_line_ok(&err_msg)) ? err_msg.at : 0ULL;
     EMBED_CALL(refusal_put, ChangesCtx, .text = err_msg.out, .size = refused);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_git_owner);
+    g_platform_guard->buf_release(scratch, g_cli_git_owner);
     if (committed)
     {
         EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = args->root);

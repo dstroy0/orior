@@ -448,7 +448,7 @@ EMBED_INLINE unsigned long long usages_name_at(const SymbolsUsagesCtx *args)
     args->name[length] = '\0';
     if (leaved)
     {
-        g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
         read.leaf = NULL;
         read.count = 0u;
         read.capacity = 0u;
@@ -533,12 +533,12 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
         }
         if (mapped && (text != NULL))
         {
-            g_platform_guard->persistent_buf_release((void *)(embed_word)((const unsigned char *)text),
+            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text),
                                                      g_cli_code_owner);
         }
         else
         {
-            g_platform_guard->persistent_buf_release(text, g_cli_code_owner);
+            g_platform_guard->buf_release(text, g_cli_code_owner);
         }
     }
     platform_text_ended(&paths);
@@ -565,12 +565,12 @@ EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
                                       .path = args->defined, .text = text, .size = size, .err_msg = args->err_msg);
         if (mapped && (text != NULL))
         {
-            g_platform_guard->persistent_buf_release((void *)(embed_word)((const unsigned char *)text),
+            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text),
                                                      g_cli_code_owner);
         }
         else
         {
-            g_platform_guard->persistent_buf_release(text, g_cli_code_owner);
+            g_platform_guard->buf_release(text, g_cli_code_owner);
         }
         if (!walked)
         {
@@ -699,11 +699,11 @@ static int usages_request(const SymbolsUsagesCtx *args)
     platform_text_ended(&usages.regions);
     if (mapped && (text != NULL))
     {
-        g_platform_guard->persistent_buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_code_owner);
+        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_code_owner);
     }
     else
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_code_owner);
+        g_platform_guard->buf_release(text, g_cli_code_owner);
     }
     return read;
 }

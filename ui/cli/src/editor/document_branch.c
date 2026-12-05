@@ -78,7 +78,7 @@ void *branch_work_room(const DocumentBranchCtx *args)
     BranchWork *const work = args->work;
     if ((work->cell == NULL) || (work->room < args->at_u64))
     {
-        g_platform_guard->persistent_buf_release(work->cell, g_cli_editor_owner);
+        g_platform_guard->buf_release(work->cell, g_cli_editor_owner);
         const unsigned long long room = args->at_u64 + (args->at_u64 / 2ULL);
         work->cell = g_platform_guard->temporary_buf_alloc(room, g_cli_editor_owner);
         work->room = (work->cell != NULL) ? room : 0ULL;
@@ -88,7 +88,7 @@ void *branch_work_room(const DocumentBranchCtx *args)
 
 // The record of the runs saved at `place` read into a cell of the temporary tier. Where the caller gives the cell
 // `work`, the record goes into it and the cell stays the caller's. Else the record goes into a cell sized to it that
-// goes back with persistent_buf_release. Returns the cell, or NULL where the cells cannot meet it
+// goes back with buf_release. Returns the cell, or NULL where the cells cannot meet it
 unsigned int *branch_record_alloc(const DocumentBranchCtx *args)
 {
     unsigned int runs = 0u;
@@ -290,7 +290,7 @@ static int branch_index_merged(CliStoredText *one)
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
         .cell = one->state_index, .src = order, .bytes = (unsigned long long)count * sizeof(BranchStatePlace)});
-    g_platform_guard->persistent_buf_release(order, g_cli_editor_owner);
+    g_platform_guard->buf_release(order, g_cli_editor_owner);
     one->state_ordered = count;
     one->state_run = 0u;
     return 1;
@@ -451,7 +451,7 @@ void branch_line_append(const DocumentBranchCtx *args)
     EMBED_CALL(branch_units_utf8, DocumentBranchCtx, .units = unit, .count_u64 = count, .out = args->out);
     if (args->work == NULL)
     {
-        g_platform_guard->persistent_buf_release(unit, g_cli_editor_owner);
+        g_platform_guard->buf_release(unit, g_cli_editor_owner);
     }
 }
 
@@ -468,7 +468,7 @@ void branch_lines_write(const DocumentBranchCtx *args)
         EMBED_CALL(branch_line_append, DocumentBranchCtx, .lines = args->lines, .line = at, .out = &out, .work = &work);
         mmgr_line_ch(&out, '\0');
     }
-    g_platform_guard->persistent_buf_release(work.cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(work.cell, g_cli_editor_owner);
 }
 
 // the lines from `first` to `end` of a text read whole, `lines`, measured. The call puts into `read` the line after
@@ -559,7 +559,7 @@ int branch_runs_capacity(const DocumentBranchCtx *args)
         (capacity != 0ULL) ? g_platform_guard->movable_buf_alloc(capacity * sizeof(*work), g_cli_editor_owner) : NULL;
     if ((moved == NULL) && (capacity != 0ULL))
     {
-        g_platform_guard->persistent_buf_release(work, g_cli_editor_owner);
+        g_platform_guard->buf_release(work, g_cli_editor_owner);
         return 0;
     }
     unsigned int used = 0u;
@@ -593,7 +593,7 @@ int branch_runs_capacity(const DocumentBranchCtx *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = moved, .src = work, .bytes = (unsigned long long)used * sizeof(*work)});
     }
-    g_platform_guard->persistent_buf_release(work, g_cli_editor_owner);
+    g_platform_guard->buf_release(work, g_cli_editor_owner);
     (void)g_platform_guard->movable_buf_release(args->one->run, g_cli_editor_owner);
     args->one->run = moved;
     // a capacity checked above to be no more than an unsigned int counts

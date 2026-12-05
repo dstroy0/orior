@@ -567,7 +567,7 @@ void cli_schema_read(const CliSchemaReadTextCtx *args)
 {
     const char *text = args->text;
     unsigned long long size = args->size;
-    g_platform_guard->persistent_buf_release(args->read_out->node, g_cli_schema_owner);
+    g_platform_guard->buf_release(args->read_out->node, g_cli_schema_owner);
     args->read_out->node = NULL;
     args->read_out->member = NULL;
     args->read_out->pool = NULL;

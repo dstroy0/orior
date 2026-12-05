@@ -124,7 +124,7 @@ static void branch_folds_each(const DocumentBranchCtx *args)
                        .displayed = (widest[at] & CLI_DOC_FOLD_DISPLAYED) != 0u);
         }
     }
-    g_platform_guard->persistent_buf_release(widest, g_cli_editor_owner);
+    g_platform_guard->buf_release(widest, g_cli_editor_owner);
 }
 
 static int folds_each_locked(const CliDocumentContextCfg *args)
@@ -212,7 +212,7 @@ static unsigned int openers_locked(const CliDocumentKeyLineCfg *args)
     {
         args->opener[at] = opened_on[open - count + at];
     }
-    g_platform_guard->persistent_buf_release(opened_on, g_cli_editor_owner);
+    g_platform_guard->buf_release(opened_on, g_cli_editor_owner);
     return count;
 }
 
@@ -258,7 +258,7 @@ static unsigned int run_roles_locked(const CliDocumentKeyLineCfg *args)
     {
         name = (col[run] <= args->col) ? col[run + runs] : name;
     }
-    g_platform_guard->persistent_buf_release(record, g_cli_editor_owner);
+    g_platform_guard->buf_release(record, g_cli_editor_owner);
     unsigned int roles = 0u;
     if ((name != CLI_DOC_NONE) && (name < one->roles_capacity))
     {
@@ -969,7 +969,7 @@ static const CarcerMovableEntry *map_alloc_locked(const CliDocumentMapCfg *args)
                 bars += 1u;
             }
         }
-        g_platform_guard->persistent_buf_release(work.cell, g_cli_editor_owner);
+        g_platform_guard->buf_release(work.cell, g_cli_editor_owner);
         const CliDocumentMapHead head = {from, count, bars};
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = map, .offset = 0ULL, .src = &head, .bytes = sizeof(head)});
@@ -1116,7 +1116,7 @@ EMBED_INLINE void branch_words_count(const DocumentBranchCtx *args)
             *args->units_pointer += taken;
         }
     }
-    g_platform_guard->persistent_buf_release(work.cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(work.cell, g_cli_editor_owner);
 }
 
 // the words of the lines of the text from `from` to before `to`, put in `words`. Each goes as the bytes of its units,
@@ -1176,8 +1176,8 @@ EMBED_INLINE void branch_words_fill(const DocumentBranchCtx *args)
             words->count += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(unit_work.cell, g_cli_editor_owner);
-    g_platform_guard->persistent_buf_release(record_work.cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(unit_work.cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(record_work.cell, g_cli_editor_owner);
 }
 
 static CliDocumentWords *words_alloc_locked(const CliDocumentWordsCfg *args)
@@ -1221,7 +1221,7 @@ static CliDocumentWords *words_alloc_locked(const CliDocumentWordsCfg *args)
         branch_words_once(words, order, order + places);
     }
     EMBED_CALL(cli_document_internal.holder_end, CliDocumentCtx, .one = one);
-    g_platform_guard->persistent_buf_release(order, g_cli_editor_owner);
+    g_platform_guard->buf_release(order, g_cli_editor_owner);
     return words;
 }
 
@@ -1234,7 +1234,7 @@ void cli_document_words_each(const CliDocumentWordsCfg *args)
         EMBED_CALL(args->each, CliEachTextLengthCfg, .context = args->context, .text = words->text + words->at[at],
                    .length = words->length[at]);
     }
-    g_platform_guard->persistent_buf_release(words, g_cli_editor_owner);
+    g_platform_guard->buf_release(words, g_cli_editor_owner);
 }
 
 void cli_document_walk(void)
@@ -1355,13 +1355,13 @@ int cli_document_text_each(const CliDocumentKeyCfg *args)
     char *const text = (copy != NULL) ? EMBED_CALL(text_from_units, DocumentBranchCtx, .copy_read = copy,
                                                    .count_u64 = lines, .length_out = &size)
                                       : NULL;
-    g_platform_guard->persistent_buf_release(copy, g_cli_editor_owner);
+    g_platform_guard->buf_release(copy, g_cli_editor_owner);
     // the text goes to the caller: the cell is this call's own
     if (text != NULL)
     {
         EMBED_CALL(args->each, CliEachTextLengthCfg, .context = args->context, .text = text, .length = size);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_cli_editor_owner);
     return text != NULL;
 }
 
@@ -1387,7 +1387,7 @@ static int file_put_locked(const CliDocumentOutCfg *args)
         EMBED_CALL(branch_line_append, DocumentBranchCtx, .lines = lines, .line = line, .out = args->out,
                    .work = &work);
     }
-    g_platform_guard->persistent_buf_release(work.cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(work.cell, g_cli_editor_owner);
     return mmgr_line_ok(args->out);
 }
 
@@ -1470,8 +1470,8 @@ EMBED_INLINE void branch_lines_paged(const DocumentBranchCtx *args)
         mmgr_line_put(args->out, starts[at]);
         mmgr_line_put(args->out, ((args->from + at) < args->to) ? "\n" : "");
     }
-    g_platform_guard->persistent_buf_release(reserved, g_cli_editor_owner);
-    g_platform_guard->persistent_buf_release(starts, g_cli_editor_owner);
+    g_platform_guard->buf_release(reserved, g_cli_editor_owner);
+    g_platform_guard->buf_release(starts, g_cli_editor_owner);
 }
 
 // the lines from `first` to `last` of the text under `key`, put after `text`, with the state that the walk enters the
@@ -1568,7 +1568,7 @@ int cli_document_lines_each(const CliDocumentKeyCfg *args)
     {
         EMBED_CALL(args->each, CliEachTextLengthCfg, .context = args->context, .text = text, .length = size);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_cli_editor_owner);
     return text != NULL;
 }
 

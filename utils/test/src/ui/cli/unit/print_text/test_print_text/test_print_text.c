@@ -35,5 +35,5 @@ void test_a_text_prints_as_a_pdf_file_of_one_page(void)
     TEST_ASSERT_NOT_NULL(bytes);
     TEST_ASSERT_TRUE(size > 4ULL);
     TEST_ASSERT_EQUAL_MEMORY("%PDF", bytes, 4u);
-    g_platform_guard->persistent_buf_release(bytes, g_cli_print_owner);
+    g_platform_guard->buf_release(bytes, g_cli_print_owner);
 }

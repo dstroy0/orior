@@ -113,7 +113,7 @@ EMBED_INLINE void cli_string(const PdfCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_string_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_print_owner);
+    g_platform_guard->buf_release(cell, g_cli_print_owner);
 }
 
 // a hex digit in upper case
@@ -171,7 +171,7 @@ EMBED_INLINE void cli_text_string(const PdfCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_text_string_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_print_owner);
+    g_platform_guard->buf_release(cell, g_cli_print_owner);
 }
 
 // a number written with `positions` digits after the point, rounded
@@ -299,8 +299,8 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args)
     if ((printed == NULL) || (offsets == NULL) || !begun)
     {
         // with no capacity to write it in, the call writes nothing
-        g_platform_guard->persistent_buf_release(printed, g_cli_print_owner);
-        g_platform_guard->persistent_buf_release(offsets, g_cli_print_owner);
+        g_platform_guard->buf_release(printed, g_cli_print_owner);
+        g_platform_guard->buf_release(offsets, g_cli_print_owner);
         platform_text_ended(&content);
         return;
     }
@@ -380,7 +380,7 @@ void cli_print_pdf(const CliPrintLayoutListingOutCfg *args)
     mmgr_line_decimal(args->out, xref, 1u);
     mmgr_line_put(args->out, "\n%%EOF\n");
     *pages = count;
-    g_platform_guard->persistent_buf_release(printed, g_cli_print_owner);
-    g_platform_guard->persistent_buf_release(offsets, g_cli_print_owner);
+    g_platform_guard->buf_release(printed, g_cli_print_owner);
+    g_platform_guard->buf_release(offsets, g_cli_print_owner);
     platform_text_ended(&content);
 }

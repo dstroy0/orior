@@ -295,7 +295,7 @@ void test_each_script_is_read_in_cells_released_after_it(void)
     int module = 0;
     EMBED_CALL(cli_executables_names_text_module_internal.npm_bins, CliExecutablesNamesTextModuleCtx, .text = "{\"name\":\"lib\"}", .names = &s_names, .module = &module);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_executables_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_executables_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_executables_owner));
 }
 
 void test_go_lists_its_main_packages_by_folder(void)

@@ -202,7 +202,7 @@ int cli_run_cells_alloc(const CliRunnerRunCtx *args)
     args->run->catalog.arg = NULL;
     args->run->catalog.list = NULL;
     args->run->catalog.text = NULL;
-    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    g_platform_guard->buf_release(cell, g_cli_runs_owner);
     args->run->lines = lines;
     if (stored == NULL)
     {
@@ -237,7 +237,7 @@ int cli_run_pinned(const CliRunnerRunCtx *args)
 
 void cli_run_unpinned(const CliRunnerRunCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->pinned->cell, g_cli_runs_owner);
+    g_platform_guard->buf_release(args->pinned->cell, g_cli_runs_owner);
     args->pinned->cell = NULL;
 }
 
@@ -347,7 +347,7 @@ int cli_runs_start(const CliRunnerErrMsgCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_runs_start_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    g_platform_guard->buf_release(cell, g_cli_runs_owner);
     return done;
 }
 

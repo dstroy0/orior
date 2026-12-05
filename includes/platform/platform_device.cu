@@ -1985,7 +1985,7 @@ extern "C" __device__ void platform_device_cell_released(void *cell, unsigned in
 {
     if ((cell != NULL) && (s_device_placed != 0) && (place < (unsigned int)platform_device_owners_positioned))
     {
-        (void)platform_device_site.platform_device_pool.persistent_buf_release(cell, &mmgr_owner_table_device[place]);
+        (void)platform_device_site.platform_device_pool.buf_release(cell, &mmgr_owner_table_device[place]);
     }
 }
 
@@ -2076,7 +2076,7 @@ EMBED_HOST_DEVICE uint64_t mmgr_carcer_hw_clock_ns(void)
 
 // The note that platform_pool.c writes on the host for a give that names an owner other than the cell's, written by
 // the device. It names both owners, and a reader then finds the give in the wrong place
-EMBED_HOST_DEVICE void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+EMBED_HOST_DEVICE void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     PlatformDeviceNote *const note = s_device_note;
     if (note == NULL)

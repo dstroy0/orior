@@ -295,5 +295,5 @@ void cli_validate_axioms_report(const CliValidateAnswersCtx *args)
         EMBED_CALL(cli_validate_length_internal.finding_append, CliValidateLengthCtx, .work = args->work,
                    .finding = &finding, .message_text = message, .length = message_line.at, .lifted = NULL);
     }
-    g_platform_guard->persistent_buf_release(list, g_cli_plugins_owner);
+    g_platform_guard->buf_release(list, g_cli_plugins_owner);
 }

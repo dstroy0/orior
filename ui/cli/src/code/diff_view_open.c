@@ -601,7 +601,7 @@ EMBED_INLINE void sides_released(const DiffViewCtx *args)
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         DiffViewSide *const side = &args->side[at];
-        g_platform_guard->persistent_buf_release(side->scratch, g_cli_diff_view_owner);
+        g_platform_guard->buf_release(side->scratch, g_cli_diff_view_owner);
         side->scratch = NULL;
         if (side->own)
         {
@@ -809,7 +809,7 @@ EMBED_INLINE int rows_positioned(const DiffViewCtx *args)
         view->changes = found->hunks;
         view->rows = positioned;
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_diff_view_owner);
+    g_platform_guard->buf_release(cell, g_cli_diff_view_owner);
     return view->rows_cell != NULL;
 }
 
@@ -845,9 +845,9 @@ EMBED_INLINE int compared(const DiffViewCtx *args)
         positioned =
             !changed || EMBED_CALL(rows_positioned, DiffViewCtx, .lines_read = (const CliLines *)(const void *)&found);
     }
-    g_platform_guard->persistent_buf_release(found.hunk, g_cli_diff_view_owner);
-    g_platform_guard->persistent_buf_release(cells[0], g_cli_diff_view_owner);
-    g_platform_guard->persistent_buf_release(cells[1], g_cli_diff_view_owner);
+    g_platform_guard->buf_release(found.hunk, g_cli_diff_view_owner);
+    g_platform_guard->buf_release(cells[0], g_cli_diff_view_owner);
+    g_platform_guard->buf_release(cells[1], g_cli_diff_view_owner);
     return positioned;
 }
 
@@ -885,7 +885,7 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
     EMBED_CALL(sentences_written, DiffViewCtx, .source = args, .path = path, .out = &sentences, .on = on);
     const int copied = mmgr_line_ok(&sentences) &&
                        EMBED_CALL(sources_copied, DiffViewCtx, .source = args, .path = path, .out = &sentences);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_diff_view_owner);
+    g_platform_guard->buf_release(scratch, g_cli_diff_view_owner);
     // the two sides' lines in cells of this call, compared, then retained in the view's lines cell
     CliLines positioned[2];
     memor.set(&(MemoriaCfg){.dst = positioned, .val = 0, .bytes = sizeof(positioned)});
@@ -895,8 +895,8 @@ static int cli_diff_view_open_run(const CliDiffViewSourceErrMsgCfg *args)
                                   .lines = positioned, .cell_out = cells) &&
                        EMBED_CALL(compared, DiffViewCtx, .on = on, .lines = positioned) &&
                        EMBED_CALL(lines_stored, DiffViewCtx, .lines = positioned);
-    g_platform_guard->persistent_buf_release(cells[0], g_cli_diff_view_owner);
-    g_platform_guard->persistent_buf_release(cells[1], g_cli_diff_view_owner);
+    g_platform_guard->buf_release(cells[0], g_cli_diff_view_owner);
+    g_platform_guard->buf_release(cells[1], g_cli_diff_view_owner);
     if (!opened)
     {
         if (copied && (args->err_msg->at == 0ULL))

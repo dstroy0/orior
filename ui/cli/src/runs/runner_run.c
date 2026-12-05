@@ -247,7 +247,7 @@ static int cli_step(const RunnerRunCtx *args)
                        .size = CLI_PATH_TEXT);
             EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command, .name = "PATH",
                        .value = path);
-            g_platform_guard->persistent_buf_release(path, g_cli_runs_owner);
+            g_platform_guard->buf_release(path, g_cli_runs_owner);
         }
     }
     char number[24];
@@ -428,7 +428,7 @@ EMBED_INLINE int cli_sign(const RunnerRunCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = signing, .val = 0, .bytes = sizeof(*signing)});
     const int goes = cli_sign_with(args, signing);
-    g_platform_guard->persistent_buf_release(signing, g_cli_runs_owner);
+    g_platform_guard->buf_release(signing, g_cli_runs_owner);
     return goes;
 }
 
@@ -657,7 +657,7 @@ static void cli_run_steps_within(CliRun *run)
         }
         at += 1u;
     }
-    g_platform_guard->persistent_buf_release(run_command, g_cli_runs_owner);
+    g_platform_guard->buf_release(run_command, g_cli_runs_owner);
     char (*const pages_found)[CLI_PATH_MAX_LEN] =
         views ? g_platform_guard->temporary_buf_alloc((unsigned long long)CLI_VIEWS_MAX * CLI_PATH_MAX_LEN,
                                                       g_cli_runs_owner)
@@ -688,7 +688,7 @@ static void cli_run_steps_within(CliRun *run)
     EMBED_CALL(cli_run_end, RunnerRunCtx, .run = run, .has_code_value = has_code, .code_value = code,
                .pages_found = (const char (*)[CLI_PATH_MAX_LEN])pages_found, .pages = pages,
                .created_text = has_created ? created_text : NULL);
-    g_platform_guard->persistent_buf_release(pages_found, g_cli_runs_owner);
+    g_platform_guard->buf_release(pages_found, g_cli_runs_owner);
 }
 
 void cli_run_steps(void *context)

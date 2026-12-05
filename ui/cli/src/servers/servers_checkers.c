@@ -349,9 +349,9 @@ void cli_servers_checkers_named(void)
     }
     cli_servers_table_run(checkers_named_job, read);
     platform_text_ended(&read->layers.grown);
-    g_platform_guard->persistent_buf_release(read->reader.json.node,
+    g_platform_guard->buf_release(read->reader.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), read->reader.json.node));
-    g_platform_guard->persistent_buf_release(read, g_cli_servers_owner);
+    g_platform_guard->buf_release(read, g_cli_servers_owner);
 }
 
 // The checkers named, copied out of the servers' table: each id, and how many
@@ -426,7 +426,7 @@ void cli_servers_run_checkers(const CliServersPathSizeRootSinkCtx *args)
         }
         (void)EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = checkers_file_job, .job = job,
                          .size = sizeof(*one) + text_size);
-        g_platform_guard->persistent_buf_release(job, g_cli_servers_owner);
+        g_platform_guard->buf_release(job, g_cli_servers_owner);
     }
 }
 

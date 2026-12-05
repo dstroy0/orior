@@ -256,7 +256,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
         (size <= CLI_GRADLE_TEXT) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_gradle_owner) : NULL;
     if (script->class_of == NULL)
     {
-        g_platform_guard->persistent_buf_release(script, g_cli_gradle_owner);
+        g_platform_guard->buf_release(script, g_cli_gradle_owner);
         return NULL;
     }
     EMBED_CALL(cli_gradle_text_size_class_of_internal.classes, CliGradleTextSizeClassOfCtx, .text = text, .size = size,
@@ -278,7 +278,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
         g_platform_guard->temporary_buf_alloc((opens + 1ULL) * sizeof(unsigned int), g_cli_gradle_owner);
     if ((script->block == NULL) || (script->stray == NULL) || (opened == NULL))
     {
-        g_platform_guard->persistent_buf_release(opened, g_cli_gradle_owner);
+        g_platform_guard->buf_release(opened, g_cli_gradle_owner);
         cli_gradle_release(script);
         return NULL;
     }
@@ -311,7 +311,7 @@ CliGradleScript *cli_gradle_read(const CliGradleTextSizeCtx *args)
             script->strays += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(opened, g_cli_gradle_owner);
+    g_platform_guard->buf_release(opened, g_cli_gradle_owner);
     return script;
 }
 
@@ -319,11 +319,11 @@ void cli_gradle_release(CliGradleScript *script)
 {
     if (script != NULL)
     {
-        g_platform_guard->persistent_buf_release(script->stray, g_cli_gradle_owner);
-        g_platform_guard->persistent_buf_release(script->block, g_cli_gradle_owner);
-        g_platform_guard->persistent_buf_release(script->class_of, g_cli_gradle_owner);
+        g_platform_guard->buf_release(script->stray, g_cli_gradle_owner);
+        g_platform_guard->buf_release(script->block, g_cli_gradle_owner);
+        g_platform_guard->buf_release(script->class_of, g_cli_gradle_owner);
     }
-    g_platform_guard->persistent_buf_release(script, g_cli_gradle_owner);
+    g_platform_guard->buf_release(script, g_cli_gradle_owner);
 }
 
 unsigned int cli_gradle_block_at(const CliGradleTextCtx *args)

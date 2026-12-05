@@ -141,7 +141,7 @@ static void export_line(const DbExportCtx *args)
             args->export->broke = args->export->broke || !mmgr_line_ok(&value);
             EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = value.out,
                        .size = mmgr_line_ok(&value) ? value.at : 0ULL);
-            g_platform_guard->persistent_buf_release(value.out, g_cli_db_owner);
+            g_platform_guard->buf_release(value.out, g_cli_db_owner);
         }
         EMBED_CALL(export_append, DbExportCtx, .export = args->export, .text = "}\n", .size = 2ULL);
         return;
@@ -225,7 +225,7 @@ static void export_results_line(const CliEachLineSizeCfg *args)
     }
     EMBED_CALL(export_line, DbExportCtx, .export = export, .values = export->values, .count = count);
     export->written += 1ULL;
-    g_platform_guard->persistent_buf_release(texts, g_cli_db_owner);
+    g_platform_guard->buf_release(texts, g_cli_db_owner);
 }
 
 // a row read on from the run written, and counted past those buffered
@@ -361,7 +361,7 @@ int cli_db_export(const CliDbOutCfg *args)
     EMBED_CALL(export_flush, DbExportCtx, .export = export);
     const int broke = export->broke;
     const unsigned long long written = export->written;
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_owner);
     if (!read)
     {
         return 0;

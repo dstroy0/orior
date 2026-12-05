@@ -165,7 +165,7 @@ static void plugins_recv(const CliLspRecvCfg *args)
         EMBED_CALL(plugin->sink.emit, CliEachEventJsonSizeCfg, .context = plugin->sink.context,
                    .event = "plugin-server", .json = text, .size = event.at);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
+    g_platform_guard->buf_release(text, g_cli_servers_owner);
 }
 
 // What one start of a plugin's server holds: the start's own arguments, the place that it takes, whether its
@@ -286,8 +286,8 @@ static void plugins_started(const CliEachPluginCfg *args)
     if ((words == NULL) || (options == NULL))
     {
         mmgr_line_put(start->err_msg, cli_message("servers-plugins.no-room-start-plugin"));
-        g_platform_guard->persistent_buf_release(words, g_cli_servers_owner);
-        g_platform_guard->persistent_buf_release(options, g_cli_servers_owner);
+        g_platform_guard->buf_release(words, g_cli_servers_owner);
+        g_platform_guard->buf_release(options, g_cli_servers_owner);
         return;
     }
     words->count = 0u;
@@ -321,8 +321,8 @@ static void plugins_started(const CliEachPluginCfg *args)
             : NULL;
     starting->lsp = lsp;
     starting->started = (lsp != NULL);
-    g_platform_guard->persistent_buf_release(words, g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(options, g_cli_servers_owner);
+    g_platform_guard->buf_release(words, g_cli_servers_owner);
+    g_platform_guard->buf_release(options, g_cli_servers_owner);
 }
 
 // the place of the plugin's server reserved, as a job of the plugins ring. That is its own place where one runs or
@@ -478,7 +478,7 @@ int cli_servers_plugin_request(const CliServersErrMsgCfg *args)
     {
         (void)mmgr_line_put_n(args->result, answer.text, answer.size);
     }
-    g_platform_guard->persistent_buf_release(answer.message, g_cli_servers_owner);
+    g_platform_guard->buf_release(answer.message, g_cli_servers_owner);
     return done;
 }
 

@@ -117,7 +117,7 @@ EMBED_INLINE void complete_names(const VersionCatalogCompleteCtx *args)
                        .detail_size = about.at);
         }
     }
-    g_platform_guard->persistent_buf_release(about_text, g_cli_versions_owner);
+    g_platform_guard->buf_release(about_text, g_cli_versions_owner);
     cli_versions_free(args->versions);
 }
 
@@ -263,5 +263,5 @@ void cli_versions_complete(const CliVersionCatalogTextSizeAtCtx *args)
     CliVersionCatalogTextSizeAtCtx named = *args;
     named.versions = versions;
     cli_versions_complete_read(&named);
-    g_platform_guard->persistent_buf_release(versions, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions, g_cli_versions_owner);
 }

@@ -102,7 +102,7 @@ static void tools_plugin_row(const CliEachPluginCfg *args)
         (void)EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &unread,
                          .text = args->plugin->text, .size = args->plugin->size, .nodes_more = 0u, .text_more = 0ULL,
                          .err_msg = &err_msg, .owner = g_cli_command_line_owner);
-        g_platform_guard->persistent_buf_release(unread.node, mmgr_owner_of_buf(platform_pool_series(), unread.node));
+        g_platform_guard->buf_release(unread.node, mmgr_owner_of_buf(platform_pool_series(), unread.node));
         VerbaLinea name = {row->name, sizeof(row->name), 0ULL};
         mmgr_line_put(&name, cli_message("command-line-tools.does-not-read"));
         mmgr_line_put_n(&name, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
@@ -218,7 +218,7 @@ int cli_plugins_list(void)
         EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = listing->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
-    g_platform_guard->persistent_buf_release(listing, g_cli_command_line_owner);
+    g_platform_guard->buf_release(listing, g_cli_command_line_owner);
     return 0;
 }
 
@@ -231,7 +231,7 @@ EMBED_INLINE int tools_tree_reserve(const CommandLineToolsCtx *args)
     {
         bytes += cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_POOL_BYTES}) + 1ULL;
     }
-    g_platform_guard->persistent_buf_release(args->scratch->json.node,
+    g_platform_guard->buf_release(args->scratch->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), args->scratch->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -449,7 +449,7 @@ static int cli_new_plugin_with(const CliCommandLineWordsCountCtx *args, CliTools
     }
     const int written = EMBED_CALL(tools_new_plugin, CommandLineToolsCtx, .scratch = scratch, .words = args->words,
                                    .count = args->count);
-    g_platform_guard->persistent_buf_release(scratch->json.node,
+    g_platform_guard->buf_release(scratch->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -466,7 +466,7 @@ int cli_new_plugin(const CliCommandLineWordsCountCtx *args)
     // the cell starts zero, as the statics did
     memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
     const int done = cli_new_plugin_with(args, scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return done;
 }
 
@@ -568,7 +568,7 @@ static int cli_toolchain_add_with(const CliCommandLineOutErrMsgCtx *args, CliToo
     const int added = (tool != CLI_JSON_NONE) &&
                       EMBED_CALL(cli_toolchains_err_msg.add, CliToolchainsErrMsgCfg, .supplied = &scratch->json,
                                  .tool = tool, .id_out = id, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(scratch->json.node,
+    g_platform_guard->buf_release(scratch->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -595,6 +595,6 @@ int cli_toolchain_add(const CliCommandLineOutErrMsgCtx *args)
     // the cell starts zero, as the statics did
     memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
     const int done = cli_toolchain_add_with(args, scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return done;
 }

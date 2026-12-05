@@ -412,7 +412,7 @@ EMBED_INLINE void comms_written(const CommsViewCtx *args)
                 {
                     (void)mmgr_line_put_n(line, text + stored_msg->from_size, stored_msg->size);
                 }
-                g_platform_guard->persistent_buf_release(text, g_cli_comms_owner);
+                g_platform_guard->buf_release(text, g_cli_comms_owner);
                 written.body_length = EMBED_CALL(comms_place, CommsViewCtx, .line = line) - written.body;
                 if (args->message != NULL)
                 {
@@ -505,8 +505,8 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
         (cell != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_comms_owner) : NULL;
     if (stored == NULL)
     {
-        g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
-        g_platform_guard->persistent_buf_release(order, g_cli_comms_owner);
+        g_platform_guard->buf_release(cell, g_cli_comms_owner);
+        g_platform_guard->buf_release(order, g_cli_comms_owner);
         return;
     }
     CommsItem *const item = (CommsItem *)(void *)cell;
@@ -518,7 +518,7 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     EMBED_CALL(comms_written, CommsViewCtx, .line = &text_line, .order = order, .parts = parts, .channels = channels,
                .item = item, .message = message, .messages_max = messages, .messages_out = &positioned_messages);
     (void)mmgr_line_finish(&text_line);
-    g_platform_guard->persistent_buf_release(order, g_cli_comms_owner);
+    g_platform_guard->buf_release(order, g_cli_comms_owner);
     first_row[0] = 0u;
     s_pane.current_row = -1;
     for (unsigned int at = 0u; at < items; at += 1u)
@@ -542,7 +542,7 @@ EMBED_INLINE void comms_listed(const CommsViewCtx *args)
     s_pane.summary_length = summary_length;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = stored, .offset = 0ULL, .src = cell, .bytes = bytes});
-    g_platform_guard->persistent_buf_release(cell, g_cli_comms_owner);
+    g_platform_guard->buf_release(cell, g_cli_comms_owner);
     if (s_pane.cell != NULL)
     {
         (void)g_platform_guard->movable_buf_release(s_pane.cell, g_cli_comms_owner);

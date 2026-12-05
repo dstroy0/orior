@@ -349,12 +349,12 @@ char *cli_lsp_message_alloc(const CliLspReaderSizeCfg *args)
     }
     if (!EMBED_CALL(wire_bytes, LspWireCtx, .reader = args->reader, .into = body, .size = length))
     {
-        g_platform_guard->persistent_buf_release(body, args->owner);
+        g_platform_guard->buf_release(body, args->owner);
         return NULL;
     }
     if (!EMBED_CALL(wire_body_valid, LspWireCtx, .body = body, .length_value = length))
     {
-        g_platform_guard->persistent_buf_release(body, args->owner);
+        g_platform_guard->buf_release(body, args->owner);
         EMBED_CALL(wire_body_refused, LspWireCtx, .length_value = length, .err_msg = args->err_msg);
         return NULL;
     }

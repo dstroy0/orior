@@ -94,10 +94,10 @@ unsigned int cli_servers_check_files(const CliServersFilesCtx *args)
         ((unsigned long long)max + 1ULL) * sizeof(*waiting_on), g_cli_servers_check_owner);
     if ((batch == NULL) || (text == NULL) || (paths == NULL) || (waiting_on == NULL))
     {
-        g_platform_guard->persistent_buf_release(waiting_on, g_cli_servers_check_owner);
-        g_platform_guard->persistent_buf_release(paths, g_cli_servers_check_owner);
-        g_platform_guard->persistent_buf_release(text, g_cli_servers_check_owner);
-        g_platform_guard->persistent_buf_release(batch, g_cli_servers_check_owner);
+        g_platform_guard->buf_release(waiting_on, g_cli_servers_check_owner);
+        g_platform_guard->buf_release(paths, g_cli_servers_check_owner);
+        g_platform_guard->buf_release(text, g_cli_servers_check_owner);
+        g_platform_guard->buf_release(batch, g_cli_servers_check_owner);
         return 0u;
     }
     batch->languages = 0u;
@@ -162,9 +162,9 @@ unsigned int cli_servers_check_files(const CliServersFilesCtx *args)
     }
     const unsigned int queued = EMBED_CALL(cli_servers_count_internal.check_queue, CliServersCountCtx, .paths = paths,
                                            .waiting = waiting_on, .count = waiting, .sink = args->sink);
-    g_platform_guard->persistent_buf_release(waiting_on, g_cli_servers_check_owner);
-    g_platform_guard->persistent_buf_release(paths, g_cli_servers_check_owner);
-    g_platform_guard->persistent_buf_release(text, g_cli_servers_check_owner);
-    g_platform_guard->persistent_buf_release(batch, g_cli_servers_check_owner);
+    g_platform_guard->buf_release(waiting_on, g_cli_servers_check_owner);
+    g_platform_guard->buf_release(paths, g_cli_servers_check_owner);
+    g_platform_guard->buf_release(text, g_cli_servers_check_owner);
+    g_platform_guard->buf_release(batch, g_cli_servers_check_owner);
     return queued;
 }

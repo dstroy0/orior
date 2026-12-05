@@ -198,7 +198,7 @@ void test_a_catalog_that_grows_reads_the_tree_as_one_of_fixed_size(void)
     const CellOwner *const cells = grown.cells;
     if (cells != NULL)
     {
-        g_platform_guard->persistent_buf_release(grown.job, cells);
+        g_platform_guard->buf_release(grown.job, cells);
     }
     EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = (&grown), .jobs = NULL, .jobs_max = 0u,
                .params = NULL, .params_max = 0u, .steps = NULL, .steps_max = 0u, .request = NULL, .args_max = 0u,
@@ -225,7 +225,7 @@ void test_the_catalogs_memory_is_released_as_the_tree_is_read(void)
 {
     tree_read();
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_catalog_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_catalog_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_catalog_owner));
 }
 
 void test_a_jobs_extent_counts_what_a_copy_takes_and_the_deploy_jobs_come_after_the_catalogs(void)

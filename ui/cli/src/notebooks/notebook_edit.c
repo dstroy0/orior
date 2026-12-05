@@ -349,7 +349,7 @@ int cli_notebook_cell_move(const CliNotebookEditCellCfg *args)
                                 .src = swapped,
                                 .bytes = CLI_NOTEBOOK_OUTPUT_AT(count)});
     }
-    g_platform_guard->persistent_buf_release(swapped, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(swapped, g_cli_notebook_open_owner);
     const unsigned int first = up->output_first;
     const CliNotebookCell upper_cell = *up;
     *up = *down;
@@ -401,7 +401,7 @@ int cli_notebook_cell_remove(const CliNotebookEditCellCfg *args)
         (gone != NULL) ? g_platform_guard->movable_buf_alloc(gone_bytes, g_cli_notebook_open_owner) : NULL;
     if ((cell.first_run != 0u) && (gone_cell == NULL))
     {
-        g_platform_guard->persistent_buf_release(gone, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(gone, g_cli_notebook_open_owner);
         return 0;
     }
     if (model->focused == args->cell)
@@ -429,7 +429,7 @@ int cli_notebook_cell_remove(const CliNotebookEditCellCfg *args)
         }
         model->gone_cell = gone_cell;
         model->gone_count += 1u;
-        g_platform_guard->persistent_buf_release(gone, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(gone, g_cli_notebook_open_owner);
     }
     EMBED_CALL(cli_notebook_model_internal.outputs_released, CliNotebookModelCtx, .model = model, .cell = args->cell);
     char key[CLI_PATH_MAX_LEN + CLI_NOTEBOOK_KEY_MORE];

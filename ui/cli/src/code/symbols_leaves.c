@@ -256,7 +256,7 @@ EMBED_INLINE int cli_leaves_alloc(const SymbolsLeavesCtx *args)
     {
         memor.cpy(&(MemoriaCfg){.dst = grown, .src = read->leaf, .bytes = (embed_word)read->count * sizeof(CliLeaf)});
     }
-    g_platform_guard->persistent_buf_release(read->leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read->leaf, g_cli_leaves_owner);
     read->leaf = grown;
     read->capacity = capacity;
     return 1;

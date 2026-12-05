@@ -597,5 +597,5 @@ void cli_settings_layers(const CliSettingsRootCfg *args)
         EMBED_CALL(cli_type_set_read, SettingsLayersCtx, .names = names, .lists = lists, .layers = args->layers,
                    .set = &lists->types[at - 1u]);
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_settings_owner);
+    g_platform_guard->buf_release(cell, g_cli_settings_owner);
 }

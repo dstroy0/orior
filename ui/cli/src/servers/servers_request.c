@@ -107,9 +107,9 @@ int cli_servers_hover(const CliServersPathOutCfg *args)
         {
             mmgr_line_put_n(args->out, displayed, size);
         }
-        g_platform_guard->persistent_buf_release(displayed, g_cli_servers_owner);
+        g_platform_guard->buf_release(displayed, g_cli_servers_owner);
     }
-    g_platform_guard->persistent_buf_release(quick->json.node,
+    g_platform_guard->buf_release(quick->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&quick->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -211,7 +211,7 @@ EMBED_INLINE void request_tree_complete(const ServersRequestCtx *args)
                          .size = size, .line = line, .col = col, .each_declared = request_tree_item,
                          .context = args->items_found, .err_msg = &err_msg);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
+    g_platform_guard->buf_release(text, g_cli_servers_owner);
 }
 
 CliServerItems *cli_servers_items_alloc(const CliServersAskCfg *args)
@@ -259,7 +259,7 @@ CliServerItems *cli_servers_items_alloc(const CliServersAskCfg *args)
             EMBED_CALL(cli_schema_line.complete, CliSchemaLineCfg, .path = path, .text = text, .size = size,
                        .line = line, .col = col, .items = items_found);
         }
-        g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
+        g_platform_guard->buf_release(text, g_cli_servers_owner);
     }
     CliLsp *const server =
         EMBED_CALL(cli_servers_path_lsp_internal.owner_answering, CliServersPathLspCtx, .path = path);
@@ -295,11 +295,11 @@ CliServerItems *cli_servers_items_alloc(const CliServersAskCfg *args)
     CliServerItems *const answered =
         requested ? EMBED_CALL(request_items_alloc, ServersRequestCtx, .items_found = items_found, .owner = args->owner)
                   : NULL;
-    g_platform_guard->persistent_buf_release(quick->json.node,
+    g_platform_guard->buf_release(quick->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&quick->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(items_found, g_cli_servers_owner);
+    g_platform_guard->buf_release(items_found, g_cli_servers_owner);
     return answered;
 }
 
@@ -325,7 +325,7 @@ int cli_servers_signature_read(const CliServersAskCfg *args)
     const int written =
         requested && EMBED_CALL(cli_servers_json_out_help_internal.signature_get, CliServersJsonOutHelpCtx,
                                 .json = &quick->json, .help = root, .store = args->store);
-    g_platform_guard->persistent_buf_release(quick->json.node,
+    g_platform_guard->buf_release(quick->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&quick->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);

@@ -129,7 +129,7 @@ void cli_servers_check_own(const CliServersPathSizeRootSinkCtx *args)
     const int integer = mmgr_line_ok(&names);
     (void)EMBED_CALL(cli_servers_store_put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_input, .key = key,
                      .adjacent_value = "", .text = integer ? names.out : "", .size_value = integer ? names.at : 0ULL);
-    g_platform_guard->persistent_buf_release(supplied, g_cli_servers_owner);
+    g_platform_guard->buf_release(supplied, g_cli_servers_owner);
     // the job made in a cell of this call's own, then copied into the cell the servers' thread takes it from
     char *const job = g_platform_guard->temporary_buf_alloc(sizeof(CliServersOwnJob) + size, g_cli_servers_owner);
     if (job == NULL)
@@ -152,7 +152,7 @@ void cli_servers_check_own(const CliServersPathSizeRootSinkCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = job + sizeof(*own), .src = args->text, .bytes = (embed_word)size});
     (void)EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = own_job, .job = job,
                      .size = sizeof(*own) + size);
-    g_platform_guard->persistent_buf_release(job, g_cli_servers_owner);
+    g_platform_guard->buf_release(job, g_cli_servers_owner);
 }
 
 // whether the file of `key` had findings of orior's own before
@@ -198,7 +198,7 @@ EMBED_INLINE int own_had_run(const ServersOwnCtx *args)
             had = (inner < length) && (stored[at + inner] != ']');
         }
     }
-    g_platform_guard->persistent_buf_release(stored, g_cli_servers_owner);
+    g_platform_guard->buf_release(stored, g_cli_servers_owner);
     return had;
 }
 
@@ -238,13 +238,13 @@ EMBED_INLINE void own_tree_file(const ServersOwnCtx *args)
     if ((mapped == NULL) ||
         !EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)mapped, .size = size))
     {
-        g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+        g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
         return;
     }
     platform_text_reset(args->items);
     EMBED_CALL(own_check, ServersOwnCtx, .root = args->root, .path = path, .text = (const char *)mapped, .size = size,
                .out = &args->items->line);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
     const int integer = mmgr_line_ok(&args->items->line);
     const int empty = integer && (platform_text_size(args->items) == 2ULL) &&
                       (memor.cmp(&(MemoriaCfg){.src = args->items->cell, .other = "[]", .bytes = 2u}) == 0);
@@ -340,5 +340,5 @@ void cli_servers_check_tree_own(const CliServersFilesCtx *args)
         tree->count += 1u;
     }
     (void)EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = own_tree_job, .job = job, .size = used);
-    g_platform_guard->persistent_buf_release(job, g_cli_servers_owner);
+    g_platform_guard->buf_release(job, g_cli_servers_owner);
 }

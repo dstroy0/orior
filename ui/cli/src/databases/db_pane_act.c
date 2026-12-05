@@ -210,7 +210,7 @@ static void password_answered(const CliPromptCfg *args)
     password[args->size] = '\0';
     (void)EMBED_CALL(cli_db_pane_internal.connected, CliDbPaneCtx, .text = password, .root = pane->root);
     memor.set(&(MemoriaCfg){.dst = password, .val = 0, .bytes = args->size + 1ULL});
-    g_platform_guard->persistent_buf_release(password, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(password, g_cli_db_pane_owner);
 }
 
 static int cli_db_pane_connected_run(const CliDbPaneCtx *args)

@@ -72,7 +72,7 @@ int query_on_the_part(const QueryRetentionRootCtx *args)
     EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = plain, .size = size);
     const int there =
         cellul.find(&(CatenaFinitaCfg){.src = plain, .cap = size + 1u, .other = top, .other_cap = sizeof(top)}) != NULL;
-    g_platform_guard->persistent_buf_release(plain, g_query_owner);
+    g_platform_guard->buf_release(plain, g_query_owner);
     return there;
 }
 
@@ -287,8 +287,8 @@ void query_crystals(const QueryRetentionContextOwnCtx *args)
             EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = text);
         }
     }
-    g_platform_guard->persistent_buf_release(list_entries.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(list_entries.path, g_query_owner);
+    g_platform_guard->buf_release(list_entries.number, g_query_owner);
+    g_platform_guard->buf_release(list_entries.path, g_query_owner);
     list_entries = (QueryRuns){NULL, NULL, 0u};
 }
 
@@ -347,7 +347,7 @@ int query_crystal_build(const QueryRetentionContextCtx *args)
     // build looks at it, and the words name its lines
     static char *s_objects_text;
     static const char *s_objects[QUERY_WORDS_MAX];
-    g_platform_guard->persistent_buf_release(s_objects_text, g_query_owner);
+    g_platform_guard->buf_release(s_objects_text, g_query_owner);
     s_objects_text = NULL;
     const unsigned int objects =
         EMBED_CALL(query_engine_objects, QueryNvccCtx, .engine = engine, .objects = s_objects, .text = &s_objects_text);

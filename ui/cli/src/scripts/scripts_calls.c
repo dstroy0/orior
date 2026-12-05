@@ -134,7 +134,7 @@ static void calls_files_read(const ScriptsCallsCtx *args)
         EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->answer,
                    .text_bytes = text, .length = size);
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)text, g_cli_scripts_owner);
+    g_platform_guard->buf_release((void *)(embed_word)text, g_cli_scripts_owner);
 }
 
 // files.write(path, text): the text written as the tree's file, null after
@@ -358,7 +358,7 @@ static char *calls_json_alloc(const ScriptsCallsCtx *args, unsigned long long *s
     *size = mmgr_line_ok(&written) ? written.at : 0ULL;
     if ((text != NULL) && !mmgr_line_ok(&written))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_scripts_owner);
+        g_platform_guard->buf_release(text, g_cli_scripts_owner);
         return NULL;
     }
     return text;
@@ -392,7 +392,7 @@ static void calls_server_start(const ScriptsCallsCtx *args)
                         EMBED_CALL(cli_servers_plugin_start_table.plugin_start, CliServersRootSinkCfg, .root = s_root,
                                    .sink = &sink, .err_msg = &err_msg, .id = args->id, .options = options,
                                    .length = length, .first_characters = first, .firsts = firsts);
-    g_platform_guard->persistent_buf_release(options, g_cli_scripts_owner);
+    g_platform_guard->buf_release(options, g_cli_scripts_owner);
     (void)mmgr_line_finish(&err_msg);
     if (started)
     {
@@ -429,7 +429,7 @@ EMBED_INLINE void calls_server_sent(const ScriptsCallsCtx *args)
                                         .wait = CLI_SCRIPTS_SERVER_WAIT_MS, .result = args->answer)
                            : EMBED_CALL(cli_servers_err_msg.plugin_notify, CliServersErrMsgCfg, .err_msg = &err_msg,
                                         .id = args->id, .length = length, .method = method, .params = params));
-    g_platform_guard->persistent_buf_release(params, g_cli_scripts_owner);
+    g_platform_guard->buf_release(params, g_cli_scripts_owner);
     (void)mmgr_line_finish(&err_msg);
     if (sent && args->asks_answer && (args->answer->at == before))
     {
@@ -564,7 +564,7 @@ EMBED_INLINE int calls_held(const ScriptsCallsCtx *args)
     params[args->size] = '\0';
     if (calls_held_added(args, right, request, params) == CLI_SCRIPTS_HELD)
     {
-        g_platform_guard->persistent_buf_release(params, g_cli_scripts_owner);
+        g_platform_guard->buf_release(params, g_cli_scripts_owner);
         return 0;
     }
     return 1;
@@ -619,7 +619,7 @@ EMBED_INLINE int calls_later(const ScriptsCallsCtx *args)
     if (!EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &later->thread))
     {
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = args->lsp);
-        g_platform_guard->persistent_buf_release(later, g_cli_scripts_owner);
+        g_platform_guard->buf_release(later, g_cli_scripts_owner);
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = &refusal_line,
                    .why = cli_message("scripts-calls.no-thread-call"));
         (void)EMBED_CALL(cli_lsp_answered_table.answered, CliLspAnsweredCfg, .lsp = args->lsp, .id = request,
@@ -723,7 +723,7 @@ EMBED_INLINE int calls_read_run(const ScriptsCallsCtx *args)
     const int answered =
         EMBED_CALL(calls_run, ScriptsCallsCtx, .id = args->id, .lsp = args->lsp, .params = args->params,
                    .size = args->size, .answer = args->answer, .json = &json, .root = root, .may_wait = args->may_wait);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     return answered;
 }
 
@@ -747,8 +747,8 @@ static void calls_later_run(void *context)
     (void)EMBED_CALL(cli_lsp_answered_table.answered, CliLspAnsweredCfg, .lsp = later->lsp, .id = later->request,
                      .result = answer_text, .size = mmgr_line_ok(&answer) ? answer.at : 0ULL, .err_msg = &err_msg);
     EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = later->lsp);
-    g_platform_guard->persistent_buf_release(answer_text, g_cli_scripts_owner);
-    g_platform_guard->persistent_buf_release(later, g_cli_scripts_owner);
+    g_platform_guard->buf_release(answer_text, g_cli_scripts_owner);
+    g_platform_guard->buf_release(later, g_cli_scripts_owner);
     platform_pool_pass_left(&pass);
 }
 
@@ -863,11 +863,11 @@ void cli_scripts_question_answered(const CliScriptsQuestionCfg *args)
                              .result = answer_text, .size = mmgr_line_ok(&answer) ? answer.at : 0ULL,
                              .err_msg = &err_msg);
             EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = held.lsp);
-            g_platform_guard->persistent_buf_release(held.params, g_cli_scripts_owner);
+            g_platform_guard->buf_release(held.params, g_cli_scripts_owner);
         }
         at += 1u;
     }
-    g_platform_guard->persistent_buf_release(answer_text, g_cli_scripts_owner);
+    g_platform_guard->buf_release(answer_text, g_cli_scripts_owner);
     // the question ends, and the next call that waits may show
     s_asking = 0;
 }

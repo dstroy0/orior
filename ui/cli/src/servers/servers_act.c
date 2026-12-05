@@ -157,7 +157,7 @@ EMBED_INLINE int act_file_written(const ActEditsCtx *args)
         }
         cli_view_file_close(&(CliViewAtCfg){.at = at});
     }
-    g_platform_guard->persistent_buf_release(edit, g_cli_servers_owner);
+    g_platform_guard->buf_release(edit, g_cli_servers_owner);
     return written;
 }
 
@@ -181,7 +181,7 @@ int cli_servers_edits_write(const CliServersEditsCfg *args)
     {
         *args->files_out = files;
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     return written;
 }
 
@@ -272,6 +272,6 @@ int cli_servers_edits_take(const CliServersEditsCfg *args)
                                                                       .columns = args->columns,
                                                                       .files_out = args->files_out,
                                                                       .err_msg = args->err_msg});
-    g_platform_guard->persistent_buf_release(take.copy, g_cli_servers_owner);
+    g_platform_guard->buf_release(take.copy, g_cli_servers_owner);
     return written;
 }

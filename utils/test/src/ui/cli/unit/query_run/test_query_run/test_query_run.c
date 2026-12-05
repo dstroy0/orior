@@ -209,14 +209,14 @@ void test_a_folders_runs_are_counted_to_the_query_while_in_use(void)
     QueryRuns runs;
     const int list_entries = EMBED_CALL(query_folder_runs_internal.runs_alloc, QueryFolderRunsCtx, .folder = folder, .runs = &runs);
     const unsigned long long in_use_during = mmgr_owner_in_use(g_query_owner);
-    g_platform_guard->persistent_buf_release(runs.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(runs.path, g_query_owner);
+    g_platform_guard->buf_release(runs.number, g_query_owner);
+    g_platform_guard->buf_release(runs.path, g_query_owner);
     *(&runs) = (QueryRuns){NULL, NULL, 0u};
     TEST_ASSERT_TRUE(list_entries);
     TEST_ASSERT_EQUAL_UINT(0u, runs.count);
     TEST_ASSERT_GREATER_THAN_UINT64(before, in_use_during);
     TEST_ASSERT_EQUAL_UINT64(before, mmgr_owner_in_use(g_query_owner));
-    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(in_use_during, mmgr_owner_hw(g_query_owner));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(in_use_during, mmgr_owner_high_water(g_query_owner));
 }
 
 void test_no_crystal_is_found_where_none_is_built(void)

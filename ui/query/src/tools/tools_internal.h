@@ -55,7 +55,7 @@ extern const char *const g_query_mmgr_link[];
 extern const QueryTool g_query_tools[];
 
 // a tool's sources and objects as the last walk of them listed them. The call releases them through
-// persistent_buf_release once the work on them ends (tools.c)
+// buf_release once the work on them ends (tools.c)
 extern QueryPaths g_query_c_sources;
 extern QueryPaths g_query_cxx_sources;
 extern QueryPaths g_query_tool_sources;

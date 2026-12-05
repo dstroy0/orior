@@ -29,7 +29,7 @@ CliSchemaWork *cli_schema_work_taken(void)
                     .nodes_max = CLI_SCHEMA_STORE_NODES_CAPACITY, .text_max = CLI_SCHEMA_STORE_TEXT_CAPACITY,
                     .owner = g_cli_code_owner))
     {
-        g_platform_guard->persistent_buf_release(work, g_cli_code_owner);
+        g_platform_guard->buf_release(work, g_cli_code_owner);
         return NULL;
     }
     return work;
@@ -38,10 +38,10 @@ CliSchemaWork *cli_schema_work_taken(void)
 void cli_schema_free(CliSchemaWork *work)
 {
     cli_schema_complete_free(work);
-    g_platform_guard->persistent_buf_release(work->read.node, g_cli_schema_owner);
-    g_platform_guard->persistent_buf_release(work->store.json.node,
+    g_platform_guard->buf_release(work->read.node, g_cli_schema_owner);
+    g_platform_guard->buf_release(work->store.json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work->store.json.node));
-    g_platform_guard->persistent_buf_release(work, g_cli_code_owner);
+    g_platform_guard->buf_release(work, g_cli_code_owner);
 }
 
 int cli_schema_reads(const CliSchemaCfg *args)
@@ -190,7 +190,7 @@ void cli_schema_check(const CliSchemaCfg *args)
         }
     }
     EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &work->found, .out = out);
-    g_platform_guard->persistent_buf_release(work->found.finding, g_cli_build_owner);
-    g_platform_guard->persistent_buf_release(starts, g_cli_build_owner);
+    g_platform_guard->buf_release(work->found.finding, g_cli_build_owner);
+    g_platform_guard->buf_release(starts, g_cli_build_owner);
     cli_schema_free(work);
 }

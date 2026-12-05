@@ -533,7 +533,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         }
         if (count == 0u)
         {
-            g_platform_guard->persistent_buf_release(text, g_cli_tests_pane_owner);
+            g_platform_guard->buf_release(text, g_cli_tests_pane_owner);
             cli_notice_post(&(CliNoticesCfg){.text = cli_message("tests.none-failed"), .failed = 0});
             return 0;
         }
@@ -569,7 +569,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
         }
         if (count == 0u)
         {
-            g_platform_guard->persistent_buf_release(text, g_cli_tests_pane_owner);
+            g_platform_guard->buf_release(text, g_cli_tests_pane_owner);
             cli_notice_post(&(CliNoticesCfg){.text = cli_message("tests.none"), .failed = 1});
             return 0;
         }
@@ -583,7 +583,7 @@ int cli_tests_pane_run(const CliTestsPaneCfg *args)
     const int started = EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = args->root,
                                    .supplied = s_supplied, .count = count, .parallel = s_parallel, .cover = args->cover,
                                    .sink = sink, .number = &number, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(text, g_cli_tests_pane_owner);
+    g_platform_guard->buf_release(text, g_cli_tests_pane_owner);
     if (!started)
     {
         s_running = 0;
@@ -926,7 +926,7 @@ static void tests_report_read(const CliEachJsonSizeCfg *args)
     {
         EMBED_CALL(tests_done, TestsPaneCtx, .json = json, .node = root);
     }
-    g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
+    g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
@@ -1017,7 +1017,7 @@ int cli_tests_pane_changed(const CliTestsPaneCfg *args)
         {
             tests_report_read(&(CliEachJsonSizeCfg){.context = NULL, .json = read + sizeof(size), .size = size});
         }
-        g_platform_guard->persistent_buf_release(read, g_cli_tests_pane_owner);
+        g_platform_guard->buf_release(read, g_cli_tests_pane_owner);
         (void)g_platform_guard->movable_buf_release(cell, g_cli_tests_pane_owner);
         changed = 1;
     }

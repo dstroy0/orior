@@ -337,9 +337,9 @@ static void platform_idle_each(void *context, void *at, size_t bytes)
     }
     idle->gap_passed = 1;
     const unsigned long long base = (unsigned long long)(uintptr_t)record->base;
-    const unsigned long long persistent_reach = base + (unsigned long long)mmgr_series_cellularum_persistent_hw(record);
+    const unsigned long long persistent_reach = base + (unsigned long long)mmgr_series_cellularum_persistent_high_water(record);
     const unsigned long long temporary_reach =
-        base + s_pool_bytes - (unsigned long long)mmgr_series_cellularum_temporary_hw(record);
+        base + s_pool_bytes - (unsigned long long)mmgr_series_cellularum_temporary_high_water(record);
     const unsigned long long low_end = (persistent_reach < to) ? persistent_reach : to;
     const unsigned long long high_from = (temporary_reach > from) ? temporary_reach : from;
     // a build that tracks no marks reads them as 0, and its gap goes back whole
@@ -495,7 +495,7 @@ unsigned long long platform_line_out_put(const char *bytes, unsigned long long l
 // of the pool. A program that needs more defines g_program_pool_bytes
 // MMgr tells the port of each give or growth that names an owner other than the cell's. The cell stays taken. The note
 // names both owners, and a reader then finds the give in the wrong place
-void mmgr_carcer_hw_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
+void mmgr_carcer_owner_misnamed(const CellOwner *named, const CellOwner *cell_owner, size_t bytes)
 {
     EMBED_ALIGN(MMGR_ALIGN_BYTES) char text[192];
     VerbaLinea line = mmgr_line_over(text, sizeof(text));
@@ -590,7 +590,7 @@ void platform_cell_released(void *cell, unsigned int place)
     // main returns gives back nothing
     if ((cell != NULL) && (place < (unsigned int)platform_place_count) && (s_pool_bytes != 0ULL))
     {
-        g_platform_guard->persistent_buf_release(cell, &mmgr_owner_table[place]);
+        g_platform_guard->buf_release(cell, &mmgr_owner_table[place]);
     }
 }
 

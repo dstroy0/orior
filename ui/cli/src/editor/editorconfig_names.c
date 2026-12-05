@@ -419,6 +419,6 @@ int cli_editorconfig_names(const CliEditorconfigPatternCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_editorconfig_names_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_cli_editor_owner);
     return done;
 }

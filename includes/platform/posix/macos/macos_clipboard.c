@@ -104,7 +104,7 @@ int cli_clipboard_files_append(const CliCountCtx *args)
     }
     const int put = mmgr_line_ok(&input) && EMBED_CALL(clipboard_run, PosixClipboardCtx, .words = s_words,
                                                        .input = input.out, .size = input.at, .out = NULL);
-    g_platform_guard->persistent_buf_release(input.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(input.out, g_cli_platform_owner);
     return put;
 }
 
@@ -151,7 +151,7 @@ unsigned int cli_clipboard_files_read(const CliEachCtx *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(paths.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(paths.out, g_cli_platform_owner);
     return count;
 }
 

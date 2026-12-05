@@ -129,7 +129,7 @@ int cli_review_share(const CliReviewOneCtx *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_review_owner);
+    g_platform_guard->buf_release(cell, g_cli_review_owner);
     // two texts of no lines contain all alike
     if (*longest == 0ULL)
     {

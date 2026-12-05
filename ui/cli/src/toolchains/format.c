@@ -23,10 +23,10 @@ CliFormatWorkState *cli_format_work_taken(void)
 
 void cli_format_work_given(CliFormatWorkState *work)
 {
-    g_platform_guard->persistent_buf_release(work->json.node,
+    g_platform_guard->buf_release(work->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work->json.node));
-    g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
-    g_platform_guard->persistent_buf_release(work, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(work, g_cli_toolchains_owner);
 }
 
 // A choice of a file's language: the extension in lower case, and the plugin chosen and where it came from
@@ -139,7 +139,7 @@ int cli_format_language_get(const CliFormatCfg *args)
 unsigned int cli_format_tool(const CliFormatLanguageCtx *args)
 {
     CliJson *const json = &args->work->json;
-    g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
+    g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
@@ -223,11 +223,11 @@ static int cli_format_program_get_with(const CliFormatLanguageCfg *args, CliForm
                                 .src = named,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_POOL_BYTES}) + 1u});
     }
-    g_platform_guard->persistent_buf_release(work->json.node,
+    g_platform_guard->buf_release(work->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
     work->settings = NULL;
     work->settings_size = 0ULL;
     return named != NULL;
@@ -344,11 +344,11 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
                                          .language = args->language, .err_msg = args->err_msg);
     if (tool == CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release(work->json.node,
+        g_platform_guard->buf_release(work->json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
+        g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
         work->settings = NULL;
         work->settings_size = 0ULL;
         return 0;
@@ -370,7 +370,7 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
     char (*const folders)[CLI_PATH_MAX_LEN] = cli_toolchains_path_allocated(&count, g_cli_toolchains_owner);
     EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = json, .tool = tool,
                .path_callback = (const char (*)[CLI_PATH_MAX_LEN])folders, .count = count, .found = &work->found);
-    g_platform_guard->persistent_buf_release(folders, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(folders, g_cli_toolchains_owner);
     char program[CLI_PATH_MAX_LEN];
     const char *const names[1] = {program_name};
     if ((work->found.folder[0] == '\0') ||
@@ -383,11 +383,11 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
                              .names = (const char *const[]){"program_name"},
                              .values = (const char *const[]){(tool_name != NULL) ? tool_name : program_name},
                              .count = 1u});
-        g_platform_guard->persistent_buf_release(work->json.node,
+        g_platform_guard->buf_release(work->json.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-        g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
+        g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
         work->settings = NULL;
         work->settings_size = 0ULL;
         return 0;
@@ -451,11 +451,11 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
                                    .folder = in_folder ? folder : NULL, .settings = settings, .count = 1u,
                                    .input = args->text, .length = args->length, .milliseconds_u64 = CLI_FORMAT_PATIENCE,
                                    .run_result = run_result, .err_msg = &unstarted);
-    g_platform_guard->persistent_buf_release(work->json.node,
+    g_platform_guard->buf_release(work->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(work->settings, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
     work->settings = NULL;
     work->settings_size = 0ULL;
     const int formatted = started && !run_result->stopped && (run_result->code == 0LL);

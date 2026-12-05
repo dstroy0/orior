@@ -439,7 +439,7 @@ int cli_db_lite_start(const CliDbFailureStatementCtx *args)
     const int fits = mmgr_line_ok(&query);
     const int answered = fits && EMBED_CALL(lite_query, DbLiteCtx, .lite = args->lite, .request = query.out,
                                             .size = query.at, .failure = args->failure);
-    g_platform_guard->persistent_buf_release(request, g_cli_db_owner);
+    g_platform_guard->buf_release(request, g_cli_db_owner);
     if (!fits)
     {
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,

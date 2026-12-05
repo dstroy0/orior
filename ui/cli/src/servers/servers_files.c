@@ -156,7 +156,7 @@ int cli_servers_open(const CliServersRootCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_servers_open_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    g_platform_guard->buf_release(cell, g_cli_servers_owner);
     return done;
 }
 
@@ -208,7 +208,7 @@ int cli_servers_change(const CliServersRootCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_servers_change_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    g_platform_guard->buf_release(cell, g_cli_servers_owner);
     return done;
 }
 
@@ -239,7 +239,7 @@ static int cli_servers_close_with(const CliServersPathOutErrMsgFromToCfg *args, 
         EMBED_CALL(cli_servers_path_size_root_sink_internal.check_own, CliServersPathSizeRootSinkCtx, .root = root,
                    .path = path, .text = disk, .size = read, .sink = &cell->sink);
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
+    g_platform_guard->buf_release((void *)(embed_word)mapped, g_cli_servers_owner);
     EMBED_CALL(cli_servers_path_lsp_internal.plugins_close, CliServersPathLspCtx, .path = path);
     // a file that the editor closes is the check's to give its server, in slices of the disk's text where it slices.
     // The code does not start a server that let go again to close it
@@ -267,7 +267,7 @@ int cli_servers_close(const CliServersPathOutErrMsgFromToCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_servers_close_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    g_platform_guard->buf_release(cell, g_cli_servers_owner);
     return done;
 }
 

@@ -171,7 +171,7 @@ int cli_view_tidy(const CliViewTidyCfg *args)
     const int applied =
         (tidied.count == 0u) || EMBED_CALL(cli_view_edits.apply, CliViewEditsCfg, .key = args->key,
                                            .edit = tidied.edits, .count = tidied.count, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(tidied.edits, g_cli_view_owner);
+    g_platform_guard->buf_release(tidied.edits, g_cli_view_owner);
     return applied;
 }
 
@@ -336,6 +336,6 @@ int cli_view_format(const CliViewFormatCfg *args)
         replaced = EMBED_CALL(cli_view_replace_table.replace, CliViewReplaceCfg, .key = args->key, .text = formatted,
                               .length = length, .err_msg = args->err_msg);
     }
-    g_platform_guard->persistent_buf_release(formatted, g_cli_view_owner);
+    g_platform_guard->buf_release(formatted, g_cli_view_owner);
     return replaced;
 }

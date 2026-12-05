@@ -206,7 +206,7 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
     EXACT_VALUE(moved);
     if (!EXACT_SCRATCH_VALID(moved))
     {
-        g_exact_guard->persistent_buf_release(order, g_exact_owner);
+        g_exact_guard->buf_release(order, g_exact_owner);
         return agreement_without_order(equal, positions, values, count, lag);
     }
     // The second pass: each position that stays moved one lag, and found by its hash
@@ -238,6 +238,6 @@ size_t orior_exact_agreement_using(int (*equal)(const OriorExactInteger *left, c
     }
 
     EXACT_VALUE_RELEASE(moved);
-    g_exact_guard->persistent_buf_release(order, g_exact_owner);
+    g_exact_guard->buf_release(order, g_exact_owner);
     return agreed;
 }

@@ -48,7 +48,7 @@ EMBED_INLINE unsigned int hints_capability(const ServersHintsCtx *args)
         EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
                    .json = args->capabilities_tree, .text = capabilities, .size = length, .nodes_more = 0u,
                    .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_servers_owner);
-    g_platform_guard->persistent_buf_release(capabilities, g_cli_servers_owner);
+    g_platform_guard->buf_release(capabilities, g_cli_servers_owner);
     return EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->capabilities_tree,
                       .object = root, .name = name);
 }
@@ -66,7 +66,7 @@ int cli_servers_capable(const CliServersServerCtx *args)
                                     .json_read = capabilities_tree, .node = member, .type = CFG_JSON_NULL) &&
                         !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                     .json_read = capabilities_tree, .node = member, .type = CFG_JSON_FALSE);
-    g_platform_guard->persistent_buf_release(capabilities_tree->node,
+    g_platform_guard->buf_release(capabilities_tree->node,
                                              mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -86,7 +86,7 @@ int cli_servers_capable_true(const CliServersServerCtx *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                       .json_read = capabilities_tree, .object = member, .name = args->inner),
                    .type = CFG_JSON_TRUE);
-    g_platform_guard->persistent_buf_release(capabilities_tree->node,
+    g_platform_guard->buf_release(capabilities_tree->node,
                                              mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -115,7 +115,7 @@ int cli_servers_capable_command(const CliServersServerCommandCtx *args)
         list_entries =
             (name != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = args->command, .cap = CLI_POOL_BYTES});
     }
-    g_platform_guard->persistent_buf_release(capabilities_tree->node,
+    g_platform_guard->buf_release(capabilities_tree->node,
                                              mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -179,7 +179,7 @@ int cli_servers_selection(const CliServersPathErrMsgOutCtx *args)
             EMBED_CALL(hints_selection_spans, CliEachTextLengthCfg, .context = &selection, .text = text,
                        .length = size);
         }
-        g_platform_guard->persistent_buf_release(text, g_cli_servers_owner);
+        g_platform_guard->buf_release(text, g_cli_servers_owner);
     }
     mmgr_line_ch(args->out, ']');
     return selection.done;

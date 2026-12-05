@@ -768,7 +768,7 @@ static int cli_flags_read(const CompileDbFlagsCtx *args)
     {
         EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = root, .relative = CLI_COMPILE_WRITTEN, .joined = path);
     }
-    g_platform_guard->persistent_buf_release(inputs.file, g_cli_compile_owner);
+    g_platform_guard->buf_release(inputs.file, g_cli_compile_owner);
     inputs = (CliInputs){0, NULL, 0u, 0u};
     CliStamped stamped = {"", 0ULL};
     const int there = EMBED_CALL(cli_compile_db_path_stamped_internal.compile_stamp, CliCompileDbPathStampedCtx,
@@ -866,10 +866,10 @@ static int cli_flags_read(const CompileDbFlagsCtx *args)
         EMBED_CALL(cli_flags_entries, CompileDbFlagsCtx, .read_state = &read_state, .json = &json, .entries = entries);
         EMBED_CALL(cli_flags_lift, CompileDbFlagsCtx, .read_state = &read_state);
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release(work, g_cli_compile_owner);
+    g_platform_guard->buf_release(work, g_cli_compile_owner);
     // the head counts the lists as the read positioned them, and gives the place of each list in the new cell
     saved.words = read_state.words;
     saved.givens = read_state.givens;
@@ -882,7 +882,7 @@ static int cli_flags_read(const CompileDbFlagsCtx *args)
     saved.text_at = saved.include_at + include_bytes;
     saved.text_used = read_state.text.at;
     const int put = EMBED_CALL(cli_flags_put, CompileDbFlagsCtx, .saved_read = &saved, .lists = lists);
-    g_platform_guard->persistent_buf_release(lists, g_cli_compile_owner);
+    g_platform_guard->buf_release(lists, g_cli_compile_owner);
     return put;
 }
 

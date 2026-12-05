@@ -117,7 +117,7 @@ static int views_sent(CliRemoteLink *link, unsigned int kind, const char *path, 
         g_platform_guard->temporary_buf_alloc(1ULL + path_bytes + size + 1ULL, g_cli_remote_owner);
     if ((message == NULL) || (link == NULL))
     {
-        g_platform_guard->persistent_buf_release(message, g_cli_remote_owner);
+        g_platform_guard->buf_release(message, g_cli_remote_owner);
         return 0;
     }
     // a kind is one byte
@@ -129,7 +129,7 @@ static int views_sent(CliRemoteLink *link, unsigned int kind, const char *path, 
     const int sent = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = link, .channel = CLI_REMOTE_VIEWS,
                                 .bytes = message, .size = 1ULL + path_bytes + size,
                                 .err_msg = &err_msg) == CLI_REMOTE_QUEUED;
-    g_platform_guard->persistent_buf_release(message, g_cli_remote_owner);
+    g_platform_guard->buf_release(message, g_cli_remote_owner);
     return sent;
 }
 
@@ -152,7 +152,7 @@ static int views_given(unsigned int kind, const char *path, const void *field, u
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const int given =
         cli_remote_mode_sent(CLI_REMOTE_VIEWS, message, 1ULL + path_bytes + size, &err_msg) == CLI_REMOTE_QUEUED;
-    g_platform_guard->persistent_buf_release(message, g_cli_remote_owner);
+    g_platform_guard->buf_release(message, g_cli_remote_owner);
     return given;
 }
 
@@ -325,7 +325,7 @@ int cli_remote_view_text(const char *path, CliRemoteViewEach each, void *context
         return CLI_REMOTE_VIEW_REFUSED;
     }
     each(context, copy, size);
-    g_platform_guard->persistent_buf_release(copy, g_cli_remote_owner);
+    g_platform_guard->buf_release(copy, g_cli_remote_owner);
     return CLI_REMOTE_VIEW_CAME;
 }
 
@@ -371,7 +371,7 @@ void cli_remote_view_input(const char *key, const CliViewInput *input)
     memor.cpy(
         &(MemoriaCfg){.dst = field + (VIEWS_NUMBERS * 8ULL) + name_bytes, .src = input->text, .bytes = text_bytes});
     (void)views_given(VIEWS_INPUT, path, field, size);
-    g_platform_guard->persistent_buf_release(field, g_cli_remote_owner);
+    g_platform_guard->buf_release(field, g_cli_remote_owner);
 }
 
 int cli_remote_view_save(const char *key, VerbaLinea *err_msg)
@@ -639,7 +639,7 @@ static void views_far_reported(const CliServerDiagnosticsCfg *args)
             .cell = args->report, .offset = 0ULL, .dst = bytes + 1ULL + path_bytes, .bytes = report_size});
     }
     cli_remote_far_queued(args->context, CLI_REMOTE_VIEWS, bytes, size);
-    g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
+    g_platform_guard->buf_release(bytes, g_cli_remote_owner);
 }
 
 // What the far end gives a far server: the link that its reports go to, the far tree, and the file's whole path. Then
@@ -712,7 +712,7 @@ void cli_remote_views_far_step(void)
             answer = EMBED_CALL(cli_remote.sent, CliRemoteCfg, .link = queued->link, .channel = queued->channel,
                                 .bytes = bytes, .size = queued->size, .err_msg = &err_msg);
         }
-        g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
+        g_platform_guard->buf_release(bytes, g_cli_remote_owner);
         busy = (answer == CLI_REMOTE_BUSY);
         if (!busy)
         {
@@ -828,12 +828,12 @@ void cli_remote_views_far_taken(CliRemoteLink *link, const char *root, const uns
         if ((text == NULL) ||
             (cli_view_file_open(root, path, CLI_REMOTE_VIEW_ROWS, CLI_REMOTE_VIEW_COLUMNS, NULL, &err_msg) < 0))
         {
-            g_platform_guard->persistent_buf_release((void *)(embed_word)text, g_cli_remote_owner);
+            g_platform_guard->buf_release((void *)(embed_word)text, g_cli_remote_owner);
             views_refused(link, path, &err_msg);
             return;
         }
         (void)views_sent(link, VIEWS_TEXT, path, text, text_size);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)text, g_cli_remote_owner);
+        g_platform_guard->buf_release((void *)(embed_word)text, g_cli_remote_owner);
         views_served(link, root, path, full, key, 1);
     }
     else if (bytes[0] == VIEWS_INPUT)

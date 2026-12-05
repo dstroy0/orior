@@ -57,7 +57,7 @@
 #define EXACT_VALUE(name_)                                                                                             \
     OriorExactInteger *const name_ =                                                                                   \
         (OriorExactInteger *)g_exact_guard->temporary_buf_alloc(sizeof(OriorExactInteger), g_exact_owner)
-#define EXACT_VALUE_RELEASE(name_) g_exact_guard->persistent_buf_release((name_), g_exact_owner)
+#define EXACT_VALUE_RELEASE(name_) g_exact_guard->buf_release((name_), g_exact_owner)
 #endif
 
 void orior_exact_zero(OriorExactInteger *value);

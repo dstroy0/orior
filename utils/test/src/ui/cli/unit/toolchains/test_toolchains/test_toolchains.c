@@ -85,7 +85,7 @@ static void reader_groups_read(char *out, unsigned long long capacity)
         mmgr_line_put(&line, (group != NULL) ? group : "");
     }
     (void)mmgr_line_finish(&line);
-    g_platform_guard->persistent_buf_release(json.node,
+    g_platform_guard->buf_release(json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -179,7 +179,7 @@ void test_a_read_the_cells_refuse_reports_no_chosen_folder(void)
     EMBED_CALL(cli_toolchains_context.chosen_each, CliToolchainsContextCfg, .each_callback = chosen_counted, .context = &reported);
     for (unsigned int at = 0u; at < fills; at += 1u)
     {
-        g_platform_guard->persistent_buf_release(s_fills[at], g_checks_owner);
+        g_platform_guard->buf_release(s_fills[at], g_checks_owner);
     }
     TEST_ASSERT_EQUAL_UINT(0u, reported);
 }
@@ -234,7 +234,7 @@ void test_the_jobs_need_git_bash_and_python(void)
             mmgr_line_put(&line, (id != NULL) ? id : "");
         }
     }
-    g_platform_guard->persistent_buf_release(json.node,
+    g_platform_guard->buf_release(json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -302,7 +302,7 @@ void test_the_next_search_reads_what_was_stored(void)
     EMBED_CALL(cli_toolchains_versions.check, CliToolchainsVersionsCfg, .versions = 0, .seen = NULL, .context_read = NULL, .out = &out);
     char (*const path)[CLI_PATH_MAX_LEN] = cli_toolchains_path_allocated(&count, g_checks_owner);
     const int cached = EMBED_CALL(cli_toolchains_id_internal.found_cache, CliToolchainsIdCtx, .id = "git", .path_callback = (const char (*)[CLI_PATH_MAX_LEN])path, .count = count, .found = &found);
-    g_platform_guard->persistent_buf_release(path, g_checks_owner);
+    g_platform_guard->buf_release(path, g_checks_owner);
     TEST_ASSERT_TRUE(cached);
 }
 
@@ -349,7 +349,7 @@ void test_the_manifest_reads_and_each_id_is_one_tool_with_a_program_and_an_https
             paged = paged && (address != NULL) && cellul.starts(&(CatenaFinitaCfg){.src = address, .other = "https://", .cap = CLI_POOL_BYTES});
         }
     }
-    g_platform_guard->persistent_buf_release(json.node,
+    g_platform_guard->buf_release(json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -538,7 +538,7 @@ void test_a_tool_in_a_chosen_folder_is_found_there_first(void)
     const unsigned int tool = EMBED_CALL(cli_toolchains_json_manifest.tool, CliToolchainsJsonManifestCfg, .json_out = &json, .manifest = EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &json, .nodes_more = 0u, .text_more = 0ULL), .id = "ghdl", .err_msg = &err_msg);
     CliFound found;
     EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = tool, .path_callback = NULL, .count = 0u, .found = &found);
-    g_platform_guard->persistent_buf_release(json.node,
+    g_platform_guard->buf_release(json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -564,7 +564,7 @@ void test_the_path_a_step_runs_with_begins_with_the_folders_append_ahead_each_on
     const int first = cellul.starts(&(CatenaFinitaCfg){.src = path, .other = ahead[0], .cap = CLI_POOL_BYTES}) && (path[length] == TOOLCHAINS_SEPARATOR[0]);
     const int once = cellul.find(&(CatenaFinitaCfg){.src = path + length, .cap = CLI_POOL_BYTES, .other = ahead[0], .other_cap = CLI_POOL_BYTES}) == NULL;
     const int goes_on = path[length + 1u] != '\0';
-    g_platform_guard->persistent_buf_release(path, g_checks_owner);
+    g_platform_guard->buf_release(path, g_checks_owner);
     TEST_ASSERT_TRUE(first);
     TEST_ASSERT_TRUE(once);
     TEST_ASSERT_TRUE(goes_on);

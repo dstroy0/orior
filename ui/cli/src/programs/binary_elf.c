@@ -558,7 +558,7 @@ EMBED_INLINE unsigned int cli_library_loaded(const BinaryElfCtx *args)
                            .name = loaded->needed[at], .by = library->name, .origin = more_origin, .dynamic = loaded);
         }
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)more, g_cli_programs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)more, g_cli_programs_owner);
     return queued;
 }
 
@@ -646,7 +646,7 @@ int cli_binary_elf_read(const CliBinaryPathReportCfg *args)
     const int read =
         EMBED_CALL(cli_elf_read, BinaryElfCtx, .read_state = &read_state, .bytes = args->bytes, .size = args->size,
                    .path = args->path, .report = args->report, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(read_state.queue, g_cli_programs_owner);
-    g_platform_guard->persistent_buf_release(cell, g_cli_programs_owner);
+    g_platform_guard->buf_release(read_state.queue, g_cli_programs_owner);
+    g_platform_guard->buf_release(cell, g_cli_programs_owner);
     return read;
 }

@@ -281,7 +281,7 @@ EMBED_INLINE const CarcerMovableEntry *cell_grown(const DbPaneTreeCtx *args)
         .cell = (const CarcerMovableEntry *)args->name, .offset = 0ULL, .dst = copied, .bytes = args->at});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = args->at});
-    g_platform_guard->persistent_buf_release(copied, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(copied, g_cli_db_pane_owner);
     return grown;
 }
 
@@ -465,8 +465,8 @@ static int cli_db_pane_level_read_run(const CliDbPaneCtx *args)
                                                                       .src = &node,
                                                                       .bytes = sizeof(CliDbPaneNode)});
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_db_pane_owner);
-    g_platform_guard->persistent_buf_release(answer, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_db_pane_owner);
+    g_platform_guard->buf_release(answer, g_cli_db_pane_owner);
     if (!stored)
     {
         return 0;

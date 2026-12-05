@@ -297,8 +297,8 @@ static void files_remote_child(void *context, const char *name, const char *path
 static void list_release(CliListing *listing)
 {
     EMBED_CALL(cli_files_bytes_internal.clear, CliFilesBytesCtx, .files = &listing->folders);
-    g_platform_guard->persistent_buf_release(listing->item, g_cli_editor_owner);
-    g_platform_guard->persistent_buf_release(listing, g_cli_editor_owner);
+    g_platform_guard->buf_release(listing->item, g_cli_editor_owner);
+    g_platform_guard->buf_release(listing, g_cli_editor_owner);
 }
 
 CliFileEntries *cli_files_entries_alloc(const CliFilesEntriesCfg *args)
@@ -443,7 +443,7 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
                                : NULL;
     if ((entries->count != 0u) && (cell == NULL))
     {
-        g_platform_guard->persistent_buf_release(entries, g_cli_editor_owner);
+        g_platform_guard->buf_release(entries, g_cli_editor_owner);
         mmgr_line_put(args->err_msg, cli_message("files-list.not-enough-memory-folder-2"));
         return 0;
     }
@@ -466,7 +466,7 @@ int cli_files_entries_each(const CliFilesEntriesCfg *args)
     }
     const CliFilesListed listed = {cell, entries->count, rows_bytes};
     // the module lets its work go before the entries go to the caller
-    g_platform_guard->persistent_buf_release(entries, g_cli_editor_owner);
+    g_platform_guard->buf_release(entries, g_cli_editor_owner);
     args->each(&(CliFilesListedEachCfg){.context = args->context, .listed = &listed});
     if (cell != NULL)
     {
@@ -641,7 +641,7 @@ void cli_files_explorer_end(void)
         FilesExplorerFolder folder = {NULL, NULL, 0};
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_explorer, .offset = (embed_word)at * sizeof(folder), .dst = &folder, .bytes = sizeof(folder)});
-        g_platform_guard->persistent_buf_release(folder.entries, g_cli_editor_owner);
+        g_platform_guard->buf_release(folder.entries, g_cli_editor_owner);
     }
     if (s_explorer != NULL)
     {
@@ -821,7 +821,7 @@ void cli_files_explorer_refresh(void)
     }
     if (open != NULL)
     {
-        g_platform_guard->persistent_buf_release(open, g_cli_editor_owner);
+        g_platform_guard->buf_release(open, g_cli_editor_owner);
     }
 }
 

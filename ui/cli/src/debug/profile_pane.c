@@ -371,7 +371,7 @@ static void profile_table_build(void)
     if ((text == NULL) || !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                               .cell = s_pane.counts, .offset = 0ULL, .dst = text, .bytes = s_pane.counts_size}))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_profile_pane_owner);
+        g_platform_guard->buf_release(text, g_cli_profile_pane_owner);
         return;
     }
     text[s_pane.counts_size] = '\0';
@@ -440,10 +440,10 @@ static void profile_table_build(void)
                 (void)g_platform_guard->movable_buf_release(cell, g_cli_profile_pane_owner);
             }
         }
-        g_platform_guard->persistent_buf_release(functions, g_cli_profile_pane_owner);
+        g_platform_guard->buf_release(functions, g_cli_profile_pane_owner);
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_profile_pane_owner);
-    g_platform_guard->persistent_buf_release(text, g_cli_profile_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_profile_pane_owner);
+    g_platform_guard->buf_release(text, g_cli_profile_pane_owner);
 }
 
 // the function `at` of the table into `functions`. 1, or 0 where there is none
@@ -637,7 +637,7 @@ EMBED_INLINE int profile_event_read(const ProfilePaneCtx *args)
         }
         changed = 1;
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_profile_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_profile_pane_owner);
     return changed;
 }
 
@@ -766,7 +766,7 @@ int cli_profile_pane_step(const CliProfilePaneCfg *args)
                 EMBED_CALL(profile_event_read, ProfilePaneCtx, .text = read + sizeof(head), .length = head.size) ||
                 changed;
         }
-        g_platform_guard->persistent_buf_release(read, g_cli_profile_pane_owner);
+        g_platform_guard->buf_release(read, g_cli_profile_pane_owner);
         (void)g_platform_guard->movable_buf_release(cell, g_cli_profile_pane_owner);
     }
     return changed;

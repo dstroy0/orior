@@ -290,7 +290,7 @@ EMBED_INLINE int serve_may_join(const InterfaceServeCtx *args)
         args->joined->has_peer && ((args->joined->peer == supplied) ||
                                    EMBED_CALL(cli_container_root_id.under, CliContainerRootIdCfg, .root = supplied,
                                               .id = args->joined->peer, .parents = parents, .count = count));
-    g_platform_guard->persistent_buf_release(parents, g_cli_ipc_owner);
+    g_platform_guard->buf_release(parents, g_cli_ipc_owner);
     if (!under)
     {
         cli_message_put(&(CliMessageCfg){.id = "interface-serve.key-given-another-process",

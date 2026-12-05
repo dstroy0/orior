@@ -117,7 +117,7 @@ int cli_sea_copy(const CliSeaSystemCfg *args)
             EMBED_CALL(sea_fail, WindowsSeaCtx, .path = fused, .how = "files.not-written", .err_msg = err_msg);
         }
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)made, (g_cli_sea_owner));
+    g_platform_guard->buf_release((void *)(embed_word)made, (g_cli_sea_owner));
     if (done && !EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = fused, .to = args->output))
     {
         return EMBED_CALL(sea_fail, WindowsSeaCtx, .path = args->output, .how = "files.not-replaced",

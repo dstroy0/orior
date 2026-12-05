@@ -80,7 +80,7 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
         memor.cpy(&(MemoriaCfg){.dst = chosen_path, .src = catalogs->path[chosen], .bytes = CLI_PATH_MAX_LEN});
     }
     const int found = chosen < catalogs->count;
-    g_platform_guard->persistent_buf_release(catalogs, g_cli_gradle_owner);
+    g_platform_guard->buf_release(catalogs, g_cli_gradle_owner);
     if (!found)
     {
         return;
@@ -95,7 +95,7 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
         EMBED_CALL(cli_json_tree_size.utf8_valid, CliJsonTreeSizeCfg, .bytes = (const char *)catalog, .size = read) &&
         EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases, CliVersionCatalogTextSizeAliasesCtx,
                    .text = (const char *)catalog, .size = read, .aliases = &aliases);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)catalog, g_cli_gradle_owner);
+    g_platform_guard->buf_release((void *)(embed_word)catalog, g_cli_gradle_owner);
     if (!whole)
     {
         return;
@@ -126,8 +126,8 @@ EMBED_INLINE void complete_catalog(const GradleCompleteCtx *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(aliases.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(aliases.alias, g_cli_versions_owner);
+    g_platform_guard->buf_release(aliases.text, g_cli_versions_owner);
+    g_platform_guard->buf_release(aliases.alias, g_cli_versions_owner);
     aliases.alias = NULL;
     aliases.text = NULL;
     aliases.count = 0u;
@@ -188,7 +188,7 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
     EMBED_CALL(cli_gradle_text_size_class_of_internal.classes, CliGradleTextSizeClassOfCtx, .text = text,
                .size = args->at, .class_of = before);
     const int open = (args->at > 0u) && (before[args->at - 1u] != CLI_GRADLE_CODE) && (text[args->at - 1u] != '\n');
-    g_platform_guard->persistent_buf_release(before, g_cli_gradle_owner);
+    g_platform_guard->buf_release(before, g_cli_gradle_owner);
     const unsigned long long token = EMBED_CALL(cli_builds_text_at.build_run_before, CliBuildsTextAtCfg, .text = text,
                                                 .at = args->at, .of = complete_chain_character);
     const char *const dot =
@@ -264,7 +264,7 @@ void cli_gradle_complete(const CliGradleTextCtx *args)
             EMBED_CALL(cli_gradle_lines_internal.declare, CliGradleLinesCtx, .script = script, .lines = &lines);
             EMBED_CALL(complete_declare, GradleCompleteCtx, .script = script, .items = items);
         }
-        g_platform_guard->persistent_buf_release(starts, g_cli_gradle_owner);
+        g_platform_guard->buf_release(starts, g_cli_gradle_owner);
     }
     else
     {

@@ -794,7 +794,7 @@ CliItem *cli_items_alloc(const CliMenusCfg *args)
 
 static void cli_items_release_run(const CliMenusCfg *args)
 {
-    g_platform_guard->persistent_buf_release(args->items, g_cli_command_line_owner);
+    g_platform_guard->buf_release(args->items, g_cli_command_line_owner);
 }
 
 // One cli_items_release as a job: what the caller asks

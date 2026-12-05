@@ -484,5 +484,5 @@ void cli_purpose_first_comment(const CliPurposePathTextCfg *args)
         EMBED_CALL(cli_comment_read, PurposeCommentCtx, .work_state = &work_state, .path = args->path,
                    .text = args->text, .out = args->out);
     }
-    g_platform_guard->persistent_buf_release(work_state.line, g_cli_purpose_owner);
+    g_platform_guard->buf_release(work_state.line, g_cli_purpose_owner);
 }

@@ -931,7 +931,7 @@ EMBED_INLINE void terminal_paste(const TerminalCtx *args)
     {
         EMBED_CALL(terminal_send, TerminalCtx, .bytes = text, .size = line.at);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_terminal_owner);
+    g_platform_guard->buf_release(text, g_cli_terminal_owner);
 }
 
 int cli_terminal_tabs_run(const CliTerminalTabsCfg *args)
@@ -1144,7 +1144,7 @@ static int terminal_prints_drained(void)
             EMBED_CALL(terminal_printed_write, TerminalCtx, .tab = tab, .bytes = text, .size = print.length);
         }
         printed = printed || (tab != NULL);
-        g_platform_guard->persistent_buf_release(text, g_cli_terminal_owner);
+        g_platform_guard->buf_release(text, g_cli_terminal_owner);
     }
     return printed;
 }
@@ -1382,7 +1382,7 @@ EMBED_INLINE void terminal_point(const TerminalCtx *args)
         (units != NULL) ? EMBED_CALL(cli_terminal_xterm_column_unit, CliTerminalXtermUnitsCfg, .units = units,
                                      .count = count, .column = (unsigned int)args->column)
                         : args->column;
-    g_platform_guard->persistent_buf_release(units, g_cli_terminal_owner);
+    g_platform_guard->buf_release(units, g_cli_terminal_owner);
     const CliViewInput pointed = {.type = CLI_VIEW_POINTER,
                                   .pointer = args->pointer,
                                   .row = args->row,
@@ -1550,7 +1550,7 @@ EMBED_INLINE void terminal_place_save(void)
         (void)cli_state_value_save(
             &(CliStateValueCfg){.folder = folder, .key = TERMINAL_PLACE_KEY, .value = text, .err_msg = &err_msg});
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_terminal_owner);
+    g_platform_guard->buf_release(text, g_cli_terminal_owner);
 }
 
 int cli_terminal_tabs_step(void)
@@ -1717,7 +1717,7 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
         (cli_state_entry_value(&(CliStateEntryCfg){
              .entries = args->entries, .key = TERMINAL_PLACE_KEY, .out = place, .capacity = size + 1ULL}) == NULL))
     {
-        g_platform_guard->persistent_buf_release(place, g_cli_terminal_owner);
+        g_platform_guard->buf_release(place, g_cli_terminal_owner);
         return;
     }
     unsigned long long at = 0ULL;
@@ -1770,7 +1770,7 @@ void cli_terminal_tabs_restore(const CliTerminalTabsCfg *args)
     {
         EMBED_CALL(terminal_toggle, TerminalCtx, .on = 1);
     }
-    g_platform_guard->persistent_buf_release(place, g_cli_terminal_owner);
+    g_platform_guard->buf_release(place, g_cli_terminal_owner);
     terminal_dirty();
 }
 
@@ -1788,7 +1788,7 @@ void cli_terminal_tabs_end(void)
         {
             break;
         }
-        g_platform_guard->persistent_buf_release(text, g_cli_terminal_owner);
+        g_platform_guard->buf_release(text, g_cli_terminal_owner);
     }
     terminal_place_save();
     // the call fits no tab as the tabs close. Thus the fresh tab that the last close leaves reads back no history that

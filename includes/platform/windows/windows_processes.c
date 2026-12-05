@@ -49,7 +49,7 @@ EMBED_INLINE void processes_utf8(const WindowsProcessesCtx *args)
 // the line that process `pid` started with. It is a counted string: its length in bytes first, the address of its
 // text after, and the text after that in the same capacity. The call reads it into a cell of the bytes that the
 // system reports. The return is the line as UTF-8 in a cell of its own, or NULL where the call cannot read it. The
-// caller gives the cell back with g_platform_guard->persistent_buf_release
+// caller gives the cell back with g_platform_guard->buf_release
 EMBED_INLINE char *processes_command_get(const WindowsProcessesCtx *args)
 {
     const HANDLE process = OpenProcess(CLI_PROCESS_QUERY_LIMITED, FALSE, args->pid);
@@ -90,7 +90,7 @@ EMBED_INLINE char *processes_command_get(const WindowsProcessesCtx *args)
                        .capacity = (int)((3u * length) + 1u));
         }
     }
-    g_platform_guard->persistent_buf_release(base, g_cli_platform_owner);
+    g_platform_guard->buf_release(base, g_cli_platform_owner);
     CloseHandle(process);
     return command;
 }
@@ -123,7 +123,7 @@ void cli_processes_each(const CliContextCtx *args)
         EMBED_CALL(args->each_callback, CliEachPidNameCommandCfg, .context = args->context,
                    .pid = (unsigned int)entry.th32ProcessID, .name = s_name,
                    .command = (command != NULL) ? command : "");
-        g_platform_guard->persistent_buf_release(command, g_cli_platform_owner);
+        g_platform_guard->buf_release(command, g_cli_platform_owner);
     }
     CloseHandle(snapshot);
 }

@@ -86,8 +86,8 @@ void test_a_librarys_alias_reads_its_module_and_version(void)
     const CliVersionsAlias *const library = first_alias(CLI_VERSIONS_LIBRARIES);
     CLI_TEST_ASSERT_TEXT("groovy-core", s_aliases.text + library->alias_at, library->alias_size);
     CLI_TEST_ASSERT_TEXT("org.codehaus.groovy:groovy, version groovy", s_aliases.text + library->about_at, library->about_size);
-    g_platform_guard->persistent_buf_release(s_aliases.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(s_aliases.alias, g_cli_versions_owner);
+    g_platform_guard->buf_release(s_aliases.text, g_cli_versions_owner);
+    g_platform_guard->buf_release(s_aliases.alias, g_cli_versions_owner);
     s_aliases.alias = NULL;
     s_aliases.text = NULL;
     s_aliases.count = 0u;
@@ -100,8 +100,8 @@ void test_a_bundles_alias_reads_its_libraries(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_version_catalog_text_size_aliases_internal.versions_aliases, CliVersionCatalogTextSizeAliasesCtx, .text = s_catalog, .size = sizeof(s_catalog) - 1u, .aliases = &s_aliases));
     const CliVersionsAlias *const bundle = first_alias(CLI_VERSIONS_BUNDLES);
     CLI_TEST_ASSERT_TEXT("groovy-core, groovy-jsn", s_aliases.text + bundle->about_at, bundle->about_size);
-    g_platform_guard->persistent_buf_release(s_aliases.text, g_cli_versions_owner);
-    g_platform_guard->persistent_buf_release(s_aliases.alias, g_cli_versions_owner);
+    g_platform_guard->buf_release(s_aliases.text, g_cli_versions_owner);
+    g_platform_guard->buf_release(s_aliases.alias, g_cli_versions_owner);
     s_aliases.alias = NULL;
     s_aliases.text = NULL;
     s_aliases.count = 0u;
@@ -193,5 +193,5 @@ void test_every_catalogs_memory_is_released(void)
 {
     (void)catalog_findings();
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_versions_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_versions_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_versions_owner));
 }

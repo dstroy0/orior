@@ -161,13 +161,13 @@ unsigned int cli_recording_thread_name(const CliRecordingIndexCtx *args);
 // the recorded run's raise at `index`, read the same way (recording_read.c)
 CliRecordedRaise cli_recording_raise(const CliRecordingIndexCtx *args);
 // the line record that starts at byte `at` of the recorded run, read into `json`, a tree sized to it in a cell of the
-// call's own. The caller gives the cell back with g_platform_guard->persistent_buf_release. The record's array goes
+// call's own. The caller gives the cell back with g_platform_guard->buf_release. The record's array goes
 // into `record`, CLI_JSON_NONE where it is none (recording_read.c)
 void cli_recording_record(const CliRecordingCtx *args);
 // the last step of frame `serial` at or before step `at`, CLI_RECORDING_NO_STEP for none (recording_replay.c)
 unsigned int cli_recording_last_get(const CliRecordingAtCtx *args);
 // the values of frame `serial`'s names as step `at` was about to run, by name, `max` of them at max. They are in a cell
-// of their count into `reserved`, which g_platform_guard->persistent_buf_release gives back. Returns their count
+// of their count into `reserved`, which g_platform_guard->buf_release gives back. Returns their count
 // (recording_values.c)
 unsigned int cli_recording_values(const CliRecordingAtCtx *args);
 // the frames at step `at`, the innermost first, each frame's number and the step of its line then. Returns their count

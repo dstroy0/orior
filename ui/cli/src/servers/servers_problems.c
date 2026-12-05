@@ -204,7 +204,7 @@ static void problems_file_built(const ProblemsCtx *args)
                                                                           .bytes = sizeof(items[at])});
         }
     }
-    g_platform_guard->persistent_buf_release(items, g_cli_servers_owner);
+    g_platform_guard->buf_release(items, g_cli_servers_owner);
     char path[CLI_PATH_MAX_LEN];
     const unsigned long long length = EMBED_CALL(problems_path, ProblemsCtx, .report = args->report, .out = path);
     args->file->name = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = path,
@@ -750,7 +750,7 @@ static void problems_files_checked(const CliFilesEachCfg *view)
     const CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = args->root});
     (void)EMBED_CALL(cli_servers_root_sink_count.check_tree, CliServersRootSinkCountCfg, .root = args->root,
                      .files = paths, .count = files->count, .sink = &sink);
-    g_platform_guard->persistent_buf_release(cell, g_cli_servers_owner);
+    g_platform_guard->buf_release(cell, g_cli_servers_owner);
 }
 
 void cli_servers_problems_check(const CliServersProblemsCfg *args)

@@ -20,7 +20,7 @@ typedef struct
     unsigned int length;
 } CliRequiredName;
 
-// The names a folder requires and their texts, each in a cell at their max, released through persistent_buf_release
+// The names a folder requires and their texts, each in a cell at their max, released through buf_release
 typedef struct
 {
     CliRequiredName *name;

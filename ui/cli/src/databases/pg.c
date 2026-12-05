@@ -295,7 +295,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
         mmgr_line_finish(&err_msg);
         EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = failure, .message = why);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
-        mmgr_zero_buf(pg, sizeof(*pg));
+        mmgr_buf_zero(pg, sizeof(*pg));
         cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
@@ -306,7 +306,7 @@ CliPg *cli_pg_connect(const CliPgHostCfg *args)
     {
         EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &pg->socket);
         // the password lies in the link's record, zeroed as it closes. Then its place goes free
-        mmgr_zero_buf(pg, sizeof(*pg));
+        mmgr_buf_zero(pg, sizeof(*pg));
         cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
         return NULL;
     }
@@ -322,6 +322,6 @@ void cli_pg_close(const CliPgFailureSqlCfg *args)
     EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &args->pg->socket);
     // the password lies in the link's record, zeroed as it closes. Then its place goes free
     const unsigned int place = args->pg->place;
-    mmgr_zero_buf(args->pg, sizeof(*args->pg));
+    mmgr_buf_zero(args->pg, sizeof(*args->pg));
     cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_stamps[place]);
 }

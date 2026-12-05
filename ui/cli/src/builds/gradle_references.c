@@ -226,7 +226,7 @@ EMBED_INLINE void references_one(const GradleReferencesCtx *args)
                    .title = &title, .lines = lines, .from = from[path_from], .to = to[args->count - 1u],
                    .text = adjacent.adjacent[at], .size = adjacent.adjacent_size[at]);
     }
-    g_platform_guard->persistent_buf_release(accessors, g_cli_gradle_owner);
+    g_platform_guard->buf_release(accessors, g_cli_gradle_owner);
 }
 
 void cli_gradle_references(const CliVersionCatalogLinesCtx *args)

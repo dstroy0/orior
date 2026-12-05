@@ -216,11 +216,11 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         !EMBED_CALL(cli_shape_languages_internal.tokens, CliShapeLanguagesCtx, .language = args->language, .src = src,
                     .size = args->size, .tokens = &work_state->code, .holes = NULL))
     {
-        g_platform_guard->persistent_buf_release(work_state->matcher.ends, g_cli_shape_owner);
+        g_platform_guard->buf_release(work_state->matcher.ends, g_cli_shape_owner);
         work_state->matcher.ends = NULL;
         work_state->matcher.ends_top = 0u;
         work_state->matcher.ends_capacity = 0u;
-        g_platform_guard->persistent_buf_release(work_state, g_cli_shape_owner);
+        g_platform_guard->buf_release(work_state, g_cli_shape_owner);
         return;
     }
     work_state->matcher.src = src;
@@ -276,12 +276,12 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
             found.with_size = with.at;
         }
         EMBED_CALL(args->each, CliShapeEachCfg, .context = args->context, .found = &found);
-        g_platform_guard->persistent_buf_release(with.out, g_cli_shape_owner);
+        g_platform_guard->buf_release(with.out, g_cli_shape_owner);
         at = end;
     }
-    g_platform_guard->persistent_buf_release(work_state->matcher.ends, g_cli_shape_owner);
+    g_platform_guard->buf_release(work_state->matcher.ends, g_cli_shape_owner);
     work_state->matcher.ends = NULL;
     work_state->matcher.ends_top = 0u;
     work_state->matcher.ends_capacity = 0u;
-    g_platform_guard->persistent_buf_release(work_state, g_cli_shape_owner);
+    g_platform_guard->buf_release(work_state, g_cli_shape_owner);
 }

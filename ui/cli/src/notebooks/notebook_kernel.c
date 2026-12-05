@@ -69,7 +69,7 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
         {
             break;
         }
-        g_platform_guard->persistent_buf_release(specs, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(specs, g_cli_notebook_open_owner);
         specs = NULL;
         bytes *= 2ULL;
     }
@@ -83,7 +83,7 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
     const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
                                          .json = &json, .text = specs, .size = out.at, .err_msg = &err_msg,
                                          .owner = g_cli_notebook_open_owner, .nodes_more = 0u, .text_more = 0ULL);
-    g_platform_guard->persistent_buf_release(specs, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(specs, g_cli_notebook_open_owner);
     const unsigned int count = (root != CLI_JSON_NONE) ? json.node[root].count : 0u;
     static const char *const s_fields[4] = {"name", "display_name", "language", "install"};
     // the rows positioned in a cell of this call, each text cut to its field, then written once into the kernels' cell
@@ -131,8 +131,8 @@ EMBED_INLINE void kernels_read(const NotebookKernelCtx *args)
                                 .src = positioned,
                                 .bytes = (unsigned long long)at * sizeof(*positioned)});
     }
-    g_platform_guard->persistent_buf_release(positioned, g_cli_notebook_open_owner);
-    g_platform_guard->persistent_buf_release(json.node, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(positioned, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(json.node, g_cli_notebook_open_owner);
 }
 
 // the kernel row `name`, else the first of the model's language that lacks nothing: its place, CLI_NOTEBOOK_NONE for
@@ -218,7 +218,7 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
     CliKernelSpec *const spec = g_platform_guard->temporary_buf_alloc(sizeof(CliKernelSpec), g_cli_notebook_open_owner);
     if ((spec == NULL) || !EMBED_CALL(cli_jupyter_name.spec_by_name, CliJupyterNameCfg, .name = row.name, .spec = spec))
     {
-        g_platform_guard->persistent_buf_release(spec, g_cli_notebook_open_owner);
+        g_platform_guard->buf_release(spec, g_cli_notebook_open_owner);
         cli_message_put(&(CliMessageCfg){.id = "notebook-kernel.no-kernel-s-spec",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"name"},
@@ -247,7 +247,7 @@ EMBED_INLINE int kernel_started(const NotebookKernelCtx *args)
     model->state = CLI_NOTEBOOK_KERNEL_STARTING;
     model->kernel = EMBED_CALL(cli_jupyter_spec.start, CliJupyterSpecCfg, .spec_read = spec, .folder = folder,
                                .recv = cli_notebook_model_received, .context = model, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(spec, g_cli_notebook_open_owner);
+    g_platform_guard->buf_release(spec, g_cli_notebook_open_owner);
     model->state = (model->kernel != NULL) ? CLI_NOTEBOOK_KERNEL_IDLE : CLI_NOTEBOOK_KERNEL_NONE;
     if (model->kernel == NULL)
     {

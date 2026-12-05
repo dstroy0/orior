@@ -225,7 +225,7 @@ void tearDown(void)
 void test_a_look_stores_only_the_files_it_read_and_a_second_look_stores_no_more(void)
 {
     cmake_refreshed();
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_compile_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_compile_owner));
     TEST_ASSERT_NOT_EQUAL(0ULL, s_in_use_after_first);
     TEST_ASSERT_EQUAL_UINT64(s_in_use_after_first, s_in_use_after_second);
 }

@@ -1010,7 +1010,7 @@ EMBED_INLINE void owner_request(const PosixClipboardCtx *args)
                              .property = property, .property_type = type, .format = 8u, .bytes = sent,
                              .size = s_owner.size[place]);
         }
-        g_platform_guard->persistent_buf_release(sent, g_cli_platform_owner);
+        g_platform_guard->buf_release(sent, g_cli_platform_owner);
         EMBED_CALL(owner_notify, PosixClipboardCtx, .request = args->request, .property = property);
         return;
     }
@@ -1073,7 +1073,7 @@ EMBED_INLINE void owner_piece_send(const PosixClipboardCtx *args)
     (void)EMBED_CALL(x11_property_append, PosixClipboardCtx, .x11 = &s_owner.x11, .window = s_owner.requestor,
                      .property = s_owner.property, .property_type = s_owner.type, .format = 8u,
                      .bytes = (sent != NULL) ? sent : "", .size = (sent != NULL) ? piece : 0ULL);
-    g_platform_guard->persistent_buf_release(sent, g_cli_platform_owner);
+    g_platform_guard->buf_release(sent, g_cli_platform_owner);
     s_owner.sent += piece;
     s_owner.sending = piece > 0ULL;
 }
@@ -1180,7 +1180,7 @@ int cli_clipboard_text_read(const CliCtx *args)
                 .cell = s_owner.content[CLI_X11_OWNER_TEXT], .offset = 0ULL, .dst = text, .bytes = size});
             mmgr_line_put_n(args->text_verba_linea_pointer, text, size);
         }
-        g_platform_guard->persistent_buf_release(text, g_cli_platform_owner);
+        g_platform_guard->buf_release(text, g_cli_platform_owner);
     }
     if (own)
     {
@@ -1237,9 +1237,9 @@ int cli_clipboard_files_append(const CliCountCtx *args)
                       EMBED_CALL(owner_content_append, PosixClipboardCtx, .place = CLI_X11_OWNER_TEXT,
                                  .bytes_text = text.out, .size = text.at) &&
                       owner_own();
-    g_platform_guard->persistent_buf_release(uris.out, g_cli_platform_owner);
-    g_platform_guard->persistent_buf_release(copied.out, g_cli_platform_owner);
-    g_platform_guard->persistent_buf_release(text.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(uris.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(copied.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(text.out, g_cli_platform_owner);
     return owner;
 }
 
@@ -1279,7 +1279,7 @@ unsigned int cli_clipboard_files_read(const CliEachCtx *args)
             count = EMBED_CALL(clipboard_copied_read, PosixClipboardCtx, .list = copied, .size = size, .each = each,
                                .context = context, .cut = cut);
         }
-        g_platform_guard->persistent_buf_release(copied, g_cli_platform_owner);
+        g_platform_guard->buf_release(copied, g_cli_platform_owner);
     }
     if (own)
     {
@@ -1313,7 +1313,7 @@ unsigned int cli_clipboard_files_read(const CliEachCtx *args)
         }
     }
     EMBED_CALL(x11_close, PosixClipboardCtx, .x11_out = &x11);
-    g_platform_guard->persistent_buf_release(list.out, g_cli_platform_owner);
+    g_platform_guard->buf_release(list.out, g_cli_platform_owner);
     return count;
 }
 

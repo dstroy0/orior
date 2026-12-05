@@ -198,9 +198,9 @@ EMBED_INLINE void cli_each_passed(const PluginsCtx *args)
         // a plugin's bytes are its JSON's text
         const CliPlugin plugin = {user.name[at], "user", folder, (const char *)bytes, size};
         EMBED_CALL(args->each, CliEachPluginCfg, .context = args->context, .plugin = &plugin);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_plugins_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_plugins_owner);
     }
-    g_platform_guard->persistent_buf_release(user.name, g_cli_plugins_owner);
+    g_platform_guard->buf_release(user.name, g_cli_plugins_owner);
 }
 
 void cli_plugins_each(const CliPluginsEachCfg *args)
@@ -523,7 +523,7 @@ static const CarcerMovableEntry *cli_languages_built(void)
                             .offset = CLI_LANGUAGE_GRAMMAR_AT(built.count, 0u),
                             .src = built.grammar,
                             .bytes = (unsigned long long)built.grammars * sizeof(CliLanguageGrammarEntry)});
-    g_platform_guard->persistent_buf_release(pair, g_cli_plugins_owner);
+    g_platform_guard->buf_release(pair, g_cli_plugins_owner);
     return pairs;
 }
 
@@ -812,7 +812,7 @@ static void plugins_code_each(const CliEachPluginCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = code->folder,
                             .src = folder,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}) + 1u});
-    g_platform_guard->persistent_buf_release(code->text, g_cli_plugins_owner);
+    g_platform_guard->buf_release(code->text, g_cli_plugins_owner);
     code->text = g_platform_guard->temporary_buf_alloc(args->plugin->size + 1ULL, g_cli_plugins_owner);
     code->size = (code->text != NULL) ? args->plugin->size : 0ULL;
     if (code->text != NULL)
@@ -874,7 +874,7 @@ int cli_plugins_code_get(const CliPluginsIdCfg *args)
                              .values = (const char *const[]){id},
                              .count = 1u});
     }
-    g_platform_guard->persistent_buf_release(code.text, g_cli_plugins_owner);
+    g_platform_guard->buf_release(code.text, g_cli_plugins_owner);
     return done;
 }
 void cli_plugins_slug(const CliPluginsIdNameCfg *args)

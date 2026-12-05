@@ -258,7 +258,7 @@ void cli_validate_messages_get(const CliValidateSizeCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_validate_messages_get_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_plugins_owner);
+    g_platform_guard->buf_release(cell, g_cli_plugins_owner);
 }
 
 // whether the JSON array `array` contains a string `text` contains

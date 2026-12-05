@@ -191,7 +191,7 @@ static int cli_symbols_hints_run(const CliSymbolsPathTextSizeContextCfg *args)
     }
     if (leaved)
     {
-        g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
         read.leaf = NULL;
         read.count = 0u;
         read.capacity = 0u;

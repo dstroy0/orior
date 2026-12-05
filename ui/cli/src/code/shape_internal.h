@@ -75,7 +75,7 @@ int cli_shape_tokens(const CliShapeLanguagesCtx *args);
 // The match of a pattern against the code: the code and its tokens, and the pattern and its tokens. Each part is a word
 // to match as written, or the placeholder at `hole_of`, CLI_SHAPE_HOLES for none. Also the steps taken, and the
 // placeholders bound so far, each its name and the tokens that it took. Last, the stack of ends tried, `ends_top` of
-// them in a cell of `ends_capacity`, released through persistent_buf_release
+// them in a cell of `ends_capacity`, released through buf_release
 typedef struct
 {
     const char *src;

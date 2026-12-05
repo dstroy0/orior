@@ -80,7 +80,7 @@ EMBED_INLINE const CarcerMovableEntry *pane_cell_grown(const DebugPaneCtx *args)
             &(CarcerMovableCfg){.cell = old, .offset = 0ULL, .dst = copied, .bytes = args->session});
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = grown, .offset = 0ULL, .src = copied, .bytes = args->session});
-        g_platform_guard->persistent_buf_release(copied, g_cli_debug_pane_owner);
+        g_platform_guard->buf_release(copied, g_cli_debug_pane_owner);
     }
     if (old != NULL)
     {
@@ -333,8 +333,8 @@ EMBED_INLINE void pane_followed(const DebugPaneCtx *args)
             break;
         }
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
 }
 
 // the words a stop's reason reads as in the status line, the reason itself where it is none of the adapters' own
@@ -522,7 +522,7 @@ EMBED_INLINE int pane_event(const DebugPaneCtx *args)
                    .length = cellul.len(&(CatenaFinitaCfg){.src = PANE_ENDED, .cap = 256ULL}));
         changed = 1;
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
     EMBED_CALL(cli_debug_pane_internal.bar_settle, CliDebugPaneCtx, .root = args->root);
     return changed;
 }
@@ -669,7 +669,7 @@ int cli_debug_pane_step(const CliDebugPaneViewCfg *args)
                                  .root = args->root) ||
                       changed;
         }
-        g_platform_guard->persistent_buf_release(read, g_cli_debug_pane_owner);
+        g_platform_guard->buf_release(read, g_cli_debug_pane_owner);
         (void)g_platform_guard->movable_buf_release(cell, g_cli_debug_pane_owner);
     }
     return changed;

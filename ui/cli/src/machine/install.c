@@ -51,7 +51,7 @@ EMBED_INLINE void install_said(const InstallCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     install_said_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_machine_owner);
+    g_platform_guard->buf_release(cell, g_cli_machine_owner);
 }
 
 // `folder`/`name` into `line`

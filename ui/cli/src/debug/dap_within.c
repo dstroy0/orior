@@ -262,7 +262,7 @@ static int within_request_complete(void)
     }
     const int json = (bytes != NULL) && EMBED_CALL(cli_json_tree_text.json_compact, CliJsonTreeTextCfg, .text = bytes,
                                                    .size = size, .out = &checked);
-    g_platform_guard->persistent_buf_release(bytes, g_cli_debug_owner);
+    g_platform_guard->buf_release(bytes, g_cli_debug_owner);
     if (!json)
     {
         (void)g_platform_guard->movable_buf_release(request, g_cli_debug_owner);
@@ -404,7 +404,7 @@ static void within_serve(void *context)
             goes_on = EMBED_CALL(s_serve, CliDapServeCfg, .context = s_serve_context, .dap = dap, .request = bytes,
                                  .size = size);
         }
-        g_platform_guard->persistent_buf_release(bytes, g_cli_debug_owner);
+        g_platform_guard->buf_release(bytes, g_cli_debug_owner);
         (void)g_platform_guard->movable_buf_release(request, g_cli_debug_owner);
         platform_pool_pass_left(&pass);
         if (!goes_on)

@@ -76,7 +76,7 @@ EMBED_INLINE int cli_file_send(const SettingsSyncExportCtx *args)
     const int written =
         mmgr_line_ok(&file) && EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx,
                                           .path = args->to, .bytes = file.out, .size = file.at);
-    g_platform_guard->persistent_buf_release(file.out, g_cli_machine_owner);
+    g_platform_guard->buf_release(file.out, g_cli_machine_owner);
     if (!written)
     {
         cli_message_put(&(CliMessageCfg){.id = "deploy-send.cannot-write",

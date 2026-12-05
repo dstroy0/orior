@@ -166,7 +166,7 @@ EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
         g_platform_guard->movable_buf_alloc((embed_word)pieces.count * sizeof(CliPagePiece), g_cli_editor_owner);
     if (retained == NULL)
     {
-        g_platform_guard->persistent_buf_release(pieces.piece, g_cli_editor_owner);
+        g_platform_guard->buf_release(pieces.piece, g_cli_editor_owner);
         mmgr_line_put(args->err_msg, cli_message("pages-edit.not-enough-memory-replace"));
         return 0;
     }
@@ -175,7 +175,7 @@ EMBED_INLINE int cli_on_replace(const PagesEditCtx *args)
     (void)g_platform_guard->movable_buf_release(one->piece, g_cli_editor_owner);
     one->piece = retained;
     one->pieces = pieces.count;
-    g_platform_guard->persistent_buf_release(pieces.piece, g_cli_editor_owner);
+    g_platform_guard->buf_release(pieces.piece, g_cli_editor_owner);
     return 1;
 }
 
@@ -292,13 +292,13 @@ EMBED_INLINE int cli_edit_write(const PagesEditCtx *args)
     mmgr_line_ch(&written, '\n');
     if (!mmgr_line_ok(&written))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+        g_platform_guard->buf_release(text, g_cli_editor_owner);
         mmgr_line_put(err_msg, cli_message("pages-edit.not-enough-memory-edit"));
         return 0;
     }
     const CliPagePiece put =
         EMBED_CALL(cli_write_append, PagesEditCtx, .one = one, .text = text, .size = written.at, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(text, g_cli_editor_owner);
+    g_platform_guard->buf_release(text, g_cli_editor_owner);
     return (put.lines != 0ULL) && EMBED_CALL(cli_on_replace, PagesEditCtx, .one = one, .from = args->edit->from.line,
                                              .to = reach, .lines_page_piece = put, .err_msg = err_msg);
 }
@@ -558,7 +558,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
             read = EMBED_CALL(cli_document_lines.find_each, CliDocumentLinesCfg, .lines = &block, .needle = needle,
                               .max = max - found.found, .each = cli_page_match, .context = &found, .err_msg = err_msg);
         }
-        g_platform_guard->persistent_buf_release(storage, g_cli_editor_owner);
+        g_platform_guard->buf_release(storage, g_cli_editor_owner);
         from = to;
     }
     if (read)
@@ -571,7 +571,7 @@ static int cli_pages_find_run(const CliPagesOutErrMsgNeedleCfg *args)
     {
         EMBED_CALL(cli_pages_lines_lines_first_internal.page_lines_free, CliPagesLinesLinesFirstCtx, .lines = &lines);
     }
-    g_platform_guard->persistent_buf_release(found_text, g_cli_editor_owner);
+    g_platform_guard->buf_release(found_text, g_cli_editor_owner);
     return read;
 }
 
@@ -666,7 +666,7 @@ static int cli_pages_save_run(const CliPagesPathCfg *args)
     }
     written =
         written && EMBED_CALL(save_stage, PagesEditCtx, .adjacent = adjacent, .block = &block, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(stage, g_cli_editor_owner);
+    g_platform_guard->buf_release(stage, g_cli_editor_owner);
     EMBED_CALL(cli_pages_lines_lines_first_internal.page_lines_free, CliPagesLinesLinesFirstCtx, .lines = &lines);
     if (!written)
     {

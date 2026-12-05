@@ -29,7 +29,7 @@ typedef struct CliTrustFolderInnerCfg CliTrustFolderInnerCfg;
 typedef struct CliTrustCfg CliTrustCfg;
 
 // The files of a tree found to run as code, as the tree's paths: one after another, each with its zero after it, in a
-// cell of the temporary tier, the caller's for its one call, released through persistent_buf_release, and their count
+// cell of the temporary tier, the caller's for its one call, released through buf_release, and their count
 typedef struct
 {
     char *paths;

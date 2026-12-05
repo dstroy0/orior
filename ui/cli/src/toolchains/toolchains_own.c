@@ -197,7 +197,7 @@ EMBED_INLINE int profile_line_each(const ToolchainsOwnCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = profile_line_each_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(cell, g_cli_toolchains_owner);
     return done;
 }
 
@@ -286,7 +286,7 @@ EMBED_INLINE int registry_path_folder_cut(const ToolchainsOwnCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = registry_path_folder_cut_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(cell, g_cli_toolchains_owner);
     return done;
 }
 
@@ -341,7 +341,7 @@ EMBED_INLINE int cli_add_folder(const ToolchainsOwnCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_add_folder_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_toolchains_owner);
+    g_platform_guard->buf_release(cell, g_cli_toolchains_owner);
     return done;
 }
 

@@ -194,8 +194,8 @@ EMBED_INLINE int aliases_alloc(const VersionCatalogAliasesCtx *args)
     aliases->text = g_platform_guard->temporary_buf_alloc(aliases->capacity + 1ULL, g_cli_versions_owner);
     if ((aliases->alias == NULL) || (aliases->text == NULL))
     {
-        g_platform_guard->persistent_buf_release(aliases->text, g_cli_versions_owner);
-        g_platform_guard->persistent_buf_release(aliases->alias, g_cli_versions_owner);
+        g_platform_guard->buf_release(aliases->text, g_cli_versions_owner);
+        g_platform_guard->buf_release(aliases->alias, g_cli_versions_owner);
         aliases->alias = NULL;
         aliases->text = NULL;
         aliases->count = 0u;
@@ -269,6 +269,6 @@ int cli_versions_aliases(const CliVersionCatalogTextSizeAliasesCtx *args)
     CliVersionCatalogTextSizeAliasesCtx named = *args;
     named.versions = versions;
     const int done = cli_versions_aliases_read(&named);
-    g_platform_guard->persistent_buf_release(versions, g_cli_versions_owner);
+    g_platform_guard->buf_release(versions, g_cli_versions_owner);
     return done;
 }

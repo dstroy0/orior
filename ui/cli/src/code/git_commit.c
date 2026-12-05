@@ -476,7 +476,7 @@ int cli_git_commit(const CliGitRootOutCountCfg *args)
                        .push = args->push, .commit = cli_commit_in, .paths = committing.own_full_files, .count = group);
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &committing.repositories.text);
-    g_platform_guard->persistent_buf_release(committing.own_parts, g_cli_git_owner);
+    g_platform_guard->buf_release(committing.own_parts, g_cli_git_owner);
     return ok;
 }
 
@@ -548,7 +548,7 @@ int cli_git_commit_parts(const CliGitRootCfg *args)
         first += 1u;
     }
     EMBED_CALL(cli_git_text.text_release, CliGitTextCfg, .text = &committing.repositories.text);
-    g_platform_guard->persistent_buf_release(committing.own_parts, g_cli_git_owner);
+    g_platform_guard->buf_release(committing.own_parts, g_cli_git_owner);
     return ok;
 }
 

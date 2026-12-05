@@ -60,7 +60,7 @@ static void comms_tables_init(void)
     memor.set(&(MemoriaCfg){.dst = zeroes, .val = 0, .bytes = (embed_word)COMMS_TABLES_BYTES});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = tables, .src = zeroes, .bytes = COMMS_TABLES_BYTES});
-    g_platform_guard->persistent_buf_release(zeroes, g_cli_comms_owner);
+    g_platform_guard->buf_release(zeroes, g_cli_comms_owner);
     g_cli_comms.tables = tables;
     g_cli_comms.parts_capacity = CLI_COMMS_PARTS;
     g_cli_comms.listeners_capacity = CLI_COMMS_LISTENERS;

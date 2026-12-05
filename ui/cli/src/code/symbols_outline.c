@@ -213,7 +213,7 @@ static int cli_outline_read_run(const CliOutlineCfg *args)
         (void)mmgr_line_finish(&key);
         s_outline_serial = marks.serial;
     }
-    g_platform_guard->persistent_buf_release(s_outline, g_cli_code_owner);
+    g_platform_guard->buf_release(s_outline, g_cli_code_owner);
     s_outline = NULL;
     return 1;
 }

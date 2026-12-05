@@ -103,13 +103,13 @@ int cli_sql_tokens(const CliSqlTextLengthDialectCfg *args)
             }
         }
     }
-    g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
     return taken;
 }
 
 void cli_sql_tokens_free(const CliSqlTextLengthDialectCfg *args)
 {
-    g_platform_guard->persistent_buf_release(args->tokens->at, g_cli_db_owner);
+    g_platform_guard->buf_release(args->tokens->at, g_cli_db_owner);
     *args->tokens = (CliSqlTokens){NULL, 0u};
 }
 

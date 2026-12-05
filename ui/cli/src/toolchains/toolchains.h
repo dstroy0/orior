@@ -100,7 +100,7 @@ typedef struct
 const char *cli_toolchains_system(void);
 // orior's own toolchains, then the reader's, without those for another system. The code reads them into `json` in a
 // cell of its own, sized to both texts. That cell has `nodes_more` nodes and `text_more` bytes over for what the caller
-// makes after, and persistent_buf_release releases it. Returns the array of them, or CLI_JSON_NONE where the tree is
+// makes after, and buf_release releases it. Returns the array of them, or CLI_JSON_NONE where the tree is
 // full (toolchains.c)
 unsigned int cli_toolchains_manifest(const CliToolchainsJsonNodesMoreCfg *args);
 // the toolchain of `id`, or CLI_JSON_NONE with why given where impero knows none (toolchains.c)
@@ -189,7 +189,7 @@ int cli_toolchains_environment(const CliToolchainsCfg *args);
 // impero started with, then the folders that the login shell's PATH adds, once the code read it (toolchains_path.c)
 unsigned int cli_toolchains_path_folders(const CliToolchainsCountCfg *args);
 // the PATH's folders as cli_toolchains_path_folders reads them, in a cell counted to `owner` and sized to the max that
-// their texts name. The call persistent_buf_release gives the cell back. Returns the folders, with their count into
+// their texts name. The call buf_release gives the cell back. Returns the folders, with their count into
 // `count`, or NULL with 0 where the code cannot get the cell (toolchains_path.c)
 char (*cli_toolchains_path_allocated(unsigned int *count, const CellOwner *owner))[CLI_PATH_MAX_LEN];
 // the first of `count` program `names` found in the PATH's folders, in their order, into `program`, sized for

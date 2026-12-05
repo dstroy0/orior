@@ -272,7 +272,7 @@ static void tests_event(const CliEachJsonSizeCfg *args)
         EMBED_ATOMIC_STORE(&report->done, 1u);
         EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &report->wake);
     }
-    g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
+    g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
@@ -361,7 +361,7 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
         g_platform_guard->temporary_buf_alloc(2ULL * capacity * sizeof(const char *), g_cli_command_line_owner);
     if (chosen_positions == NULL)
     {
-        g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
+        g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         mmgr_line_put(err_msg, cli_message("at-terminal-tests.not-enough-memory-list"));
@@ -481,13 +481,13 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
                                              .numbers = (const unsigned long long[]){reserved},
                                              .number_count = 1u});
         }
-        g_platform_guard->persistent_buf_release(consumed_tree.node,
+        g_platform_guard->buf_release(consumed_tree.node,
                                                  mmgr_owner_of_buf(platform_pool_series(), consumed_tree.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&consumed_tree),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
-    g_platform_guard->persistent_buf_release(chosen_positions, g_cli_command_line_owner);
-    g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
+    g_platform_guard->buf_release(chosen_positions, g_cli_command_line_owner);
+    g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL,
                .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;
@@ -505,7 +505,7 @@ int cli_at_terminal_alloc(const CliAtTerminalCountCfg *args)
     // the read of the settings takes an empty record, each place and value NULL
     memor.set(&(MemoriaCfg){.dst = there, .val = 0, .bytes = sizeof(*there)});
     const int done = at_terminal_alloc_into(args, there);
-    g_platform_guard->persistent_buf_release(there, g_cli_command_line_owner);
+    g_platform_guard->buf_release(there, g_cli_command_line_owner);
     return done;
 }
 
@@ -538,7 +538,7 @@ int cli_at_terminal_undo(const CliAtTerminalCfg *args)
                                          .sizes = (const unsigned long long[]){size},
                                          .count = 1u});
     }
-    g_platform_guard->persistent_buf_release(tree.node, mmgr_owner_of_buf(platform_pool_series(), tree.node));
+    g_platform_guard->buf_release(tree.node, mmgr_owner_of_buf(platform_pool_series(), tree.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&tree),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;

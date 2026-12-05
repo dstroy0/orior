@@ -22,7 +22,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
                                                 .size_pointer = &size, .owner = g_cli_devcontainer_owner);
     if ((raw == NULL) || (size > CLI_DESCRIPTION_BYTES))
     {
-        g_platform_guard->persistent_buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
+        g_platform_guard->buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
         cli_message_put(&(CliMessageCfg){.id = "devcontainer-plan.cannot-read",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"file"},
@@ -36,7 +36,7 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
     // the description's bytes read as the text they are
     EMBED_CALL(cli_devcontainer_text.plain_json, CliDevcontainerTextCfg, .text = (const char *)raw, .size = size,
                .plain = &plain);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
+    g_platform_guard->buf_release((void *)(embed_word)raw, g_cli_devcontainer_owner);
     const unsigned int counted = mmgr_line_ok(&plain)
                                      ? EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg,
                                                   .text = args->description->plain, .size = plain.at)
@@ -100,8 +100,8 @@ int cli_plan_description_read(const CliDevcontainerCtx *args)
 
 void cli_plan_description_free(CliDevcontainerDescription *description)
 {
-    g_platform_guard->persistent_buf_release(description->tokens, g_cli_devcontainer_owner);
-    g_platform_guard->persistent_buf_release(description->plain, g_cli_devcontainer_owner);
+    g_platform_guard->buf_release(description->tokens, g_cli_devcontainer_owner);
+    g_platform_guard->buf_release(description->plain, g_cli_devcontainer_owner);
     description->tokens = NULL;
     description->plain = NULL;
 }

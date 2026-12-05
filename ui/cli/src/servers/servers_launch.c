@@ -129,7 +129,7 @@ void cli_servers_projects_in(const CliServersRootOutCtx *args)
                    .length = cellul.len(&(CatenaFinitaCfg){.src = found[at], .cap = CLI_POOL_BYTES}));
     }
     mmgr_line_ch(args->out, ']');
-    g_platform_guard->persistent_buf_release(found, g_cli_servers_launch_owner);
+    g_platform_guard->buf_release(found, g_cli_servers_launch_owner);
     platform_text_ended(&projects.found);
 }
 
@@ -205,9 +205,9 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
         EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &manifest_json, .tool = tool,
                    .path_callback = (const char (*)[CLI_PATH_MAX_LEN])folders, .count = count,
                    .found = &launching->found);
-        g_platform_guard->persistent_buf_release(folders, g_cli_servers_launch_owner);
+        g_platform_guard->buf_release(folders, g_cli_servers_launch_owner);
     }
-    g_platform_guard->persistent_buf_release(manifest_json.node,
+    g_platform_guard->buf_release(manifest_json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), manifest_json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&manifest_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -232,7 +232,7 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                              .names = (const char *const[]){"program", "name"},
                              .values = (const char *const[]){args->spec_read->program, args->spec_read->name},
                              .count = 2u});
-        g_platform_guard->persistent_buf_release(launching, g_cli_servers_launch_owner);
+        g_platform_guard->buf_release(launching, g_cli_servers_launch_owner);
         return NULL;
     }
     PlatformText options;
@@ -305,7 +305,7 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
             const unsigned long long joined_size =
                 cellul.len(&(CatenaFinitaCfg){.src = vs->value[at], .cap = CLI_POOL_BYTES}) +
                 cellul.len(&(CatenaFinitaCfg){.src = launching->path, .cap = CLI_POOL_BYTES}) + 2ULL;
-            g_platform_guard->persistent_buf_release(vs_path, g_cli_servers_launch_owner);
+            g_platform_guard->buf_release(vs_path, g_cli_servers_launch_owner);
             vs_path = g_platform_guard->temporary_buf_alloc(joined_size, g_cli_servers_launch_owner);
             VerbaLinea joined = mmgr_line_over(vs_path, joined_size);
             mmgr_line_put(&joined, vs->value[at]);
@@ -345,10 +345,10 @@ CliLsp *cli_servers_launch(const CliServersRootCtx *args)
                          .methods = g_cli_servers_methods, .method_count = CLI_SERVERS_METHODS,
                          .more = &launching->more, .err_msg = &reason)
             : NULL;
-    g_platform_guard->persistent_buf_release(vs_path, g_cli_servers_launch_owner);
-    g_platform_guard->persistent_buf_release(setting, g_cli_servers_launch_owner);
+    g_platform_guard->buf_release(vs_path, g_cli_servers_launch_owner);
+    g_platform_guard->buf_release(setting, g_cli_servers_launch_owner);
     platform_text_ended(&options);
-    g_platform_guard->persistent_buf_release(launching, g_cli_servers_launch_owner);
+    g_platform_guard->buf_release(launching, g_cli_servers_launch_owner);
     if (server == NULL)
     {
         cli_message_put(&(CliMessageCfg){.id = "servers-launch.did-not-start",

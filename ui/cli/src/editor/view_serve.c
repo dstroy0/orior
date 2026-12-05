@@ -458,7 +458,7 @@ static int cli_view_word_at_run(const CliViewLineCfg *args)
         EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &text,
                    .units = units + *args->from, .count = *args->to - *args->from);
         (void)mmgr_line_finish(&text);
-        g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+        g_platform_guard->buf_release(units, g_cli_views_owner);
     }
     if (view != NULL)
     {
@@ -520,7 +520,7 @@ static int cli_view_prefix_run(const CliViewFromCfg *args)
     {
         EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &text, .units = units + start,
                    .count = end - start);
-        g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+        g_platform_guard->buf_release(units, g_cli_views_owner);
     }
     (void)mmgr_line_finish(&text);
     (void)g_platform_guard->movable_buf_write(
@@ -768,7 +768,7 @@ const unsigned short *cli_view_vim_line(const CliViewVimCfg *args)
 void cli_view_vim_line_end(const CliViewVimCfg *args)
 {
     // the copy is the view's temporary take, passed out read-only and given back here
-    g_platform_guard->persistent_buf_release((void *)(embed_word)args->units, g_cli_views_owner);
+    g_platform_guard->buf_release((void *)(embed_word)args->units, g_cli_views_owner);
 }
 
 static unsigned int cli_view_vim_rows_run(const CliViewVimCfg *args)
@@ -1107,7 +1107,7 @@ static int cli_view_vim_find_run(const CliViewVimCfg *args)
         EMBED_CALL(view_query_append, ViewCtx, .view = view, .units_read = units, .count = count);
         view->find_stale = 1;
     }
-    g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+    g_platform_guard->buf_release(units, g_cli_views_owner);
     EMBED_CALL(view_search, ViewCtx, .view = view);
     if (!same && (view->matches == 0ULL) && view->find_regex)
     {

@@ -430,12 +430,12 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
     VerbaLinea supplied = mmgr_line_over(joined, capacity);
     EMBED_CALL(cli_builds_path_text.build_input_names, CliBuildsPathTextCfg, .path = path, .text = (const char *)build,
                .size = build_size, .each = emit_name_append, .context = &supplied);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)build, g_cli_servers_owner);
+    g_platform_guard->buf_release((void *)(embed_word)build, g_cli_servers_owner);
     const int integer = mmgr_line_ok(&supplied);
     const int put = EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_input,
                                .key = key, .adjacent_value = "", .text = integer ? supplied.out : "",
                                .size_value = integer ? supplied.at : 0ULL);
-    g_platform_guard->persistent_buf_release(joined, g_cli_servers_owner);
+    g_platform_guard->buf_release(joined, g_cli_servers_owner);
     const unsigned int placed =
         put ? EMBED_CALL(cli_keyed_key_adjacent.find, CliKeyedKeyAdjacentCfg, .keyed = &g_cli_servers_input, .key = key)
             : CLI_KEYED_NONE;
@@ -710,16 +710,16 @@ void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
                                         .tokens_max = tokens[store], .err_msg = &ignored)
                            : CLI_JSON_NONE;
     }
-    g_platform_guard->persistent_buf_release(scanned, g_cli_servers_owner);
+    g_platform_guard->buf_release(scanned, g_cli_servers_owner);
     for (unsigned int store = 0u; store < SERVERS_EMIT_STORES; store += 1u)
     {
-        g_platform_guard->persistent_buf_release(stored[store], g_cli_servers_owner);
+        g_platform_guard->buf_release(stored[store], g_cli_servers_owner);
     }
     if (!reserved || (displayed_length == 0ULL))
     {
         if (json.node != NULL)
         {
-            g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+            g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
             EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                        .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         }
@@ -794,10 +794,10 @@ void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
             cli_servers_report_release(&(CliServersReportCfg){.report = report});
         }
     }
-    g_platform_guard->persistent_buf_release(items, g_cli_servers_owner);
+    g_platform_guard->buf_release(items, g_cli_servers_owner);
     if (json.node != NULL)
     {
-        g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+        g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }
@@ -880,5 +880,5 @@ void cli_servers_emit_reporting_attributes(const CliServersSinkKeyCtx *args)
         at += cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}) + 1u +
               cellul.len(&(CatenaFinitaCfg){.src = uri, .cap = CLI_POOL_BYTES}) + 1u;
     }
-    g_platform_guard->persistent_buf_release(reporting, g_cli_servers_owner);
+    g_platform_guard->buf_release(reporting, g_cli_servers_owner);
 }

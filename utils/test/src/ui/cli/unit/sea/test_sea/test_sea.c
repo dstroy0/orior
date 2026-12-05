@@ -112,8 +112,8 @@ void test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_rel
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_line_finish(&s_err_msg));
     CLI_TEST_ASSERT_CONTAINS("requires left-pad", s_error);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_sea_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_sea_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_text) * 4u, mmgr_owner_hw(g_cli_sea_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_sea_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(sizeof(s_text) * 4u, mmgr_owner_high_water(g_cli_sea_owner));
 }
 
 void test_the_fuse_is_found(void)

@@ -99,7 +99,7 @@ void query_median_print(const QueryRetentionContextFolderCtx *args)
         sorted[place] = args->rates[at];
     }
     const double median = sorted[((args->count + 1u) / 2u) - 1u];
-    g_platform_guard->persistent_buf_release(sorted, g_query_owner);
+    g_platform_guard->buf_release(sorted, g_query_owner);
     char text[QUERY_PATH_MAX_LEN + 128u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
     mmgr_line_put(&line, "  ");
@@ -303,10 +303,10 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
     }
     EMBED_CALL(query_retention_context_folder_internal.median_print, QueryRetentionContextFolderCtx,
                .context = args->context, .folder = args->displayed, .names = names, .rates = rates_of, .count = rates);
-    g_platform_guard->persistent_buf_release(rates_of, g_query_owner);
-    g_platform_guard->persistent_buf_release(names, g_query_owner);
-    g_platform_guard->persistent_buf_release(list_entries.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(list_entries.path, g_query_owner);
+    g_platform_guard->buf_release(rates_of, g_query_owner);
+    g_platform_guard->buf_release(names, g_query_owner);
+    g_platform_guard->buf_release(list_entries.number, g_query_owner);
+    g_platform_guard->buf_release(list_entries.path, g_query_owner);
     list_entries = (QueryRuns){NULL, NULL, 0u};
 }
 
@@ -330,8 +330,8 @@ void query_retention_folder(const QueryRetentionContextOwnCtx *args)
         .bytes = cellul.len(&(CatenaFinitaCfg){.src = (list_entries.count != 0u) ? list_entries.path[0] : "",
                                                .cap = CLI_POOL_BYTES}) +
                  1u});
-    g_platform_guard->persistent_buf_release(list_entries.number, g_query_owner);
-    g_platform_guard->persistent_buf_release(list_entries.path, g_query_owner);
+    g_platform_guard->buf_release(list_entries.number, g_query_owner);
+    g_platform_guard->buf_release(list_entries.path, g_query_owner);
     list_entries = (QueryRuns){NULL, NULL, 0u};
     char text[QUERY_PATH_MAX_LEN + 128u];
     VerbaLinea line = {text, sizeof(text), 0ULL};
@@ -441,7 +441,7 @@ int query_retention_run(const QueryLoopCfg *args)
                    .folder = folders_found[at], .crystal = built ? s_crystal : NULL, .max = query_retain_max(),
                    .own = &s_own.writer);
     }
-    g_platform_guard->persistent_buf_release(folders_found, g_query_owner);
+    g_platform_guard->buf_release(folders_found, g_query_owner);
     if (!EMBED_CALL(query_loops_context_run.context_end, QueryLoopsContextRunCfg, .context = context, .run_out = &s_own,
                     .err_msg = err_msg))
     {

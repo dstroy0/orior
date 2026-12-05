@@ -169,7 +169,7 @@ static int mode_out_step(void)
         {
             cli_remote_programs_went(bytes, head.size);
         }
-        g_platform_guard->persistent_buf_release(bytes, g_cli_remote_owner);
+        g_platform_guard->buf_release(bytes, g_cli_remote_owner);
         if (answer == CLI_REMOTE_BUSY)
         {
             s_out_waiting = cell;
@@ -293,7 +293,7 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
         CliLinkAddress *const address = g_platform_guard->temporary_buf_alloc(sizeof(*address), g_cli_remote_owner);
         if (address == NULL)
         {
-            g_platform_guard->persistent_buf_release(words, g_cli_remote_owner);
+            g_platform_guard->buf_release(words, g_cli_remote_owner);
             mmgr_line_put(err_msg, cli_message("remote-mode.not-enough-memory-start"));
             return 0;
         }
@@ -330,8 +330,8 @@ static int mode_way_begun(unsigned long long now_ms, VerbaLinea *err_msg)
         {
             mmgr_line_put(err_msg, cli_message("remote-mode.command-remote-host-longer"));
         }
-        g_platform_guard->persistent_buf_release(address, g_cli_remote_owner);
-        g_platform_guard->persistent_buf_release(words, g_cli_remote_owner);
+        g_platform_guard->buf_release(address, g_cli_remote_owner);
+        g_platform_guard->buf_release(words, g_cli_remote_owner);
         if (!started)
         {
             return 0;

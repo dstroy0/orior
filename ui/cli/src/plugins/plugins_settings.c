@@ -130,7 +130,7 @@ static void plugins_entry_add(const CliEachPluginCfg *args)
     {
         retained->root = root;
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     built->count += 1u;
 }
 
@@ -167,7 +167,7 @@ static const CarcerMovableEntry *plugins_table_build(void)
         {
             plugins_entry_release(&built.retained[at]);
         }
-        g_platform_guard->persistent_buf_release(built.retained, g_cli_plugins_owner);
+        g_platform_guard->buf_release(built.retained, g_cli_plugins_owner);
         return NULL;
     }
     const PluginsTableHead head = {built.count};
@@ -181,7 +181,7 @@ static const CarcerMovableEntry *plugins_table_build(void)
                                 .src = built.retained,
                                 .bytes = (unsigned long long)built.count * sizeof(PluginsEntry)});
     }
-    g_platform_guard->persistent_buf_release(built.retained, g_cli_plugins_owner);
+    g_platform_guard->buf_release(built.retained, g_cli_plugins_owner);
     return table;
 }
 
@@ -280,8 +280,8 @@ EMBED_INLINE int plugins_entry_copy(const PluginsSettingsCtx *args)
             !g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
                 .cell = retained->text, .offset = 0ULL, .dst = *args->text_out, .bytes = retained->size + 1ULL}))
         {
-            g_platform_guard->persistent_buf_release(*args->text_out, g_cli_plugins_owner);
-            g_platform_guard->persistent_buf_release(args->json->node, retained->tree.owner);
+            g_platform_guard->buf_release(*args->text_out, g_cli_plugins_owner);
+            g_platform_guard->buf_release(args->json->node, retained->tree.owner);
             return 0;
         }
     }
@@ -318,9 +318,9 @@ EMBED_INLINE int plugins_entry_pass(const PluginsSettingsCtx *args)
     args->each(&(CliEachPluginCfg){.context = args->context, .plugin = &plugin});
     if (retained.tree.cell != NULL)
     {
-        g_platform_guard->persistent_buf_release(json.node, retained.tree.owner);
+        g_platform_guard->buf_release(json.node, retained.tree.owner);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_plugins_owner);
+    g_platform_guard->buf_release(text, g_cli_plugins_owner);
     return 1;
 }
 
@@ -448,7 +448,7 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
     {
         return 0;
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_plugins_owner);
+    g_platform_guard->buf_release(text, g_cli_plugins_owner);
     if (retained.tree.cell == NULL)
     {
         return 0;
@@ -465,7 +465,7 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
     const unsigned int root = put ? EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .node = retained.root,
                                                .to = &to, .from = &from)
                                   : CLI_JSON_NONE;
-    g_platform_guard->persistent_buf_release(from.node, retained.tree.owner);
+    g_platform_guard->buf_release(from.node, retained.tree.owner);
     const unsigned int object = (root != CLI_JSON_NONE)
                                     ? EMBED_CALL(cli_plugins_setting_table.setting, CliPluginsSettingCfg, .json = &to,
                                                  .node = root, .key = args->object)
@@ -487,7 +487,7 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
         put = !to.full && EMBED_CALL(cli_json_tree_stored.json_stored, CliJsonTreeStoredCfg, .json_read = &to,
                                      .stored = &retained.tree, .owner = g_cli_plugins_owner);
     }
-    g_platform_guard->persistent_buf_release(to.node, mmgr_owner_of_buf(platform_pool_series(), to.node));
+    g_platform_guard->buf_release(to.node, mmgr_owner_of_buf(platform_pool_series(), to.node));
     // the copy of the table, with the new tree's cell and root in place of the kept ones
     const unsigned long long bytes = PLUGINS_ENTRY_AT(plugins_table_count(table));
     const CarcerMovableEntry *const copy = put ? g_platform_guard->movable_buf_alloc(bytes, g_cli_plugins_owner) : NULL;
@@ -497,7 +497,7 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
               &(CarcerMovableCfg){.cell = table, .offset = 0ULL, .dst = moved, .bytes = (embed_word)bytes}) &&
           g_platform_guard->movable_buf_write(
               &(CarcerMovableCfg){.cell = copy, .offset = 0ULL, .src = moved, .bytes = (embed_word)bytes});
-    g_platform_guard->persistent_buf_release(moved, g_cli_plugins_owner);
+    g_platform_guard->buf_release(moved, g_cli_plugins_owner);
     retained.root = root;
     put = put && g_platform_guard->movable_buf_write(
                      &(CarcerMovableCfg){.cell = copy, .offset = PLUGINS_ENTRY_AT(at), .src = &retained, .bytes = sizeof(retained)});

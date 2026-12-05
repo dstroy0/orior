@@ -419,7 +419,7 @@ EMBED_INLINE int vim_part_added(const CliVimCtx *args)
     }
     const int put = EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = args->part, .text = joined,
                                .length = length + args->length);
-    g_platform_guard->persistent_buf_release(joined, g_cli_vim_owner);
+    g_platform_guard->buf_release(joined, g_cli_vim_owner);
     return put;
 }
 
@@ -433,7 +433,7 @@ EMBED_INLINE void vim_part_copied(const CliVimCtx *args)
     (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx,
                      .part = EMBED_CALL(cli_vim_internal.part_of, CliVimCtx, .at = args->at, .part = args->part),
                      .text = (from != NULL) ? from : "", .length = length);
-    g_platform_guard->persistent_buf_release(from, g_cli_vim_owner);
+    g_platform_guard->buf_release(from, g_cli_vim_owner);
 }
 
 // whether the command `name` changes the text, so that `.` does it again
@@ -619,7 +619,7 @@ EMBED_INLINE void vim_repeated(const CliVimCtx *args)
         .offset = ((unsigned long long)(args->at) * sizeof(CliVimView)) + offsetof(CliVimView, replaying),
         .src = &(int){0},
         .bytes = sizeof(int)});
-    g_platform_guard->persistent_buf_release(copied, g_cli_vim_owner);
+    g_platform_guard->buf_release(copied, g_cli_vim_owner);
 }
 
 unsigned long long cli_vim_character_written(const CliVimCtx *args)
@@ -789,13 +789,13 @@ EMBED_INLINE void vim_prompt_key(const CliVimCtx *args)
         }
         cut -= (cut > 0ULL) ? 1ULL : 0ULL;
         (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = prompt_part, .text = prompt, .length = cut);
-        g_platform_guard->persistent_buf_release(prompt, g_cli_vim_owner);
+        g_platform_guard->buf_release(prompt, g_cli_vim_owner);
         return;
     }
     const int entered = EMBED_CALL(vim_named, CliVimCtx, .text = args->text, .required = "Enter");
     if (!entered && !EMBED_CALL(vim_named, CliVimCtx, .text = args->text, .required = "Escape"))
     {
-        g_platform_guard->persistent_buf_release(prompt, g_cli_vim_owner);
+        g_platform_guard->buf_release(prompt, g_cli_vim_owner);
         return;
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
@@ -809,7 +809,7 @@ EMBED_INLINE void vim_prompt_key(const CliVimCtx *args)
                    .length = length, .back = view.prompt_back, .word_text = 0);
     }
     (void)EMBED_CALL(cli_vim_internal.part_put, CliVimCtx, .part = prompt_part, .text = "", .length = 0ULL);
-    g_platform_guard->persistent_buf_release(prompt, g_cli_vim_owner);
+    g_platform_guard->buf_release(prompt, g_cli_vim_owner);
 }
 
 void cli_vim_begin(const CliVimCfg *args)

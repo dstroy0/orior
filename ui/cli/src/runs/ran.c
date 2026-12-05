@@ -73,17 +73,17 @@ void cli_run_result_free(const CliWordsCtx *args)
     {
         if (args->run_result->out != s_nothing)
         {
-            g_platform_guard->persistent_buf_release(args->run_result->out, g_cli_runs_owner);
+            g_platform_guard->buf_release(args->run_result->out, g_cli_runs_owner);
         }
         if (args->run_result->err != s_nothing)
         {
-            g_platform_guard->persistent_buf_release(args->run_result->err, g_cli_runs_owner);
+            g_platform_guard->buf_release(args->run_result->err, g_cli_runs_owner);
         }
         args->run_result->out = s_nothing;
         args->run_result->err = s_nothing;
         args->run_result->out_size = 0ULL;
         args->run_result->err_size = 0ULL;
-        g_platform_guard->persistent_buf_release(EMBED_CALL(cli_capacity_get, RanCtx, .run_result = args->run_result),
+        g_platform_guard->buf_release(EMBED_CALL(cli_capacity_get, RanCtx, .run_result = args->run_result),
                                                  g_cli_runs_owner);
     }
 }
@@ -160,7 +160,7 @@ static void cli_pipe_read(const RanCtx *args)
             memor.cpy(&(MemoriaCfg){.dst = joined + at, .src = piece->bytes, .bytes = (embed_word)piece->size});
             at += piece->size;
         }
-        g_platform_guard->persistent_buf_release(piece, g_cli_runs_owner);
+        g_platform_guard->buf_release(piece, g_cli_runs_owner);
         piece = next;
     }
     if (joined != NULL)
@@ -242,11 +242,11 @@ int cli_run_result_within(const CliWordsCtx *args)
     CliRunResultWorkState *const work_state = EMBED_CALL(cli_capacity_get, RanCtx, .run_result = args->run_result);
     if (args->run_result->out != s_nothing)
     {
-        g_platform_guard->persistent_buf_release(args->run_result->out, g_cli_runs_owner);
+        g_platform_guard->buf_release(args->run_result->out, g_cli_runs_owner);
     }
     if (args->run_result->err != s_nothing)
     {
-        g_platform_guard->persistent_buf_release(args->run_result->err, g_cli_runs_owner);
+        g_platform_guard->buf_release(args->run_result->err, g_cli_runs_owner);
     }
     args->run_result->out = s_nothing;
     args->run_result->err = s_nothing;

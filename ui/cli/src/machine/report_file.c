@@ -192,7 +192,7 @@ EMBED_INLINE int cli_file_by_gh(const ReportFileCtx *args)
                                 .out = args->filed->url, .capacity = sizeof(args->filed->url)) ||
                      EMBED_CALL(cli_gh, ReportFileCtx, .request = labelled, .count = 8u, .input = written,
                                 .out = args->filed->url, .capacity = sizeof(args->filed->url));
-    g_platform_guard->persistent_buf_release(body.out, g_cli_machine_owner);
+    g_platform_guard->buf_release(body.out, g_cli_machine_owner);
     if (made)
     {
         // the last line gh writes, the issue's address

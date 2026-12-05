@@ -245,7 +245,7 @@ static int file_reads(const char *name, const char *required)
     const int same = (bytes != NULL) &&
                      (size == cellul.len(&(CatenaFinitaCfg){.src = required, .cap = CLI_POOL_BYTES})) &&
                      (memor.cmp(&(MemoriaCfg){.src = bytes, .other = required, .bytes = size}) == 0);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, (g_checks_owner));
+    g_platform_guard->buf_release((void *)(embed_word)bytes, (g_checks_owner));
     return same;
 }
 
@@ -802,7 +802,7 @@ static void grammar_held_checked(void)
     tabs_closed("held.c", "int one(void)\n{\n    return 1;\n}\n", NULL, NULL);
     cli_check(tab_opened("held.c"), "a C file opens beside the held cell");
     cli_check(row_runs_waited(2u, 3000ULL) > 0u, "the walk colors the file's lines while the thread holds a cell");
-    g_platform_guard->persistent_buf_release(held, g_checks_owner);
+    g_platform_guard->buf_release(held, g_checks_owner);
     (void)asked("close-all", NULL);
 }
 
@@ -832,7 +832,7 @@ static void edits_cells_checked(void)
     }
     (void)mmgr_line_finish(&line);
     tabs_closed("large.c", text, NULL, NULL);
-    g_platform_guard->persistent_buf_release(text, g_checks_owner);
+    g_platform_guard->buf_release(text, g_checks_owner);
     cli_check(tab_opened("large.c"), "the large C file opens");
     cli_check(row_runs_waited(2u, 5000ULL) > 0u, "the walk colors it");
     cursor_put(10ULL, 0ULL);
@@ -920,7 +920,7 @@ static void idle_pages_checked(void)
     }
     (void)mmgr_line_finish(&line);
     tabs_closed("large.c", text, NULL, NULL);
-    g_platform_guard->persistent_buf_release(text, g_checks_owner);
+    g_platform_guard->buf_release(text, g_checks_owner);
     cli_check(tab_opened("large.c"), "the large C file opens");
     cli_check(row_runs_waited(2u, 5000ULL) > 0u, "the walk colors it");
     for (unsigned int edit = 0u; edit < 5u; edit += 1u)

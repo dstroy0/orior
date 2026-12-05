@@ -61,7 +61,7 @@ EMBED_INLINE void cli_unmapped(const DefsCtx *args)
     if (args->file.text != NULL)
     {
         // the text is the bytes of the file's mapping
-        g_platform_guard->persistent_buf_release((void *)(embed_word)((const unsigned char *)args->file.text),
+        g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file.text),
                                                  g_cli_defs_owner);
     }
 }

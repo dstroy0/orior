@@ -129,7 +129,7 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
             .cell = keyed->order, .offset = 0u, .src = records, .bytes = (embed_word)count * sizeof(KeyedOrder)});
         keyed->ordered = count;
     }
-    g_platform_guard->persistent_buf_release(records, g_cli_text_owner);
+    g_platform_guard->buf_release(records, g_cli_text_owner);
 }
 
 // The entry stored under `key`, whose hash is `hash`, `entries` where none is. A binary search of the order finds the

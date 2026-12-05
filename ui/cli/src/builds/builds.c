@@ -97,9 +97,9 @@ static void cli_build_check_with(const CliBuildsPathCfg *args, CliBuildCheckCell
     }
     }
     EMBED_CALL(cli_builds_table.build_findings_write, CliBuildsCfg, .found_read = &cell->found, .out = args->out);
-    g_platform_guard->persistent_buf_release(cell->found.finding, g_cli_build_owner);
+    g_platform_guard->buf_release(cell->found.finding, g_cli_build_owner);
     cell->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
-    g_platform_guard->persistent_buf_release(starts, g_cli_build_owner);
+    g_platform_guard->buf_release(starts, g_cli_build_owner);
 }
 
 void cli_build_check(const CliBuildsPathCfg *args)
@@ -112,7 +112,7 @@ void cli_build_check(const CliBuildsPathCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_build_check_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_build_owner);
+    g_platform_guard->buf_release(cell, g_cli_build_owner);
 }
 
 void cli_build_complete(const CliBuildsPathCfg *args)

@@ -165,7 +165,7 @@ static void cli_worker(void *context)
             {
                 EMBED_CALL(cli_search, FilesSearchCtx, .bytes = bytes, .size = got, .index = index, .hits = hits,
                            .path = picked);
-                g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
+                g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_editor_owner);
             }
         }
     }
@@ -238,7 +238,7 @@ EMBED_INLINE void cli_stores_released(const FilesSearchCtx *args)
         while (cell != NULL)
         {
             CliHitCell *const next = cell->next;
-            g_platform_guard->persistent_buf_release(cell, g_cli_search_owner);
+            g_platform_guard->buf_release(cell, g_cli_search_owner);
             cell = next;
         }
         s_search.hits[store] = (CliSearchHits){NULL, NULL, 0u, NULL, NULL};
@@ -277,7 +277,7 @@ EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
             (positioned != NULL) ? g_platform_guard->movable_buf_alloc(bytes, g_cli_search_owner) : NULL;
         if (s_search.located_cell == NULL)
         {
-            g_platform_guard->persistent_buf_release(positioned, g_cli_search_owner);
+            g_platform_guard->buf_release(positioned, g_cli_search_owner);
             positioned = NULL;
         }
     }
@@ -333,7 +333,7 @@ EMBED_INLINE void cli_search_ordered(const FilesSearchCtx *args)
     {
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = s_search.located_cell, .offset = 0ULL, .src = positioned, .bytes = bytes});
-        g_platform_guard->persistent_buf_release(positioned, g_cli_search_owner);
+        g_platform_guard->buf_release(positioned, g_cli_search_owner);
     }
     if (s_search.located)
     {
@@ -532,6 +532,6 @@ int cli_files_search(const CliFilesRootOutErrMsgCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_files_search_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_search_owner);
+    g_platform_guard->buf_release(cell, g_cli_search_owner);
     return done;
 }

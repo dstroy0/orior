@@ -276,7 +276,7 @@ EMBED_INLINE int query_codes_dispatch(const StickCtx *args)
         mmgr_line_ok(&list) && EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx,
                                           .writer = &args->run->writer, .name = "cubin_listing_codes.txt",
                                           .bytes = text, .size = list.at, .priority = QRY_ORDINARY, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(text, g_query_owner);
+    g_platform_guard->buf_release(text, g_query_owner);
     return transferred;
 }
 
@@ -348,7 +348,7 @@ int query_listings_read(const QueryLoopsContextFolderCfg *args)
                      EMBED_CALL(query_codes_list, StickCtx, .context = args->context, .run = args->run,
                                 .pattern = args->pattern, .prefix = args->prefix, .architecture = args->architecture,
                                 .codes = &codes, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(codes.path, g_query_owner);
+    g_platform_guard->buf_release(codes.path, g_query_owner);
     codes = (QueryPaths){NULL, 0u, 0u};
     return read;
 }

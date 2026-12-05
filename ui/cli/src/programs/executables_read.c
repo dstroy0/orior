@@ -77,7 +77,7 @@ char *cli_text_alloc(const CliExecutablesWalkCtx *args)
     if ((text != NULL) && !EMBED_CALL(cli_executables_capacity_internal.text_read, CliExecutablesCapacityCtx,
                                       .path = args->path, .bytes = text, .capacity = size + 1ULL))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_executables_owner);
+        g_platform_guard->buf_release(text, g_cli_executables_owner);
         return NULL;
     }
     return text;
@@ -299,7 +299,7 @@ static void cli_projects(const ExecutablesReadCtx *args)
                                                          CliExecutablesTextOutCtx, .text = top_text, .out = project)
                                             : EMBED_CALL(cli_executables_text_out_internal.meson_project,
                                                          CliExecutablesTextOutCtx, .text = top_text, .out = project));
-        g_platform_guard->persistent_buf_release(top_text, g_cli_executables_owner);
+        g_platform_guard->buf_release(top_text, g_cli_executables_owner);
         if (!named)
         {
             continue;
@@ -334,7 +334,7 @@ static void cli_projects(const ExecutablesReadCtx *args)
                 EMBED_CALL(cli_executables_names_internal.meson_targets, CliExecutablesNamesCtx, .text = text,
                            .names = &args->scripts->names);
             }
-            g_platform_guard->persistent_buf_release(reserved, g_cli_executables_owner);
+            g_platform_guard->buf_release(reserved, g_cli_executables_owner);
             for (unsigned int at = 0u; at < args->scripts->names.count; at += 1u)
             {
                 EMBED_CALL(cli_executables_name_names_internal.names_append, CliExecutablesNameNamesCtx,
@@ -453,7 +453,7 @@ EMBED_INLINE void cli_script_text_read(const ExecutablesReadCtx *args)
             char *const bin = EMBED_CALL(cli_executables_walk_internal.text_alloc, CliExecutablesWalkCtx, .path = path);
             EMBED_CALL(cli_executables_folder_internal.npm_builders, CliExecutablesFolderCtx, .folder = folder,
                        .script = (bin != NULL) ? bin : "", .one = one);
-            g_platform_guard->persistent_buf_release(bin, g_cli_executables_owner);
+            g_platform_guard->buf_release(bin, g_cli_executables_owner);
         }
     }
 }
@@ -469,13 +469,13 @@ EMBED_INLINE void cli_script_read(const ExecutablesReadCtx *args)
         EMBED_CALL(cli_script_text_read, ExecutablesReadCtx, .scripts = args->scripts, .root = args->root,
                    .script = args->script, .text = text, .type = args->type, .found = args->found);
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_executables_owner);
+    g_platform_guard->buf_release(text, g_cli_executables_owner);
 }
 
 void cli_executables_read(const CliExecutablesFoundCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->found->item, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(args->found->order, g_cli_executables_owner);
+    g_platform_guard->buf_release(args->found->item, g_cli_executables_owner);
+    g_platform_guard->buf_release(args->found->order, g_cli_executables_owner);
     *args->found = (CliExecutables){NULL, 0u, 0u, NULL};
     args->found->item = g_platform_guard->temporary_buf_alloc(
         (unsigned long long)CLI_EXECUTABLES_MAX * sizeof(*args->found->item), g_cli_executables_owner);
@@ -506,8 +506,8 @@ void cli_executables_read(const CliExecutablesFoundCtx *args)
                        .script = walk->found[at], .type = type, .found = args->found);
         }
     }
-    g_platform_guard->persistent_buf_release(walk->pending, g_cli_executables_owner);
+    g_platform_guard->buf_release(walk->pending, g_cli_executables_owner);
     *walk = (CliWalk){NULL, NULL, 0u, 0u, NULL, 0u, NULL, 0u, 0u, 0};
-    g_platform_guard->persistent_buf_release(scripts, g_cli_executables_owner);
+    g_platform_guard->buf_release(scripts, g_cli_executables_owner);
     cli_executables_found_internal.order(args);
 }

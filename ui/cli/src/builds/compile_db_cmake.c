@@ -115,13 +115,13 @@ EMBED_INLINE void cli_fragment_flags(const CompileDbCmakeCtx *args)
     if ((text == NULL) || !EMBED_CALL(cli_reply_at_out.string, CliReplyAtOutCfg, .reply = args->target, .at = at,
                                       .out = text, .capacity = span + 1ULL))
     {
-        g_platform_guard->persistent_buf_release(text, g_cli_build_owner);
+        g_platform_guard->buf_release(text, g_cli_build_owner);
         return;
     }
     EMBED_CALL(cli_compile_db_text_internal.compile_words_each, CliCompileDbTextCtx, .text = text,
                .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}), .each = cli_fragment_word,
                .context = args->gather);
-    g_platform_guard->persistent_buf_release(text, g_cli_build_owner);
+    g_platform_guard->buf_release(text, g_cli_build_owner);
 }
 
 // a compile group's flags: its fragments' words, its include folders, its defines and its sysroot

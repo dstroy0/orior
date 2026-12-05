@@ -90,7 +90,7 @@ int cli_tests_list(const CliCommandLineRootCtx *args)
         }
         EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = work_state->pretty,
                    .size = mmgr_line_ok(&pretty) ? pretty.at : 0ULL);
-        g_platform_guard->persistent_buf_release(work_state, g_cli_command_line_owner);
+        g_platform_guard->buf_release(work_state, g_cli_command_line_owner);
         return 0;
     }
     unsigned int list_entries = 0u;
@@ -200,7 +200,7 @@ int cli_jobs_list(const CliCommandLineWordCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_jobs_list_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -309,7 +309,7 @@ void cli_job_show(const CliCommandLineRootCtx *args)
                    .job = args->job, .words = NULL, .count = 0u, .values = values, .err_msg = &err_msg) &&
         EMBED_CALL(cli_runner_err_msg_root.show, CliRunnerErrMsgRootCfg, .root = args->root, .catalog = catalog,
                    .job = args->job, .values = values, .each = jobs_show, .context = NULL, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(values, g_cli_command_line_owner);
+    g_platform_guard->buf_release(values, g_cli_command_line_owner);
     if (!displayed)
     {
         line.at = 0ULL;
@@ -398,7 +398,7 @@ int cli_job_run(const CliCommandLineRootCtx *args)
         mmgr_line_put(&err_msg, (values == NULL) ? cli_message("command-line-jobs.cells-cannot-meet-values-2") : "");
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = why,
                    .size = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
-        g_platform_guard->persistent_buf_release(values, g_cli_command_line_owner);
+        g_platform_guard->buf_release(values, g_cli_command_line_owner);
         return CLI_WRONG;
     }
     // how the run ended, which the sink's context carries to each event
@@ -410,7 +410,7 @@ int cli_job_run(const CliCommandLineRootCtx *args)
     const int started =
         EMBED_CALL(cli_runner_err_msg.runs_start, CliRunnerErrMsgCfg, .sink = sink, .root = root, .catalog = catalog,
                    .job = job, .values = values, .run_number_pointer = &run, .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(values, g_cli_command_line_owner);
+    g_platform_guard->buf_release(values, g_cli_command_line_owner);
     if (!started)
     {
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = why,

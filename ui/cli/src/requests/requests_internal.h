@@ -87,7 +87,7 @@ typedef struct
 // A file of requests read: its requests in order, the variables it sets, and the pool of their texts. The field `full`
 // is 1 where a line, a request, a header, a variable or a text did not fit. The requests are a cell of the count of the
 // file's parts, and the pool is a cell sized to the file. Each is a cell of the call that reads the file, and the call
-// releases it through persistent_buf_release at its end
+// releases it through buf_release at its end
 typedef struct
 {
     CliRequest *requests;
@@ -104,7 +104,7 @@ typedef struct
 
 // The values that fill a request's variables, a name to one value, and the pool of their texts. The pool is a cell of
 // the call that fills them, from the temporary tier at CLI_REQUESTS_TEXT when the first value comes. The call releases
-// it through persistent_buf_release at its end
+// it through buf_release at its end
 typedef struct
 {
     CliRequestsText name[CLI_REQUESTS_VALUES];

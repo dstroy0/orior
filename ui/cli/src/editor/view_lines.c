@@ -391,9 +391,9 @@ EMBED_INLINE void view_line_read(const ViewCtx *args)
                                                            .units = units, .capacity = size + 1ULL);
                 EMBED_CALL(view_units_store, ViewCtx, .view = args->view, .units_read = units, .count = made);
             }
-            g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+            g_platform_guard->buf_release(units, g_cli_views_owner);
         }
-        g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
+        g_platform_guard->buf_release(cell, g_cli_views_owner);
         return;
     }
     // The line's count first, then its units, each read as a job of the store. A line that changed between the two
@@ -412,7 +412,7 @@ EMBED_INLINE void view_line_read(const ViewCtx *args)
                              .count = &count, .dst = units, .capacity = length, .from = 0ULL);
             EMBED_CALL(view_units_store, ViewCtx, .view = args->view, .units_read = units,
                        .count = (count < length) ? count : length);
-            g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+            g_platform_guard->buf_release(units, g_cli_views_owner);
         }
     }
 }
@@ -959,7 +959,7 @@ EMBED_INLINE void view_query_moved(const ViewCtx *args)
                                                                   .offset = args->at * sizeof(*moved),
                                                                   .src = moved,
                                                                   .bytes = count * sizeof(*moved)});
-    g_platform_guard->persistent_buf_release(moved, g_cli_views_owner);
+    g_platform_guard->buf_release(moved, g_cli_views_owner);
 }
 
 // `count` units put into the query at its cursor, which moves past them. Then the units from `from` to before `to`
@@ -1064,7 +1064,7 @@ EMBED_INLINE void view_current_settle(const ViewCtx *args)
             break;
         }
     }
-    g_platform_guard->persistent_buf_release(match, g_cli_views_owner);
+    g_platform_guard->buf_release(match, g_cli_views_owner);
 }
 
 // The text searched for the query where the query or the text changed since the last search. The matches come anew,
@@ -1087,14 +1087,14 @@ void view_search(const ViewCtx *args)
     char *const query = g_platform_guard->temporary_buf_alloc(query_capacity, g_cli_views_owner);
     if (query == NULL)
     {
-        g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+        g_platform_guard->buf_release(units, g_cli_views_owner);
         return;
     }
     VerbaLinea line = {query, query_capacity, 0ULL};
     EMBED_CALL(cli_document_units_count.units_utf8, CliDocumentUnitsCountCfg, .out = &line, .units = units,
                .count = args->view->find_length);
     (void)mmgr_line_finish(&line);
-    g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+    g_platform_guard->buf_release(units, g_cli_views_owner);
     const CliDocNeedle needle = {query, args->view->find_regex, args->view->find_case, args->view->find_word};
     char error_text[256];
     VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
@@ -1126,9 +1126,9 @@ void view_search(const ViewCtx *args)
             args->view->matches = found.count;
         }
     }
-    g_platform_guard->persistent_buf_release(found.match, g_cli_views_owner);
-    g_platform_guard->persistent_buf_release(cell, g_cli_views_owner);
-    g_platform_guard->persistent_buf_release(query, g_cli_views_owner);
+    g_platform_guard->buf_release(found.match, g_cli_views_owner);
+    g_platform_guard->buf_release(cell, g_cli_views_owner);
+    g_platform_guard->buf_release(query, g_cli_views_owner);
     view_current_settle(args);
 }
 
@@ -1172,7 +1172,7 @@ EMBED_INLINE void view_find_step(const ViewCtx *args)
     args->view->current = (long long)chosen;
     args->view->anchor = (CliPosition){match[chosen][0], match[chosen][1]};
     const CliPosition end = {match[chosen][0], match[chosen][2]};
-    g_platform_guard->persistent_buf_release(match, g_cli_views_owner);
+    g_platform_guard->buf_release(match, g_cli_views_owner);
     EMBED_CALL(view_move, ViewCtx, .view = args->view, .place = end, .extend = 1, .saved = 0);
 }
 
@@ -1195,7 +1195,7 @@ EMBED_INLINE void view_find_open(const ViewCtx *args)
         {
             EMBED_CALL(view_query_append, ViewCtx, .view = args->view, .units_read = units + from.col,
                        .count = end - from.col);
-            g_platform_guard->persistent_buf_release(units, g_cli_views_owner);
+            g_platform_guard->buf_release(units, g_cli_views_owner);
         }
     }
     args->view->find_at = args->view->find_length;

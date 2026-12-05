@@ -111,7 +111,7 @@ static void cli_db_remembered_with(const CliDbStatementCtx *args, CliDbRemembere
                                  .size = 1ULL, .fresh = 0);
         }
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)history, g_cli_db_owner);
+    g_platform_guard->buf_release((void *)(embed_word)history, g_cli_db_owner);
     written = written && EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = next,
                                     .bytes = entry.out, .size = entry.at, .fresh = 0);
     if (written)
@@ -130,7 +130,7 @@ void cli_db_remembered(const CliDbStatementCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_db_remembered_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_db_owner);
+    g_platform_guard->buf_release(cell, g_cli_db_owner);
 }
 
 void cli_db_history(const CliDbOutCountCfg *args)
@@ -159,7 +159,7 @@ void cli_db_history(const CliDbOutCountCfg *args)
         }
         end = (start > 0u) ? start - 1u : 0u;
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_db_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_db_owner);
     mmgr_line_ch(args->out, ']');
 }
 

@@ -289,7 +289,7 @@ EMBED_INLINE int jupyter_folder_specs(const JupyterSpecsCtx *args)
         const int read =
             (root != CLI_JSON_NONE) && EMBED_CALL(jupyter_spec_read, JupyterSpecsCtx, .listing = args->listing,
                                                   .root = root, .name = name, .folder = folder);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_notebook_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_notebook_owner);
         if (read && !jupyter_list(args))
         {
             return 0;
@@ -407,7 +407,7 @@ EMBED_INLINE void jupyter_specs_each(const JupyterSpecsCtx *args)
         EMBED_CALL(jupyter_python_specs, JupyterSpecsCtx, .listing = listing, .pythons = pythons,
                    .has_environment = has_environment, .each = args->each, .context = args->context);
     }
-    g_platform_guard->persistent_buf_release(listing, g_cli_notebook_owner);
+    g_platform_guard->buf_release(listing, g_cli_notebook_owner);
 }
 
 // a spec written as serde writes one, a comma before it where it is not the first

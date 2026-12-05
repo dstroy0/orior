@@ -255,7 +255,7 @@ static void help_rows(const CommandLineHelpCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     help_rows_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
 }
 
 void cli_help(const CliCommandLineOutErrMsgShellCtx *args)
@@ -403,7 +403,7 @@ void cli_next_words(const CliCommandLineNamedCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_next_words_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
 }
 
 // the first words, every menu's then the command line's own, joined by spaces. Where `quoted` is 1, the call quotes

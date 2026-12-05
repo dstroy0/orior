@@ -86,7 +86,7 @@ EMBED_INLINE int cli_settings_path(const ReportCtx *args)
 // settings.json read, in a job of the reports, into a tree of its own sized to it. Where `copied` is 1, the tree has
 // capacity over for a copy of it and the answer. Its object, or CLI_JSON_NONE where it is not there or does not read.
 // Then the tree keeps capacity for the answer alone where `copied` is 1. The code releases the tree through
-// persistent_buf_release
+// buf_release
 EMBED_INLINE unsigned int cli_settings(const ReportCtx *args)
 {
     CliJson *json = args->json;
@@ -119,14 +119,14 @@ EMBED_INLINE unsigned int cli_settings(const ReportCtx *args)
     {
         read = CLI_JSON_NONE;
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_machine_owner);
     const unsigned int root = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                          .node = read, .type = CFG_JSON_OBJECT)
                                   ? read
                                   : CLI_JSON_NONE;
     if (args->copied && (root == CLI_JSON_NONE))
     {
-        g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
+        g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json,
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         (void)EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = json,
@@ -150,7 +150,7 @@ EMBED_INLINE int cli_answer(const ReportCtx *args)
                                     .node = answer, .type = CFG_JSON_FALSE);
     *on = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &json, .node = answer,
                      .type = CFG_JSON_TRUE);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return answered;
@@ -298,8 +298,8 @@ static int cli_report_set_auto_run(const CliReportOnCfg *args)
     const int written = begun && !json.full && mmgr_line_ok(&out) &&
                         EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
                                    .bytes = out.out, .size = out.at);
-    g_platform_guard->persistent_buf_release(out.out, g_cli_machine_owner);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(out.out, g_cli_machine_owner);
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!written)
@@ -395,11 +395,11 @@ EMBED_INLINE void cli_strike(const ReportCtx *args)
         char *const out_cell = g_platform_guard->temporary_buf_alloc(capacity, g_cli_machine_owner);
         VerbaLinea out = mmgr_line_over(out_cell, capacity);
         EMBED_CALL(cli_on_replace, ReportCtx, .text = text, .found = forms[form], .put = args->put, .out = &out);
-        g_platform_guard->persistent_buf_release(*struck, g_cli_machine_owner);
+        g_platform_guard->buf_release(*struck, g_cli_machine_owner);
         *struck = mmgr_line_ok(&out) ? out_cell : NULL;
         if (*struck == NULL)
         {
-            g_platform_guard->persistent_buf_release(out_cell, g_cli_machine_owner);
+            g_platform_guard->buf_release(out_cell, g_cli_machine_owner);
         }
     }
 }
@@ -454,7 +454,7 @@ void cli_report_scrub(const CliReportTextCfg *args)
         }
     }
     mmgr_line_put(args->out, (struck != NULL) ? struck : "");
-    g_platform_guard->persistent_buf_release(struck, g_cli_machine_owner);
+    g_platform_guard->buf_release(struck, g_cli_machine_owner);
 }
 
 void cli_report_fingerprint(const CliReportCategoryTextCfg *args)
@@ -495,7 +495,7 @@ static void cli_report_save_run(const CliReportTextCfg *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = stored, .offset = 0ULL, .src = line.out, .bytes = line.at + 1ULL});
     }
-    g_platform_guard->persistent_buf_release(line_cell, g_cli_machine_owner);
+    g_platform_guard->buf_release(line_cell, g_cli_machine_owner);
     if (stored == NULL)
     {
         return;
@@ -564,7 +564,7 @@ static void cli_report_recent_run(const CliReportRootOutCfg *args)
         mmgr_line_put(args->out, (at != 0u) ? "\n\n" : "");
         mmgr_line_put(args->out, copied);
     }
-    g_platform_guard->persistent_buf_release(copied, g_cli_machine_owner);
+    g_platform_guard->buf_release(copied, g_cli_machine_owner);
 }
 
 // One call of cli_report_recent as a job of the report: its arguments, and its result as the job ends

@@ -292,7 +292,7 @@ EMBED_INLINE unsigned int heading_of(const PreviewCtx *args)
         }
         found = (same && (matched == args->length)) ? block : PREVIEW_NONE_AT;
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_preview_owner);
+    g_platform_guard->buf_release(text, g_cli_preview_owner);
     return found;
 }
 
@@ -426,7 +426,7 @@ EMBED_INLINE unsigned int address_followed(const PreviewCtx *args)
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
         const int opened =
             EMBED_CALL(cli_report_err_msg.open_url, CliReportErrMsgCfg, .url = address, .err_msg = &err_msg);
-        g_platform_guard->persistent_buf_release(address, g_cli_preview_owner);
+        g_platform_guard->buf_release(address, g_cli_preview_owner);
         open->target = opened ? CLI_PREVIEW_OPEN_OUT : CLI_PREVIEW_OPEN_NONE;
         return open->target;
     }
@@ -513,7 +513,7 @@ void cli_preview_mode_set(const CliPreviewCfg *args)
         (void)cli_state_value_save(&(CliStateValueCfg){
             .folder = folder, .key = CLI_PREVIEW_MODE_KEY, .value = s_mode_words[s_preview.mode], .err_msg = &err_msg});
     }
-    g_platform_guard->persistent_buf_release(folder, g_cli_preview_owner);
+    g_platform_guard->buf_release(folder, g_cli_preview_owner);
 }
 
 int cli_preview_show(const CliPreviewCfg *args)
@@ -888,7 +888,7 @@ unsigned int cli_preview_mark_press(const CliPreviewMarkCfg *args)
                 .cell = items->text_cell, .offset = item.link, .dst = address, .bytes = item.link_length});
             const unsigned int target =
                 EMBED_CALL(address_followed, PreviewCtx, .text = address, .length = item.link_length, .open_out = open);
-            g_platform_guard->persistent_buf_release(address, g_cli_preview_owner);
+            g_platform_guard->buf_release(address, g_cli_preview_owner);
             return target;
         }
     }

@@ -179,8 +179,8 @@ int cli_debug_pane_run(const CliDebugPaneBarCfg *args)
                                    .name = "id"),
                 .value = &thread);
         g_cli_debug_pane.thread = thread;
-        g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
-        g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+        g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
+        g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
         if (!g_cli_debug_pane.has_thread)
         {
             return 0;
@@ -335,8 +335,8 @@ EMBED_INLINE void bar_evaluated(const DebugPaneBarCtx *args)
     {
         EMBED_CALL(bar_refused, DebugPaneBarCtx, .text = why, .length = mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
     }
-    g_platform_guard->persistent_buf_release(json.node, g_cli_debug_pane_owner);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(json.node, g_cli_debug_pane_owner);
+    g_platform_guard->buf_release(scratch, g_cli_debug_pane_owner);
     if (g_cli_debug_pane.paused)
     {
         EMBED_CALL(cli_debug_pane_internal.variables_read, CliDebugPaneCtx, .root = args->root);

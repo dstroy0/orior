@@ -1187,7 +1187,7 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                    .selected_from = selected_from, .selected_to = selected_to, .marks = marks, .marks_from = marks_from,
                    .marks_count = marks_count);
     }
-    g_platform_guard->persistent_buf_release(marks, g_cli_views_owner);
+    g_platform_guard->buf_release(marks, g_cli_views_owner);
     // the formatter's line width: a line down the text at its cell column, in the color of the editor's lines
     if (args->editor->margin_line && (args->editor->margin != 0u))
     {

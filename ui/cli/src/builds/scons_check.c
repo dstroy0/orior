@@ -85,7 +85,7 @@ EMBED_INLINE unsigned char *check_read(const SconsCheckCtx *args)
     if ((class_of != NULL) && !EMBED_CALL(cli_scons_text_size_class_of_internal.read, CliSconsTextSizeClassOfCtx,
                                           .text = text, .size = size, .class_of = class_of, .file_out = args->file_out))
     {
-        g_platform_guard->persistent_buf_release(class_of, g_cli_scons_work_states_owner);
+        g_platform_guard->buf_release(class_of, g_cli_scons_work_states_owner);
         return NULL;
     }
     return class_of;
@@ -269,8 +269,8 @@ static void check_others_each(const CliFilesEachCfg *view)
             EMBED_CALL(cli_scons_context_internal.export, CliSconsContextCtx, .named = check_export,
                        .context = args->check, .file = &other_file);
         }
-        g_platform_guard->persistent_buf_release(class_of, g_cli_scons_work_states_owner);
-        g_platform_guard->persistent_buf_release(text, g_cli_scons_work_states_owner);
+        g_platform_guard->buf_release(class_of, g_cli_scons_work_states_owner);
+        g_platform_guard->buf_release(text, g_cli_scons_work_states_owner);
     }
 }
 
@@ -338,7 +338,7 @@ EMBED_INLINE void check_read_file(const SconsCheckCtx *args)
                          .lines = lines, .from = check->import[at].from, .to = check->import[at].to,
                          .severity = CLI_BUILD_WARNING, .code = "scons-import");
     }
-    g_platform_guard->persistent_buf_release(check->import, g_cli_scons_work_states_owner);
+    g_platform_guard->buf_release(check->import, g_cli_scons_work_states_owner);
 }
 
 void cli_scons_check(const CliSconsTextCtx *args)
@@ -351,7 +351,7 @@ void cli_scons_check(const CliSconsTextCtx *args)
         EMBED_CALL(check_read_file, SconsCheckCtx, .root = args->root, .path = args->path, .text = args->text,
                    .lines = args->lines, .found = args->found, .file = &file);
     }
-    g_platform_guard->persistent_buf_release(class_of, g_cli_scons_work_states_owner);
+    g_platform_guard->buf_release(class_of, g_cli_scons_work_states_owner);
 }
 
 // What a name SCons gives goes to: `each`, with `context`
@@ -389,7 +389,7 @@ void cli_scons_free(const CliSconsTextSizeContextCtx *args)
         EMBED_CALL(cli_scons_name_internal.import, CliSconsNameCtx, .each = check_input_import, .context = &supplied,
                    .file = &file);
     }
-    g_platform_guard->persistent_buf_release(class_of, g_cli_scons_work_states_owner);
+    g_platform_guard->buf_release(class_of, g_cli_scons_work_states_owner);
 }
 
 // whether a character goes in an environment's name and its method
@@ -522,5 +522,5 @@ void cli_scons_complete(const CliSconsTextSizeCtx *args)
         EMBED_CALL(check_complete, SconsCheckCtx, .text = args->text, .at = args->at, .items = args->items,
                    .file = &file);
     }
-    g_platform_guard->persistent_buf_release(class_of, g_cli_scons_work_states_owner);
+    g_platform_guard->buf_release(class_of, g_cli_scons_work_states_owner);
 }

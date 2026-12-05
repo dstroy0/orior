@@ -242,7 +242,7 @@ int cli_fill_docstring(const CliFillTextCtx *args)
                .slice_size = slice_size, .slice = 0u, .count = count, .first = lead,
                .first_size = comment_prefix_size + opening, .rest = lead, .remainder_size = comment_prefix_size,
                .width = args->width);
-    g_platform_guard->persistent_buf_release(slices, g_cli_editor_owner);
+    g_platform_guard->buf_release(slices, g_cli_editor_owner);
     if (closing)
     {
         const unsigned long long start_of_words =

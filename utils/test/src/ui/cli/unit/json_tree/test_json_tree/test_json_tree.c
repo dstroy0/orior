@@ -20,8 +20,8 @@ static void assert_round_trip(const char *text)
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &json, .node = root, .out = &line, .indent = 0u, .sorted = 0);
     TEST_ASSERT_TRUE(mmgr_line_ok(&line));
     CLI_TEST_ASSERT_TEXT(text, written, line.at);
-    g_platform_guard->persistent_buf_release(written, g_cli_text_owner);
-    g_platform_guard->persistent_buf_release(json.node,
+    g_platform_guard->buf_release(written, g_cli_text_owner);
+    g_platform_guard->buf_release(json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -36,7 +36,7 @@ static void assert_refused(const char *text, const char *reason)
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json, .text = text, .size = CLI_UNITY_LENGTH(text), .nodes_more = 0u, .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_text_owner);
     (void)mmgr_line_finish(&err_msg);
-    g_platform_guard->persistent_buf_release(json.node,
+    g_platform_guard->buf_release(json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -113,7 +113,7 @@ static unsigned int tree_read(CliJson *json, const char *text, unsigned int node
 // the tree's cell given back
 static void tree_released(CliJson *json)
 {
-    g_platform_guard->persistent_buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
+    g_platform_guard->buf_release(json->node, mmgr_owner_of_buf(platform_pool_series(), json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = json, .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
 

@@ -233,8 +233,8 @@ void test_a_merges_memory_is_sized_to_its_notebooks_and_released(void)
     const unsigned int theirs = notebook_of(s_theirs, 5u);
     (void)EMBED_CALL(cli_notebook.merge, CliNotebookCfg, .json = &s_json, .base = base, .ours = ours, .theirs = theirs);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_notebook_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_notebook_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(1024ULL, mmgr_owner_hw(g_cli_notebook_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_notebook_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(1024ULL, mmgr_owner_high_water(g_cli_notebook_owner));
 }
 
 void test_a_diff_reads_sources_and_outputs(void)

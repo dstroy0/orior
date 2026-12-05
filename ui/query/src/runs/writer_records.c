@@ -50,7 +50,7 @@ int query_writer_latest(const QueryCountNameCtx *args)
                      ? record
                      : latest;
     }
-    g_platform_guard->persistent_buf_release(s_read, g_query_owner);
+    g_platform_guard->buf_release(s_read, g_query_owner);
     // one byte past the blob. Thus an empty blob is a cell too
     s_read =
         (latest != NULL) ? g_platform_guard->persistent_buf_alloc(latest->blob_length + 1ULL, g_query_owner) : NULL;
@@ -141,7 +141,7 @@ char *query_writer_read_alloc(const QueryCountNameCtx *args)
                 return joined;
             }
             // records of the name came between the count and the gather. Thus the call counts them again
-            g_platform_guard->persistent_buf_release(joined, g_query_owner);
+            g_platform_guard->buf_release(joined, g_query_owner);
         }
     }
     unsigned long long mapped_size = 0ULL;
@@ -269,7 +269,7 @@ int query_writer_records_import(const QueryCountNameCtx *args)
                 ? 1u
                 : 0u;
     }
-    g_platform_guard->persistent_buf_release((void *)latest, g_query_owner);
+    g_platform_guard->buf_release((void *)latest, g_query_owner);
     qry_member_settled();
     qry_member_file_unmapped(mapped, mapped_size);
     if (!whole)
@@ -311,7 +311,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
             : NULL;
     if (named == NULL)
     {
-        g_platform_guard->persistent_buf_release(names, g_query_owner);
+        g_platform_guard->buf_release(names, g_query_owner);
         mmgr_line_put(args->err_msg, cli_message("writer-records.names-carried-could-not"));
         return 0;
     }
@@ -347,7 +347,7 @@ int query_writer_records_import_list(const QueryFromWriterCtx *args)
                                          .values = (const char *const[]){args->from},
                                          .count = 1u});
     }
-    g_platform_guard->persistent_buf_release((void *)named, g_query_owner);
-    g_platform_guard->persistent_buf_release(names, g_query_owner);
+    g_platform_guard->buf_release((void *)named, g_query_owner);
+    g_platform_guard->buf_release(names, g_query_owner);
     return carried;
 }

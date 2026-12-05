@@ -373,7 +373,7 @@ EMBED_INLINE void complete_reference_reached(const SchemaCompleteCtx *args)
                        .base = doc, .at_u32 = args->at_u32, .depth = args->depth + 1u);
         }
     }
-    g_platform_guard->persistent_buf_release(doc, g_cli_schema_owner);
+    g_platform_guard->buf_release(doc, g_cli_schema_owner);
 }
 
 // the schemas reached through the branches of `schema` taken together: each of its `allOf`, `anyOf` and `oneOf`, and

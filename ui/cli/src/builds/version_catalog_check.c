@@ -52,8 +52,8 @@ int cli_versions_names_get(const CliVersionCatalogNameCtx *args)
     args->names_out->text = g_platform_guard->temporary_buf_alloc(args->names_out->capacity, g_cli_versions_owner);
     if ((args->names_out->at == NULL) || (args->names_out->text == NULL))
     {
-        g_platform_guard->persistent_buf_release(args->names_out->text, g_cli_versions_owner);
-        g_platform_guard->persistent_buf_release(args->names_out->at, g_cli_versions_owner);
+        g_platform_guard->buf_release(args->names_out->text, g_cli_versions_owner);
+        g_platform_guard->buf_release(args->names_out->at, g_cli_versions_owner);
         args->names_out->at = NULL;
         args->names_out->size = NULL;
         args->names_out->text = NULL;

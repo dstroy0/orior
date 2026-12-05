@@ -167,7 +167,7 @@ EMBED_INLINE int cli_array_appended(const PluginsBundleCtx *args)
     EMBED_CALL(cli_bytes_write, PluginsBundleCtx, .out = &out, .prefix = args->prefix, .at = args->at,
                .bytes = args->bytes, .size = args->size);
     const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
-    g_platform_guard->persistent_buf_release(text, g_cli_bundle_owner);
+    g_platform_guard->buf_release(text, g_cli_bundle_owner);
     return appended;
 }
 
@@ -193,7 +193,7 @@ EMBED_INLINE int cli_script(const PluginsBundleCtx *args)
             : NULL;
     const int script =
         (type != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "script", .cap = CLI_NAME_MAX_LEN});
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return script;
@@ -252,7 +252,7 @@ EMBED_INLINE int cli_code_bundle(const PluginsBundleCtx *args)
         mmgr_line_ok(&code) &&
         EMBED_CALL(cli_array_appended, PluginsBundleCtx, .prefix = "s_code_", .at = args->at,
                    .bytes = (const unsigned char *)code_text, .size = code.at, .written = args->written);
-    g_platform_guard->persistent_buf_release(code_text, g_cli_bundle_owner);
+    g_platform_guard->buf_release(code_text, g_cli_bundle_owner);
     args->plugin->coded = read;
     args->plugin->code_size = read ? code.at : 0ULL;
     return read;
@@ -308,7 +308,7 @@ EMBED_INLINE int cli_found_sorted(const PluginsBundleCtx *args)
                .order = cli_plugin_order);
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->found->cell, .offset = 0ULL, .src = records, .bytes = bytes});
-    g_platform_guard->persistent_buf_release(records, g_cli_bundle_owner);
+    g_platform_guard->buf_release(records, g_cli_bundle_owner);
     return 1;
 }
 
@@ -340,7 +340,7 @@ EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
     char *const text = g_platform_guard->temporary_buf_alloc(text_bytes, g_cli_bundle_owner);
     if (text == NULL)
     {
-        g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
+        g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
         return 0;
     }
     VerbaLinea out = {text, text_bytes, 0ULL};
@@ -359,8 +359,8 @@ EMBED_INLINE int cli_file_bundle(const PluginsBundleCtx *args)
     mmgr_line_decimal(&out, size, 1u);
     mmgr_line_put(&out, "ull;\n");
     const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
-    g_platform_guard->persistent_buf_release(text, g_cli_bundle_owner);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
+    g_platform_guard->buf_release(text, g_cli_bundle_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
     return appended;
 }
 
@@ -400,7 +400,7 @@ EMBED_INLINE int cli_plugin_bundle(const PluginsBundleCtx *args)
         done = EMBED_CALL(cli_code_bundle, PluginsBundleCtx, .plugins = args->plugins, .at = args->at,
                           .plugin = &plugin, .text = bytes, .size = size, .written = args->written);
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_bundle_owner);
     plugin.bundled = done;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->found->cell,
@@ -465,7 +465,7 @@ EMBED_INLINE int cli_table_appended(const PluginsBundleCtx *args)
     mmgr_line_decimal(&out, bundled, 1u);
     mmgr_line_put(&out, "u;\n\n");
     const int appended = EMBED_CALL(cli_appended, PluginsBundleCtx, .out = &out, .written = args->written, .fresh = 0);
-    g_platform_guard->persistent_buf_release(text, g_cli_bundle_owner);
+    g_platform_guard->buf_release(text, g_cli_bundle_owner);
     return appended;
 }
 

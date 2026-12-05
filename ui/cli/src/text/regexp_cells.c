@@ -15,6 +15,6 @@ void regexp_cell_released(void *cell)
 {
     if (cell != NULL)
     {
-        g_platform_guard->persistent_buf_release(cell, g_cli_text_owner);
+        g_platform_guard->buf_release(cell, g_cli_text_owner);
     }
 }

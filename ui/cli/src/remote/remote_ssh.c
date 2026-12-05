@@ -859,7 +859,7 @@ static void ssh_packets_taken(CliRemoteSsh *ssh)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     ssh_packets_taken_with(ssh, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_cli_remote_owner);
 }
 
 // The reader's ssh-ed25519 key read from the file at `path`, of OpenSSH's format with no passphrase: its seed and its
@@ -1059,7 +1059,7 @@ static int ssh_known_read(CliRemoteSsh *ssh, const char *path, VerbaLinea *err_m
         }
         at = line_end + 1ULL;
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_remote_owner);
+    g_platform_guard->buf_release(text, g_cli_remote_owner);
     if (!matched)
     {
         cli_message_put(&(CliMessageCfg){.id = "remote-ssh.known-hosts-no-ssh",
@@ -1254,7 +1254,7 @@ static long long ssh_transport_write(void *context, const unsigned char *bytes, 
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const long long done = ssh_transport_write_with(context, bytes, size, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_remote_owner);
+    g_platform_guard->buf_release(cell, g_cli_remote_owner);
     return done;
 }
 

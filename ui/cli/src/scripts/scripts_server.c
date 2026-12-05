@@ -104,7 +104,7 @@ EMBED_INLINE void server_taken(const ScriptsServerCtx *args)
                          .request = request_text, .result_text = has ? answer_text : "null",
                          .length = has ? answer.at : 4ULL);
     }
-    g_platform_guard->persistent_buf_release(answer_text, g_cli_scripts_owner);
+    g_platform_guard->buf_release(answer_text, g_cli_scripts_owner);
 }
 
 // the worker: each message on the ring popped in the order of its ticket, and a wait while no emitter pushed one
@@ -136,8 +136,8 @@ static void server_work(void *context)
         if (open && (message != NULL))
         {
             EMBED_CALL(server_taken, ScriptsServerCtx, .body = message->json, .size = message->size);
-            g_platform_guard->persistent_buf_release(message->json, g_cli_scripts_owner);
-            g_platform_guard->persistent_buf_release(message, g_cli_scripts_owner);
+            g_platform_guard->buf_release(message->json, g_cli_scripts_owner);
+            g_platform_guard->buf_release(message, g_cli_scripts_owner);
         }
         if (open)
         {
@@ -207,8 +207,8 @@ void cli_scripts_server_emit(const CliEachEventJsonSizeCfg *args)
     // the call drops a message that finds the ring full, as the emit waits for no worker
     if ((message == NULL) || !server_ticket_claimed(&ticket))
     {
-        g_platform_guard->persistent_buf_release(message, g_cli_scripts_owner);
-        g_platform_guard->persistent_buf_release(json, g_cli_scripts_owner);
+        g_platform_guard->buf_release(message, g_cli_scripts_owner);
+        g_platform_guard->buf_release(json, g_cli_scripts_owner);
         return;
     }
     *message = (ScriptsServerMessage){json, args->size};

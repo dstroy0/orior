@@ -299,8 +299,8 @@ void test_a_description_uses_memory_sized_to_it_and_releases_it(void)
 {
     image_planned();
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_devcontainer_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_devcontainer_owner));
-    TEST_ASSERT_LESS_THAN_UINT64(65536ULL, mmgr_owner_hw(g_cli_devcontainer_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_devcontainer_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(65536ULL, mmgr_owner_high_water(g_cli_devcontainer_owner));
 }
 
 void test_json_with_comments_and_trailing_commas_is_made_plain(void)

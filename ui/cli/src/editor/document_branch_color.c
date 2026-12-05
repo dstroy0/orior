@@ -820,7 +820,7 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
         branch_bundle_colored(&coloring);
         colored = coloring.colored;
     }
-    g_platform_guard->persistent_buf_release(reserved, g_cli_editor_owner);
+    g_platform_guard->buf_release(reserved, g_cli_editor_owner);
     EMBED_CALL(branch_claim_drop, DocumentBranchCtx, .one = args->one, .at = claim);
     unsigned int put = args->first;
     if (args->one->let_go || (args->one->serial != serial))
@@ -838,8 +838,8 @@ EMBED_INLINE unsigned int branch_batch_color(const DocumentBranchCtx *args)
                          .entering = args->entering, .stopped = args->stopped, .range = args->range);
         args->one->refused = args->one->refused || finding.refused;
     }
-    g_platform_guard->persistent_buf_release(found_cell, g_cli_editor_owner);
-    g_platform_guard->persistent_buf_release(cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(found_cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(cell, g_cli_editor_owner);
     return put;
 }
 

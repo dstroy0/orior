@@ -589,9 +589,9 @@ void test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_relea
     (void)mmgr_line_finish(&line);
     (void)files_edited(s_edit);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_servers_edits_owner));
-    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_hw(g_cli_servers_edits_owner));
+    TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_servers_edits_owner));
     // the workspace edits read are a few files of a few edits each, far below the capacity of every edit and file
-    TEST_ASSERT_LESS_THAN_UINT64(16384ULL, mmgr_owner_hw(g_cli_servers_edits_owner));
+    TEST_ASSERT_LESS_THAN_UINT64(16384ULL, mmgr_owner_high_water(g_cli_servers_edits_owner));
 }
 
 void test_edits_are_written_by_utf16_columns_the_line_ends_preserved(void)

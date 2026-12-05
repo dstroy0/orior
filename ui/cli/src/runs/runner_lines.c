@@ -124,7 +124,7 @@ EMBED_INLINE void cli_line_emit(const RunnerLinesCtx *args)
     mmgr_line_finish(&line);
     EMBED_CALL(cli_runner_run_stream_internal.run_line, CliRunnerRunStreamCtx, .run = args->transport->run,
                .stream = args->transport->stream, .text = text);
-    g_platform_guard->persistent_buf_release(text, g_cli_runs_owner);
+    g_platform_guard->buf_release(text, g_cli_runs_owner);
 }
 
 // the buffered line, with `size` bytes of `bytes` after it, printed. Where the call buffers no line or holds no buffer,
@@ -223,8 +223,8 @@ void cli_run_output_relay(const CliRunnerRunSpawnedCtx *args)
         EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_transferred_wake, .seen = wake_seen);
         wake_seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_transferred_wake);
     }
-    g_platform_guard->persistent_buf_release(out_transport.pending, g_cli_runs_owner);
-    g_platform_guard->persistent_buf_release(err_transport.pending, g_cli_runs_owner);
+    g_platform_guard->buf_release(out_transport.pending, g_cli_runs_owner);
+    g_platform_guard->buf_release(err_transport.pending, g_cli_runs_owner);
 }
 
 // a path put among the pages where it is in the tree, by its path there, once
@@ -377,6 +377,6 @@ unsigned int cli_run_pages(const CliRunnerRootCtx *args)
             EMBED_CALL(cli_page_append, RunnerLinesCtx, .root = root, .path = path, .views = views, .count = &count);
         }
     }
-    g_platform_guard->persistent_buf_release(read, g_cli_runs_owner);
+    g_platform_guard->buf_release(read, g_cli_runs_owner);
     return count;
 }

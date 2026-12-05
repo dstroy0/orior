@@ -126,7 +126,7 @@ int cli_page_block_read(const CliPagesLinesCtx *args)
 
 void cli_page_lines_free(const CliPagesLinesLinesFirstCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->lines->cell, g_cli_editor_owner);
+    g_platform_guard->buf_release(args->lines->cell, g_cli_editor_owner);
     args->lines->cell = NULL;
     args->lines->start = NULL;
     args->lines->length = NULL;

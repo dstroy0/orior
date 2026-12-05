@@ -168,7 +168,7 @@ EMBED_INLINE int verify_cli_by_name(const DisasmVerifyCtx *args)
         }
         at = end + 1ULL;
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)text, g_cli_programs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)text, g_cli_programs_owner);
     return found;
 }
 
@@ -380,9 +380,9 @@ EMBED_INLINE int verify_readings_run(const DisasmVerifyCtx *args)
                           .objdump_size = disassembled->out_size, .ghidra_text = (const char *)ghidra,
                           .ghidra_size = ghidra_size, .one = &one, .other = &other);
     }
-    g_platform_guard->persistent_buf_release(one.instruction, g_cli_programs_owner);
-    g_platform_guard->persistent_buf_release(other.instruction, g_cli_programs_owner);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)ghidra, g_cli_programs_owner);
+    g_platform_guard->buf_release(one.instruction, g_cli_programs_owner);
+    g_platform_guard->buf_release(other.instruction, g_cli_programs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)ghidra, g_cli_programs_owner);
     if (disassembled != NULL)
     {
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = disassembled);
@@ -522,6 +522,6 @@ int cli_disasm_verify_words(const CliDisasmVerifyWordsCfg *args)
                           .folder = folder, .llvm_path = llvm_text, .ghidra_path = ghidra_text, .toolchain = toolchain,
                           .err_msg = &err_msg);
     }
-    g_platform_guard->persistent_buf_release(names, g_cli_programs_owner);
+    g_platform_guard->buf_release(names, g_cli_programs_owner);
     return code;
 }

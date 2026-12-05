@@ -238,7 +238,7 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
         }
         mmgr_line_finish(&print_line);
         EMBED_CALL(cli_print, ExecutablesCompareCtx, .sink = args->sink, .text = print_buf);
-        g_platform_guard->persistent_buf_release((void *)(embed_word)old, g_cli_executables_owner);
+        g_platform_guard->buf_release((void *)(embed_word)old, g_cli_executables_owner);
     }
     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = folder);
     if (EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder_buf))
@@ -247,7 +247,7 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
         EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx, .path = allowed, .pieces = &piece,
                    .count = 1u);
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)now, g_cli_executables_owner);
+    g_platform_guard->buf_release((void *)(embed_word)now, g_cli_executables_owner);
 }
 
 // each `NAME=value` line of a tree's .env passed to `each`, in order. The call takes off a leading `export`, takes a
@@ -395,7 +395,7 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
     }
     if (env_text != NULL)
     {
-        g_platform_guard->persistent_buf_release(env_text, g_cli_programs_owner);
+        g_platform_guard->buf_release(env_text, g_cli_programs_owner);
     }
     if (args->system)
     {
@@ -420,7 +420,7 @@ void cli_executables_run_command(const CliExecutablesValuesCfg *args)
         (void)mmgr_line_finish(&joined);
         EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = command, .name = "PATH",
                    .value = path);
-        g_platform_guard->persistent_buf_release(path, g_cli_programs_owner);
+        g_platform_guard->buf_release(path, g_cli_programs_owner);
         mmgr_line_put(args->displayed_verba_linea_pointer,
                       (args->displayed_verba_linea_pointer->at != 0ULL) ? " " : "");
         mmgr_line_put(args->displayed_verba_linea_pointer, cli_message("executables-compare.system-path"));

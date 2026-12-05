@@ -103,7 +103,7 @@ EMBED_INLINE void cli_walked_below(const CompileDbCtx *args)
         EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = folder, .each = cli_below_each,
                    .context_bytess = &below);
     }
-    g_platform_guard->persistent_buf_release(below.pending, g_cli_compile_owner);
+    g_platform_guard->buf_release(below.pending, g_cli_compile_owner);
 }
 
 // A search for folders ending in a tail, or for files of a name
@@ -309,7 +309,7 @@ unsigned int cli_compile_json_read(const CliCompileDbPathCtx *args)
                           .text = (const char *)bytes, .size = size, .tokens = tokens, .tokens_max = tokens_max,
                           .err_msg = &unread);
     }
-    g_platform_guard->persistent_buf_release(tokens, g_cli_compile_owner);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_compile_owner);
+    g_platform_guard->buf_release(tokens, g_cli_compile_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_compile_owner);
     return root;
 }

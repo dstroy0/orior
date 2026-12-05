@@ -20,7 +20,7 @@
 #include "embed_types.h"
 
 #define BENCH_FILES 4096u
-#define BENCH_NEEDLE "persistent_buf_release"
+#define BENCH_NEEDLE "buf_release"
 
 static char (*s_paths)[CLI_PATH_MAX_LEN];
 static unsigned int s_count;
@@ -85,7 +85,7 @@ static void each_read(const BenchEachCfg *args)
     unsigned long long read = 0ULL;
     const unsigned char *const again = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                   .size_pointer = &read, .owner = g_checks_owner);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)again, (g_checks_owner));
+    g_platform_guard->buf_release((void *)(embed_word)again, (g_checks_owner));
 }
 
 static void each_utf8(const BenchEachCfg *args)
@@ -98,7 +98,7 @@ static void each_utf8(const BenchEachCfg *args)
     unsigned long long read = 0ULL;
     const unsigned char *const again = EMBED_CALL(cli_path_internal.file_alloc_utf8, CliPathCtx, .path = path,
                                                   .size_pointer = &read, .owner = g_checks_owner);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)again, (g_checks_owner));
+    g_platform_guard->buf_release((void *)(embed_word)again, (g_checks_owner));
 }
 
 static void each_units(const BenchEachCfg *args)
@@ -180,7 +180,7 @@ static void bench_sift_file(unsigned long long whole)
         const unsigned long long consumed = cli_clock_microseconds() - began;
         counted.min = (consumed < counted.min) ? consumed : counted.min;
     }
-    g_platform_guard->persistent_buf_release(text, g_checks_owner);
+    g_platform_guard->buf_release(text, g_checks_owner);
     bench_row("sift whole", counted);
 }
 
@@ -249,9 +249,9 @@ BenchMeasure bench_colored(const char *key, const BenchFile *files, unsigned int
     char *const out_cell = g_platform_guard->temporary_buf_alloc(1ULL << 22u, g_checks_owner);
     coloring.out = mmgr_line_over(out_cell, 1ULL << 22u);
     const BenchMeasure measure = bench_pass(each_color, &coloring);
-    g_platform_guard->persistent_buf_release(coloring.out.out, g_checks_owner);
-    g_platform_guard->persistent_buf_release(coloring.copy, g_checks_owner);
-    g_platform_guard->persistent_buf_release(coloring.lines, g_checks_owner);
+    g_platform_guard->buf_release(coloring.out.out, g_checks_owner);
+    g_platform_guard->buf_release(coloring.copy, g_checks_owner);
+    g_platform_guard->buf_release(coloring.lines, g_checks_owner);
     return measure;
 }
 
@@ -298,7 +298,7 @@ static int bench_corpus(const char *list)
         }
         start = at + 1ULL;
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
+    g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
     return s_count > 0u;
 }
 
@@ -326,10 +326,10 @@ static int bench_grammar_cached(void)
                                   .def = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                     .json_read = &json, .object = root, .name = "grammar"),
                                   .err_msg = &err_msg);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
+    g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
     return cached;
 }
 
@@ -367,7 +367,7 @@ static BenchMeasure bench_json_tokens(unsigned long long *sum)
             }
             consumed += cli_clock_microseconds() - began;
             bytes += 200ULL * size;
-            g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
+            g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
         }
         measure.bytes = bytes;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
@@ -415,14 +415,14 @@ static BenchMeasure bench_json(BenchMeasure *write)
                            .out = &out, .indent = 0u, .sorted = 0);
                 consumed_write += cli_clock_microseconds() - read;
                 consumed += read - began;
-                g_platform_guard->persistent_buf_release(json.node,
+                g_platform_guard->buf_release(json.node,
                                                          mmgr_owner_of_buf(platform_pool_series(), json.node));
                 EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                            .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
                 bytes += size;
             }
-            g_platform_guard->persistent_buf_release(out.out, g_checks_owner);
-            g_platform_guard->persistent_buf_release((void *)(embed_word)text, (g_checks_owner));
+            g_platform_guard->buf_release(out.out, g_checks_owner);
+            g_platform_guard->buf_release((void *)(embed_word)text, (g_checks_owner));
         }
         measure.bytes = bytes;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
@@ -447,7 +447,7 @@ static BenchMeasure bench_sorted(void)
         measure.bytes = (unsigned long long)s_count * CLI_PATH_MAX_LEN;
         measure.min = (consumed < measure.min) ? consumed : measure.min;
     }
-    g_platform_guard->persistent_buf_release(copy, g_checks_owner);
+    g_platform_guard->buf_release(copy, g_checks_owner);
     return measure;
 }
 
@@ -463,7 +463,7 @@ static BenchMeasure bench_cells(void)
         for (unsigned int turn = 0u; turn < BENCH_CELL_TURNS; turn += 1u)
         {
             void *const cell = g_platform_guard->persistent_buf_alloc(4096ULL, g_checks_owner);
-            g_platform_guard->persistent_buf_release(cell, g_checks_owner);
+            g_platform_guard->buf_release(cell, g_checks_owner);
         }
         const unsigned long long consumed = cli_clock_microseconds() - began;
         measure.bytes = (unsigned long long)BENCH_CELL_TURNS * 4096ULL;
@@ -522,12 +522,12 @@ int main(int argc, char **argv)
     unsigned int *const characters =
         g_platform_guard->persistent_buf_alloc((largest + 1ULL) * sizeof(unsigned int), g_checks_owner);
     bench_row("characters", bench_pass(each_characters, characters));
-    g_platform_guard->persistent_buf_release(characters, g_checks_owner);
+    g_platform_guard->buf_release(characters, g_checks_owner);
     // each byte that starts no character written as U+FFFD's three bytes at max
     char *const lossy_cell = g_platform_guard->persistent_buf_alloc((3ULL * largest) + 1ULL, g_checks_owner);
     VerbaLinea lossy = {lossy_cell, (3ULL * largest) + 1ULL, 0ULL};
     bench_row("lossy", bench_pass(each_lossy, &lossy));
-    g_platform_guard->persistent_buf_release(lossy_cell, g_checks_owner);
+    g_platform_guard->buf_release(lossy_cell, g_checks_owner);
     sum = 0ULL;
     bench_row("find", bench_pass(each_find, &sum));
     sum = 0ULL;

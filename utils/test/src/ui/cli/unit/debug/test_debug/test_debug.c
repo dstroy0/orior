@@ -32,7 +32,7 @@ static unsigned int step_tree_read(const char *text)
 {
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-    g_platform_guard->persistent_buf_release(s_step_tree.node,
+    g_platform_guard->buf_release(s_step_tree.node,
                                         mmgr_owner_of_buf(platform_pool_series(), s_step_tree.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_step_tree),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -122,7 +122,7 @@ static void processes_run_result(void)
     s_child_listing = process_listing(child.id);
     s_list_consumed = cli_clock_milliseconds() - began;
     s_in_use_after = mmgr_owner_in_use(g_cli_debug_processes_owner);
-    s_high_water = mmgr_owner_hw(g_cli_debug_processes_owner);
+    s_high_water = mmgr_owner_high_water(g_cli_debug_processes_owner);
     // On Linux a process shows its parent's line until it starts its program, and its own line an instant after. The
     // loop reads the list again until the child's own line shows
     for (unsigned int tries = 0u;
@@ -475,7 +475,7 @@ void test_c_rust_and_python_each_have_a_debugger(void)
     const int c_debugger = tool_has(&json, manifest, "c", NULL);
     const int rust_debugger = tool_has(&json, manifest, "rust", NULL);
     const int python_debugger = tool_has(&json, manifest, "python", NULL);
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     TEST_ASSERT_TRUE(c_debugger);
@@ -491,7 +491,7 @@ void test_c_and_rust_have_a_build_and_python_does_not(void)
     const int c_build = tool_has(&json, manifest, NULL, "c.c");
     const int rust_build = tool_has(&json, manifest, NULL, "rust");
     const int python_build = tool_has(&json, manifest, NULL, "python");
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     TEST_ASSERT_TRUE(c_build);

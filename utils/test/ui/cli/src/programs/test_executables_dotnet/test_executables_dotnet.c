@@ -355,7 +355,7 @@ void test_a_runtime_not_found_names_the_program_by_its_last_part(void)
                                                       .position_count = 0u,
                                                       .file = "Plain.dll",
                                                       .sink = {.print = line_printed, .context = &s_print}});
-    g_platform_guard->persistent_buf_release(json.node, g_cli_executables_owner);
+    g_platform_guard->buf_release(json.node, g_cli_executables_owner);
     CLI_TEST_ASSERT_CONTAINS("App.dll", s_printed);
     CLI_TEST_ASSERT_NOT_CONTAINS("out", s_printed);
     CLI_TEST_ASSERT_CONTAINS("Plain.dll", s_printed);

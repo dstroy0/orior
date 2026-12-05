@@ -142,7 +142,7 @@ EMBED_INLINE int console_report_page(const CommandLineConsoleCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = console_report_page_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -207,7 +207,7 @@ EMBED_INLINE int console_dev_container(const CommandLineConsoleCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = console_dev_container_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -292,7 +292,7 @@ EMBED_INLINE int console_protocol(const CommandLineConsoleCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = console_protocol_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -662,7 +662,7 @@ static int cli_console_setting_in_cell(const CliCommandLineWordsCountCtx *args, 
         {
             EMBED_CALL(cli_command_line_internal.out, CliCommandLineCtx, .text = located);
         }
-        g_platform_guard->persistent_buf_release(located_text, g_cli_command_line_owner);
+        g_platform_guard->buf_release(located_text, g_cli_command_line_owner);
         cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
         return (located != NULL) ? 0 : CLI_WRONG;
     }
@@ -712,7 +712,7 @@ static int cli_console_setting_with(const CliCommandLineWordsCountCtx *args, Cli
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_console_setting_in_cell(args, cell, scratch);
-    g_platform_guard->persistent_buf_release(cell, g_cli_command_line_owner);
+    g_platform_guard->buf_release(cell, g_cli_command_line_owner);
     return done;
 }
 
@@ -727,7 +727,7 @@ int cli_console_setting(const CliCommandLineWordsCountCtx *args)
     // the cell starts zero, as the statics did
     memor.set(&(MemoriaCfg){.dst = scratch, .val = 0, .bytes = sizeof(*scratch)});
     const int done = cli_console_setting_with(args, scratch);
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return done;
 }
 
@@ -847,7 +847,7 @@ int cli_console(const CliCommandLineWordsCountCtx *args)
         EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = scratch->line,
                    .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_command_line_owner);
+    g_platform_guard->buf_release(scratch, g_cli_command_line_owner);
     return done;
 }
 

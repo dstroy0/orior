@@ -360,7 +360,7 @@ EMBED_INLINE void quick_recent_each(const QuickRecentCtx *args)
                                     .text_out = text, .capacity = bytes, .rows_out = rows)
                        : 0u;
     args->each(&(CliEachRowsCountCfg){.context = args->context, .rows = rows, .count = count});
-    g_platform_guard->persistent_buf_release(text, g_cli_quick_owner);
+    g_platform_guard->buf_release(text, g_cli_quick_owner);
 }
 
 // The rows of a ranked find for the quick open that `context` builds. Each row's path and places go into buffers of
@@ -511,7 +511,7 @@ EMBED_INLINE void quick_commands_read(const QuickCtx *args)
         s_quick.commands = count;
         s_quick.commands_read = 1;
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_quick_owner);
+    g_platform_guard->buf_release(scratch, g_cli_quick_owner);
 }
 
 // the label of the command `at`, its menu's title, a colon and its own label, into `label_out`, sized for two labels:
@@ -1062,7 +1062,7 @@ EMBED_INLINE void quick_asked(const QuickCtx *args)
         s_quick.asked_ms = args->now_ms;
         EMBED_CALL(quick_followed, QuickCtx, .build = &build);
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_quick_owner);
+    g_platform_guard->buf_release(scratch, g_cli_quick_owner);
 }
 
 // The typed text positioned anew from `length` bytes of `text` with the caret at the byte `first`. It goes in a cell

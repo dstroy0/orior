@@ -24,7 +24,7 @@ typedef struct
 int cli_zmtp_connect(const CliZmtpSocketHostCfg *args);
 // a message of the given frames, written whole as the wire carries it, each frame's head before its body. It is in a
 // cell of its size, with that size into `size`. The caller gives the cell back with
-// g_platform_guard->persistent_buf_release. The message, or NULL where the cells cannot meet it
+// g_platform_guard->buf_release. The message, or NULL where the cells cannot meet it
 unsigned char *cli_zmtp_message_init(const CliZmtpCfg *args);
 // the given frames sent as one message in one write. 1, or 0 where the connection failed or the cells cannot meet the
 // message

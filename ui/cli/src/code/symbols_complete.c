@@ -89,7 +89,7 @@ EMBED_INLINE void complete_branch(const SymbolsCompleteCtx *args)
         EMBED_CALL(complete_offer, SymbolsCompleteCtx, .complete = args->complete, .name = scratch + declared[at].name,
                    .length = declared[at].length, .type = scratch + declared[at].type, .line = declared[at].line);
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_cli_code_owner);
 }
 
 // The names on the line under edit, `read` its leaves, offered on that line, the word typed at the leaf `place` left
@@ -167,7 +167,7 @@ static int cli_symbols_complete_run(const CliSymbolsPathTextSizeCfg *args)
     }
     if (leaved)
     {
-        g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
     }
     platform_text_ended(&complete.transferred);
     return done;

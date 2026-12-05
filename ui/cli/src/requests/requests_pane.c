@@ -850,7 +850,7 @@ EMBED_INLINE char *requests_body_positioned(const RequestsPaneCtx *args)
                 s_requests.body_length = mmgr_line_ok(&pretty) ? pretty.at : 0ULL;
             }
         }
-        g_platform_guard->persistent_buf_release(arranged.node, g_cli_requests_owner);
+        g_platform_guard->buf_release(arranged.node, g_cli_requests_owner);
     }
     if (s_requests.body_length > REQUESTS_BODY_MAX)
     {
@@ -908,9 +908,9 @@ EMBED_INLINE void requests_rows_positioned(const RequestsPaneCtx *args)
             s_requests.rows = positioned;
         }
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(compared, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(body, g_cli_requests_owner);
+    g_platform_guard->buf_release(cell, g_cli_requests_owner);
+    g_platform_guard->buf_release(compared, g_cli_requests_owner);
+    g_platform_guard->buf_release(body, g_cli_requests_owner);
     s_requests.compared = NULL;
     s_requests.compared_text = NULL;
     s_requests.body_text = NULL;
@@ -942,10 +942,10 @@ EMBED_INLINE unsigned int requests_tree_read(const RequestsPaneCtx *args)
                    .text = args->text, .size = args->length, .err_msg = &err_msg, .owner = g_cli_requests_owner);
     if (root == CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release(read.node, g_cli_requests_owner);
+        g_platform_guard->buf_release(read.node, g_cli_requests_owner);
         return CLI_JSON_NONE;
     }
-    g_platform_guard->persistent_buf_release(args->tree->node, g_cli_requests_owner);
+    g_platform_guard->buf_release(args->tree->node, g_cli_requests_owner);
     *args->tree = read;
     return root;
 }
@@ -957,7 +957,7 @@ EMBED_INLINE void requests_answers_taken(const RequestsPaneCtx *args)
     if (args->length == 0ULL)
     {
         // no answers read: the tree let go, none displayed
-        g_platform_guard->persistent_buf_release(s_requests.answers.node, g_cli_requests_owner);
+        g_platform_guard->buf_release(s_requests.answers.node, g_cli_requests_owner);
         s_requests.answers = (CliJson){0};
         s_requests.answers_node = CLI_JSON_NONE;
         s_requests.answer_count = 0u;
@@ -1029,7 +1029,7 @@ EMBED_INLINE char *requests_written(const RequestsPaneCtx *args)
         (args->at == 0u) ? cli_requests_text_table.answers(&again) : cli_requests_text_table.environments(&again);
     if (!wrote || !mmgr_line_ok(&written))
     {
-        g_platform_guard->persistent_buf_release(cell, g_cli_requests_owner);
+        g_platform_guard->buf_release(cell, g_cli_requests_owner);
         return NULL;
     }
     *args->length_out = written.at;
@@ -1046,7 +1046,7 @@ EMBED_INLINE void requests_envs_read(const RequestsPaneCtx *args)
                                   ? EMBED_CALL(requests_tree_read, RequestsPaneCtx, .tree = &s_requests.envs,
                                                .text = written, .length = length_of)
                                   : CLI_JSON_NONE;
-    g_platform_guard->persistent_buf_release(written, g_cli_requests_owner);
+    g_platform_guard->buf_release(written, g_cli_requests_owner);
     s_requests.names_node =
         (root != CLI_JSON_NONE)
             ? EMBED_CALL(requests_member, RequestsPaneCtx, .json = &s_requests.envs, .node = root, .name = "names")
@@ -1087,7 +1087,7 @@ static void requests_send_text(const CliEachTextLengthCfg *args)
         (void)g_platform_guard->movable_buf_write(
             &(CarcerMovableCfg){.cell = send->answer, .offset = 0ULL, .src = written, .bytes = length_of + 1ULL});
     }
-    g_platform_guard->persistent_buf_release(written, g_cli_requests_owner);
+    g_platform_guard->buf_release(written, g_cli_requests_owner);
     send->answer_length = (send->answer != NULL) ? length_of : 0ULL;
     send->why_length = (send->answer == NULL) ? why.at : 0ULL;
 }
@@ -1233,7 +1233,7 @@ int cli_requests_pane_step(const CliRequestsPaneCfg *args)
                     .cell = s_send.answer, .offset = 0ULL, .dst = answer, .bytes = s_send.answer_length + 1ULL});
                 EMBED_CALL(requests_answers_taken, RequestsPaneCtx, .text = answer, .length = s_send.answer_length);
             }
-            g_platform_guard->persistent_buf_release(answer, g_cli_requests_owner);
+            g_platform_guard->buf_release(answer, g_cli_requests_owner);
             (void)g_platform_guard->movable_buf_release(s_send.answer, g_cli_requests_owner);
         }
         s_send.answer = NULL;
@@ -1323,7 +1323,7 @@ static void requests_follow_read(const CliEachTextLengthCfg *each)
         return;
     }
     EMBED_CALL(requests_answers_taken, RequestsPaneCtx, .text = written, .length = length_of);
-    g_platform_guard->persistent_buf_release(written, g_cli_requests_owner);
+    g_platform_guard->buf_release(written, g_cli_requests_owner);
 }
 
 int cli_requests_pane_follow(const CliRequestsPaneCfg *args)
@@ -1618,7 +1618,7 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
         g_platform_guard->temporary_buf_alloc((3ULL * lines_bytes) + units_bytes + hunks_bytes, g_cli_requests_owner);
     if (work == NULL)
     {
-        g_platform_guard->persistent_buf_release(texts, g_cli_requests_owner);
+        g_platform_guard->buf_release(texts, g_cli_requests_owner);
         return 0;
     }
     unsigned long long *const starts = (unsigned long long *)(void *)work;
@@ -1668,8 +1668,8 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
         diffed ? g_platform_guard->temporary_buf_alloc(compared_bytes + text_bytes, g_cli_requests_owner) : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->persistent_buf_release(work, g_cli_requests_owner);
-        g_platform_guard->persistent_buf_release(texts, g_cli_requests_owner);
+        g_platform_guard->buf_release(work, g_cli_requests_owner);
+        g_platform_guard->buf_release(texts, g_cli_requests_owner);
         return 0;
     }
     RequestsCompared *const compared = (RequestsCompared *)(void *)cell;
@@ -1707,8 +1707,8 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
         }
         then_at = hunks[hunk].then_to;
     }
-    g_platform_guard->persistent_buf_release(work, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(texts, g_cli_requests_owner);
+    g_platform_guard->buf_release(work, g_cli_requests_owner);
+    g_platform_guard->buf_release(texts, g_cli_requests_owner);
     EMBED_CALL(requests_compared_released, RequestsPaneCtx, .at = 0u);
     s_requests.compared_cell = g_platform_guard->movable_buf_alloc(compared_bytes + text_bytes, g_cli_requests_owner);
     if (s_requests.compared_cell != NULL)
@@ -1719,7 +1719,7 @@ int cli_requests_pane_compare(const CliRequestsPaneCfg *args)
         s_requests.compared_text_at = compared_bytes;
         s_requests.compared_count = put;
     }
-    g_platform_guard->persistent_buf_release(cell, g_cli_requests_owner);
+    g_platform_guard->buf_release(cell, g_cli_requests_owner);
     EMBED_CALL(requests_rows_positioned, RequestsPaneCtx, .at = 0u);
     return s_requests.compared_cell != NULL;
 }
@@ -1798,8 +1798,8 @@ int cli_requests_pane_curl(const CliRequestsPaneCfg *args)
     {
         (void)mmgr_line_put_n(args->out, why, err_msg.at);
     }
-    g_platform_guard->persistent_buf_release(read.node, g_cli_requests_owner);
-    g_platform_guard->persistent_buf_release(quoted, g_cli_requests_owner);
+    g_platform_guard->buf_release(read.node, g_cli_requests_owner);
+    g_platform_guard->buf_release(quoted, g_cli_requests_owner);
     return characters != NULL;
 }
 
@@ -1824,7 +1824,7 @@ int cli_requests_pane_copy(const CliRequestsPaneCfg *args)
     const int copied =
         curled && (mmgr_line_finish(&line) != 0ULL) &&
         EMBED_CALL(cli_size_text_internal.clipboard_text_write, CliSizeTextCtx, .size = line.at, .text = cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_requests_owner);
+    g_platform_guard->buf_release(cell, g_cli_requests_owner);
     return copied;
 }
 

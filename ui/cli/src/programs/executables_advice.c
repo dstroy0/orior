@@ -48,7 +48,7 @@ EMBED_INLINE int cli_has(const ExecutablesAdviceCtx *args)
         found = cellul.find(&(CatenaFinitaCfg){
                     .src = read, .cap = CLI_POOL_BYTES, .other = args->mark, .other_cap = CLI_POOL_BYTES}) != NULL;
     }
-    g_platform_guard->persistent_buf_release(read, g_cli_executables_owner);
+    g_platform_guard->buf_release(read, g_cli_executables_owner);
     return found;
 }
 
@@ -168,7 +168,7 @@ void cli_executables_advice(const CliExecutablesRootCfg *args)
             EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink,
                        .text = cli_message("executables-advice.cross-linker"));
         }
-        g_platform_guard->persistent_buf_release(read, g_cli_executables_owner);
+        g_platform_guard->buf_release(read, g_cli_executables_owner);
     }
     if ((type == CLI_TYPE_PYINSTALLER) &&
         EMBED_CALL(cli_has, ExecutablesAdviceCtx, .lines = lines, .mark = "No module named PyInstaller"))
@@ -390,7 +390,7 @@ static void cli_fullest_each(const CliEachNameIsFolderCfg *args)
                      : NULL;
         }
     }
-    g_platform_guard->persistent_buf_release(text, g_cli_executables_owner);
+    g_platform_guard->buf_release(text, g_cli_executables_owner);
 }
 
 // What one call of cli_executables_run_result_advice works in, a cell of the temporary tier that the call takes and
@@ -511,8 +511,8 @@ static void cli_executables_run_result_advice_with(const CliExecutablesRootCfg *
         mmgr_line_finish(&line);
         EMBED_CALL(cli_print, ExecutablesAdviceCtx, .sink = args->sink, .text = print_buf);
     }
-    g_platform_guard->persistent_buf_release(read, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(warned, g_cli_executables_owner);
+    g_platform_guard->buf_release(read, g_cli_executables_owner);
+    g_platform_guard->buf_release(warned, g_cli_executables_owner);
 }
 
 void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
@@ -526,5 +526,5 @@ void cli_executables_run_result_advice(const CliExecutablesRootCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_executables_run_result_advice_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_executables_owner);
+    g_platform_guard->buf_release(cell, g_cli_executables_owner);
 }

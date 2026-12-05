@@ -185,7 +185,7 @@ void test_a_search_finds_every_line_in_cells_grown_end_their_first_capacity_each
     }
     TEST_ASSERT_EQUAL_UINT(101u, hits);
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_search_owner));
-    TEST_ASSERT_GREATER_THAN_UINT64(64ULL * sizeof(CliSearchHit), mmgr_owner_hw(g_cli_search_owner));
+    TEST_ASSERT_GREATER_THAN_UINT64(64ULL * sizeof(CliSearchHit), mmgr_owner_high_water(g_cli_search_owner));
 }
 
 void test_a_paste_copies_and_moves_and_numbers_a_name_the_folder_holds(void)
@@ -548,7 +548,7 @@ void test_a_folders_entries_are_listed_in_a_cell_and_a_folder_listed_by_the_same
                                            .dir = "", .owner = g_cli_text_owner, .err_msg = &err_msg);
     TEST_ASSERT_NOT_NULL(top);
     TEST_ASSERT_EQUAL_UINT(2u, top->count);
-    g_platform_guard->persistent_buf_release(top, g_cli_text_owner);
+    g_platform_guard->buf_release(top, g_cli_text_owner);
     s_listed_line.at = 0ULL;
     TEST_ASSERT_TRUE(EMBED_CALL(cli_files_root_each.folder_list, CliFilesRootEachCfg, .root = s_root, .folder = "sub",
                                 .git = 0, .each = path_recorded, .context = NULL));

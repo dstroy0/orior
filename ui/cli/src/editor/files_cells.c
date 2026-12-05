@@ -123,7 +123,7 @@ int cli_files_sort(const CliFilesBytesCtx *args)
         return 0;
     }
     EMBED_CALL(files_merge, FilesCellsCtx, .files = args->files, .reserve = reserve);
-    g_platform_guard->persistent_buf_release(reserve, g_cli_files_views_owner);
+    g_platform_guard->buf_release(reserve, g_cli_files_views_owner);
     // each path listed once
     unsigned int sorted_count = 0u;
     for (unsigned int at = 0u; at < args->files->count; at += 1u)
@@ -144,8 +144,8 @@ int cli_files_sort(const CliFilesBytesCtx *args)
 void cli_files_clear(const CliFilesBytesCtx *args)
 {
     CliFiles *files = args->files;
-    g_platform_guard->persistent_buf_release(files->start, g_cli_files_views_owner);
-    g_platform_guard->persistent_buf_release(files->text, g_cli_files_views_owner);
+    g_platform_guard->buf_release(files->start, g_cli_files_views_owner);
+    g_platform_guard->buf_release(files->text, g_cli_files_views_owner);
     *files = (CliFiles){NULL, 0u, 0u, NULL, 0ULL, 0ULL};
 }
 
@@ -203,7 +203,7 @@ int cli_files_pick(const CliFilesPickedCtx *args)
     const int sorted = EMBED_CALL(cli_files_bytes_internal.sort, CliFilesBytesCtx, .files = files);
     const int put = sorted && EMBED_CALL(cli_files_picked_internal.picked_put, CliFilesPickedCtx, .picked = picked,
                                          .files_read = files);
-    g_platform_guard->persistent_buf_release(files, g_cli_files_views_owner);
+    g_platform_guard->buf_release(files, g_cli_files_views_owner);
     return put;
 }
 

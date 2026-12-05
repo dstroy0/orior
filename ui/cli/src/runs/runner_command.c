@@ -123,7 +123,7 @@ EMBED_INLINE int cli_arg_words(const RunnerCommandCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_arg_words_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    g_platform_guard->buf_release(cell, g_cli_runs_owner);
     return done;
 }
 
@@ -200,7 +200,7 @@ EMBED_INLINE void cli_arg_format(const RunnerCommandCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_arg_format_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    g_platform_guard->buf_release(cell, g_cli_runs_owner);
 }
 
 // The words of a step's arguments put into `words`: 1, or 0 with why given
@@ -380,7 +380,7 @@ EMBED_INLINE void cli_unpath(const RunnerCommandCtx *args)
     (void)mmgr_line_finish(&joined);
     EMBED_CALL(cli_runner_command_name.command_set, CliRunnerCommandNameCfg, .command = args->command, .name = "PATH",
                .value = path);
-    g_platform_guard->persistent_buf_release(path, g_cli_runs_owner);
+    g_platform_guard->buf_release(path, g_cli_runs_owner);
     mmgr_line_put(args->set, (args->set->at != 0ULL) ? "\nPATH=<PATH without " : "PATH=<PATH without ");
     mmgr_line_put(args->set, args->name);
     mmgr_line_ch(args->set, '>');
@@ -600,7 +600,7 @@ EMBED_INLINE void cli_tools_displayed(const RunnerCommandCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_tools_displayed_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    g_platform_guard->buf_release(cell, g_cli_runs_owner);
 }
 
 // each setting of the set `word_text`, `length` bytes, one to a line, displayed as a word of the line
@@ -691,7 +691,7 @@ static int cli_runner_command_with(const CliRunnerCommandCfg *args, CliRunnerCom
     // each setting, one to a line of the set, then the program and its words
     EMBED_CALL(cli_set_displayed, RunnerCommandCtx, .word_text = set_text, .length = mmgr_line_ok(&set) ? set.at : 0ULL,
                .displayed = args->displayed, .first = &first);
-    g_platform_guard->persistent_buf_release(set_text, g_cli_runs_owner);
+    g_platform_guard->buf_release(set_text, g_cli_runs_owner);
     EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = displayed_program,
                .length = cellul.len(&(CatenaFinitaCfg){.src = displayed_program, .cap = CLI_POOL_BYTES}),
                .first = &first);
@@ -727,7 +727,7 @@ int cli_runner_command(const CliRunnerCommandCfg *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     const int done = cli_runner_command_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_runs_owner);
+    g_platform_guard->buf_release(cell, g_cli_runs_owner);
     return done;
 }
 
@@ -766,6 +766,6 @@ int cli_runner_show(const CliRunnerErrMsgRootCfg *args)
             EMBED_CALL(args->each, CliEachDisplayedCfg, .context = args->context, .displayed = displayed_text);
         }
     }
-    g_platform_guard->persistent_buf_release(command, g_cli_runs_owner);
+    g_platform_guard->buf_release(command, g_cli_runs_owner);
     return shown;
 }

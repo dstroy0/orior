@@ -418,7 +418,7 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
         EMBED_CALL(cli_validate_answers_internal.axioms_report, CliValidateAnswersCtx, .work = args->work,
                    .answers = answers, .untrusted = &untrusted, .axioms = axioms);
     }
-    g_platform_guard->persistent_buf_release(axioms, g_cli_plugins_owner);
+    g_platform_guard->buf_release(axioms, g_cli_plugins_owner);
     // the findings as the sort merges them, in a cell of this call sized to their count
     CliFinding *const sorting =
         (args->work->finding_count != 0u)
@@ -430,7 +430,7 @@ static void cli_validate_report_with(const CliValidateProjectCtx *args, CliValid
         EMBED_CALL(report_sort, ValidateReportCtx, .work = args->work, .from = 0u, .to = args->work->finding_count,
                    .sorting = sorting);
     }
-    g_platform_guard->persistent_buf_release(sorting, g_cli_plugins_owner);
+    g_platform_guard->buf_release(sorting, g_cli_plugins_owner);
     unsigned long long math = 0ULL;
     unsigned long long blocked = 0ULL;
     unsigned long long gaps = 0ULL;
@@ -498,5 +498,5 @@ void cli_validate_report(const CliValidateProjectCtx *args)
     // the record starts zero, as the statics that it holds did
     memor.set(&(MemoriaCfg){.dst = cell, .val = 0, .bytes = sizeof(*cell)});
     cli_validate_report_with(args, cell);
-    g_platform_guard->persistent_buf_release(cell, g_cli_plugins_owner);
+    g_platform_guard->buf_release(cell, g_cli_plugins_owner);
 }

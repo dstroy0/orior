@@ -70,12 +70,12 @@ static void raster_faces_release(void)
     {
         for (unsigned int face = 0u; face < 4u; face += 1u)
         {
-            g_platform_guard->persistent_buf_release((void *)(embed_word)(s_typefaces->face_data[face]),
+            g_platform_guard->buf_release((void *)(embed_word)(s_typefaces->face_data[face]),
                                                      g_cli_print_owner);
         }
-        g_platform_guard->persistent_buf_release(s_typefaces->cover, g_cli_print_owner);
+        g_platform_guard->buf_release(s_typefaces->cover, g_cli_print_owner);
     }
-    g_platform_guard->persistent_buf_release(s_typefaces, g_cli_print_owner);
+    g_platform_guard->buf_release(s_typefaces, g_cli_print_owner);
     s_typefaces = NULL;
 }
 
@@ -108,7 +108,7 @@ int cli_print_faces(const CliPrintJsonCfg *args)
         if ((data == NULL) || !EMBED_CALL(cli_path_from_internal.file_read_at, CliPathFromCtx, .path = paths[face],
                                           .from = 0ULL, .bytes_bytes = data, .count_u64 = size, .got = &size))
         {
-            g_platform_guard->persistent_buf_release(data, g_cli_print_owner);
+            g_platform_guard->buf_release(data, g_cli_print_owner);
             data = NULL;
             size = 0ULL;
         }
@@ -380,7 +380,7 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
     page.data = s_work_state->page;
     if (s_work_state->page == NULL)
     {
-        g_platform_guard->persistent_buf_release(s_work_state, g_cli_print_owner);
+        g_platform_guard->buf_release(s_work_state, g_cli_print_owner);
         s_work_state = NULL;
         return;
     }
@@ -442,8 +442,8 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
                    .count = count);
         index += 1u;
     }
-    g_platform_guard->persistent_buf_release(s_work_state->page, g_cli_print_owner);
-    g_platform_guard->persistent_buf_release(s_work_state, g_cli_print_owner);
+    g_platform_guard->buf_release(s_work_state->page, g_cli_print_owner);
+    g_platform_guard->buf_release(s_work_state, g_cli_print_owner);
     s_work_state = NULL;
     // the print is drawn: its faces go back with its work state
     raster_faces_release();

@@ -104,7 +104,7 @@ EMBED_INLINE void visual_pasted(const CliVimCtx *args)
                .length = chosen, .lines = span->lines, .yanked = 0);
     (void)EMBED_CALL(cli_view_vim.edit, CliViewVimCfg, .key = args->key, .from = span->start, .to = span->end,
                      .text = cell, .length = retained_length, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(cell, g_cli_vim_owner);
+    g_platform_guard->buf_release(cell, g_cli_vim_owner);
     EMBED_CALL(cli_vim_motions_internal.put, CliVimCtx, .at = args->at, .key = args->key, .place = span->start);
 }
 

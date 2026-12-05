@@ -261,8 +261,8 @@ void cli_cmake_targets(const CliExecutablesNamesTextCtx *args)
                        .names = args->names, .name = name, .length = length, .value = NULL);
         }
     }
-    g_platform_guard->persistent_buf_release(calls, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(code, g_cli_executables_owner);
+    g_platform_guard->buf_release(calls, g_cli_executables_owner);
+    g_platform_guard->buf_release(code, g_cli_executables_owner);
 }
 
 int cli_cmake_project(const CliExecutablesTextOutCtx *args)
@@ -280,8 +280,8 @@ int cli_cmake_project(const CliExecutablesTextOutCtx *args)
         found = EMBED_CALL(cli_cmake_word, ExecutablesScanCtx, .call = &calls[at], .index = 0u, .out = args->out);
         at += 1u;
     }
-    g_platform_guard->persistent_buf_release(calls, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(code, g_cli_executables_owner);
+    g_platform_guard->buf_release(calls, g_cli_executables_owner);
+    g_platform_guard->buf_release(code, g_cli_executables_owner);
     return found;
 }
 
@@ -323,8 +323,8 @@ void cli_meson_targets(const CliExecutablesNamesCtx *args)
                        .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .value = NULL);
         }
     }
-    g_platform_guard->persistent_buf_release(calls, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(code, g_cli_executables_owner);
+    g_platform_guard->buf_release(calls, g_cli_executables_owner);
+    g_platform_guard->buf_release(code, g_cli_executables_owner);
 }
 
 int cli_meson_project(const CliExecutablesTextOutCtx *args)
@@ -342,7 +342,7 @@ int cli_meson_project(const CliExecutablesTextOutCtx *args)
         found = EMBED_CALL(cli_meson_first, ExecutablesScanCtx, .call = &calls[at], .out = args->out);
         at += 1u;
     }
-    g_platform_guard->persistent_buf_release(calls, g_cli_executables_owner);
-    g_platform_guard->persistent_buf_release(code, g_cli_executables_owner);
+    g_platform_guard->buf_release(calls, g_cli_executables_owner);
+    g_platform_guard->buf_release(code, g_cli_executables_owner);
     return found;
 }

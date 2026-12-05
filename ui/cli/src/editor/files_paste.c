@@ -262,7 +262,7 @@ int cli_paste_walk(const CliFilesContextErrMsgCtx *args)
                  (!folder || EMBED_CALL(cli_pending_entries, FilesPasteCtx, .pending = pending, .source = from,
                                         .target = to, .err_msg = args->err_msg));
     }
-    g_platform_guard->persistent_buf_release(pending, g_cli_editor_owner);
+    g_platform_guard->buf_release(pending, g_cli_editor_owner);
     return walked;
 }
 

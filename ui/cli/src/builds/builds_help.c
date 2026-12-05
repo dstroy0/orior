@@ -108,7 +108,7 @@ unsigned long long cli_build_line_start(const CliBuildsLineCfg *args)
 
 void cli_build_findings_begin(const CliBuildsLinesCfg *args)
 {
-    g_platform_guard->persistent_buf_release(args->found->finding, g_cli_build_owner);
+    g_platform_guard->buf_release(args->found->finding, g_cli_build_owner);
     *args->found = (CliBuildFindings){NULL, 0u, 0u, NULL, 0u, 0u, NULL, 0u, 0u, 0};
     const unsigned long long finding_bytes = (unsigned long long)CLI_BUILD_FINDINGS * sizeof(CliBuildFinding);
     const unsigned long long fix_bytes = (unsigned long long)CLI_BUILD_FIXES * sizeof(CliBuildFix);

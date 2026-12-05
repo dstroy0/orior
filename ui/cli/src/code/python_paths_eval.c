@@ -506,7 +506,7 @@ CliValues cli_py_folders_in(const CliPythonPathsCtx *args)
     if (!EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->folder,
                     .each = cli_folder_each, .context_bytess = folders))
     {
-        g_platform_guard->persistent_buf_release(folders, g_cli_python_owner);
+        g_platform_guard->buf_release(folders, g_cli_python_owner);
         return cli_none(args->py);
     }
     // the paths sort as their folder's names do, the folder before them the same, by one sort of the whole list
@@ -519,7 +519,7 @@ CliValues cli_py_folders_in(const CliPythonPathsCtx *args)
                    .out = &line);
         EMBED_CALL(cli_line_append, PythonPathsEvalCtx, .py = args->py, .line = &line);
     }
-    g_platform_guard->persistent_buf_release(folders, g_cli_python_owner);
+    g_platform_guard->buf_release(folders, g_cli_python_owner);
     return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
                       .first = mark);
 }

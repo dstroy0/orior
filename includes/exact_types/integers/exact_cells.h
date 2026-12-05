@@ -54,7 +54,7 @@ static inline void exact_work_released(embed_u32 *work)
 {
     if (work != NULL)
     {
-        g_exact_guard->persistent_buf_release(work, g_exact_owner);
+        g_exact_guard->buf_release(work, g_exact_owner);
     }
 }
 
@@ -85,7 +85,7 @@ static inline void exact_record_cell_released(void *cell)
 {
     if (cell != NULL)
     {
-        g_exact_guard->persistent_buf_release(cell, g_exact_record_owner);
+        g_exact_guard->buf_release(cell, g_exact_record_owner);
     }
 }
 

@@ -134,7 +134,7 @@ EMBED_INLINE int query_list_carried(const CrossCtx *args)
             mmgr_line_put_max(args->err_msg, carried + 2, transferred_line.at - 2u);
         }
     }
-    g_platform_guard->persistent_buf_release(names_text, g_query_owner);
+    g_platform_guard->buf_release(names_text, g_query_owner);
     return whole;
 }
 

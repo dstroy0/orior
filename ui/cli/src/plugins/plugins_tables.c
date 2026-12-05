@@ -378,7 +378,7 @@ EMBED_INLINE int cli_tables_list_write(const PluginsTablesCtx *args)
         (void)EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_line, .context = &read);
     }
     mmgr_line_ch(out, ']');
-    g_platform_guard->persistent_buf_release(work_state, g_cli_plugins_owner);
+    g_platform_guard->buf_release(work_state, g_cli_plugins_owner);
     return patterns_read;
 }
 
@@ -605,7 +605,7 @@ int cli_plugins_grammar_resolved(const CliPluginsErrMsgJsonCfg *args)
     whole = (filled_grammar != CLI_JSON_NONE) &&
             EMBED_CALL(cli_tables_rules_write, PluginsTablesCtx, .json = &filled, .grammar = filled_grammar,
                        .out = args->out, .err_msg = args->err_msg);
-    g_platform_guard->persistent_buf_release(filled.node, mmgr_owner_of_buf(platform_pool_series(), filled.node));
+    g_platform_guard->buf_release(filled.node, mmgr_owner_of_buf(platform_pool_series(), filled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&filled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     platform_text_ended(&lists);
@@ -697,6 +697,6 @@ int cli_plugins_folder_exists(const CliPluginsJsonCfg *args)
                        EMBED_CALL(cli_defs_path.lines, CliDefsPathCfg, .path = path, .each = cli_tables_unless_line,
                                   .context = &matched) &&
                        !matched.matched;
-    g_platform_guard->persistent_buf_release(work_state, g_cli_plugins_owner);
+    g_platform_guard->buf_release(work_state, g_cli_plugins_owner);
     return exists;
 }

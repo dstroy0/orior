@@ -85,7 +85,7 @@ typedef struct
 } CliExecutable;
 
 // The programs found, `count` of them in a cell of `capacity` at their max. Also their places in the order of their
-// scripts and then their names, a cell of their count. The code releases both through persistent_buf_release
+// scripts and then their names, a cell of their count. The code releases both through buf_release
 typedef struct
 {
     CliExecutable *item;
@@ -186,7 +186,7 @@ void cli_npm_bins(const CliExecutablesNamesTextModuleCtx *args);
 #define CLI_EXECUTABLES_PENDING 4096u
 
 // A walk of the tree's folders: those still to look in and their depths, the folder looked in, and what the walk found.
-// All are in one cell, which cli_executables_walk_alloc takes and persistent_buf_release releases
+// All are in one cell, which cli_executables_walk_alloc takes and buf_release releases
 typedef struct
 {
     char (*pending)[CLI_PATH_MAX_LEN];

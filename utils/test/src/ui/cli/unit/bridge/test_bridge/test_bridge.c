@@ -53,7 +53,7 @@ static unsigned int tree_bridge(void)
     {
         TEST_IGNORE_MESSAGE("no tree is found");
     }
-    g_platform_guard->persistent_buf_release(s_json.node,
+    g_platform_guard->buf_release(s_json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
@@ -69,7 +69,7 @@ void setUp(void)
 
 void tearDown(void)
 {
-    g_platform_guard->persistent_buf_release(s_json.node,
+    g_platform_guard->buf_release(s_json.node,
                                         mmgr_owner_of_buf(platform_pool_series(), s_json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);

@@ -190,7 +190,7 @@ static int toolchains_list(void)
         EMBED_CALL(cli_toolchains_each.groups, CliToolchainsEachCfg, .each = toolchains_group,
                    .context = &list_entries);
     }
-    g_platform_guard->persistent_buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
+    g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = &json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char folder[CLI_PATH_MAX_LEN];
@@ -277,7 +277,7 @@ EMBED_INLINE int toolchains_install(const CommandLineToolchainsCtx *args)
     const int spawned =
         EMBED_CALL(cli_words_err_msg_settings_internal.spawn_share, CliWordsErrMsgSettingsCtx, .words = words,
                    .settings = &setting, .count = 1u, .code = &code, .err_msg = err_msg);
-    g_platform_guard->persistent_buf_release(path, g_cli_toolchains_words_owner);
+    g_platform_guard->buf_release(path, g_cli_toolchains_words_owner);
     if (!spawned)
     {
         return EMBED_CALL(toolchains_finish, CommandLineToolchainsCtx, .done = 0, .out = out, .err_msg = err_msg);

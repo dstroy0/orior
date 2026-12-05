@@ -77,7 +77,7 @@ EMBED_INLINE void form_set(const FormCtx *args)
                                 .offset = values_at + starts[args->param] + args->length,
                                 .src = moved,
                                 .bytes = tail});
-        g_platform_guard->persistent_buf_release(moved, g_cli_job_runs_owner);
+        g_platform_guard->buf_release(moved, g_cli_job_runs_owner);
     }
     if (args->length != 0ULL)
     {

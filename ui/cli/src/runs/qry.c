@@ -191,7 +191,7 @@ static int cli_qry_joined_bytes_run(const CliQryPathOutCfg *args)
                         EMBED_CALL(cli_by_name, QryCtx, .record = record, .name = args->name) ? record->blob_length
                                                                                               : 0ULL);
     }
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
     if ((bytes == NULL) || (at != size))
     {
         cli_message_put(&(CliMessageCfg){.id = "qry.cannot-read-all-run",
@@ -540,7 +540,7 @@ static int cli_qry_records_run(const CliQryPathFromEachCfg *args)
     }
     *args->rest = ((bytes != NULL) && (size > at)) ? size - at : 0ULL;
     *args->next = at;
-    g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
+    g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_runs_owner);
     return 0;
 }
 

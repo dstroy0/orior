@@ -84,7 +84,7 @@ EMBED_INLINE CliDap *launch_adapter_from(const DebugLaunchCtx *args)
     EMBED_CALL(cli_toolchains_count_path.run_path_with, CliToolchainsCountPathCfg,
                .ahead = (const char (*)[CLI_PATH_MAX_LEN])ahead, .count = found, .path = s_path[session_at],
                .size = sizeof(s_path[session_at]));
-    g_platform_guard->persistent_buf_release(ahead, g_cli_debug_owner);
+    g_platform_guard->buf_release(ahead, g_cli_debug_owner);
     const char *words[CLI_DEBUG_ADAPTER_WORDS];
     unsigned int count = 0u;
     const unsigned int arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
@@ -119,7 +119,7 @@ EMBED_INLINE CliDap *launch_adapter(const DebugLaunchCtx *args)
     }
     CliDap *const adapter = EMBED_CALL(launch_adapter_from, DebugLaunchCtx, .place = args->place, .root = args->root,
                                        .plan = args->plan, .err_msg = args->err_msg, .json = &start);
-    g_platform_guard->persistent_buf_release(start.node, g_cli_debug_owner);
+    g_platform_guard->buf_release(start.node, g_cli_debug_owner);
     return adapter;
 }
 
@@ -162,7 +162,7 @@ EMBED_INLINE int launch_fail(const DebugLaunchCtx *args)
     }
     if (pinned)
     {
-        g_platform_guard->persistent_buf_release(start.node, g_cli_debug_owner);
+        g_platform_guard->buf_release(start.node, g_cli_debug_owner);
     }
     EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = args->place);
     return 0;
@@ -464,7 +464,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
                                              .values = (const char *const[]){plan.name},
                                              .count = 1u});
         }
-        g_platform_guard->persistent_buf_release(start.node, g_cli_debug_owner);
+        g_platform_guard->buf_release(start.node, g_cli_debug_owner);
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }
     CliDebugInfo info;
@@ -492,7 +492,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
                                 .command = plan.request, .arguments = arguments.cell,
                                 .length = platform_text_size(&arguments), .seq_pointer = &seq, .err_msg = err_msg);
     platform_text_ended(&arguments);
-    g_platform_guard->persistent_buf_release(start.node, g_cli_debug_owner);
+    g_platform_guard->buf_release(start.node, g_cli_debug_owner);
     if (!sent)
     {
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
@@ -531,7 +531,7 @@ int cli_debug_start(const CliDebugRootCfg *args)
     {
         return EMBED_CALL(launch_fail, DebugLaunchCtx, .place = place, .plan = &plan, .err_msg = err_msg);
     }
-    g_platform_guard->persistent_buf_release(launched.message, g_cli_debug_owner);
+    g_platform_guard->buf_release(launched.message, g_cli_debug_owner);
     const unsigned long long pid = EMBED_ATOMIC_LOAD(&place->pid);
     if (!info.has_process && (pid != 0ULL))
     {

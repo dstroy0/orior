@@ -611,9 +611,9 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     args->read->size = sifted->size;
     args->read->lines = sifted->lines;
     args->read->first = NULL;
-    g_platform_guard->persistent_buf_release(joined_at, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(origin, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(joined, g_cli_code_owner);
+    g_platform_guard->buf_release(joined_at, g_cli_code_owner);
+    g_platform_guard->buf_release(origin, g_cli_code_owner);
+    g_platform_guard->buf_release(joined, g_cli_code_owner);
     return leaved;
 }
 
@@ -632,7 +632,7 @@ EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
     for (unsigned int span = 64u; span <= CLI_EFFECT_STATEMENT_LINES; span *= 2u)
     {
         const unsigned int last = ((sifted->lines - args->line) < span) ? sifted->lines : (args->line + span);
-        mmgr_zero_buf(window, sifted->lines);
+        mmgr_buf_zero(window, sifted->lines);
         memor.set(&(MemoriaCfg){.dst = window + args->line, .val = 1, .bytes = (embed_word)(last - args->line)});
         CliLeafRead read;
         unsigned char *const declares = sifted->declares;
@@ -668,14 +668,14 @@ EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
                 ended = 1;
             }
         }
-        g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
         if (ended || (last == sifted->lines))
         {
             end = ended ? end : (last - 1u);
             break;
         }
     }
-    g_platform_guard->persistent_buf_release(window, g_cli_code_owner);
+    g_platform_guard->buf_release(window, g_cli_code_owner);
     return end;
 }
 
@@ -710,9 +710,9 @@ EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
     {
         return 0;
     }
-    mmgr_zero_buf(sifted->taken, lines);
-    mmgr_zero_buf(sifted->declares, lines);
-    mmgr_zero_buf(sifted->named, lines);
+    mmgr_buf_zero(sifted->taken, lines);
+    mmgr_buf_zero(sifted->declares, lines);
+    mmgr_buf_zero(sifted->named, lines);
     unsigned int line = 0u;
     sifted->start[0] = 0ULL;
     for (unsigned long long at = 0ULL; at < size; at += 1ULL)
@@ -731,10 +731,10 @@ EMBED_INLINE int effect_sift_index(const EffectSiftCtx *args)
 // the cells of the index `sifted` given back
 EMBED_INLINE void effect_sift_index_free(const EffectSiftCtx *args)
 {
-    g_platform_guard->persistent_buf_release(args->sifted->named, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(args->sifted->declares, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(args->sifted->taken, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(args->sifted->start, g_cli_code_owner);
+    g_platform_guard->buf_release(args->sifted->named, g_cli_code_owner);
+    g_platform_guard->buf_release(args->sifted->declares, g_cli_code_owner);
+    g_platform_guard->buf_release(args->sifted->taken, g_cli_code_owner);
+    g_platform_guard->buf_release(args->sifted->start, g_cli_code_owner);
 }
 
 // the branch at `path`, `size` bytes of `text`, read as a sifted walk reads it into `read`. The sift finds each mark of
@@ -795,7 +795,7 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
                              .mask = sifted.named, .read = &found, .each = NULL, .context = NULL);
     if (leaved)
     {
-        g_platform_guard->persistent_buf_release(found.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(found.leaf, g_cli_leaves_owner);
     }
     unsigned int reached = 0u;
     for (unsigned int line = 0u; leaved && (line < lines); line += 1u)
@@ -865,7 +865,7 @@ EMBED_INLINE void effect_sift_view_names(const EffectSiftCtx *args)
         effect->sift_length[effect->sift_names] = length;
         effect->sift_names += 1u;
     }
-    g_platform_guard->persistent_buf_release(read.leaf, g_cli_leaves_owner);
+    g_platform_guard->buf_release(read.leaf, g_cli_leaves_owner);
     EMBED_CALL(effect_sift_index_free, EffectSiftCtx, .sifted = &sifted);
 }
 
@@ -944,7 +944,7 @@ EMBED_INLINE void cli_effect_find_run(const SymbolsEffectCtx *args)
             branch->needles += 1u;
         }
     }
-    g_platform_guard->persistent_buf_release(scratch, g_cli_code_owner);
+    g_platform_guard->buf_release(scratch, g_cli_code_owner);
 }
 
 // One call of cli_effect_find as a job of the tree: its arguments, and its result as the job ends
@@ -1068,7 +1068,7 @@ EMBED_INLINE long long cli_effect_judged(const SymbolsEffectCtx *args)
     }
     const long long value = EMBED_CALL(cli_symbols_effect_internal.effect_value, CliSymbolsEffectCtx, .effect = effect,
                                        .token = token, .count = count, .through = 0u);
-    g_platform_guard->persistent_buf_release(token, g_cli_code_owner);
+    g_platform_guard->buf_release(token, g_cli_code_owner);
     return value;
 }
 
@@ -1487,7 +1487,7 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     if (bytes == NULL)
     {
         effect->refused |= branch == NULL;
-        g_platform_guard->persistent_buf_release(branch, g_cli_code_owner);
+        g_platform_guard->buf_release(branch, g_cli_code_owner);
         return;
     }
     branch->open = 0u;
@@ -1518,17 +1518,17 @@ static void cli_effect_walk(const SymbolsEffectCtx *args)
     // a branch that a slice's walk read whole stays in the walk's cell until the code gives the walk back
     if (branch->read_at == CLI_JSON_NONE)
     {
-        g_platform_guard->persistent_buf_release(branch->read.leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release(branch->read.leaf, g_cli_leaves_owner);
         branch->read.leaf = NULL;
         branch->read.count = 0u;
         branch->read.capacity = 0u;
         if (from_disk)
         {
-            g_platform_guard->persistent_buf_release((void *)(embed_word)bytes, g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)bytes, g_cli_code_owner);
         }
     }
-    g_platform_guard->persistent_buf_release(branch->declared, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(branch, g_cli_code_owner);
+    g_platform_guard->buf_release(branch->declared, g_cli_code_owner);
+    g_platform_guard->buf_release(branch, g_cli_code_owner);
 }
 
 // the least scale that fit the last walk taken whole, where the next walk starts
@@ -1594,7 +1594,7 @@ static CliEffect *cli_effect_init_run(const CliSymbolsPathNameCtx *args)
         (effect != NULL) ? g_platform_guard->temporary_buf_alloc(list_bytes + texts, g_cli_code_owner) : NULL;
     if (cell == NULL)
     {
-        g_platform_guard->persistent_buf_release(effect, g_cli_code_owner);
+        g_platform_guard->buf_release(effect, g_cli_code_owner);
         mmgr_line_put(args->err_msg, cli_message("symbols-effect.not-enough-memory-analysis"));
         return NULL;
     }
@@ -1679,16 +1679,16 @@ void cli_effect_input_back(const CliSymbolsTextLengthCtx *args)
 {
     for (unsigned int at = 0u; at < args->effect->branches_read; at += 1u)
     {
-        g_platform_guard->persistent_buf_release((&args->effect->branch_read[at].read)->leaf, g_cli_leaves_owner);
+        g_platform_guard->buf_release((&args->effect->branch_read[at].read)->leaf, g_cli_leaves_owner);
         (&args->effect->branch_read[at].read)->leaf = NULL;
         (&args->effect->branch_read[at].read)->count = 0u;
         (&args->effect->branch_read[at].read)->capacity = 0u;
         if (args->effect->branch_read[at].from_disk)
         {
-            g_platform_guard->persistent_buf_release((void *)(embed_word)(args->effect->branch_read[at].bytes),
+            g_platform_guard->buf_release((void *)(embed_word)(args->effect->branch_read[at].bytes),
                                                      g_cli_code_owner);
         }
     }
-    g_platform_guard->persistent_buf_release(args->effect->branch_read, g_cli_code_owner);
-    g_platform_guard->persistent_buf_release(args->effect, g_cli_code_owner);
+    g_platform_guard->buf_release(args->effect->branch_read, g_cli_code_owner);
+    g_platform_guard->buf_release(args->effect, g_cli_code_owner);
 }

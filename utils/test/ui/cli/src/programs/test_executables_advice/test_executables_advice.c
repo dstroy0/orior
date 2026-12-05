@@ -381,7 +381,7 @@ void test_a_spec_has_its_warn_file_beside_it_under_build(void)
     TEST_ASSERT_NOT_NULL(warned);
     TEST_ASSERT_EQUAL_STRING("missing module named x - imported by y\n", warned);
     TEST_ASSERT_EQUAL_STRING(s_dir, folder);
-    g_platform_guard->persistent_buf_release(warned, g_cli_executables_owner);
+    g_platform_guard->buf_release(warned, g_cli_executables_owner);
 }
 
 void test_a_spec_named_alone_has_its_warn_file_under_the_folder_of_the_moment(void)
