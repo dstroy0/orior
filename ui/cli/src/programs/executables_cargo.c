@@ -158,6 +158,12 @@ EMBED_INLINE void cargo_key_read(const ExecutablesCargoCtx *args)
         (key_length == 4ULL) && (memor.cmp(&(MemoriaCfg){.src = key, .other = "path", .bytes = 4u}) == 0);
     const int in_package = cellul.eq(&(CatenaFinitaCfg){.src = args->table, .other = "package", .cap = CLI_POOL_BYTES});
     const unsigned long long value_bytes = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_POOL_BYTES}) + 1u;
+    // A value holds a path's room, and a name holds less. A name cut short would name another package or program. A
+    // name past its room stays unread, as a manifest with no name for it
+    if (is_name && (value_bytes > CLI_NAME_MAX_LEN))
+    {
+        return;
+    }
     if (in_package && is_name)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->package, .src = value, .bytes = value_bytes});

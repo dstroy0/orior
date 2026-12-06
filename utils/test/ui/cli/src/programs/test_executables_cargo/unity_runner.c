@@ -12,6 +12,7 @@ extern void tearDown(void);
 extern void test_cargo_lists_its_named_and_found_binaries(void);
 extern void test_cargo_lists_no_binaries_where_autobins_is_off(void);
 extern void test_cargo_lists_no_binaries_of_a_workspace(void);
+extern void test_a_name_past_a_names_room_names_no_binary_and_no_package(void);
 
 
 /*=======Mock Management=====*/
@@ -87,6 +88,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_cargo_lists_no_binaries_of_a_workspace");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_past_a_names_room_names_no_binary_and_no_package");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -96,6 +99,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_cargo_lists_its_named_and_found_binaries, "test_cargo_lists_its_named_and_found_binaries", 74);
   run_test(test_cargo_lists_no_binaries_where_autobins_is_off, "test_cargo_lists_no_binaries_where_autobins_is_off", 83);
   run_test(test_cargo_lists_no_binaries_of_a_workspace, "test_cargo_lists_no_binaries_of_a_workspace", 92);
+  run_test(test_a_name_past_a_names_room_names_no_binary_and_no_package, "test_a_name_past_a_names_room_names_no_binary_and_no_package", 101);
 
   return UNITY_END();
 }

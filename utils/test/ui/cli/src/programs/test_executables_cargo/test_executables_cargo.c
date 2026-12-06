@@ -97,3 +97,35 @@ void test_cargo_lists_no_binaries_of_a_workspace(void)
                .text = "[workspace]\nmembers = [\"a\"]\n", .names = &s_names);
     TEST_ASSERT_EQUAL_UINT(0u, s_names.count);
 }
+
+void test_a_name_past_a_names_room_names_no_binary_and_no_package(void)
+{
+    static char s_text[CLI_NAME_MAX_LEN * 4u];
+    char manifest[CLI_PATH_MAX_LEN];
+    cargo_tree_written(manifest);
+    // a [[bin]] whose name passes its room: the rest of the package lists as before
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    mmgr_line_put(&text, "[package]\nname = \"tool\"\n\n[[bin]]\nname = \"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&text, 'b');
+    }
+    mmgr_line_put(&text, "\"\npath = \"src/second.rs\"\n");
+    (void)mmgr_line_finish(&text);
+    EMBED_CALL(cli_executables_names_internal.cargo_bins, CliExecutablesNamesCtx, .manifest = manifest, .text = s_text,
+               .names = &s_names);
+    assert_names(0, "tool|fourth|third");
+    // a package whose name passes its room lists none
+    s_names.count = 0u;
+    text.at = 0ULL;
+    mmgr_line_put(&text, "[package]\nname = \"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&text, 'p');
+    }
+    mmgr_line_put(&text, "\"\n");
+    (void)mmgr_line_finish(&text);
+    EMBED_CALL(cli_executables_names_internal.cargo_bins, CliExecutablesNamesCtx, .manifest = manifest, .text = s_text,
+               .names = &s_names);
+    TEST_ASSERT_EQUAL_UINT(0u, s_names.count);
+}
