@@ -137,7 +137,9 @@ EMBED_INLINE void cli_git_hits(const FilesFindCtx *args)
                                            .stop = ':', .length_pointer = &col_length);
         unsigned long long line = 0ULL;
         unsigned long long column = 0ULL;
-        if ((path == NULL) || (number == NULL) || (col == NULL) ||
+        // The path is the line's first field, which starts at or before the line's end. Thus git's field reader always
+        // gives it
+        if ((path == NULL) || (number == NULL) || (col == NULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/8
             !EMBED_CALL(cli_span_is_whole_word, FilesFindCtx, .text = number, .length = number_length,
                         .value = &line) ||
             !EMBED_CALL(cli_span_is_whole_word, FilesFindCtx, .text = col, .length = col_length, .value = &column))
