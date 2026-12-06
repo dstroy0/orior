@@ -8,6 +8,9 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit(void);
+extern void test_an_address_that_is_no_string_or_not_of_http_is_not_opened(void);
+extern void test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null(void);
+extern void test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not(void);
 
 
 /*=======Mock Management=====*/
@@ -79,13 +82,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_that_is_no_string_or_not_of_http_is_not_opened");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/scripts/test_scripts_calls/test_scripts_calls.c");
-  run_test(test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit, "test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit", 31);
+  run_test(test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit, "test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit", 64);
+  run_test(test_an_address_that_is_no_string_or_not_of_http_is_not_opened, "test_an_address_that_is_no_string_or_not_of_http_is_not_opened", 80);
+  run_test(test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null, "test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null", 88);
+  run_test(test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not, "test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not", 96);
 
   return UNITY_END();
 }

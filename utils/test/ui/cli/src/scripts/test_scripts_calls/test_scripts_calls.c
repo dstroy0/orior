@@ -20,12 +20,45 @@ void tearDown(void)
     cli_scripts_set_tree(&(CliScriptsTreeCfg){.root = NULL});
 }
 
+// the answer of a call, and its arguments as JSON
+static char s_answer[4096];
+static char s_args[CLI_PATH_MAX_LEN * 2u];
+
 // the tree that a call reads into `tree`: 1, or 0 where it has none
 static int tree_read(char *tree)
 {
     ScriptsCallsJob read = {NULL, tree, 0u, NULL, NULL, 0u, 0};
     cli_job_ring_run(&s_calls_jobs, calls_tree_job, &read);
     return read.result;
+}
+
+// the entry `run` given the JSON array `call_args` on the tree `tree`, NULL for none. Its answer goes into s_answer,
+// and the call returns its length
+static unsigned long long entry_answered(void (*run)(const ScriptsCallsCtx *args), const char *tree,
+                                         const char *call_args)
+{
+    unsigned int root = CLI_JSON_NONE;
+    const CliJson *const json = cli_unity_parsed(call_args, CLI_UNITY_LENGTH(call_args), &root);
+    TEST_ASSERT_NOT_EQUAL_UINT(CLI_JSON_NONE, root);
+    VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
+    run(&(ScriptsCallsCtx){.id = "counter", .tree = tree, .json = json, .args = root, .answer = &answer});
+    TEST_ASSERT_TRUE(mmgr_line_ok(&answer));
+    return answer.at;
+}
+
+// the arguments of a call of one string, the whole path of `name` in the folder `tree`, as JSON into s_args
+static const char *path_args(const char *tree, const char *name)
+{
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = name, .joined = path);
+    VerbaLinea args = {s_args, sizeof(s_args), 0ULL};
+    mmgr_line_ch(&args, '[');
+    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &args,
+               .text_bytes = (const unsigned char *)path,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}));
+    mmgr_line_ch(&args, ']');
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&args));
+    return s_args;
 }
 
 void test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_does_not_fit(void)
@@ -42,4 +75,33 @@ void test_a_call_runs_on_the_tree_set_and_on_none_where_none_is_set_or_the_root_
     s_long[0] = '/';
     cli_scripts_set_tree(&(CliScriptsTreeCfg){.root = s_long});
     TEST_ASSERT_FALSE(tree_read(tree));
+}
+
+void test_an_address_that_is_no_string_or_not_of_http_is_not_opened(void)
+{
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the address is not a string\"}", s_answer,
+                         entry_answered(calls_browse, NULL, "[1]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"file is not http or https\"}", s_answer,
+                         entry_answered(calls_browse, NULL, "[\"file:///srv/tree/a.txt\"]"));
+}
+
+void test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null(void)
+{
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_editor_active, NULL, "[]"));
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_editor_text, NULL, "[\"a.txt\"]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the path is not a string\"}", s_answer,
+                         entry_answered(calls_editor_text, NULL, "[1]"));
+}
+
+void test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not(void)
+{
+    char tree[CLI_PATH_MAX_LEN];
+    cli_unity_folder("scripts_ignored", tree);
+    const char *const init[2] = {"init", "-q"};
+    cli_unity_git(tree, init, 2u);
+    cli_unity_file(tree, ".gitignore", "*.log\n");
+    CLI_TEST_ASSERT_TEXT("true", s_answer, entry_answered(calls_git_ignored, tree, path_args(tree, "run.log")));
+    CLI_TEST_ASSERT_TEXT("false", s_answer, entry_answered(calls_git_ignored, tree, path_args(tree, "a.txt")));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"no project is open\"}", s_answer,
+                         entry_answered(calls_git_ignored, NULL, path_args(tree, "a.txt")));
 }

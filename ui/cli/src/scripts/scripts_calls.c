@@ -6,8 +6,12 @@
 // answer waits. The window asks the reader, and the answer goes back to the host when the reader answers
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
+#include "../editor/document.h"
 #include "../editor/files.h"
+#include "../editor/view.h"
+#include "../machine/report.h"
 #include "../messages/messages.h"
+#include "../requests/requests_internal.h"
 #include "../servers/lsp.h"
 #include "../servers/servers.h"
 #include "../text/json_tree.h"
@@ -546,6 +550,133 @@ static void calls_settings_write(const ScriptsCallsCtx *args)
     mmgr_line_put(args->answer, "null");
 }
 
+// One read of a view's text into a call's answer: the answer, and whether the text is in the bound of a call's file
+typedef struct
+{
+    VerbaLinea *answer;
+    int fit;
+} ScriptsViewText;
+
+// the text of a view written into the answer as a JSON string, where it is in the bound of a call's file
+static void calls_editor_texted(const CliEachTextLengthCfg *args)
+{
+    ScriptsViewText *const text = (ScriptsViewText *)args->context;
+    text->fit = (args->length <= CLI_SCRIPTS_FILE_MAX);
+    if (text->fit)
+    {
+        EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = text->answer,
+                   .text_bytes = (const unsigned char *)args->text, .length = args->length);
+    }
+}
+
+// editor.text(path): the text of the tree's file `path` in the editor, saved or not, as a JSON string. The answer is
+// null where no view holds the whole text of the file. Then the plugin reads the file with files.read
+static void calls_editor_text(const ScriptsCallsCtx *args)
+{
+    const char *const name =
+        EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
+    if (name == NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.path-not-string"));
+        return;
+    }
+    char key[CLI_PATH_MAX_LEN + sizeof(CLI_VIEW_KEY_HEAD)];
+    VerbaLinea keyed = {key, sizeof(key), 0ULL};
+    mmgr_line_put(&keyed, CLI_VIEW_KEY_HEAD);
+    mmgr_line_put(&keyed, name);
+    ScriptsViewText text = {args->answer, 1};
+    const int held =
+        (mmgr_line_finish(&keyed) != 0ULL) && EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = key,
+                                                         .each = calls_editor_texted, .context = &text);
+    if (!held)
+    {
+        mmgr_line_put(args->answer, "null");
+    }
+    else if (!text.fit)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.file-too-large"));
+    }
+}
+
+// editor.active(): the path of the file on display as a JSON string, from the tree's top, with `/` between its
+// folders. The answer is null where no file shows
+static void calls_editor_active(const ScriptsCallsCtx *args)
+{
+    const int displayed = cli_view_displayed();
+    char path[CLI_PATH_MAX_LEN];
+    if ((displayed < 0) || !cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path}) ||
+        (path[0] == '\0'))
+    {
+        mmgr_line_put(args->answer, "null");
+        return;
+    }
+    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = args->answer,
+               .text_bytes = (const unsigned char *)path,
+               .length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}));
+}
+
+// browse(address): the address opened in the reader's browser, null after. The call opens only an address of http or
+// https with a host, as a request of a file of requests takes it apart
+static void calls_browse(const ScriptsCallsCtx *args)
+{
+    const char *const address =
+        EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
+    if (address == NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.address-not-string"));
+        return;
+    }
+    CliRequestsAddress *const parts =
+        (CliRequestsAddress *)g_platform_guard->temporary_buf_alloc(sizeof(CliRequestsAddress), g_cli_scripts_owner);
+    if (parts == NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.no-memory-call"));
+        return;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int opened = EMBED_CALL(cli_requests_err_msg_url_internal.address, CliRequestsErrMsgUrlCtx,
+                                  .err_msg = &err_msg, .url = address, .address = parts) &&
+                       EMBED_CALL(cli_report_err_msg.open_url, CliReportErrMsgCfg, .err_msg = &err_msg, .url = address);
+    g_platform_guard->buf_release(parts, g_cli_scripts_owner);
+    (void)mmgr_line_finish(&err_msg);
+    if (!opened)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
+        return;
+    }
+    mmgr_line_put(args->answer, "null");
+}
+
+// git.ignored(path): true where git ignores the whole path `path` in the tree, else false. A tree that git does not
+// read ignores no path
+static void calls_git_ignored(const ScriptsCallsCtx *args)
+{
+    const char *const path =
+        EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
+    if (path == NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.path-not-string"));
+        return;
+    }
+    if (args->tree == NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.no-project-open"));
+        return;
+    }
+    const char *const paths[1] = {path};
+    unsigned char ignored = 0u;
+    EMBED_CALL(cli_files_root_paths.ignored_read, CliFilesRootPathsCfg, .root = args->tree, .paths = paths, .count = 1u,
+               .ignored = &ignored);
+    mmgr_line_put(args->answer, (ignored != 0u) ? "true" : "false");
+}
+
 // server.start(options, words): the plugin's server started at the tree's top, with the JSON `options` as its first
 // options. The strings of `words` come before the words of its plugin.json. Its messages go to the plugin's host
 static void calls_server_start(const ScriptsCallsCtx *args)
@@ -695,6 +826,10 @@ static const ScriptsCallEntry s_calls[] = {
     {"secrets.write", CLI_SCRIPTS_SECRETS, calls_secrets_write, 0, 1},
     {"settings.read", CLI_SCRIPTS_NO_RIGHT, calls_settings_read, 0, 0},
     {"settings.write", CLI_SCRIPTS_NO_RIGHT, calls_settings_write, 0, 0},
+    {"browse", CLI_SCRIPTS_NO_RIGHT, calls_browse, 0, 0},
+    {"editor.text", CLI_SCRIPTS_READS, calls_editor_text, 0, 1},
+    {"editor.active", CLI_SCRIPTS_NO_RIGHT, calls_editor_active, 0, 0},
+    {"git.ignored", CLI_SCRIPTS_NO_RIGHT, calls_git_ignored, 1, 0},
     {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, 0, 1},
     {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, 0, 0},
     {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, 0, 0},

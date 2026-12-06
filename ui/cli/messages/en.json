@@ -1921,6 +1921,7 @@
     "scons-check.imported-here-no-sconstruct": "` is imported here, and no SConstruct or SConscript of the project exports it",
     "scons-check.no-file": "No file is at `",
     "scons-check.sconscript-call-reads": "`, the SConscript this call reads",
+    "scripts-calls.address-not-string": "the address is not a string",
     "scripts-calls.call-not-json": "the call is not JSON",
     "scripts-calls.cannot-read-file": "Cannot read the file",
     "scripts-calls.cannot-write-file": "cannot write the file",
