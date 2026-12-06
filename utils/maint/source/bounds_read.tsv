@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 162
+# unread ceiling: 147
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -192,17 +192,17 @@ ui/cli/src/programs/executables_read.c	cli_script_text_read	folder	root	1	unread
 ui/cli/src/programs/sea_build.c	cli_slash	slashed	args->path	1	unread	-	no one read it yet
 ui/cli/src/programs/sea_build.c	cli_fail	args->made	args->output	1	unread	-	no one read it yet
 ui/cli/src/requests/requests_ready.c	ready_init	args->sent->url	scheme	1	bounded	d5610cd939c45a8e	the check just above refuses a url whose scheme and text pass the room
-ui/cli/src/runs/qry.c	cli_view	view.path	args->path	1	unread	-	no one read it yet
-ui/cli/src/runs/qry.c	cli_qry_append_run	s_member	args->path	1	unread	-	no one read it yet
-ui/cli/src/runs/qry.c	cli_qry_join_run	args->path_out	joined ? s_window : ""	1	unread	-	no one read it yet
-ui/cli/src/runs/qry.c	cli_qry_join_window_run	s_window	s_windowed ? args->path : ""	1	unread	-	no one read it yet
-ui/cli/src/runs/query_jobs.c	jobs_program	path	found	1	unread	-	no one read it yet
-ui/cli/src/runs/run_file.c	cli_ways	keys[1]	args->language	1	unread	-	no one read it yet
-ui/cli/src/runs/runner.c	cli_text_store	at	args->text	1	unread	-	no one read it yet
-ui/cli/src/runs/runner.c	cli_command_folder	args->command->folder	args->folder	1	unread	-	no one read it yet
-ui/cli/src/runs/runner_command.c	cli_displayed_set	args->displayed_out	args->word_text	1	unread	-	no one read it yet
-ui/cli/src/runs/runner_run.c	cli_created_written	args->created_out	args->made->file	1	unread	-	no one read it yet
-ui/cli/src/runs/runner_start.c	cli_run_unpinned	run->root	args->root	1	unread	-	no one read it yet
+ui/cli/src/runs/qry.c	cli_view	view.path	args->path	1	bounded	1fc552c311019e6a	the check above refuses a path of CLI_PATH_MAX_LEN or more, the view's room
+ui/cli/src/runs/qry.c	cli_qry_append_run	s_member	args->path	1	bounded	645a095e928af22c	the check above refuses a path of CLI_PATH_MAX_LEN or more, the member's room
+ui/cli/src/runs/qry.c	cli_qry_join_run	args->path_out	joined ? s_window : ""	1	bounded	f65d69e3aaf29cfe	s_window is a room of a path, and the contract sizes path_out the same
+ui/cli/src/runs/qry.c	cli_qry_join_window_run	s_window	s_windowed ? args->path : ""	1	bounded	e68dff9f1f9442d8	the window takes a path below CLI_PATH_MAX_LEN, and an empty text otherwise
+ui/cli/src/runs/query_jobs.c	jobs_program	path	found	1	bounded	ea1ffd255a7c9759	the check just above refuses a program past the capacity given
+ui/cli/src/runs/run_file.c	cli_ways	keys[1]	args->language	1	bounded	dfdcbe7214ea9e6d	the one caller reads the language into a local of CLI_NAME_MAX_LEN, the key's room
+ui/cli/src/runs/runner.c	cli_text_store	at	args->text	1	bounded	b612d94a42c3a9bc	the check just above refuses a text past CLI_COMMAND_TEXT
+ui/cli/src/runs/runner.c	cli_command_folder	args->command->folder	args->folder	1	bounded	e5cd8a0db3b9852a	each folder is a local or a run's root, each of a path's room, from a window or console root
+ui/cli/src/runs/runner_command.c	cli_displayed_set	args->displayed_out	args->word_text	1	bounded	09d59c380afebfad	each text is a literal, a message or a tool step's program, each a literal of the code
+ui/cli/src/runs/runner_run.c	cli_created_written	args->created_out	args->made->file	1	bounded	e11acf1662966c53	the made file is a room of a path, and the one caller gives a local of that size
+ui/cli/src/runs/runner_start.c	cli_run_unpinned	run->root	args->root	1	bounded	9610795ddf7cd3c2	the roots come from the window's or the console's root, rooms of a path
 ui/cli/src/servers/servers_check_files.c	check_files_language	one->id	args->id	1	bounded	60399a249648425f	the one caller gives a local of CLI_NAME_MAX_LEN, into an id of that room
 ui/cli/src/servers/servers_check_files.c	cli_servers_check_files	text + used	full	1	bounded	cba344435d0072d4	the check just above skips a path past the bytes left
 ui/cli/src/servers/servers_check_one.c	received_waited_job	wait->key	change->key	1	bounded	82980a5cb947881e	both waits give the key that cli_lsp_key_get made in a local of a path's room
@@ -261,12 +261,12 @@ ui/query/src/learn/pairs_modes.c	query_text_identity	run_folder	folder	1	unread	
 ui/query/src/runs/query_run.c	query_run_writer	args->run->writer.qry	args->qry	1	bounded	6043e0f82f57f1dd	the callers give context->open, the QRY variable read in a path's room, or a full path of the same room
 ui/query/src/runs/query_run.c	query_run_writer	args->run->writer.top	root	1	bounded	5129a0819a03d734	root is the context's s_root, of QUERY_PATH_MAX_LEN
 ui/query/src/runs/query_run.c	query_run_start	run->folder	args->folder	1	unread	-	no one read it yet
-ui/query/src/runs/query_run.c	query_run_read	args->run->read.path[args->run->read.count]	args->paths_characters[at]	1	unread	-	no one read it yet
-ui/query/src/runs/query_run.c	query_run_leave	args->run->left.path[args->run->left.count]	args->paths_characters[at]	1	unread	-	no one read it yet
+ui/query/src/runs/query_run.c	query_run_read	args->run->read.path[args->run->read.count]	args->paths_characters[at]	1	bounded	dcb7df8caa3ca3cf	the loop refuses a path of QUERY_PATH_MAX_LEN or more before it gets here, the room of a record
+ui/query/src/runs/query_run.c	query_run_leave	args->run->left.path[args->run->left.count]	args->paths_characters[at]	1	bounded	59275db3afbe3943	both callers in stick.c give locals of QUERY_PATH_MAX_LEN, the room of a record
 ui/query/src/runs/retention.c	query_folder_level	args->all->found[at]	args->folder	1	unread	-	no one read it yet
-ui/query/src/runs/retention.c	query_writer_get	writer->qry	args->qry	1	unread	-	no one read it yet
+ui/query/src/runs/retention.c	query_writer_get	writer->qry	args->qry	1	bounded	0aa3daf4fb468bfb	the three callers give list paths or a local, each of QUERY_PATH_MAX_LEN
 ui/query/src/runs/retention.c	query_writers_read	names[rates]	name	1	unread	-	no one read it yet
-ui/query/src/runs/retention.c	query_retention_folder	newest_path	(list_entries.count != 0u) ? list_entries.path[0] : ""	1	unread	-	no one read it yet
+ui/query/src/runs/retention.c	query_retention_folder	newest_path	(list_entries.count != 0u) ? list_entries.path[0] : ""	1	bounded	cacad1a430cbc94b	a list path of QUERY_PATH_MAX_LEN, or an empty text, into a local of that room
 ui/query/src/runs/retention_part.c	query_on_the_part	plain	args->apps	1	unread	-	no one read it yet
 ui/query/src/runs/run_folder.c	query_by_name	args->name_out	base	1	unread	-	no one read it yet
 ui/query/src/runs/run_folder.c	query_open	args->named	args->qry_path	1	unread	-	no one read it yet

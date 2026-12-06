@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -15,6 +16,7 @@ extern void test_a_steps_end_leaves_the_writer_running_with_its_line(void);
 extern void test_no_step_joins_a_run_whose_writer_has_stopped(void);
 extern void test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere(void);
 extern void test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf(void);
+extern void test_a_file_whose_path_passes_the_room_of_a_record_is_refused(void);
 extern void test_a_file_written_is_recorded_as_a_leaf(void);
 extern void test_a_later_step_reads_the_runs_own_not_the_disks_older_copy(void);
 extern void test_a_runs_end_releases_the_cells_of_its_leaves(void);
@@ -101,6 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_whose_path_passes_the_room_of_a_record_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_written_is_recorded_as_a_leaf");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_later_step_reads_the_runs_own_not_the_disks_older_copy");
@@ -113,16 +117,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_query_run/test_query_run.c");
-  run_test(test_a_run_starts_its_writer, "test_a_run_starts_its_writer", 136);
-  run_test(test_a_failed_loop_still_stops_its_writer_and_stores_its_run, "test_a_failed_loop_still_stops_its_writer_and_stores_its_run", 147);
-  run_test(test_a_step_joins_a_run_left_open, "test_a_step_joins_a_run_left_open", 158);
-  run_test(test_a_steps_end_leaves_the_writer_running_with_its_line, "test_a_steps_end_leaves_the_writer_running_with_its_line", 172);
-  run_test(test_no_step_joins_a_run_whose_writer_has_stopped, "test_no_step_joins_a_run_whose_writer_has_stopped", 194);
-  run_test(test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere, "test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere", 208);
-  run_test(test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf, "test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf", 254);
-  run_test(test_a_file_written_is_recorded_as_a_leaf, "test_a_file_written_is_recorded_as_a_leaf", 282);
-  run_test(test_a_later_step_reads_the_runs_own_not_the_disks_older_copy, "test_a_later_step_reads_the_runs_own_not_the_disks_older_copy", 307);
-  run_test(test_a_runs_end_releases_the_cells_of_its_leaves, "test_a_runs_end_releases_the_cells_of_its_leaves", 337);
+  run_test(test_a_run_starts_its_writer, "test_a_run_starts_its_writer", 137);
+  run_test(test_a_failed_loop_still_stops_its_writer_and_stores_its_run, "test_a_failed_loop_still_stops_its_writer_and_stores_its_run", 148);
+  run_test(test_a_step_joins_a_run_left_open, "test_a_step_joins_a_run_left_open", 159);
+  run_test(test_a_steps_end_leaves_the_writer_running_with_its_line, "test_a_steps_end_leaves_the_writer_running_with_its_line", 173);
+  run_test(test_no_step_joins_a_run_whose_writer_has_stopped, "test_no_step_joins_a_run_whose_writer_has_stopped", 195);
+  run_test(test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere, "test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere", 209);
+  run_test(test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf, "test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf", 255);
+  run_test(test_a_file_whose_path_passes_the_room_of_a_record_is_refused, "test_a_file_whose_path_passes_the_room_of_a_record_is_refused", 283);
+  run_test(test_a_file_written_is_recorded_as_a_leaf, "test_a_file_written_is_recorded_as_a_leaf", 331);
+  run_test(test_a_later_step_reads_the_runs_own_not_the_disks_older_copy, "test_a_later_step_reads_the_runs_own_not_the_disks_older_copy", 356);
+  run_test(test_a_runs_end_releases_the_cells_of_its_leaves, "test_a_runs_end_releases_the_cells_of_its_leaves", 386);
 
   return UNITY_END();
 }

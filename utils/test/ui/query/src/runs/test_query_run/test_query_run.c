@@ -12,6 +12,7 @@
 // from the latest run that contains it or else the disk, and a file read is written under its path and recorded as a
 // leaf
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -277,6 +278,54 @@ void test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf(void)
     TEST_ASSERT_TRUE(written);
     TEST_ASSERT_EQUAL_UINT(1u, count);
     TEST_ASSERT_TRUE(leaf_named);
+}
+
+void test_a_file_whose_path_passes_the_room_of_a_record_is_refused(void)
+{
+    char base[QUERY_PATH_MAX_LEN];
+    char why[2u * QUERY_PATH_MAX_LEN + 64u];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    compiler_required();
+    folder_emptied("build/query_test/long", base);
+    // five folders of 200 bytes each put the file's path past QUERY_PATH_MAX_LEN, and a name allows no more than 255
+    static char s_long[2u * QUERY_PATH_MAX_LEN];
+    VerbaLinea path = {s_long, sizeof(s_long), 0ULL};
+    mmgr_line_put(&path, base);
+    for (unsigned int folder = 0u; folder < 5u; folder += 1u)
+    {
+        mmgr_line_ch(&path, '/');
+        for (unsigned int at = 0u; at < 200u; at += 1u)
+        {
+            mmgr_line_ch(&path, 'd');
+        }
+    }
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&path));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_long));
+    mmgr_line_put(&path, "/sm_86.khw");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&path));
+    TEST_ASSERT_GREATER_OR_EQUAL_UINT64(QUERY_PATH_MAX_LEN, path.at);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = s_long,
+                                .bytes = "forms\n", .size = 6ULL));
+    TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/long/qry"));
+    const char *const read[1] = {s_long};
+    const int was_read = EMBED_CALL(query_count_err_msg_internal.run_read, QueryCountErrMsgCtx, .run = &s_run,
+                                    .paths_characters = read, .count = 1u, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    const unsigned int count = s_run.read.count;
+    run_ended(&s_run);
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
+    TEST_ASSERT_FALSE(was_read);
+    TEST_ASSERT_EQUAL_UINT(0u, count);
+    char expected[2u * QUERY_PATH_MAX_LEN + 64u];
+    VerbaLinea said = {expected, sizeof(expected), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = "run.path-too-long",
+                                     .out = &said,
+                                     .names = (const char *const[]){"path"},
+                                     .values = (const char *const[]){s_long},
+                                     .count = 1u});
+    (void)mmgr_line_finish(&said);
+    TEST_ASSERT_EQUAL_STRING(expected, why);
 }
 
 void test_a_file_written_is_recorded_as_a_leaf(void)

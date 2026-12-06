@@ -340,6 +340,8 @@ int query_run_files_add(const QueryCountFolderCtx *args)
     return 1;
 }
 
+// each of the `count` files of `paths_characters` that is there, put in the run and named among what it read. 1, or 0
+// with why given, where the call cannot read a file or its path passes the room that the run names it in
 int query_run_read(const QueryCountErrMsgCtx *args)
 {
     unsigned int count = args->count;
@@ -348,6 +350,17 @@ int query_run_read(const QueryCountErrMsgCtx *args)
         if (!EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = args->paths_characters[at]))
         {
             continue;
+        }
+        // a caller passes a path from the command line, and the run's record names each file in a room of a path
+        if (cellul.len(&(CatenaFinitaCfg){.src = args->paths_characters[at], .cap = QUERY_PATH_MAX_LEN}) ==
+            QUERY_PATH_MAX_LEN)
+        {
+            cli_message_put(&(CliMessageCfg){.id = "run.path-too-long",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"path"},
+                                             .values = (const char *const[]){args->paths_characters[at]},
+                                             .count = 1u});
+            return 0;
         }
         // a run that has the file already keeps its own, because a step before this one in the course read or wrote it.
         // The disk's copy is older than the run's until the run ends and writes it

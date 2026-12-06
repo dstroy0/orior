@@ -1834,6 +1834,7 @@
     "run.could-not-read-2": "{paths_characters}: it could not be read",
     "run.no-folder": "{folder} is no folder",
     "run.no-writer-runs": "no writer runs {qry}",
+    "run.path-too-long": "{path}: its path is longer than a run records",
     "run.run-s-buffer-could": "the run's buffer could not be opened",
     "run.run-s-writer-did": "the run's writer did not start",
     "runner-command.built-program": "<built program>",
