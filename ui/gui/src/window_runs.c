@@ -1568,6 +1568,20 @@ void window_rights_answered(const GuiWindowCtx *args)
     window->pending = 1;
 }
 
+// A script plugin's open, taken where one waits: the file opened in the editor at the place that the plugin named
+void window_plugin_opened(const GuiWindowCtx *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    CliPosition place = {0ULL, 0ULL};
+    if (!EMBED_CALL(cli_scripts_window.opened, CliScriptsWindowCfg, .path_out = path, .line_out = &place.line,
+                    .column_out = &place.col))
+    {
+        return;
+    }
+    EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = path, .place = &place);
+    args->window->pending = 1;
+}
+
 // the Run pane's row commands run here: whether `name` is one
 int window_jobs_is(const GuiWindowCtx *args)
 {

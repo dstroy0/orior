@@ -296,6 +296,7 @@ static void window_start_called(const GuiWindowCfg *args)
     cli_menus_answers(&(CliMenusOpenCfg){
         .disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
     cli_servers_problems_begin(args->woken);
+    EMBED_CALL(cli_scripts_window.begin, CliScriptsWindowCfg, .woken = args->woken);
     cli_servers_panels_begin(&(CliServersPanelsCfg){.root = root});
     char folder[CLI_PATH_MAX_LEN];
     // The entries of orior's folder, read for this call. The modules restore from them, and each copies what it keeps.

@@ -106,6 +106,34 @@ extern "C"
         unsigned int answer;
     };
 
+    typedef struct CliScriptsWindowCfg CliScriptsWindowCfg;
+
+    // The window's part of the plugins' calls (scripts_calls.c). At its start, the window gives `woken`, which wakes
+    // its thread as a call gives the window work. Then the window takes the open of a file that a plugin asks for,
+    // once, on its thread. The path goes into `path_out`, sized for CLI_PATH_MAX_LEN. The line goes into `line_out` and
+    // the column into `column_out`, each from 0, the column in UTF-16 units. 1, or 0 where no open waits
+    void cli_scripts_window_begin(const CliScriptsWindowCfg *args);
+    int cli_scripts_window_opened(const CliScriptsWindowCfg *args);
+
+    struct CliScriptsWindowCfg
+    {
+        void (*woken)(void);
+        char *path_out;
+        unsigned long long *line_out;
+        unsigned long long *column_out;
+    };
+
+    typedef struct
+    {
+        void (*begin)(const CliScriptsWindowCfg *args);
+        int (*opened)(const CliScriptsWindowCfg *args);
+    } CliScriptsWindowNs;
+    EMBED_TABLE_LAYOUT(CliScriptsWindowNs, begin, opened);
+    EMBED_TABLE_STORAGE CliScriptsWindowNs cli_scripts_window EMBED_UNUSED = {
+        .begin = cli_scripts_window_begin,
+        .opened = cli_scripts_window_opened,
+    };
+
     typedef struct
     {
         void (*set_tree)(const CliScriptsTreeCfg *args);

@@ -105,3 +105,21 @@ void test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not(vo
     CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"no project is open\"}", s_answer,
                          entry_answered(calls_git_ignored, NULL, path_args(tree, "a.txt")));
 }
+
+void test_the_window_takes_the_last_open_once_with_its_place(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long line = 9ULL;
+    unsigned long long column = 9ULL;
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_open, NULL, "[\"src/a.c\",3,7]"));
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_open, NULL, "[\"src/b.c\",4]"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_window.opened, CliScriptsWindowCfg, .path_out = path, .line_out = &line,
+                                .column_out = &column));
+    TEST_ASSERT_EQUAL_STRING("src/b.c", path);
+    TEST_ASSERT_EQUAL_UINT64(4ULL, line);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, column);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_window.opened, CliScriptsWindowCfg, .path_out = path, .line_out = &line,
+                                 .column_out = &column));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the path is not a string\"}", s_answer,
+                         entry_answered(calls_open, NULL, "[3]"));
+}

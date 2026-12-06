@@ -319,6 +319,7 @@ int window_trust_ask(const GuiWindowCtx *args);
 void window_trust_answered(const GuiWindowCtx *args);
 void window_rights_ask(const GuiWindowCtx *args);
 void window_rights_answered(const GuiWindowCtx *args);
+void window_plugin_opened(const GuiWindowCtx *args);
 int window_jobs_is(const GuiWindowCtx *args);
 int window_jobs_run(const GuiWindowCtx *args);
 int window_sql_run(const GuiWindowCtx *args);

@@ -59,9 +59,19 @@ static int s_asking;
 static char s_asking_id[CLI_NAME_MAX_LEN];
 static unsigned int s_asking_right;
 
+// The open that waits for the window, and what wakes the window's thread as a call gives the window work, NULL until
+// the window starts. Only a job reads and writes them: whether an open waits, its path and its place, and the wake
+static int s_opening;
+static char s_opening_path[CLI_PATH_MAX_LEN];
+static CliPosition s_opening_place;
+static void (*s_calls_woken)(void);
+
 // One job on the tree or on the calls that wait. It holds the tree that the job sets, or the copy that the job reads.
 // Then it holds the place, and the call that goes into a place or comes out of it. Then it holds the plugin and the
-// right that the call matches, and the result as the job ends
+// right that the call matches, and the result as the job ends.
+//
+// A job on an open holds the path and the place of the open that goes in. Or it holds the copy of the path that comes
+// out, sized for CLI_PATH_MAX_LEN. Last, it holds the window's wake that goes in, or the copy that comes out
 typedef struct
 {
     const char *root;
@@ -71,6 +81,10 @@ typedef struct
     const char *id;
     unsigned int right;
     int result;
+    const char *path;
+    char *path_out;
+    CliPosition place;
+    void (*woken)(void);
 } ScriptsCallsJob;
 
 // the job of a set of the tree: the tree's top kept, or no tree where `root` is NULL or does not fit
@@ -152,6 +166,41 @@ static void calls_held_taken_job(void *context)
     }
 }
 
+// the job of an open: its path and its place kept for the window, in place of an open that waits. The window's wake
+// goes into `woken`, for the caller to call after the job
+static void calls_open_put_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_opening_path, .src = call->path, .cap = CLI_PATH_MAX_LEN});
+    s_opening_place = call->place;
+    s_opening = 1;
+    call->woken = s_calls_woken;
+}
+
+// the job of the window's start: its wake kept
+static void calls_woken_set_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    const ScriptsCallsJob *const call = (const ScriptsCallsJob *)context;
+    s_calls_woken = call->woken;
+}
+
+// the job of the window's take: the open that waits copied into `path_out` and `place`, and no open waits after it. The
+// result is 1, or 0 where no open waited
+static void calls_open_taken_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->result = s_opening;
+    if (s_opening)
+    {
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = call->path_out, .src = s_opening_path, .cap = CLI_PATH_MAX_LEN});
+        call->place = s_opening_place;
+    }
+    s_opening = 0;
+}
+
 // One call: its plugin, its host, its params, and its answer. Then the call's JSON, and `tree`, the copy of the tree's
 // top that the call read as it began, NULL where no tree is open. The rest are the arguments of each step
 typedef struct
@@ -191,6 +240,20 @@ EMBED_INLINE const char *calls_string(const ScriptsCallsCtx *args)
                                          .json_read = args->json, .array = args->args, .index = args->index);
     return EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
                       .node = node, .length_pointer = NULL);
+}
+
+// the whole number at the place `index` of the call's args into `number`: 1, or 0 where it is no whole number. The tree
+// keeps a number's text as the JSON writes it
+static int calls_number(const ScriptsCallsCtx *args, unsigned long long *number)
+{
+    const unsigned int node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                         .json_read = args->json, .array = args->args, .index = args->index);
+    const int is_number = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+                                     .node = node, .type = CFG_JSON_NUMBER);
+    const char *const text = is_number ? args->json->text + args->json->node[node].text : NULL;
+    const char *end = text;
+    *number = is_number ? cellul.to_ulong_in(&(TransfiguroCfg){.src = text, .end = &end, .base = 10u}) : 0ULL;
+    return is_number && (end == text + args->json->node[node].length);
 }
 
 // the full path of the tree's file `name` into `path_out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where no tree is open
@@ -677,6 +740,49 @@ static void calls_git_ignored(const ScriptsCallsCtx *args)
     mmgr_line_put(args->answer, (ignored != 0u) ? "true" : "false");
 }
 
+// open(path, line, col): the file `path` opened in the editor, null after. The path is a whole path in the tree or a
+// path from its top. The cursor goes to the line `line` and the column `col`, each from 0, and 0 where a number is
+// absent. The window opens the file at its next step, and a later open takes the place of an open that waits
+static void calls_open(const ScriptsCallsCtx *args)
+{
+    const char *const path =
+        EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
+    if (path == NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.path-not-string"));
+        return;
+    }
+    if (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) >= CLI_PATH_MAX_LEN)
+    {
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        cli_message_put(&(CliMessageCfg){.id = "files.path-too-long",
+                                         .out = &err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
+        (void)mmgr_line_finish(&err_msg);
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
+        return;
+    }
+    ScriptsCallsJob call = {.path = path};
+    if (!calls_number(&(ScriptsCallsCtx){.json = args->json, .args = args->args, .index = 1u}, &call.place.line))
+    {
+        call.place.line = 0ULL;
+    }
+    if (!calls_number(&(ScriptsCallsCtx){.json = args->json, .args = args->args, .index = 2u}, &call.place.col))
+    {
+        call.place.col = 0ULL;
+    }
+    cli_job_ring_run(&s_calls_jobs, calls_open_put_job, &call);
+    if (call.woken != NULL)
+    {
+        call.woken();
+    }
+    mmgr_line_put(args->answer, "null");
+}
+
 // server.start(options, words): the plugin's server started at the tree's top, with the JSON `options` as its first
 // options. The strings of `words` come before the words of its plugin.json. Its messages go to the plugin's host
 static void calls_server_start(const ScriptsCallsCtx *args)
@@ -830,6 +936,7 @@ static const ScriptsCallEntry s_calls[] = {
     {"editor.text", CLI_SCRIPTS_READS, calls_editor_text, 0, 1},
     {"editor.active", CLI_SCRIPTS_NO_RIGHT, calls_editor_active, 0, 0},
     {"git.ignored", CLI_SCRIPTS_NO_RIGHT, calls_git_ignored, 1, 0},
+    {"open", CLI_SCRIPTS_NO_RIGHT, calls_open, 0, 0},
     {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, 0, 1},
     {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, 0, 0},
     {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, 0, 0},
@@ -1075,6 +1182,21 @@ void cli_scripts_set_tree(const CliScriptsTreeCfg *args)
 {
     ScriptsCallsJob call = {args->root, NULL, 0u, NULL, NULL, 0u, 0};
     cli_job_ring_run(&s_calls_jobs, calls_tree_set_job, &call);
+}
+
+void cli_scripts_window_begin(const CliScriptsWindowCfg *args)
+{
+    ScriptsCallsJob call = {.woken = args->woken};
+    cli_job_ring_run(&s_calls_jobs, calls_woken_set_job, &call);
+}
+
+int cli_scripts_window_opened(const CliScriptsWindowCfg *args)
+{
+    ScriptsCallsJob call = {.path_out = args->path_out};
+    cli_job_ring_run(&s_calls_jobs, calls_open_taken_job, &call);
+    *args->line_out = call.place.line;
+    *args->column_out = call.place.col;
+    return call.result;
 }
 
 // The question of the first call that waits shown, where none shows, on the window's thread. 1 where it shows now, 0
