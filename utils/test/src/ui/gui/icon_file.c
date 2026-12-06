@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// icon_file.c: the program's icon file, orior.ico, written into the folder it runs in: the eye the window draws as
-// its icon, at every size the system shows an icon, each image a 32-bit bitmap with its alpha and an empty mask
+// icon_file.c: the program's icon file, orior.ico, which goes through the run's writer into the folder it runs in.
+// It holds the eye that the window draws as its icon, at every size the system shows an icon. Each image is a 32-bit
+// bitmap with its alpha and an empty mask
 #include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../ui/cli/src/command_line/cli_internal.h"
@@ -86,7 +87,7 @@ int program_main(int word_count, char **words)
     for (unsigned int at = 0u; at < ICON_SIZES; at += 1u)
     {
         const unsigned int size = s_sizes[at];
-        // a side of 256 is written as 0, the byte's wrap the format reads as 256
+        // the file holds a side of 256 as 0, the byte's wrap that the format reads as 256
         put(file, size & 0xffu, 1u);
         put(file, size & 0xffu, 1u);
         put(file, 0u, 2u);
