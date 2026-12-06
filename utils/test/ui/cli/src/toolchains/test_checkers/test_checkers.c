@@ -259,6 +259,31 @@ void test_a_checker_is_found_by_its_id_or_its_name_whatever_the_case(void)
     TEST_ASSERT_FALSE(cli_checkers_by_name(&(CliCheckersNameCfg){.name = "none", .id_out = id}));
 }
 
+// a manifest of two checkers by name: Fits, whose id fills the room less its NUL, then Long, whose id passes it
+static char s_long_manifest[1024];
+
+void test_a_checker_whose_id_passes_the_room_of_an_id_is_none(void)
+{
+    VerbaLinea line = {s_long_manifest, sizeof(s_long_manifest), 0ULL};
+    mmgr_line_put(&line, "[{\"id\":\"");
+    for (unsigned int at = 0u; (at + 1u) < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 'a');
+    }
+    mmgr_line_put(&line, "\",\"name\":\"Fits\",\"checker\":{\"program\":\"f\"}},{\"id\":\"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 'b');
+    }
+    mmgr_line_put(&line, "\",\"name\":\"Long\",\"checker\":{\"program\":\"l\"}}]");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    s_manifest = s_long_manifest;
+    char id[CLI_NAME_MAX_LEN];
+    TEST_ASSERT_TRUE(cli_checkers_by_name(&(CliCheckersNameCfg){.name = "fits", .id_out = id}));
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_NAME_MAX_LEN}));
+    TEST_ASSERT_FALSE(cli_checkers_by_name(&(CliCheckersNameCfg){.name = "long", .id_out = id}));
+}
+
 void test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages(void)
 {
     TEST_ASSERT_TRUE(cli_checkers_reads_tree(&(CliCheckersCfg){.id = "lint"}));

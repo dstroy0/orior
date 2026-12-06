@@ -138,7 +138,9 @@ int cli_checkers_by_name(const CliCheckersNameCfg *args)
                                              .json_read = &work->json, .array = manifest, .index = at);
         const char *const tool_id =
             EMBED_CALL(cli_string_or, CheckersCtx, .work = work, .node = tool, .key = "id", .otherwise = "");
-        found = (EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &work->json,
+        // the reader's own file adds tools, and an id past the caller's room names no checker
+        found = (cellul.len(&(CatenaFinitaCfg){.src = tool_id, .cap = CLI_NAME_MAX_LEN}) < CLI_NAME_MAX_LEN) &&
+                (EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &work->json,
                             .object = tool, .name = "checker") != CLI_JSON_NONE) &&
                 (EMBED_CALL(cli_same_lower, CheckersCtx, .work = work, .text = tool_id, .lower = required) ||
                  EMBED_CALL(cli_same_lower, CheckersCtx, .work = work,

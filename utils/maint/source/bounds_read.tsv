@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 187
+# unread ceiling: 179
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -150,11 +150,11 @@ ui/cli/src/notebooks/zmtp.c	cli_zmtp_greet	&ready[at]	args->type	1	bounded	84320
 ui/cli/src/plugins/plugins.c	cli_user_each	user->name[place]	name	1	unread	-	no one read it yet
 ui/cli/src/plugins/plugins.c	plugins_code_each	code->folder	folder	1	unread	-	no one read it yet
 ui/cli/src/plugins/plugins_tables.c	cli_plugins_set_tree	s_tree	args->root	1	unread	-	no one read it yet
-ui/cli/src/plugins/validate.c	validate_options	name	lift + 2	1	unread	-	no one read it yet
-ui/cli/src/plugins/validate_report.c	cli_validate_finding_append	args->work->finding_text + put->lifted	lifted	1	unread	-	no one read it yet
-ui/cli/src/plugins/validate_run.c	validate_fill	runs	args->program	1	unread	-	no one read it yet
+ui/cli/src/plugins/validate.c	validate_options	name	lift + 2	1	bounded	45f4437b38120f84	the check just above skips a name past its room
+ui/cli/src/plugins/validate_report.c	cli_validate_finding_append	args->work->finding_text + put->lifted	lifted	1	bounded	aaef4c4567c653b0	the check at the top refuses a finding whose message and lifted text pass CLI_VALIDATE_FINDING_TEXT
+ui/cli/src/plugins/validate_run.c	validate_fill	runs	args->program	1	bounded	fb25b7dce1be6d59	the one chain of callers gives found.program, a room of a path
 ui/cli/src/plugins/validate_tool.c	tool_look	look->ids[at]	tool->id	1	bounded	b5bbc61be6b03486	the call returns on an id of CLI_NAME_MAX_LEN or more just above
-ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	unread	-	no one read it yet
+ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	bounded	638922f6bb3d3b4a	each id of the look is a room of CLI_NAME_MAX_LEN, and the one caller gives a room of that size
 ui/cli/src/print/font_families.c	cli_walk_each	walk->found	path	1	unread	-	no one read it yet
 ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	bounded	8534c78348dc9143	cli_print_media gives one of two literals of 22 bytes at most, into the media field of 64
 ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	unread	-	no one read it yet
@@ -229,10 +229,10 @@ ui/cli/src/tests/cargo_targets.c	found_setting_put	last->path	value	1	bounded	49
 ui/cli/src/tests/test_python.c	python_file	junit + 11	worker->report	1	bounded	cfe3786a7aad6a31	junit holds a path's room and 16 more, and report a path's room
 ui/cli/src/tests/test_runs.c	cli_test_runs_start	run->root	root	1	unread	-	no one read it yet
 ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	required	from	1	bounded	d0e361edc5e07687	the one caller, in servers_checkers.c, gives a name below CLI_NAME_MAX_LEN
-ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	args->id_out	tool_id	1	unread	-	no one read it yet
-ui/cli/src/toolchains/checkers_read.c	cli_key	args->key_out	args->path	1	unread	-	no one read it yet
-ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[args->findings->files]	args->path	1	unread	-	no one read it yet
-ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[0]	args->path	1	unread	-	no one read it yet
+ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	args->id_out	tool_id	1	bounded	e7c8f42ab9fca500	the loop matches no tool whose id passes CLI_NAME_MAX_LEN, the room of the contract
+ui/cli/src/toolchains/checkers_read.c	cli_key	args->key_out	args->path	1	bounded	20984afa59dee241	the one caller gives a key of a path's room and a path of the same room
+ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[args->findings->files]	args->path	1	bounded	a9bce01032a8238b	the callers give the job's path or a local, each of a path's room
+ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[0]	args->path	1	bounded	df984a97b48c1d6c	the callers give the job's path or a local, each of a path's room
 ui/cli/src/toolchains/envs_resolve.c	cli_envs_resolve	folder	args->root	1	unread	-	no one read it yet
 ui/cli/src/toolchains/envs_resolve.c	cli_envs_resolve	args->environment->place	args->place	1	unread	-	no one read it yet
 ui/cli/src/toolchains/format.c	cli_plugin_each	choice->id	args->plugin->id	1	unread	-	no one read it yet

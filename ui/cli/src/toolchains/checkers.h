@@ -23,7 +23,7 @@ typedef struct CliCheckersCfg CliCheckersCfg;
 typedef struct CliCheckersNameCfg CliCheckersNameCfg;
 
 // the checker that a name names, by its toolchain's id or its name in any case, with its id into `id`, sized for
-// CLI_NAME_MAX_LEN. 1, or 0 where none does
+// CLI_NAME_MAX_LEN. 1, or 0 where none does. A tool whose id passes that room names no checker
 int cli_checkers_by_name(const CliCheckersNameCfg *args);
 // whether the checker `id` checks a tree whole
 int cli_checkers_reads_tree(const CliCheckersCfg *args);
