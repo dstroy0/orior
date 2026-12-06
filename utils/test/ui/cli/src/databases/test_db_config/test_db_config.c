@@ -12,6 +12,7 @@
 // ignored on a machine with no Python
 #include "ui/cli/src/databases/db_internal.h"
 #include "ui/cli/src/databases/db_pane.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -153,4 +154,31 @@ void test_a_connections_account_names_its_server_and_its_tunnel(void)
     connections_stored();
     EMBED_CALL(cli_db_connection_out_type.account, CliDbConnectionOutTypeCfg, .connection = &s_prod, .out = &line);
     CLI_TEST_ASSERT_TEXT("postgres://app@db.example:5432/app via me@bastion", account, line.at);
+}
+
+// the connection that the JSON `text` writes read into `connection`: what the read returns, why into s_error
+static int connection_read(const char *text, CliDbConnection *connection)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    unsigned int root = CLI_JSON_NONE;
+    const CliJson *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &root);
+    const int got = EMBED_CALL(cli_db_connection_err_msg.connection_get, CliDbConnectionErrMsgCfg,
+                               .connection_out = connection, .err_msg = &err_msg, .json = json, .node = root);
+    (void)mmgr_line_finish(&err_msg);
+    return got;
+}
+
+void test_a_connection_setting_past_its_room_is_refused_by_its_name_and_one_that_fits_is_kept(void)
+{
+    static CliDbConnection s_read;
+    TEST_ASSERT_FALSE(connection_read("{\"name\":\"x\",\"type\":\"postgres-postgres\"}", &s_read));
+    TEST_ASSERT_EQUAL_STRING("a connection's type is longer than impero holds", s_error);
+    TEST_ASSERT_TRUE(connection_read("{\"name\":\"x\",\"type\":\"postgres-postgr\"}", &s_read));
+    TEST_ASSERT_EQUAL_STRING("postgres-postgr", s_read.type);
+    // a setting of the wrong type still says so
+    TEST_ASSERT_FALSE(connection_read("{\"name\":\"x\",\"type\":\"postgres\",\"host\":7}", &s_read));
+    TEST_ASSERT_EQUAL_STRING(cli_message("db-config.connection-setting-wrong-type"), s_error);
+    TEST_ASSERT_FALSE(
+        connection_read("{\"name\":\"x\",\"type\":\"postgres\",\"guard\":\"read-only-but-longer\"}", &s_read));
+    TEST_ASSERT_EQUAL_STRING("a connection's guard is longer than impero holds", s_error);
 }

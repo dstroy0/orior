@@ -71,8 +71,8 @@ typedef struct
     unsigned int count;
     CliDbConnection **connections;
 } DbConfigCtx;
-// a string member of the connection into `out`, sized for `capacity`, empty where it is none: 0 where it is there and
-// is no string
+// A string member of the connection into `out`, sized for `capacity`, empty where it is none. 0 where it is there and
+// is no string, or with why given where it is longer than `out` holds
 EMBED_INLINE int config_text(const DbConfigCtx *args)
 {
     const CliJson *json = args->json;
@@ -83,7 +83,17 @@ EMBED_INLINE int config_text(const DbConfigCtx *args)
                                            .object = node, .name = name);
     const char *const text = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
                                         .json_read = json, .node = member, .length_pointer = NULL);
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = out, .text = text, .otherwise = "");
+    // a setting cut short would name another server, user or file
+    if ((text != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = text, .cap = args->capacity}) == args->capacity))
+    {
+        cli_message_put(&(CliMessageCfg){.id = "db-config.connection-setting-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"setting"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
+        return 0;
+    }
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = out, .src = (text != NULL) ? text : "", .cap = args->capacity});
     return (member == CLI_JSON_NONE) || (text != NULL);
 }
 
@@ -118,23 +128,32 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
     }
     const unsigned int matters = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                             .json_read = args->json, .object = args->node, .name = "matters");
-    const int texts =
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "name",
-                   .out = args->connection_out->name, .capacity = sizeof(args->connection_out->name)) &&
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "type",
-                   .out = args->connection_out->type, .capacity = sizeof(args->connection_out->type)) &&
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "host",
-                   .out = args->connection_out->host, .capacity = sizeof(args->connection_out->host)) &&
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "user",
-                   .out = args->connection_out->user, .capacity = sizeof(args->connection_out->user)) &&
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "database",
-                   .out = args->connection_out->database, .capacity = sizeof(args->connection_out->database)) &&
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "file",
-                   .out = args->connection_out->file, .capacity = sizeof(args->connection_out->file)) &&
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "ssh",
-                   .out = args->connection_out->ssh, .capacity = sizeof(args->connection_out->ssh)) &&
-        EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "guard",
-                   .out = args->connection_out->guard, .capacity = sizeof(args->connection_out->guard));
+    // the texts say why where one is too long, and the wrong type goes out where none of them did
+    const unsigned long long said = args->err_msg->at;
+    const int texts = EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "name",
+                                 .out = args->connection_out->name, .capacity = sizeof(args->connection_out->name),
+                                 .err_msg = args->err_msg) &&
+                      EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "type",
+                                 .out = args->connection_out->type, .capacity = sizeof(args->connection_out->type),
+                                 .err_msg = args->err_msg) &&
+                      EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "host",
+                                 .out = args->connection_out->host, .capacity = sizeof(args->connection_out->host),
+                                 .err_msg = args->err_msg) &&
+                      EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "user",
+                                 .out = args->connection_out->user, .capacity = sizeof(args->connection_out->user),
+                                 .err_msg = args->err_msg) &&
+                      EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "database",
+                                 .out = args->connection_out->database,
+                                 .capacity = sizeof(args->connection_out->database), .err_msg = args->err_msg) &&
+                      EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "file",
+                                 .out = args->connection_out->file, .capacity = sizeof(args->connection_out->file),
+                                 .err_msg = args->err_msg) &&
+                      EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "ssh",
+                                 .out = args->connection_out->ssh, .capacity = sizeof(args->connection_out->ssh),
+                                 .err_msg = args->err_msg) &&
+                      EMBED_CALL(config_text, DbConfigCtx, .json = args->json, .node = args->node, .name = "guard",
+                                 .out = args->connection_out->guard, .capacity = sizeof(args->connection_out->guard),
+                                 .err_msg = args->err_msg);
     if (!texts || !whole || (value > 65535ULL) ||
         ((matters != CLI_JSON_NONE) &&
          !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = matters,
@@ -142,7 +161,10 @@ int cli_db_connection_get(const CliDbConnectionErrMsgCfg *args)
          !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json, .node = matters,
                      .type = CFG_JSON_FALSE)))
     {
-        mmgr_line_put(args->err_msg, cli_message("db-config.connection-setting-wrong-type"));
+        if (args->err_msg->at == said)
+        {
+            mmgr_line_put(args->err_msg, cli_message("db-config.connection-setting-wrong-type"));
+        }
         return 0;
     }
     args->connection_out->port = (unsigned int)value;

@@ -359,6 +359,13 @@ static int query_pairs_mode_run(const PairsCtx *args)
     QueryContext *context = args->context;
     const QueryPairsMode *mode = args->mode;
     VerbaLinea *err_msg = args->err_msg;
+    // a trace's folder cut short would put the traces in another folder
+    if ((mode->trace != NULL) &&
+        (cellul.len(&(CatenaFinitaCfg){.src = mode->trace, .cap = QUERY_PATH_MAX_LEN}) == QUERY_PATH_MAX_LEN))
+    {
+        mmgr_line_put(err_msg, cli_message("pairs.trace-too-long"));
+        return -1;
+    }
     char stick[QUERY_PATH_MAX_LEN];
     EMBED_CALL(query_context_under_internal.at, QueryContextUnderCtx, .context_read = context,
                .under = QUERY_PAIRS_STICK "/measuring_stick_nvcc.sass", .path_out = stick);
@@ -456,8 +463,8 @@ static int query_pairs_mode_run(const PairsCtx *args)
         return -1;
     }
     char folder[QUERY_PATH_MAX_LEN];
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = folder, .text = mode->trace,
-               .otherwise = QUERY_PAIRS_FOLDER);
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = folder, .src = (mode->trace != NULL) ? mode->trace : QUERY_PAIRS_FOLDER, .cap = sizeof(folder)});
     int code = -1;
     if (cellul.eq(&(CatenaFinitaCfg){.src = mode->mode, .other = "text_identity", .cap = CLI_POOL_BYTES}))
     {

@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/databases/db_internal.h"
 #include "ui/cli/src/databases/db_pane.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -15,6 +16,7 @@ extern void test_a_connection_renamed_stays_in_its_position(void);
 extern void test_no_password_is_stored_in_the_file(void);
 extern void test_a_connection_is_removed(void);
 extern void test_a_connections_account_names_its_server_and_its_tunnel(void);
+extern void test_a_connection_setting_past_its_room_is_refused_by_its_name_and_one_that_fits_is_kept(void);
 
 
 /*=======Mock Management=====*/
@@ -96,18 +98,21 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_connections_account_names_its_server_and_its_tunnel");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_setting_past_its_room_is_refused_by_its_name_and_one_that_fits_is_kept");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/databases/test_db_config/test_db_config.c");
-  run_test(test_connections_are_stored_each_by_its_name, "test_connections_are_stored_each_by_its_name", 100);
-  run_test(test_a_name_another_connection_has_is_refused, "test_a_name_another_connection_has_is_refused", 106);
-  run_test(test_a_connection_renamed_stays_in_its_position, "test_a_connection_renamed_stays_in_its_position", 117);
-  run_test(test_no_password_is_stored_in_the_file, "test_no_password_is_stored_in_the_file", 129);
-  run_test(test_a_connection_is_removed, "test_a_connection_is_removed", 140);
-  run_test(test_a_connections_account_names_its_server_and_its_tunnel, "test_a_connections_account_names_its_server_and_its_tunnel", 149);
+  run_test(test_connections_are_stored_each_by_its_name, "test_connections_are_stored_each_by_its_name", 101);
+  run_test(test_a_name_another_connection_has_is_refused, "test_a_name_another_connection_has_is_refused", 107);
+  run_test(test_a_connection_renamed_stays_in_its_position, "test_a_connection_renamed_stays_in_its_position", 118);
+  run_test(test_no_password_is_stored_in_the_file, "test_no_password_is_stored_in_the_file", 130);
+  run_test(test_a_connection_is_removed, "test_a_connection_is_removed", 141);
+  run_test(test_a_connections_account_names_its_server_and_its_tunnel, "test_a_connections_account_names_its_server_and_its_tunnel", 150);
+  run_test(test_a_connection_setting_past_its_room_is_refused_by_its_name_and_one_that_fits_is_kept, "test_a_connection_setting_past_its_room_is_refused_by_its_name_and_one_that_fits_is_kept", 171);
 
   return UNITY_END();
 }

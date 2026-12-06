@@ -124,7 +124,7 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
         EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
         return 0;
     }
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = args->path, .text = slash, .otherwise = "/");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path, .src = (slash != NULL) ? slash : "/", .cap = CLI_PATH_MAX_LEN});
     VerbaLinea named = {args->host, CLI_PATH_MAX_LEN, 0ULL};
     *port = 631u;
     if (rest[0] == '[')

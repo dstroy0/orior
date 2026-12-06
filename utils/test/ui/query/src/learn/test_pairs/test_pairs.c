@@ -8,8 +8,10 @@
 //
 // test_query_pairs.c: the pairs' modes: the part's name for the vendor's reader, the modes and their targets, the dry
 // carrier's flags first as the carrier reads them, the kernel passed before the frame and the pairs, and the words read
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
+#include "ui/query/src/query_loops.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static QueryWords s_words;
@@ -166,4 +168,18 @@ void test_a_flag_with_no_value_is_refused(void)
 void test_no_words_are_refused(void)
 {
     TEST_ASSERT_FALSE(mode_read(NULL, 0u));
+}
+
+void test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree(void)
+{
+    static char s_trace[QUERY_PATH_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_trace, .val = 't', .bytes = QUERY_PATH_MAX_LEN});
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    // the run refuses before it reads the context, which the case does not give
+    TEST_ASSERT_EQUAL_INT(-1, EMBED_CALL(query_loops_context_err_msg_part.pairs_pair, QueryLoopsContextErrMsgPartCfg,
+                                         .context = NULL, .err_msg = &err_msg, .part = "sm_86", .to = "sass", .dry = 1,
+                                         .seed = NULL, .trace = s_trace));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING(cli_message("pairs.trace-too-long"), why);
 }

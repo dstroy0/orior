@@ -7,6 +7,7 @@
 // One replay is open at a time. A new adapter lets go of the replay before it, and ends the run that the replay
 // recorded.
 #include "../command_line/pool.h"
+#include "../messages/messages.h"
 #include "../text/text.h"
 #include "recording_internal.h"
 
@@ -251,7 +252,10 @@ static int request_served(const CliDapServeCfg *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
                                       .object = message, .name = "command"),
                    .length_pointer = NULL);
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = command, .text = named, .otherwise = "");
+    // a command that fills its room names none that the replay answers
+    const int command_long =
+        (named != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(command)}) == sizeof(command));
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = command, .src = (named != NULL) ? named : "", .cap = sizeof(command)});
     const unsigned int arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                               .json_read = &s_json, .object = message, .name = "arguments");
     // the answer's body on a line grown to it, with its end once the reply goes
@@ -259,7 +263,12 @@ static int request_served(const CliDapServeCfg *args)
     platform_text_begun(&body_grown, CLI_RECORDING_BODY, platform_place_g_cli_debug_owner, PLATFORM_TIER_TEMPORARY);
     VerbaLinea *const body_line = &body_grown.line;
     int success = 1;
-    if (cellul.eq(&(CatenaFinitaCfg){.src = command, .other = "initialize", .cap = CLI_POOL_BYTES}))
+    if (command_long)
+    {
+        mmgr_line_put(&err_msg, cli_message("recording.command-too-long"));
+        success = 0;
+    }
+    else if (cellul.eq(&(CatenaFinitaCfg){.src = command, .other = "initialize", .cap = CLI_POOL_BYTES}))
     {
         mmgr_line_put(body_line, "{\"supportsConfigurationDoneRequest\":true,\"supportsStepBack\":true,"
                                  "\"supportsExceptionInfoRequest\":true,\"supportsEvaluateForHovers\":true,"
@@ -278,14 +287,31 @@ static int request_served(const CliDapServeCfg *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &s_json,
                                           .object = arguments, .name = "python"),
                        .length_pointer = NULL);
-        EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = g_cli_replay->program, .text = program,
-                   .otherwise = "");
-        EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = g_cli_replay->python, .text = python,
-                   .otherwise = "");
+        // a path cut short would replay another program, or run it with another Python
+        const int fits =
+            ((program == NULL) ||
+             (cellul.len(&(CatenaFinitaCfg){.src = program, .cap = sizeof(g_cli_replay->program)}) <
+              sizeof(g_cli_replay->program))) &&
+            ((python == NULL) || (cellul.len(&(CatenaFinitaCfg){.src = python, .cap = sizeof(g_cli_replay->python)}) <
+                                  sizeof(g_cli_replay->python)));
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = g_cli_replay->program,
+                                             .src = ((program != NULL) && fits) ? program : "",
+                                             .cap = sizeof(g_cli_replay->program)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = g_cli_replay->python,
+                                             .src = ((python != NULL) && fits) ? python : "",
+                                             .cap = sizeof(g_cli_replay->python)});
+        if (!fits)
+        {
+            mmgr_line_put(&err_msg, cli_message("recording.launch-path-too-long"));
+        }
         mmgr_line_put(body_line, "null");
         EMBED_CALL(request_answer, RecordingRequestCtx, .dap = dap, .message = message, .command = command,
-                   .success = 1, .body = body_line, .err_msg = &err_msg);
+                   .success = fits, .body = body_line, .err_msg = &err_msg);
         platform_text_ended(&body_grown);
+        if (!fits)
+        {
+            return 1;
+        }
         const char initialized[] = "{\"type\":\"event\",\"event\":\"initialized\"}";
         (void)EMBED_CALL(cli_dap_message.send, CliDapMessageCfg, .dap = dap, .message = initialized,
                          .size = sizeof(initialized) - 1u);

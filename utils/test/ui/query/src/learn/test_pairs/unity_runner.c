@@ -2,8 +2,10 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
+#include "ui/query/src/query_loops.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -22,6 +24,7 @@ extern void test_a_target_language_other_than_sass_is_refused(void);
 extern void test_an_unknown_mode_is_refused(void);
 extern void test_a_flag_with_no_value_is_refused(void);
 extern void test_no_words_are_refused(void);
+extern void test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree(void);
 
 
 /*=======Mock Management=====*/
@@ -119,26 +122,29 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_no_words_are_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_pairs/test_pairs.c");
-  run_test(test_a_parts_name_for_the_vendors_reader, "test_a_parts_name_for_the_vendors_reader", 60);
-  run_test(test_a_parts_name_with_a_character_after_it, "test_a_parts_name_with_a_character_after_it", 68);
-  run_test(test_the_dry_transports_flags_come_first, "test_the_dry_transports_flags_come_first", 76);
-  run_test(test_a_live_transport_has_no_dry_flags, "test_a_live_transport_has_no_dry_flags", 84);
-  run_test(test_a_live_transports_remaining_words_match_the_dry_ones, "test_a_live_transports_remaining_words_match_the_dry_ones", 92);
-  run_test(test_a_pairs_words_are_read, "test_a_pairs_words_are_read", 101);
-  run_test(test_a_curves_words_are_read_with_its_trace, "test_a_curves_words_are_read_with_its_trace", 113);
-  run_test(test_a_sticks_rulesets_are_read, "test_a_sticks_rulesets_are_read", 122);
-  run_test(test_a_frames_words_are_read, "test_a_frames_words_are_read", 131);
-  run_test(test_a_dry_fixeds_words_are_read, "test_a_dry_fixeds_words_are_read", 139);
-  run_test(test_a_target_language_other_than_sass_is_refused, "test_a_target_language_other_than_sass_is_refused", 148);
-  run_test(test_an_unknown_mode_is_refused, "test_an_unknown_mode_is_refused", 154);
-  run_test(test_a_flag_with_no_value_is_refused, "test_a_flag_with_no_value_is_refused", 160);
-  run_test(test_no_words_are_refused, "test_no_words_are_refused", 166);
+  run_test(test_a_parts_name_for_the_vendors_reader, "test_a_parts_name_for_the_vendors_reader", 62);
+  run_test(test_a_parts_name_with_a_character_after_it, "test_a_parts_name_with_a_character_after_it", 70);
+  run_test(test_the_dry_transports_flags_come_first, "test_the_dry_transports_flags_come_first", 78);
+  run_test(test_a_live_transport_has_no_dry_flags, "test_a_live_transport_has_no_dry_flags", 86);
+  run_test(test_a_live_transports_remaining_words_match_the_dry_ones, "test_a_live_transports_remaining_words_match_the_dry_ones", 94);
+  run_test(test_a_pairs_words_are_read, "test_a_pairs_words_are_read", 103);
+  run_test(test_a_curves_words_are_read_with_its_trace, "test_a_curves_words_are_read_with_its_trace", 115);
+  run_test(test_a_sticks_rulesets_are_read, "test_a_sticks_rulesets_are_read", 124);
+  run_test(test_a_frames_words_are_read, "test_a_frames_words_are_read", 133);
+  run_test(test_a_dry_fixeds_words_are_read, "test_a_dry_fixeds_words_are_read", 141);
+  run_test(test_a_target_language_other_than_sass_is_refused, "test_a_target_language_other_than_sass_is_refused", 150);
+  run_test(test_an_unknown_mode_is_refused, "test_an_unknown_mode_is_refused", 156);
+  run_test(test_a_flag_with_no_value_is_refused, "test_a_flag_with_no_value_is_refused", 162);
+  run_test(test_no_words_are_refused, "test_no_words_are_refused", 168);
+  run_test(test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree, "test_a_trace_folder_past_a_paths_room_is_refused_before_the_run_reads_its_tree", 173);
 
   return UNITY_END();
 }
