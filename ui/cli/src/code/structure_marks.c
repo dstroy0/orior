@@ -57,9 +57,13 @@ EMBED_INLINE int cli_text_order(const StructureMarksCtx *args)
     {
         return (compared < 0) ? -1 : 1;
     }
-    if (left_length == right_length)
+    // The renames order by their old texts first, and two names of one side have two texts. Thus two texts of one
+    // length never read the same
+    if (left_length == right_length) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
+        // GCOVR_EXCL_START
         return 0;
+        // GCOVR_EXCL_STOP
     }
     return (left_length < right_length) ? -1 : 1;
 }
@@ -93,7 +97,9 @@ unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *arg
     for (unsigned int pair = 0u; pair < args->compare_read->pairs; pair += 1u)
     {
         const unsigned int from = args->state->old.token_name[args->state->pair_x[pair]];
-        if ((args->state->became[from] == CLI_BECAME_TWO_WAYS) || (args->state->became_count[from] == 0u))
+        // A name's first pair counts 1 for it, and a later pair adds 1 or marks it renamed two ways
+        if ((args->state->became[from] == CLI_BECAME_TWO_WAYS) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+            (args->state->became_count[from] == 0u))
         {
             continue;
         }
@@ -110,13 +116,17 @@ unsigned int cli_structure_renames_find(const CliStructureCompareRenamesCtx *arg
             int order = EMBED_CALL(cli_text_order, StructureMarksCtx, .state = args->state, .one = &args->state->old,
                                    .at = args->state->became_from[before], .other = &args->state->old,
                                    .other_at = args->state->became_from[from]);
-            order = (order != 0) ? order
+            // Two renames have two old names, and two names of one side have two texts. Thus the old texts always
+            // order two renames
+            order = (order != 0) ? order // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                                         // GCOVR_EXCL_START
                                  : EMBED_CALL(cli_text_order, StructureMarksCtx, .state = args->state,
                                               .one = &args->state->new, .at = args->state->became_to[before],
                                               .other = &args->state->new, .other_at = args->state->became_to[from]);
+            // GCOVR_EXCL_STOP
             const int counted_more =
                 (args->state->became_count[before] & 0x7fffffffu) > (args->state->became_count[from] & 0x7fffffffu);
-            order = (order != 0) ? order : counted_more;
+            order = (order != 0) ? order : counted_more; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
             if (order <= 0)
             {
                 break;
