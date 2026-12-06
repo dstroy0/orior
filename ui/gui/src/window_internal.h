@@ -254,6 +254,7 @@ void window_setting_save(const GuiWindowCtx *args);
 void window_settings_layout(const GuiWindowCtx *args);
 void window_preferences_toggle(const GuiWindowCtx *args);
 void window_preference_rows_read(const GuiWindowCtx *args);
+void window_preference_rights_read(const GuiWindowCtx *args);
 void window_zoom_stepped(const GuiWindowCtx *args);
 void window_palette_choose(const GuiWindowCtx *args);
 void window_color_apply(const GuiWindowCtx *args);

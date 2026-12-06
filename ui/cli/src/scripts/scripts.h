@@ -48,6 +48,8 @@ extern "C"
 #define CLI_SCRIPTS_ALLOWED 2u
 
     typedef struct CliScriptsRightsCfg CliScriptsRightsCfg;
+    // plugins.h gives its members
+    typedef struct CliPluginsEachIdCfg CliPluginsEachIdCfg;
 
     // whether the list of the right `right` in the plugin.json of `id` names `name`. For reads and writes, `name` is a
     // path from the tree's top with `/` between its names. For reaches, `name` is a host. For secrets, `name` is a key,
@@ -57,6 +59,13 @@ extern "C"
     unsigned int cli_scripts_rights_answer(const CliScriptsRightsCfg *args);
     // the answer `answer` for the right `right` of the plugin `id` put in the store: 1, or 0 with why given
     int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args);
+    // The rights that the plugin.json of `id` declares, a bit at 1 << right for each list that holds an item. Then the
+    // name of the right `right` as plugin.json writes it, empty for no such right
+    unsigned int cli_scripts_rights_declared(const CliScriptsRightsCfg *args);
+    const char *cli_scripts_rights_right_name(const CliScriptsRightsCfg *args);
+    // the id of each plugin whose plugin.json declares a right, passed to `each` with `context`, in the order of the
+    // plugins. A reader's plugin that takes the place of one that comes with orior comes after it
+    void cli_scripts_rights_plugins_each(const CliPluginsEachIdCfg *args);
 
     struct CliScriptsRightsCfg
     {
@@ -72,12 +81,25 @@ extern "C"
         int (*named)(const CliScriptsRightsCfg *args);
         unsigned int (*answer)(const CliScriptsRightsCfg *args);
         int (*answer_set)(const CliScriptsRightsCfg *args);
+        unsigned int (*declared)(const CliScriptsRightsCfg *args);
+        const char *(*right_name)(const CliScriptsRightsCfg *args);
     } CliScriptsRightsNs;
-    EMBED_TABLE_LAYOUT(CliScriptsRightsNs, named, answer, answer_set);
+    EMBED_TABLE_LAYOUT(CliScriptsRightsNs, named, answer, answer_set, declared, right_name);
     EMBED_TABLE_STORAGE CliScriptsRightsNs cli_scripts_rights EMBED_UNUSED = {
         .named = cli_scripts_rights_named,
         .answer = cli_scripts_rights_answer,
         .answer_set = cli_scripts_rights_answer_set,
+        .declared = cli_scripts_rights_declared,
+        .right_name = cli_scripts_rights_right_name,
+    };
+
+    typedef struct
+    {
+        void (*plugins_each)(const CliPluginsEachIdCfg *args);
+    } CliScriptsRightsEachNs;
+    EMBED_TABLE_LAYOUT(CliScriptsRightsEachNs, plugins_each);
+    EMBED_TABLE_STORAGE CliScriptsRightsEachNs cli_scripts_rights_each EMBED_UNUSED = {
+        .plugins_each = cli_scripts_rights_plugins_each,
     };
 
     typedef struct CliScriptsTreeCfg CliScriptsTreeCfg;

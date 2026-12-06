@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// preferences_test.c: Preferences's check: the zoom's steps and the opacities' ends, each row a sentence, the keys and
-// presses marking and moving what they name, one section drawn at a time with how bright each thing is telling them
-// apart, and the colors' grid, a value typed as hex taken and one that is no color refused
+// preferences_test.c: Preferences's check. It checks the zoom's steps, the opacities' ends, and each row as a sentence.
+// The keys and presses mark and move what they name. The part draws one section at a time, and the brightness of each
+// thing tells them apart. Last come the colors' grid, a value typed as hex that the grid takes, and one that is no
+// color, which the grid refuses
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/preferences.h"
 #include "../cli/cli_check.h"
@@ -232,6 +233,16 @@ int program_main(int word_count, char **words)
                .width_pointer = &requested_width, .height_pointer = &requested_height);
     cli_check((requested_width == 2u * wanted_width) && (requested_height == 2u * wanted_height),
               "the size follows the scale");
+    EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .glyphs = &glyphs, .palette = palette, .scale = 100,
+               .width_pointer = &requested_width, .height_pointer = &requested_height);
+    EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &preferences, .glyphs = &glyphs,
+               .width = requested_width, .height = requested_height, .scale = 100);
+    const GuiRect last_tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
+                                        .preferences_read = &preferences, .at = GUI_PREFERENCES_SECTIONS - 1u);
+    const GuiRect tabs_close =
+        EMBED_CALL(gui_preferences_row.close_rect, GuiPreferencesRowCfg, .preferences_read = &preferences);
+    cli_check((requested_width >= wanted_width) && (last_tab.x + last_tab.width <= tabs_close.x),
+              "with the glyphs, the width holds every tab before the close mark");
     EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &preferences, .glyphs = &glyphs,
                .width = 1200u, .height = 800u, .scale = 100);
     const GuiRect whole = EMBED_CALL(gui_preferences_palette_values.rect, GuiPreferencesPaletteValuesCfg,
@@ -424,7 +435,7 @@ int program_main(int word_count, char **words)
     cli_check((preferences.section == GUI_PREFERENCES_FONTS) && (preferences.marked == 0u) &&
                   (preferences.first == ROW_UNSET) && (preferences.rows == 1u),
               "and the next, its first thing marked");
-    // a row of text: Enter asks for it, and what is typed in place is taken by Enter
+    // a row of text: Enter asks for it, and Enter takes what the reader types in place
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Enter", .change = &change);
     cli_check((change.type == GUI_PREFERENCE_STEPPED) && (change.at == ROW_UNSET),
@@ -452,7 +463,12 @@ int program_main(int word_count, char **words)
               "and the sections after it in turn, to Colors");
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "PageDown", .change = &change);
-    cli_check(preferences.section == GUI_PREFERENCES_COLORS, "and stops at the last");
+    EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
+               .palette = palette, .name = "PageDown", .change = &change);
+    cli_check(preferences.section == GUI_PREFERENCES_PLUGINS, "then Plugins, where it stops at the last");
+    EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
+               .palette = palette, .name = "PageUp", .change = &change);
+    cli_check(preferences.section == GUI_PREFERENCES_COLORS, "and PageUp shows Colors again");
     const unsigned int across = EMBED_CALL(gui_preferences_palette_values.cells_across, GuiPreferencesPaletteValuesCfg,
                                            .preferences_read = &preferences);
     cli_check(across >= 2u, "the grid is in columns");
@@ -482,8 +498,8 @@ int program_main(int word_count, char **words)
                                           (unsigned int)(first_cell.x + 7)];
     cli_check(swatch == palette->background_fill, "a color's swatch is in its color");
 
-    // the contrast marks: over the grid a row says which colors are under the least, and each such color's cell ends in
-    // its ratio what a section shows starts where its first row is, half an edge under the tabs
+    // The contrast marks: over the grid, a row says which colors are under the least. Each such color's cell ends in
+    // its ratio. What a section shows starts at its first row, half an edge under the tabs
     const GuiRect colors_row =
         EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences, .row = 0u);
     const GuiRect tab = EMBED_CALL(gui_preferences_palette_values.section_rect, GuiPreferencesPaletteValuesCfg,
@@ -534,7 +550,7 @@ int program_main(int word_count, char **words)
     cli_check(brightest(&raster, contrasts) <= brightest(&raster, (GuiRect){700, 760, 300, 30}),
               "with none under the least the row says nothing");
 
-    // typing a value
+    // a value that the reader types
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Enter", .change = &change);
     cli_check(preferences.entering && (preferences.entered_length == 0u), "Enter begins typing a value");
@@ -579,7 +595,7 @@ int program_main(int word_count, char **words)
     EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
                .palette = palette, .name = "Escape", .change = &change);
 
-    // the grid scrolled, by the wheel and by the keys saving the mark in view
+    // the grid scrolled by the wheel, and by the keys, which keep the mark in view
     const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette);
     EMBED_CALL(gui_preferences_width.resize, GuiPreferencesWidthCfg, .preferences = &preferences, .glyphs = &glyphs,
                .width = 960u, .height = 400u, .scale = 100);
@@ -705,6 +721,55 @@ int program_main(int word_count, char **words)
     cli_check((change.type == GUI_PREFERENCE_PALETTE) && (change.at == 0u) && (preferences.palette_chosen == 0u),
               "Tab chooses the palette after, round to the first");
     preferences.color_first = 0u;
+
+    // Plugins: two plugins in its list. The first plugin has the section's first row, and the second has the two rows
+    // after it
+    EMBED_CALL(gui_preferences_size.plugins_clear, GuiPreferencesSizeCfg, .preferences = &preferences);
+    EMBED_CALL(gui_preferences_size.plugin_add, GuiPreferencesSizeCfg, .preferences = &preferences, .text = "lint");
+    EMBED_CALL(gui_preferences_size.plugin_add, GuiPreferencesSizeCfg, .preferences = &preferences, .text = "sonar");
+    preferences.plugin_rows[0] = 1u;
+    preferences.plugin_first[1] = 1u;
+    preferences.plugin_rows[1] = 2u;
+    preferences.section_first[GUI_PREFERENCES_PLUGINS] = ROW_ZOOM;
+    preferences.section_rows[GUI_PREFERENCES_PLUGINS] = 3u;
+    EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
+               .palette = palette, .name = "PageDown", .change = &change);
+    cli_check((preferences.section == GUI_PREFERENCES_PLUGINS) && (preferences.plugin_chosen == 0u) &&
+                  (preferences.first == ROW_ZOOM) && (preferences.rows == 1u),
+              "Plugins shows the rows of its first plugin");
+    const GuiRect lint_row = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
+                                        .preferences_read = &preferences, .at = 0u);
+    const GuiRect sonar_row = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
+                                         .preferences_read = &preferences, .at = 1u);
+    const GuiRect right_row =
+        EMBED_CALL(gui_preferences_row.row_rect, GuiPreferencesRowCfg, .preferences_read = &preferences, .row = 0u);
+    cli_check(!EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = lint_row) &&
+                  (sonar_row.y == lint_row.y + lint_row.height) && (sonar_row.x == lint_row.x),
+              "the plugins' list is a row a plugin");
+    cli_check((right_row.x >= lint_row.x + lint_row.width) && (right_row.y == lint_row.y),
+              "the plugin's rows are at the list's right, from the list's top");
+    cli_check(EMBED_CALL(gui_preferences_palette_change.press, GuiPreferencesPaletteChangeCfg,
+                         .preferences = &preferences, .palette = palette, .x = sonar_row.x + 3, .y = sonar_row.y + 3,
+                         .change = &change) &&
+                  (preferences.plugin_chosen == 1u) && (preferences.first == ROW_ZOOM + 1u) &&
+                  (preferences.rows == 2u) && (preferences.marked == 0u),
+              "a press on a plugin's row shows its rows");
+    EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = (GuiRect){0, 0, 1200, 800},
+               .color = palette->background_fill);
+    EMBED_CALL(gui_preferences_palette_values.draw, GuiPreferencesPaletteValuesCfg, .preferences_read = &preferences,
+               .raster = &raster, .glyphs = &glyphs, .palette = palette, .values = &displayed_values);
+    cli_check(brightest(&raster, sonar_row) > brightest(&raster, lint_row),
+              "the chosen plugin's row is out in the list");
+    EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
+               .palette = palette, .name = "Tab", .change = &change);
+    cli_check((preferences.plugin_chosen == 0u) && (preferences.first == ROW_ZOOM) && (preferences.rows == 1u),
+              "Tab chooses the plugin after, round to the first");
+    EMBED_CALL(gui_preferences_palette_name.key, GuiPreferencesPaletteNameCfg, .preferences = &preferences,
+               .palette = palette, .name = "PageUp", .change = &change);
+    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg,
+                         .rect = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
+                                            .preferences_read = &preferences, .at = 0u)),
+              "the plugins' list shows in Plugins alone");
 
     raster.pixels = NULL;
     raster.width = 0u;

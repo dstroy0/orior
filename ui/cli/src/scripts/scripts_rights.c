@@ -266,3 +266,65 @@ int cli_scripts_rights_answer_set(const CliScriptsRightsCfg *args)
     }
     return 1;
 }
+
+unsigned int cli_scripts_rights_declared(const CliScriptsRightsCfg *args)
+{
+    if (args->id == NULL)
+    {
+        return 0u;
+    }
+    ScriptsRightsList *const list =
+        (ScriptsRightsList *)g_platform_guard->temporary_buf_alloc(sizeof(ScriptsRightsList), g_cli_scripts_owner);
+    if (list == NULL)
+    {
+        return 0u;
+    }
+    unsigned int declared = 0u;
+    for (unsigned int right = 0u; right < CLI_SCRIPTS_RIGHTS; right += 1u)
+    {
+        list->right = right;
+        list->items = 0u;
+        (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = args->id,
+                         .each = rights_list_read, .context = list);
+        declared |= (list->items > 0u) ? (1u << right) : 0u;
+    }
+    g_platform_guard->buf_release(list, g_cli_scripts_owner);
+    return declared;
+}
+
+const char *cli_scripts_rights_right_name(const CliScriptsRightsCfg *args)
+{
+    return (args->right < CLI_SCRIPTS_RIGHTS) ? s_rights[args->right] : "";
+}
+
+// The plugin passed on by its id where its plugin.json declares a right. A plugin declares a right where the first item
+// of its list is a string
+static void rights_plugin_each(const CliEachPluginCfg *args)
+{
+    const CliPluginsEachIdCfg *const asked = (const CliPluginsEachIdCfg *)args->context;
+    int declares = 0;
+    unsigned int right = 0u;
+    while (!declares && (args->plugin->json != NULL) && (right < CLI_SCRIPTS_RIGHTS))
+    {
+        char key[32];
+        VerbaLinea keyed = {key, sizeof(key), 0ULL};
+        mmgr_line_put(&keyed, s_rights[right]);
+        mmgr_line_put(&keyed, ".0");
+        (void)mmgr_line_finish(&keyed);
+        const unsigned int node = EMBED_CALL(cli_plugins_setting_table.setting, CliPluginsSettingCfg,
+                                             .json = args->plugin->json, .node = args->plugin->root, .key = key);
+        declares = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                              .json_read = args->plugin->json, .node = node, .length_pointer = NULL) != NULL;
+        right += 1u;
+    }
+    if (declares)
+    {
+        asked->each(&(CliPluginIdCfg){.context = asked->context, .id = args->plugin->id});
+    }
+}
+
+void cli_scripts_rights_plugins_each(const CliPluginsEachIdCfg *args)
+{
+    EMBED_CALL(cli_plugins_each_table.each, CliPluginsEachCfg, .each = rights_plugin_each,
+               .context = (void *)(embed_word)args);
+}

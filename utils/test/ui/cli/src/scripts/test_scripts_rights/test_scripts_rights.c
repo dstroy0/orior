@@ -317,6 +317,35 @@ void test_the_store_holds_one_answer_for_each_right(void)
                                                            .id = "rights", .right = CLI_SCRIPTS_REACHES));
 }
 
+void test_a_plugin_declares_the_rights_whose_lists_hold_items(void)
+{
+    rights_written();
+    TEST_ASSERT_EQUAL_UINT((1u << CLI_SCRIPTS_READS) | (1u << CLI_SCRIPTS_WRITES) | (1u << CLI_SCRIPTS_REACHES),
+                           EMBED_CALL(cli_scripts_rights.declared, CliScriptsRightsCfg, .id = "rights"));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_scripts_rights.declared, CliScriptsRightsCfg, .id = "nobody"));
+    TEST_ASSERT_EQUAL_STRING(
+        "reaches", EMBED_CALL(cli_scripts_rights.right_name, CliScriptsRightsCfg, .right = CLI_SCRIPTS_REACHES));
+    TEST_ASSERT_EQUAL_STRING(
+        "", EMBED_CALL(cli_scripts_rights.right_name, CliScriptsRightsCfg, .right = CLI_SCRIPTS_RIGHTS));
+}
+
+// the times that the walk passes the plugin "rights"
+static unsigned int scripts_rights_s_passed;
+
+static void rights_plugin_passed(const CliPluginIdCfg *args)
+{
+    const int named = cellul.eq(&(CatenaFinitaCfg){.src = args->id, .other = "rights", .cap = CLI_NAME_MAX_LEN});
+    scripts_rights_s_passed += named ? 1u : 0u;
+}
+
+void test_the_walk_passes_each_plugin_that_declares_a_right(void)
+{
+    rights_written();
+    scripts_rights_s_passed = 0u;
+    EMBED_CALL(cli_scripts_rights_each.plugins_each, CliPluginsEachIdCfg, .each = rights_plugin_passed);
+    TEST_ASSERT_EQUAL_UINT(1u, scripts_rights_s_passed);
+}
+
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_scripts[] = {
@@ -327,6 +356,8 @@ static const char *const s_fixture_scripts_rights[] = {"test_reads_names_the_pat
                                                        "test_reaches_names_a_host_and_the_hosts_under_a_star",
                                                        "test_a_plugin_that_lists_nothing_names_nothing",
                                                        "test_the_store_holds_one_answer_for_each_right",
+                                                       "test_a_plugin_declares_the_rights_whose_lists_hold_items",
+                                                       "test_the_walk_passes_each_plugin_that_declares_a_right",
                                                        NULL};
 
 // whether the case that runs is among `cases`

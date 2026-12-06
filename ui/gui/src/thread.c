@@ -792,8 +792,9 @@ static void view_preferences_follow(void)
             (window->system_scale * (int)EMBED_CALL(gui_preferences_step.preference_zoom_percent, GuiPreferencesStepCfg,
                                                     .step = window->preference_values.zoom_step)) /
             GUI_SCALE_ONE;
-        EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .palette = window->palette, .scale = zoomed,
-                   .width_pointer = &order.width, .height_pointer = &order.height);
+        EMBED_CALL(gui_preferences_scale.want, GuiPreferencesScaleCfg, .glyphs = &window->glyphs,
+                   .palette = window->palette, .scale = zoomed, .width_pointer = &order.width,
+                   .height_pointer = &order.height);
         if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
         {
             s_view.preferences_opened = 1;

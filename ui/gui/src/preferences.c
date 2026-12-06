@@ -18,8 +18,8 @@
 static const unsigned int s_zoom_percent[GUI_PREFERENCE_ZOOM_STEPS] = {50u,  67u,  75u,  80u,  90u,  100u, 110u,
                                                                        125u, 150u, 175u, 200u, 250u, 300u};
 static const char *const s_sections[GUI_PREFERENCES_SECTIONS] = {
-    "Settings",      "Keyboard Shortcuts", "Fonts", "Files", "Modified",
-    "Notifications", "Settings Sync",      "Theme", "Colors"};
+    "Settings",      "Keyboard Shortcuts", "Fonts", "Files",  "Modified",
+    "Notifications", "Settings Sync",      "Theme", "Colors", "Plugins"};
 
 // the max bytes that a color's value takes while the reader types it, its mark and eight digits
 #define PREFERENCES_ENTERED_MAX 9u
@@ -62,6 +62,8 @@ typedef struct
     int rows;
     GuiButtons *buttons;
     unsigned long long time_ms;
+    int chosen;
+    int scale;
 } PreferencesCtx;
 
 // the bits of the corners a rectangle rounds: every corner, and the top two alone
@@ -106,6 +108,44 @@ void gui_preferences_palette_add(const GuiPreferencesSizeCfg *args)
     mmgr_line_put(&line, args->text);
     (void)mmgr_line_finish(&line);
     preferences->palettes += 1u;
+}
+
+void gui_preferences_plugins_clear(const GuiPreferencesSizeCfg *args)
+{
+    args->preferences->plugins = 0u;
+}
+
+void gui_preferences_plugin_add(const GuiPreferencesSizeCfg *args)
+{
+    GuiPreferences *const preferences = args->preferences;
+    if (preferences->plugins >= GUI_PREFERENCES_SCRIPTS)
+    {
+        return;
+    }
+    VerbaLinea line = {preferences->plugin_name[preferences->plugins], GUI_PREFERENCES_TEXT, 0ULL};
+    mmgr_line_put(&line, args->text);
+    (void)mmgr_line_finish(&line);
+    preferences->plugin_first[preferences->plugins] = 0u;
+    preferences->plugin_rows[preferences->plugins] = 0u;
+    preferences->plugins += 1u;
+}
+
+void gui_preferences_shown(const GuiPreferencesSizeCfg *args)
+{
+    GuiPreferences *const preferences = args->preferences;
+    const unsigned int section = preferences->section;
+    preferences->first = preferences->section_first[section];
+    preferences->rows = preferences->section_rows[section];
+    if (section != GUI_PREFERENCES_PLUGINS)
+    {
+        return;
+    }
+    preferences->plugin_chosen = (preferences->plugin_chosen < preferences->plugins) ? preferences->plugin_chosen : 0u;
+    preferences->plugin_top = (preferences->plugin_top < preferences->plugins) ? preferences->plugin_top : 0u;
+    // a section with no plugin shows no row
+    const unsigned int chosen = preferences->plugin_chosen;
+    preferences->first += (preferences->plugins != 0u) ? preferences->plugin_first[chosen] : 0u;
+    preferences->rows = (preferences->plugins != 0u) ? preferences->plugin_rows[chosen] : 0u;
 }
 
 // the colors the grid shows: the palette's from the first displayed
@@ -197,6 +237,25 @@ void gui_preference_sentence(const GuiPreferencesValuesCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
+// The width of the tab of the section `section` at `scale`: its name and the editor's tab's padding at its left and
+// its right. The space before the next tab follows it
+EMBED_INLINE int preferences_tab_width(const PreferencesCtx *args)
+{
+    const int scale = args->scale;
+    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                               .pixels = GUI_TAB_PAD_LEFT + GUI_TAB_PAD_RIGHT, .scale = scale) +
+                    EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
+    // a text's width in pixels is far inside what an int represents
+    return pad +
+           (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                           .face = GUI_FACE_CODE,
+                           // a size in pixels is not negative
+                           .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                            .pixels = (int)GUI_TAB_SIZE, .scale = scale),
+                           .text = s_sections[args->section],
+                           .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = s_sections[args->section]));
+}
+
 void gui_preferences_want(const GuiPreferencesScaleCfg *args)
 {
     const GuiPalette *palette = args->palette;
@@ -222,6 +281,20 @@ void gui_preferences_want(const GuiPreferencesScaleCfg *args)
     *height = (unsigned int)((2 * edge) + tabs +
                              (rows * EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
                                                 .pixels = GUI_PREFERENCES_CELL, .scale = scale)));
+    if (args->glyphs == NULL)
+    {
+        return;
+    }
+    // the edge, every tab, the close mark and the edge after it, where that is wider than the two columns
+    int across = (2 * edge) + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                         .pixels = GUI_PREFERENCES_CLOSE_WIDTH, .scale = scale);
+    for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
+    {
+        across += EMBED_CALL(preferences_tab_width, PreferencesCtx, .glyphs = args->glyphs, .scale = scale,
+                             .section = section);
+    }
+    // a size at a scale is not negative
+    *width = ((unsigned int)across > *width) ? (unsigned int)across : *width;
 }
 
 GuiRect gui_preferences_rect(const GuiPreferencesPaletteValuesCfg *args)
@@ -296,6 +369,19 @@ EMBED_INLINE GuiRect preferences_scrollbar(const PreferencesCtx *args)
     return (GuiRect){content.x + content.width - width, content.y, width, content.height};
 }
 
+// the plugins' list's column at the left of what Plugins shows: its width and the inset after it. It is none in another
+// section, and where the list holds no plugin
+EMBED_INLINE int preferences_plugins_width(const PreferencesCtx *args)
+{
+    if ((args->preferences->section != GUI_PREFERENCES_PLUGINS) || (args->preferences->plugins == 0u))
+    {
+        return 0;
+    }
+    return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
+                      .scale = args->preferences->scale) +
+           args->preferences->pixels.inset;
+}
+
 GuiRect gui_preferences_row_rect(const GuiPreferencesRowCfg *args)
 {
     const GuiPreferences *const preferences = args->preferences_read;
@@ -308,9 +394,27 @@ GuiRect gui_preferences_row_rect(const GuiPreferencesRowCfg *args)
     // the scrollbar is beside the rows only where they are more than the section shows
     const int gutter =
         (preferences->rows > lines) ? (preferences->scrollbar.rect.width + preferences->pixels.inset) : 0;
+    const int list = EMBED_CALL(preferences_plugins_width, PreferencesCtx, .preferences = preferences);
     // a row's place is far inside what an int represents
-    return (GuiRect){content.x, content.y + ((int)(args->row - preferences->top) * preferences->pixels.row),
-                     content.width - gutter, preferences->pixels.row};
+    return (GuiRect){content.x + list, content.y + ((int)(args->row - preferences->top) * preferences->pixels.row),
+                     content.width - list - gutter, preferences->pixels.row};
+}
+
+GuiRect gui_preferences_plugin_rect(const GuiPreferencesPaletteValuesCfg *args)
+{
+    const GuiPreferences *const preferences = args->preferences_read;
+    const unsigned int lines = EMBED_CALL(preferences_lines_in_view, PreferencesCtx, .preferences = preferences);
+    if ((preferences->section != GUI_PREFERENCES_PLUGINS) || (args->at >= preferences->plugins) ||
+        (args->at < preferences->plugin_top) || (args->at >= preferences->plugin_top + lines))
+    {
+        return (GuiRect){0, 0, 0, 0};
+    }
+    const GuiRect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = preferences);
+    // a row's place is far inside what an int represents
+    return (GuiRect){content.x, content.y + ((int)(args->at - preferences->plugin_top) * preferences->pixels.row),
+                     EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PREFERENCES_LIST_WIDTH,
+                                .scale = preferences->scale),
+                     preferences->pixels.row};
 }
 
 GuiRect gui_preferences_control_rect(const GuiPreferencesRowCfg *args)
@@ -584,23 +688,10 @@ void gui_preferences_resize(const GuiPreferencesWidthCfg *args)
     {
         EMBED_CALL(preferences_pixels_scale, PreferencesCtx, .preferences_out = preferences);
     }
-    // Each tab is as wide as its name and the editor's tab's padding at its left and its right. The space before the
-    // next tab follows it
-    const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                               .pixels = GUI_TAB_PAD_LEFT + GUI_TAB_PAD_RIGHT, .scale = scale) +
-                    EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TAB_SPACE, .scale = scale);
     for (unsigned int section = 0u; section < GUI_PREFERENCES_SECTIONS; section += 1u)
     {
-        // a text's width in pixels is far inside what an int represents
-        preferences->tab_width[section] =
-            pad +
-            (int)EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                            .face = GUI_FACE_CODE,
-                            // a size in pixels is not negative
-                            .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                             .pixels = (int)GUI_TAB_SIZE, .scale = scale),
-                            .text = s_sections[section],
-                            .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = s_sections[section]));
+        preferences->tab_width[section] = EMBED_CALL(preferences_tab_width, PreferencesCtx, .glyphs = args->glyphs,
+                                                     .scale = scale, .section = section);
     }
     EMBED_CALL(gui_scrollbar.layout, GuiScrollbarCfg, .bar = &preferences->scrollbar,
                .rect = EMBED_CALL(preferences_scrollbar, PreferencesCtx, .preferences = preferences), .across = 0,
@@ -611,10 +702,8 @@ void gui_preferences_resize(const GuiPreferencesWidthCfg *args)
 // the section `section` displayed, its first thing marked
 EMBED_INLINE void preferences_section_show(const PreferencesCtx *args)
 {
-    unsigned int section = args->section;
-    args->preferences_out->section = section;
-    args->preferences_out->first = args->preferences_out->section_first[section];
-    args->preferences_out->rows = args->preferences_out->section_rows[section];
+    args->preferences_out->section = args->section;
+    gui_preferences_shown(&(GuiPreferencesSizeCfg){.preferences = args->preferences_out});
     args->preferences_out->marked = 0u;
     args->preferences_out->top = 0u;
     args->preferences_out->entering = 0;
@@ -674,6 +763,17 @@ EMBED_INLINE void preferences_palette_choose(const PreferencesCtx *args)
     preferences->entering = 0;
     args->change->type = GUI_PREFERENCE_PALETTE;
     args->change->at = args->at;
+}
+
+// the plugin `at` of the plugins' list chosen: Plugins shows its rows from their first
+EMBED_INLINE void preferences_plugin_choose(const PreferencesCtx *args)
+{
+    GuiPreferences *const preferences = args->preferences_out;
+    preferences->plugin_chosen = args->at;
+    preferences->marked = 0u;
+    preferences->top = 0u;
+    preferences->entering = 0;
+    gui_preferences_shown(&(GuiPreferencesSizeCfg){.preferences = preferences});
 }
 
 // the keys over the colors' grid. The keys move the mark among the colors, no further than their ends. Tab chooses the
@@ -844,6 +944,13 @@ void gui_preferences_key(const GuiPreferencesPaletteNameCfg *args)
         EMBED_CALL(preferences_colors_key, PreferencesCtx, .preferences_out = args->preferences,
                    .palette = args->palette, .name = args->name, .change = args->change);
     }
+    else if ((args->preferences->section == GUI_PREFERENCES_PLUGINS) && (args->preferences->plugins != 0u) &&
+             EMBED_CALL(preferences_key, PreferencesCtx, .name = args->name, .key = "Tab"))
+    {
+        // Tab chooses the plugin after the chosen one, round to the first
+        EMBED_CALL(preferences_plugin_choose, PreferencesCtx, .preferences_out = args->preferences,
+                   .at = (args->preferences->plugin_chosen + 1u) % args->preferences->plugins);
+    }
     else
     {
         EMBED_CALL(preferences_settings_key, PreferencesCtx, .preferences_out = args->preferences, .name = args->name,
@@ -976,6 +1083,17 @@ int gui_preferences_press(const GuiPreferencesPaletteChangeCfg *args)
         return preferences_scrollbar_press(args);
     }
     GuiPreferences *const preferences = args->preferences;
+    for (unsigned int at = 0u; at < preferences->plugins; at += 1u)
+    {
+        if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                       .rect = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
+                                          .preferences_read = preferences, .at = at),
+                       .x = args->x, .y = args->y))
+        {
+            EMBED_CALL(preferences_plugin_choose, PreferencesCtx, .preferences_out = preferences, .at = at);
+            return 1;
+        }
+    }
     if (preferences_scrollbar_press(args))
     {
         return 1;
@@ -1155,13 +1273,26 @@ EMBED_INLINE int preferences_on_list(const PreferencesCtx *args)
 int gui_preferences_wheel(const GuiPreferencesPaletteCfg *args)
 {
     const GuiPalette *palette = args->palette;
-    // the palettes' list under the pointer, else the grid's rows of colors, or a section's own rows
+    // the palettes' list or the plugins' list under the pointer, else the grid's rows of colors, or a section's own
+    // rows
     if (EMBED_CALL(preferences_on_list, PreferencesCtx, .preferences = args->preferences))
     {
         return EMBED_CALL(preferences_top_move, PreferencesCtx, .top_pointer = &args->preferences->palette_top,
                           .total = args->preferences->palettes,
                           .in_view =
                               EMBED_CALL(preferences_list_in_view, PreferencesCtx, .preferences = args->preferences),
+                          .rows = args->rows);
+    }
+    const int plugins = EMBED_CALL(preferences_plugins_width, PreferencesCtx, .preferences = args->preferences);
+    const GuiRect content = EMBED_CALL(preferences_content, PreferencesCtx, .preferences = args->preferences);
+    if ((plugins != 0) && EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                                     .rect = (GuiRect){content.x, content.y, plugins, content.height},
+                                     .x = args->preferences->pointer_x, .y = args->preferences->pointer_y))
+    {
+        return EMBED_CALL(preferences_top_move, PreferencesCtx, .top_pointer = &args->preferences->plugin_top,
+                          .total = args->preferences->plugins,
+                          .in_view =
+                              EMBED_CALL(preferences_lines_in_view, PreferencesCtx, .preferences = args->preferences),
                           .rows = args->rows);
     }
     return EMBED_CALL(
@@ -1633,22 +1764,22 @@ EMBED_INLINE void preferences_cell_draw(const PreferencesCtx *args)
     }
 }
 
-// the palette `at` of the list in its row. The chosen one has its name in the text color on the displayed tab's ground,
-// with its corners rounded. Any other has its name in the third text color on the ground alone
+// A list's row `rect` with the name `text`, a palette's or a plugin's. The chosen one has its name in the text color on
+// the displayed tab's ground, with its corners rounded. Any other has its name in the third text color on the ground
+// alone
 EMBED_INLINE void preferences_list_row_draw(const PreferencesCtx *args)
 {
     const GuiPreferences *preferences = args->preferences;
     GuiRaster *raster = args->raster;
     GuiGlyphs *glyphs = args->glyphs;
     const GuiPalette *palette = args->palette;
-    const GuiRect row = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
-                                   .preferences_read = preferences, .at = args->at);
+    const GuiRect row = args->rect;
     if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = row))
     {
         return;
     }
     const int scale = preferences->scale;
-    const int chosen = preferences->palette_chosen == args->at;
+    const int chosen = args->chosen;
     if (chosen)
     {
         EMBED_CALL(preferences_round_fill, PreferencesCtx, .preferences = preferences, .raster = raster, .rect = row,
@@ -1666,9 +1797,7 @@ EMBED_INLINE void preferences_list_row_draw(const PreferencesCtx *args)
                      .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)left,
                      .y = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = glyphs,
                                      .face = GUI_FACE_HEAD, .size = size, .top = row.y, .pixel_height = row.height),
-                     .text = preferences->palette_name[args->at],
-                     .length =
-                         EMBED_CALL(preferences_length, PreferencesCtx, .text = preferences->palette_name[args->at]),
+                     .text = args->text, .length = EMBED_CALL(preferences_length, PreferencesCtx, .text = args->text),
                      .color = chosen ? palette->text : palette->text_3, .clip = name_clip);
 }
 
@@ -1915,7 +2044,11 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
         for (unsigned int at = 0u; at < args->preferences_read->palettes; at += 1u)
         {
             EMBED_CALL(preferences_list_row_draw, PreferencesCtx, .preferences = args->preferences_read,
-                       .raster = raster, .glyphs = glyphs, .palette = palette, .at = at, .clip = clip);
+                       .raster = raster, .glyphs = glyphs, .palette = palette,
+                       .rect = EMBED_CALL(gui_preferences_palette_values.list_rect, GuiPreferencesPaletteValuesCfg,
+                                          .preferences_read = args->preferences_read, .at = at),
+                       .text = args->preferences_read->palette_name[at],
+                       .chosen = args->preferences_read->palette_chosen == at, .clip = clip);
         }
         const unsigned int count = EMBED_CALL(preferences_color_count, PreferencesCtx,
                                               .preferences = args->preferences_read, .palette = palette);
@@ -1938,6 +2071,14 @@ void gui_preferences_draw(const GuiPreferencesPaletteValuesCfg *args)
         return;
     }
     const GuiPreferences *const preferences = args->preferences_read;
+    for (unsigned int at = 0u; at < preferences->plugins; at += 1u)
+    {
+        EMBED_CALL(preferences_list_row_draw, PreferencesCtx, .preferences = preferences, .raster = raster,
+                   .glyphs = glyphs, .palette = palette,
+                   .rect = EMBED_CALL(gui_preferences_palette_values.plugin_rect, GuiPreferencesPaletteValuesCfg,
+                                      .preferences_read = preferences, .at = at),
+                   .text = preferences->plugin_name[at], .chosen = preferences->plugin_chosen == at, .clip = clip);
+    }
     const unsigned int lines = EMBED_CALL(preferences_lines_in_view, PreferencesCtx, .preferences = preferences);
     for (unsigned int row = preferences->top; (row < preferences->rows) && (row < preferences->top + lines); row += 1u)
     {

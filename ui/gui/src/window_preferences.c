@@ -175,6 +175,8 @@ void window_preferences_toggle(const GuiWindowCtx *args)
                    .text = "Window");
         EMBED_CALL(cli_plugins_each_id.palettes_each, CliPluginsEachIdCfg, .each = window_palette_id_each,
                    .context = &args->window->preferences);
+        // the rights' answers can change in a dialog while Preferences does not show
+        EMBED_CALL(window_preference_rights_read, GuiWindowCtx, .window = args->window);
     }
     // Preferences' window closed sends no leave: its pointer goes off with the window, and the main window's pointer
     // follows the next move
@@ -370,6 +372,106 @@ EMBED_INLINE void window_preference_notices_add(const GuiWindowCtx *args)
                          .section = GUI_PREFERENCES_NOTIFICATIONS, .at = GUI_PREFERENCE_TYPE_LINE,
                          .name = cli_message("window-preferences.no-notice-put-away"), .key = "", .value = "");
     }
+}
+
+// The answers of a right in the order that its row steps through them, and the message that says each one
+static const unsigned int s_window_rights_answers[3] = {CLI_SCRIPTS_UNASKED, CLI_SCRIPTS_ALLOWED, CLI_SCRIPTS_REFUSED};
+static const char *const s_window_rights_said[3] = {"window-preferences.ask-at-first-use", "window-runs.allow",
+                                                    "window-runs.do-not-allow"};
+#define GUI_WINDOW_RIGHTS_KEY "rights."
+// the most choices that a choice row's note holds
+#define GUI_WINDOW_CHOICES 16u
+_Static_assert(GUI_PREFERENCES_PLUGINS + 1u == GUI_PREFERENCES_SECTIONS,
+               "window_preference_rights_read reads Plugins' rows again as the last rows");
+
+// each plugin that declares a right listed in Plugins by its id, without one the list holds already
+static void window_plugin_rights_each(const CliPluginIdCfg *args)
+{
+    GuiPreferences *const preferences = (GuiPreferences *)args->context;
+    for (unsigned int at = 0u; at < preferences->plugins; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){
+                .src = preferences->plugin_name[at], .other = args->id, .cap = GUI_PREFERENCES_TEXT}))
+        {
+            return;
+        }
+    }
+    EMBED_CALL(gui_preferences_size.plugin_add, GuiPreferencesSizeCfg, .preferences = preferences, .text = args->id);
+}
+
+// The rows of Plugins: the plugins' list read again, then a choice for each right that each plugin declares. A row's
+// key is GUI_WINDOW_RIGHTS_KEY, the plugin's id, a `.` and the right's name. Its value says the reader's answer, and
+// its note holds the answers that it steps through. A key past its bound has no row
+EMBED_INLINE void window_preference_rights_add(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    GuiPreferences *const preferences = &window->preferences;
+    GuiPreferenceValues *const values = &window->preference_values;
+    char choices[GUI_PREFERENCES_TEXT * 2u];
+    VerbaLinea chosen = {choices, sizeof(choices), 0ULL};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        mmgr_line_put(&chosen, cli_message(s_window_rights_said[at]));
+        mmgr_line_ch(&chosen, '|');
+    }
+    (void)mmgr_line_finish(&chosen);
+    EMBED_CALL(gui_preferences_size.plugins_clear, GuiPreferencesSizeCfg, .preferences = preferences);
+    EMBED_CALL(cli_scripts_rights_each.plugins_each, CliPluginsEachIdCfg, .each = window_plugin_rights_each,
+               .context = preferences);
+    const unsigned int first = preferences->section_first[GUI_PREFERENCES_PLUGINS];
+    for (unsigned int plugin = 0u; plugin < preferences->plugins; plugin += 1u)
+    {
+        const char *const id = preferences->plugin_name[plugin];
+        preferences->plugin_first[plugin] = values->rows - first;
+        const unsigned int declared =
+            EMBED_CALL(cli_scripts_rights.declared, CliScriptsRightsCfg, .id = id, .right = 0u);
+        for (unsigned int right = 0u; right < CLI_SCRIPTS_RIGHTS; right += 1u)
+        {
+            const char *const name =
+                EMBED_CALL(cli_scripts_rights.right_name, CliScriptsRightsCfg, .id = id, .right = right);
+            char key[GUI_PREFERENCES_TEXT];
+            VerbaLinea keyed = {key, sizeof(key), 0ULL};
+            mmgr_line_put(&keyed, GUI_WINDOW_RIGHTS_KEY);
+            mmgr_line_put(&keyed, id);
+            mmgr_line_ch(&keyed, '.');
+            mmgr_line_put(&keyed, name);
+            if (((declared & (1u << right)) == 0u) || (mmgr_line_finish(&keyed) == 0ULL))
+            {
+                continue;
+            }
+            const unsigned int answer =
+                EMBED_CALL(cli_scripts_rights.answer, CliScriptsRightsCfg, .id = id, .right = right);
+            unsigned int said = 0u;
+            while ((said + 1u < 3u) && (s_window_rights_answers[said] != answer))
+            {
+                said += 1u;
+            }
+            (void)EMBED_CALL(window_preference_line_add, GuiWindowCtx, .window = window,
+                             .section = GUI_PREFERENCES_PLUGINS, .at = GUI_PREFERENCE_TYPE_CHOICE, .name = name,
+                             .key = key, .value = cli_message(s_window_rights_said[said]), .value_out = choices);
+        }
+        preferences->plugin_rows[plugin] = values->rows - first - preferences->plugin_first[plugin];
+    }
+}
+
+// The rows of Plugins read again in place, as an answer changes outside Preferences. Plugins is the last section. Its
+// rows are thus the last rows
+void window_preference_rights_read(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    GuiPreferences *const preferences = &window->preferences;
+    GuiPreferenceValues *const values = &window->preference_values;
+    values->rows = preferences->section_first[GUI_PREFERENCES_PLUGINS];
+    EMBED_CALL(window_preference_rights_add, GuiWindowCtx, .window = window);
+    preferences->section_rows[GUI_PREFERENCES_PLUGINS] =
+        values->rows - preferences->section_first[GUI_PREFERENCES_PLUGINS];
+    for (unsigned int row = preferences->section_first[GUI_PREFERENCES_PLUGINS]; row < values->rows; row += 1u)
+    {
+        preferences->type[row] = values->row[row].type;
+    }
+    EMBED_CALL(gui_preferences_size.shown, GuiPreferencesSizeCfg, .preferences = preferences);
+    preferences->marked = (preferences->marked < preferences->rows) ? preferences->marked : 0u;
+    window->preferences_pending = 1;
 }
 
 // The lines of Modified: each setting a settings file sets, and its value in force. Then the file and the part of it
@@ -581,7 +683,7 @@ EMBED_INLINE void window_preference_reduce_add(const GuiWindowCtx *args)
 
 // Every section's rows read again from the catalog's Preferences menu and the settings in `entries`, one section after
 // another so that each section's rows are together. Less motion, the window's own switch, ends Settings. Colors has
-// no rows
+// no rows. Plugins' rows come from the plugins' rights
 void window_preference_rows_read(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -617,6 +719,10 @@ void window_preference_rows_read(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_preference_notices_add, GuiWindowCtx, .window = window);
         }
+        else if (section == GUI_PREFERENCES_PLUGINS)
+        {
+            EMBED_CALL(window_preference_rights_add, GuiWindowCtx, .window = window);
+        }
         preferences->section_rows[section] = values->rows - preferences->section_first[section];
     }
     // the part reads each row's type to know how a key or a press changes the row
@@ -624,8 +730,7 @@ void window_preference_rows_read(const GuiWindowCtx *args)
     {
         preferences->type[row] = values->row[row].type;
     }
-    preferences->first = preferences->section_first[preferences->section];
-    preferences->rows = preferences->section_rows[preferences->section];
+    EMBED_CALL(gui_preferences_size.shown, GuiPreferencesSizeCfg, .preferences = preferences);
     preferences->marked = (preferences->marked < preferences->rows) ? preferences->marked : 0u;
 }
 
@@ -729,7 +834,100 @@ EMBED_INLINE void window_preference_slid(const GuiWindowCtx *args)
     }
 }
 
-// a row of Settings moved: what it now is at taken and saved in orior's folder, by the row's type
+// The answer `at` among the choices of the row of a right `row`, put into the plugin's store. The id is between
+// GUI_WINDOW_RIGHTS_KEY and the key's last `.`, and the right's name follows it. 1, or 0 with a notice of why
+EMBED_INLINE int window_preference_right_set(const GuiWindowCtx *args)
+{
+    const char *const key = args->window->preference_values.row[args->row].key;
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = GUI_PREFERENCES_TEXT});
+    const char *const dot = cellul.chr_last(&(CatenaFinitaCfg){.src = key, .cap = size, .byte = '.'});
+    const unsigned long long from = sizeof(GUI_WINDOW_RIGHTS_KEY) - 1u;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    // the id ends at the key's last dot, after one byte of it at the least
+    const unsigned long long end = (dot != NULL) ? (unsigned long long)(dot - key) : 0ULL;
+    char id[GUI_PREFERENCES_TEXT];
+    VerbaLinea plugin = {id, sizeof(id), 0ULL};
+    mmgr_line_put_n(&plugin, key + from, (end > from) ? (end - from) : 0ULL);
+    (void)mmgr_line_finish(&plugin);
+    unsigned int right = 0u;
+    while ((right < CLI_SCRIPTS_RIGHTS) && (end > from) &&
+           !cellul.eq(&(CatenaFinitaCfg){
+               .src = key + end + 1u,
+               .other = EMBED_CALL(cli_scripts_rights.right_name, CliScriptsRightsCfg, .id = id, .right = right),
+               .cap = GUI_PREFERENCES_TEXT}))
+    {
+        right += 1u;
+    }
+    const int set = EMBED_CALL(cli_scripts_rights.answer_set, CliScriptsRightsCfg, .id = id,
+                               .right = (end > from) ? right : CLI_SCRIPTS_RIGHTS,
+                               .answer = s_window_rights_answers[args->at], .err_msg = &err_msg);
+    if (!set)
+    {
+        cli_notice_post(&(CliNoticesCfg){
+            .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-save-setting"),
+            .failed = 1});
+    }
+    return set;
+}
+
+// The choice row `at` moved `by` among the choices that its note holds, round past an end where `round` is on. A row of
+// a right puts its answer into the plugin's store, and its value stays where the store refuses it. The window saves any
+// other choice in orior's folder
+EMBED_INLINE void window_preference_choice_step(const GuiWindowCtx *args)
+{
+    GuiPreferenceRow *const row = &args->window->preference_values.row[args->change->at];
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = row->note, .cap = sizeof(row->note)});
+    unsigned long long start[GUI_WINDOW_CHOICES];
+    unsigned long long length[GUI_WINDOW_CHOICES];
+    unsigned int count = 0u;
+    unsigned int located = 0u;
+    unsigned long long at = 0ULL;
+    while ((at < size) && (count < GUI_WINDOW_CHOICES))
+    {
+        const char *const bar = cellul.chr(&(CatenaFinitaCfg){.src = row->note + at, .cap = size - at, .byte = '|'});
+        const unsigned long long stop = (bar != NULL) ? (unsigned long long)(bar - row->note) : size;
+        char choice[GUI_PREFERENCES_TEXT];
+        VerbaLinea said = {choice, sizeof(choice), 0ULL};
+        mmgr_line_put_n(&said, row->note + at, stop - at);
+        (void)mmgr_line_finish(&said);
+        located = cellul.eq(&(CatenaFinitaCfg){.src = choice, .other = row->value, .cap = GUI_PREFERENCES_TEXT})
+                      ? count
+                      : located;
+        start[count] = at;
+        length[count] = stop - at;
+        count += 1u;
+        at = stop + 1ULL;
+    }
+    if (count == 0u)
+    {
+        return;
+    }
+    // a count of choices is far inside what an int represents
+    const int moved = (int)located + args->change->by;
+    const int last = (int)count - 1;
+    const int wrapped = (moved < 0) ? last : ((moved > last) ? 0 : moved);
+    const int clamped = (moved < 0) ? 0 : ((moved > last) ? last : moved);
+    // the place is not negative past the tests above
+    const unsigned int chosen = (unsigned int)(args->change->round ? wrapped : clamped);
+    if (cellul.starts(
+            &(CatenaFinitaCfg){.src = row->key, .other = GUI_WINDOW_RIGHTS_KEY, .cap = GUI_PREFERENCES_TEXT}) &&
+        ((chosen >= 3u) || !EMBED_CALL(window_preference_right_set, GuiWindowCtx, .window = args->window,
+                                       .row = args->change->at, .at = chosen)))
+    {
+        return;
+    }
+    VerbaLinea value = {row->value, sizeof(row->value), 0ULL};
+    mmgr_line_put_n(&value, row->note + start[chosen], length[chosen]);
+    (void)mmgr_line_finish(&value);
+    if (!cellul.starts(
+            &(CatenaFinitaCfg){.src = row->key, .other = GUI_WINDOW_RIGHTS_KEY, .cap = GUI_PREFERENCES_TEXT}))
+    {
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = row->key, .value = row->value);
+    }
+}
+
+// a row of Settings moved: the window takes what the row is at and saves it in orior's folder, by the row's type
 EMBED_INLINE void window_preference_step(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -788,6 +986,10 @@ EMBED_INLINE void window_preference_step(const GuiWindowCtx *args)
         mmgr_line_decimal(&value, count, 1u);
         (void)mmgr_line_finish(&value);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = row->key, .value = row->value);
+    }
+    else if (row->type == GUI_PREFERENCE_TYPE_CHOICE)
+    {
+        EMBED_CALL(window_preference_choice_step, GuiWindowCtx, .window = window, .change = args->change);
     }
     else if (row->type == GUI_PREFERENCE_TYPE_TEXT)
     {

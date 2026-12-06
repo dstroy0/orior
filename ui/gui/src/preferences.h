@@ -44,7 +44,8 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 #define GUI_PREFERENCES_SYNC 6u
 #define GUI_PREFERENCES_THEME 7u
 #define GUI_PREFERENCES_COLORS 8u
-#define GUI_PREFERENCES_SECTIONS 9u
+#define GUI_PREFERENCES_PLUGINS 9u
+#define GUI_PREFERENCES_SECTIONS 10u
 // The types of a row: a row from a catalog item takes its type from the item's arguments. It is the zoom's steps, a
 // percent on a slider, a switch, a count, or text typed in place. Or it is one of a list of choices that `note` holds,
 // each choice with '|' at its end. A row of a command is a button that runs the command. A row of a command's keys
@@ -82,6 +83,8 @@ typedef struct GuiPreferencesRowCfg GuiPreferencesRowCfg;
 // the palettes' list at the grid's left: the max listed, the window's and the language plugins', and its width
 #define GUI_PREFERENCES_PALETTES 64u
 #define GUI_PREFERENCES_LIST_WIDTH 150
+// the most script plugins that the plugins' list at the left of Plugins holds
+#define GUI_PREFERENCES_SCRIPTS 64u
 // a row's label column, a control's width, a slider's track and thumb, a switch's box, a field's inset and a button's
 // inset, unscaled
 #define GUI_PREFERENCES_LABEL_WIDTH 200
@@ -205,6 +208,10 @@ typedef struct
 // palette's colors that the grid shows. It is 0 for the window's palette. For a plugin's, it is the count of the
 // window's named colors, since the plugin's tokens are after them.
 //
+// Then the plugins' list at the left of Plugins. It holds the id of each plugin that declares a right. With them go how
+// many, the chosen one, and the list's first row in view. Each plugin's rows are together in the section. The first of
+// each is from the section's first row, and its count follows.
+//
 // Last, the tabs' beads of water, one a section, which a press on a tab sinks. With them goes whether they moved in the
 // last frame. Thus the window draws the frame after they rest.
 typedef struct
@@ -218,6 +225,12 @@ typedef struct
     unsigned int palette_chosen;
     unsigned int palette_top;
     unsigned int color_first;
+    char plugin_name[GUI_PREFERENCES_SCRIPTS][GUI_PREFERENCES_TEXT];
+    unsigned int plugins;
+    unsigned int plugin_chosen;
+    unsigned int plugin_top;
+    unsigned int plugin_first[GUI_PREFERENCES_SCRIPTS];
+    unsigned int plugin_rows[GUI_PREFERENCES_SCRIPTS];
     unsigned int type[GUI_PREFERENCE_ROWS_MAX];
     int capturing;
     int sliding;
@@ -257,9 +270,17 @@ void gui_preferences_init(const GuiPreferencesSizeCfg *args);
 void gui_preferences_palettes_clear(const GuiPreferencesSizeCfg *args);
 // the palette named `text` listed after those listed. One past the max stays out
 void gui_preferences_palette_add(const GuiPreferencesSizeCfg *args);
+// The plugins' list of Plugins emptied, and the chosen one kept. Then the plugin `text` listed after those listed, its
+// rows none. One past the max stays out
+void gui_preferences_plugins_clear(const GuiPreferencesSizeCfg *args);
+void gui_preferences_plugin_add(const GuiPreferencesSizeCfg *args);
+// the first row and the count of rows of the displayed section. In Plugins, they are the chosen plugin's, and a chosen
+// plugin past the list's end is the first
+void gui_preferences_shown(const GuiPreferencesSizeCfg *args);
 // its window's client `width` by `height` at `scale`, and the grid's rows in view go with it
 void gui_preferences_resize(const GuiPreferencesWidthCfg *args);
-// the size at `scale` that shows every color of `palette` in two columns
+// The size at `scale` that shows every color of `palette` in two columns. Where `glyphs` is not NULL, the width also
+// holds every tab and the close mark
 void gui_preferences_want(const GuiPreferencesScaleCfg *args);
 // the percent of a step of the zoom, and the step of a percent: 1, or 0 where no step has that percent
 unsigned int gui_preference_zoom_percent(const GuiPreferencesStepCfg *args);
@@ -285,6 +306,8 @@ unsigned int gui_preferences_cells_across(const GuiPreferencesPaletteValuesCfg *
 GuiRect gui_preferences_cell_rect(const GuiPreferencesPaletteValuesCfg *args);
 // the palette `at` of the list's row, empty where it is out of view or the list holds none
 GuiRect gui_preferences_list_rect(const GuiPreferencesPaletteValuesCfg *args);
+// the plugin `at` of the plugins' list's row, empty where it is out of view or Plugins does not show
+GuiRect gui_preferences_plugin_rect(const GuiPreferencesPaletteValuesCfg *args);
 // the keys of its window, with `name` as the editor names a key. Up and Down mark a row or a color. Left and Right move
 // a row's value, or mark a color beside. PageUp and PageDown show a section. Enter starts the entry of a color's value
 // and takes it, and Escape leaves the entry or closes it. The change goes into `change`
@@ -360,6 +383,7 @@ struct GuiPreferencesWidthCfg
 
 struct GuiPreferencesScaleCfg
 {
+    GuiGlyphs *glyphs;
     int scale;
     const GuiPalette *palette;
     unsigned int *width_pointer;
@@ -412,13 +436,19 @@ typedef struct
     int (*type)(const GuiPreferencesSizeCfg *args);
     void (*palettes_clear)(const GuiPreferencesSizeCfg *args);
     void (*palette_add)(const GuiPreferencesSizeCfg *args);
+    void (*plugins_clear)(const GuiPreferencesSizeCfg *args);
+    void (*plugin_add)(const GuiPreferencesSizeCfg *args);
+    void (*shown)(const GuiPreferencesSizeCfg *args);
 } GuiPreferencesSizeNs;
-EMBED_TABLE_LAYOUT(GuiPreferencesSizeNs, init, type, palettes_clear, palette_add);
+EMBED_TABLE_LAYOUT(GuiPreferencesSizeNs, init, type, palettes_clear, palette_add, plugins_clear, plugin_add, shown);
 EMBED_TABLE_STORAGE GuiPreferencesSizeNs gui_preferences_size EMBED_UNUSED = {
     .init = gui_preferences_init,
     .type = gui_preferences_type,
     .palettes_clear = gui_preferences_palettes_clear,
     .palette_add = gui_preferences_palette_add,
+    .plugins_clear = gui_preferences_plugins_clear,
+    .plugin_add = gui_preferences_plugin_add,
+    .shown = gui_preferences_shown,
 };
 
 typedef struct
@@ -484,15 +514,18 @@ typedef struct
     unsigned int (*cells_across)(const GuiPreferencesPaletteValuesCfg *args);
     GuiRect (*cell_rect)(const GuiPreferencesPaletteValuesCfg *args);
     GuiRect (*list_rect)(const GuiPreferencesPaletteValuesCfg *args);
+    GuiRect (*plugin_rect)(const GuiPreferencesPaletteValuesCfg *args);
     void (*draw)(const GuiPreferencesPaletteValuesCfg *args);
 } GuiPreferencesPaletteValuesNs;
-EMBED_TABLE_LAYOUT(GuiPreferencesPaletteValuesNs, rect, section_rect, cells_across, cell_rect, list_rect, draw);
+EMBED_TABLE_LAYOUT(GuiPreferencesPaletteValuesNs, rect, section_rect, cells_across, cell_rect, list_rect, plugin_rect,
+                   draw);
 EMBED_TABLE_STORAGE GuiPreferencesPaletteValuesNs gui_preferences_palette_values EMBED_UNUSED = {
     .rect = gui_preferences_rect,
     .section_rect = gui_preferences_section_rect,
     .cells_across = gui_preferences_cells_across,
     .cell_rect = gui_preferences_cell_rect,
     .list_rect = gui_preferences_list_rect,
+    .plugin_rect = gui_preferences_plugin_rect,
     .draw = gui_preferences_draw,
 };
 

@@ -1565,6 +1565,7 @@ void window_rights_answered(const GuiWindowCtx *args)
                                : (answer.button == 0u)              ? CLI_SCRIPTS_ALLOWED
                                                                     : CLI_SCRIPTS_REFUSED;
     EMBED_CALL(cli_scripts_question_table.answered, CliScriptsQuestionCfg, .answer = given);
+    EMBED_CALL(window_preference_rights_read, GuiWindowCtx, .window = window);
     window->pending = 1;
 }
 

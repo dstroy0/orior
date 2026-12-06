@@ -1328,7 +1328,6 @@ utils/test/src/ui/gui/palette_test.c	3
 utils/test/src/ui/gui/pane_test.c	6
 utils/test/src/ui/gui/panel_test.c	1
 utils/test/src/ui/gui/pointer_test.c	4
-utils/test/src/ui/gui/preferences_test.c	8
 utils/test/src/ui/gui/preview_test.c	8
 utils/test/src/ui/gui/raster_test.c	10
 utils/test/src/ui/gui/run_test.c	6
