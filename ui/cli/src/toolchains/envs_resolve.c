@@ -269,6 +269,18 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
 
 int cli_envs_resolve(const CliEnvsRootCfg *args)
 {
+    // the tree names the place, and the environment records it in the room of a path
+    const unsigned long long place_length =
+        cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_PATH_MAX_LEN});
+    if (place_length == CLI_PATH_MAX_LEN)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "envs-resolve.place-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"place"},
+                                         .values = (const char *const[]){args->place},
+                                         .count = 1u});
+        return 0;
+    }
     char folder[CLI_PATH_MAX_LEN];
     if (args->place[0] == '\0')
     {
@@ -331,10 +343,7 @@ int cli_envs_resolve(const CliEnvsRootCfg *args)
     }
     if (made)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->environment->place,
-                          .src = args->place,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->environment->place, .src = args->place, .bytes = place_length + 1u});
     }
     g_platform_guard->buf_release(s_work_state->output, g_cli_toolchains_owner);
     g_platform_guard->buf_release(s_work_state, g_cli_toolchains_owner);

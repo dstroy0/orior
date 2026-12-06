@@ -2,6 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/text/json_tree.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "ui/cli/src/toolchains/toolchains.h"
@@ -12,6 +14,7 @@ extern void tearDown(void);
 extern void test_python_is_formatted_by_black(void);
 extern void test_c_is_formatted_by_clang_format(void);
 extern void test_tex_has_no_formatter(void);
+extern void test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing(void);
 extern void test_a_crates_edition_is_read(void);
 extern void test_a_python_file_is_python(void);
 extern void test_an_extensions_case_does_not_matter(void);
@@ -92,6 +95,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_tex_has_no_formatter");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_crates_edition_is_read");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_python_file_is_python");
@@ -108,14 +113,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_format/test_format.c");
-  run_test(test_python_is_formatted_by_black, "test_python_is_formatted_by_black", 41);
-  run_test(test_c_is_formatted_by_clang_format, "test_c_is_formatted_by_clang_format", 49);
-  run_test(test_tex_has_no_formatter, "test_tex_has_no_formatter", 57);
-  run_test(test_a_crates_edition_is_read, "test_a_crates_edition_is_read", 64);
-  run_test(test_a_python_file_is_python, "test_a_python_file_is_python", 76);
-  run_test(test_an_extensions_case_does_not_matter, "test_an_extensions_case_does_not_matter", 81);
-  run_test(test_of_two_languages_the_first_by_id_wins, "test_of_two_languages_the_first_by_id_wins", 86);
-  run_test(test_a_file_with_no_extension_has_no_language, "test_a_file_with_no_extension_has_no_language", 91);
+  run_test(test_python_is_formatted_by_black, "test_python_is_formatted_by_black", 66);
+  run_test(test_c_is_formatted_by_clang_format, "test_c_is_formatted_by_clang_format", 74);
+  run_test(test_tex_has_no_formatter, "test_tex_has_no_formatter", 82);
+  run_test(test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing, "test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing", 89);
+  run_test(test_a_crates_edition_is_read, "test_a_crates_edition_is_read", 120);
+  run_test(test_a_python_file_is_python, "test_a_python_file_is_python", 132);
+  run_test(test_an_extensions_case_does_not_matter, "test_an_extensions_case_does_not_matter", 137);
+  run_test(test_of_two_languages_the_first_by_id_wins, "test_of_two_languages_the_first_by_id_wins", 142);
+  run_test(test_a_file_with_no_extension_has_no_language, "test_a_file_with_no_extension_has_no_language", 147);
 
   return UNITY_END();
 }

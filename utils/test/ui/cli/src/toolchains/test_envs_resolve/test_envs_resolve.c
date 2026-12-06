@@ -89,6 +89,22 @@ void test_a_tool_not_found_says_so_by_its_name_cut_to_its_room(void)
     CLI_TEST_ASSERT_CONTAINS(": not found.", s_error);
 }
 
+void test_a_place_past_the_room_of_a_path_is_refused(void)
+{
+    static char s_place[CLI_PATH_MAX_LEN + 1u];
+    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        s_place[at] = 'p';
+    }
+    s_place[CLI_PATH_MAX_LEN] = '\0';
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    TEST_ASSERT_FALSE(cli_envs_resolve(&(CliEnvsRootCfg){
+        .root = s_root, .type = "pipenv", .place = s_place, .environment = &s_environment, .err_msg = &err_msg}));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_CHAR('p', s_error[0]);
+    TEST_ASSERT_EQUAL_CHAR('\0', s_environment.place[0]);
+}
+
 void test_a_tool_with_no_name_says_so_by_its_id(void)
 {
     s_manifest = "[{\"id\":\"pipenv\",\"programs\":[\"orior-no-such-pipenv\"]}]";

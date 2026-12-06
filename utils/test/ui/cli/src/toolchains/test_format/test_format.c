@@ -7,11 +7,36 @@
 // Its cases come from the first suite test_format.
 //
 // test_format.c: formatting: each formatter names a language, a width is read from each formatter's own settings, and a
-// file's language is the window's
+// file's language is the window's. A formatter whose program passes the room of a name formats nothing
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/text/json_tree.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the manifest that the call reads, as JSON. NULL reads orior's own
+static const char *s_manifest;
+
+static unsigned int manifest_given(const CliToolchainsJsonNodesMoreCfg *args)
+{
+    if (s_manifest == NULL)
+    {
+        return EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg,
+                          .json_out = args->json_out, .nodes_more = args->nodes_more, .text_more = args->text_more);
+    }
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = args->json_out,
+                      .text = s_manifest, .size = CLI_UNITY_LENGTH(s_manifest), .err_msg = &err_msg,
+                      .owner = g_cli_toolchains_owner);
+}
+
+static const CliToolchainsJsonNodesMoreNs s_test_manifest = {.manifest = manifest_given};
+
+#define cli_toolchains_json_nodes_more s_test_manifest
+#include "ui/cli/src/toolchains/format.c"
+#undef cli_toolchains_json_nodes_more
 
 static char s_dir[CLI_PATH_MAX_LEN];
 
@@ -59,6 +84,37 @@ void test_tex_has_no_formatter(void)
     char program[CLI_NAME_MAX_LEN];
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_format_language.program_get, CliFormatLanguageCfg, .language = "tex", .program = program));
+}
+
+void test_a_formatter_whose_program_passes_the_room_of_a_name_formats_nothing(void)
+{
+    static char s_long[4u * CLI_NAME_MAX_LEN];
+    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    mmgr_line_put(&line, "[{\"id\":\"fits\",\"formats\":[\"fits\"],\"format\":{\"program\":\"");
+    for (unsigned int at = 0u; (at + 1u) < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 'f');
+    }
+    mmgr_line_put(&line, "\"}},{\"id\":\"long\",\"formats\":[\"long\"],\"format\":{\"program\":\"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 'l');
+    }
+    mmgr_line_put(&line, "\"}}]");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    s_manifest = s_long;
+    char program[CLI_NAME_MAX_LEN + 1u];
+    program[CLI_NAME_MAX_LEN] = 'z';
+    const int fits =
+        EMBED_CALL(cli_format_language.program_get, CliFormatLanguageCfg, .language = "fits", .program = program);
+    const unsigned long long fit_length = cellul.len(&(CatenaFinitaCfg){.src = program, .cap = CLI_NAME_MAX_LEN});
+    const int long_one =
+        EMBED_CALL(cli_format_language.program_get, CliFormatLanguageCfg, .language = "long", .program = program);
+    s_manifest = NULL;
+    TEST_ASSERT_TRUE(fits);
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, fit_length);
+    TEST_ASSERT_FALSE(long_one);
+    TEST_ASSERT_EQUAL_CHAR('z', program[CLI_NAME_MAX_LEN]);
 }
 
 void test_a_crates_edition_is_read(void)

@@ -595,6 +595,7 @@
     "envs-resolve.nix": "Nix: ",
     "envs-resolve.not-enough-memory-resolve": "not enough memory to resolve the environment",
     "envs-resolve.not-environment-type": "{type} is not an environment type",
+    "envs-resolve.place-too-long": "{place}: its path is longer than an environment records",
     "executables-advice.cross-linker": "The chosen target needs the linker of its system. The musl targets link here with rust-lld, and a Linux GNU or macOS target links with cargo-zigbuild where it is installed",
     "executables-advice.module-frozen-program-imports": "{best} is a module the frozen program imports by its name as it runs, which PyInstaller cannot see: add '{best}' to hiddenimports in {spec}",
     "executables-advice.module-missing": "{module} is not in the frozen program. PyInstaller did not find it in the Python that ran the build. Install it there and build again",

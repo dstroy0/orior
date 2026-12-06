@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 75
+# unread ceiling: 69
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -225,12 +225,10 @@ ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	args->id_out	tool_id	1	bou
 ui/cli/src/toolchains/checkers_read.c	cli_key	args->key_out	args->path	1	bounded	20984afa59dee241	the one caller gives a key of a path's room and a path of the same room
 ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[args->findings->files]	args->path	1	bounded	a9bce01032a8238b	the callers give the job's path or a local, each of a path's room
 ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[0]	args->path	1	bounded	df984a97b48c1d6c	the callers give the job's path or a local, each of a path's room
-ui/cli/src/toolchains/envs_resolve.c	cli_envs_resolve	folder	args->root	1	unread	-	no one read it yet
-ui/cli/src/toolchains/envs_resolve.c	cli_envs_resolve	args->environment->place	args->place	1	unread	-	no one read it yet
-ui/cli/src/toolchains/format.c	cli_plugin_each	choice->id	args->plugin->id	1	unread	-	no one read it yet
-ui/cli/src/toolchains/format.c	cli_format_language_get	args->id	choice.id	1	unread	-	no one read it yet
-ui/cli/src/toolchains/format.c	cli_format_tool	args->program	named	1	unread	-	no one read it yet
-ui/cli/src/toolchains/format.c	cli_format_edition_get	args->edition	"2021"	1	unread	-	no one read it yet
+ui/cli/src/toolchains/envs_resolve.c	cli_envs_resolve	folder	args->root	1	bounded	f0661d5aeae406df	folder is CLI_PATH_MAX_LEN, and root is the tree's, a CLI_PATH_MAX_LEN room by the contract; only test_envs_resolve calls it yet
+ui/cli/src/toolchains/format.c	cli_plugin_each	choice->id	args->plugin->id	1	bounded	c49a196d3b13864d	choice->id is CLI_NAME_MAX_LEN; a plugin's id is a bundled literal, or a reader's plugin folder name that cli_user_include refuses at CLI_NAME_MAX_LEN or more
+ui/cli/src/toolchains/format.c	cli_format_language_get	args->id	choice.id	1	bounded	64a28c90a9b2feea	choice.id is CLI_NAME_MAX_LEN, and the contract and every caller size id for CLI_NAME_MAX_LEN
+ui/cli/src/toolchains/format.c	cli_format_edition_get	args->edition	"2021"	1	bounded	32dde66f288d6c75	the source is a literal of 5 bytes
 ui/cli/src/toolchains/toolchains.c	cli_toolchains_matches	left	args->pattern	1	bounded	0a3cff01b7197d52	the one caller gives a part cut to a name's room
 ui/cli/src/toolchains/toolchains.c	cli_toolchains_matches	right	args->name	1	bounded	bc8b9bb644ffedd1	a folder entry's name, which a file system holds to 255 bytes
 ui/cli/src/toolchains/toolchains.c	cli_toolchains_key_get	args->key	args->dir	1	unread	-	no one read it yet

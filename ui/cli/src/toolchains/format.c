@@ -217,11 +217,13 @@ static int cli_format_program_get_with(const CliFormatLanguageCfg *args, CliForm
                                      .name = "program"),
                   .length_pointer = NULL)
             : NULL;
-    if (named != NULL)
+    // the reader's own file adds tools, and a program past the caller's room names no formatter
+    const unsigned long long length =
+        (named != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_NAME_MAX_LEN}) : CLI_NAME_MAX_LEN;
+    const int fits = length < CLI_NAME_MAX_LEN;
+    if (fits)
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->program,
-                                .src = named,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->program, .src = named, .bytes = length + 1u});
     }
     g_platform_guard->buf_release(work->json.node,
                                              mmgr_owner_of_buf(platform_pool_series(), work->json.node));
@@ -230,7 +232,7 @@ static int cli_format_program_get_with(const CliFormatLanguageCfg *args, CliForm
     g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
     work->settings = NULL;
     work->settings_size = 0ULL;
-    return named != NULL;
+    return fits;
 }
 
 int cli_format_program_get(const CliFormatLanguageCfg *args)

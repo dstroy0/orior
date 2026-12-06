@@ -25,7 +25,7 @@ typedef struct CliEnvsOutFolderCfg CliEnvsOutFolderCfg;
 
 // the environment at `place` in the tree at `root`, of `type`, made ready to use, into `environment`. For Pipenv, that
 // is the virtual environment that Pipenv stores for the folder. For Nix, it is the folders that its development shell
-// puts on the PATH. 1, or 0 with why given
+// puts on the PATH. 1, or 0 with why given, as where `place` passes the room of a path
 int cli_envs_resolve(const CliEnvsRootCfg *args);
 
 struct CliEnvsRootCfg

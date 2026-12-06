@@ -26,7 +26,7 @@ typedef struct CliFormatLanguageCfg CliFormatLanguageCfg;
 // wins. 1, or 0 where none takes it
 int cli_format_language_get(const CliFormatCfg *args);
 // the program that formats `language`, into `program`, sized for CLI_NAME_MAX_LEN. 1, or 0 where impero has no
-// formatter for it
+// formatter for it, or its program passes that room
 int cli_format_program_get(const CliFormatLanguageCfg *args);
 
 // the width that the formatter of `language` wraps lines of the file at `path` to, into `width`. It is the project's

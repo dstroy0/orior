@@ -13,6 +13,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_tool_not_found_says_so_by_its_name_cut_to_its_room(void);
+extern void test_a_place_past_the_room_of_a_path_is_refused(void);
 extern void test_a_tool_with_no_name_says_so_by_its_id(void);
 
 
@@ -85,6 +86,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tool_not_found_says_so_by_its_name_cut_to_its_room");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_past_the_room_of_a_path_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_tool_with_no_name_says_so_by_its_id");
       UNITY_PRINT_EOL();
       return 0;
@@ -94,7 +97,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_envs_resolve/test_envs_resolve.c");
   run_test(test_a_tool_not_found_says_so_by_its_name_cut_to_its_room, "test_a_tool_not_found_says_so_by_its_name_cut_to_its_room", 73);
-  run_test(test_a_tool_with_no_name_says_so_by_its_id, "test_a_tool_with_no_name_says_so_by_its_id", 92);
+  run_test(test_a_place_past_the_room_of_a_path_is_refused, "test_a_place_past_the_room_of_a_path_is_refused", 92);
+  run_test(test_a_tool_with_no_name_says_so_by_its_id, "test_a_tool_with_no_name_says_so_by_its_id", 108);
 
   return UNITY_END();
 }
