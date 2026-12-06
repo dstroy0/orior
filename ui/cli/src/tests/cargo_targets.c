@@ -379,8 +379,13 @@ EMBED_INLINE void found_setting_put(const CargoTargetsCtx *args)
     }
     else if ((last != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "name", .cap = CLI_POOL_BYTES})))
     {
-        memor.cpy(&(MemoriaCfg){.dst = last->name, .src = value, .bytes = size});
-        last->named = 1;
+        // a value holds a path's room, a name holds less, and a name cut short would name another target. A listing
+        // whose name passes its room stays unnamed, and the read lists no target of it
+        if (size <= sizeof(last->name))
+        {
+            memor.cpy(&(MemoriaCfg){.dst = last->name, .src = value, .bytes = size});
+            last->named = 1;
+        }
     }
     else if ((last != NULL) && (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = "path", .cap = CLI_POOL_BYTES})))
     {
