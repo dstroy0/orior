@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/platform/posix/posix_kernel.h"
+#include "includes/platform/platform.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
 #include "ui/cli/src/messages/messages.h"
@@ -118,17 +119,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/deploy/test_deploy_walk/test_deploy_walk.c");
-  run_test(test_a_walk_finds_each_file_sent_and_each_left_out_sorted_by_path, "test_a_walk_finds_each_file_sent_and_each_left_out_sorted_by_path", 102);
-  run_test(test_the_folder_sent_is_read_with_its_dots_and_empty_parts_taken_out, "test_the_folder_sent_is_read_with_its_dots_and_empty_parts_taken_out", 122);
-  run_test(test_a_file_s_full_path_is_the_folder_sent_and_its_path, "test_a_file_s_full_path_is_the_folder_sent_and_its_path", 132);
-  run_test(test_a_folder_that_is_not_there_is_refused, "test_a_folder_that_is_not_there_is_refused", 147);
-  run_test(test_a_walk_with_no_pattern_sends_every_file, "test_a_walk_with_no_pattern_sends_every_file", 153);
-  run_test(test_a_walk_whose_path_passes_its_room_sends_nothing, "test_a_walk_whose_path_passes_its_room_sends_nothing", 162);
-  run_test(test_a_walk_whose_pool_is_full_sends_nothing, "test_a_walk_whose_pool_is_full_sends_nothing", 184);
-  run_test(test_an_empty_pattern_leaves_nothing_out_and_a_one_letter_folder_is_sent, "test_an_empty_pattern_leaves_nothing_out_and_a_one_letter_folder_is_sent", 191);
-  run_test(test_a_file_that_cannot_be_read_is_sent_with_no_hash, "test_a_file_that_cannot_be_read_is_sent_with_no_hash", 203);
-  run_test(test_a_walk_whose_own_pool_holds_the_first_folder_alone_sends_nothing, "test_a_walk_whose_own_pool_holds_the_first_folder_alone_sends_nothing", 233);
-  run_test(test_a_walk_whose_own_pool_cannot_hold_its_patterns_or_first_folder_sends_nothing, "test_a_walk_whose_own_pool_cannot_hold_its_patterns_or_first_folder_sends_nothing", 245);
+  run_test(test_a_walk_finds_each_file_sent_and_each_left_out_sorted_by_path, "test_a_walk_finds_each_file_sent_and_each_left_out_sorted_by_path", 105);
+  run_test(test_the_folder_sent_is_read_with_its_dots_and_empty_parts_taken_out, "test_the_folder_sent_is_read_with_its_dots_and_empty_parts_taken_out", 125);
+  run_test(test_a_file_s_full_path_is_the_folder_sent_and_its_path, "test_a_file_s_full_path_is_the_folder_sent_and_its_path", 135);
+  run_test(test_a_folder_that_is_not_there_is_refused, "test_a_folder_that_is_not_there_is_refused", 150);
+  run_test(test_a_walk_with_no_pattern_sends_every_file, "test_a_walk_with_no_pattern_sends_every_file", 156);
+  run_test(test_a_walk_whose_path_passes_its_room_sends_nothing, "test_a_walk_whose_path_passes_its_room_sends_nothing", 165);
+  run_test(test_a_walk_whose_pool_is_full_sends_nothing, "test_a_walk_whose_pool_is_full_sends_nothing", 187);
+  run_test(test_an_empty_pattern_leaves_nothing_out_and_a_one_letter_folder_is_sent, "test_an_empty_pattern_leaves_nothing_out_and_a_one_letter_folder_is_sent", 194);
+  run_test(test_a_file_that_cannot_be_read_is_sent_with_no_hash, "test_a_file_that_cannot_be_read_is_sent_with_no_hash", 206);
+  run_test(test_a_walk_whose_own_pool_holds_the_first_folder_alone_sends_nothing, "test_a_walk_whose_own_pool_holds_the_first_folder_alone_sends_nothing", 242);
+  run_test(test_a_walk_whose_own_pool_cannot_hold_its_patterns_or_first_folder_sends_nothing, "test_a_walk_whose_own_pool_cannot_hold_its_patterns_or_first_folder_sends_nothing", 254);
 
   return UNITY_END();
 }

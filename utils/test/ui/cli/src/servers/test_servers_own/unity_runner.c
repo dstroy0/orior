@@ -143,12 +143,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_check_whose_job_cell_the_pool_refuses_runs_no_job, "test_a_check_whose_job_cell_the_pool_refuses_runs_no_job", 307);
   run_test(test_a_job_shorter_than_its_text_does_nothing, "test_a_job_shorter_than_its_text_does_nothing", 314);
   run_test(test_the_tree_s_files_are_checked_as_the_disk_stores_them, "test_the_tree_s_files_are_checked_as_the_disk_stores_them", 325);
-  run_test(test_a_file_had_findings_only_where_orior_s_were_a_list_of_some, "test_a_file_had_findings_only_where_orior_s_were_a_list_of_some", 347);
-  run_test(test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job, "test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job", 361);
-  run_test(test_a_file_whose_record_cell_the_pool_refuses_had_no_findings, "test_a_file_whose_record_cell_the_pool_refuses_had_no_findings", 372);
-  run_test(test_a_file_s_findings_past_their_room_are_left_out, "test_a_file_s_findings_past_their_room_are_left_out", 383);
-  run_test(test_a_tree_s_findings_past_their_room_are_not_stored, "test_a_tree_s_findings_past_their_room_are_not_stored", 391);
-  run_test(test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings, "test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings", 404);
+  run_test(test_a_file_had_findings_only_where_orior_s_were_a_list_of_some, "test_a_file_had_findings_only_where_orior_s_were_a_list_of_some", 352);
+  run_test(test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job, "test_a_tree_with_no_file_orior_reads_or_whose_cells_the_pool_refuses_runs_no_job", 366);
+  run_test(test_a_file_whose_record_cell_the_pool_refuses_had_no_findings, "test_a_file_whose_record_cell_the_pool_refuses_had_no_findings", 377);
+  run_test(test_a_file_s_findings_past_their_room_are_left_out, "test_a_file_s_findings_past_their_room_are_left_out", 388);
+  run_test(test_a_tree_s_findings_past_their_room_are_not_stored, "test_a_tree_s_findings_past_their_room_are_not_stored", 396);
+  run_test(test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings, "test_a_record_of_no_bytes_or_whose_list_never_closes_had_no_findings", 409);
 
   return UNITY_END();
 }

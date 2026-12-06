@@ -270,9 +270,11 @@ static void recorded(const char *lines, const char *code)
     recording_written(name, lines, path);
     static char s_message[2u * CLI_PATH_MAX_LEN];
     VerbaLinea line = {s_message, sizeof(s_message), 0ULL};
-    mmgr_line_put(&line, "{\"type\":\"orior\",\"event\":\"recorded\",\"out\":\"");
-    mmgr_line_put(&line, path);
-    mmgr_line_put(&line, "\",\"code\":");
+    // the path as JSON quotes it, a backslash of a Windows path written twice
+    mmgr_line_put(&line, "{\"type\":\"orior\",\"event\":\"recorded\",\"out\":");
+    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+               .text_bytes = (const unsigned char *)path, .length = CLI_UNITY_LENGTH(path));
+    mmgr_line_put(&line, ",\"code\":");
     mmgr_line_put(&line, code);
     mmgr_line_ch(&line, '}');
     unsigned int root = CLI_JSON_NONE;

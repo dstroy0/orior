@@ -3,6 +3,7 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/platform/posix/posix_kernel.h"
+#include "includes/platform/platform.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
 #include "ui/cli/src/messages/messages.h"
@@ -136,23 +137,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/deploy/test_deploy_there/test_deploy_there.c");
-  run_test(test_a_send_s_work_starts_empty_and_goes_back_whole, "test_a_send_s_work_starts_empty_and_goes_back_whole", 143);
-  run_test(test_a_work_whose_cell_the_pool_refuses_is_none, "test_a_work_whose_cell_the_pool_refuses_is_none", 152);
-  run_test(test_a_path_is_found_among_sorted_pairs_or_not, "test_a_path_is_found_among_sorted_pairs_or_not", 162);
-  run_test(test_the_hash_the_run_sends_a_path_with_is_found_or_not, "test_the_hash_the_run_sends_a_path_with_is_found_or_not", 182);
-  run_test(test_a_place_s_record_is_in_orior_s_folder_named_by_a_hash_of_its_tree_deployment_and_place, "test_a_place_s_record_is_in_orior_s_folder_named_by_a_hash_of_its_tree_deployment_and_place", 195);
-  run_test(test_a_record_path_past_its_room_or_of_a_key_past_its_room_is_none, "test_a_record_path_past_its_room_or_of_a_key_past_its_room_is_none", 209);
-  run_test(test_a_record_path_with_no_folder_of_orior_known_is_none, "test_a_record_path_with_no_folder_of_orior_known_is_none", 228);
-  run_test(test_the_record_of_a_place_reads_as_its_paths_and_hashes_sorted, "test_the_record_of_a_place_reads_as_its_paths_and_hashes_sorted", 257);
-  run_test(test_a_record_that_is_not_there_or_no_object_of_texts_or_empty_reads_as_none, "test_a_record_that_is_not_there_or_no_object_of_texts_or_empty_reads_as_none", 268);
-  run_test(test_a_record_whose_pool_is_full_or_whose_path_is_not_known_reads_as_none, "test_a_record_whose_pool_is_full_or_whose_path_is_not_known_reads_as_none", 282);
-  run_test(test_a_place_here_is_hashed_by_its_paths_sorted, "test_a_place_here_is_hashed_by_its_paths_sorted", 299);
-  run_test(test_an_empty_place_or_a_file_that_cannot_be_read_has_no_hash, "test_an_empty_place_or_a_file_that_cannot_be_read_has_no_hash", 312);
-  run_test(test_a_place_whose_paths_or_pool_pass_their_room_says_it_has_more_files_than_impero_supports, "test_a_place_whose_paths_or_pool_pass_their_room_says_it_has_more_files_than_impero_supports", 332);
-  run_test(test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so, "test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so", 360);
-  run_test(test_a_remote_place_of_more_files_than_the_pool_holds_says_so, "test_a_remote_place_of_more_files_than_the_pool_holds_says_so", 397);
-  run_test(test_a_remote_place_is_hashed_from_the_listing_that_its_command_answers, "test_a_remote_place_is_hashed_from_the_listing_that_its_command_answers", 414);
-  run_test(test_a_remote_place_with_no_files_or_no_connection_or_too_long_a_listing, "test_a_remote_place_with_no_files_or_no_connection_or_too_long_a_listing", 428);
+  run_test(test_a_send_s_work_starts_empty_and_goes_back_whole, "test_a_send_s_work_starts_empty_and_goes_back_whole", 146);
+  run_test(test_a_work_whose_cell_the_pool_refuses_is_none, "test_a_work_whose_cell_the_pool_refuses_is_none", 155);
+  run_test(test_a_path_is_found_among_sorted_pairs_or_not, "test_a_path_is_found_among_sorted_pairs_or_not", 165);
+  run_test(test_the_hash_the_run_sends_a_path_with_is_found_or_not, "test_the_hash_the_run_sends_a_path_with_is_found_or_not", 185);
+  run_test(test_a_place_s_record_is_in_orior_s_folder_named_by_a_hash_of_its_tree_deployment_and_place, "test_a_place_s_record_is_in_orior_s_folder_named_by_a_hash_of_its_tree_deployment_and_place", 198);
+  run_test(test_a_record_path_past_its_room_or_of_a_key_past_its_room_is_none, "test_a_record_path_past_its_room_or_of_a_key_past_its_room_is_none", 212);
+  run_test(test_a_record_path_with_no_folder_of_orior_known_is_none, "test_a_record_path_with_no_folder_of_orior_known_is_none", 231);
+  run_test(test_the_record_of_a_place_reads_as_its_paths_and_hashes_sorted, "test_the_record_of_a_place_reads_as_its_paths_and_hashes_sorted", 260);
+  run_test(test_a_record_that_is_not_there_or_no_object_of_texts_or_empty_reads_as_none, "test_a_record_that_is_not_there_or_no_object_of_texts_or_empty_reads_as_none", 271);
+  run_test(test_a_record_whose_pool_is_full_or_whose_path_is_not_known_reads_as_none, "test_a_record_whose_pool_is_full_or_whose_path_is_not_known_reads_as_none", 285);
+  run_test(test_a_place_here_is_hashed_by_its_paths_sorted, "test_a_place_here_is_hashed_by_its_paths_sorted", 302);
+  run_test(test_an_empty_place_or_a_file_that_cannot_be_read_has_no_hash, "test_an_empty_place_or_a_file_that_cannot_be_read_has_no_hash", 315);
+  run_test(test_a_place_whose_paths_or_pool_pass_their_room_says_it_has_more_files_than_impero_supports, "test_a_place_whose_paths_or_pool_pass_their_room_says_it_has_more_files_than_impero_supports", 341);
+  run_test(test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so, "test_a_place_whose_folder_and_path_pass_the_room_of_a_full_path_says_so", 372);
+  run_test(test_a_remote_place_of_more_files_than_the_pool_holds_says_so, "test_a_remote_place_of_more_files_than_the_pool_holds_says_so", 413);
+  run_test(test_a_remote_place_is_hashed_from_the_listing_that_its_command_answers, "test_a_remote_place_is_hashed_from_the_listing_that_its_command_answers", 430);
+  run_test(test_a_remote_place_with_no_files_or_no_connection_or_too_long_a_listing, "test_a_remote_place_with_no_files_or_no_connection_or_too_long_a_listing", 444);
 
   return UNITY_END();
 }

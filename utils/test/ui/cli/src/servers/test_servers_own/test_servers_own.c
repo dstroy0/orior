@@ -335,11 +335,16 @@ void test_the_tree_s_files_are_checked_as_the_disk_stores_them(void)
     TEST_ASSERT_EQUAL_INT(0, s_always);
     char expected[2048];
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
-    mmgr_line_put(&line, "[[\"");
-    mmgr_line_put(&line, full_of("a.json"));
-    mmgr_line_put(&line, "\",[1]],[\"");
-    mmgr_line_put(&line, full_of("had.json"));
-    mmgr_line_put(&line, "\",[]]]");
+    // each path as JSON quotes it, a backslash of a Windows path written twice
+    const char *const a = full_of("a.json");
+    const char *const had = full_of("had.json");
+    mmgr_line_put(&line, "[[");
+    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+               .text_bytes = (const unsigned char *)a, .length = CLI_UNITY_LENGTH(a));
+    mmgr_line_put(&line, ",[1]],[");
+    EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &line,
+               .text_bytes = (const unsigned char *)had, .length = CLI_UNITY_LENGTH(had));
+    mmgr_line_put(&line, ",[]]]");
     (void)mmgr_line_finish(&line);
     TEST_ASSERT_EQUAL_STRING(expected, s_found);
 }
