@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 34
+# unread ceiling: 24
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -34,16 +34,16 @@ ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	above	1	bounded	1040fd9c
 ui/cli/src/code/python_paths.c	cli_py_paths_in	args->py->file	args->file	1	bounded	0489b1b130c10f22	py->file is CLI_PATH_MAX_LEN, and the one caller passes a CLI_PATH_MAX_LEN path that a checked line joins
 ui/cli/src/code/python_paths_eval.c	cli_parents	at_text	(length == 0ULL) ? "" : up_text	1	bounded	2025b145c05d40e7	up_text is a CLI_PATH_MAX_LEN line, and at_text has the same room
 ui/cli/src/code/python_paths_eval.c	cli_folder_each	folders->text + folders->used	args->name	1	bounded	7bc76f9d659e89d2	the check above refuses a name past CLI_PY_FOLDER_TEXT, the room of the folders' text
-ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	top	root	1	unread	-	no one read it yet
-ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	head.root	root	1	unread	-	no one read it yet
-ui/cli/src/code/symbols.c	cli_leaf_declare	read_state->read_text + type_at	args->type	1	unread	-	no one read it yet
-ui/cli/src/code/symbols.c	cli_walk_begun_job	root	g_cli_tree_root	1	unread	-	no one read it yet
-ui/cli/src/code/symbols.c	cli_tree_rooted_job	g_cli_tree_root	root	1	unread	-	no one read it yet
-ui/cli/src/code/symbols_effect.c	cli_effect_include_run	args->out	stored_path	1	unread	-	no one read it yet
-ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	unread	-	no one read it yet
-ui/cli/src/code/symbols_signature.c	cli_signature_tree_type	args->signature->needle	path	1	unread	-	no one read it yet
-ui/cli/src/code/symbols_signature.c	cli_signature_heads	head->path	path	1	unread	-	no one read it yet
-ui/cli/src/code/symbols_table.c	cli_branch_exists	above	args->path	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	top	root	1	bounded	43c7a4c3f4761188	top is CLI_PATH_MAX_LEN, and the one caller of cli_python_paths, servers_recv.c, passes a language server's root, a CLI_PATH_MAX_LEN room
+ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	head.root	root	1	bounded	19daad8fa31ab428	head.root is CLI_PATH_MAX_LEN, and the one caller of cli_python_paths, servers_recv.c, passes a language server's root, a CLI_PATH_MAX_LEN room
+ui/cli/src/code/symbols.c	cli_leaf_declare	read_state->read_text + type_at	args->type	1	bounded	fcc92b192995c379	the check above refuses a name and type past CLI_SYMBOLS_LARGEST, the room of read_text
+ui/cli/src/code/symbols.c	cli_walk_begun_job	root	g_cli_tree_root	1	bounded	c4679ca39305b34f	g_cli_tree_root is CLI_PATH_MAX_LEN, and the one run passes a CLI_PATH_MAX_LEN local as the context
+ui/cli/src/code/symbols.c	cli_tree_rooted_job	g_cli_tree_root	root	1	bounded	8f2cb94db2734837	g_cli_tree_root is CLI_PATH_MAX_LEN, and the callers that list the tree pass its root, a CLI_PATH_MAX_LEN room
+ui/cli/src/code/symbols_effect.c	cli_effect_include_run	args->out	stored_path	1	bounded	bbc54b9b2aa4e444	the check above copies only a path below CLI_PATH_MAX_LEN, the room of out
+ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	bounded	8c1de71142e1e953	the check above copies only a state below CLI_SYMBOLS_STATE, the room of starting
+ui/cli/src/code/symbols_signature.c	cli_signature_tree_type	args->signature->needle	path	1	bounded	781b07f72c9859da	a branch's path is below CLI_PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and needle is CLI_PATH_MAX_LEN
+ui/cli/src/code/symbols_signature.c	cli_signature_heads	head->path	path	1	bounded	6c5191040c48bc84	a branch's path is below CLI_PATH_MAX_LEN, as cli_branch_exists checks before it makes one, and head->path is CLI_PATH_MAX_LEN
+ui/cli/src/code/symbols_table.c	cli_branch_exists	above	args->path	1	bounded	7747e6af09f217d6	the check above refuses a path of CLI_PATH_MAX_LEN or more, the room of above
 ui/cli/src/command_line/at_terminal.c	at_terminal_test_file	found->last	args->test->file	1	bounded	de0b4433225b1081	the check above copies only a file whose size with its NUL fits the room of last
 ui/cli/src/command_line/catalog.c	cli_catalog_text	args->catalog->text + at	args->text	1	bounded	2e8bec758a865f2b	the check above refuses a text past text_max, the room that the catalog's begin gives
 ui/cli/src/command_line/catalog.c	cli_values_append	args->values_out->key[at]	args->key	1	bounded	452344b2a063b4a0	each key is CLI_NAME_MAX_LEN; a key is a literal param name of the code, or one that command_line.c checks against CLI_NAME_MAX_LEN
