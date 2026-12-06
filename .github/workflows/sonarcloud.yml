@@ -90,6 +90,13 @@ jobs:
       - name: Sources the build does not compile
         run: python -I utils/maint/engine/clangd_database.py --under src --under includes --under ui --under examples --under evidence --merge build/sonarqube/bw-output/compile_commands.json --out build/sonarqube/compile_commands.json
 
+      # The servers that the database and tunnel suites sign in to, as containers of the runner's Docker: PostgreSQL,
+      # MySQL, MariaDB and an ssh hop (harness_services.py). `cli coverage test` names each one that answers to the
+      # suites. Where one does not start, its suites ignore their live cases, as they do with none, and the scan goes on.
+      - name: Services
+        continue-on-error: true
+        run: python utils/test/harness.py services up
+
       # The suites and the window's checks write the .gcda. A test that fails still lets the scan report, and fails this
       # job at its last step. The window's checks run on a virtual display, as in ui.yml.
       - name: Test
