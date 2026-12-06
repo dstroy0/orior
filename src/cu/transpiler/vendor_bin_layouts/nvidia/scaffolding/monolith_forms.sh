@@ -92,7 +92,7 @@ for source in "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$CODE
     esac
     object="$OBJECT_OUT/$(basename "$source").o"
     if stale "$source" "$object"; then
-        "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -w "${INCLUDES[@]}" -MMD -MF "${object%.o}.d" -x c++ -c "$source" -o "$object" ||
+        "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O2 -w "${INCLUDES[@]}" -MMD -MF "${object%.o}.d" -DPLATFORM_DEVICE_ABSENT -x c++ -c "$source" -o "$object" ||
             exit 1
     fi
     OBJECTS+=("$object")

@@ -70,7 +70,7 @@ int layout_device_agrees(const LayoutRequest *request, EngineRecordLayout *layou
     *layout = device_layout;
     return 1;
 }
-#if (defined(__CUDACC__))
+#if !defined(PLATFORM_DEVICE_ABSENT)
 
 PLATFORM_DEVICE_KERNEL(codegen_device_fill, unsigned int *to, unsigned long long count, unsigned int value)
 #if defined(__CUDACC__)

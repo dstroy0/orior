@@ -25,6 +25,10 @@
 // steps before it. This is the same code that keymath_record_encode and key_schedule_record_layout run on the host. The
 // device also arranges the assembly printer, from what asm_printer_ruleset_build kept of it. It checks the result
 // against the layout of the host word for word before the record machine loads it
+//
+// The host pass of a split build compiles the calls of the device, and its device pass compiles the kernels. A build
+// that links no platform of the device sets PLATFORM_DEVICE_ABSENT. Each call then gives the reason "the build has no
+// device"
 
 #include "asm_printer.h"
 #include "code_generator.h"

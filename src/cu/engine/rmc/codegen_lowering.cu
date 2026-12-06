@@ -6,7 +6,7 @@
 #include "../../../../includes/platform/platform_device.h"
 #include "codegen_device_internal.h"
 
-#if (defined(__CUDACC__))
+#if !defined(PLATFORM_DEVICE_ABSENT)
 
 // key_schedule's layout of the encoded program, in one thread (key_schedule_core_record_layout)
 PLATFORM_DEVICE_KERNEL(codegen_layout, KeyScheduleCoreLayout layout, LayoutEnd *ended)

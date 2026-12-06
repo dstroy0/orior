@@ -116,7 +116,7 @@ int ruleset_same(const Ruleset *left, const Ruleset *right)
            ruleset_same_texts(left->building_parameters, right->building_parameters, left->building_parameter_count);
 }
 
-#if (defined(__CUDACC__))
+#if !defined(PLATFORM_DEVICE_ABSENT)
 
 // the read in one thread (ruleset_core_read), as the read sets each line against every line before it. The read stored
 // in device memory and left there as it ended

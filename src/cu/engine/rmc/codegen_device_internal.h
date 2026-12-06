@@ -15,7 +15,7 @@
 #include "embed_types.h"
 
 int layout_same(const EngineRecordLayout *left, const EngineRecordLayout *right);
-#if (defined(__CUDACC__))
+#if !defined(PLATFORM_DEVICE_ABSENT)
 
 // the threads a block of the code generator's kernels runs
 #define CODEGEN_THREADS 256u
@@ -64,11 +64,13 @@ struct CodegenParts
     unsigned long long count[CODEGEN_PARTS];
 };
 
+#if defined(__CUDACC__)
 // the thread's place across the grid
 __device__ static inline unsigned long long codegen_device_thread(void)
 {
     return ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
 }
+#endif
 
 PLATFORM_DEVICE_KERNEL(codegen_device_fill, unsigned int *to, unsigned long long count, unsigned int value);
 

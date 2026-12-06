@@ -74,7 +74,7 @@ for source in "$CODEGEN_CU"/*.cu "$CODEGEN_CU_2"/*.cu "$CODEGEN_CU_2"/../file_de
     object="$OBJECT_OUT/$(basename "$source").o"
     if stale "$source" "$object"; then
         "$FILE_DEFS_CXX" "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -std=c++20 -O1 -w -I "$TOP/src/cu/engine" -I "$TOP/src/cu/engine" "${FILE_DEFS_MMGR_FLAGS[@]}" -I "$CODEGEN" -I "$CODEGEN_CU" \
-            -I "$CODEGEN_CU_2" -I "$HERE" -MMD -MF "${object%.o}.d" -x c++ -c "$source" -o "$object" || exit 1
+            -I "$CODEGEN_CU_2" -I "$HERE" -MMD -MF "${object%.o}.d" -DPLATFORM_DEVICE_ABSENT -x c++ -c "$source" -o "$object" || exit 1
     fi
     OBJECTS+=("$object")
 done

@@ -53,7 +53,7 @@ int asm_printer_ruleset_same(const AsmPrinterRuleset *left, const AsmPrinterRule
     return (same != 0) && (layout_same(&left_program.layout, &right_program.layout) != 0);
 }
 
-#if (defined(__CUDACC__))
+#if !defined(PLATFORM_DEVICE_ABSENT)
 
 // the build in one thread (asm_printer_core_ruleset_build), because the number of each word depends on every word
 // before it. The build stays in device memory as it ended, with pointers of the device. Its arrays for each form far

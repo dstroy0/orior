@@ -7,7 +7,7 @@
 
 #include "../../../../includes/platform/platform.h"
 
-#if (defined(__CUDACC__))
+#if !defined(PLATFORM_DEVICE_ABSENT)
 
 // The lane written on the device, in `device_arena`, which the caller frees. It comes from the step table at
 // `device_steps`, in device memory, and the rest of the sizes of `layout`. The device decides its forms
@@ -434,8 +434,7 @@ int codegen_device_instrs(const EngineRecordLayout *layout, const unsigned int *
     codegen_device_release(&memory);
     return ok;
 }
-#endif
-#if !(defined(__CUDACC__))
+#else
 int codegen_device(const EngineRecordLayout *layout, const AsmPrinterRuleset *text_rules, unsigned int places,
                    const ScheduleCosts *costs, PlatformText *text, VerbaLinea *error)
 {
