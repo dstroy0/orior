@@ -218,7 +218,10 @@ EMBED_INLINE void cli_groups_get(const ToolchainsAddedCtx *args)
                                                 : EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                              .json_read = in, .object = item, .name = "group"),
                            .length_pointer = NULL);
-            int known = group == NULL;
+            // the seen groups hold a name's room each, and a group past it goes unlisted, as a cut one would name
+            // another
+            int known = (group == NULL) ||
+                        (cellul.len(&(CatenaFinitaCfg){.src = group, .cap = CLI_NAME_MAX_LEN}) == CLI_NAME_MAX_LEN);
             unsigned int at = 0u;
             while (!known && (at < seen))
             {
@@ -677,11 +680,11 @@ static int cli_toolchains_add_group_with(const CliToolchainsErrMsgNameCfg *args,
                        .node = cell->read.added, .path_read = cell->read.path, .sorted = 0, .err_msg = args->err_msg);
     }
     g_platform_guard->buf_release(cell->read.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(cell->read.bundled.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;
@@ -731,11 +734,11 @@ static int cli_toolchains_remove_with(const CliToolchainsIdErrMsgCfg *args, CliT
                        .node = cell->read.added, .path_read = cell->read.path, .sorted = 0, .err_msg = args->err_msg);
     }
     g_platform_guard->buf_release(cell->read.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(cell->read.bundled.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done && cli_toolchains_id_err_msg.forget(args);
@@ -795,11 +798,11 @@ static int cli_toolchains_remove_group_with(const CliToolchainsErrMsgNameCfg *ar
                        .node = cell->read.added, .path_read = cell->read.path, .sorted = 0, .err_msg = args->err_msg);
     }
     g_platform_guard->buf_release(cell->read.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(cell->read.bundled.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return done;
@@ -835,11 +838,11 @@ static int cli_toolchains_on_add_with(const CliToolchainsIdFolderCfg *args, CliT
                       EMBED_CALL(cli_list_contains, ToolchainsAddedCtx, .json_read = &cell->read.json,
                                  .list = cell->read.added_tools, .key = "id", .text = args->id);
     g_platform_guard->buf_release(cell->read.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(cell->read.bundled.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), cell->read.bundled.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&cell->read.bundled),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return added;

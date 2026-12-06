@@ -223,3 +223,40 @@ void test_a_readers_toolchain_and_its_empty_group_are_removed_and_the_other_grou
     TEST_ASSERT_TRUE(s_empty_group_removed);
     TEST_ASSERT_EQUAL_STRING("Proof assistants", s_groups_after);
 }
+
+void test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted(void)
+{
+    // the reader's file as the case writes it, its own put back after
+    char path[CLI_PATH_MAX_LEN];
+    char folder[CLI_PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_toolchains_internal.file, CliToolchainsCtx, .name = "user_toolchains.json", .path = path));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_path_out_type_internal.path_parent, CliPathOutTypeCtx, .path = path, .out = folder));
+    unsigned long long kept_size = 0ULL;
+    unsigned char *const kept = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
+                                           .size_pointer = &kept_size, .owner = g_cli_toolchains_owner);
+    static char s_file[CLI_NAME_MAX_LEN * 4u];
+    VerbaLinea text = {s_file, sizeof(s_file), 0ULL};
+    mmgr_line_put(&text, "{\"toolchains\":[],\"groups\":[\"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&text, 'g');
+    }
+    mmgr_line_put(&text, "\",\"Fits\"]}");
+    (void)mmgr_line_finish(&text);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder));
+    cli_unity_file(folder, "user_toolchains.json", s_file);
+    static char s_listed[1u << 14u];
+    VerbaLinea listed = {s_listed, sizeof(s_listed), 0ULL};
+    EMBED_CALL(cli_toolchains_each.groups, CliToolchainsEachCfg, .each = group_recorded, .context = &listed);
+    (void)mmgr_line_finish(&listed);
+    if (kept != NULL)
+    {
+        TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = path,
+                                    .bytes = kept, .size = kept_size));
+        g_platform_guard->buf_release(kept, g_cli_toolchains_owner);
+    }
+    CLI_TEST_ASSERT_CONTAINS("Fits", s_listed);
+    CLI_TEST_ASSERT_NOT_CONTAINS("ggggg", s_listed);
+}

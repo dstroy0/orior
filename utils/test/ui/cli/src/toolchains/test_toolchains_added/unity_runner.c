@@ -19,6 +19,7 @@ extern void test_the_readers_groups_come_after_oriors_own(void);
 extern void test_a_group_containing_a_tool_stays(void);
 extern void test_a_toolchain_impero_has_is_not_removed(void);
 extern void test_a_readers_toolchain_and_its_empty_group_are_removed_and_the_other_group_stays(void);
+extern void test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted(void);
 
 
 /*=======Mock Management=====*/
@@ -106,6 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_readers_toolchain_and_its_empty_group_are_removed_and_the_other_group_stays");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -121,6 +124,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_group_containing_a_tool_stays, "test_a_group_containing_a_tool_stays", 206);
   run_test(test_a_toolchain_impero_has_is_not_removed, "test_a_toolchain_impero_has_is_not_removed", 212);
   run_test(test_a_readers_toolchain_and_its_empty_group_are_removed_and_the_other_group_stays, "test_a_readers_toolchain_and_its_empty_group_are_removed_and_the_other_group_stays", 219);
+  run_test(test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted, "test_a_group_of_the_readers_file_past_a_names_room_goes_unlisted", 227);
 
   return UNITY_END();
 }
