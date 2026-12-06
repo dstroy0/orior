@@ -64,7 +64,9 @@ the one `--monitor` or `ORIOR_TEST_MONITOR` numbers, and sends it every command 
 command line, each that acts in the window pictured; its report is in
 `build/ui_test/cli_sweep/<time>/cli_sweep.md`. The command line's Unity suites run under `cli test`.
 `.github/workflows/ui.yml` runs the checks and the suites on each pull request, beside CodeQL and
-SonarQube Cloud.
+SonarQube Cloud. `.github/workflows/bounds.yml` keeps each copy of a text by its own length to the
+room of its place, by `utils/maint/source/bounds_check.py`. A copy that its types do not show to
+fit needs a row of `utils/maint/source/bounds_read.tsv`, which says why a person found it sound.
 
 ## Running it
 

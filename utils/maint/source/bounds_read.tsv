@@ -1,0 +1,278 @@
+# The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
+# separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
+# the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
+# unread ceiling: 221
+includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	unread	-	no one read it yet
+includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
+includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	unread	-	no one read it yet
+includes/platform/windows/windows_registry.c	cli_registry_expand	args->out	args->text	1	unread	-	no one read it yet
+includes/platform/windows/windows_system.c	cli_temp_folder	args->folder_out	"."	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db.c	cli_compile_stamp	args->stamped->path	args->path	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db.c	cli_walked_below	below.pending[0].path	args->top	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db.c	cli_found_append	args->found->path[args->found->count]	args->path	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db.c	cli_tail_each	below	args->folder	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db.c	cli_index_each	newest->index	path	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_cmake.c	cli_slashed_init	slashed	text	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_cmake.c	cli_entry_init	file	args->path	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	top	root	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	args->path_out	joined + top_length + 1u	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_flags.c	cli_flags_lift	path	saved	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_flags.c	cli_flags_read	saved.root	root	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_gather.c	cli_compiler_note	args->database->compiler[place]	args->compiler	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_gather.c	cli_project_append	args->gather->project[at].project	args->project	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_look.c	cli_compile_db_refresh_run	s_cache.root	args->root	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_program.c	cli_same	args->out	args->path	1	unread	-	no one read it yet
+ui/cli/src/builds/gradle_build.c	gradle_catalog_visit	catalogs->name[catalogs->count]	args->name	1	unread	-	no one read it yet
+ui/cli/src/builds/maven_complete.c	complete_folder_visit	at + folders->base_size	args->name	1	unread	-	no one read it yet
+ui/cli/src/builds/maven_model.c	cli_maven_program	at	args->folder	1	unread	-	no one read it yet
+ui/cli/src/bundle/plugins_bundle.c	cli_locale_each	locales->tag[locales->count]	args->name	1	unread	-	no one read it yet
+ui/cli/src/code/git_clone.c	cli_progress_emit	args->progress->fatal	text + 7	1	bounded	5bdfe77af1570522	text is a bounded line of CLI_GIT_PROGRESS, the room of fatal
+ui/cli/src/code/git_repositories.c	cli_git_repositories	search->pending[0].path	args->root	1	unread	-	no one read it yet
+ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	args->root	1	unread	-	no one read it yet
+ui/cli/src/code/git_run.c	cli_git_adjacent	above	args->root	1	unread	-	no one read it yet
+ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	above	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths.c	cli_py_paths_in	args->py->file	args->file	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths_eval.c	cli_parents	at_text	EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py, .at = args->py->value[args->values.first + index])	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths_eval.c	cli_parents	at_text	(length == 0ULL) ? "" : up_text	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths_eval.c	cli_folder_each	folders->text + folders->used	args->name	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths_eval.c	cli_py_upward	at_text	args->path	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	top	root	1	unread	-	no one read it yet
+ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	head.root	root	1	unread	-	no one read it yet
+ui/cli/src/code/symbols.c	cli_leaf_declare	read_state->read_text + type_at	args->type	1	unread	-	no one read it yet
+ui/cli/src/code/symbols.c	cli_walk_begun_job	root	g_cli_tree_root	1	unread	-	no one read it yet
+ui/cli/src/code/symbols.c	cli_tree_rooted_job	g_cli_tree_root	root	1	unread	-	no one read it yet
+ui/cli/src/code/symbols_effect.c	cli_effect_include_run	args->out	stored_path	1	unread	-	no one read it yet
+ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	unread	-	no one read it yet
+ui/cli/src/code/symbols_signature.c	cli_signature_tree_type	args->signature->needle	path	1	unread	-	no one read it yet
+ui/cli/src/code/symbols_signature.c	cli_signature_heads	head->path	path	1	unread	-	no one read it yet
+ui/cli/src/code/symbols_table.c	cli_branch_exists	above	args->path	1	unread	-	no one read it yet
+ui/cli/src/command_line/at_terminal.c	at_terminal_test_file	found->last	args->test->file	1	unread	-	no one read it yet
+ui/cli/src/command_line/catalog.c	cli_catalog_text	args->catalog->text + at	args->text	1	unread	-	no one read it yet
+ui/cli/src/command_line/catalog.c	cli_values_append	args->values_out->key[at]	args->key	1	unread	-	no one read it yet
+ui/cli/src/command_line/catalog.c	cli_values_append	args->values_out->text + args->values_out->used	args->value	1	unread	-	no one read it yet
+ui/cli/src/command_line/catalog_jobs.c	cli_view	args->jobs->paths.path[*seen]	path	1	unread	-	no one read it yet
+ui/cli/src/command_line/catalog_lists.c	cli_entry_each	entries->name[place]	name	1	unread	-	no one read it yet
+ui/cli/src/command_line/catalog_read.c	cli_find_dir	args->found	dir	1	unread	-	no one read it yet
+ui/cli/src/command_line/cli_words.c	cli_words_append	args->words_words_pointer->text + args->words_words_pointer->used	args->word_text	1	unread	-	no one read it yet
+ui/cli/src/command_line/command_line_console.c	cli_file_word	supplied	args->word_text	1	unread	-	no one read it yet
+ui/cli/src/command_line/command_line_run.c	run_launch	args->outcome->text + args->outcome->used	arguments[at]	1	unread	-	no one read it yet
+ui/cli/src/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	unread	-	no one read it yet
+ui/cli/src/command_line/notices.c	notices_built	positioned	args->text	1	unread	-	no one read it yet
+ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.key	args->key_out	1	bounded	8da9e0a5ba1902f2	the call writes key_out just above as a line of CLI_COMMS_KEY, the key's room
+ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.name	args->name	1	bounded	f2a23e90b49a9532	both callers, in reach.c, name the part with a literal
+ui/cli/src/comms/cli_comms.c	cli_comms_register_run	name	grant	1	bounded	c93d7823a7386bb2	both callers, in reach.c, grant the literals command and answer/*
+ui/cli/src/comms/cli_comms.c	cli_comms_name_get_run	args->name_out	part.name	1	bounded	2f698e88fde6e609	the contract sizes name_out for CLI_NAME_MAX_LEN, part.name's own room
+ui/cli/src/comms/cli_comms.c	cli_comms_listen_run	place.pattern	args->channel	1	bounded	4fe9b843c4fc02b8	comms_channel_fits refuses a channel past a name's room at the call's start
+ui/cli/src/comms/cli_comms.c	comms_traffic_get	made.name	args->channel	1	bounded	1ce9f2a0b0d9613f	the send and the transfer, its two callers, check the channel with comms_channel_fits first
+ui/cli/src/comms/interface_client.c	cli_ipc_next	args->channel_out	entry->channel	1	bounded	edd59def542d9f3c	the entry's channel is a bounded line of CLI_NAME_MAX_LEN, and the contract and its one caller give that room
+ui/cli/src/comms/interface_client.c	cli_ipc_next	args->from	entry->from	1	bounded	0302f428eb89e931	the entry's from is a bounded line of CLI_NAME_MAX_LEN, and the contract and its one caller give that room
+ui/cli/src/comms/interface_serve.c	serve_recv	entry->channel	args->channel	1	bounded	f04eca80e4ff6111	the comms' send refuses a channel past a name's room before it calls a listener
+ui/cli/src/comms/interface_serve.c	serve_recv	entry->from	args->from	1	bounded	fb15d1a773d10ab4	from is the sender's name, a part's name of CLI_NAME_MAX_LEN
+ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_cli_ipc_served.address	1	unread	-	no one read it yet
+ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_cli_ipc_served.address	2	unread	-	no one read it yet
+ui/cli/src/databases/db_open.c	cli_db_connect	open->root	args->root	1	unread	-	no one read it yet
+ui/cli/src/databases/db_open.c	cli_db_connect	open->password	args->password	1	bounded	503f78229104e3a8	the call refuses a password past its room at its start
+ui/cli/src/databases/db_results.c	results_row	column->type	column_type	1	bounded	e4dd766a4d2448e6	a literal: integer, real or text
+ui/cli/src/databases/db_results.c	cli_db_results_begin	results->done	results->has_done ? args->tag : ""	1	unread	-	no one read it yet
+ui/cli/src/databases/db_run.c	run_work	running->transaction	EMBED_CALL(cli_db_internal.link_transaction, CliDbCtx, .link_read = link)	1	bounded	89477cf5ba9c1007	link_transaction gives a literal: open, failed or idle
+ui/cli/src/databases/mysql_sign.c	sign_seal	secret	args->password	1	unread	-	no one read it yet
+ui/cli/src/databases/mysql_sign.c	sign_switch	answer	password	1	unread	-	no one read it yet
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.host	args->host	1	unread	-	no one read it yet
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.user	args->user	1	unread	-	no one read it yet
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args->password	1	unread	-	no one read it yet
+ui/cli/src/databases/pg_rows.c	cli_pg_finish	args->tag	done_tag	1	bounded	f67820855f1f8d9d	the one caller gives a tag of CLI_DB_TAG, done_tag's room, as pg.h states
+ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host	1	unread	-	no one read it yet
+ui/cli/src/debug/dap_start.c	cli_dap_start	dap->path	args->path	1	unread	-	no one read it yet
+ui/cli/src/debug/debug_find.c	cli_debug_build_program	args->program	args->made->program	1	unread	-	no one read it yet
+ui/cli/src/debug/debug_find.c	cli_debug_build	keys[1]	args->language	1	unread	-	no one read it yet
+ui/cli/src/debug/debug_find.c	cli_debug_build	args->program	out	1	unread	-	no one read it yet
+ui/cli/src/debug/debug_processes.c	processes_text_store	args->listing->text + at	args->text	1	unread	-	no one read it yet
+ui/cli/src/debug/debug_start.c	start_parent_language_run	args->language	session->info.language	1	unread	-	no one read it yet
+ui/cli/src/debug/debug_start.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	unread	-	no one read it yet
+ui/cli/src/debug/recording_read.c	cli_recording_read	recording->path	args->path	1	unread	-	no one read it yet
+ui/cli/src/debug/recording_replay.c	cli_replay_full	args->full	g_cli_replay->root	1	unread	-	no one read it yet
+ui/cli/src/debug/recording_request.c	cli_recording_begin	g_cli_replay->root	args->root	1	unread	-	no one read it yet
+ui/cli/src/deploy/deploy_tar.c	tar_header	args->header	args->name	1	unread	-	no one read it yet
+ui/cli/src/deploy/devcontainer.c	cli_devcontainer_find	args->file	found_read.min	1	unread	-	no one read it yet
+ui/cli/src/deploy/devcontainer_plan.c	cli_plan_append	args->plan->text + at	args->text	1	unread	-	no one read it yet
+ui/cli/src/deploy/devcontainer_read.c	cli_plan_read	base	root	1	unread	-	no one read it yet
+ui/cli/src/deploy/devcontainer_up.c	cli_compose_up	container	output	1	unread	-	no one read it yet
+ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	full	1	unread	-	no one read it yet
+ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	above	1	unread	-	no one read it yet
+ui/cli/src/editor/archive_path.c	cli_archive_split	args->inner	rest	1	unread	-	no one read it yet
+ui/cli/src/editor/archive_path.c	cli_text_store	args->found->text + at	args->text	1	unread	-	no one read it yet
+ui/cli/src/editor/archive_path.c	cli_archive_open	args->descent->name	base	1	unread	-	no one read it yet
+ui/cli/src/editor/archive_path.c	cli_archive_list	prefix	args->path	1	unread	-	no one read it yet
+ui/cli/src/editor/bridge.c	cli_file_each	files->file[files->count].name	args->name	1	unread	-	no one read it yet
+ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->index.path	args->path	1	unread	-	no one read it yet
+ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->key	args->key	1	unread	-	no one read it yet
+ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->path	args->path	1	unread	-	no one read it yet
+ui/cli/src/editor/document_branch_color.c	branch_find	text	leaves->ended	1	unread	-	no one read it yet
+ui/cli/src/editor/document_branch_reads.c	colored_by_owned	one->grammar	args->grammar	1	unread	-	no one read it yet
+ui/cli/src/editor/document_store.c	cli_stored_init	one->key	key	1	unread	-	no one read it yet
+ui/cli/src/editor/editorconfig.c	cli_folders_read	relative	inside	1	bounded	f11a357cc1a487f6	inside ends the file's path, and the one caller, the view, refuses a path past a path's room
+ui/cli/src/editor/files_list.c	cli_entry_text_store	args->listing->text + at	args->text	1	unread	-	no one read it yet
+ui/cli/src/editor/files_list.c	cli_entries_alloc	text	args->listing->text + one->name	1	unread	-	no one read it yet
+ui/cli/src/editor/files_list.c	cli_entries_alloc	text + name	args->listing->text + one->path	1	unread	-	no one read it yet
+ui/cli/src/editor/files_paste.c	cli_paste_free	args->path_out	numbered	1	unread	-	no one read it yet
+ui/cli/src/editor/files_paste.c	cli_pending_append	args->pending->text + args->pending->used	args->source	1	bounded	7d9211d7d1883657	the call checks both lengths against the pending text's room just above
+ui/cli/src/editor/files_paste.c	cli_pending_append	args->pending->text + args->pending->used + source_length	args->target	1	bounded	ef10da3f3b5cda61	the call checks both lengths against the pending text's room just above
+ui/cli/src/editor/files_paste.c	cli_pending_name	pending->names + pending->names_used	args->name	1	unread	-	no one read it yet
+ui/cli/src/editor/files_paste.c	cli_paste_walk	from	pair	1	bounded	2f29165d9f3ec1d0	each pair is the walk's paths, path buffers or bounded lines of a path's room
+ui/cli/src/editor/files_paste.c	cli_paste_walk	to	pair + cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = CLI_POOL_BYTES}) + 1	1	bounded	ec98f85e1dfe2925	each pair is the walk's paths, path buffers or bounded lines of a path's room
+ui/cli/src/editor/files_seen.c	walk_pending	cell	args->path	1	unread	-	no one read it yet
+ui/cli/src/editor/files_seen.c	cli_files_ignored_read	input + used	args->paths[at]	1	unread	-	no one read it yet
+ui/cli/src/editor/files_seen.c	cli_files_warm	s_root	args->root	1	unread	-	no one read it yet
+ui/cli/src/editor/highlight_line.c	cli_step	args->work_state->stack[args->coloring->depth]	name	1	unread	-	no one read it yet
+ui/cli/src/editor/highlight_store.c	cli_grammar_store	grammar.key	args->key	1	unread	-	no one read it yet
+ui/cli/src/editor/latex_read.c	cli_tex_names_get	args->file	start + root	1	bounded	27a0a878f5527939	start is a bounded line of a path's room, the room the call writes args->file in
+ui/cli/src/editor/watch.c	cli_change_append	args->changes->text + args->changes->used	args->path	1	unread	-	no one read it yet
+ui/cli/src/editor/watch.c	cli_watch_start	s_watching.root	args->root	1	unread	-	no one read it yet
+ui/cli/src/editor/watch.c	cli_watch_gathered_get	s_watching.root	args->root	1	unread	-	no one read it yet
+ui/cli/src/machine/home.c	cli_home_file_ensure	folder	path	1	unread	-	no one read it yet
+ui/cli/src/machine/report.c	cli_strike	forms[form]	args->found	1	unread	-	no one read it yet
+ui/cli/src/machine/report.c	cli_report_scrub	struck	args->text	1	unread	-	no one read it yet
+ui/cli/src/machine/report_file.c	cli_file_by_gh	url_buf	last + 1	1	bounded	a41871f30a5da3c1	last points inside the url, a room of CLI_REPORT_URL as url_buf
+ui/cli/src/machine/settings.c	cli_chain_step	full	next	1	unread	-	no one read it yet
+ui/cli/src/machine/settings_chain_text.c	cli_settings_chain_read	args->chain->file[args->chain->files]	file	1	unread	-	no one read it yet
+ui/cli/src/machine/settings_sync.c	cli_settings_sync_files	dir	s_transferred[at]	1	unread	-	no one read it yet
+ui/cli/src/machine/settings_sync_import.c	cli_settings_sync_alloc	allocating->from	args->from	1	unread	-	no one read it yet
+ui/cli/src/machine/settings_sync_undo.c	cli_allocating_read	args->allocating->id	id	1	bounded	0ee7e996d1d3a49d	the call refuses an id past its room just above
+ui/cli/src/machine/settings_sync_undo.c	cli_allocating_read	args->allocating->from	from	1	bounded	505742520e12811f	the call refuses a folder past its room just above
+ui/cli/src/machine/settings_sync_undo.c	cli_allocating_read	args->allocating->place[args->allocating->files]	place	1	bounded	a1202908156241a9	the call refuses a place past its room just above
+ui/cli/src/machine/settings_sync_undo.c	cli_allocating_each	saved->name	args->name	1	bounded	587d012d3d2507e1	the call skips a name of 64 bytes or more above, and the name's room is 64
+ui/cli/src/machine/state.c	cli_json_file_each	files->name[place]	name	1	unread	-	no one read it yet
+ui/cli/src/machine/trust_code.c	cli_trust_own_code	one->tree	args->tree	1	unread	-	no one read it yet
+ui/cli/src/machine/trust_code.c	cli_trust_git_words	folder	args->tree	1	unread	-	no one read it yet
+ui/cli/src/notebooks/jupyter_specs.c	jupyter_entry	listing->entries[listing->entry_count]	args->name	1	bounded	162edc2bb8d374f1	the call checks the name below CLI_KERNEL_ENTRY, the entry's room, just above
+ui/cli/src/notebooks/jupyter_wire.c	jupyter_sign	block	args->key	1	unread	-	no one read it yet
+ui/cli/src/notebooks/zmtp.c	cli_zmtp_greet	&ready[at]	args->type	1	unread	-	no one read it yet
+ui/cli/src/plugins/plugins.c	cli_user_each	user->name[place]	name	1	unread	-	no one read it yet
+ui/cli/src/plugins/plugins.c	plugins_code_each	code->folder	folder	1	unread	-	no one read it yet
+ui/cli/src/plugins/plugins_tables.c	cli_plugins_set_tree	s_tree	args->root	1	unread	-	no one read it yet
+ui/cli/src/plugins/validate.c	validate_options	name	lift + 2	1	unread	-	no one read it yet
+ui/cli/src/plugins/validate_report.c	cli_validate_finding_append	args->work->finding_text + put->lifted	lifted	1	unread	-	no one read it yet
+ui/cli/src/plugins/validate_run.c	validate_fill	runs	args->program	1	unread	-	no one read it yet
+ui/cli/src/plugins/validate_tool.c	tool_look	look->ids[at]	tool->id	1	bounded	b5bbc61be6b03486	the call returns on an id of CLI_NAME_MAX_LEN or more just above
+ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	unread	-	no one read it yet
+ui/cli/src/print/font_families.c	cli_walk_each	walk->found	path	1	unread	-	no one read it yet
+ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	unread	-	no one read it yet
+ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	unread	-	no one read it yet
+ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	args->path	1	unread	-	no one read it yet
+ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	"."	1	unread	-	no one read it yet
+ui/cli/src/programs/binary_elf.c	cli_on_queue	one->name	args->name	1	bounded	fa356822bfe09203	each name is a needed name that the read of the ELF caps at a name's room
+ui/cli/src/programs/binary_elf.c	cli_on_queue	one->by	args->by	1	bounded	01bd7c51af74ee8c	by is a queued library's name or the program's file name, which a file system holds to 255 bytes
+ui/cli/src/programs/binary_elf.c	cli_on_queue	one->origin	args->origin	1	bounded	669f27f8d6aaaf03	each caller gives a local of a path's room
+ui/cli/src/programs/binary_elf.c	cli_on_queue	one->paths	(args->dynamic->runpath[0] != '\0') ? args->dynamic->runpath : args->dynamic->rpath	1	bounded	fe999b5eb4bfcc8d	rpath and runpath are bounded lines of twice a path's room, the room of paths
+ui/cli/src/programs/binary_ld.c	cli_included_each	included->names[place]	args->name	1	unread	-	no one read it yet
+ui/cli/src/programs/binary_ld.c	cli_included_each	args->folders[count]	from	1	unread	-	no one read it yet
+ui/cli/src/programs/binary_ld.c	cli_binary_linux_folders	folders[count]	s_system[at]	1	unread	-	no one read it yet
+ui/cli/src/programs/binary_report.c	cli_binary_copy_adjacent	folder	args->path	1	unread	-	no one read it yet
+ui/cli/src/programs/disasm_verify_read.c	read_one_spelling	args->out	args->mnemonic	1	unread	-	no one read it yet
+ui/cli/src/programs/executables.c	cli_cargo_target	out	target	1	unread	-	no one read it yet
+ui/cli/src/programs/executables.c	cli_dotnet_artifact	artifact	args->out	1	unread	-	no one read it yet
+ui/cli/src/programs/executables.c	cli_executables_init	folder	args->root	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_advice.c	cli_pyinstaller_warn	args->folder_out	"."	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_cargo.c	cargo_key_read	args->package	value	1	bounded	1fb6e341b246fdf3	the call returns on a name past a name's room just above
+ui/cli/src/programs/executables_cargo.c	cargo_key_read	is_name ? bins->name[last] : bins->path[last]	value	1	bounded	fd9bd9b834dc2eed	the call returns on a name past a name's room above, and a path's value holds a path's room
+ui/cli/src/programs/executables_cargo.c	cargo_bins_listed	bins->reserved[bins->allocations]	trimmed	1	bounded	62ef676f09286ad0	trimmed ends path, a bounded line of a path's room
+ui/cli/src/programs/executables_cmake.c	cli_index_each	index->last	args->name	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_cmake.c	cli_cmake_artifact	args->out	artifact	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_compare.c	cli_executables_compare_build	slug	args->id	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_compare.c	cli_executables_run_command	full	args->root	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_go.c	cli_go_mains	package	inner	1	bounded	47d0872635cd46d8	inner ends a found path of a path's room
+ui/cli/src/programs/executables_go.c	cli_go_mains	args->mains->name[args->mains->count]	name	1	bounded	96123e268eaeb0cc	name is a path's last part, which a file system holds to 255 bytes
+ui/cli/src/programs/executables_jobs.c	cli_folder_get	folder	args->root	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_jobs.c	cli_folder_get	args->out	"."	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_read.c	cli_executables_pending_append	args->walk->pending[args->walk->pending_count]	args->path	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_read.c	cli_executables_found_append	args->walk->found[args->walk->found_count]	args->path	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_read.c	cli_found_append	one->script	args->script	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_read.c	cli_found_append	one->name	args->name	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_read.c	cli_script_text_read	folder	root	1	unread	-	no one read it yet
+ui/cli/src/programs/sea_build.c	cli_slash	slashed	args->path	1	unread	-	no one read it yet
+ui/cli/src/programs/sea_build.c	cli_fail	args->made	args->output	1	unread	-	no one read it yet
+ui/cli/src/requests/requests_ready.c	ready_init	args->sent->url	scheme	1	unread	-	no one read it yet
+ui/cli/src/runs/qry.c	cli_view	view.path	args->path	1	unread	-	no one read it yet
+ui/cli/src/runs/qry.c	cli_qry_append_run	s_member	args->path	1	unread	-	no one read it yet
+ui/cli/src/runs/qry.c	cli_qry_join_run	args->path_out	joined ? s_window : ""	1	unread	-	no one read it yet
+ui/cli/src/runs/qry.c	cli_qry_join_window_run	s_window	s_windowed ? args->path : ""	1	unread	-	no one read it yet
+ui/cli/src/runs/query_jobs.c	jobs_program	path	found	1	unread	-	no one read it yet
+ui/cli/src/runs/run_file.c	cli_ways	keys[1]	args->language	1	unread	-	no one read it yet
+ui/cli/src/runs/runner.c	cli_text_store	at	args->text	1	unread	-	no one read it yet
+ui/cli/src/runs/runner.c	cli_command_folder	args->command->folder	args->folder	1	unread	-	no one read it yet
+ui/cli/src/runs/runner_command.c	cli_for_bash	args->out	args->value	1	unread	-	no one read it yet
+ui/cli/src/runs/runner_command.c	cli_arg_when	cell->filled[now]	args->value	1	unread	-	no one read it yet
+ui/cli/src/runs/runner_command.c	cli_displayed_set	args->displayed_out	args->word_text	1	unread	-	no one read it yet
+ui/cli/src/runs/runner_run.c	cli_created_written	args->created_out	args->made->file	1	unread	-	no one read it yet
+ui/cli/src/runs/runner_start.c	cli_run_unpinned	run->root	args->root	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_check_files.c	check_files_language	one->id	args->id	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_check_files.c	cli_servers_check_files	text + used	full	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_check_one.c	received_waited_job	wait->key	change->key	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_check_one.c	cli_servers_wait_on_run	s_wait[args->checker].key	args->key	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_edits.c	edits_file	args->editing->edited[file]	args->path	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_own.c	cli_servers_check_tree_own	job + at_byte	path	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_request.c	request_items_alloc	text	one->type	1	unread	-	no one read it yet
+ui/cli/src/servers/servers_start.c	start_spec	args->spec->id_extension[args->spec->ids]	key	1	bounded	082b6ee4ce694835	the call checks the key against id_extension's room just above
+ui/cli/src/tests/cargo_binary.c	binary_line	args->program	executable	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_binary.c	binary_build	args->full	one->full	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_found.c	found_visit	args->walk->seen_text + args->walk->seen_used	args->file	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	args->package	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	folder	args->package	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	folder	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_run.c	run_tree_path	full	path	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_targets.c	found_first	first->name	args->name	1	bounded	a03a0b86c3d44646	the callers give names capped at a name's room: entries, listings, the package name and a literal
+ui/cli/src/tests/cargo_targets.c	found_first	first->path	args->path	1	bounded	c92908df21a7735b	the callers give bounded lines of a path's room, entries' joined paths and a literal
+ui/cli/src/tests/cargo_targets.c	found_entry	entry->name	args->name	1	bounded	ce1ad4e728865eeb	a folder entry's name, which a file system holds to 255 bytes
+ui/cli/src/tests/cargo_targets.c	found_setting_put	args->path_out	value	1	bounded	740b4e35fff9eeb1	value holds a path's room, the room of lib's path
+ui/cli/src/tests/cargo_targets.c	found_setting_put	last->name	value	1	bounded	f0894226482c9015	the call copies a name only where it fits its room
+ui/cli/src/tests/cargo_targets.c	found_setting_put	last->path	value	1	bounded	497e2a9802b46bb5	value holds a path's room, the room of path
+ui/cli/src/tests/test_python.c	python_file	junit + 11	worker->report	1	bounded	cfe3786a7aad6a31	junit holds a path's room and 16 more, and report a path's room
+ui/cli/src/tests/test_runs.c	cli_test_runs_start	run->root	root	1	unread	-	no one read it yet
+ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	required	from	1	bounded	d0e361edc5e07687	the one caller, in servers_checkers.c, gives a name below CLI_NAME_MAX_LEN
+ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	args->id_out	tool_id	1	unread	-	no one read it yet
+ui/cli/src/toolchains/checkers_read.c	cli_key	args->key_out	args->path	1	unread	-	no one read it yet
+ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[args->findings->files]	args->path	1	unread	-	no one read it yet
+ui/cli/src/toolchains/checkers_read.c	cli_checkers_file	args->findings->path[0]	args->path	1	unread	-	no one read it yet
+ui/cli/src/toolchains/envs_resolve.c	cli_envs_resolve	folder	args->root	1	unread	-	no one read it yet
+ui/cli/src/toolchains/envs_resolve.c	cli_envs_resolve	args->environment->place	args->place	1	unread	-	no one read it yet
+ui/cli/src/toolchains/format.c	cli_plugin_each	choice->id	args->plugin->id	1	unread	-	no one read it yet
+ui/cli/src/toolchains/format.c	cli_format_language_get	args->id	choice.id	1	unread	-	no one read it yet
+ui/cli/src/toolchains/format.c	cli_format_tool	args->program	named	1	unread	-	no one read it yet
+ui/cli/src/toolchains/format.c	cli_format_edition_get	args->edition	"2021"	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains.c	cli_toolchains_matches	left	args->pattern	1	bounded	0a3cff01b7197d52	the one caller gives a part cut to a name's room
+ui/cli/src/toolchains/toolchains.c	cli_toolchains_matches	right	args->name	1	bounded	bc8b9bb644ffedd1	a folder entry's name, which a file system holds to 255 bytes
+ui/cli/src/toolchains/toolchains.c	cli_toolchains_key_get	args->key	args->dir	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_added.c	cli_groups_get	s_seen[seen]	group	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_chosen.c	cli_toolchains_on_choose_run	args->folder	supplied	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_find.c	cli_set	args->found->program	args->program	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_find.c	cli_set	args->found->folder	args->program	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_own.c	cli_toolchains_own	args->folder	full	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_own.c	cli_toolchains_add_to_path	args->folder	found.folder	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_path.c	cli_toolchains_set_tree	s_tree	args->root	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_path.c	cli_shell_read_stored	s_shell_path	retained->text	1	bounded	27d005eec6f5e75c	the shell's read holds CLI_PATH_TEXT less one byte and ends it, s_shell_path's room
+ui/cli/src/toolchains/toolchains_path.c	cli_shell_asked	args->path	s_shell_path	1	bounded	a284d4319e940bc1	both callers ask with CLI_PATH_TEXT, s_shell_path's room
+ui/cli/src/toolchains/toolchains_path.c	cli_chosen_each	chosen->folders[chosen->count]	args->folder	1	unread	-	no one read it yet
+ui/query/src/commands_list.c	query_names_walk	stem	args->name	1	unread	-	no one read it yet
+ui/query/src/learn/cross.c	query_list_carried	s_other.qry	args->latest	1	unread	-	no one read it yet
+ui/query/src/learn/learn_files.c	query_words_text	text	args->text	1	unread	-	no one read it yet
+ui/query/src/learn/learn_steps.c	query_offline_files	args->machine	files->machine	1	unread	-	no one read it yet
+ui/query/src/learn/learn_steps.c	query_offline_files	args->costs	files->costs	1	unread	-	no one read it yet
+ui/query/src/learn/learn_steps.c	query_offline_files	args->record	files->record	1	unread	-	no one read it yet
+ui/query/src/learn/pairs.c	query_identity_writer	&s_writer_setting[at]	args->fields[field]	1	unread	-	no one read it yet
+ui/query/src/learn/pairs_modes.c	query_text_identity	run_folder	folder	1	unread	-	no one read it yet
+ui/query/src/runs/query_run.c	query_run_writer	args->run->writer.qry	args->qry	1	bounded	6043e0f82f57f1dd	the callers give context->open, the QRY variable read in a path's room, or a full path of the same room
+ui/query/src/runs/query_run.c	query_run_writer	args->run->writer.top	root	1	bounded	5129a0819a03d734	root is the context's s_root, of QUERY_PATH_MAX_LEN
+ui/query/src/runs/query_run.c	query_run_start	run->folder	args->folder	1	unread	-	no one read it yet
+ui/query/src/runs/query_run.c	query_run_read	args->run->read.path[args->run->read.count]	args->paths_characters[at]	1	unread	-	no one read it yet
+ui/query/src/runs/query_run.c	query_run_leave	args->run->left.path[args->run->left.count]	args->paths_characters[at]	1	unread	-	no one read it yet
+ui/query/src/runs/retention.c	query_folder_level	args->all->found[at]	args->folder	1	unread	-	no one read it yet
+ui/query/src/runs/retention.c	query_writer_get	writer->qry	args->qry	1	unread	-	no one read it yet
+ui/query/src/runs/retention.c	query_writers_read	names[rates]	name	1	unread	-	no one read it yet
+ui/query/src/runs/retention.c	query_retention_folder	newest_path	(list_entries.count != 0u) ? list_entries.path[0] : ""	1	unread	-	no one read it yet
+ui/query/src/runs/retention_part.c	query_on_the_part	plain	args->apps	1	unread	-	no one read it yet
+ui/query/src/runs/run_folder.c	query_by_name	args->name_out	base	1	unread	-	no one read it yet
+ui/query/src/runs/run_folder.c	query_open	args->named	args->qry_path	1	unread	-	no one read it yet
+ui/query/src/runs/run_folder.c	query_latest_run	args->found	named	1	unread	-	no one read it yet
+ui/query/src/runs/writer_records.c	query_writer_records_import_list	names	args->list_entries	1	unread	-	no one read it yet
+ui/query/src/tools/query_programs.c	query_cl_install	s_walk.folder	s_bases[base]	1	unread	-	no one read it yet
+ui/query/src/tools/query_programs.c	query_cl_install	args->path	s_walk.found	1	unread	-	no one read it yet

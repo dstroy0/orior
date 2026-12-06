@@ -1,0 +1,60 @@
+# orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+# SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#
+# Each copy of a text by its own length, kept to the room of its place, by utils/maint/source/bounds_check.py. It runs
+# on each push to main and each pull request that changes C under ui or includes, or the check itself.
+#
+# The check reads each C file through clang's own library, from the system's LLVM, and needs no build. A copy whose
+# types show that it fits passes. Each other copy needs a row of utils/maint/source/bounds_read.tsv. The job fails
+# where a copy has no row, where a bounded copy changed since its read, or where a file does not read.
+
+name: bounds
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ui/**/*.c"
+      - "ui/**/*.h"
+      - "includes/**/*.c"
+      - "includes/**/*.h"
+      - "utils/maint/source/bounds_check.py"
+      - "utils/maint/source/bounds_read.tsv"
+      - "utils/maint/engine/clangd_database.py"
+      - "utils/tools/**"
+      - ".github/workflows/bounds.yml"
+  pull_request:
+    paths:
+      - "ui/**/*.c"
+      - "ui/**/*.h"
+      - "includes/**/*.c"
+      - "includes/**/*.h"
+      - "utils/maint/source/bounds_check.py"
+      - "utils/maint/source/bounds_read.tsv"
+      - "utils/maint/engine/clangd_database.py"
+      - "utils/tools/**"
+      - ".github/workflows/bounds.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch stops the run it makes stale.
+concurrency:
+  group: bounds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bounds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # clang's library, its own headers and its Python binding, for the system's python3
+      - name: clang's library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-clang-18 libclang-18-dev
+
+      - name: Each copy of a text by its own length
+        run: python3 -I utils/maint/source/bounds_check.py
