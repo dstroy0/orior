@@ -153,7 +153,10 @@ EMBED_INLINE void cli_requires_list(const EnvsCtx *args)
     {
         if ((place == rest.length) || (rest.at[place] == ',') || (rest.at[place] == ';'))
         {
-            EMBED_CALL(cli_add, EnvsCtx, .required = args->required, .name = (CliSpan){rest.at + from, place - from});
+            // a name of the list trimmed, since a space after the `=` or a comma would end it before it starts
+            EMBED_CALL(cli_add, EnvsCtx, .required = args->required,
+                       .name = EMBED_CALL(cli_purpose_lines_span.purpose_trim, CliPurposeLinesSpanCfg,
+                                          .span = (CliSpan){rest.at + from, place - from}));
             from = place + 1ULL;
         }
     }
@@ -194,7 +197,9 @@ EMBED_INLINE void cli_setup_read(const EnvsCtx *args)
             }
             EMBED_CALL(cli_requires_list, EnvsCtx, .required = args->required, .span = rest);
         }
-        else if (allocating && (line.length > 0ULL) && ((line.at[0] == ' ') || (line.at[0] == '\t')))
+        // A line gets here only where its trimmed span holds a byte, and so the line itself is never empty
+        else if (allocating && (line.length > 0ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
+                 ((line.at[0] == ' ') || (line.at[0] == '\t')))
         {
             EMBED_CALL(cli_add, EnvsCtx, .required = args->required, .name = trimmed);
         }
