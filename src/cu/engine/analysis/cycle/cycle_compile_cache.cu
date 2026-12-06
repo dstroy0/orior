@@ -1,7 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cycle_compile_cache.cu: the cache, the compile and the link, and the PTX header
+// cycle_compile_cache.cu: the compile and the link, and the PTX header. The images that they build go in the cache of
+// the device (platform_device.h)
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "../../engine_note.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "cycle_compile_internal.h"
@@ -27,83 +29,6 @@ static inline int cycle_compile_cache_text_order(const char *left, const char *r
 
 // the target for relocatable cubin, then the target for LTO-IR
 static CycleTarget s_cycle_lane_targets[2];
-
-static const char s_cycle_cache_magic[] = "cycle image 2\n";
-
-// the bytes a cache file holds at max: its source and its image
-#define CYCLE_CACHE_FILE_MAX (1ULL << 32u)
-
-int cycle_cache_read(const char *path, const char *source, unsigned long long length, CycleImage *image)
-{
-    image->bytes = NULL;
-    image->count = 0ULL;
-    PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
-    {
-        return 0;
-    }
-    PlatformText contents;
-    platform_text_begun(&contents, CYCLE_CACHE_FILE_MAX, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
-    char block[65536];
-    size_t read = platform_file_read_items(block, 1u, sizeof(block), file);
-    while (read != 0u)
-    {
-        (void)mmgr_line_put_n(&contents.line, block, read);
-        read = platform_file_read_items(block, 1u, sizeof(block), file);
-    }
-    platform_file_close(file);
-    const char *const bytes = platform_text_bytes(&contents);
-    const unsigned long long size = platform_text_size(&contents);
-    const unsigned long long magic = sizeof(s_cycle_cache_magic) - 1u;
-    const unsigned long long head = magic + sizeof(unsigned long long);
-    unsigned long long stored = 0ULL;
-    if (size >= head)
-    {
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &stored, .src = &bytes[magic], .bytes = sizeof(stored));
-    }
-    const int ok =
-        (mmgr_line_ok(&contents.line) != 0) && (size >= head) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = s_cycle_cache_magic, .bytes = (size_t)magic) == 0) &&
-        (stored == length) && ((size - head) > stored) &&
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = &bytes[head], .other = source, .bytes = (size_t)length) == 0);
-    const int taken = ok && cycle_image_taken(image, &bytes[head + stored], size - (head + stored));
-    platform_text_ended(&contents);
-    return taken;
-}
-
-// The source and its image written beside the name and then renamed to it, and no reader finds half a file. The call
-// leaves a name that is already taken as it is
-void cycle_cache_write(const char *folder, const char *path, const char *source, unsigned long long length,
-                       const void *image, unsigned long long count)
-{
-    (void)platform_folder_made(folder);
-    // a process id of the system is positive and fits an int
-    const int process = (int)platform_process_id();
-    char partial[PLATFORM_PATH_BYTES];
-    {
-        VerbaLinea buffer_line = mmgr_line_over(partial, sizeof(partial));
-        mmgr_line_put(&buffer_line, path);
-        mmgr_line_put(&buffer_line, ".");
-        mmgr_line_decimal_signed(&buffer_line, process);
-        mmgr_line_put(&buffer_line, ".partial");
-        (void)mmgr_line_finish(&buffer_line);
-    }
-    PlatformFile *const file = platform_file_open(partial, "wb");
-    if (file == NULL)
-    {
-        return;
-    }
-    const int written = (platform_file_write_items(s_cycle_cache_magic, 1u, sizeof(s_cycle_cache_magic) - 1u, file) ==
-                         (sizeof(s_cycle_cache_magic) - 1u)) &&
-                        (platform_file_write_items(&length, sizeof(length), 1u, file) == 1u) &&
-                        (platform_file_write_items(source, 1u, (size_t)length, file) == length) &&
-                        (platform_file_write_items(image, 1u, (size_t)count, file) == count);
-    const int closed = platform_file_close(file) == 0;
-    if (!written || !closed || (platform_file_relocated(partial, path) != PLATFORM_MOVE_DONE))
-    {
-        (void)platform_file_removed(partial);
-    }
-}
 
 // a log on stderr after `head`
 static void cycle_log_noted(const char *head, const char *log)
@@ -362,16 +287,8 @@ const char *cycle_ptx_header(int major, int minor, int report)
     }
     const unsigned long long question_length =
         EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = question, .cap = sizeof(question));
-    char folder[PLATFORM_PATH_BYTES];
-    char path[PLATFORM_PATH_BYTES];
-    const int cached = cycle_cache_folder(folder, sizeof(folder));
-    path[0] = '\0';
-    if (cached != 0)
-    {
-        cycle_cache_path(folder, question, question_length, path, sizeof(path));
-    }
     CycleImage answer = {NULL, 0ULL};
-    const int found = (cached != 0) && cycle_cache_read(path, question, question_length, &answer);
+    const int found = platform_device_image_found(question, question_length, &answer.bytes, &answer.count);
     if (found != 0)
     {
         VerbaLinea answer_line = mmgr_line_over(header->lines, sizeof(header->lines));
@@ -409,10 +326,10 @@ const char *cycle_ptx_header(int major, int minor, int report)
             platform_cell_released(ptx, platform_place_g_program_owner);
         }
         compiler->destroy(&program);
-        if ((header->lines[0] != '\0') && (cached != 0))
+        if (header->lines[0] != '\0')
         {
-            cycle_cache_write(
-                folder, path, question, question_length, header->lines,
+            platform_device_image_kept(
+                question, question_length, header->lines,
                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = header->lines, .cap = sizeof(header->lines)));
         }
     }

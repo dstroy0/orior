@@ -316,7 +316,7 @@ static void noise_static_summary(const NoiseStaticPool *still)
     platform_line_flushed();
 }
 
-static int noise_lines_rows(PlatformFile *table, const char *name, const NoiseLineCell cells[NOISE_LINE_CELLS])
+static int noise_lines_rows(PlatformText *table, const char *name, const NoiseLineCell cells[NOISE_LINE_CELLS])
 {
     int ok = 1;
     for (unsigned int type = 0u; ok && (type < NOISE_LINE_TYPES); type += 1u)
@@ -329,23 +329,22 @@ static int noise_lines_rows(PlatformFile *table, const char *name, const NoiseLi
                 continue;
             }
             unsigned long long formed_mark_1;
-            ok =
-                (formed_mark_1 = platform_file_mark(table), mmgr_line_put(platform_file_line(table), name),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_put(platform_file_line(table), NOISE_LINE_NAMES[type]),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell->lines, 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell->members, 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell->member_squares, 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell->line_squares.high, 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell->line_squares.low, 1u),
-                 mmgr_line_put(platform_file_line(table), "\n"), platform_file_written_since(table, formed_mark_1)) > 0;
+            ok = (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_put(noise_table_line(table), NOISE_LINE_NAMES[type]),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u), 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell->lines, 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell->members, 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell->member_squares, 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell->line_squares.high, 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell->line_squares.low, 1u),
+                  mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
         }
     }
     return ok;
@@ -359,44 +358,22 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
     }
     EngineError *const error = request->error;
     char path[ENGINE_PATH_CAPACITY];
-    VerbaLinea formed_line_1;
-    const int written = (request->set != NULL) ? (formed_line_1 = mmgr_line_over(path, sizeof(path)),
-                                                  mmgr_line_put(&formed_line_1, request->set),
-                                                  mmgr_line_put(&formed_line_1, "/noise_lines.tsv"),
-                                                  (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
-                                               : -1;
-    const int named = (written > 0) && ((size_t)written < sizeof(path));
-    PlatformFile *const table = named ? platform_file_open(path, "wb") : NULL;
     char plane_path[ENGINE_PATH_CAPACITY];
-    VerbaLinea formed_line_2;
-    const int plane_written = (request->set != NULL) ? (formed_line_2 = mmgr_line_over(plane_path, sizeof(plane_path)),
-                                                        mmgr_line_put(&formed_line_2, request->set),
-                                                        mmgr_line_put(&formed_line_2, "/noise_planes.tsv"),
-                                                        (void)mmgr_line_finish(&formed_line_2), (int)formed_line_2.at)
-                                                     : -1;
-    const int plane_named = (plane_written > 0) && ((size_t)plane_written < sizeof(plane_path));
-    PlatformFile *const plane_table = plane_named ? platform_file_open(plane_path, "wb") : NULL;
-    unsigned long long formed_mark_3;
-    unsigned long long formed_mark_2;
-    int ok =
-        NOISE_DETECTOR_CHECK(named && plane_named && (request->samples != NULL) && (request->load != NULL), request,
-                             error, ENGINE_ERROR_REQUEST) &&
-        NOISE_DETECTOR_IO(table != NULL, path, error) &&
-        NOISE_DETECTOR_IO(
-            (formed_mark_2 = platform_file_mark(table),
-             mmgr_line_put(
-                 platform_file_line(table),
-                 "sample\tline\tlowest_mean\tlines\tmembers\tmember_squares\tline_squares_high\tline_squares_low\n"),
-             platform_file_written_since(table, formed_mark_2)) > 0,
-            table, error) &&
-        NOISE_DETECTOR_IO(plane_table != NULL, plane_path, error) &&
-        NOISE_DETECTOR_IO(
-            (formed_mark_3 = platform_file_mark(plane_table),
-             mmgr_line_put(platform_file_line(plane_table),
-                           "sample\tframe\tz\tmembers\tlevel\tplane_sum\tplane_squares\trow_squares\tcolumn_"
-                           "squares\tstatic_members\tstatic_sum\tstatic_squares\tstatic_level\n"),
-             platform_file_written_since(plane_table, formed_mark_3)) > 0,
-            plane_table, error);
+    path[0] = '\0';
+    plane_path[0] = '\0';
+    // each table zero until it begins, which a text ends as it is
+    PlatformText table = {};
+    PlatformText plane_table = {};
+    int ok = NOISE_DETECTOR_CHECK((request->set != NULL) && (request->samples != NULL) && (request->load != NULL),
+                                  request, error, ENGINE_ERROR_REQUEST) &&
+             noise_table_open(
+                 request->set, "noise_lines.tsv",
+                 "sample\tline\tlowest_mean\tlines\tmembers\tmember_squares\tline_squares_high\tline_squares_low\n",
+                 path, &table, error) &&
+             noise_table_open(request->set, "noise_planes.tsv",
+                              "sample\tframe\tz\tmembers\tlevel\tplane_sum\tplane_squares\trow_squares\tcolumn_"
+                              "squares\tstatic_members\tstatic_sum\tstatic_squares\tstatic_level\n",
+                              plane_path, &plane_table, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  lines: each frame difference summed along a row (x), a column (y) and a whole z "
@@ -461,9 +438,9 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
         unsigned short *volume = NULL;
         ok = NOISE_DETECTOR_CHECK(request->load(request->set, name, extent, &volume, error) == 0L, name, error,
                                   ENGINE_ERROR_REQUEST) &&
-             (noise_lines_sample(volume, extent, cells, pool, &still, plane_table, name, error) == 0L);
+             (noise_lines_sample(volume, extent, cells, pool, &still, &plane_table, name, error) == 0L);
         platform_cell_released(volume, platform_place_g_program_owner);
-        ok = ok && NOISE_DETECTOR_IO(noise_lines_rows(table, name, cells) != 0, table, error);
+        ok = ok && NOISE_DETECTOR_IO(noise_lines_rows(&table, name, cells) != 0, path, error);
         if (ok != 0)
         {
             noise_lines_summary(name, cells);
@@ -473,14 +450,8 @@ extern "C" long noise_lines_set(const NoiseSetRequest *request)
     }
     platform_cell_released(cells, platform_place_g_program_owner);
     platform_cell_released(pool, platform_place_g_program_owner);
-    if (table != NULL)
-    {
-        ok = NOISE_DETECTOR_IO(platform_file_close(table) == 0, path, error) && ok;
-    }
-    if (plane_table != NULL)
-    {
-        ok = NOISE_DETECTOR_IO(platform_file_close(plane_table) == 0, plane_path, error) && ok;
-    }
+    ok = noise_table_closed(&table, path, ok, error);
+    ok = noise_table_closed(&plane_table, plane_path, ok, error);
     if (ok != 0)
     {
         VerbaLinea *const output_line = platform_line_out();

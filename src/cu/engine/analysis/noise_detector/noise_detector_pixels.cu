@@ -5,21 +5,29 @@
 #include "memoria_operor/memoria_operor.h"
 #include "noise_detector_internal.h"
 
-// opens <set>/<file> for writing and writes its header
 int noise_table_open(const char *set, const char *file, const char *header, char path[ENGINE_PATH_CAPACITY],
-                     PlatformFile **table, EngineError *error)
+                     PlatformText *table, EngineError *error)
 {
     VerbaLinea formed_line_1 = mmgr_line_over(path, ENGINE_PATH_CAPACITY);
     mmgr_line_put(&formed_line_1, set);
     mmgr_line_put(&formed_line_1, "/");
     mmgr_line_put(&formed_line_1, file);
     (void)mmgr_line_finish(&formed_line_1);
-    const int written = (int)formed_line_1.at;
-    const int named = (written > 0) && ((size_t)written < ENGINE_PATH_CAPACITY);
-    *table = named ? platform_file_open(path, "wb") : NULL;
+    const int named = (mmgr_line_ok(&formed_line_1) != 0) && (formed_line_1.at != 0u);
+    noise_table_begun(table);
+    mmgr_line_put(noise_table_line(table), header);
     return NOISE_DETECTOR_CHECK(named, set, error, ENGINE_ERROR_REQUEST) &&
-           NOISE_DETECTOR_IO(*table != NULL, path, error) &&
-           NOISE_DETECTOR_IO(platform_file_text_put(header, *table) >= 0, *table, error);
+           NOISE_DETECTOR_IO(mmgr_line_ok(noise_table_line(table)) != 0, path, error);
+}
+
+int noise_table_closed(PlatformText *table, const char *path, int whole, EngineError *error)
+{
+    // a table of the movable tier goes to the writer as one block of the temporary tier
+    const char *const bytes = whole ? platform_text_bytes(table) : NULL;
+    const int written = (bytes != NULL) && (mmgr_line_ok(noise_table_line(table)) != 0) &&
+                        (qry_member_written(path, bytes, platform_text_size(table)) != 0);
+    platform_text_ended(table);
+    return whole ? NOISE_DETECTOR_IO(written, path, error) : 0;
 }
 
 extern "C" long noise_clips_set(const NoiseSetRequest *request)
@@ -37,7 +45,8 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
         "sample\tlowest_mean\ttriples\tspikes_16\tdips_16\tspikes_32\tdips_32\tspikes_64\tdips_64\tspikes_128"
         "\tdips_128\n"};
     char paths[NOISE_CLIPS_TABLES][ENGINE_PATH_CAPACITY];
-    PlatformFile *tables[NOISE_CLIPS_TABLES] = {NULL, NULL, NULL};
+    // each table zero until it begins, which a text ends as it is
+    PlatformText tables[NOISE_CLIPS_TABLES] = {};
     int ok = NOISE_DETECTOR_CHECK((request->set != NULL) && (request->samples != NULL) && (request->load != NULL),
                                   request, error, ENGINE_ERROR_REQUEST);
     for (unsigned int type = 0u; ok && (type < NOISE_CLIPS_TABLES); type += 1u)
@@ -71,7 +80,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
                                   ENGINE_ERROR_REQUEST) &&
              (noise_clips_sample(volume, extent, clips, error) == 0L);
         platform_cell_released(volume, platform_place_g_program_owner);
-        ok = ok && NOISE_DETECTOR_IO(noise_clips_rows(tables, name, clips) != 0, tables[NOISE_TABLE_CLIPS], error);
+        ok = ok && NOISE_DETECTOR_IO(noise_clips_rows(tables, name, clips) != 0, paths[NOISE_TABLE_CLIPS], error);
         if (ok != 0)
         {
             noise_clips_summary(name, clips);
@@ -80,10 +89,7 @@ extern "C" long noise_clips_set(const NoiseSetRequest *request)
     platform_cell_released(clips, platform_place_g_program_owner);
     for (unsigned int type = 0u; type < NOISE_CLIPS_TABLES; type += 1u)
     {
-        if (tables[type] != NULL)
-        {
-            ok = NOISE_DETECTOR_IO(platform_file_close(tables[type]) == 0, paths[type], error) && ok;
-        }
+        ok = noise_table_closed(&tables[type], paths[type], ok, error);
     }
     if (ok != 0)
     {
@@ -182,7 +188,7 @@ static long noise_pixels_sample(const unsigned short *volume, const unsigned lon
     return (ok != 0) ? 0L : NOISE_DETECTOR_ERROR;
 }
 
-static int noise_pixels_rows(PlatformFile *table, const char *name, const unsigned long long extent[4],
+static int noise_pixels_rows(PlatformText *table, const char *name, const unsigned long long extent[4],
                              const unsigned long long *maps)
 {
     const unsigned long long width = extent[3];
@@ -197,24 +203,24 @@ static int noise_pixels_rows(PlatformFile *table, const char *name, const unsign
             continue;
         }
         unsigned long long formed_mark_1;
-        ok = (formed_mark_1 = platform_file_mark(table), mmgr_line_put(platform_file_line(table), name),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), pixel / width, 1u),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), pixel % width, 1u),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), lower[NOISE_PIXEL_VOXELS], 1u),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), lower[NOISE_PIXEL_VALUES], 1u),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), lower[NOISE_PIXEL_SQUARES], 1u),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), upper[NOISE_PIXEL_VOXELS], 1u),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), upper[NOISE_PIXEL_VALUES], 1u),
-              mmgr_line_put(platform_file_line(table), "\t"),
-              mmgr_line_decimal(platform_file_line(table), upper[NOISE_PIXEL_SQUARES], 1u),
-              mmgr_line_put(platform_file_line(table), "\n"), platform_file_written_since(table, formed_mark_1)) > 0;
+        ok = (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), pixel / width, 1u),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), pixel % width, 1u),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), lower[NOISE_PIXEL_VOXELS], 1u),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), lower[NOISE_PIXEL_VALUES], 1u),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), lower[NOISE_PIXEL_SQUARES], 1u),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), upper[NOISE_PIXEL_VOXELS], 1u),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), upper[NOISE_PIXEL_VALUES], 1u),
+              mmgr_line_put(noise_table_line(table), "\t"),
+              mmgr_line_decimal(noise_table_line(table), upper[NOISE_PIXEL_SQUARES], 1u),
+              mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
     }
     return ok;
 }
@@ -227,7 +233,8 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
     }
     EngineError *const error = request->error;
     char path[ENGINE_PATH_CAPACITY];
-    PlatformFile *table = NULL;
+    // the table zero until it begins, which a text ends as it is
+    PlatformText table = {};
     int ok = NOISE_DETECTOR_CHECK((request->set != NULL) && (request->samples != NULL) && (request->load != NULL),
                                   request, error, ENGINE_ERROR_REQUEST) &&
              noise_table_open(request->set, "noise_pixels.tsv",
@@ -266,7 +273,7 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
         unsigned long long ceiling = 0ULL;
         ok = ok && (noise_pixels_sample(volume, extent, maps, &ceiling, error) == 0L);
         platform_cell_released(volume, platform_place_g_program_owner);
-        ok = ok && NOISE_DETECTOR_IO(noise_pixels_rows(table, name, extent, maps) != 0, table, error);
+        ok = ok && NOISE_DETECTOR_IO(noise_pixels_rows(&table, name, extent, maps) != 0, path, error);
         if (ok != 0)
         {
             {
@@ -282,10 +289,7 @@ extern "C" long noise_pixels_set(const NoiseSetRequest *request)
         }
     }
     platform_cell_released(maps, platform_place_g_program_owner);
-    if (table != NULL)
-    {
-        ok = NOISE_DETECTOR_IO(platform_file_close(table) == 0, path, error) && ok;
-    }
+    ok = noise_table_closed(&table, path, ok, error);
     if (ok != 0)
     {
         VerbaLinea *const output_line = platform_line_out();

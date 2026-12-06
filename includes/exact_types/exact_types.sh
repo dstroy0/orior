@@ -297,9 +297,47 @@ exact_types_split_link()
         for item in "${items[@]}"; do
             [ -n "${EXACT_TYPES_SPLIT_DEVICE_OF["$arch|$item"]+set}" ] && cubins+=("${EXACT_TYPES_SPLIT_DEVICE_OF["$arch|$item"]}")
         done
+        # a program of host code alone has no device code to link, and writes no cubin
+        [ "${#cubins[@]}" -eq 0 ] && continue
         nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -dlink -dlto -cubin "-arch=sm_$arch" -o "$stem.sm_$arch.cubin" "${cubins[@]}" || return 1
     done
     nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -cudart none -o "$program" "${items[@]}" || return 1
+    return 0
+}
+
+# exact_types_split_devices_written FILE: each word of EXACT_TYPES_DEVICE_EXTRA into FILE as the line "extra", a tab,
+# then the word. Then each device object of EXACT_TYPES_SPLIT_DEVICE_OF, a line each: its key, a tab, then the device
+# object. A program that links the objects in another shell reads them back with exact_types_split_devices_read. Its
+# device link then has their device code, and its own device code compiles with their words
+exact_types_split_devices_written()
+{
+    local word
+    local key
+    {
+        for word in "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}"; do
+            printf 'extra\t%s\n' "$word"
+        done
+        for key in "${!EXACT_TYPES_SPLIT_DEVICE_OF[@]}"; do
+            printf '%s\t%s\n' "$key" "${EXACT_TYPES_SPLIT_DEVICE_OF["$key"]}"
+        done
+    } > "$1"
+}
+
+# exact_types_split_devices_read FILE: the words and the device objects that exact_types_split_devices_written put in
+# FILE, back into EXACT_TYPES_DEVICE_EXTRA and EXACT_TYPES_SPLIT_DEVICE_OF. 0, or 1 where there is no FILE
+exact_types_split_devices_read()
+{
+    [ -f "$1" ] || return 1
+    EXACT_TYPES_DEVICE_EXTRA=()
+    local key
+    local value
+    while IFS=$'\t' read -r key value; do
+        case "$key" in
+        "") ;;
+        extra) EXACT_TYPES_DEVICE_EXTRA+=("$value") ;;
+        *) EXACT_TYPES_SPLIT_DEVICE_OF["$key"]="$value" ;;
+        esac
+    done < "$1"
     return 0
 }
 

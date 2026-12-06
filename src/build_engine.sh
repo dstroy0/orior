@@ -142,7 +142,7 @@ for portable in cu/engine/nbody/body_overlap cu/engine/nbody/heaviest_matching c
     done
 done
 C_SOURCES+=("$TOP/includes/file_defs/qry/writer/qry_member.c" "${PLATFORM_QRY_RUN[@]}"
-    "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}")
+    "$TOP/includes/file_defs/qry/qry_read.c" "${EXACT_TYPES_PLATFORM_LIBRARY[@]}" "${PLATFORM_PROGRAMS[@]}")
 shared_objects_built C_WORDS "${C_SOURCES[@]}" || exit 1
 OBJECTS+=("${SHARED_OBJECTS[@]}")
 COMPILED=$((COMPILED + SHARED_OBJECTS_COMPILED))
@@ -169,6 +169,8 @@ echo "  linked $LIBRARY in $(( $(date +%s) - BEGAN )) s"
 # The objects linked, a line each, for a program that links the engine into itself. On Windows the library gives a
 # program only the calls that the engine marks for export
 printf '%s\n' "${OBJECTS[@]}" > "$OUT/cell_tracking_engine.objects"
+# the device object of each of them for each architecture, which the device link of such a program takes
+exact_types_split_devices_written "$OUT/cell_tracking_engine.devices"
 # The width of the exact integer of the engine, a flag a line. A program that links the engine compiles with these
 # flags, and its exact integers then have the size of the exact integers of the engine
 printf '%s\n' "-DORIOR_EXACT_LIMBS=${EXACT_LIMBS}u" "-DORIOR_EXACT_DIGITS=${EXACT_DIGITS}u" > "$OUT/cell_tracking_engine.exact"

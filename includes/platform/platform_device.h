@@ -357,6 +357,24 @@ extern "C"
     // The linker of the device, opened at the first call of a process. NULL where the library or a call is not there
     PLATFORM_DEVICE_EXPORT const PlatformDeviceLinker *platform_device_linker_opened(void);
 
+    // The folder of the images that the compilers built, which each process of the machine reads, into `folder` of
+    // `bytes`. That is $CYCLE_CACHE, else the cache folder of the user, then cycle. 1, or 0 where there is none or it
+    // does not fit
+    PLATFORM_DEVICE_EXPORT int platform_device_cache_folder(char *folder, size_t bytes);
+
+    // The image that the cache holds for the `length` bytes of `source`, in a cell of the temporary tier with a byte 0
+    // after it. The caller gives the cell back. A file of the cache holds its source, and the call uses it only where
+    // that source is this source, byte for byte. 1, or 0 and `*image` NULL where the cache holds none [RETURNS
+    // OWNERSHIP]
+    PLATFORM_DEVICE_EXPORT int platform_device_image_found(const char *source, unsigned long long length,
+                                                           unsigned char **image, unsigned long long *count);
+
+    // The `count` bytes of `image`, built from the `length` bytes of `source`, kept in the cache for the next process.
+    // The call writes the file beside its name and then renames it to its name, thus no reader finds half a file. A
+    // name that another process took first stays as it is
+    PLATFORM_DEVICE_EXPORT void platform_device_image_kept(const char *source, unsigned long long length,
+                                                           const void *image, unsigned long long count);
+
     // The devices that the program reaches written into `*count`: 1 where the pool of the device comes from the system,
     // else 0. The platform runs on one device. The call gives 1
     PLATFORM_DEVICE_EXPORT int platform_device_counted(int *count);

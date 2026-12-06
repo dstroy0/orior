@@ -4,6 +4,7 @@
 #ifndef NOISE_DETECTOR_INTERNAL_H
 #define NOISE_DETECTOR_INTERNAL_H
 
+#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
 #include "noise_detector.h"
 
@@ -150,7 +151,7 @@ int noise_static_mask(const unsigned short *volume, unsigned long long frames, u
 
 long noise_lines_sample(const unsigned short *volume, const unsigned long long extent[4],
                         NoiseLineCell cells[NOISE_LINE_CELLS], NoisePlanePool *pool, NoiseStaticPool *still,
-                        PlatformFile *plane_table, const char *name, EngineError *error);
+                        PlatformText *plane_table, const char *name, EngineError *error);
 
 void noise_exact_wide(OriorExactInteger *value, const NoiseWide *wide);
 
@@ -232,10 +233,44 @@ void noise_spikes_pooled(const NoiseClips *clips, unsigned long long pooled[NOIS
 
 void noise_clips_summary(const char *name, const NoiseClips *clips);
 
-int noise_clips_rows(PlatformFile *const tables[NOISE_CLIPS_TABLES], const char *name, const NoiseClips *clips);
+int noise_clips_rows(PlatformText *tables, const char *name, const NoiseClips *clips);
 
+// The bytes that a table of the noise detector holds at max. A table grows over each sample of a set, thus it is a
+// text of the movable tier. It goes whole to the run's writer at its end (noise_table_closed)
+#define NOISE_TABLE_BYTES (1ULL << 30u)
+
+// the table `table` begun empty, before its first row
+static inline void noise_table_begun(PlatformText *table)
+{
+    platform_text_begun(table, NOISE_TABLE_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+}
+
+// the line that the rows of the table go through
+static inline VerbaLinea *noise_table_line(PlatformText *table)
+{
+    return &table->line;
+}
+
+// the bytes that the table holds, the mark of a row before its write
+static inline unsigned long long noise_table_mark(const PlatformText *table)
+{
+    return platform_text_size(table);
+}
+
+// the bytes that went into the table after `mark`: above 0 where the row went
+static inline long long noise_table_written_since(const PlatformText *table, unsigned long long mark)
+{
+    // a table holds at max NOISE_TABLE_BYTES, which a long long counts
+    return (long long)(platform_text_size(table) - mark);
+}
+
+// the path <set>/<file> into `path`, and the table begun with its header: 1, or 0 where the path does not fit
 int noise_table_open(const char *set, const char *file, const char *header, char path[ENGINE_PATH_CAPACITY],
-                     PlatformFile **table, EngineError *error);
+                     PlatformText *table, EngineError *error);
+
+// The table written as the file at `path` through the run's writer (qry_member_written), where `whole` is 1 and the
+// line took each row. The text goes back in each case. The result is 1 where the file went, else 0
+int noise_table_closed(PlatformText *table, const char *path, int whole, EngineError *error);
 
 // The moment pass reads the frames of each voxel in blocks of this many, each block about its own mean rounded. A
 // level that moves over the frames then adds to a block only what it moves within one. The static level of the set

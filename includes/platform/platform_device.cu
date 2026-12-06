@@ -1653,6 +1653,172 @@ extern "C" const PlatformDeviceLinker *platform_device_linker_opened(void)
     return (s_linker_open != 0) ? &s_linker : NULL;
 }
 
+// the `parts` texts at `part` end to end into `folder` of `bytes`: 1, or 0 where they do not fit
+static int platform_device_folder_joined(char *folder, size_t bytes, const char *const *part, unsigned int parts)
+{
+    VerbaLinea line = mmgr_line_over(folder, bytes);
+    for (unsigned int at = 0u; at < parts; at += 1u)
+    {
+        mmgr_line_put(&line, part[at]);
+    }
+    return (mmgr_line_finish(&line) != 0u) && (mmgr_line_ok(&line) != 0);
+}
+
+extern "C" int platform_device_cache_folder(char *folder, size_t bytes)
+{
+    char named[PLATFORM_ENVIRONMENT_BYTES];
+    if ((platform_environment("CYCLE_CACHE", named, sizeof(named)) != 0ULL) && (named[0] != '\0'))
+    {
+        const char *const parts[1] = {named};
+        return platform_device_folder_joined(folder, bytes, parts, 1u);
+    }
+#if defined(_WIN32)
+    char local[PLATFORM_ENVIRONMENT_BYTES];
+    if (platform_environment("LOCALAPPDATA", local, sizeof(local)) == 0ULL)
+    {
+        return 0;
+    }
+    const char *const parts[2] = {local, "\\cycle"};
+    return platform_device_folder_joined(folder, bytes, parts, 2u);
+#else
+    char cache[PLATFORM_ENVIRONMENT_BYTES];
+    if ((platform_environment("XDG_CACHE_HOME", cache, sizeof(cache)) != 0ULL) && (cache[0] != '\0'))
+    {
+        const char *const parts[2] = {cache, "/cycle"};
+        return platform_device_folder_joined(folder, bytes, parts, 2u);
+    }
+    char home[PLATFORM_ENVIRONMENT_BYTES];
+    if (platform_environment("HOME", home, sizeof(home)) == 0ULL)
+    {
+        return 0;
+    }
+    const char *const above[2] = {home, "/.cache"};
+    if (platform_device_folder_joined(folder, bytes, above, 2u) != 0)
+    {
+        (void)platform_folder_made(folder);
+    }
+    const char *const parts[2] = {home, "/.cache/cycle"};
+    return platform_device_folder_joined(folder, bytes, parts, 2u);
+#endif
+}
+
+// the head of a file of the cache, before the bytes of its source, the count of them and the image
+static const char s_platform_device_cache_magic[] = "cycle image 2\n";
+
+// The file of the cache of a source of `length` bytes into `path` of `bytes`, in the folder `folder`. Its name is the
+// FNV-1a of the source in hex, and the name need not be unique. Each byte of the source is a step of the hash
+static void platform_device_image_path(const char *folder, const char *source, unsigned long long length, char *path,
+                                       size_t bytes)
+{
+    unsigned long long hash = 0xCBF29CE484222325ULL;
+    for (unsigned long long at = 0ULL; at < length; at += 1ULL)
+    {
+        // the call reads a source byte as its unsigned value
+        hash = (hash ^ (unsigned long long)(unsigned char)source[at]) * 0x100000001B3ULL;
+    }
+    VerbaLinea line = mmgr_line_over(path, bytes);
+    mmgr_line_put(&line, folder);
+    mmgr_line_put(&line, g_platform_separator);
+    mmgr_line_hex(&line, hash, 16u);
+    mmgr_line_put(&line, ".image");
+    (void)mmgr_line_finish(&line);
+}
+
+extern "C" int platform_device_image_found(const char *source, unsigned long long length, unsigned char **image,
+                                           unsigned long long *count)
+{
+    *image = NULL;
+    *count = 0ULL;
+    char folder[PLATFORM_PATH_BYTES];
+    char path[PLATFORM_PATH_BYTES];
+    if (platform_device_cache_folder(folder, sizeof(folder)) == 0)
+    {
+        return 0;
+    }
+    platform_device_image_path(folder, source, length, path, sizeof(path));
+    // the file read whole into a cell of the temporary tier, as platform_device_program_loaded reads the cubin
+    PlatformFile *const file = platform_file_open(path, "rb");
+    const long long size = ((file != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_END) == 0))
+                               ? platform_file_tell(file)
+                               : -1LL;
+    // Explicit casts take the size of the file, which a cell counts
+    unsigned char *const bytes =
+        (size > 0LL) ? (unsigned char *)platform_cell_taken((unsigned long long)size + 1ULL,
+                                                            platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                     : NULL;
+    const int read = (bytes != NULL) && (platform_file_seek(file, 0LL, PLATFORM_FILE_FROM_START) == 0) &&
+                     (platform_file_read_items(bytes, 1u, (size_t)size, file) == (size_t)size);
+    if (file != NULL)
+    {
+        (void)platform_file_close(file);
+    }
+    const unsigned long long whole = read ? (unsigned long long)size : 0ULL;
+    const unsigned long long magic = sizeof(s_platform_device_cache_magic) - 1u;
+    const unsigned long long head = magic + sizeof(unsigned long long);
+    unsigned long long stored = 0ULL;
+    if (whole >= head)
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &stored, .src = bytes + magic, .bytes = sizeof(stored));
+    }
+    const int same =
+        (whole >= head) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = s_platform_device_cache_magic,
+                    .bytes = (size_t)magic) == 0) &&
+        (stored == length) && ((whole - head) > stored) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes + head, .other = source, .bytes = (size_t)length) == 0);
+    if (!same)
+    {
+        platform_cell_released(bytes, platform_place_g_program_owner);
+        return 0;
+    }
+    // the image moved down to the start of the cell, a byte 0 after it
+    const unsigned long long image_bytes = whole - (head + stored);
+    EMBED_CALL(memor.move_down, MemoriaCfg, .dst = bytes, .src = bytes + head + stored, .bytes = (size_t)image_bytes);
+    bytes[image_bytes] = 0u;
+    *image = bytes;
+    *count = image_bytes;
+    return 1;
+}
+
+extern "C" void platform_device_image_kept(const char *source, unsigned long long length, const void *image,
+                                           unsigned long long count)
+{
+    char folder[PLATFORM_PATH_BYTES];
+    char path[PLATFORM_PATH_BYTES];
+    if (platform_device_cache_folder(folder, sizeof(folder)) == 0)
+    {
+        return;
+    }
+    (void)platform_folder_made(folder);
+    platform_device_image_path(folder, source, length, path, sizeof(path));
+    // a process id of the system is positive and fits an int
+    const int process = (int)platform_process_id();
+    char partial[PLATFORM_PATH_BYTES];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(partial, sizeof(partial));
+        mmgr_line_put(&buffer_line, path);
+        mmgr_line_put(&buffer_line, ".");
+        mmgr_line_decimal_signed(&buffer_line, process);
+        mmgr_line_put(&buffer_line, ".partial");
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    PlatformFile *const file = platform_file_open(partial, "wb");
+    if (file == NULL)
+    {
+        return;
+    }
+    const size_t magic = sizeof(s_platform_device_cache_magic) - 1u;
+    const int written = (platform_file_write_items(s_platform_device_cache_magic, 1u, magic, file) == magic) &&
+                        (platform_file_write_items(&length, sizeof(length), 1u, file) == 1u) &&
+                        (platform_file_write_items(source, 1u, (size_t)length, file) == length) &&
+                        (platform_file_write_items(image, 1u, (size_t)count, file) == count);
+    const int closed = platform_file_close(file) == 0;
+    if (!written || !closed || (platform_file_relocated(partial, path) != PLATFORM_MOVE_DONE))
+    {
+        (void)platform_file_removed(partial);
+    }
+}
+
 // 1 where the driver gave the call the status 0. Else the status stays for platform_device_failure_named, and 0
 static int platform_device_status_recorded(int status)
 {

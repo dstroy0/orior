@@ -33,9 +33,19 @@ static int flatten_write_iapx(const char *path, const MaxTreeLayout *layout, cha
     int ok = FLATTEN_CHECK(again != NULL, &again, error, ENGINE_ERROR_RESOURCE);
     const unsigned int head[FLATTEN_HEAD_LIMBS] = {FLATTEN_FORMAT, MAX_TREE_FIELDS, layout->total_bits, layout->limbs,
                                                    count};
-    PlatformFile *file = ok ? platform_file_open(path, "wb") : NULL;
-    ok = ok && FLATTEN_IO(file != NULL, path, error) &&
-         FLATTEN_IO(krep_head_write(file, KREP_TYPE_SHARD) != 0, file, error) &&
+    // The bytes of the shard: the head, the layout, each sample's name and orders, the count of bodies and the
+    // magnitudes
+    unsigned long long bytes = KREP_HEAD_BYTES + (4ULL * FLATTEN_HEAD_LIMBS) + (8ULL * MAX_TREE_FIELDS) + 8ULL +
+                               (4ULL * (unsigned long long)words);
+    for (unsigned int sample = 0u; sample < count; sample += 1u)
+    {
+        bytes += 4ULL + (12ULL * ENGINE_AXES) +
+                 EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names[sample], .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    }
+    KrepFileWrite write;
+    VerbaLinea *const file = &write.line;
+    const int begun = ok && FLATTEN_CHECK(krep_file_begun(&write, bytes) != 0, &write, error, ENGINE_ERROR_RESOURCE);
+    ok = begun && FLATTEN_IO(krep_head_write(file, KREP_TYPE_SHARD) != 0, file, error) &&
          FLATTEN_IO(krep_limbs_write(file, head, FLATTEN_HEAD_LIMBS) != 0, head, error) &&
          FLATTEN_IO(krep_limbs_write(file, layout->bits, MAX_TREE_FIELDS) != 0, layout->bits, error) &&
          FLATTEN_IO(krep_limbs_write(file, layout->offset, MAX_TREE_FIELDS) != 0, layout->offset, error);
@@ -45,7 +55,7 @@ static int flatten_write_iapx(const char *path, const MaxTreeLayout *layout, cha
                                                              .cap = PLATFORM_TEXT_TO_TERMINATOR);
         ok =
             FLATTEN_IO(krep_limbs_write(file, &length, 1u) != 0, &length, error) &&
-            FLATTEN_IO(platform_file_write_items(names[sample], 1u, length, file) == length, names[sample], error) &&
+            FLATTEN_IO(krep_bytes_write(file, names[sample], length) != 0, names[sample], error) &&
             FLATTEN_IO(krep_limbs_write(file, orders[sample].smooth, ENGINE_AXES) != 0, orders[sample].smooth, error) &&
             FLATTEN_IO(krep_limbs_write(file, orders[sample].background, ENGINE_AXES) != 0, orders[sample].background,
                        error) &&
@@ -53,25 +63,24 @@ static int flatten_write_iapx(const char *path, const MaxTreeLayout *layout, cha
     }
     ok = ok && FLATTEN_IO(krep_words_write(file, &bodies, 1u) != 0, &bodies, error) &&
          FLATTEN_IO(krep_limbs_write(file, magnitudes, words) != 0, magnitudes, error);
-    if (file != NULL)
-    {
-        ok = FLATTEN_IO(platform_file_close(file) == 0, file, error) && ok;
-    }
+    ok = begun && FLATTEN_IO(krep_file_ended(&write, path, ok) != 0, path, error) && ok;
 
-    file = ok ? platform_file_open(path, "rb") : NULL;
+    // the shard read back as the run stores it, and compared with what the call wrote
+    KrepFileRead read;
+    KrepFileRead *const back = &read;
     unsigned int read_head[FLATTEN_HEAD_LIMBS] = {0u, 0u, 0u, 0u, 0u};
     unsigned int read_bits[MAX_TREE_FIELDS];
     unsigned int read_offset[MAX_TREE_FIELDS];
-    ok = ok && FLATTEN_IO(file != NULL, path, error) &&
-         FLATTEN_IO(krep_head_read(file, KREP_TYPE_SHARD) != 0, file, error) &&
-         FLATTEN_IO(krep_limbs_read(file, read_head, FLATTEN_HEAD_LIMBS) != 0, read_head, error) &&
+    const int taken = ok && FLATTEN_IO(krep_file_taken(back, path) != 0, path, error);
+    ok = taken && FLATTEN_IO(krep_head_read(back, KREP_TYPE_SHARD) != 0, back, error) &&
+         FLATTEN_IO(krep_limbs_read(back, read_head, FLATTEN_HEAD_LIMBS) != 0, read_head, error) &&
          FLATTEN_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = read_head, .other = head, .bytes = sizeof(head)) == 0,
                        read_head, error, ENGINE_ERROR_LOGIC) &&
-         FLATTEN_IO(krep_limbs_read(file, read_bits, MAX_TREE_FIELDS) != 0, read_bits, error) &&
+         FLATTEN_IO(krep_limbs_read(back, read_bits, MAX_TREE_FIELDS) != 0, read_bits, error) &&
          FLATTEN_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = read_bits, .other = layout->bits,
                                   .bytes = sizeof(read_bits)) == 0,
                        read_bits, error, ENGINE_ERROR_LOGIC) &&
-         FLATTEN_IO(krep_limbs_read(file, read_offset, MAX_TREE_FIELDS) != 0, read_offset, error) &&
+         FLATTEN_IO(krep_limbs_read(back, read_offset, MAX_TREE_FIELDS) != 0, read_offset, error) &&
          FLATTEN_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = read_offset, .other = layout->offset,
                                   .bytes = sizeof(read_offset)) == 0,
                        read_offset, error, ENGINE_ERROR_LOGIC);
@@ -80,33 +89,33 @@ static int flatten_write_iapx(const char *path, const MaxTreeLayout *layout, cha
         char name[ENGINE_PATH_CAPACITY];
         unsigned int length = 0u;
         FlattenOrders read_orders;
-        ok = FLATTEN_IO(krep_limbs_read(file, &length, 1u) != 0, &length, error) &&
+        ok = FLATTEN_IO(krep_limbs_read(back, &length, 1u) != 0, &length, error) &&
              FLATTEN_CHECK(length < sizeof(name), &length, error, ENGINE_ERROR_LOGIC) &&
-             FLATTEN_IO(platform_file_read_items(name, 1u, length, file) == length, name, error) &&
+             FLATTEN_IO(krep_bytes_read(back, name, length) != 0, name, error) &&
              FLATTEN_CHECK(
                  (length ==
                   EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = names[sample], .cap = PLATFORM_TEXT_TO_TERMINATOR)) &&
                      (EMBED_CALL(memor.cmp, MemoriaCfg, .src = name, .other = names[sample], .bytes = length) == 0),
                  name, error, ENGINE_ERROR_LOGIC) &&
-             FLATTEN_IO(krep_limbs_read(file, read_orders.smooth, ENGINE_AXES) != 0, read_orders.smooth, error) &&
-             FLATTEN_IO(krep_limbs_read(file, read_orders.background, ENGINE_AXES) != 0, read_orders.background,
+             FLATTEN_IO(krep_limbs_read(back, read_orders.smooth, ENGINE_AXES) != 0, read_orders.smooth, error) &&
+             FLATTEN_IO(krep_limbs_read(back, read_orders.background, ENGINE_AXES) != 0, read_orders.background,
                         error) &&
-             FLATTEN_IO(krep_limbs_read(file, read_orders.comb, ENGINE_AXES) != 0, read_orders.comb, error) &&
+             FLATTEN_IO(krep_limbs_read(back, read_orders.comb, ENGINE_AXES) != 0, read_orders.comb, error) &&
              FLATTEN_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = &read_orders, .other = &orders[sample],
                                       .bytes = sizeof(read_orders)) == 0,
                            &read_orders, error, ENGINE_ERROR_LOGIC);
     }
     unsigned long long read_bodies = 0ULL;
-    ok = ok && FLATTEN_IO(krep_words_read(file, &read_bodies, 1u) != 0, &read_bodies, error) &&
+    ok = ok && FLATTEN_IO(krep_words_read(back, &read_bodies, 1u) != 0, &read_bodies, error) &&
          FLATTEN_CHECK(read_bodies == bodies, &read_bodies, error, ENGINE_ERROR_LOGIC) &&
-         FLATTEN_IO(krep_limbs_read(file, again, words) != 0, again, error) &&
+         FLATTEN_IO(krep_limbs_read(back, again, words) != 0, again, error) &&
          FLATTEN_CHECK(EMBED_CALL(memor.cmp, MemoriaCfg, .src = again, .other = magnitudes,
                                   .bytes = words * sizeof(unsigned int)) == 0,
                        again, error, ENGINE_ERROR_LOGIC) &&
-         FLATTEN_CHECK(platform_file_char_get(file) == PLATFORM_FILE_END, file, error, ENGINE_ERROR_LOGIC);
-    if (file != NULL)
+         FLATTEN_CHECK(back->at == back->size, back, error, ENGINE_ERROR_LOGIC);
+    if (taken)
     {
-        platform_file_close(file);
+        krep_file_given(back);
     }
     platform_cell_released(again, platform_place_g_program_owner);
     return ok;
@@ -126,10 +135,14 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
     const int named = (written > 0) && ((size_t)written < sizeof(path));
-    PlatformFile *const file = named ? platform_file_open(path, "rb") : NULL;
+    KrepFileRead read;
+    KrepFileRead *const file = &read;
+    read.bytes = NULL;
+    read.mapped = 0;
     unsigned int head[FLATTEN_HEAD_LIMBS] = {0u, 0u, 0u, 0u, 0u};
     int ok =
-        FLATTEN_CHECK(named, set, error, ENGINE_ERROR_REQUEST) && FLATTEN_IO(file != NULL, path, error) &&
+        FLATTEN_CHECK(named, set, error, ENGINE_ERROR_REQUEST) &&
+        FLATTEN_IO(krep_file_taken(file, path) != 0, path, error) &&
         FLATTEN_IO(krep_head_read(file, KREP_TYPE_SHARD) != 0, file, error) &&
         FLATTEN_IO(krep_limbs_read(file, head, FLATTEN_HEAD_LIMBS) != 0, head, error) &&
         FLATTEN_CHECK(head[0] == FLATTEN_FORMAT, &head[0], error, ENGINE_ERROR_REQUEST) &&
@@ -163,8 +176,7 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
         FlattenOrders *const orders = &resident->orders[sample];
         ok = ok &&
              FLATTEN_CHECK(resident->names[sample] != NULL, &resident->names[sample], error, ENGINE_ERROR_RESOURCE) &&
-             FLATTEN_IO(platform_file_read_items(resident->names[sample], 1u, length, file) == length,
-                        resident->names[sample], error) &&
+             FLATTEN_IO(krep_bytes_read(file, resident->names[sample], length) != 0, resident->names[sample], error) &&
              FLATTEN_IO(krep_limbs_read(file, orders->smooth, ENGINE_AXES) != 0, orders->smooth, error) &&
              FLATTEN_IO(krep_limbs_read(file, orders->background, ENGINE_AXES) != 0, orders->background, error) &&
              FLATTEN_IO(krep_limbs_read(file, orders->comb, ENGINE_AXES) != 0, orders->comb, error);
@@ -188,11 +200,8 @@ int flatten_read(const char *set, FlattenResident *resident, EngineError *error)
            : NULL;
     ok = ok && FLATTEN_CHECK(resident->magnitudes != NULL, &resident->magnitudes, error, ENGINE_ERROR_RESOURCE) &&
          FLATTEN_IO(krep_limbs_read(file, resident->magnitudes, words) != 0, resident->magnitudes, error) &&
-         FLATTEN_CHECK(platform_file_char_get(file) == PLATFORM_FILE_END, file, error, ENGINE_ERROR_LOGIC);
-    if (file != NULL)
-    {
-        platform_file_close(file);
-    }
+         FLATTEN_CHECK(file->at == file->size, file, error, ENGINE_ERROR_LOGIC);
+    krep_file_given(file);
     if (ok == 0)
     {
         flatten_release(resident);

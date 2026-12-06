@@ -19,17 +19,63 @@ extern "C"
 {
 #endif
 
-    int krep_head_write(PlatformFile *file, const char *type);
+    // The write of a k-file: a cell of the temporary tier at the count of the file's bytes, and the line over it. The
+    // caller counts the bytes of a k-file before the write, thus the cell does not grow
+    typedef struct
+    {
+        char *cell;               // The cell of the file's bytes, NULL before the begin and after the end.
+        unsigned long long bytes; // The bytes of the file.
+        VerbaLinea line;          // The line that the writes go through.
+    } KrepFileWrite;
 
-    int krep_head_read(PlatformFile *file, const char *type);
+    // The read of a k-file: its bytes, their count, and the place of the next read. In a run, the bytes are as the run
+    // stores them. With no run, they are the disk's file mapped, as kdecode.c reads a file
+    typedef struct
+    {
+        const unsigned char *bytes; // The bytes of the file [BORROWS].
+        unsigned long long size;    // The bytes at bytes.
+        unsigned long long at;      // The place of the next read.
+        int mapped;                 // 1 where the bytes are the disk's file mapped.
+    } KrepFileRead;
 
-    int krep_words_write(PlatformFile *file, const unsigned long long *words, size_t count);
+    // The write of a k-file of `bytes` bytes begun. The result is 1, or 0 where the pool cannot meet its cell
+    int krep_file_begun(KrepFileWrite *write, unsigned long long bytes);
 
-    int krep_words_read(PlatformFile *file, unsigned long long *words, size_t count);
+    // The k-file written as the file at `path` through the run's writer (qry_member_written). That is where `whole` is
+    // 1 and the line holds the count of bytes. The cell goes back in each case. The result is 1 where the file went,
+    // else 0
+    int krep_file_ended(KrepFileWrite *write, const char *path, int whole);
 
-    int krep_limbs_write(PlatformFile *file, const unsigned int *limbs, size_t count);
+    // The bytes of the k-file at `path` taken, the next read at the first. The result is 1, or 0 where the file is
+    // neither the run's nor the disk's
+    int krep_file_taken(KrepFileRead *read, const char *path);
 
-    int krep_limbs_read(PlatformFile *file, unsigned int *limbs, size_t count);
+    // the bytes of a k-file let go, and the map of the disk's file ended where the read mapped it
+    void krep_file_given(KrepFileRead *read);
+
+    // `count` bytes at `bytes` written after those before: 1, or 0 where they did not go
+    int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count);
+
+    // `count` bytes of the file into `to`, the next read past them: 1, or 0 where the file ends before them
+    int krep_bytes_read(KrepFileRead *read, void *to, size_t count);
+
+    // the head of a k-file of the type `type` written: 1, or 0 where it did not go
+    int krep_head_write(VerbaLinea *line, const char *type);
+
+    // the head of a k-file read: 1 where it is a k-file of the type `type` and of this version, else 0
+    int krep_head_read(KrepFileRead *read, const char *type);
+
+    // `count` words, each its eight bytes from the lowest, written: 1, or 0 where they did not go
+    int krep_words_write(VerbaLinea *line, const unsigned long long *words, size_t count);
+
+    // `count` words of the file, each its eight bytes from the lowest, into `words`: 1, or 0 where the file ends first
+    int krep_words_read(KrepFileRead *read, unsigned long long *words, size_t count);
+
+    // `count` limbs, each its four bytes from the lowest, written: 1, or 0 where they did not go
+    int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, size_t count);
+
+    // `count` limbs of the file, each its four bytes from the lowest, into `limbs`: 1, or 0 where the file ends first
+    int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, size_t count);
 
     typedef struct
     {

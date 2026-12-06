@@ -40,11 +40,7 @@ void lane_print(LaneResults *results, unsigned long long lane)
 // CYCLE_RECORD_INTERPRET, read by cycle_record_load: 1 retains the next program loaded on the interpreter
 static void lane_interpret(int interpret)
 {
-#if defined(_WIN32)
-    _putenv_s("CYCLE_RECORD_INTERPRET", (interpret != 0) ? "1" : "0");
-#else
-    kernel_setenv("CYCLE_RECORD_INTERPRET", (interpret != 0) ? "1" : "0", 1);
-#endif
+    (void)platform_environment_set("CYCLE_RECORD_INTERPRET", (interpret != 0) ? "1" : "0");
 }
 
 static unsigned int lane_append(LaneProgram *program, EngineRecordOperation operation, unsigned int left,

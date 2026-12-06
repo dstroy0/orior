@@ -73,15 +73,9 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
         }
         return 1;
     }
-    char folder[PLATFORM_PATH_BYTES];
-    char path[PLATFORM_PATH_BYTES];
-    const int cached = cycle_cache_folder(folder, sizeof(folder));
-    if (cached != 0)
-    {
-        cycle_cache_path(folder, text, length, path, sizeof(path));
-    }
+    // the cubin that the cache of the device holds for this source, a cell of the temporary tier as a CycleImage is
     CycleImage cubin = {NULL, 0ULL};
-    const int found = (cached != 0) && cycle_cache_read(path, text, length, &cubin);
+    const int found = platform_device_image_found(text, length, &cubin.bytes, &cubin.count);
     unsigned long long object_bytes = 0ULL;
     unsigned long long compile_nanoseconds = 0ULL;
     unsigned long long link_nanoseconds = 0ULL;
@@ -102,9 +96,9 @@ static int cycle_program_load(const EngineRecordLayout *layout, CycleRecord *rec
         // the monotonic clock never runs back
         compile_nanoseconds = compiled - began;
         link_nanoseconds = linked - compiled;
-        if ((cubin.bytes != NULL) && (cached != 0))
+        if (cubin.bytes != NULL)
         {
-            cycle_cache_write(folder, path, text, length, cubin.bytes, cubin.count);
+            platform_device_image_kept(text, length, cubin.bytes, cubin.count);
         }
     }
     CycleCompiledProgram program;

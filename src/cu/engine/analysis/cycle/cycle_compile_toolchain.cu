@@ -48,57 +48,6 @@ void cycle_target_source(int major, int minor, int lto, PlatformText *text)
     mmgr_line_put(&text->line, g_cycle_prelude);
 }
 
-// the `parts` texts at `part` end to end into `folder`, `bytes` of it: 1 where they fit
-static int cycle_folder_joined(char *folder, size_t bytes, const char *const *part, unsigned int parts)
-{
-    VerbaLinea line = mmgr_line_over(folder, bytes);
-    for (unsigned int at = 0u; at < parts; at += 1u)
-    {
-        mmgr_line_put(&line, part[at]);
-    }
-    return (mmgr_line_finish(&line) != 0u) && (mmgr_line_ok(&line) != 0);
-}
-
-// the folder that holds the cache of compiled programs across processes: $CYCLE_CACHE, else the cache of the user,
-// then cycle
-int cycle_cache_folder(char *folder, size_t bytes)
-{
-    char named[PLATFORM_ENVIRONMENT_BYTES];
-    if ((platform_environment("CYCLE_CACHE", named, sizeof(named)) != 0ULL) && (named[0] != '\0'))
-    {
-        const char *const parts[1] = {named};
-        return cycle_folder_joined(folder, bytes, parts, 1u);
-    }
-#if defined(_WIN32)
-    char local[PLATFORM_ENVIRONMENT_BYTES];
-    if (platform_environment("LOCALAPPDATA", local, sizeof(local)) == 0ULL)
-    {
-        return 0;
-    }
-    const char *const parts[2] = {local, "\\cycle"};
-    return cycle_folder_joined(folder, bytes, parts, 2u);
-#else
-    char cache[PLATFORM_ENVIRONMENT_BYTES];
-    if ((platform_environment("XDG_CACHE_HOME", cache, sizeof(cache)) != 0ULL) && (cache[0] != '\0'))
-    {
-        const char *const parts[2] = {cache, "/cycle"};
-        return cycle_folder_joined(folder, bytes, parts, 2u);
-    }
-    char home[PLATFORM_ENVIRONMENT_BYTES];
-    if (platform_environment("HOME", home, sizeof(home)) == 0ULL)
-    {
-        return 0;
-    }
-    const char *const above[2] = {home, "/.cache"};
-    if (cycle_folder_joined(folder, bytes, above, 2u) != 0)
-    {
-        kernel_mkdir(folder, 0755);
-    }
-    const char *const parts[2] = {home, "/.cache/cycle"};
-    return cycle_folder_joined(folder, bytes, parts, 2u);
-#endif
-}
-
 // a source's FNV-1a
 unsigned long long cycle_source_hash(const char *source, unsigned long long length)
 {
@@ -109,23 +58,6 @@ unsigned long long cycle_source_hash(const char *source, unsigned long long leng
         hash = (hash ^ (unsigned long long)(unsigned char)source[at]) * 0x100000001B3ULL;
     }
     return hash;
-}
-
-// the file of a source in the cache, the image built from it (the linked cubin of a program, or an answer requested
-// from NVRTC). Its name is the FNV-1a of its source in hex. The name need not be unique. The cache uses a file only
-// where the source that it holds is this source, byte for byte
-void cycle_cache_path(const char *folder, const char *source, unsigned long long length, char *path, size_t bytes)
-{
-    VerbaLinea line = mmgr_line_over(path, bytes);
-    mmgr_line_put(&line, folder);
-#if defined(_WIN32)
-    mmgr_line_ch(&line, '\\');
-#else
-    mmgr_line_ch(&line, '/');
-#endif
-    mmgr_line_hex(&line, cycle_source_hash(source, length), 16u);
-    mmgr_line_put(&line, ".image");
-    (void)mmgr_line_finish(&line);
 }
 
 int cycle_image_taken(CycleImage *image, const void *from, unsigned long long count)

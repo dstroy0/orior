@@ -256,7 +256,7 @@ static void noise_flicker_summary(const char *name, const unsigned long long ext
     platform_line_flushed();
 }
 
-static int noise_flicker_rows(PlatformFile *table, const char *name, const unsigned long long sums[NOISE_FLICKER_CELLS])
+static int noise_flicker_rows(PlatformText *table, const char *name, const unsigned long long sums[NOISE_FLICKER_CELLS])
 {
     int ok = 1;
     for (unsigned int lag = 0u; ok && (lag < NOISE_FLICKER_LAGS); lag += 1u)
@@ -270,21 +270,19 @@ static int noise_flicker_rows(PlatformFile *table, const char *name, const unsig
             }
             const unsigned int lowest = level_bin << (NOISE_LEVEL_BIN_SHIFT - 1u);
             unsigned long long formed_mark_1;
-            ok =
-                (formed_mark_1 = platform_file_mark(table), mmgr_line_put(platform_file_line(table), name),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), 1u << lag, 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), lowest, 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell[NOISE_FLICKER_PAIRS], 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell[NOISE_FLICKER_SQUARES], 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell[NOISE_FLICKER_NEIGHBOR_PAIRS], 1u),
-                 mmgr_line_put(platform_file_line(table), "\t"),
-                 mmgr_line_decimal(platform_file_line(table), cell[NOISE_FLICKER_NEIGHBOR_SQUARES], 1u),
-                 mmgr_line_put(platform_file_line(table), "\n"), platform_file_written_since(table, formed_mark_1)) > 0;
+            ok = (formed_mark_1 = noise_table_mark(table), mmgr_line_put(noise_table_line(table), name),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), 1u << lag, 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"), mmgr_line_decimal(noise_table_line(table), lowest, 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_PAIRS], 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_SQUARES], 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_NEIGHBOR_PAIRS], 1u),
+                  mmgr_line_put(noise_table_line(table), "\t"),
+                  mmgr_line_decimal(noise_table_line(table), cell[NOISE_FLICKER_NEIGHBOR_SQUARES], 1u),
+                  mmgr_line_put(noise_table_line(table), "\n"), noise_table_written_since(table, formed_mark_1)) > 0;
         }
     }
     return ok;
@@ -298,24 +296,14 @@ extern "C" long noise_flicker_set(const NoiseSetRequest *request)
     }
     EngineError *const error = request->error;
     char path[ENGINE_PATH_CAPACITY];
-    VerbaLinea formed_line_1;
-    const int written = (request->set != NULL) ? (formed_line_1 = mmgr_line_over(path, sizeof(path)),
-                                                  mmgr_line_put(&formed_line_1, request->set),
-                                                  mmgr_line_put(&formed_line_1, "/noise_flicker.tsv"),
-                                                  (void)mmgr_line_finish(&formed_line_1), (int)formed_line_1.at)
-                                               : -1;
-    const int named = (written > 0) && ((size_t)written < sizeof(path));
-    PlatformFile *const table = named ? platform_file_open(path, "wb") : NULL;
-    unsigned long long formed_mark_2;
-    int ok = NOISE_DETECTOR_CHECK(named && (request->samples != NULL) && (request->load != NULL), request, error,
-                                  ENGINE_ERROR_REQUEST) &&
-             NOISE_DETECTOR_IO(table != NULL, path, error) &&
-             NOISE_DETECTOR_IO(
-                 (formed_mark_2 = platform_file_mark(table),
-                  mmgr_line_put(platform_file_line(table),
-                                "sample\tlag\tlowest_mean\tpairs\tsquares\tneighbor_pairs\tneighbor_squares\n"),
-                  platform_file_written_since(table, formed_mark_2)) > 0,
-                 table, error);
+    path[0] = '\0';
+    // the table zero until it begins, which a text ends as it is
+    PlatformText table = {};
+    int ok = NOISE_DETECTOR_CHECK((request->set != NULL) && (request->samples != NULL) && (request->load != NULL),
+                                  request, error, ENGINE_ERROR_REQUEST) &&
+             noise_table_open(request->set, "noise_flicker.tsv",
+                              "sample\tlag\tlowest_mean\tpairs\tsquares\tneighbor_pairs\tneighbor_squares\n", path,
+                              &table, error);
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  flicker: the structure function D(k), the mean square of I(t + k) - I(t), at "
@@ -361,17 +349,14 @@ extern "C" long noise_flicker_set(const NoiseSetRequest *request)
                                   ENGINE_ERROR_REQUEST) &&
              (noise_flicker_sample(volume, extent, sums, error) == 0L);
         platform_cell_released(volume, platform_place_g_program_owner);
-        ok = ok && NOISE_DETECTOR_IO(noise_flicker_rows(table, name, sums) != 0, table, error);
+        ok = ok && NOISE_DETECTOR_IO(noise_flicker_rows(&table, name, sums) != 0, path, error);
         if (ok != 0)
         {
             noise_flicker_summary(name, extent, sums);
         }
     }
     platform_cell_released(sums, platform_place_g_program_owner);
-    if (table != NULL)
-    {
-        ok = NOISE_DETECTOR_IO(platform_file_close(table) == 0, path, error) && ok;
-    }
+    ok = noise_table_closed(&table, path, ok, error);
     if (ok != 0)
     {
         VerbaLinea *const output_line = platform_line_out();

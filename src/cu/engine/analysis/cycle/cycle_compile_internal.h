@@ -100,19 +100,7 @@ int cycle_environment_set(const char *name);
 // the target's text onto `text`, which the caller began empty
 void cycle_target_source(int major, int minor, int lto, PlatformText *text);
 
-// the folder of the cache into `folder`, `bytes` of it: 1, or 0 where there is none or it does not fit
-int cycle_cache_folder(char *folder, size_t bytes);
-
 unsigned long long cycle_source_hash(const char *source, unsigned long long length);
-
-// the file of a source of `length` bytes in the cache, into `path`, `bytes` of it
-void cycle_cache_path(const char *folder, const char *source, unsigned long long length, char *path, size_t bytes);
-
-// the image a cache file holds for this very source into `image`: 1, or 0, and `image` empty, where there is none
-int cycle_cache_read(const char *path, const char *source, unsigned long long length, CycleImage *image);
-
-void cycle_cache_write(const char *folder, const char *path, const char *source, unsigned long long length,
-                       const void *image, unsigned long long count);
 
 // the source compiled into `image`: 1, or 0, and `image` empty, where it errors
 int cycle_program_compile(const char *source, const char *name, int major, int minor, int lto, int report,

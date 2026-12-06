@@ -12,6 +12,7 @@
 // checks it against the interpreter as it checks the device's. On Windows the compiler is nvcc, which gives the source
 // to the host compiler alone, with -ccbin $CYCLE_HOST_CCBIN where it is set. Elsewhere it is $CXX, else c++
 #include "../../../../../includes/platform/platform.h"
+#include "../../../../../includes/platform/platform_device.h"
 #include "../../engine_note.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -295,7 +296,7 @@ static int cycle_host_program_built(const EngineRecordLayout *layout, CycleRecor
         return 1;
     }
     char folder[PLATFORM_PATH_BYTES];
-    if (cycle_cache_folder(folder, sizeof(folder)) == 0)
+    if (platform_device_cache_folder(folder, sizeof(folder)) == 0)
     {
         return 0;
     }

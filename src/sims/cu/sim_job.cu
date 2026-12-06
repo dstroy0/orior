@@ -117,6 +117,18 @@ int sim_job_submit(SimResults *results, const char *name, int count, char *const
     sim_check(results, ok, "tessera: the device's daemon admits the sim's job");
     if (!ok)
     {
+        // the error of the refusal: its type, its module, the line of the module that raised it, and its status
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  tessera: refused, error type ");
+        mmgr_line_decimal(output_line, (unsigned int)error.type, 1u);
+        mmgr_line_put(output_line, ", module ");
+        mmgr_line_decimal(output_line, (unsigned int)error.module, 1u);
+        mmgr_line_put(output_line, ", line ");
+        mmgr_line_decimal(output_line, error.site, 1u);
+        mmgr_line_put(output_line, ", status ");
+        mmgr_line_decimal_signed(output_line, error.status);
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
         return 0;
     }
     {

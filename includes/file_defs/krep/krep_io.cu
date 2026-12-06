@@ -13,11 +13,27 @@ static int krep_host_little(void)
     return (first == 1u) ? 1 : 0;
 }
 
-extern "C" int krep_words_write(PlatformFile *file, const unsigned long long *words, size_t count)
+extern "C" int krep_bytes_write(VerbaLinea *line, const void *bytes, size_t count)
+{
+    return (mmgr_line_put_n(line, (const char *)bytes, count) == count) ? 1 : 0;
+}
+
+extern "C" int krep_bytes_read(KrepFileRead *read, void *to, size_t count)
+{
+    if ((read->at > read->size) || ((read->size - read->at) < (unsigned long long)count))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = to, .src = read->bytes + read->at, .bytes = count);
+    read->at += (unsigned long long)count;
+    return 1;
+}
+
+extern "C" int krep_words_write(VerbaLinea *line, const unsigned long long *words, size_t count)
 {
     if (krep_host_little() != 0)
     {
-        return (platform_file_write_items(words, sizeof(unsigned long long), count, file) == count) ? 1 : 0;
+        return krep_bytes_write(line, words, count * sizeof(unsigned long long));
     }
     for (size_t at = 0u; at < count; at += 1u)
     {
@@ -26,7 +42,7 @@ extern "C" int krep_words_write(PlatformFile *file, const unsigned long long *wo
         {
             bytes[place] = (unsigned char)((words[at] >> (8u * place)) & 0xFFULL);
         }
-        if (platform_file_write_items(bytes, 1u, 8u, file) != 8u)
+        if (krep_bytes_write(line, bytes, 8u) == 0)
         {
             return 0;
         }
@@ -34,33 +50,33 @@ extern "C" int krep_words_write(PlatformFile *file, const unsigned long long *wo
     return 1;
 }
 
-extern "C" int krep_words_read(PlatformFile *file, unsigned long long *words, size_t count)
+extern "C" int krep_words_read(KrepFileRead *read, unsigned long long *words, size_t count)
 {
     if (krep_host_little() != 0)
     {
-        return (platform_file_read_items(words, sizeof(unsigned long long), count, file) == count) ? 1 : 0;
+        return krep_bytes_read(read, words, count * sizeof(unsigned long long));
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (size_t word = 0u; word < count; word += 1u)
     {
         unsigned char bytes[8];
-        if (platform_file_read_items(bytes, 1u, 8u, file) != 8u)
+        if (krep_bytes_read(read, bytes, 8u) == 0)
         {
             return 0;
         }
-        words[at] = 0ULL;
+        words[word] = 0ULL;
         for (unsigned int place = 0u; place < 8u; place += 1u)
         {
-            words[at] |= (unsigned long long)bytes[place] << (8u * place);
+            words[word] |= (unsigned long long)bytes[place] << (8u * place);
         }
     }
     return 1;
 }
 
-extern "C" int krep_limbs_write(PlatformFile *file, const unsigned int *limbs, size_t count)
+extern "C" int krep_limbs_write(VerbaLinea *line, const unsigned int *limbs, size_t count)
 {
     if (krep_host_little() != 0)
     {
-        return (platform_file_write_items(limbs, sizeof(unsigned int), count, file) == count) ? 1 : 0;
+        return krep_bytes_write(line, limbs, count * sizeof(unsigned int));
     }
     for (size_t at = 0u; at < count; at += 1u)
     {
@@ -69,7 +85,7 @@ extern "C" int krep_limbs_write(PlatformFile *file, const unsigned int *limbs, s
         {
             bytes[place] = (unsigned char)((limbs[at] >> (8u * place)) & 0xFFu);
         }
-        if (platform_file_write_items(bytes, 1u, 4u, file) != 4u)
+        if (krep_bytes_write(line, bytes, 4u) == 0)
         {
             return 0;
         }
@@ -77,45 +93,86 @@ extern "C" int krep_limbs_write(PlatformFile *file, const unsigned int *limbs, s
     return 1;
 }
 
-extern "C" int krep_limbs_read(PlatformFile *file, unsigned int *limbs, size_t count)
+extern "C" int krep_limbs_read(KrepFileRead *read, unsigned int *limbs, size_t count)
 {
     if (krep_host_little() != 0)
     {
-        return (platform_file_read_items(limbs, sizeof(unsigned int), count, file) == count) ? 1 : 0;
+        return krep_bytes_read(read, limbs, count * sizeof(unsigned int));
     }
-    for (size_t at = 0u; at < count; at += 1u)
+    for (size_t limb = 0u; limb < count; limb += 1u)
     {
         unsigned char bytes[4];
-        if (platform_file_read_items(bytes, 1u, 4u, file) != 4u)
+        if (krep_bytes_read(read, bytes, 4u) == 0)
         {
             return 0;
         }
-        limbs[at] = 0u;
+        limbs[limb] = 0u;
         for (unsigned int place = 0u; place < 4u; place += 1u)
         {
-            limbs[at] |= (unsigned int)bytes[place] << (8u * place);
+            limbs[limb] |= (unsigned int)bytes[place] << (8u * place);
         }
     }
     return 1;
 }
 
-extern "C" int krep_head_write(PlatformFile *file, const char *type)
+extern "C" int krep_head_write(VerbaLinea *line, const char *type)
 {
     const unsigned int version = KREP_VERSION;
-    return (platform_file_write_items(KREP_MAGIC, 1u, 8u, file) == 8u) &&
-           (platform_file_write_items(type, 1u, 4u, file) == 4u) && (krep_limbs_write(file, &version, 1u) != 0);
+    return krep_bytes_write(line, KREP_MAGIC, 8u) && krep_bytes_write(line, type, 4u) &&
+           (krep_limbs_write(line, &version, 1u) != 0);
 }
 
-extern "C" int krep_head_read(PlatformFile *file, const char *type)
+extern "C" int krep_head_read(KrepFileRead *read, const char *type)
 {
     unsigned char magic[8];
     char named[4];
     unsigned int version = 0u;
-    return (platform_file_read_items(magic, 1u, 8u, file) == 8u) &&
+    return krep_bytes_read(read, magic, 8u) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = magic, .other = KREP_MAGIC, .bytes = 8u) == 0) &&
-           (platform_file_read_items(named, 1u, 4u, file) == 4u) &&
+           krep_bytes_read(read, named, 4u) &&
            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = named, .other = type, .bytes = 4u) == 0) &&
-           (krep_limbs_read(file, &version, 1u) != 0) && (version == KREP_VERSION);
+           (krep_limbs_read(read, &version, 1u) != 0) && (version == KREP_VERSION);
+}
+
+extern "C" int krep_file_begun(KrepFileWrite *write, unsigned long long bytes)
+{
+    write->bytes = bytes;
+    write->cell = (char *)platform_cell_taken(bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (write->cell == NULL)
+    {
+        return 0;
+    }
+    // a k-file is at max the memory of the process, which a size_t counts
+    write->line = mmgr_line_over(write->cell, (size_t)(bytes + 1ULL));
+    return 1;
+}
+
+extern "C" int krep_file_ended(KrepFileWrite *write, const char *path, int whole)
+{
+    const int filed = whole && (write->cell != NULL) && mmgr_line_ok(&write->line) &&
+                      ((unsigned long long)write->line.at == write->bytes) &&
+                      (qry_member_written(path, write->cell, write->bytes) != 0ULL);
+    platform_cell_released(write->cell, platform_place_g_program_owner);
+    write->cell = NULL;
+    return filed;
+}
+
+extern "C" int krep_file_taken(KrepFileRead *read, const char *path)
+{
+    read->at = 0ULL;
+    read->size = 0ULL;
+    read->mapped = (qry_member_run() == NULL);
+    read->bytes = read->mapped ? qry_member_file_mapped(path, &read->size) : NULL;
+    return read->mapped ? (read->bytes != NULL) : qry_member_file_blob(path, &read->bytes, &read->size);
+}
+
+extern "C" void krep_file_given(KrepFileRead *read)
+{
+    if (read->mapped && (read->bytes != NULL))
+    {
+        qry_member_file_unmapped(read->bytes, read->size);
+    }
+    read->bytes = NULL;
 }
 
 unsigned long long krep_lanes(const unsigned long long extent[4])
@@ -183,20 +240,17 @@ static void krep_crystal_head_words(const EngineStream *stream, const EngineSide
     head[KREP_HEAD_LANE_NODES] = seal->lane_count;
 }
 
-static int krep_seal_write(PlatformFile *crystal, const EngineSeal *seal, EngineError *error)
+static int krep_seal_write(VerbaLinea *crystal, const EngineSeal *seal, EngineError *error)
 {
-    return KREP_IO(platform_file_write_items(seal->roots, sizeof(EngineSignum), ENGINE_SEAL_ROOTS, crystal) ==
-                       ENGINE_SEAL_ROOTS,
-                   seal->roots, error) &&
-           KREP_IO(platform_file_write_items(seal->lane_nodes, sizeof(EngineSignum), (size_t)seal->lane_count,
-                                             crystal) == (size_t)seal->lane_count,
+    return KREP_IO(krep_bytes_write(crystal, seal->roots, sizeof(EngineSignum) * ENGINE_SEAL_ROOTS) != 0, seal->roots,
+                   error) &&
+           KREP_IO(krep_bytes_write(crystal, seal->lane_nodes, sizeof(EngineSignum) * (size_t)seal->lane_count) != 0,
                    seal->lane_nodes, error) &&
-           KREP_IO(platform_file_write_items(seal->chunk_leaves, sizeof(EngineSignum), (size_t)seal->chunk_count,
-                                             crystal) == (size_t)seal->chunk_count,
+           KREP_IO(krep_bytes_write(crystal, seal->chunk_leaves, sizeof(EngineSignum) * (size_t)seal->chunk_count) != 0,
                    seal->chunk_leaves, error);
 }
 
-int krep_seal_read(PlatformFile *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineSeal *seal,
+int krep_seal_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineSeal *seal,
                    EngineError *error)
 {
     seal->lane_count = head[KREP_HEAD_LANE_NODES];
@@ -206,18 +260,15 @@ int krep_seal_read(PlatformFile *crystal, const unsigned long long head[KREP_CRY
     seal->chunk_leaves = (EngineSignum *)platform_cell_cleared((size_t)seal->chunk_count + 1u, sizeof(EngineSignum),
                                                                platform_place_g_program_owner, 0);
     return KREP_CHECK((seal->lane_nodes != NULL) && (seal->chunk_leaves != NULL), seal, error, ENGINE_ERROR_RESOURCE) &&
-           KREP_IO(platform_file_read_items(seal->roots, sizeof(EngineSignum), ENGINE_SEAL_ROOTS, crystal) ==
-                       ENGINE_SEAL_ROOTS,
-                   seal->roots, error) &&
-           KREP_IO(platform_file_read_items(seal->lane_nodes, sizeof(EngineSignum), (size_t)seal->lane_count,
-                                            crystal) == (size_t)seal->lane_count,
+           KREP_IO(krep_bytes_read(crystal, seal->roots, sizeof(EngineSignum) * ENGINE_SEAL_ROOTS) != 0, seal->roots,
+                   error) &&
+           KREP_IO(krep_bytes_read(crystal, seal->lane_nodes, sizeof(EngineSignum) * (size_t)seal->lane_count) != 0,
                    seal->lane_nodes, error) &&
-           KREP_IO(platform_file_read_items(seal->chunk_leaves, sizeof(EngineSignum), (size_t)seal->chunk_count,
-                                            crystal) == (size_t)seal->chunk_count,
+           KREP_IO(krep_bytes_read(crystal, seal->chunk_leaves, sizeof(EngineSignum) * (size_t)seal->chunk_count) != 0,
                    seal->chunk_leaves, error);
 }
 
-static int krep_members_write(PlatformFile *crystal, const EngineSideBytes *side, EngineError *error)
+static int krep_members_write(VerbaLinea *crystal, const EngineSideBytes *side, EngineError *error)
 {
     const size_t leaves = (size_t)side->leaves;
     return KREP_IO(krep_words_write(crystal, side->pixel_at, leaves) != 0, side->pixel_at, error) &&
@@ -226,9 +277,7 @@ static int krep_members_write(PlatformFile *crystal, const EngineSideBytes *side
            KREP_IO(krep_words_write(crystal, side->name_start, leaves + 1u) != 0, side->name_start, error) &&
            KREP_IO(krep_words_write(crystal, side->member_crc, leaves) != 0, side->member_crc, error) &&
            KREP_IO(krep_words_write(crystal, side->member_bytes, leaves) != 0, side->member_bytes, error) &&
-           KREP_IO(platform_file_write_items(side->names, 1u, (size_t)side->name_start[leaves], crystal) ==
-                       (size_t)side->name_start[leaves],
-                   side->names, error);
+           KREP_IO(krep_bytes_write(crystal, side->names, (size_t)side->name_start[leaves]) != 0, side->names, error);
 }
 
 extern "C" int krep_crystal_write(const KrepCrystalRequest *request)
@@ -250,33 +299,30 @@ extern "C" int krep_crystal_write(const KrepCrystalRequest *request)
     unsigned long long head[KREP_CRYSTAL_HEAD_WORDS];
     krep_crystal_head_words(stream, section, seal, head);
     const size_t limbs = (size_t)((stream->bits + 31ULL) / 32ULL);
-    PlatformFile *const crystal = platform_file_open(request->path, "wb");
-    int ok = KREP_IO(crystal != NULL, request->path, error) &&
-             KREP_IO(krep_head_write(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
+    KrepFileWrite write;
+    VerbaLinea *const crystal = &write.line;
+    const int begun = KREP_CHECK(krep_file_begun(&write, krep_crystal_bytes(stream, section, seal)) != 0, &write, error,
+                                 ENGINE_ERROR_RESOURCE);
+    int ok = begun && KREP_IO(krep_head_write(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
              KREP_IO(krep_words_write(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error) &&
              krep_seal_write(crystal, seal, error) &&
              KREP_IO(krep_words_write(crystal, stream->offsets, (size_t)stream->chunks) != 0, stream->offsets, error) &&
              KREP_IO(krep_limbs_write(crystal, stream->stream, limbs) != 0, stream->stream, error);
     if (ok && (head[KREP_HEAD_LEAVES] != 0ULL))
     {
-        ok = KREP_IO(platform_file_write_items(section->packed, 1u, (size_t)section->packed_bytes, crystal) ==
-                         (size_t)section->packed_bytes,
-                     section->packed, error) &&
+        ok = KREP_IO(krep_bytes_write(crystal, section->packed, (size_t)section->packed_bytes) != 0, section->packed,
+                     error) &&
              krep_members_write(crystal, &section->side, error);
     }
-    if (crystal != NULL)
-    {
-        ok = KREP_IO(platform_file_close(crystal) == 0, crystal, error) && ok;
-    }
-    return ok;
+    return begun && KREP_IO(krep_file_ended(&write, request->path, ok) != 0, request->path, error) && ok;
 }
 
-int krep_crystal_head_from(const char *path, PlatformFile *crystal, EngineStream *stream,
+int krep_crystal_head_from(const char *path, KrepFileRead *crystal, EngineStream *stream,
                            unsigned long long head[KREP_CRYSTAL_HEAD_WORDS], EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = head, .bytes = KREP_CRYSTAL_HEAD_WORDS * sizeof(unsigned long long),
                .val = 0);
-    const int ok = KREP_IO(crystal != NULL, path, error) &&
+    const int ok = KREP_IO(crystal->bytes != NULL, path, error) &&
                    KREP_IO(krep_head_read(crystal, KREP_TYPE_CRYSTAL) != 0, crystal, error) &&
                    KREP_IO(krep_words_read(crystal, head, KREP_CRYSTAL_HEAD_WORDS) != 0, head, error);
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = stream->extent, .src = &head[KREP_HEAD_EXTENT],
@@ -293,7 +339,7 @@ int krep_crystal_head_from(const char *path, PlatformFile *crystal, EngineStream
                             head, error, ENGINE_ERROR_LOGIC);
 }
 
-static int krep_members_read(PlatformFile *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
+static int krep_members_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
                              EngineSideBytes *side, EngineError *error)
 {
     const size_t leaves = (size_t)head[KREP_HEAD_LEAVES];
@@ -325,12 +371,10 @@ static int krep_members_read(PlatformFile *crystal, const unsigned long long hea
                       side, error, ENGINE_ERROR_LOGIC) &&
            KREP_IO(krep_words_read(crystal, side->member_crc, leaves) != 0, side->member_crc, error) &&
            KREP_IO(krep_words_read(crystal, side->member_bytes, leaves) != 0, side->member_bytes, error) &&
-           KREP_IO(platform_file_read_items(side->names, 1u, (size_t)head[KREP_HEAD_NAMES_BYTES], crystal) ==
-                       (size_t)head[KREP_HEAD_NAMES_BYTES],
-                   side->names, error);
+           KREP_IO(krep_bytes_read(crystal, side->names, (size_t)head[KREP_HEAD_NAMES_BYTES]) != 0, side->names, error);
 }
 
-int krep_side_read(PlatformFile *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
+int krep_side_read(KrepFileRead *crystal, const unsigned long long head[KREP_CRYSTAL_HEAD_WORDS],
                    EngineSideSection *section, EngineError *error)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = section, .bytes = sizeof(*section), .val = 0);
@@ -342,7 +386,6 @@ int krep_side_read(PlatformFile *crystal, const unsigned long long head[KREP_CRY
     section->packed_bytes = packed;
     section->packed = (unsigned char *)platform_cell_taken((size_t)packed + 1u, platform_place_g_program_owner, 0);
     return KREP_CHECK(section->packed != NULL, &section->packed, error, ENGINE_ERROR_RESOURCE) &&
-           KREP_IO(platform_file_read_items(section->packed, 1u, (size_t)packed, crystal) == (size_t)packed,
-                   section->packed, error) &&
+           KREP_IO(krep_bytes_read(crystal, section->packed, (size_t)packed) != 0, section->packed, error) &&
            krep_members_read(crystal, head, &section->side, error);
 }
