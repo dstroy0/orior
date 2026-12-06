@@ -297,6 +297,27 @@ EMBED_INLINE int at_terminal_snapshots(const AtTerminalCtx *args)
     return 1;
 }
 
+// The commands of the terminal that act in the tree: its git, its snapshots and its tests. The settings' sync acts in
+// orior's own folder
+static const char *const s_at_terminal_of_tree[20] = {
+    "push",          "pull",         "branches",      "new-branch",
+    "branch-switch", "branch-merge", "branch-rebase", "branch-rename",
+    "branch-delete", "stash",        "stashes",       "stash-apply",
+    "stash-pop",     "stash-drop",   "cherry-pick",   "update-snapshots",
+    "run-tests",     "cover-tests",  "test-run",      "test-cover"};
+
+// 1 where `command` is one of s_at_terminal_of_tree
+EMBED_INLINE int at_terminal_of_tree(const AtTerminalCtx *args)
+{
+    int of_tree = 0;
+    for (unsigned int at = 0u; (at < 20u) && !of_tree; at += 1u)
+    {
+        of_tree = cellul.eq(
+            &(CatenaFinitaCfg){.src = args->command, .other = s_at_terminal_of_tree[at], .cap = CLI_POOL_BYTES});
+    }
+    return of_tree;
+}
+
 // cli_at_terminal_run, with `*none` set to 1 where no part of the command line runs the command
 static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
 {
@@ -304,6 +325,12 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     unsigned int count = args->count;
     VerbaLinea *out = args->out;
     VerbaLinea *err_msg = args->err_msg;
+    // a window with no tree passes none
+    if ((root == NULL) && EMBED_CALL(at_terminal_of_tree, AtTerminalCtx, .command = args->command))
+    {
+        mmgr_line_put(err_msg, cli_message("root.no-folder-open"));
+        return 0;
+    }
     const char *const first = (count > 0u) ? args->request[0] : "";
     static char s_words[4096];
     VerbaLinea words = {s_words, sizeof(s_words), 0ULL};

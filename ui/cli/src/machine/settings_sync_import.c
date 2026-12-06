@@ -426,6 +426,16 @@ EMBED_INLINE int cli_position_alloc(const SettingsSyncImportCtx *args)
 
 int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
 {
+    // the import records its source in the room of a path, and the reader types the source at the terminal
+    if (cellul.len(&(CatenaFinitaCfg){.src = args->from, .cap = CLI_PATH_MAX_LEN}) == CLI_PATH_MAX_LEN)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "settings-sync-import.source-path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"from"},
+                                         .values = (const char *const[]){args->from},
+                                         .count = 1u});
+        return 0;
+    }
     PlatformText written;
     platform_text_begun(&written, CLI_SETTINGS_SYNC_WRITTEN_CAPACITY, platform_place_g_cli_machine_owner,
                         PLATFORM_TIER_TEMPORARY);

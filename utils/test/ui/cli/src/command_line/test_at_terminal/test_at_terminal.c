@@ -14,6 +14,7 @@
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/machine/settings_sync.h"
+#include "ui/cli/src/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_test_here[] = "import unittest\n\n\nclass Here(unittest.TestCase):\n    def test_passes(self):\n"
@@ -194,6 +195,17 @@ void test_a_branch_is_deleted(void)
     (void)command_run_result("branch-switch", s_main, 1u);
     (void)command_run_result("branch-delete", s_created, 1u);
     TEST_ASSERT_FALSE(branches_contain("made"));
+}
+
+void test_a_git_command_with_no_tree_open_is_refused(void)
+{
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    VerbaLinea err_msg = {s_err_buf, sizeof(s_err_buf), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_at_terminal_command.run, CliAtTerminalCommandCfg, .root = NULL,
+                                 .command = "branches", .request = NULL, .count = 0u, .out = &out,
+                                 .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), s_err_buf);
 }
 
 void test_a_change_is_stashed(void)

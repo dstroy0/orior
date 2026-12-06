@@ -5,6 +5,7 @@
 #include "ui/cli/src/command_line/at_terminal.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/machine/settings_sync.h"
+#include "ui/cli/src/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -17,6 +18,7 @@ extern void test_branch_switch_reports_it_needs_a_branch(void);
 extern void test_a_new_branch_is_the_one_the_tree_is_on(void);
 extern void test_a_branch_is_renamed(void);
 extern void test_a_branch_is_deleted(void);
+extern void test_a_git_command_with_no_tree_open_is_refused(void);
 extern void test_a_change_is_stashed(void);
 extern void test_a_stash_is_listing(void);
 extern void test_a_stash_popped_restores_the_change_and_leaves_the_list(void);
@@ -111,6 +113,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_branch_is_deleted");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_git_command_with_no_tree_open_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_change_is_stashed");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_stash_is_listing");
@@ -135,23 +139,24 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_at_terminal/test_at_terminal.c");
-  run_test(test_gits_tests_and_transferred_settings_commands_run_at_the_terminal, "test_gits_tests_and_transferred_settings_commands_run_at_the_terminal", 129);
-  run_test(test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build, "test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build", 138);
-  run_test(test_the_windows_own_commands_do_not_run_at_the_terminal, "test_the_windows_own_commands_do_not_run_at_the_terminal", 147);
-  run_test(test_word_wrap_reports_it_runs_in_a_window, "test_word_wrap_reports_it_runs_in_a_window", 154);
-  run_test(test_branch_switch_reports_it_needs_a_branch, "test_branch_switch_reports_it_needs_a_branch", 161);
-  run_test(test_a_new_branch_is_the_one_the_tree_is_on, "test_a_new_branch_is_the_one_the_tree_is_on", 168);
-  run_test(test_a_branch_is_renamed, "test_a_branch_is_renamed", 176);
-  run_test(test_a_branch_is_deleted, "test_a_branch_is_deleted", 188);
-  run_test(test_a_change_is_stashed, "test_a_change_is_stashed", 199);
-  run_test(test_a_stash_is_listing, "test_a_stash_is_listing", 208);
-  run_test(test_a_stash_popped_restores_the_change_and_leaves_the_list, "test_a_stash_popped_restores_the_change_and_leaves_the_list", 218);
-  run_test(test_a_test_run_reports_each_failure_and_the_counts, "test_a_test_run_reports_each_failure_and_the_counts", 231);
-  run_test(test_a_test_run_with_none_failed_reports_its_counts, "test_a_test_run_with_none_failed_reports_its_counts", 242);
-  run_test(test_a_test_run_that_run_result_no_test_fails, "test_a_test_run_that_run_result_no_test_fails", 252);
-  run_test(test_a_side_branchs_commit_is_listing_to_cherry_pick, "test_a_side_branchs_commit_is_listing_to_cherry_pick", 262);
-  run_test(test_a_branch_with_its_own_commits_is_deleted_only_when_forced, "test_a_branch_with_its_own_commits_is_deleted_only_when_forced", 271);
-  run_test(test_a_commit_is_cherry_picked_onto_main, "test_a_commit_is_cherry_picked_onto_main", 283);
+  run_test(test_gits_tests_and_transferred_settings_commands_run_at_the_terminal, "test_gits_tests_and_transferred_settings_commands_run_at_the_terminal", 130);
+  run_test(test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build, "test_the_update_of_the_snapshots_runs_at_the_terminal_and_reports_a_tree_with_no_build", 139);
+  run_test(test_the_windows_own_commands_do_not_run_at_the_terminal, "test_the_windows_own_commands_do_not_run_at_the_terminal", 148);
+  run_test(test_word_wrap_reports_it_runs_in_a_window, "test_word_wrap_reports_it_runs_in_a_window", 155);
+  run_test(test_branch_switch_reports_it_needs_a_branch, "test_branch_switch_reports_it_needs_a_branch", 162);
+  run_test(test_a_new_branch_is_the_one_the_tree_is_on, "test_a_new_branch_is_the_one_the_tree_is_on", 169);
+  run_test(test_a_branch_is_renamed, "test_a_branch_is_renamed", 177);
+  run_test(test_a_branch_is_deleted, "test_a_branch_is_deleted", 189);
+  run_test(test_a_git_command_with_no_tree_open_is_refused, "test_a_git_command_with_no_tree_open_is_refused", 200);
+  run_test(test_a_change_is_stashed, "test_a_change_is_stashed", 211);
+  run_test(test_a_stash_is_listing, "test_a_stash_is_listing", 220);
+  run_test(test_a_stash_popped_restores_the_change_and_leaves_the_list, "test_a_stash_popped_restores_the_change_and_leaves_the_list", 230);
+  run_test(test_a_test_run_reports_each_failure_and_the_counts, "test_a_test_run_reports_each_failure_and_the_counts", 243);
+  run_test(test_a_test_run_with_none_failed_reports_its_counts, "test_a_test_run_with_none_failed_reports_its_counts", 254);
+  run_test(test_a_test_run_that_run_result_no_test_fails, "test_a_test_run_that_run_result_no_test_fails", 264);
+  run_test(test_a_side_branchs_commit_is_listing_to_cherry_pick, "test_a_side_branchs_commit_is_listing_to_cherry_pick", 274);
+  run_test(test_a_branch_with_its_own_commits_is_deleted_only_when_forced, "test_a_branch_with_its_own_commits_is_deleted_only_when_forced", 283);
+  run_test(test_a_commit_is_cherry_picked_onto_main, "test_a_commit_is_cherry_picked_onto_main", 295);
 
   return UNITY_END();
 }

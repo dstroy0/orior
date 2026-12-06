@@ -62,7 +62,7 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args);
 //
 // A setting that there does not set goes out here, and the settings of this machine alone stay. The call first saves in
 // `synced/` each file that it writes over. It writes the import as `{"id", "at", "from", "files": [[place, was]]}`. 1,
-// or 0 with why
+// or 0 with why, as where `from` passes the room of a path
 int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args);
 // every saved import, the last first, written as a JSON array of them
 void cli_settings_sync_allocations(const CliSettingsSyncHomeToCfg *args);

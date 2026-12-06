@@ -10,6 +10,7 @@
 // and settings travel by a folder that is a repository and are committed
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
+#include "ui/cli/src/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static CliTransferred s_packed;
@@ -152,6 +153,31 @@ void setUp(void)
 
 void tearDown(void)
 {
+}
+
+void test_an_import_from_a_path_past_the_room_of_a_path_is_refused(void)
+{
+    static char s_from[CLI_PATH_MAX_LEN + 1u];
+    static const char *const s_chosen_files[1] = {"settings.json"};
+    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        s_from[at] = 'f';
+    }
+    s_from[CLI_PATH_MAX_LEN] = '\0';
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_settings_sync_home.take, CliSettingsSyncHomeCfg, .home = s_two, .from = s_from,
+                                 .there = &s_there, .positions = s_chosen_files, .count = 1u, .keys = NULL,
+                                 .key_count = 0u, .out = &out, .err_msg = &s_err_msg));
+    (void)mmgr_line_finish(&s_err_msg);
+    char expected[2u * CLI_PATH_MAX_LEN];
+    VerbaLinea named = {expected, sizeof(expected), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = "settings-sync-import.source-path-too-long",
+                                     .out = &named,
+                                     .names = (const char *const[]){"from"},
+                                     .values = (const char *const[]){s_from},
+                                     .count = 1u});
+    (void)mmgr_line_finish(&named);
+    TEST_ASSERT_EQUAL_STRING_LEN(expected, s_error, sizeof(s_error) - 1u);
 }
 
 void test_the_settings_that_differ_are_named_and_this_machines_own_are_not(void)

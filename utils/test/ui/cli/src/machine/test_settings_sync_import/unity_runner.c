@@ -4,10 +4,12 @@
 #include "unity.h"
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
+#include "ui/cli/src/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_an_import_from_a_path_past_the_room_of_a_path_is_refused(void);
 extern void test_the_settings_that_differ_are_named_and_this_machines_own_are_not(void);
 extern void test_a_file_only_there_is_reported_to_be_there(void);
 extern void test_a_chosen_setting_is_applied(void);
@@ -88,6 +90,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/machine/test_settings_sync_import/test_settings_sync_import.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_import_from_a_path_past_the_room_of_a_path_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_settings_that_differ_are_named_and_this_machines_own_are_not");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_only_there_is_reported_to_be_there");
@@ -116,17 +120,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/machine/test_settings_sync_import/test_settings_sync_import.c");
-  run_test(test_the_settings_that_differ_are_named_and_this_machines_own_are_not, "test_the_settings_that_differ_are_named_and_this_machines_own_are_not", 157);
-  run_test(test_a_file_only_there_is_reported_to_be_there, "test_a_file_only_there_is_reported_to_be_there", 186);
-  run_test(test_a_chosen_setting_is_applied, "test_a_chosen_setting_is_applied", 204);
-  run_test(test_a_chosen_setting_the_file_does_not_set_is_removed, "test_a_chosen_setting_the_file_does_not_set_is_removed", 214);
-  run_test(test_a_setting_not_chosen_is_not_applied, "test_a_setting_not_chosen_is_not_applied", 221);
-  run_test(test_this_machines_own_setting_stays, "test_this_machines_own_setting_stays", 228);
-  run_test(test_the_part_for_this_machine_alone_stays, "test_the_part_for_this_machine_alone_stays", 238);
-  run_test(test_a_chosen_file_is_applied_and_none_outside_the_folder, "test_a_chosen_file_is_applied_and_none_outside_the_folder", 251);
-  run_test(test_an_application_is_recorded, "test_an_application_is_recorded", 258);
-  run_test(test_an_undo_writes_a_file_back_as_it_was, "test_an_undo_writes_a_file_back_as_it_was", 264);
-  run_test(test_an_undo_removes_a_file_the_application_created, "test_an_undo_removes_a_file_the_application_created", 274);
+  run_test(test_an_import_from_a_path_past_the_room_of_a_path_is_refused, "test_an_import_from_a_path_past_the_room_of_a_path_is_refused", 158);
+  run_test(test_the_settings_that_differ_are_named_and_this_machines_own_are_not, "test_the_settings_that_differ_are_named_and_this_machines_own_are_not", 183);
+  run_test(test_a_file_only_there_is_reported_to_be_there, "test_a_file_only_there_is_reported_to_be_there", 212);
+  run_test(test_a_chosen_setting_is_applied, "test_a_chosen_setting_is_applied", 230);
+  run_test(test_a_chosen_setting_the_file_does_not_set_is_removed, "test_a_chosen_setting_the_file_does_not_set_is_removed", 240);
+  run_test(test_a_setting_not_chosen_is_not_applied, "test_a_setting_not_chosen_is_not_applied", 247);
+  run_test(test_this_machines_own_setting_stays, "test_this_machines_own_setting_stays", 254);
+  run_test(test_the_part_for_this_machine_alone_stays, "test_the_part_for_this_machine_alone_stays", 264);
+  run_test(test_a_chosen_file_is_applied_and_none_outside_the_folder, "test_a_chosen_file_is_applied_and_none_outside_the_folder", 277);
+  run_test(test_an_application_is_recorded, "test_an_application_is_recorded", 284);
+  run_test(test_an_undo_writes_a_file_back_as_it_was, "test_an_undo_writes_a_file_back_as_it_was", 290);
+  run_test(test_an_undo_removes_a_file_the_application_created, "test_an_undo_removes_a_file_the_application_created", 300);
 
   return UNITY_END();
 }

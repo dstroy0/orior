@@ -2052,6 +2052,7 @@
     "settings-sync-export.written": "{count} files written to {folder}",
     "settings-sync-import.not-enough-memory-import": "not enough memory for the import",
     "settings-sync-import.not-enough-memory-settings": "not enough memory for the settings",
+    "settings-sync-import.source-path-too-long": "{from}: its path is longer than an import records",
     "settings-sync-undo.cannot-remove": "{backup_dir}: cannot remove it",
     "settings-sync-undo.no-import-saved": "no import {id} is saved",
     "settings-sync-undo.not-enough-memory-saved": "not enough memory for the saved imports",

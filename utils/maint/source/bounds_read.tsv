@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 107
+# unread ceiling: 97
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -129,21 +129,20 @@ ui/cli/src/editor/latex_read.c	cli_tex_names_get	args->file	start + root	1	bound
 ui/cli/src/editor/watch.c	cli_change_append	args->changes->text + args->changes->used	args->path	1	unread	-	no one read it yet
 ui/cli/src/editor/watch.c	cli_watch_start	s_watching.root	args->root	1	unread	-	no one read it yet
 ui/cli/src/editor/watch.c	cli_watch_gathered_get	s_watching.root	args->root	1	unread	-	no one read it yet
-ui/cli/src/machine/home.c	cli_home_file_ensure	folder	path	1	unread	-	no one read it yet
-ui/cli/src/machine/report.c	cli_strike	forms[form]	args->found	1	unread	-	no one read it yet
-ui/cli/src/machine/report.c	cli_report_scrub	struck	args->text	1	unread	-	no one read it yet
+ui/cli/src/machine/home.c	cli_home_file_ensure	folder	path	1	bounded	f7c74e849d054b0d	folder is CLI_PATH_MAX_LEN, and every path the callers pass is written by a line of CLI_PATH_MAX_LEN: home_by_name, the settings path of window_tabs.c and Maven's settings
+ui/cli/src/machine/report.c	cli_strike	forms[form]	args->found	1	bounded	880d319e933282cd	each form is CLI_PATH_MAX_LEN; found is a home read with the room of a path, a user name of CLI_NAME_MAX_LEN, or the root, root_text of command_line_console.c, CLI_PATH_MAX_LEN
+ui/cli/src/machine/report.c	cli_report_scrub	struck	args->text	1	bounded	bc3932ac6f14bf2c	struck is a cell of length plus 1 bytes, measured from the same text the copy takes
 ui/cli/src/machine/report_file.c	cli_file_by_gh	url_buf	last + 1	1	bounded	a41871f30a5da3c1	last points inside the url, a room of CLI_REPORT_URL as url_buf
-ui/cli/src/machine/settings.c	cli_chain_step	full	next	1	unread	-	no one read it yet
-ui/cli/src/machine/settings_chain_text.c	cli_settings_chain_read	args->chain->file[args->chain->files]	file	1	unread	-	no one read it yet
-ui/cli/src/machine/settings_sync.c	cli_settings_sync_files	dir	s_transferred[at]	1	unread	-	no one read it yet
-ui/cli/src/machine/settings_sync_import.c	cli_settings_sync_alloc	allocating->from	args->from	1	unread	-	no one read it yet
+ui/cli/src/machine/settings.c	cli_chain_step	full	next	1	bounded	dcbc72ae463d7d32	full is CLI_PATH_MAX_LEN, and next is a CLI_PATH_MAX_LEN local that only cli_tidy writes, as a line of CLI_PATH_MAX_LEN
+ui/cli/src/machine/settings_sync.c	cli_settings_sync_files	dir	s_transferred[at]	1	bounded	2db8a63fcbb35a5a	the source is one of the literals of s_transferred, each shorter than the CLI_NAME_MAX_LEN dir
+ui/cli/src/machine/settings_sync_import.c	cli_settings_sync_alloc	allocating->from	args->from	1	bounded	aabe2de368b39335	the check at the top refuses a from of CLI_PATH_MAX_LEN or more, the room of allocating->from
 ui/cli/src/machine/settings_sync_undo.c	cli_allocating_read	args->allocating->id	id	1	bounded	0ee7e996d1d3a49d	the call refuses an id past its room just above
 ui/cli/src/machine/settings_sync_undo.c	cli_allocating_read	args->allocating->from	from	1	bounded	505742520e12811f	the call refuses a folder past its room just above
 ui/cli/src/machine/settings_sync_undo.c	cli_allocating_read	args->allocating->place[args->allocating->files]	place	1	bounded	a1202908156241a9	the call refuses a place past its room just above
 ui/cli/src/machine/settings_sync_undo.c	cli_allocating_each	saved->name	args->name	1	bounded	587d012d3d2507e1	the call skips a name of 64 bytes or more above, and the name's room is 64
-ui/cli/src/machine/state.c	cli_json_file_each	files->name[place]	name	1	unread	-	no one read it yet
-ui/cli/src/machine/trust_code.c	cli_trust_own_code	one->tree	args->tree	1	unread	-	no one read it yet
-ui/cli/src/machine/trust_code.c	cli_trust_git_words	folder	args->tree	1	unread	-	no one read it yet
+ui/cli/src/machine/state.c	cli_json_file_each	files->name[place]	name	1	bounded	e94fab54cb697a88	cli_json_file_include refuses a name of CLI_NAME_MAX_LEN or more, the room of each name
+ui/cli/src/machine/trust_code.c	cli_trust_own_code	one->tree	args->tree	1	bounded	50ad4dafbe17a3cd	one->tree is CLI_PATH_MAX_LEN, and the callers pass the roots of trees, CLI_PATH_MAX_LEN rooms
+ui/cli/src/machine/trust_code.c	cli_trust_git_words	folder	args->tree	1	bounded	208dfe3d8bd0307c	folder is CLI_PATH_MAX_LEN, and the callers pass the roots of trees, CLI_PATH_MAX_LEN rooms; the terminal refuses a git command with no tree
 ui/cli/src/notebooks/jupyter_specs.c	jupyter_entry	listing->entries[listing->entry_count]	args->name	1	bounded	162edc2bb8d374f1	the call checks the name below CLI_KERNEL_ENTRY, the entry's room, just above
 ui/cli/src/notebooks/jupyter_wire.c	jupyter_sign	block	args->key	1	bounded	56573ee2cc05628e	a key past the block's 64 bytes goes as its digest instead, just above
 ui/cli/src/notebooks/zmtp.c	cli_zmtp_greet	&ready[at]	args->type	1	bounded	84320aae614dd42a	the one chain of callers gives DEALER or SUB, after 22 bytes of a room of 64
