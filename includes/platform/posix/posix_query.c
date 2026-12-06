@@ -134,20 +134,26 @@ int query_modified_set(const QueryPathSecondsTypeCtx *args)
 int query_path_full(const QueryCapacityPathCtx *args)
 {
     char resolved[KERNEL_PATH_BYTES];
+    // the kernel's path holds more than a caller's room, and a path past that room gives 0, as on Windows
     if (kernel_realpath(args->path, resolved, sizeof(resolved)) != NULL)
     {
-        memor.cpy(&(MemoriaCfg){.dst = args->full,
-                                .src = resolved,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = resolved, .cap = CLI_POOL_BYTES}) + 1u});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = resolved, .cap = sizeof(resolved)});
+        if (length >= args->capacity)
+        {
+            return 0;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = args->full, .src = resolved, .bytes = length + 1u});
         return args->full[0] != '\0';
     }
     // the call makes a path that is not there yet full against the folder that this process is in
     if (args->path[0] == '/')
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->full,
-                          .src = args->path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = args->capacity});
+        if (length >= args->capacity)
+        {
+            return 0;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = args->full, .src = args->path, .bytes = length + 1u});
         return args->full[0] != '\0';
     }
     char here[KERNEL_PATH_BYTES];

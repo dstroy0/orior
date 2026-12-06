@@ -209,8 +209,9 @@ void cli_debug_breakpoints_write(const CliDebugSessionCtx *args);
 void cli_debug_frame_write(const CliDebugOutCtx *args);
 
 // the adapter for `language` that the code finds, with the toolchain that `ahead` names tried first. Its spec goes into
-// `json` from the manifest. Its node, the toolchain's name and id, and the program's path go each into a place sized
-// for its longest. 1, or 0 with why given (debug_find.c)
+// `json` from the manifest. Its node goes into `spec`, the toolchain's name and id each into a place of
+// CLI_NAME_MAX_LEN, and the program's path into one of CLI_PATH_MAX_LEN. A toolchain whose name or id passes its place
+// is no candidate. 1, or 0 with why given (debug_find.c)
 int cli_debug_adapter(const CliDebugErrMsgCtx *args);
 // the program that a CMake or Meson build makes from `made`, built as that build builds it, into `program`
 // (debug_find.c)

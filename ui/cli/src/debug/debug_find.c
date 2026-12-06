@@ -43,7 +43,7 @@ typedef struct
 EMBED_INLINE void find_release(const DebugFindCtx *args)
 {
     g_platform_guard->buf_release(args->manifest->node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->manifest->node));
+                                  mmgr_owner_of_buf(platform_pool_series(), args->manifest->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->manifest,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(args->folders, g_cli_debug_owner);
@@ -183,44 +183,29 @@ int cli_debug_adapter(const CliDebugErrMsgCtx *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                           .json_read = &manifest_json, .object = specs[at], .name = "program"),
                        .fallback = "")};
-        if ((found_tool.folder[0] != '\0') &&
+        // A toolchain's name and id each go into a place of CLI_NAME_MAX_LEN. A name or id cut short would name another
+        // toolchain, and so such a toolchain is no candidate
+        const char *const tool_name =
+            EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = &manifest_json,
+                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                          .json_read = &manifest_json, .object = named[at], .name = "name"),
+                       .fallback = "");
+        const char *const tool_id =
+            EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = &manifest_json,
+                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                          .json_read = &manifest_json, .object = named[at], .name = "id"),
+                       .fallback = "");
+        const int fits =
+            (cellul.len(&(CatenaFinitaCfg){.src = tool_name, .cap = CLI_NAME_MAX_LEN}) < CLI_NAME_MAX_LEN) &&
+            (cellul.len(&(CatenaFinitaCfg){.src = tool_id, .cap = CLI_NAME_MAX_LEN}) < CLI_NAME_MAX_LEN);
+        if (fits && (found_tool.folder[0] != '\0') &&
             EMBED_CALL(cli_toolchains_dir.program_in, CliToolchainsDirCfg, .dir = found_tool.folder, .names = names,
                        .count = 1u, .path = args->program))
         {
             *spec = EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .to = json,
                                .from = &manifest_json, .node = specs[at]);
-            memor.cpy(&(MemoriaCfg){
-                .dst = args->tool,
-                .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                  .json = &manifest_json,
-                                  .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                     .json_read = &manifest_json, .object = named[at], .name = "name"),
-                                  .fallback = ""),
-                .bytes = cellul.len(&(CatenaFinitaCfg){
-                             .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                               .json = &manifest_json,
-                                               .node = EMBED_CALL(cli_json_tree_object.json_member,
-                                                                  CliJsonTreeObjectCfg, .json_read = &manifest_json,
-                                                                  .object = named[at], .name = "name"),
-                                               .fallback = ""),
-                             .cap = CLI_POOL_BYTES}) +
-                         1u});
-            memor.cpy(&(MemoriaCfg){
-                .dst = args->tool_id,
-                .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                  .json = &manifest_json,
-                                  .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                     .json_read = &manifest_json, .object = named[at], .name = "id"),
-                                  .fallback = ""),
-                .bytes = cellul.len(&(CatenaFinitaCfg){
-                             .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                               .json = &manifest_json,
-                                               .node = EMBED_CALL(cli_json_tree_object.json_member,
-                                                                  CliJsonTreeObjectCfg, .json_read = &manifest_json,
-                                                                  .object = named[at], .name = "id"),
-                                               .fallback = ""),
-                             .cap = CLI_POOL_BYTES}) +
-                         1u});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool, .src = tool_name, .cap = CLI_NAME_MAX_LEN});
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->tool_id, .src = tool_id, .cap = CLI_NAME_MAX_LEN});
             EMBED_CALL(find_release, DebugFindCtx, .folders = folders_found, .manifest = &manifest_json);
             return 1;
         }

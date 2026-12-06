@@ -337,6 +337,57 @@ void test_the_first_toolchain_whose_folder_holds_its_debugger_gives_the_adapter(
                                         .fallback = ""}));
 }
 
+void test_a_toolchain_whose_name_or_id_passes_its_place_gives_way_to_the_next(void)
+{
+    // a toolchain whose name fills CLI_NAME_MAX_LEN, one whose id does, and GCC, each found with its debugger
+    static char s_wide[CLI_NAME_MAX_LEN + 1u];
+    static char s_text[CLI_NAME_MAX_LEN * 4u];
+    static char s_ids[CLI_NAME_MAX_LEN * 2u];
+    memor.set(&(MemoriaCfg){.dst = s_wide, .val = 'w', .bytes = CLI_NAME_MAX_LEN});
+    static const char s_debugger[] = "\"debugger\": {\"languages\": [\"c\"], \"systems\": [], \"program\": \"gdb\"}}";
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    mmgr_line_put(&text, "{\"tools\": [{\"id\": \"long\", \"name\": \"");
+    mmgr_line_put(&text, s_wide);
+    mmgr_line_put(&text, "\", ");
+    mmgr_line_put(&text, s_debugger);
+    mmgr_line_put(&text, ", {\"id\": \"");
+    mmgr_line_put(&text, s_wide);
+    mmgr_line_put(&text, "\", \"name\": \"Wide\", ");
+    mmgr_line_put(&text, s_debugger);
+    mmgr_line_put(&text, ", {\"id\": \"gcc\", \"name\": \"GCC\", ");
+    mmgr_line_put(&text, s_debugger);
+    mmgr_line_put(&text, "]}");
+    (void)mmgr_line_finish(&text);
+    VerbaLinea ids = {s_ids, sizeof(s_ids), 0ULL};
+    mmgr_line_put(&ids, " long ");
+    mmgr_line_put(&ids, s_wide);
+    mmgr_line_put(&ids, " gcc ");
+    (void)mmgr_line_finish(&ids);
+    s_manifest = s_text;
+    s_found = s_ids;
+    s_present = " gdb ";
+    char tool[CLI_NAME_MAX_LEN];
+    char tool_id[CLI_NAME_MAX_LEN];
+    char program[CLI_PATH_MAX_LEN];
+    unsigned int spec = 0u;
+    TEST_ASSERT_TRUE_MESSAGE(adapter_found("c", "", tool, tool_id, program, &spec), s_why);
+    TEST_ASSERT_EQUAL_STRING("GCC", tool);
+    TEST_ASSERT_EQUAL_STRING("gcc", tool_id);
+    // a name one byte shorter fits
+    s_wide[CLI_NAME_MAX_LEN - 1u] = '\0';
+    text.at = 0ULL;
+    mmgr_line_put(&text, "{\"tools\": [{\"id\": \"long\", \"name\": \"");
+    mmgr_line_put(&text, s_wide);
+    mmgr_line_put(&text, "\", ");
+    mmgr_line_put(&text, s_debugger);
+    mmgr_line_put(&text, "]}");
+    (void)mmgr_line_finish(&text);
+    s_found = " long ";
+    TEST_ASSERT_TRUE_MESSAGE(adapter_found("c", "", tool, tool_id, program, &spec), s_why);
+    TEST_ASSERT_EQUAL_STRING(s_wide, tool);
+    TEST_ASSERT_EQUAL_STRING("long", tool_id);
+}
+
 void test_the_toolchain_named_ahead_is_searched_first(void)
 {
     char tool[CLI_NAME_MAX_LEN];

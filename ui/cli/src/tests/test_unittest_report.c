@@ -48,10 +48,13 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
     char required[CLI_PATH_MAX_LEN];
     const char *const path =
         cellul.find(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES, .other = "::", .other_cap = CLI_POOL_BYTES});
-    memor.cpy(&(MemoriaCfg){
-        .dst = required, .src = id, .bytes = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES}) + 1u});
-    required[(path != NULL) ? (embed_word)(path - id)
-                            : cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_POOL_BYTES})] = '\0';
+    // The id's file is its part before "::", and the id holds twice the room of a path. A file past that room names
+    // none of the tree, and the failure goes out with no place
+    const embed_word part =
+        (path != NULL) ? (embed_word)(path - id) : cellul.len(&(CatenaFinitaCfg){.src = id, .cap = sizeof(id)});
+    const int placed = part < sizeof(required);
+    memor.cpy(&(MemoriaCfg){.dst = required, .src = id, .bytes = placed ? part : 0u});
+    required[placed ? part : 0u] = '\0';
     unsigned long long body = size;
     unsigned long long body_end = size;
     while (EMBED_CALL(cli_test_runs_text_size_internal.report_line, CliTestRunsTextSizeCtx, .text = args->block,
@@ -109,7 +112,8 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
             number + EMBED_CALL(cli_test_runs_text_length_needle_internal.report_find, CliTestRunsTextLengthNeedleCtx,
                                 .text = args->block + number, .length = end - number, .needle = ",");
         long long value = 0LL;
-        if (EMBED_CALL(cli_test_runs_length_path_internal.report_ends_with, CliTestRunsLengthPathCtx,
+        if (placed &&
+            EMBED_CALL(cli_test_runs_length_path_internal.report_ends_with, CliTestRunsLengthPathCtx,
                        .path = args->block + start + 6ULL, .length = quote - start - 6ULL, .required = required) &&
             EMBED_CALL(cli_test_runs_text_length_internal.report_count, CliTestRunsTextLengthCtx,
                        .text = args->block + number, .length = number_end - number, .value = &value))
@@ -124,7 +128,8 @@ EMBED_INLINE void report_failure_emit(const TestUnittestReportCtx *args)
                    .size = body_end - body, .skip_rules = 1, .last = &last, .last_size = &last_size);
     EMBED_CALL(cli_test_runs_outcome_internal.test_result_emit, CliTestRunsOutcomeCtx, .worker = worker, .id = id,
                .outcome = "failed", .message = found ? args->block + body + last : "",
-               .message_size = found ? last_size : 0ULL, .file = required, .line_i64 = line, .seconds = 0.0);
+               .message_size = found ? last_size : 0ULL, .file = placed ? required : NULL, .line_i64 = line,
+               .seconds = 0.0);
 }
 
 void cli_test_unittest_failures_emit(const CliTestRunsTextWorkerCtx *args)

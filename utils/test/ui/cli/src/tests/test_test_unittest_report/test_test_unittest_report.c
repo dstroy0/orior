@@ -161,3 +161,39 @@ void test_unittests_failures_are_read(void)
                                                            .json_read = s_json, .object = one, .name = "outcome"),
                                                 "line"));
 }
+
+void test_a_failure_whose_file_passes_a_paths_room_is_read_with_no_place(void)
+{
+    // a module whose path takes more than the room of a path, and the id that it gives
+    static char s_failures[CLI_PATH_MAX_LEN * 4u];
+    static char s_id[CLI_PATH_MAX_LEN * 2u];
+    static char s_module[CLI_PATH_MAX_LEN + 64u];
+    memor.set(&(MemoriaCfg){.dst = s_module, .val = 'm', .bytes = CLI_PATH_MAX_LEN + 32u});
+    VerbaLinea id = {s_id, sizeof(s_id), 0ULL};
+    mmgr_line_put(&id, "tests/");
+    mmgr_line_put(&id, s_module);
+    mmgr_line_put(&id, ".py::Checks::test_two");
+    (void)mmgr_line_finish(&id);
+    VerbaLinea text = {s_failures, sizeof(s_failures), 0ULL};
+    mmgr_line_put(&text,
+                  "\n======================================================================\nFAIL: test_two (tests.");
+    mmgr_line_put(&text, s_module);
+    mmgr_line_put(&text,
+                  ".Checks.test_two)\n----------------------------------------------------------------------\n"
+                  "Traceback (latest call last):\n  File \"D:\\t\\x.py\", line 7, in test_two\n"
+                  "AssertionError: 1 != 2\n\n----------------------------------------------------------------------\n");
+    (void)mmgr_line_finish(&text);
+    unsigned int lines = 0u;
+    report_ready();
+    EMBED_CALL(cli_test_runs_text_worker_internal.test_unittest_failures_emit, CliTestRunsTextWorkerCtx,
+               .worker = &s_run.workers[0], .text = s_failures, .size = text.at);
+    const unsigned int one = line_found("result", s_id, 0u, &lines);
+    TEST_ASSERT_EQUAL_UINT(1u, lines);
+    const unsigned int outcome = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_json,
+                                            .object = one, .name = "outcome");
+    TEST_ASSERT_EQUAL_INT64(-1LL, integer_member(outcome, "line"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = s_json,
+                                .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                                   .json_read = s_json, .object = outcome, .name = "file"),
+                                .type = CFG_JSON_NULL));
+}

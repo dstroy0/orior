@@ -49,8 +49,8 @@ int cli_pg_start(const CliPgFailureSqlCfg *args);
 // up to `count` rows more of the running statement, each passed to `each_row`. Its tag goes into `tag`, sized for
 // CLI_DB_TAG, and the call sets `done` once it has none left. 1, or 0 with the failure into `failure`
 int cli_pg_rows(const CliPgFailureCfg *args);
-// the rows that remain of the running statement, read past, with its tag into `tag`. 1, or 0 with the failure into
-// `failure`
+// the rows that remain of the running statement, read past, with its tag into `tag`, sized for CLI_DB_TAG. 1, or 0
+// with the failure into `failure`
 int cli_pg_finish(const CliPgFailureCfg *args);
 // every row that `sql` gives, passed to `each_row`, for a question that gives few. 1, or 0 with the failure into
 // `failure`

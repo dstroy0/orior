@@ -11,6 +11,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_unittests_failures_are_read(void);
+extern void test_a_failure_whose_file_passes_a_paths_room_is_read_with_no_place(void);
 
 
 /*=======Mock Management=====*/
@@ -82,6 +83,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_unittests_failures_are_read");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_failure_whose_file_passes_a_paths_room_is_read_with_no_place");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -89,6 +92,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/tests/test_test_unittest_report/test_test_unittest_report.c");
   run_test(test_unittests_failures_are_read, "test_unittests_failures_are_read", 144);
+  run_test(test_a_failure_whose_file_passes_a_paths_room_is_read_with_no_place, "test_a_failure_whose_file_passes_a_paths_room_is_read_with_no_place", 165);
 
   return UNITY_END();
 }
