@@ -201,10 +201,9 @@ EMBED_INLINE int query_cl_install(const ProgramsCtx *args)
     {
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = args->path,
-                            .src = s_walk.found,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_walk.found, .cap = CLI_POOL_BYTES}) + 1u});
-    return args->path[0] != '\0';
+    VerbaLinea line = {args->path, args->capacity, 0ULL};
+    mmgr_line_put(&line, s_walk.found);
+    return mmgr_line_finish(&line) != 0ULL;
 }
 
 static int query_on_path_program(const QueryEachRolePathCapacityErrMsgCfg *args)

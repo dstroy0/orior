@@ -36,3 +36,17 @@ void test_every_role_has_a_readable_name(void)
         CLI_TEST_ASSERT_NOT_CONTAINS("Role", name);
     }
 }
+
+// ---- query_cl_install ----
+
+void test_a_cl_past_the_room_given_is_not_found(void)
+{
+    // Windows's MSVC folders give a path longer than the room. Elsewhere the search finds no cl
+    char path[16];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    path[8] = 'z';
+    TEST_ASSERT_FALSE(EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
+                                 .role = QUERY_ROLE_CL, .path = path, .capacity = 8u, .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_CHAR('z', path[8]);
+}

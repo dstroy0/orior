@@ -9,6 +9,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_every_role_has_a_readable_name(void);
+extern void test_a_cl_past_the_room_given_is_not_found(void);
 
 
 /*=======Mock Management=====*/
@@ -80,6 +81,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_every_role_has_a_readable_name");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cl_past_the_room_given_is_not_found");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -87,6 +90,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/query/src/tools/test_query_programs/test_query_programs.c");
   run_test(test_every_role_has_a_readable_name, "test_every_role_has_a_readable_name", 28);
+  run_test(test_a_cl_past_the_room_given_is_not_found, "test_a_cl_past_the_room_given_is_not_found", 42);
 
   return UNITY_END();
 }
