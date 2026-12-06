@@ -89,7 +89,8 @@ static int part_registered(const char *name, int has_process, unsigned int proce
     return made;
 }
 
-// `body` sent on `channel` as the part of `key`: how many received it, -1 where the comms refused it with why into `why`
+// `body` sent on `channel` as the part of `key`: how many received it, -1 where the comms refused it with why into
+// `why`
 static long long body_sent(const char *key, const char *channel, const char *body, char *why)
 {
     unsigned long long delivered = 0ULL;
