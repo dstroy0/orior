@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 87
+# unread ceiling: 75
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -46,18 +46,18 @@ ui/cli/src/code/symbols_read.c	cli_symbols_leaves_at	starting	state	1	unread	-	n
 ui/cli/src/code/symbols_signature.c	cli_signature_tree_type	args->signature->needle	path	1	unread	-	no one read it yet
 ui/cli/src/code/symbols_signature.c	cli_signature_heads	head->path	path	1	unread	-	no one read it yet
 ui/cli/src/code/symbols_table.c	cli_branch_exists	above	args->path	1	unread	-	no one read it yet
-ui/cli/src/command_line/at_terminal.c	at_terminal_test_file	found->last	args->test->file	1	unread	-	no one read it yet
-ui/cli/src/command_line/catalog.c	cli_catalog_text	args->catalog->text + at	args->text	1	unread	-	no one read it yet
-ui/cli/src/command_line/catalog.c	cli_values_append	args->values_out->key[at]	args->key	1	unread	-	no one read it yet
-ui/cli/src/command_line/catalog.c	cli_values_append	args->values_out->text + args->values_out->used	args->value	1	unread	-	no one read it yet
-ui/cli/src/command_line/catalog_jobs.c	cli_view	args->jobs->paths.path[*seen]	path	1	unread	-	no one read it yet
-ui/cli/src/command_line/catalog_lists.c	cli_entry_each	entries->name[place]	name	1	unread	-	no one read it yet
-ui/cli/src/command_line/catalog_read.c	cli_find_dir	args->found	dir	1	unread	-	no one read it yet
-ui/cli/src/command_line/cli_words.c	cli_words_append	args->words_words_pointer->text + args->words_words_pointer->used	args->word_text	1	unread	-	no one read it yet
-ui/cli/src/command_line/command_line_console.c	cli_file_word	supplied	args->word_text	1	unread	-	no one read it yet
-ui/cli/src/command_line/command_line_run.c	run_launch	args->outcome->text + args->outcome->used	arguments[at]	1	unread	-	no one read it yet
-ui/cli/src/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	unread	-	no one read it yet
-ui/cli/src/command_line/notices.c	notices_built	positioned	args->text	1	unread	-	no one read it yet
+ui/cli/src/command_line/at_terminal.c	at_terminal_test_file	found->last	args->test->file	1	bounded	de0b4433225b1081	the check above copies only a file whose size with its NUL fits the room of last
+ui/cli/src/command_line/catalog.c	cli_catalog_text	args->catalog->text + at	args->text	1	bounded	2e8bec758a865f2b	the check above refuses a text past text_max, the room that the catalog's begin gives
+ui/cli/src/command_line/catalog.c	cli_values_append	args->values_out->key[at]	args->key	1	bounded	452344b2a063b4a0	each key is CLI_NAME_MAX_LEN; a key is a literal param name of the code, or one that command_line.c checks against CLI_NAME_MAX_LEN
+ui/cli/src/command_line/catalog.c	cli_values_append	args->values_out->text + args->values_out->used	args->value	1	bounded	37ee7fa7f72dd6f4	the check above refuses a value past CLI_VALUES_TEXT, the room of the values' text
+ui/cli/src/command_line/catalog_jobs.c	cli_view	args->jobs->paths.path[*seen]	path	1	bounded	440dcd9d4754868b	each path row is CLI_PATH_MAX_LEN, and both callers pass a CLI_PATH_MAX_LEN local that the join of catalog_scan.c writes as a line of CLI_PATH_MAX_LEN
+ui/cli/src/command_line/catalog_lists.c	cli_entry_each	entries->name[place]	name	1	bounded	3b27518d578a6a71	cli_entry_include refuses a name of CLI_NAME_MAX_LEN or more, the room of each name
+ui/cli/src/command_line/catalog_read.c	cli_find_dir	args->found	dir	1	bounded	473ba9ba6e46b9e5	dir is a CLI_PATH_MAX_LEN local that the join writes as a line, and found is the outer call's CLI_PATH_MAX_LEN dir
+ui/cli/src/command_line/cli_words.c	cli_words_append	args->words_words_pointer->text + args->words_words_pointer->used	args->word_text	1	bounded	11bcded1cc4a861a	the check above refuses a word past CLI_WORDS_TEXT, the room of the words' text
+ui/cli/src/command_line/command_line_console.c	cli_file_word	supplied	args->word_text	1	bounded	878fbf65364ef631	the check above refuses a path of CLI_PATH_MAX_LEN or more, the room of supplied, and the copy leaves out the NUL
+ui/cli/src/command_line/command_line_run.c	run_launch	args->outcome->text + args->outcome->used	arguments[at]	1	bounded	da4a62898efde523	the check above refuses an argument past CLI_LAUNCH_TEXT, the room of the outcome's text
+ui/cli/src/command_line/notices.c	notices_away_copy	copy	s_notices.away_read	1	bounded	0cd6341b7a0b0f3c	copy is a cell of size plus 1 bytes, measured from the same text the copy takes
+ui/cli/src/command_line/notices.c	notices_built	positioned	args->text	1	bounded	b6e384ceb4d327e4	positioned is a cell of size plus the first line plus 2 bytes, measured from the same text the copy takes
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.key	args->key_out	1	bounded	8da9e0a5ba1902f2	the call writes key_out just above as a line of CLI_COMMS_KEY, the key's room
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	part.name	args->name	1	bounded	f2a23e90b49a9532	both callers, in reach.c, name the part with a literal
 ui/cli/src/comms/cli_comms.c	cli_comms_register_run	name	grant	1	bounded	c93d7823a7386bb2	both callers, in reach.c, grant the literals command and answer/*
