@@ -23,7 +23,6 @@
 #include "../text/json_tree.h"
 #include "embed_dispatch_layout.h"
 
-typedef struct CliSettingsChainCfg CliSettingsChainCfg;
 typedef struct CliSettingsRootCfg CliSettingsRootCfg;
 typedef struct CliSettingsPathCfg CliSettingsPathCfg;
 typedef struct CliSettingsKeyCfg CliSettingsKeyCfg;
@@ -135,23 +134,12 @@ void cli_settings_tree(const CliSettingsPathCfg *args);
 // the reader's settings, settings.json in orior's own folder and each file it takes, into `chain` as cli_settings_chain
 // puts them (settings.c)
 void cli_settings_reader(const CliSettingsPathCfg *args);
-// a chain that the window passes back, in the form `{"files": [{"file", "values"}], "problems"}`, read into `chain`,
-// which contains nothing before: 1, or 0 with why given (settings_chain_text.c)
-int cli_settings_chain_read(const CliSettingsChainCfg *args);
 // the settings in force from the reader's chain and the tree's, for the tree at `root`, into `layers`, which contain
 // nothing before. Their texts go in a cell at their max (settings_layers.c)
 void cli_settings_layers(const CliSettingsRootCfg *args);
 // the text of `key` that the layers set over the reader's own, or under it, NULL where they set none
 // (settings_written.c)
 const char *cli_settings_layer(const CliSettingsKeyCfg *args);
-
-struct CliSettingsChainCfg
-{
-    CliChain *chain;
-    const char *text;
-    unsigned long long length;
-    VerbaLinea *err_msg;
-};
 
 struct CliSettingsRootCfg
 {
@@ -209,15 +197,6 @@ EMBED_TABLE_STORAGE CliSettingsPathNs cli_settings_path_table EMBED_UNUSED = {
     .chain = cli_settings_chain,
     .tree = cli_settings_tree,
     .reader = cli_settings_reader,
-};
-
-typedef struct
-{
-    int (*chain_read)(const CliSettingsChainCfg *args);
-} CliSettingsChainNs;
-EMBED_TABLE_LAYOUT(CliSettingsChainNs, chain_read);
-EMBED_TABLE_STORAGE CliSettingsChainNs cli_settings_chain_table EMBED_UNUSED = {
-    .chain_read = cli_settings_chain_read,
 };
 
 typedef struct
