@@ -212,9 +212,9 @@ void query_by_name(const QueryCapacityPathNameCtx *args)
         EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->path,
                    .at = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .set = "/\\");
     base = (base_end != 0ULL) ? (args->path + base_end) : base;
-    memor.cpy(&(MemoriaCfg){.dst = args->name_out,
-                            .src = base,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES}) + 1u});
+    VerbaLinea line = {args->name_out, args->capacity, 0ULL};
+    mmgr_line_put(&line, base);
+    mmgr_line_finish(&line);
 }
 
 int query_open(const QueryCapacityQryPathCtx *args)
@@ -223,11 +223,9 @@ int query_open(const QueryCapacityQryPathCtx *args)
     if ((length > 4u) &&
         (cellul.eq(&(CatenaFinitaCfg){.src = args->qry_path + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->named,
-                          .src = args->qry_path,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->qry_path, .cap = CLI_POOL_BYTES}) + 1u});
-        return args->named[0] != '\0';
+        VerbaLinea named_line = {args->named, args->capacity, 0ULL};
+        mmgr_line_put(&named_line, args->qry_path);
+        return mmgr_line_finish(&named_line) != 0ULL;
     }
     if (args->crystal == NULL)
     {
@@ -352,10 +350,9 @@ int query_latest_run(const QueryLoopsFolderCfg *args)
         if (EMBED_CALL(query_count_name_internal.writer_latest, QueryCountNameCtx, .writer = &s_other, .name = name,
                        .bytes_u8s = &bytes, .size_pointer = &size))
         {
-            memor.cpy(&(MemoriaCfg){.dst = args->found,
-                                    .src = named,
-                                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = CLI_POOL_BYTES}) + 1u});
-            latest = (args->found[0] != '\0') ? 1 : -1;
+            VerbaLinea found_line = {args->found, args->capacity, 0ULL};
+            mmgr_line_put(&found_line, named);
+            latest = (mmgr_line_finish(&found_line) != 0ULL) ? 1 : -1;
         }
     }
     g_platform_guard->buf_release(runs.number, g_query_owner);

@@ -20,6 +20,11 @@ extern void test_the_crystals_program_is_found_where_it_is_built(void);
 extern void test_a_path_is_named_under_the_top_of_the_tree(void);
 extern void test_windows_a_path_on_a_drive_outside_the_tree_is_named_by_its_file(void);
 extern void test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file(void);
+extern void test_posix_a_name_outside_the_tree_stays_in_the_room_the_caller_gives(void);
+extern void test_a_run_that_fits_its_room_opens_as_itself(void);
+extern void test_a_run_past_its_room_does_not_open(void);
+extern void test_the_latest_run_that_holds_a_name_is_found(void);
+extern void test_a_latest_run_past_the_room_given_is_not_found(void);
 extern void test_a_loop_missing_a_program_reports_it_and_starts_no_run(void);
 
 
@@ -110,6 +115,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_posix_a_name_outside_the_tree_stays_in_the_room_the_caller_gives");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_that_fits_its_room_opens_as_itself");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_past_its_room_does_not_open");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_latest_run_that_holds_a_name_is_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_latest_run_past_the_room_given_is_not_found");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_loop_missing_a_program_reports_it_and_starts_no_run");
       UNITY_PRINT_EOL();
       return 0;
@@ -118,17 +133,22 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_run_folder/test_run_folder.c");
-  run_test(test_runs_of_a_folder_are_numbered_newest_first, "test_runs_of_a_folder_are_numbered_newest_first", 130);
-  run_test(test_the_next_run_is_numbered_after_the_newest, "test_the_next_run_is_numbered_after_the_newest", 137);
-  run_test(test_retention_stores_the_newest, "test_retention_stores_the_newest", 147);
-  run_test(test_retention_removes_the_restored, "test_retention_removes_the_restored", 154);
-  run_test(test_a_folders_runs_are_counted_to_the_query_while_in_use, "test_a_folders_runs_are_counted_to_the_query_while_in_use", 163);
-  run_test(test_no_crystal_is_found_where_none_is_built, "test_no_crystal_is_found_where_none_is_built", 187);
-  run_test(test_the_crystals_program_is_found_where_it_is_built, "test_the_crystals_program_is_found_where_it_is_built", 196);
-  run_test(test_a_path_is_named_under_the_top_of_the_tree, "test_a_path_is_named_under_the_top_of_the_tree", 217);
-  run_test(test_windows_a_path_on_a_drive_outside_the_tree_is_named_by_its_file, "test_windows_a_path_on_a_drive_outside_the_tree_is_named_by_its_file", 228);
-  run_test(test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file, "test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file", 240);
-  run_test(test_a_loop_missing_a_program_reports_it_and_starts_no_run, "test_a_loop_missing_a_program_reports_it_and_starts_no_run", 311);
+  run_test(test_runs_of_a_folder_are_numbered_newest_first, "test_runs_of_a_folder_are_numbered_newest_first", 183);
+  run_test(test_the_next_run_is_numbered_after_the_newest, "test_the_next_run_is_numbered_after_the_newest", 190);
+  run_test(test_retention_stores_the_newest, "test_retention_stores_the_newest", 200);
+  run_test(test_retention_removes_the_restored, "test_retention_removes_the_restored", 207);
+  run_test(test_a_folders_runs_are_counted_to_the_query_while_in_use, "test_a_folders_runs_are_counted_to_the_query_while_in_use", 216);
+  run_test(test_no_crystal_is_found_where_none_is_built, "test_no_crystal_is_found_where_none_is_built", 240);
+  run_test(test_the_crystals_program_is_found_where_it_is_built, "test_the_crystals_program_is_found_where_it_is_built", 249);
+  run_test(test_a_path_is_named_under_the_top_of_the_tree, "test_a_path_is_named_under_the_top_of_the_tree", 270);
+  run_test(test_windows_a_path_on_a_drive_outside_the_tree_is_named_by_its_file, "test_windows_a_path_on_a_drive_outside_the_tree_is_named_by_its_file", 281);
+  run_test(test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file, "test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file", 293);
+  run_test(test_posix_a_name_outside_the_tree_stays_in_the_room_the_caller_gives, "test_posix_a_name_outside_the_tree_stays_in_the_room_the_caller_gives", 305);
+  run_test(test_a_run_that_fits_its_room_opens_as_itself, "test_a_run_that_fits_its_room_opens_as_itself", 321);
+  run_test(test_a_run_past_its_room_does_not_open, "test_a_run_past_its_room_does_not_open", 330);
+  run_test(test_the_latest_run_that_holds_a_name_is_found, "test_the_latest_run_that_holds_a_name_is_found", 341);
+  run_test(test_a_latest_run_past_the_room_given_is_not_found, "test_a_latest_run_past_the_room_given_is_not_found", 353);
+  run_test(test_a_loop_missing_a_program_reports_it_and_starts_no_run, "test_a_loop_missing_a_program_reports_it_and_starts_no_run", 425);
 
   return UNITY_END();
 }

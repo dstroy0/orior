@@ -128,7 +128,8 @@ int query_pairs_pair(const QueryLoopsContextErrMsgPartCfg *args);
 // the run's writer as the `.dis` beside it (stick.c)
 int query_listings_read(const QueryLoopsContextFolderCfg *args);
 
-// the run `name` of the newest folder that holds it, other than `own` (run_folder.c), into `found`
+// the run `name` of the newest folder that holds it, other than `own` (run_folder.c), into `found` of `capacity`. 1, or
+// 0 where no run holds it or the run's path passes that room
 int query_latest_run(const QueryLoopsFolderCfg *args);
 
 // the steps of the course by name, in order, as the window offers them to start from (course.c)

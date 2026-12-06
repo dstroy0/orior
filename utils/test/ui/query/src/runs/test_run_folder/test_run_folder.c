@@ -39,6 +39,59 @@ static void folder_emptied(const char *under, char *folder)
     (void)EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder);
 }
 
+static QueryRun s_run;
+
+// the case ignored on a machine with no C compiler to build the writer with
+static void compiler_required(void)
+{
+    char compiler[QUERY_PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(s_programs.program, QueryEachRolePathCapacityErrMsgCfg, .context = s_programs.context,
+                    .role = QUERY_ROLE_C, .path = compiler, .capacity = sizeof(compiler), .err_msg = &err_msg))
+    {
+        TEST_IGNORE_MESSAGE("no C compiler to build the writer with");
+    }
+}
+
+// a run started in the folder `under`: 1, or 0
+static int run_started(QueryRun *run, const char *under)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_root, .relative = under, .joined = folder);
+    return EMBED_CALL(query_folder_context_internal.run_start, QueryFolderContextCtx, .run = run, .root = s_root,
+                      .folder = folder, .programs = &s_programs, .context = &s_context, .err_msg = &err_msg);
+}
+
+// the run ended, every file written as it leaves it
+static void run_ended(QueryRun *run)
+{
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)EMBED_CALL(query_context_err_msg_run_internal.run_end, QueryContextErrMsgRunCtx, .run = run,
+                     .leave = QUERY_LEAVE_ALL, .prompter = query_terminal(), .context = &s_context,
+                     .err_msg = &err_msg);
+}
+
+// a folder of one ended run that holds questions.txt: the run's .qry into `qry`, sized for QUERY_PATH_MAX_LEN
+static void questions_run(char *folder, char *qry)
+{
+    char base[QUERY_PATH_MAX_LEN];
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    compiler_required();
+    folder_emptied("build/query_test/latest", base);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = base, .relative = "qry", .joined = folder);
+    TEST_ASSERT_TRUE(run_started(&s_run, "build/query_test/latest/qry"));
+    (void)EMBED_CALL(query_name_bytes_internal.writer_append, QueryNameBytesCtx, .writer = &s_run.writer,
+                     .name = "questions.txt", .bytes = "a question\n", .size = 11ULL, .priority = QRY_ORDINARY,
+                     .err_msg = &err_msg);
+    memor.cpy(&(MemoriaCfg){.dst = qry, .src = s_run.writer.qry, .bytes = QUERY_PATH_MAX_LEN});
+    run_ended(&s_run);
+}
+
 // the runs of the folder, their numbers newest first joined by `,`, in a static text
 static const char *run_numbers(const char *folder)
 {
@@ -247,6 +300,67 @@ void test_posix_a_path_at_the_root_outside_the_tree_is_named_by_its_file(void)
                .path = "/elsewhere/forms.txt", .name_out = name, .capacity = sizeof(name));
     TEST_ASSERT_EQUAL_STRING("forms.txt", name);
 #endif
+}
+
+void test_posix_a_name_outside_the_tree_stays_in_the_room_the_caller_gives(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("a path from the root is POSIX's");
+#else
+    char name[16];
+    name[6] = 'z';
+    EMBED_CALL(query_capacity_path_name_internal.by_name, QueryCapacityPathNameCtx, .top = s_root,
+               .path = "/elsewhere/forms.txt", .name_out = name, .capacity = 6u);
+    TEST_ASSERT_EQUAL_STRING("forms", name);
+    TEST_ASSERT_EQUAL_CHAR('z', name[6]);
+#endif
+}
+
+// ---- query_open ----
+
+void test_a_run_that_fits_its_room_opens_as_itself(void)
+{
+    char named[16];
+    TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_qry_path_internal.open, QueryCapacityQryPathCtx,
+                                .qry_path = "r/query1-a.qry", .crystal = NULL, .named = named,
+                                .capacity = sizeof(named)));
+    TEST_ASSERT_EQUAL_STRING("r/query1-a.qry", named);
+}
+
+void test_a_run_past_its_room_does_not_open(void)
+{
+    char named[16];
+    named[8] = 'z';
+    TEST_ASSERT_FALSE(EMBED_CALL(query_capacity_qry_path_internal.open, QueryCapacityQryPathCtx,
+                                 .qry_path = "r/query1-a.qry", .crystal = NULL, .named = named, .capacity = 8u));
+    TEST_ASSERT_EQUAL_CHAR('z', named[8]);
+}
+
+// ---- query_latest_run ----
+
+void test_the_latest_run_that_holds_a_name_is_found(void)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char qry[QUERY_PATH_MAX_LEN];
+    char found[QUERY_PATH_MAX_LEN];
+    questions_run(folder, qry);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_loops_folder.latest_run, QueryLoopsFolderCfg, .folder = folder,
+                                .name = "questions.txt", .own = NULL, .writer = &s_run.writer, .crystal = NULL,
+                                .found = found, .capacity = sizeof(found)));
+    TEST_ASSERT_EQUAL_STRING(qry, found);
+}
+
+void test_a_latest_run_past_the_room_given_is_not_found(void)
+{
+    char folder[QUERY_PATH_MAX_LEN];
+    char qry[QUERY_PATH_MAX_LEN];
+    char found[16];
+    questions_run(folder, qry);
+    found[8] = 'z';
+    TEST_ASSERT_FALSE(EMBED_CALL(query_loops_folder.latest_run, QueryLoopsFolderCfg, .folder = folder,
+                                 .name = "questions.txt", .own = NULL, .writer = &s_run.writer, .crystal = NULL,
+                                 .found = found, .capacity = 8u));
+    TEST_ASSERT_EQUAL_CHAR('z', found[8]);
 }
 
 // ---- the cases of the first suite test_query_words ----
