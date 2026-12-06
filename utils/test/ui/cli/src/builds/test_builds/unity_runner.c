@@ -11,6 +11,7 @@
 #include "ui/cli/src/builds/version_catalog_internal.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -20,6 +21,7 @@ extern void test_a_version_catalog_is_a_catalog(void);
 extern void test_a_pom_is_maven(void);
 extern void test_a_sconscript_is_scons(void);
 extern void test_a_cargo_manifest_is_none_of_them(void);
+extern void test_an_update_of_the_snapshots_with_no_tree_open_is_refused(void);
 extern void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end(void);
 extern void test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is(void);
 extern void test_an_alias_the_catalog_does_not_define_is_found(void);
@@ -143,6 +145,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_cargo_manifest_is_none_of_them");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_update_of_the_snapshots_with_no_tree_open_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is");
@@ -237,55 +241,56 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/builds/test_builds/test_builds.c");
-  run_test(test_gradle_scripts_and_settings_are_gradle, "test_gradle_scripts_and_settings_are_gradle", 32);
-  run_test(test_a_version_catalog_is_a_catalog, "test_a_version_catalog_is_a_catalog", 40);
-  run_test(test_a_pom_is_maven, "test_a_pom_is_maven", 46);
-  run_test(test_a_sconscript_is_scons, "test_a_sconscript_is_scons", 52);
-  run_test(test_a_cargo_manifest_is_none_of_them, "test_a_cargo_manifest_is_none_of_them", 58);
-  run_test(test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end, "test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end", 63);
-  run_test(test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is, "test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is", 92);
-  run_test(test_an_alias_the_catalog_does_not_define_is_found, "test_an_alias_the_catalog_does_not_define_is_found", 201);
-  run_test(test_a_configuration_gradle_removed_is_found, "test_a_configuration_gradle_removed_is_found", 206);
-  run_test(test_a_configuration_no_plugin_makes_is_found, "test_a_configuration_no_plugin_makes_is_found", 211);
-  run_test(test_a_dependency_of_one_part_is_found, "test_a_dependency_of_one_part_is_found", 217);
-  run_test(test_a_snapshot_is_found, "test_a_snapshot_is_found", 222);
-  run_test(test_nothing_else_is_found, "test_nothing_else_is_found", 227);
-  run_test(test_the_nearest_configuration_is_offered, "test_the_nearest_configuration_is_offered", 233);
-  run_test(test_the_nearest_alias_replaces_the_wrong_one, "test_the_nearest_alias_replaces_the_wrong_one", 246);
-  run_test(test_a_block_left_open_is_the_only_finding, "test_a_block_left_open_is_the_only_finding", 266);
-  run_test(test_a_catalogs_aliases_complete_after_a_dot, "test_a_catalogs_aliases_complete_after_a_dot", 273);
-  run_test(test_a_catalogs_versions_complete, "test_a_catalogs_versions_complete", 283);
-  run_test(test_a_catalogs_plugins_complete, "test_a_catalogs_plugins_complete", 290);
-  run_test(test_a_blocks_configurations_complete, "test_a_blocks_configurations_complete", 297);
-  run_test(test_a_blocks_own_calls_complete, "test_a_blocks_own_calls_complete", 304);
-  run_test(test_the_scripts_blocks_complete, "test_the_scripts_blocks_complete", 311);
-  run_test(test_nothing_completes_in_a_string, "test_nothing_completes_in_a_string", 317);
-  run_test(test_every_scripts_memory_is_released, "test_every_scripts_memory_is_released", 323);
-  run_test(test_every_catalogs_memory_is_released, "test_every_catalogs_memory_is_released", 330);
-  run_test(test_the_findings_memory_is_released_once_written, "test_the_findings_memory_is_released_once_written", 336);
-  run_test(test_each_fault_of_the_pom_is_found, "test_each_fault_of_the_pom_is_found", 401);
-  run_test(test_a_dependency_listed_again_past_the_cells_first_size_is_found, "test_a_dependency_listed_again_past_the_cells_first_size_is_found", 415);
-  run_test(test_maven_nothing_else_is_found, "test_maven_nothing_else_is_found", 437);
-  run_test(test_a_misnamed_elements_fix_renames_the_opening_and_closing_tag, "test_a_misnamed_elements_fix_renames_the_opening_and_closing_tag", 443);
-  run_test(test_a_propertys_fix_offers_its_nearest_name, "test_a_propertys_fix_offers_its_nearest_name", 453);
-  run_test(test_a_snapshot_offers_the_command_that_fetches_its_newest_build, "test_a_snapshot_offers_the_command_that_fetches_its_newest_build", 467);
-  run_test(test_broken_xml_is_found, "test_broken_xml_is_found", 477);
-  run_test(test_every_xml_files_memory_is_released, "test_every_xml_files_memory_is_released", 483);
-  run_test(test_every_models_memory_is_released, "test_every_models_memory_is_released", 490);
-  run_test(test_each_named_script_that_is_missing_is_a_finding, "test_each_named_script_that_is_missing_is_a_finding", 583);
-  run_test(test_an_imported_name_nothing_exports_is_a_finding, "test_an_imported_name_nothing_exports_is_a_finding", 595);
-  run_test(test_the_finding_is_positioned_on_the_name, "test_the_finding_is_positioned_on_the_name", 604);
-  run_test(test_an_imported_name_is_defined_for_the_script, "test_an_imported_name_is_defined_for_the_script", 614);
-  run_test(test_sconss_own_name_is_defined_for_the_script, "test_sconss_own_name_is_defined_for_the_script", 624);
-  run_test(test_a_version_reference_no_version_names_is_found, "test_a_version_reference_no_version_names_is_found", 671);
-  run_test(test_a_bundles_library_no_library_names_is_found, "test_a_bundles_library_no_library_names_is_found", 676);
-  run_test(test_a_library_of_two_parts_is_found, "test_a_library_of_two_parts_is_found", 681);
-  run_test(test_a_snapshot_is_a_note, "test_a_snapshot_is_a_note", 686);
-  run_test(test_a_section_no_catalog_has_is_found, "test_a_section_no_catalog_has_is_found", 698);
-  run_test(test_the_nearest_version_is_offered, "test_the_nearest_version_is_offered", 703);
-  run_test(test_a_snapshot_offers_the_command_that_refreshes_it, "test_a_snapshot_offers_the_command_that_refreshes_it", 718);
-  run_test(test_version_catalog_nothing_else_is_found, "test_version_catalog_nothing_else_is_found", 736);
-  run_test(test_version_catalog_every_catalogs_memory_is_released, "test_version_catalog_every_catalogs_memory_is_released", 742);
+  run_test(test_gradle_scripts_and_settings_are_gradle, "test_gradle_scripts_and_settings_are_gradle", 33);
+  run_test(test_a_version_catalog_is_a_catalog, "test_a_version_catalog_is_a_catalog", 41);
+  run_test(test_a_pom_is_maven, "test_a_pom_is_maven", 47);
+  run_test(test_a_sconscript_is_scons, "test_a_sconscript_is_scons", 53);
+  run_test(test_a_cargo_manifest_is_none_of_them, "test_a_cargo_manifest_is_none_of_them", 59);
+  run_test(test_an_update_of_the_snapshots_with_no_tree_open_is_refused, "test_an_update_of_the_snapshots_with_no_tree_open_is_refused", 64);
+  run_test(test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end, "test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end", 74);
+  run_test(test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is, "test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is", 103);
+  run_test(test_an_alias_the_catalog_does_not_define_is_found, "test_an_alias_the_catalog_does_not_define_is_found", 212);
+  run_test(test_a_configuration_gradle_removed_is_found, "test_a_configuration_gradle_removed_is_found", 217);
+  run_test(test_a_configuration_no_plugin_makes_is_found, "test_a_configuration_no_plugin_makes_is_found", 222);
+  run_test(test_a_dependency_of_one_part_is_found, "test_a_dependency_of_one_part_is_found", 228);
+  run_test(test_a_snapshot_is_found, "test_a_snapshot_is_found", 233);
+  run_test(test_nothing_else_is_found, "test_nothing_else_is_found", 238);
+  run_test(test_the_nearest_configuration_is_offered, "test_the_nearest_configuration_is_offered", 244);
+  run_test(test_the_nearest_alias_replaces_the_wrong_one, "test_the_nearest_alias_replaces_the_wrong_one", 257);
+  run_test(test_a_block_left_open_is_the_only_finding, "test_a_block_left_open_is_the_only_finding", 277);
+  run_test(test_a_catalogs_aliases_complete_after_a_dot, "test_a_catalogs_aliases_complete_after_a_dot", 284);
+  run_test(test_a_catalogs_versions_complete, "test_a_catalogs_versions_complete", 294);
+  run_test(test_a_catalogs_plugins_complete, "test_a_catalogs_plugins_complete", 301);
+  run_test(test_a_blocks_configurations_complete, "test_a_blocks_configurations_complete", 308);
+  run_test(test_a_blocks_own_calls_complete, "test_a_blocks_own_calls_complete", 315);
+  run_test(test_the_scripts_blocks_complete, "test_the_scripts_blocks_complete", 322);
+  run_test(test_nothing_completes_in_a_string, "test_nothing_completes_in_a_string", 328);
+  run_test(test_every_scripts_memory_is_released, "test_every_scripts_memory_is_released", 334);
+  run_test(test_every_catalogs_memory_is_released, "test_every_catalogs_memory_is_released", 341);
+  run_test(test_the_findings_memory_is_released_once_written, "test_the_findings_memory_is_released_once_written", 347);
+  run_test(test_each_fault_of_the_pom_is_found, "test_each_fault_of_the_pom_is_found", 412);
+  run_test(test_a_dependency_listed_again_past_the_cells_first_size_is_found, "test_a_dependency_listed_again_past_the_cells_first_size_is_found", 426);
+  run_test(test_maven_nothing_else_is_found, "test_maven_nothing_else_is_found", 448);
+  run_test(test_a_misnamed_elements_fix_renames_the_opening_and_closing_tag, "test_a_misnamed_elements_fix_renames_the_opening_and_closing_tag", 454);
+  run_test(test_a_propertys_fix_offers_its_nearest_name, "test_a_propertys_fix_offers_its_nearest_name", 464);
+  run_test(test_a_snapshot_offers_the_command_that_fetches_its_newest_build, "test_a_snapshot_offers_the_command_that_fetches_its_newest_build", 478);
+  run_test(test_broken_xml_is_found, "test_broken_xml_is_found", 488);
+  run_test(test_every_xml_files_memory_is_released, "test_every_xml_files_memory_is_released", 494);
+  run_test(test_every_models_memory_is_released, "test_every_models_memory_is_released", 501);
+  run_test(test_each_named_script_that_is_missing_is_a_finding, "test_each_named_script_that_is_missing_is_a_finding", 594);
+  run_test(test_an_imported_name_nothing_exports_is_a_finding, "test_an_imported_name_nothing_exports_is_a_finding", 606);
+  run_test(test_the_finding_is_positioned_on_the_name, "test_the_finding_is_positioned_on_the_name", 615);
+  run_test(test_an_imported_name_is_defined_for_the_script, "test_an_imported_name_is_defined_for_the_script", 625);
+  run_test(test_sconss_own_name_is_defined_for_the_script, "test_sconss_own_name_is_defined_for_the_script", 635);
+  run_test(test_a_version_reference_no_version_names_is_found, "test_a_version_reference_no_version_names_is_found", 682);
+  run_test(test_a_bundles_library_no_library_names_is_found, "test_a_bundles_library_no_library_names_is_found", 687);
+  run_test(test_a_library_of_two_parts_is_found, "test_a_library_of_two_parts_is_found", 692);
+  run_test(test_a_snapshot_is_a_note, "test_a_snapshot_is_a_note", 697);
+  run_test(test_a_section_no_catalog_has_is_found, "test_a_section_no_catalog_has_is_found", 709);
+  run_test(test_the_nearest_version_is_offered, "test_the_nearest_version_is_offered", 714);
+  run_test(test_a_snapshot_offers_the_command_that_refreshes_it, "test_a_snapshot_offers_the_command_that_refreshes_it", 729);
+  run_test(test_version_catalog_nothing_else_is_found, "test_version_catalog_nothing_else_is_found", 747);
+  run_test(test_version_catalog_every_catalogs_memory_is_released, "test_version_catalog_every_catalogs_memory_is_released", 753);
 
   return UNITY_END();
 }

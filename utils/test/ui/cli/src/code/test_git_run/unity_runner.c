@@ -5,11 +5,13 @@
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/git_internal.h"
 #include "ui/cli/src/editor/document.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_git_with_no_tree_open_is_refused(void);
 extern void test_the_commit_contains_the_part(void);
 extern void test_the_commit_contains_that_file_alone(void);
 extern void test_what_was_staged_apart_stays_staged(void);
@@ -105,6 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/code/test_git_run/test_git_run.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_git_with_no_tree_open_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_commit_contains_the_part");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_commit_contains_that_file_alone");
@@ -163,32 +167,33 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/code/test_git_run/test_git_run.c");
-  run_test(test_the_commit_contains_the_part, "test_the_commit_contains_the_part", 181);
-  run_test(test_the_commit_contains_that_file_alone, "test_the_commit_contains_that_file_alone", 189);
-  run_test(test_what_was_staged_apart_stays_staged, "test_what_was_staged_apart_stays_staged", 197);
-  run_test(test_the_tree_is_on_a_new_branch_with_its_last_commits_subject, "test_the_tree_is_on_a_new_branch_with_its_last_commits_subject", 206);
-  run_test(test_a_merged_branch_has_its_own_column, "test_a_merged_branch_has_its_own_column", 241);
-  run_test(test_the_merge_opens_the_column, "test_the_merge_opens_the_column", 251);
-  run_test(test_each_column_continues_end_anothers_commit, "test_each_column_continues_end_anothers_commit", 257);
-  run_test(test_a_column_joins_where_it_began, "test_a_column_joins_where_it_began", 263);
-  run_test(test_one_column_remains_after_the_join, "test_one_column_remains_after_the_join", 269);
-  run_test(test_the_first_commit_ends_the_column, "test_the_first_commit_ends_the_column", 275);
-  run_test(test_a_branchs_line_has_its_own_color, "test_a_branchs_line_has_its_own_color", 281);
-  run_test(test_each_lists_texts_are_released, "test_each_lists_texts_are_released", 287);
-  run_test(test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released, "test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released", 298);
-  run_test(test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none, "test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none", 330);
-  run_test(test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had, "test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had", 697);
-  run_test(test_the_graph_contains_every_commit_its_branch_and_its_author, "test_the_graph_contains_every_commit_its_branch_and_its_author", 713);
-  run_test(test_a_search_finds_a_commit_each_word_in_any_case, "test_a_search_finds_a_commit_each_word_in_any_case", 740);
-  run_test(test_each_line_has_the_commit_that_last_changed_it_a_new_line_none, "test_each_line_has_the_commit_that_last_changed_it_a_new_line_none", 749);
-  run_test(test_a_lines_commit_has_its_author_path_and_parent, "test_a_lines_commit_has_its_author_path_and_parent", 758);
-  run_test(test_a_trees_repositories_are_listing_with_their_branches, "test_a_trees_repositories_are_listing_with_their_branches", 775);
-  run_test(test_a_files_lines_commits_have_its_path_in_the_tree, "test_a_files_lines_commits_have_its_path_in_the_tree", 794);
-  run_test(test_a_new_inner_repository_accepts_its_own_files_first_commit, "test_a_new_inner_repository_accepts_its_own_files_first_commit", 811);
-  run_test(test_every_change_is_stashed_new_files_with_them, "test_every_change_is_stashed_new_files_with_them", 831);
-  run_test(test_a_stash_is_listing_with_its_message, "test_a_stash_is_listing_with_its_message", 838);
-  run_test(test_a_commit_of_another_branch_is_listing, "test_a_commit_of_another_branch_is_listing", 852);
-  run_test(test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere, "test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere", 867);
+  run_test(test_git_with_no_tree_open_is_refused, "test_git_with_no_tree_open_is_refused", 182);
+  run_test(test_the_commit_contains_the_part, "test_the_commit_contains_the_part", 193);
+  run_test(test_the_commit_contains_that_file_alone, "test_the_commit_contains_that_file_alone", 201);
+  run_test(test_what_was_staged_apart_stays_staged, "test_what_was_staged_apart_stays_staged", 209);
+  run_test(test_the_tree_is_on_a_new_branch_with_its_last_commits_subject, "test_the_tree_is_on_a_new_branch_with_its_last_commits_subject", 218);
+  run_test(test_a_merged_branch_has_its_own_column, "test_a_merged_branch_has_its_own_column", 253);
+  run_test(test_the_merge_opens_the_column, "test_the_merge_opens_the_column", 263);
+  run_test(test_each_column_continues_end_anothers_commit, "test_each_column_continues_end_anothers_commit", 269);
+  run_test(test_a_column_joins_where_it_began, "test_a_column_joins_where_it_began", 275);
+  run_test(test_one_column_remains_after_the_join, "test_one_column_remains_after_the_join", 281);
+  run_test(test_the_first_commit_ends_the_column, "test_the_first_commit_ends_the_column", 287);
+  run_test(test_a_branchs_line_has_its_own_color, "test_a_branchs_line_has_its_own_color", 293);
+  run_test(test_each_lists_texts_are_released, "test_each_lists_texts_are_released", 299);
+  run_test(test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released, "test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released", 310);
+  run_test(test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none, "test_a_merge_in_conflict_has_its_three_stages_and_a_clean_file_none", 342);
+  run_test(test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had, "test_a_commit_lists_the_files_it_changed_a_rename_with_the_name_it_had", 709);
+  run_test(test_the_graph_contains_every_commit_its_branch_and_its_author, "test_the_graph_contains_every_commit_its_branch_and_its_author", 725);
+  run_test(test_a_search_finds_a_commit_each_word_in_any_case, "test_a_search_finds_a_commit_each_word_in_any_case", 752);
+  run_test(test_each_line_has_the_commit_that_last_changed_it_a_new_line_none, "test_each_line_has_the_commit_that_last_changed_it_a_new_line_none", 761);
+  run_test(test_a_lines_commit_has_its_author_path_and_parent, "test_a_lines_commit_has_its_author_path_and_parent", 770);
+  run_test(test_a_trees_repositories_are_listing_with_their_branches, "test_a_trees_repositories_are_listing_with_their_branches", 787);
+  run_test(test_a_files_lines_commits_have_its_path_in_the_tree, "test_a_files_lines_commits_have_its_path_in_the_tree", 806);
+  run_test(test_a_new_inner_repository_accepts_its_own_files_first_commit, "test_a_new_inner_repository_accepts_its_own_files_first_commit", 823);
+  run_test(test_every_change_is_stashed_new_files_with_them, "test_every_change_is_stashed_new_files_with_them", 843);
+  run_test(test_a_stash_is_listing_with_its_message, "test_a_stash_is_listing_with_its_message", 850);
+  run_test(test_a_commit_of_another_branch_is_listing, "test_a_commit_of_another_branch_is_listing", 864);
+  run_test(test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere, "test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere", 879);
 
   return UNITY_END();
 }

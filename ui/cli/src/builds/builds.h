@@ -77,7 +77,8 @@ void cli_build_input_names(const CliBuildsPathTextCfg *args);
 // sized for CLI_PATH_MAX_LEN, and the two words after the program into `flags_out`. 1, or 0 with why given (builds.c)
 int cli_build_snapshots_words(const CliBuildsPathRootCfg *args);
 // The update of every snapshot dependency of the tree at `root` begun on a bounded job. The job runs Maven or Gradle
-// to its end and then posts a notice of how it ended. 1, or 0 with why given where an update runs already (builds.c)
+// to its end and then posts a notice of how it ended. 1, or 0 with why given where an update runs already or no tree
+// is open (builds.c)
 int cli_build_snapshots_update(const CliBuildsPathRootCfg *args);
 // the wait for the job of the last update, before the window ends (builds.c)
 void cli_build_snapshots_waited(void);

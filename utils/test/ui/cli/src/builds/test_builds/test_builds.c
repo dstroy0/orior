@@ -18,6 +18,7 @@
 #include "ui/cli/src/builds/version_catalog_internal.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static void builds_set_up(void)
@@ -58,6 +59,16 @@ void test_a_sconscript_is_scons(void)
 void test_a_cargo_manifest_is_none_of_them(void)
 {
     TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_builds_path.build_type_get, CliBuildsPathCfg, .path = "Cargo.toml"));
+}
+
+void test_an_update_of_the_snapshots_with_no_tree_open_is_refused(void)
+{
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_builds_path_root.build_snapshots_update, CliBuildsPathRootCfg, .root = NULL, .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), why);
 }
 
 void test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end(void)
@@ -756,6 +767,7 @@ static const char *const s_fixture_builds[] = {
     "test_gradle_scripts_and_settings_are_gradle",
     "test_the_snapshots_update_is_mavens_at_a_pom_gradles_at_a_gradle_build_and_none_where_no_build_is",
     "test_the_update_of_the_snapshots_runs_the_wrapper_on_a_job_in_the_builds_folder_to_its_end",
+    "test_an_update_of_the_snapshots_with_no_tree_open_is_refused",
     NULL};
 static const char *const s_fixture_gradle[] = {"test_an_alias_the_catalog_does_not_define_is_found",
                                                "test_a_configuration_gradle_removed_is_found",

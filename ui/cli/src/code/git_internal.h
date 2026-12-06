@@ -50,7 +50,7 @@ CliGitResult *cli_git_alloc(void);
 void cli_git_free(const CliGitResultCtx *args);
 // git at `root` started with the words trust gives, then `args`, `count` of them, as `how` specifies, with
 // GIT_INDEX_FILE set to `index` where it is given, and `length` bytes of `input` on its standard input where it is
-// given, else nothing: what it gave into `result`, 1, or 0 with why it did not start given
+// given, else nothing: what it gave into `result`, 1, or 0 with why it did not start given, as where `root` is NULL
 int cli_git_result(const CliGitResultCtx *args);
 // git at `root` sent a question that changes nothing, `args`, `count` of them: what it wrote into `result`, 1, or 0
 // where it failed or wrote more than the result stores

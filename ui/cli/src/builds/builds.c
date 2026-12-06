@@ -336,6 +336,12 @@ static void builds_snapshots_job(void *context)
 
 int cli_build_snapshots_update(const CliBuildsPathRootCfg *args)
 {
+    // the snapshots are a tree's, and a window with no tree passes none
+    if (args->root == NULL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("root.no-folder-open"));
+        return 0;
+    }
     if (EMBED_ATOMIC_LOAD(&s_snapshots.running) != 0u)
     {
         mmgr_line_put(args->err_msg, cli_message("builds.update-snapshots-runs-already"));

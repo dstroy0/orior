@@ -205,6 +205,12 @@ int cli_git_result(const CliGitResultCtx *args)
         mmgr_line_put(args->err_msg, cli_message("git-run.git-not-enough-memory"));
         return 0;
     }
+    // git runs in a tree, and a window with no tree passes none
+    if (args->root == NULL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("root.no-folder-open"));
+        return 0;
+    }
     CliGitWorkState *const work_state = EMBED_CALL(cli_capacity_get, GitRunCtx, .result = args->result);
     // a run after another on the same state starts its output's line over, at its first cell
     platform_text_ended(&work_state->out);

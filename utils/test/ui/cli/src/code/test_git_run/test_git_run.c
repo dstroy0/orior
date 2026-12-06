@@ -12,6 +12,7 @@
 #include "ui/cli/src/code/git.h"
 #include "ui/cli/src/code/git_internal.h"
 #include "ui/cli/src/editor/document.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -176,6 +177,17 @@ static void two_commits_made(const char *name, const char *first, const char *se
     (void)git_run_result("commit", "-q", "-m", "first");
     cli_unity_file(s_root, "a.txt", second);
     (void)git_run_result("commit", "-q", "-am", "second");
+}
+
+void test_git_with_no_tree_open_is_refused(void)
+{
+    static const char *const s_status[1] = {"status"};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_git_root_out_count_err_msg.run, CliGitRootOutCountErrMsgCfg, .root = NULL,
+                                 .request = s_status, .count = 1u, .out = &out, .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    CLI_TEST_ASSERT_CONTAINS(cli_message("root.no-folder-open"), s_error);
 }
 
 void test_the_commit_contains_the_part(void)
@@ -888,6 +900,7 @@ void test_a_commit_is_cherry_picked_onto_this_branch_and_is_no_longer_elsewhere(
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_git[] = {
+    "test_git_with_no_tree_open_is_refused",
     "test_a_branchs_line_has_its_own_color",
     "test_a_column_joins_where_it_began",
     "test_a_lists_texts_are_stored_read_moved_into_a_cell_when_located_and_released",
