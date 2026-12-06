@@ -14,6 +14,7 @@
 #include "ui/cli/src/databases/db_internal.h"
 #include "ui/cli/src/databases/db_pane.h"
 #include "ui/cli/src/databases/pg.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -810,4 +811,25 @@ void tearDown(void)
     {
         db_servers_tear_down();
     }
+}
+
+void test_a_password_past_its_room_opens_nothing_and_says_why(void)
+{
+    char root[CLI_PATH_MAX_LEN];
+    static char s_password[CLI_NAME_MAX_LEN + 1u];
+    CliDbConnection connection;
+    cli_unity_folder("db_password_long", root);
+    connection_set(&connection, "long", "postgres");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = connection.host, .src = "127.0.0.1", .cap = CLI_NAME_MAX_LEN});
+    connection.port = 1u;
+    memor.set(&(MemoriaCfg){.dst = s_password, .val = 'p', .bytes = CLI_NAME_MAX_LEN});
+    TEST_ASSERT_NULL(EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = root, .config = &connection,
+                                .password = s_password, .failure = &s_failure));
+    TEST_ASSERT_EQUAL_STRING(cli_message("db-open.password-too-long"), s_failure.message);
+    // one byte shorter goes on to the server, which port 1 refuses
+    s_password[CLI_NAME_MAX_LEN - 1u] = '\0';
+    TEST_ASSERT_NULL(EMBED_CALL(cli_db_root.connect, CliDbRootCfg, .root = root, .config = &connection,
+                                .password = s_password, .failure = &s_failure));
+    TEST_ASSERT_FALSE(cellul.eq(&(CatenaFinitaCfg){
+        .src = s_failure.message, .other = cli_message("db-open.password-too-long"), .cap = CLI_POOL_BYTES}));
 }

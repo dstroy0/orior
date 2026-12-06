@@ -368,6 +368,7 @@
     "db-open.impero-many-database-connections": "impero has as many database connections open as it can",
     "db-open.nothing-read": "nothing is read",
     "db-open.nothing-runs": "nothing runs",
+    "db-open.password-too-long": "the password is longer than impero holds",
     "db-open.reconnect-hint": "The next statement opens a new connection.",
     "db-pane.cancel": "Cancel",
     "db-pane.confirm-every-row": "This {statement} affects every row on {connection}: {count} rows.",

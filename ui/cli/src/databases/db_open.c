@@ -111,6 +111,15 @@ void cli_db_zone_read(const CliDbFailureContextCtx *args)
 CliDbOpen *cli_db_connect(const CliDbRootCfg *args)
 {
     const CliDbConnection *config = args->config;
+    // a password typed or kept past its room would sign in as another, cut short. It opens nothing, and takes no place
+    if ((args->password != NULL) &&
+        (cellul.len(&(CatenaFinitaCfg){.src = args->password, .cap = sizeof(s_places[0].password)}) ==
+         sizeof(s_places[0].password)))
+    {
+        EMBED_CALL(cli_db_wire.db_failure_set, CliDbWireCfg, .failure = args->failure,
+                   .message = cli_message("db-open.password-too-long"));
+        return NULL;
+    }
     CliDbOpen *open = NULL;
     embed_word stamp = 0u;
     const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
