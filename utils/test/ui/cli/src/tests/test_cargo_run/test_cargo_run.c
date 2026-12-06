@@ -517,13 +517,25 @@ void test_a_run_with_no_cargo_no_room_or_no_start_starts_nothing_more(void)
     s_refused_size = 6u * (sizeof(CliCargoGroup) + (2u * sizeof(unsigned int)));
     TEST_ASSERT_TRUE(started(s_supplied, 2u));
     TEST_ASSERT_EQUAL_UINT(0u, s_spawn_count);
-    // a run whose names are full names none of the target's tests
+    // a target whose tests pass the room of the run's names starts no cargo
+    static const char *const s_by_file[2] = {"crate/src/lib.rs", "crate/src/flat/below.rs"};
     setUp();
     run_made(dir);
-    s_run.named_count = CLI_TEST_NAMED;
+    s_run.named_count = CLI_TEST_NAMED - 1u;
+    TEST_ASSERT_FALSE(started(s_by_file, 2u));
+    TEST_ASSERT_EQUAL_STRING(cli_message("cargo-run.run-no-room-tests"), s_message);
+    TEST_ASSERT_EQUAL_UINT(0u, s_spawn_count);
+    TEST_ASSERT_EQUAL_UINT(0u, s_run.worker_count);
+    TEST_ASSERT_EQUAL_UINT(CLI_TEST_NAMED - 1u, s_run.named_count);
+    // one that fills the room to its last name starts
+    setUp();
+    run_made(dir);
+    s_run.named_count = CLI_TEST_NAMED - 1u;
     TEST_ASSERT_TRUE(started(s_supplied, 1u));
-    CLI_TEST_ASSERT_CONTAINS(" -- --exact --show-output", s_spawns[0]);
-    TEST_ASSERT_EQUAL_UINT(0u, s_run.workers[0].named_count);
+    TEST_ASSERT_EQUAL_UINT(1u, s_spawn_count);
+    TEST_ASSERT_EQUAL_UINT(1u, s_run.workers[0].named_count);
+    TEST_ASSERT_EQUAL_UINT(CLI_TEST_NAMED, s_run.named_count);
+    CLI_TEST_ASSERT_CONTAINS(" -- at_top --exact --show-output", s_spawns[0]);
 }
 
 void test_names_past_what_a_run_gives_the_harness_run_their_target_whole(void)

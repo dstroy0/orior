@@ -109,6 +109,7 @@
     "cargo-binary.test-s-build-failed": "The test's build failed: ",
     "cargo-run.no-more-processes-run": "no more processes are run at once",
     "cargo-run.no-tests": "cargo test ran no tests",
+    "cargo-run.run-no-room-tests": "the run has no room for more tests",
     "change-peek.no-change-displayed": "no change is displayed",
     "change-peek.revert-s-text-could": "the revert's text could not be read",
     "changes.commit": "Commit",

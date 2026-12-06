@@ -375,6 +375,13 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
         mmgr_line_put(err_msg, cli_message("cargo-run.no-more-processes-run"));
         return 0;
     }
+    // A worker reports only the tests that the run names for it. A target whose tests pass the run's room would run
+    // tests that no one hears from, and so it does not start
+    if (run->named_count + args->group->count > CLI_TEST_NAMED)
+    {
+        mmgr_line_put(err_msg, cli_message("cargo-run.run-no-room-tests"));
+        return 0;
+    }
     CliTestWorker *const worker = &run->workers[run->worker_count];
     const CliCargoFound *const first = &s_tests.found[s_order[args->group->first_at]];
     char package[CLI_PATH_MAX_LEN];
@@ -410,7 +417,7 @@ EMBED_INLINE int run_target_start_with(const CargoRunCtx *args, CliRunTargetStar
                .word_text = "--");
     worker->named = run->named_count;
     unsigned long long names = 0ULL;
-    for (unsigned int at = 0u; (at < args->group->count) && (run->named_count < CLI_TEST_NAMED); at += 1u)
+    for (unsigned int at = 0u; at < args->group->count; at += 1u)
     {
         const CliCargoFound *const one = &s_tests.found[s_order[args->group->first_at + at]];
         run->named[run->named_count] = (CliTestNamed){
