@@ -366,7 +366,7 @@ void window_macro_bindings_read(const GuiWindowCtx *args)
 #define GUI_WINDOW_STATUS_HIDDEN_KEY "status.hidden"
 
 // where the status bar's items go, as the reader sets them and the settings keep them
-GuiStatusLayout g_window_status_layout = {{0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u}, 0u};
+GuiStatusLayout g_window_status_layout = GUI_STATUS_LAYOUT_FIRST;
 
 // the status bar's item named `name`: its number, or GUI_STATUS_ITEMS where it is none of them
 EMBED_INLINE unsigned int window_status_item(const GuiWindowCtx *args)
@@ -406,8 +406,9 @@ EMBED_INLINE void window_status_saved(void)
                .value = (hidden[0] != '\0') ? hidden : NULL);
 }
 
-// The status bar's layout read back from `entries`. An order that names every item once takes the place of the order
-// as the bar starts. Each item that the hidden list names hides
+// The status bar's layout read back from `entries`. An order that names items takes the place of the order as the bar
+// starts. Its items go first, each once, and the items that it does not name follow in the order of their numbers. Each
+// item that the hidden list names hides
 void window_status_layout_read(const GuiWindowCtx *args)
 {
     char text[GUI_STATUS_ITEMS * 16u];
@@ -420,14 +421,28 @@ void window_status_layout_read(const GuiWindowCtx *args)
                                                : 0u;
     GuiStatusLayout read = {{0u}, 0u};
     unsigned int seen = 0u;
-    for (unsigned int at = 0u; (count == GUI_STATUS_ITEMS) && (at < count); at += 1u)
+    unsigned int placed = 0u;
+    for (unsigned int at = 0u; at < count; at += 1u)
     {
         const unsigned int item = EMBED_CALL(window_status_item, GuiWindowCtx, .name = words[at]);
-        // an item's number is below GUI_STATUS_ITEMS, which an unsigned char holds
-        read.order[at] = (unsigned char)item;
-        seen |= (item < GUI_STATUS_ITEMS) ? (1u << item) : 0u;
+        if ((item < GUI_STATUS_ITEMS) && ((seen & (1u << item)) == 0u))
+        {
+            // an item's number is below GUI_STATUS_ITEMS, which an unsigned char holds
+            read.order[placed] = (unsigned char)item;
+            placed += 1u;
+            seen |= 1u << item;
+        }
     }
-    if (seen == ((1u << GUI_STATUS_ITEMS) - 1u))
+    for (unsigned int item = 0u; (placed != 0u) && (item < GUI_STATUS_ITEMS); item += 1u)
+    {
+        if ((seen & (1u << item)) == 0u)
+        {
+            // an item's number is below GUI_STATUS_ITEMS, which an unsigned char holds
+            read.order[placed] = (unsigned char)item;
+            placed += 1u;
+        }
+    }
+    if (placed == GUI_STATUS_ITEMS)
     {
         memor.cpy(&(MemoriaCfg){.dst = g_window_status_layout.order, .src = read.order, .bytes = sizeof(read.order)});
     }
@@ -451,7 +466,7 @@ int window_status_run(const GuiWindowCtx *args)
 {
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = "status-reset"))
     {
-        const GuiStatusLayout first = {{0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u}, 0u};
+        const GuiStatusLayout first = GUI_STATUS_LAYOUT_FIRST;
         g_window_status_layout = first;
         window_status_saved();
         return 1;

@@ -182,8 +182,8 @@ EMBED_INLINE int statusbar_fitted(const StatusbarCtx *args)
     return 1;
 }
 
-const char *const g_gui_status_items[GUI_STATUS_ITEMS] = {"lock",      "indentation", "encoding", "line-ends",
-                                                          "selection", "cursor",      "focus",    "memory"};
+const char *const g_gui_status_items[GUI_STATUS_ITEMS] = {"lock",   "indentation", "encoding", "line-ends", "selection",
+                                                          "cursor", "focus",       "memory",   "plugins"};
 
 // One item at the bar's right. It holds what the bar draws, and the item's number among GUI_STATUS_ITEMS. It also holds
 // the x it ends at and the bar's slat. Last, it holds the text's size and baseline, the gap between items, and the
@@ -200,9 +200,44 @@ typedef struct
     GuiStatusPlaces *places;
 } StatusbarItemCtx;
 
+// The plugins' badges drawn ending at `right` in the bar's quiet text, a gap before them after: the x that the next
+// item ends at. They take GUI_STATUS_BADGE_SHARE of the window's width at max, and the ellipsis ends what does not fit
+EMBED_INLINE float statusbar_badge_item(const StatusbarItemCtx *args)
+{
+    const GuiStatusbarStatusCfg *const cfg = args->cfg;
+    const char *const badge = cfg->status->badge;
+    if ((badge == NULL) || (badge[0] == '\0'))
+    {
+        return args->right;
+    }
+    unsigned long long displayed = 0ULL;
+    const int cut = EMBED_CALL(statusbar_fitted, StatusbarCtx, .glyphs = cfg->glyphs, .size = args->size, .text = badge,
+                               .max = ((float)cfg->frame->width * (float)GUI_STATUS_BADGE_SHARE) / 100.0f,
+                               .length_out = &displayed);
+    const float dots = cut ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = cfg->glyphs,
+                                        .face = GUI_FACE_HEAD, .size = args->size, .text = s_ellipsis,
+                                        .length = sizeof(s_ellipsis) - 1u)
+                           : 0.0f;
+    const float pixel_width =
+        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = cfg->glyphs, .face = GUI_FACE_HEAD,
+                   .size = args->size, .text = badge, .length = displayed) +
+        dots;
+    const float start = args->right - pixel_width;
+    const float after = EMBED_CALL(statusbar_text, StatusbarCtx, .raster = cfg->raster, .glyphs = cfg->glyphs,
+                                   .size = args->size, .x = start, .baseline = args->baseline, .text = badge,
+                                   .length = displayed, .color = cfg->palette->status_quiet, .clip = args->bar);
+    if (cut)
+    {
+        (void)EMBED_CALL(statusbar_text, StatusbarCtx, .raster = cfg->raster, .glyphs = cfg->glyphs, .size = args->size,
+                         .x = after, .baseline = args->baseline, .text = s_ellipsis, .length = sizeof(s_ellipsis) - 1u,
+                         .color = cfg->palette->status_quiet, .clip = args->bar);
+    }
+    return start - (float)args->gap;
+}
+
 // The item drawn ending at `right`, a gap before it after: the x that the next item ends at. An item that does not show
-// now takes no room. The editor's items show while a file is open, Focus while it holds the notices, and the memory
-// reading once a reading came
+// now takes no room. The editor's items show while a file is open, and Focus while it holds the notices. The memory
+// reading shows once a reading came, and the plugins' badges while a plugin sets one
 EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
 {
     const GuiStatusbarStatusCfg *const cfg = args->cfg;
@@ -291,6 +326,9 @@ EMBED_INLINE float statusbar_right_item(const StatusbarItemCtx *args)
         args->places->focus = (GuiRect){(int)right, bar.y, (int)(end - right + 0.5f), bar.height};
         return right - gap;
     }
+    case 8u:
+        return EMBED_CALL(statusbar_badge_item, StatusbarItemCtx, .cfg = cfg, .right = right, .bar = bar, .size = size,
+                          .baseline = baseline, .gap = args->gap);
     default: {
         // the memory reading, no narrower than GUI_STATUS_MEMORY_ZEROS zeros
         if (status->memory == 0ULL)
@@ -345,8 +383,9 @@ void gui_statusbar_draw(const GuiStatusbarStatusCfg *args)
                                     .face = GUI_FACE_HEAD, .size = size, .top = bar.y, .pixel_height = bar.height);
     const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_STATUS_GAP, .scale = scale);
     // the items from the right, in the order of the layout, those that it hides left out. The editor's own show while
-    // a file is open, Focus while it holds the notices, and the memory reading once a reading came
-    static const GuiStatusLayout s_layout_first = {{0u, 1u, 2u, 3u, 4u, 5u, 6u, 7u}, 0u};
+    // a file is open, and Focus while it holds the notices. The memory reading shows once a reading came, and the
+    // plugins' badges while a plugin sets one
+    static const GuiStatusLayout s_layout_first = GUI_STATUS_LAYOUT_FIRST;
     const GuiStatusLayout *const layout = (args->status->layout != NULL) ? args->status->layout : &s_layout_first;
     float right =
         (float)(bar.x + bar.width -

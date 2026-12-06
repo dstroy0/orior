@@ -78,6 +78,20 @@ typedef struct
 static ScriptsWindowAsk s_window_asks[CLI_SCRIPTS_HELD];
 static unsigned int s_window_asked;
 
+// One plugin's chrome: the plugin's id, its badge and its accent, each empty for none
+typedef struct
+{
+    char id[CLI_NAME_MAX_LEN];
+    char badge[CLI_SCRIPTS_BADGE];
+    char accent[CLI_SCRIPTS_ACCENT];
+} ScriptsChrome;
+
+// the chromes of the plugins in the order that they came, their count, and 1 where one changed after the window's
+// last take. Only a job reads and writes them
+static ScriptsChrome s_chromes[CLI_SCRIPTS_CHROMES];
+static unsigned int s_chromed;
+static int s_chrome_moved;
+
 // One job on the tree or on the calls that wait. It holds the tree that the job sets, or the copy that the job reads.
 // Then it holds the place, and the call that goes into a place or comes out of it. Then it holds the plugin and the
 // right that the call matches, and the result as the job ends.
@@ -98,6 +112,9 @@ typedef struct
     CliPosition place;
     void (*woken)(void);
     ScriptsWindowAsk *asks;
+    const ScriptsChrome *chrome;
+    char *badge_out;
+    char *accent_out;
 } ScriptsCallsJob;
 
 // the job of a set of the tree: the tree's top kept, or no tree where `root` is NULL or does not fit
@@ -224,6 +241,73 @@ static void calls_window_asks_counted_job(void *context)
     // Explicit cast reads the context as the call that the job runs
     ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
     call->at = s_window_asked;
+}
+
+// The job of chrome.set: the plugin's chrome put in the place of its last, or after the last chrome. A chrome with no
+// badge and no accent takes the last out, and the last chrome of the table takes its place. The window's wake goes
+// into `woken`. The result is 0 where the chrome is new and CLI_SCRIPTS_CHROMES chromes fill the table
+static void calls_chrome_put_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    const ScriptsChrome *const chrome = call->chrome;
+    call->woken = s_calls_woken;
+    unsigned int found = s_chromed;
+    for (unsigned int at = 0u; at < s_chromed; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = s_chromes[at].id, .other = chrome->id, .cap = CLI_NAME_MAX_LEN}))
+        {
+            found = at;
+            break;
+        }
+    }
+    const int none = (chrome->badge[0] == '\0') && (chrome->accent[0] == '\0');
+    call->result = (found < s_chromed) || none || (s_chromed < CLI_SCRIPTS_CHROMES);
+    if (!call->result || (none && (found == s_chromed)))
+    {
+        return;
+    }
+    if (none)
+    {
+        s_chromed -= 1u;
+        s_chromes[found] = s_chromes[s_chromed];
+    }
+    else
+    {
+        s_chromes[found] = *chrome;
+        s_chromed += (found == s_chromed) ? 1u : 0u;
+    }
+    s_chrome_moved = 1;
+}
+
+// The job of the window's take of the chromes, where one changed after its last take. The badges go into `badge_out`,
+// sized for CLI_SCRIPTS_BADGES, two spaces between them. The last accent goes into `accent_out`, sized for
+// CLI_SCRIPTS_ACCENT. The result is 1, or 0 where no chrome changed and the call writes nothing
+static void calls_chrome_taken_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->result = s_chrome_moved;
+    if (!s_chrome_moved)
+    {
+        return;
+    }
+    s_chrome_moved = 0;
+    VerbaLinea badges = {call->badge_out, CLI_SCRIPTS_BADGES, 0ULL};
+    VerbaLinea accent = {call->accent_out, CLI_SCRIPTS_ACCENT, 0ULL};
+    const char *last = "";
+    for (unsigned int at = 0u; at < s_chromed; at += 1u)
+    {
+        if (s_chromes[at].badge[0] != '\0')
+        {
+            mmgr_line_put(&badges, (badges.at != 0ULL) ? "  " : "");
+            mmgr_line_put(&badges, s_chromes[at].badge);
+        }
+        last = (s_chromes[at].accent[0] != '\0') ? s_chromes[at].accent : last;
+    }
+    mmgr_line_put(&accent, last);
+    (void)mmgr_line_finish(&badges);
+    (void)mmgr_line_finish(&accent);
 }
 
 // the job of a call that changes what the window draws: the window's wake copied into `woken`
@@ -858,6 +942,41 @@ static void calls_open(const ScriptsCallsCtx *args)
     mmgr_line_put(args->answer, "null");
 }
 
+// what calls_member_line finds: the member's line kept, a member that is no string, and a line past the room
+#define CLI_SCRIPTS_LINE_KEPT 0u
+#define CLI_SCRIPTS_LINE_NOT_STRING 1u
+#define CLI_SCRIPTS_LINE_TOO_LONG 2u
+
+// The member `name` of the object `object` of `json`, a string or absent, into `out` of `capacity` bytes. The call
+// keeps the string to its first line end, and an absent member is empty. The result is CLI_SCRIPTS_LINE_KEPT, or
+// what stops the copy
+static unsigned int calls_member_line(const CliJson *json, unsigned int object, const char *name, char *out,
+                                      unsigned long long capacity)
+{
+    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                           .object = object, .name = name);
+    unsigned long long length = 0ULL;
+    const char *const text = (member == CLI_JSON_NONE)
+                                 ? ""
+                                 : EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                                              .json_read = json, .node = member, .length_pointer = &length);
+    if (text == NULL)
+    {
+        return CLI_SCRIPTS_LINE_NOT_STRING;
+    }
+    const char *const end =
+        (length != 0ULL) ? memor.chr(&(MemoriaCfg){.src = text, .val = '\n', .bytes = (embed_word)length}) : NULL;
+    // Explicit cast reads the distance from the text to its line end, which is not negative, as a count of bytes
+    const unsigned long long line_length = (end != NULL) ? (unsigned long long)(end - text) : length;
+    if (line_length >= capacity)
+    {
+        return CLI_SCRIPTS_LINE_TOO_LONG;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = out, .src = text, .bytes = (embed_word)line_length});
+    out[line_length] = '\0';
+    return CLI_SCRIPTS_LINE_KEPT;
+}
+
 // One mark of marks.set read out of the item `item` of `json` into `mark`. Its member `line` is a whole number, and
 // its member `text` is a string or absent. The mark keeps the text to its first line end. NULL, or the message's id
 // of why the call refuses the mark
@@ -870,28 +989,12 @@ static const char *calls_mark_read(const CliJson *json, unsigned int item, CliSc
     {
         return "scripts-calls.mark-line-not-number";
     }
-    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                                           .object = item, .name = "text");
-    unsigned long long length = 0ULL;
-    const char *const text = (member == CLI_JSON_NONE)
-                                 ? ""
-                                 : EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
-                                              .json_read = json, .node = member, .length_pointer = &length);
-    if (text == NULL)
+    const unsigned int kept = calls_member_line(json, item, "text", mark->text, sizeof(mark->text));
+    if (kept == CLI_SCRIPTS_LINE_NOT_STRING)
     {
         return "scripts-calls.mark-text-not-string";
     }
-    const char *const end =
-        (length != 0ULL) ? memor.chr(&(MemoriaCfg){.src = text, .val = '\n', .bytes = (embed_word)length}) : NULL;
-    // Explicit cast reads the distance from the text to its line end, which is not negative, as a count of bytes
-    const unsigned long long line_length = (end != NULL) ? (unsigned long long)(end - text) : length;
-    if (line_length >= CLI_SCRIPTS_MARK_TEXT)
-    {
-        return "scripts-calls.mark-text-too-long";
-    }
-    memor.cpy(&(MemoriaCfg){.dst = mark->text, .src = text, .bytes = (embed_word)line_length});
-    mark->text[line_length] = '\0';
-    return NULL;
+    return (kept == CLI_SCRIPTS_LINE_TOO_LONG) ? "scripts-calls.mark-text-too-long" : NULL;
 }
 
 // marks.set(path, marks): the plugin's marks on the file `path`, a path from the tree's top, null after. Each mark is
@@ -947,6 +1050,61 @@ static void calls_marks_set(const ScriptsCallsCtx *args)
         mmgr_line_put(args->answer, "null");
     }
     g_platform_guard->buf_release(marks, g_cli_scripts_owner);
+}
+
+// Whether `text` is a color as #rrggbb or #rrggbbaa, in hex digits of either case
+EMBED_INLINE int calls_color(const char *text)
+{
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_SCRIPTS_ACCENT});
+    const unsigned long long digits =
+        (text[0] == '#')
+            ? cellul.span(&(CatenaFinitaCfg){.src = text + 1, .cap = length - 1ULL, .other = "0123456789abcdefABCDEF"})
+            : 0ULL;
+    return (digits == (length - 1ULL)) && ((digits == 6ULL) || (digits == 8ULL));
+}
+
+// chrome.set({badge, accent}): the plugin's chrome, null after. The badge is one line of text, which the status bar
+// shows as an item before the memory reading. The accent is a color as #rrggbb or #rrggbbaa, which takes the place of
+// the window's accent. Each is absent or empty for none, and a chrome with neither takes the plugin's last out
+static void calls_chrome_set(const ScriptsCallsCtx *args)
+{
+    const unsigned int object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                           .json_read = args->json, .array = args->args, .index = 0u);
+    ScriptsChrome chrome;
+    memor.set(&(MemoriaCfg){.dst = &chrome, .val = 0, .bytes = sizeof(chrome)});
+    VerbaLinea id = {chrome.id, sizeof(chrome.id), 0ULL};
+    mmgr_line_put(&id, args->id);
+    (void)mmgr_line_finish(&id);
+    const char *refused = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+                                     .node = object, .type = CFG_JSON_OBJECT)
+                              ? NULL
+                              : "scripts-calls.chrome-not-object";
+    const unsigned int badge = (refused == NULL)
+                                   ? calls_member_line(args->json, object, "badge", chrome.badge, sizeof(chrome.badge))
+                                   : CLI_SCRIPTS_LINE_KEPT;
+    refused = (badge == CLI_SCRIPTS_LINE_NOT_STRING) ? "scripts-calls.badge-not-string" : refused;
+    refused = (badge == CLI_SCRIPTS_LINE_TOO_LONG) ? "scripts-calls.badge-too-long" : refused;
+    const unsigned int accent =
+        (refused == NULL) ? calls_member_line(args->json, object, "accent", chrome.accent, sizeof(chrome.accent))
+                          : CLI_SCRIPTS_LINE_KEPT;
+    const int colored = (accent == CLI_SCRIPTS_LINE_KEPT) && ((chrome.accent[0] == '\0') || calls_color(chrome.accent));
+    refused = ((refused == NULL) && !colored) ? "scripts-calls.accent-not-color" : refused;
+    ScriptsCallsJob call = {.chrome = &chrome};
+    if (refused == NULL)
+    {
+        cli_job_ring_run(&s_calls_jobs, calls_chrome_put_job, &call);
+        refused = call.result ? NULL : "scripts-calls.too-many-chromes";
+    }
+    if (refused != NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = cli_message(refused));
+        return;
+    }
+    if (call.woken != NULL)
+    {
+        call.woken();
+    }
+    mmgr_line_put(args->answer, "null");
 }
 
 // theme.colors(): the window answers it at its next step with the colors of its palette (calls_window_held). This
@@ -1118,6 +1276,7 @@ static const ScriptsCallEntry s_calls[] = {
     {"open", CLI_SCRIPTS_NO_RIGHT, calls_open, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"theme.colors", CLI_SCRIPTS_NO_RIGHT, calls_theme_colors, CLI_SCRIPTS_RUNS_WINDOW, 0},
     {"marks.set", CLI_SCRIPTS_NO_RIGHT, calls_marks_set, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"chrome.set", CLI_SCRIPTS_NO_RIGHT, calls_chrome_set, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
     {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
@@ -1431,6 +1590,13 @@ void cli_scripts_window_colors_answered(const CliScriptsWindowCfg *args)
                          .err_msg = &err_msg);
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = asks[at].lsp);
     }
+}
+
+int cli_scripts_window_chrome(const CliScriptsWindowCfg *args)
+{
+    ScriptsCallsJob call = {.badge_out = args->badge_out, .accent_out = args->accent_out};
+    cli_job_ring_run(&s_calls_jobs, calls_chrome_taken_job, &call);
+    return call.result;
 }
 
 int cli_scripts_window_opened(const CliScriptsWindowCfg *args)

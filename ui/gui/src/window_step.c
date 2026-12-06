@@ -764,7 +764,8 @@ GuiStatus window_status_read(const GuiWindowCtx *args)
                        cli_notice_failed(),
                        cli_notices_focused(),
                        cli_notices_waiting(),
-                       &g_window_status_layout};
+                       &g_window_status_layout,
+                       args->window_read->plugin_badge};
 }
 
 // The view drawn: the tabs row, the editor with the map beside it, and the side where one is on display. Each goes on

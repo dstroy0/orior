@@ -1337,7 +1337,6 @@ utils/test/src/ui/gui/scrollbar_test.c	5
 utils/test/src/ui/gui/search_test.c	3
 utils/test/src/ui/gui/sides_test.c	7
 utils/test/src/ui/gui/stages_test.c	1
-utils/test/src/ui/gui/statusbar_test.c	4
 utils/test/src/ui/gui/structure_test.c	1
 utils/test/src/ui/gui/suggest_test.c	1
 utils/test/src/ui/gui/system_test.c	10

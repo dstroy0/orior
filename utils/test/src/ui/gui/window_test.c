@@ -2826,9 +2826,10 @@ static void status_checked(void)
     cli_check(asked_words("status-show", hide, 2u) && state_saved("status.hidden", "memory"),
               "status-show memory off hides the memory reading and saves it");
     const char *const lock_left[2] = {"lock", "left"};
-    cli_check(asked_words("status-move", lock_left, 2u) &&
-                  state_saved("status.order", "indentation lock encoding line-ends selection cursor focus memory"),
-              "status-move lock left moves the lock a place from the right end and saves the order");
+    cli_check(
+        asked_words("status-move", lock_left, 2u) &&
+            state_saved("status.order", "indentation lock encoding line-ends selection cursor focus memory plugins"),
+        "status-move lock left moves the lock a place from the right end and saves the order");
     cli_check(!asked("status-show", "nothing-here") && cli_notice_failed(), "an item that is none is refused");
     cli_check(asked("status-reset", NULL) && !state_saved("status.order", "") && !state_saved("status.hidden", ""),
               "status-reset sets the bar back as it starts, with no layout saved");

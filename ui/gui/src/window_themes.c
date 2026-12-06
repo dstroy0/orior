@@ -119,8 +119,39 @@ void window_palette_rebuild(const GuiWindowCtx *args)
         const GuiPreferenceChange chosen = {.at = window->preferences.palette_chosen};
         EMBED_CALL(window_palette_choose, GuiWindowCtx, .window = window, .change = &chosen);
     }
+    // the accent of the last script plugin that set one, over the scheme, the settings and the theme
+    GuiColor accent = window->palette->signal;
+    const unsigned int accent_at = EMBED_CALL(window_palette_place, GuiWindowCtx, .window = window, .name = "accent");
+    if ((window->plugin_accent[0] != '\0') &&
+        (accent_at < EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = window->palette)) &&
+        EMBED_CALL(gui_palette_text.value_read, GuiPaletteTextCfg, .text_read = window->plugin_accent,
+                   .length = cellul.len(&(CatenaFinitaCfg){.src = window->plugin_accent, .cap = CLI_SCRIPTS_ACCENT}),
+                   .current = accent, .color_pointer = &accent))
+    {
+        EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &window->palette_own, .at = accent_at,
+                   .color = accent);
+    }
     EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = theme);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
+}
+
+// The plugins' chromes taken where one changed: their badges go to the status bar, and the window draws again. Where
+// the accent changed, the palette comes anew with it
+void window_plugin_chrome(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char accent[CLI_SCRIPTS_ACCENT];
+    if (!EMBED_CALL(cli_scripts_window.chrome, CliScriptsWindowCfg, .badge_out = window->plugin_badge,
+                    .accent_out = accent))
+    {
+        return;
+    }
+    window->pending = 1;
+    if (!cellul.eq(&(CatenaFinitaCfg){.src = accent, .other = window->plugin_accent, .cap = CLI_SCRIPTS_ACCENT}))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = window->plugin_accent, .src = accent, .bytes = sizeof(accent)});
+        EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+    }
 }
 
 // The calls of theme.colors that wait, answered with the palette's named colors. The answer is a JSON object of each

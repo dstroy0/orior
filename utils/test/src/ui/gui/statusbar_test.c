@@ -1,10 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// statusbar_test.c: the status bar's check: the memory reading written in megabytes, the cursor as line and column
-// from one, the selection as lines or characters, the indentation as tabs or spaces; the bar drawn with the file's
-// crumbs at its left and the editor's line at its right, the lock at the end, bare where no file is open; and the
-// notice after the crumbs with Silence beside it, a failure's in the fail color, one too long cut short within half the
-// window, Focus in the signal on the right, and a press on each of them found where it is drawn
+// statusbar_test.c: the status bar's check. The memory reading goes in megabytes, and the cursor goes as line and
+// column from one. The selection goes as lines or characters, and the indentation as tabs or spaces. The bar shows the
+// file's crumbs at its left, the editor's line at its right and the lock at the end. Where no file is open, its left
+// is bare, and a plugin's badge shows before the memory reading.
+//
+// The notice comes after the crumbs with Silence beside it, a failure's in the fail color. A notice that is too long
+// stops within half the window. Focus shows in the signal on the right. A press on each item finds the item that the
+// bar draws there
 #include "../../../../../includes/window/base.h"
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/gui/src/crumbs.h"
@@ -163,8 +166,8 @@ int program_main(int word_count, char **words)
     cli_check(bare(&raster, (GuiRect){400, frame.status.y + 3, 100, GUI_STATUS_HEIGHT - 6}, &bare_base),
               "the bar's middle is bare");
 
-    // the claim holding with the bar come back, the crumbs are at the bar's left with no side_menu's capacity before
-    // them
+    // while the claim holds and the bar comes back, the crumbs are at the bar's left with no side_menu's capacity
+    // before them
     GuiAutohideNumbers numbers = frame.claim;
     numbers.claim = GUI_FIXED_ONE;
     numbers.reveal_bottom = GUI_FIXED_ONE;
@@ -200,8 +203,16 @@ int program_main(int word_count, char **words)
               "the memory reading ends at the bar's right padding");
     cli_check(bare(&raster, (GuiRect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
               "and the editor's line is away");
+    status.badge = "SonarQube: Analyzing 3 files";
+    EMBED_CALL(gui_base_raster.draw, GuiBaseRasterCfg, .base_read = &base, .raster = &raster, .background_fill = NULL,
+               .color = palette->background_fill);
+    EMBED_CALL(gui_statusbar_status.draw, GuiStatusbarStatusCfg, .raster = &raster, .glyphs = &glyphs, .icons = &icons,
+               .palette = palette, .frame = &frame, .status = &status);
+    cli_check(!bare(&raster, (GuiRect){900 - 16 - 16 - 14 - 18 - 200, frame.status.y + 6, 180, 16}, &bare_base),
+              "a plugin's badge is drawn before the memory reading");
+    status.badge = NULL;
 
-    // a notice a gap after the crumbs, Silence beside it, each pressed where it is drawn
+    // a notice a gap after the crumbs and Silence beside it, a press on each found where the bar draws it
     status.path = "ui/gui/src/interface.c";
     EMBED_CALL(cli_crumbs.read, CliCrumbsCfg, .key = NULL, .path = status.path, .line = 0ULL);
     status.notice = "Formatted 3 places.";

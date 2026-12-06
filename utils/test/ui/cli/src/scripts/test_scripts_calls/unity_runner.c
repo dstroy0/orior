@@ -14,6 +14,8 @@ extern void test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is
 extern void test_the_window_takes_the_last_open_once_with_its_place(void);
 extern void test_a_plugins_marks_read_in_the_order_of_their_lines_and_no_marks_take_them_out(void);
 extern void test_marks_of_no_array_or_of_no_whole_line_or_of_a_text_past_the_bound_are_refused(void);
+extern void test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out(void);
+extern void test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused(void);
 extern void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void);
 
 
@@ -98,6 +100,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_marks_of_no_array_or_of_no_whole_line_or_of_a_text_past_the_bound_are_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer");
       UNITY_PRINT_EOL();
       return 0;
@@ -113,7 +119,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_window_takes_the_last_open_once_with_its_place, "test_the_window_takes_the_last_open_once_with_its_place", 109);
   run_test(test_a_plugins_marks_read_in_the_order_of_their_lines_and_no_marks_take_them_out, "test_a_plugins_marks_read_in_the_order_of_their_lines_and_no_marks_take_them_out", 133);
   run_test(test_marks_of_no_array_or_of_no_whole_line_or_of_a_text_past_the_bound_are_refused, "test_marks_of_no_array_or_of_no_whole_line_or_of_a_text_past_the_bound_are_refused", 157);
-  run_test(test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer, "test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer", 180);
+  run_test(test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out, "test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out", 180);
+  run_test(test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused, "test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused", 200);
+  run_test(test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer, "test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer", 212);
 
   return UNITY_END();
 }

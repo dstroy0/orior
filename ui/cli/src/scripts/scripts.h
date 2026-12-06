@@ -108,6 +108,13 @@ extern "C"
 
     typedef struct CliScriptsWindowCfg CliScriptsWindowCfg;
 
+// the most plugins whose chromes the window shows at once. Then the most bytes of a badge and of an accent, each with
+// its end. Last, the most bytes of the badges of every plugin, with two spaces between them
+#define CLI_SCRIPTS_CHROMES 16u
+#define CLI_SCRIPTS_BADGE 256u
+#define CLI_SCRIPTS_ACCENT 16u
+#define CLI_SCRIPTS_BADGES (CLI_SCRIPTS_CHROMES * (CLI_SCRIPTS_BADGE + 2u))
+
     // The window's part of the plugins' calls (scripts_calls.c). At its start, the window gives `woken`, which wakes
     // its thread as a call gives the window work. Then the window takes the open of a file that a plugin asks for,
     // once, on its thread. The path goes into `path_out`, sized for CLI_PATH_MAX_LEN. The line goes into `line_out` and
@@ -119,6 +126,10 @@ extern "C"
     // names, and none waits after
     unsigned int cli_scripts_window_colors_asked(void);
     void cli_scripts_window_colors_answered(const CliScriptsWindowCfg *args);
+    // The plugins' chromes, where one changed after the last take. The badges go into `badge_out`, sized for
+    // CLI_SCRIPTS_BADGES, two spaces between them. The accent of the last plugin that set one goes into `accent_out`,
+    // sized for CLI_SCRIPTS_ACCENT, empty for none. 1, or 0 where no chrome changed and the call writes nothing
+    int cli_scripts_window_chrome(const CliScriptsWindowCfg *args);
 
     struct CliScriptsWindowCfg
     {
@@ -128,6 +139,8 @@ extern "C"
         unsigned long long *column_out;
         const char *colors;
         unsigned long long colors_length;
+        char *badge_out;
+        char *accent_out;
     };
 
     typedef struct
@@ -135,12 +148,14 @@ extern "C"
         void (*begin)(const CliScriptsWindowCfg *args);
         int (*opened)(const CliScriptsWindowCfg *args);
         void (*colors_answered)(const CliScriptsWindowCfg *args);
+        int (*chrome)(const CliScriptsWindowCfg *args);
     } CliScriptsWindowNs;
-    EMBED_TABLE_LAYOUT(CliScriptsWindowNs, begin, opened, colors_answered);
+    EMBED_TABLE_LAYOUT(CliScriptsWindowNs, begin, opened, colors_answered, chrome);
     EMBED_TABLE_STORAGE CliScriptsWindowNs cli_scripts_window EMBED_UNUSED = {
         .begin = cli_scripts_window_begin,
         .opened = cli_scripts_window_opened,
         .colors_answered = cli_scripts_window_colors_answered,
+        .chrome = cli_scripts_window_chrome,
     };
 
 // the most bytes of a mark's text, with its end. Then the most marks of one plugin on one file, and the most files

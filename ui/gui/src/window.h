@@ -17,6 +17,7 @@
 #include "../../../includes/window/side_menu.h"
 #include "../../../includes/window/tip.h"
 #include "../../../includes/window/wordmark.h"
+#include "../../cli/src/scripts/scripts.h"
 #include "editor.h"
 #include "embed_dispatch_layout.h"
 #include "hover.h"
@@ -302,6 +303,10 @@ typedef struct GuiWindow
     // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none
     GuiPaletteOwn palette_choice_own;
     char tokens_id[CLI_NAME_MAX_LEN];
+    // The badges of the script plugins, which the status bar shows. Then the accent of the last plugin that set one,
+    // drawn over the palette, empty for none (scripts.h)
+    char plugin_badge[CLI_SCRIPTS_BADGES];
+    char plugin_accent[CLI_SCRIPTS_ACCENT];
     // The reader's themes in a movable cell of the window's, and the one chosen, drawn over the scheme and the color
     // settings. Then its place among them, or their count for the scheme's own colors, and its record read out of the
     // cell

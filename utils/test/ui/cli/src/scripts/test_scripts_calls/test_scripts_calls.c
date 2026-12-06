@@ -177,6 +177,38 @@ void test_marks_of_no_array_or_of_no_whole_line_or_of_a_text_past_the_bound_are_
     TEST_ASSERT_EQUAL_UINT(0u, marks_counted(0ULL, 100ULL));
 }
 
+void test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out(void)
+{
+    static char s_badges[CLI_SCRIPTS_BADGES];
+    char accent[CLI_SCRIPTS_ACCENT];
+    CLI_TEST_ASSERT_TEXT(
+        "null", s_answer,
+        entry_answered(calls_chrome_set, NULL, "[{\"badge\":\"SonarQube: one\",\"accent\":\"#12ab9F\"}]"));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_scripts_window.chrome, CliScriptsWindowCfg, .badge_out = s_badges, .accent_out = accent));
+    TEST_ASSERT_EQUAL_STRING("SonarQube: one", s_badges);
+    TEST_ASSERT_EQUAL_STRING("#12ab9F", accent);
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_scripts_window.chrome, CliScriptsWindowCfg, .badge_out = s_badges, .accent_out = accent));
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_chrome_set, NULL, "[{\"badge\":\"\"}]"));
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_scripts_window.chrome, CliScriptsWindowCfg, .badge_out = s_badges, .accent_out = accent));
+    TEST_ASSERT_EQUAL_STRING("", s_badges);
+    TEST_ASSERT_EQUAL_STRING("", accent);
+}
+
+void test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused(void)
+{
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the chrome is not an object\"}", s_answer,
+                         entry_answered(calls_chrome_set, NULL, "[\"badge\"]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the badge is not a string\"}", s_answer,
+                         entry_answered(calls_chrome_set, NULL, "[{\"badge\":1}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the accent is not a color as #rrggbb or #rrggbbaa\"}", s_answer,
+                         entry_answered(calls_chrome_set, NULL, "[{\"accent\":\"red\"}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the accent is not a color as #rrggbb or #rrggbbaa\"}", s_answer,
+                         entry_answered(calls_chrome_set, NULL, "[{\"accent\":\"#12345\"}]"));
+}
+
 void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void)
 {
     CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_theme_colors, NULL, "[]"));
