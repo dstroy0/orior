@@ -58,7 +58,9 @@ EMBED_INLINE int docstring_around(const FillDocstringCtx *args)
                 going = 0;
                 continue;
             }
-            if (closed && (open_start <= at) && (at <= line.index))
+            // The walk ends at the top of the first line past `at` where no string is open. Thus a string that closes
+            // here opened at or before `at`
+            if (closed && (open_start <= at) && (at <= line.index)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
             {
                 args->found->quote = open;
                 args->found->start = open_start;
@@ -119,9 +121,13 @@ EMBED_INLINE void docstring_close(const FillDocstringCtx *args)
     const char *const last = EMBED_CALL(cli_fill_filled_size_internal.filled_last, CliFillFilledSizeCtx,
                                         .filled_read = filled, .size_pointer = &size);
     unsigned long long space = 0ULL;
-    if ((EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = last, .size = size) + 3u <=
+    // A line begins with its lead, `start_of_words` bytes on the last line, and only for a word that follows it. Thus
+    // the last line is never shorter than its lead. A space past the lead is a space that the last search finds too
+    if ((EMBED_CALL(cli_text_size_byte.characters, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                    CliTextSizeByteCfg, .text = last, .size = size) +
+             3u <=
          args->width) ||
-        (args->start_of_words > size) ||
+        (args->start_of_words > size) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         !EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = last + args->start_of_words,
                     .length_value = size - args->start_of_words, .required = " ", .size = 1u, .at_pointer = &space) ||
         !EMBED_CALL(cli_text_size_at.find_last, CliTextSizeAtCfg, .text = last, .length_value = size, .required = " ",
@@ -160,17 +166,20 @@ int cli_fill_docstring(const CliFillTextCtx *args)
     }
     CliFillLine first = *args->at;
     CliFillLine before = first;
+    // a line past the string's first line has a line before it
     while ((first.index > string.start) &&
-           EMBED_CALL(cli_fill_text_size_internal.before, CliFillTextSizeCtx, .text = args->text, .line = &before) &&
+           EMBED_CALL(cli_fill_text_size_internal.before, CliFillTextSizeCtx, .text = args->text,
+                      .line = &before) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
            !EMBED_CALL(docstring_blank, FillDocstringCtx, .text = args->text, .line = &before, .quote = string.quote))
     {
         first = before;
     }
     CliFillLine last = *args->at;
     CliFillLine after = last;
+    // a line before the string's last line has a line after it
     while ((last.index < string.end) &&
            EMBED_CALL(cli_fill_text_size_internal.after, CliFillTextSizeCtx, .text = args->text, .size = args->size,
-                      .line = &after) &&
+                      .line = &after) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
            !EMBED_CALL(docstring_blank, FillDocstringCtx, .text = args->text, .line = &after, .quote = string.quote))
     {
         last = after;
@@ -181,11 +190,15 @@ int cli_fill_docstring(const CliFillTextCtx *args)
     unsigned long long opening = 0ULL;
     if (first.index == string.start)
     {
-        if (!EMBED_CALL(cli_text_size_at.find, CliTextSizeAtCfg, .text = lead + comment_prefix_size,
+        // The string's first line holds its opening quotes after the whitespace at its start, where the walk found them
+        if (!EMBED_CALL(cli_text_size_at.find, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                        CliTextSizeAtCfg, .text = lead + comment_prefix_size,
                         .length_value = first.end - first.start - comment_prefix_size, .required = string.quote,
                         .size = 3u, .at_pointer = &opening))
         {
+            // GCOVR_EXCL_START
             return 0;
+            // GCOVR_EXCL_STOP
         }
         opening += 3u;
     }
@@ -203,7 +216,8 @@ int cli_fill_docstring(const CliFillTextCtx *args)
     unsigned long long *const slice_size =
         (unsigned long long *)(void *)(slices + ((unsigned long long)lines * sizeof(const char *)));
     unsigned int count = 0u;
-    for (CliFillLine line = first; count < lines;)
+    // the loop leaves by its break at the last line, and so its count never reaches the lines
+    for (CliFillLine line = first; count < lines;) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         unsigned long long from = 0ULL;
         unsigned long long to = 0ULL;
@@ -222,18 +236,25 @@ int cli_fill_docstring(const CliFillTextCtx *args)
         }
         if ((line.index == last.index) && closing)
         {
-            if ((body_size >= 3u) &&
-                (memor.cmp(&(MemoriaCfg){.src = body + body_size - 3u, .other = string.quote, .bytes = 3u}) == 0))
+            // A closing line with text after its quotes, as `"""doc"""  # noqa`, is no paragraph that the fill writes.
+            // Its words would put that text inside the string, and the quotes again after it. The body holds the
+            // closing quotes, and so it is never shorter than them
+            if ((body_size < 3u) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+                (memor.cmp(&(MemoriaCfg){.src = body + body_size - 3u, .other = string.quote, .bytes = 3u}) != 0))
             {
-                body_size -= 3u;
+                g_platform_guard->buf_release(slices, g_cli_editor_owner);
+                return 0;
             }
+            body_size -= 3u;
             body_size = EMBED_CALL(cli_text_size_byte.trimmed_end, CliTextSizeByteCfg, .text = body, .size = body_size);
         }
         slice_text[count] = body;
         slice_size[count] = body_size;
         count += 1u;
-        if ((line.index == last.index) || !EMBED_CALL(cli_fill_text_size_internal.after, CliFillTextSizeCtx,
-                                                      .text = args->text, .size = args->size, .line = &line))
+        // Each line before the last has a line after it, since the walk that found the last line passed it
+        if ((line.index == last.index) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+            !EMBED_CALL(cli_fill_text_size_internal.after, CliFillTextSizeCtx, .text = args->text, .size = args->size,
+                        .line = &line))
         {
             break;
         }
