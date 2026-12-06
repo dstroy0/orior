@@ -9,6 +9,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_back_oldest_first(void);
+extern void test_a_file_of_no_tree_has_no_history(void);
 extern void test_a_snapshot_no_file_has_is_refused_with_why(void);
 
 
@@ -81,6 +82,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_back_oldest_first");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_no_tree_has_no_history");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_snapshot_no_file_has_is_refused_with_why");
       UNITY_PRINT_EOL();
       return 0;
@@ -90,7 +93,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/editor/test_history/test_history.c");
   run_test(test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_back_oldest_first, "test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_back_oldest_first", 59);
-  run_test(test_a_snapshot_no_file_has_is_refused_with_why, "test_a_snapshot_no_file_has_is_refused_with_why", 84);
+  run_test(test_a_file_of_no_tree_has_no_history, "test_a_file_of_no_tree_has_no_history", 84);
+  run_test(test_a_snapshot_no_file_has_is_refused_with_why, "test_a_snapshot_no_file_has_is_refused_with_why", 97);
 
   return UNITY_END();
 }

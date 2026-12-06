@@ -1252,6 +1252,12 @@ int window_file_run(const GuiWindowCtx *args)
         else
         {
             const char *const root = cli_command_line_root();
+            // the tree's parent is where the words name no folder, and a window with no tree has none
+            if (root == NULL)
+            {
+                cli_notice_post(&(CliNoticesCfg){.text = cli_message("root.no-folder-open"), .failed = 1});
+                return 0;
+            }
             const unsigned long long cut =
                 EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = root,
                            .at = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_PATH_MAX_LEN}), .set = "/\\");
@@ -1270,8 +1276,13 @@ int window_file_run(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "retain-template"))
     {
-        // the template's name, the tree's own where the words give none
+        // the template's name, the tree's own where the words give none. A window with no tree has none to save
         const char *const root = cli_command_line_root();
+        if (root == NULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("root.no-folder-open"), .failed = 1});
+            return 0;
+        }
         const unsigned long long cut =
             EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = root,
                        .at = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_PATH_MAX_LEN}), .set = "/\\");
@@ -1289,6 +1300,12 @@ int window_file_run(const GuiWindowCtx *args)
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "trust-tree"))
     {
+        // the trust is a tree's, and a window with no tree has none to trust
+        if (cli_command_line_root() == NULL)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("root.no-folder-open"), .failed = 1});
+            return 0;
+        }
         return EMBED_CALL(window_trust_ask, GuiWindowCtx, .window = window);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "auto-save"))

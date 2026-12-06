@@ -1019,18 +1019,19 @@ int window_file_is(const GuiWindowCtx *args)
 }
 
 // the path `name` as a whole path into `value_out`, sized CLI_PATH_MAX_LEN: as it is where it starts at a root, else
-// under the tree's top
+// under the tree's top. Another path with no tree open is empty, as cli_full makes it
 void window_path_whole(const GuiWindowCtx *args)
 {
     const char *const name = args->name;
     const int whole = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = name) != 0ULL;
+    const char *const root = cli_command_line_root();
     VerbaLinea line = {args->value_out, CLI_PATH_MAX_LEN, 0ULL};
-    if (!whole)
+    if (whole || (root != NULL))
     {
-        mmgr_line_put(&line, cli_command_line_root());
-        mmgr_line_ch(&line, '/');
+        mmgr_line_put(&line, whole ? "" : root);
+        mmgr_line_put(&line, whole ? "" : "/");
+        mmgr_line_put(&line, name);
     }
-    mmgr_line_put(&line, name);
     (void)mmgr_line_finish(&line);
 }
 

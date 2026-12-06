@@ -1014,6 +1014,19 @@ void test_a_pane_opens_shows_or_hides_its_tool_and_a_tool_view_turns_it(void)
     TEST_ASSERT_FALSE(view_ran("nowhere-view", NULL, 0u));
 }
 
+// ---- window_path_whole ----
+
+void test_a_path_under_no_tree_is_empty_and_a_whole_one_stays(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    s_root = NULL;
+    EMBED_CALL(window_path_whole, GuiWindowCtx, .name = "a/b.c", .value_out = path);
+    TEST_ASSERT_EQUAL_STRING("", path);
+    EMBED_CALL(window_path_whole, GuiWindowCtx, .name = "/a/b.c", .value_out = path);
+    TEST_ASSERT_EQUAL_STRING("/a/b.c", path);
+    s_root = s_tree;
+}
+
 // ---- the breakpoints ----
 
 void test_the_place_on_display_is_its_file_and_its_cursors_line(void)

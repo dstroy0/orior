@@ -81,6 +81,19 @@ void test_a_files_snapshots_are_stored_with_the_text_before_the_first_and_read_b
                                           .path = "a.txt", .stamps_out = stamps, .capacity = 1u));
 }
 
+void test_a_file_of_no_tree_has_no_history(void)
+{
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    unsigned long long stamps[4];
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_history.read, CliHistoryCfg, .root = NULL, .path = "a.txt", .at = 1ULL,
+                                 .out = &out, .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_history_stamps_table.stamps, CliHistoryStampsCfg, .root = NULL,
+                                          .path = "a.txt", .stamps_out = stamps, .capacity = 4u));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_history_before.save, CliHistoryBeforeCfg, .root = NULL, .path = "a.txt",
+                                 .before = NULL, .before_size = 0ULL, .text = "one", .size = 3ULL, .err_msg = &err_msg));
+}
+
 void test_a_snapshot_no_file_has_is_refused_with_why(void)
 {
     VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};

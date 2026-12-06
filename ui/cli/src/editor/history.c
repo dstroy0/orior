@@ -120,6 +120,12 @@ EMBED_INLINE void cli_hash_append(const HistoryCtx *args)
 // where it does not fit
 EMBED_INLINE int cli_folder_get(const HistoryCtx *args)
 {
+    // the tree's top names the folder of a file's history, and a window with no tree passes none
+    if (args->root == NULL)
+    {
+        args->folder_out[0] = '\0';
+        return 0;
+    }
     const char *const slash = EMBED_CALL(
         cli_text_byte.last, CliTextByteCfg, .text = args->path,
         .length_value = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}), .byte = '/');
