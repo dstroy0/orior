@@ -44,12 +44,19 @@ EMBED_INLINE const char *cli_first(const RunnerCommandCtx *args)
 }
 
 // A path given to a bash script, written with forward slashes, into `out`, sized for CLI_PATH_MAX_LEN * 4. Git's bash
-// reads such a path on Windows, and every other bash reads it already
+// reads such a path on Windows, and every other bash reads it already. A value past that room marks `command` full,
+// which the step refuses, and gives an empty text
 EMBED_INLINE const char *cli_for_bash(const RunnerCommandCtx *args)
 {
-    memor.cpy(&(MemoriaCfg){.dst = args->out,
-                            .src = args->value,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_POOL_BYTES}) + 1u});
+    // a value comes from the command line or a form, whose length nothing else bounds
+    const unsigned long long length =
+        cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_PATH_MAX_LEN * 4u});
+    if (length == (CLI_PATH_MAX_LEN * 4u))
+    {
+        args->command->words.full = 1;
+        return "";
+    }
+    memor.cpy(&(MemoriaCfg){.dst = args->out, .src = args->value, .bytes = (embed_word)length + 1u});
     // a system that writes another separator between a path's parts has it turned to a forward slash
     if (g_cli_system_facts.path_separator != '/')
     {
@@ -154,9 +161,15 @@ EMBED_INLINE void cli_arg_format_with(const RunnerCommandCtx *args, CliArgFormat
 {
     const CliValues *const values = args->values;
     unsigned int now = 0u;
-    memor.cpy(&(MemoriaCfg){.dst = cell->filled[now],
-                            .src = args->value,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_POOL_BYTES}) + 1u});
+    // the catalog's file gives the format, and a format past a fill's room makes words that the step refuses
+    const unsigned long long length =
+        cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = sizeof(cell->filled[now])});
+    if (length == sizeof(cell->filled[now]))
+    {
+        args->words->full = 1;
+        return;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = cell->filled[now], .src = args->value, .bytes = (embed_word)length + 1u});
     for (unsigned int key = 0u; key < values->keys; key += 1u)
     {
         char marker[CLI_NAME_MAX_LEN + 2u];
@@ -414,7 +427,8 @@ EMBED_INLINE void cli_settings(const RunnerCommandCtx *args)
         {
             EMBED_CALL(cli_setting, RunnerCommandCtx, .command = command, .set = args->set, .name = a,
                        .value = (args->step->program == CLI_PROGRAM_BASH)
-                                    ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .value = input_a, .out = bashed)
+                                    ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .command = command, .value = input_a,
+                                                 .out = bashed)
                                     : input_a);
         }
         else if (arg->type == CLI_ARG_SET)
@@ -664,8 +678,8 @@ static int cli_runner_command_with(const CliRunnerCommandCfg *args, CliRunnerCom
     {
         EMBED_CALL(cli_runner_command_word.command_word, CliRunnerCommandWordCfg, .command = args->command,
                    .word_text = (args->step->program == CLI_PROGRAM_BASH)
-                                    ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .value = cell->args.word_text[at],
-                                                 .out = bashed)
+                                    ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .command = args->command,
+                                                 .value = cell->args.word_text[at], .out = bashed)
                                     : cell->args.word_text[at]);
     }
     EMBED_CALL(cli_runner_command_folder.command_folder, CliRunnerCommandFolderCfg, .command = args->command,
@@ -704,7 +718,8 @@ static int cli_runner_command_with(const CliRunnerCommandCfg *args, CliRunnerCom
     {
         const char *const word_text =
             (args->step->program == CLI_PROGRAM_BASH)
-                ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .value = cell->args.word_text[at], .out = bashed)
+                ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .command = args->command,
+                             .value = cell->args.word_text[at], .out = bashed)
                 : cell->args.word_text[at];
         EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = word_text,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = CLI_POOL_BYTES}), .first = &first);

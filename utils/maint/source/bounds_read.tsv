@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 164
+# unread ceiling: 162
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -200,8 +200,6 @@ ui/cli/src/runs/query_jobs.c	jobs_program	path	found	1	unread	-	no one read it y
 ui/cli/src/runs/run_file.c	cli_ways	keys[1]	args->language	1	unread	-	no one read it yet
 ui/cli/src/runs/runner.c	cli_text_store	at	args->text	1	unread	-	no one read it yet
 ui/cli/src/runs/runner.c	cli_command_folder	args->command->folder	args->folder	1	unread	-	no one read it yet
-ui/cli/src/runs/runner_command.c	cli_for_bash	args->out	args->value	1	unread	-	no one read it yet
-ui/cli/src/runs/runner_command.c	cli_arg_when	cell->filled[now]	args->value	1	unread	-	no one read it yet
 ui/cli/src/runs/runner_command.c	cli_displayed_set	args->displayed_out	args->word_text	1	unread	-	no one read it yet
 ui/cli/src/runs/runner_run.c	cli_created_written	args->created_out	args->made->file	1	unread	-	no one read it yet
 ui/cli/src/runs/runner_start.c	cli_run_unpinned	run->root	args->root	1	unread	-	no one read it yet
