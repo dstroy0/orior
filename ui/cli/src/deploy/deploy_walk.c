@@ -179,9 +179,12 @@ static int walk_out_order(const void *one, const void *other)
     const CliDeployPair *const right = (const CliDeployPair *)other;
     const int paths =
         EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .left = left->path, .right = right->path);
-    return (paths != 0)
+    // A walk finds each path once. The entries of a folder have names of their own, and only a folder left out ends
+    // with a slash. Thus no two files left out share a path
+    return (paths != 0) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                ? paths
-               : EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, .left = left->text, .right = right->text);
+               : EMBED_CALL(cli_deploy_left_internal.order, CliDeployLeftCtx, // GCOVR_EXCL_LINE
+                            .left = left->text, .right = right->text);
 }
 
 int cli_deploy_gather(const CliDeployTextCtx *args)
@@ -243,7 +246,9 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
         mmgr_line_put(&line, (folder[0] != '\0') ? "/" : "");
         mmgr_line_put(&line, folder);
         CliDeployWalking walking = {folder, run};
-        if (mmgr_line_finish(&line) != 0ULL)
+        // A path of the walk holds CLI_PATH_MAX_LEN + 1 characters at max, since the last byte of its line holds its
+        // end. The folder sent holds CLI_PATH_MAX_LEN - 1. With the slash between, the full path always fits its line
+        if (mmgr_line_finish(&line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             (void)EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = full,
                              .each = walk_entry, .context_bytess = &walking);
@@ -293,7 +298,9 @@ int cli_deploy_gather(const CliDeployTextCtx *args)
         EMBED_CALL(cli_deploy_out_index_internal.full, CliDeployOutIndexCtx, .work = args->work, .run = args->run,
                    .index = at, .out = &line);
         unsigned long long size = 0ULL;
-        const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL)
+        // A path of the walk holds CLI_PATH_MAX_LEN + 1 characters at max, since the last byte of its line holds its
+        // end. The folder sent holds CLI_PATH_MAX_LEN - 1. With the slash between, the full path always fits its line
+        const unsigned char *const bytes = (mmgr_line_finish(&line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                                                ? EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = full,
                                                             .size_pointer = &size, .owner = g_cli_deploy_owner)
                                                : NULL;
