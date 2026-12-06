@@ -17,6 +17,7 @@ extern void test_cmake_configures_and_builds_verbose(void);
 extern void test_cmake_builds_quiet_where_requested(void);
 extern void test_go_is_v_x_where_verbose(void);
 extern void test_a_build_for_this_machine_crosses_to_no_other_compiler(void);
+extern void test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_does(void);
 
 
 /*=======Mock Management=====*/
@@ -102,6 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_build_for_this_machine_crosses_to_no_other_compiler");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_does");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -116,6 +119,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_cmake_builds_quiet_where_requested, "test_cmake_builds_quiet_where_requested", 216);
   run_test(test_go_is_v_x_where_verbose, "test_go_is_v_x_where_verbose", 224);
   run_test(test_a_build_for_this_machine_crosses_to_no_other_compiler, "test_a_build_for_this_machine_crosses_to_no_other_compiler", 243);
+  run_test(test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_does, "test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_does", 278);
 
   return UNITY_END();
 }

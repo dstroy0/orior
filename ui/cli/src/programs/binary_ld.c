@@ -104,12 +104,11 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
         }
         if (!cellul.starts(&(CatenaFinitaCfg){.src = from, .other = "include", .cap = CLI_POOL_BYTES}))
         {
-            if (count < CLI_BINARY_LINUX_FOLDERS)
+            // a folder cut short would name another. The read skips one past a path's room
+            const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_PATH_MAX_LEN});
+            if ((count < CLI_BINARY_LINUX_FOLDERS) && (length < CLI_PATH_MAX_LEN))
             {
-                memor.cpy(
-                    &(MemoriaCfg){.dst = args->folders[count],
-                                  .src = from,
-                                  .bytes = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES}) + 1u});
+                memor.cpy(&(MemoriaCfg){.dst = args->folders[count], .src = from, .bytes = length + 1u});
                 count += 1u;
             }
             continue;
@@ -118,9 +117,12 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
         from += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = from, .at = 0ULL,
                            .size = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES}), .set = " \t");
         char folder[CLI_PATH_MAX_LEN];
-        memor.cpy(&(MemoriaCfg){.dst = folder,
-                                .src = from,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES}) + 1u});
+        const embed_word included_length = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = sizeof(folder)});
+        if (included_length == sizeof(folder))
+        {
+            continue;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = folder, .src = from, .bytes = included_length + 1u});
         char *const slash = EMBED_CALL(
             cli_text_byte.last, CliTextByteCfg, .text = folder,
             .length_value = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}), .byte = '/');
@@ -130,9 +132,12 @@ static unsigned int cli_ld_conf_with(const BinaryLdCtx *args, CliLdConfCell *cel
         }
         slash[0] = '\0';
         char name[CLI_NAME_MAX_LEN];
-        memor.cpy(&(MemoriaCfg){.dst = name,
-                                .src = slash + 1,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = slash + 1, .cap = CLI_POOL_BYTES}) + 1u});
+        const embed_word name_length = cellul.len(&(CatenaFinitaCfg){.src = slash + 1, .cap = sizeof(name)});
+        if (name_length == sizeof(name))
+        {
+            continue;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = name, .src = slash + 1, .bytes = name_length + 1u});
         char *const star = cellul.chr(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES, .byte = '*'});
         CliIncluded *const included = &cell->included[args->depth];
         included->tail = (star != NULL) ? (star + 1) : "";

@@ -14,6 +14,7 @@ extern void test_no_version_is_read_off_nothing(void);
 extern void test_the_architectures_are_read_off_nvcc(void);
 extern void test_the_vendors_archive_is_named_by_version(void);
 extern void test_a_path_is_written_as_the_container_sees_it(void);
+extern void test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -93,6 +94,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_is_written_as_the_container_sees_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -104,6 +107,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_architectures_are_read_off_nvcc, "test_the_architectures_are_read_off_nvcc", 66);
   run_test(test_the_vendors_archive_is_named_by_version, "test_the_vendors_archive_is_named_by_version", 78);
   run_test(test_a_path_is_written_as_the_container_sees_it, "test_a_path_is_written_as_the_container_sees_it", 86);
+  run_test(test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused, "test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused", 94);
 
   return UNITY_END();
 }

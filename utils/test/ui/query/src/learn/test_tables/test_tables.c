@@ -90,3 +90,21 @@ void test_a_path_is_written_as_the_container_sees_it(void)
                .path_read = "D:\\tree\\build\\vendor\\nvidia\\cubins\\sm_86.cubin", .inside = inside);
     TEST_ASSERT_EQUAL_STRING("/tree/build/vendor/nvidia/cubins/sm_86.cubin", inside);
 }
+
+void test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused(void)
+{
+    static char s_arches[QUERY_ARCHITECTURES_MAX][16];
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    static const char *const s_named[2] = {"sm_86", "sm_90abcdefghij"};
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(query_tables_err_msg_internal.architectures, QueryTablesErrMsgCtx,
+                                          .err_msg = &err_msg, .context = NULL, .run = NULL, .words = s_named,
+                                          .count = 2u, .arches = s_arches));
+    TEST_ASSERT_EQUAL_STRING("sm_90abcdefghij", s_arches[1]);
+    static const char *const s_long[2] = {"sm_86", "sm_90abcdefghijk"};
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(query_tables_err_msg_internal.architectures, QueryTablesErrMsgCtx,
+                                          .err_msg = &err_msg, .context = NULL, .run = NULL, .words = s_long,
+                                          .count = 2u, .arches = s_arches));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING("sm_90abcdefghijk is no architecture: an architecture's name holds 15 bytes at most", why);
+}

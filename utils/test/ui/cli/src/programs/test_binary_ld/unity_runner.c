@@ -4,11 +4,13 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/programs/binary.h"
+#include "ui/cli/src/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_the_linux_loaders_folders_end_with_the_systems_own(void);
+extern void test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest(void);
 
 
 /*=======Mock Management=====*/
@@ -80,13 +82,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_linux_loaders_folders_end_with_the_systems_own");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_binary_ld/test_binary_ld.c");
-  run_test(test_the_linux_loaders_folders_end_with_the_systems_own, "test_the_linux_loaders_folders_end_with_the_systems_own", 21);
+  run_test(test_the_linux_loaders_folders_end_with_the_systems_own, "test_the_linux_loaders_folders_end_with_the_systems_own", 25);
+  run_test(test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest, "test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest", 39);
 
   return UNITY_END();
 }

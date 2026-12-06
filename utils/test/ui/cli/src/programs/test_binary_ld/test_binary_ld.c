@@ -7,7 +7,11 @@
 // The folders of the Linux loader end with the system's own
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/programs/binary.h"
+#include "ui/cli/src/text/text.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the source compiled here, to reach the read of a conf file of the case's own
+#include "ui/cli/src/programs/binary_ld.c"
 
 void setUp(void)
 {
@@ -30,4 +34,45 @@ void test_the_linux_loaders_folders_end_with_the_systems_own(void)
         usr_lib |= cellul.eq(&(CatenaFinitaCfg){.src = s_folders[at], .other = "/usr/lib", .cap = CLI_PATH_MAX_LEN});
     }
     TEST_ASSERT_TRUE(usr_lib);
+}
+
+void test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest(void)
+{
+    // The conf names a folder past a path's room, then a folder that fits. One include's folder passes a path's
+    // room, and another's name passes a name's room. The last includes a file of the case's with one folder
+    char dir[CLI_PATH_MAX_LEN];
+    char conf[CLI_PATH_MAX_LEN];
+    cli_unity_folder("binary_ld", dir);
+    cli_unity_file(dir, "more.conf", "/opt/more\n");
+    static char s_text[CLI_PATH_MAX_LEN * 4u];
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    mmgr_line_ch(&text, '/');
+    for (unsigned int at = 1u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&text, 'f');
+    }
+    mmgr_line_put(&text, "\n/opt/fits # a comment\ninclude /");
+    for (unsigned int at = 1u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&text, 'i');
+    }
+    mmgr_line_put(&text, "/x.conf\ninclude ");
+    mmgr_line_put(&text, dir);
+    mmgr_line_ch(&text, '/');
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&text, 'n');
+    }
+    mmgr_line_put(&text, "\ninclude ");
+    mmgr_line_put(&text, dir);
+    mmgr_line_put(&text, "/more*.conf\n");
+    (void)mmgr_line_finish(&text);
+    cli_unity_file(dir, "ld.so.conf", s_text);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "ld.so.conf", .joined = conf);
+    static char s_folders[CLI_BINARY_LINUX_FOLDERS][CLI_PATH_MAX_LEN];
+    const unsigned int count =
+        EMBED_CALL(cli_ld_conf, BinaryLdCtx, .path = conf, .folders = s_folders, .count = 0u, .depth = 0u);
+    TEST_ASSERT_EQUAL_UINT(2u, count);
+    TEST_ASSERT_EQUAL_STRING("/opt/fits", s_folders[0]);
+    TEST_ASSERT_EQUAL_STRING("/opt/more", s_folders[1]);
 }

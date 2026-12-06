@@ -2108,6 +2108,7 @@
     "tables-pull.tables-fields-takes-architecture": "tables fields takes the architecture alone",
     "tables-pull.tables-read-takes-architecture": "tables read takes the architecture, --bank <size> where the bank's size is known, then each encoding's two words",
     "tables-pull.tables-takes-architecture-sm": "tables {words} takes the architecture, sm_86, first",
+    "tables.architecture-too-long": "{word} is no architecture: an architecture's name holds 15 bytes at most",
     "tables.contains-no-nvdisasm": "{tar} contains no nvdisasm",
     "tables.could-not-made": "{download} could not be made",
     "tables.could-not-unpacked": "{tar} could not be unpacked",

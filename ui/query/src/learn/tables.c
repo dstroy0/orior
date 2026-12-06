@@ -137,10 +137,18 @@ unsigned int query_architectures(const QueryTablesErrMsgCtx *args)
         unsigned int arch_count = 0u;
         for (unsigned int at = 0u; (at < args->count) && (arch_count < QUERY_ARCHITECTURES_MAX); at += 1u)
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->arches[arch_count],
-                              .src = words[at],
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = CLI_POOL_BYTES}) + 1u});
+            // a word past an architecture's room names none, and one cut short would name another
+            const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = words[at], .cap = sizeof(args->arches[0])});
+            if (length == sizeof(args->arches[0]))
+            {
+                cli_message_put(&(CliMessageCfg){.id = "tables.architecture-too-long",
+                                                 .out = err_msg,
+                                                 .names = (const char *const[]){"word"},
+                                                 .values = (const char *const[]){words[at]},
+                                                 .count = 1u});
+                return 0u;
+            }
+            memor.cpy(&(MemoriaCfg){.dst = args->arches[arch_count], .src = words[at], .bytes = length + 1u});
             arch_count += (args->arches[arch_count][0] != '\0') ? 1u : 0u;
         }
         return arch_count;

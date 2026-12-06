@@ -249,3 +249,39 @@ void test_a_build_for_this_machine_crosses_to_no_other_compiler(void)
     (void)mmgr_line_finish(&s_crossed_line);
     TEST_ASSERT_EQUAL_UINT64(0ULL, s_crossed_line.at);
 }
+
+// the variables that a cross build sets, counted
+static unsigned int s_cross_count;
+
+static void crossed(const CliEachNameValueCfg *args)
+{
+    (void)args;
+    s_cross_count += 1u;
+}
+
+// the variables that a Rust build for the target `target` sets: their count
+static unsigned int cross_set(const char *target)
+{
+    static CliValues s_values;
+    memor.set(&(MemoriaCfg){.dst = &s_values, .val = 0, .bytes = sizeof(s_values)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.key[0], .src = "target", .cap = CLI_NAME_MAX_LEN});
+    s_values.keys = 1u;
+    s_values.count[0] = 1u;
+    s_values.items = 1u;
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_values.text, .src = target, .cap = CLI_VALUES_TEXT});
+    s_cross_count = 0u;
+    EMBED_CALL(cli_executables_type.cross_env, CliExecutablesTypeCfg, .type = "rust", .values = &s_values,
+               .each = crossed, .context = NULL);
+    return s_cross_count;
+}
+
+void test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_does(void)
+{
+    static char s_target[CLI_NAME_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_target, .val = 't', .bytes = CLI_NAME_MAX_LEN});
+    (void)memor.cpy(&(MemoriaCfg){.dst = s_target, .src = "aarch64-unknown-linux-gnu", .bytes = 25u});
+    TEST_ASSERT_EQUAL_UINT(0u, cross_set(s_target));
+    s_target[CLI_NAME_MAX_LEN - 1u] = '\0';
+    TEST_ASSERT_GREATER_THAN_UINT(0u, cross_set(s_target));
+    TEST_ASSERT_GREATER_THAN_UINT(0u, cross_set("aarch64-unknown-linux-gnu"));
+}

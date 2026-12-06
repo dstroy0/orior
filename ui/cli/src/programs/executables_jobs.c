@@ -203,17 +203,18 @@ void cli_executables_cross_env(const CliExecutablesTypeCfg *args)
     }
     const char *const rust = EMBED_CALL(cli_executables_key_internal.first, CliExecutablesKeyCtx, .values = values,
                                         .key = "target", .fallback = s_this_machine);
-    if (cellul.eq(&(CatenaFinitaCfg){.src = rust, .other = s_this_machine, .cap = CLI_POOL_BYTES}))
+    // a target cut short would name another. A target past a name's room sets no variable
+    const embed_word rust_length = cellul.len(&(CatenaFinitaCfg){.src = rust, .cap = CLI_NAME_MAX_LEN});
+    if ((rust_length == CLI_NAME_MAX_LEN) ||
+        cellul.eq(&(CatenaFinitaCfg){.src = rust, .other = s_this_machine, .cap = CLI_POOL_BYTES}))
     {
         return;
     }
     // the target's variables' names: the target in upper case, `_` for each `-`
     char upper[CLI_NAME_MAX_LEN];
     char lower[CLI_NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){
-        .dst = upper, .src = rust, .bytes = cellul.len(&(CatenaFinitaCfg){.src = rust, .cap = CLI_POOL_BYTES}) + 1u});
-    memor.cpy(&(MemoriaCfg){
-        .dst = lower, .src = rust, .bytes = cellul.len(&(CatenaFinitaCfg){.src = rust, .cap = CLI_POOL_BYTES}) + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = upper, .src = rust, .bytes = rust_length + 1u});
+    memor.cpy(&(MemoriaCfg){.dst = lower, .src = rust, .bytes = rust_length + 1u});
     const unsigned long long upper_size = cellul.len(&(CatenaFinitaCfg){.src = upper, .cap = CLI_POOL_BYTES});
     EMBED_CALL(cli_text_size_from.swap, CliTextSizeFromCfg, .text_out = upper, .size = upper_size, .from = '-',
                .to = '_');
