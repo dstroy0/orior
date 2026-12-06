@@ -384,9 +384,13 @@ void cli_full(const CliRootCtx *args)
         // a whole path is the path that it names, and the call writes any other under the tree
         const int whole = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = args->relative) != 0ULL;
         VerbaLinea line = {args->joined, CLI_PATH_MAX_LEN, 0ULL};
-        mmgr_line_put(&line, whole ? "" : args->root);
-        mmgr_line_put(&line, whole ? "" : "/");
-        mmgr_line_put(&line, args->relative);
+        // with no tree open, a path under the tree has no place, and the empty path names nothing to open
+        if (whole || (args->root != NULL))
+        {
+            mmgr_line_put(&line, whole ? "" : args->root);
+            mmgr_line_put(&line, whole ? "" : "/");
+            mmgr_line_put(&line, args->relative);
+        }
         mmgr_line_finish(&line);
     }
 }

@@ -60,11 +60,11 @@ typedef struct
 typedef void (*CliDebugPathWritten)(const CliDebugPathWrittenCfg *args);
 
 // a session started as the object `start` of `json` gives it, in the tree at `root`, with the object `options`, and
-// with its events to `emit`. What the session is goes into `out`, its number first. 1, or 0 with why given. The tag of
-// `start` is its `"type"`: `"file"` with `"path"` and `"language"`, `"test"` with `"id"`, and `"process"` with `"pid"`,
-// `"language"` and `"parent"`. Also `"address"` with `"host"`, `"port"` and `"remote"`, `"child"` with `"parent"` and
-// `"config"`, and `"record"` with `"path"`. The object `options` holds `"breakpoints"`, by file, `"exceptions"`,
-// `"stepping"` with `"ours_only"` and `"skip"`, and `"entry"` (debug_launch.c)
+// with its events to `emit`. What the session is goes into `out`, its number first. 1, or 0 with why given, as where
+// no tree is open. The tag of `start` is its `"type"`: `"file"` with `"path"` and `"language"`, `"test"` with `"id"`,
+// and `"process"` with `"pid"`, `"language"` and `"parent"`. Also `"address"` with `"host"`, `"port"` and `"remote"`,
+// `"child"` with `"parent"` and `"config"`, and `"record"` with `"path"`. The object `options` holds `"breakpoints"`,
+// by file, `"exceptions"`, `"stepping"` with `"ours_only"` and `"skip"`, and `"entry"` (debug_launch.c)
 int cli_debug_start(const CliDebugRootCfg *args);
 
 // the sessions that run, the first started first, into `out` (debug_session.c)

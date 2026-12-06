@@ -125,6 +125,15 @@ void test_a_path_of_the_tree_is_written_from_its_top(void)
     TEST_ASSERT_EQUAL_STRING("x/y.rs", back);
 }
 
+void test_a_path_under_no_tree_is_empty_and_a_whole_one_stays(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = NULL, .relative = "x/y.rs", .joined = path);
+    TEST_ASSERT_EQUAL_STRING("", path);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = NULL, .relative = "/x/y.rs", .joined = path);
+    TEST_ASSERT_EQUAL_STRING("/x/y.rs", path);
+}
+
 void test_a_path_climbing_out_of_a_mount_is_refused(void)
 {
     char relative[CLI_PATH_MAX_LEN];

@@ -11,6 +11,7 @@ extern void test_a_file_in_a_mounted_folder_is_reached_by_its_name(void);
 extern void test_a_mounted_file_is_reached_by_its_name_alone(void);
 extern void test_a_mounted_path_written_relative_to_the_tree_names_the_mount(void);
 extern void test_a_path_of_the_tree_is_written_from_its_top(void);
+extern void test_a_path_under_no_tree_is_empty_and_a_whole_one_stays(void);
 extern void test_a_path_climbing_out_of_a_mount_is_refused(void);
 extern void test_a_mount_that_does_not_exist_is_refused(void);
 extern void test_mounts_past_the_cells_first_size_are_each_reached(void);
@@ -94,6 +95,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_of_the_tree_is_written_from_its_top");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_under_no_tree_is_empty_and_a_whole_one_stays");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_climbing_out_of_a_mount_is_refused");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_mount_that_does_not_exist_is_refused");
@@ -113,10 +116,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_mounted_file_is_reached_by_its_name_alone, "test_a_mounted_file_is_reached_by_its_name_alone", 99);
   run_test(test_a_mounted_path_written_relative_to_the_tree_names_the_mount, "test_a_mounted_path_written_relative_to_the_tree_names_the_mount", 108);
   run_test(test_a_path_of_the_tree_is_written_from_its_top, "test_a_path_of_the_tree_is_written_from_its_top", 119);
-  run_test(test_a_path_climbing_out_of_a_mount_is_refused, "test_a_path_climbing_out_of_a_mount_is_refused", 128);
-  run_test(test_a_mount_that_does_not_exist_is_refused, "test_a_mount_that_does_not_exist_is_refused", 136);
-  run_test(test_mounts_past_the_cells_first_size_are_each_reached, "test_mounts_past_the_cells_first_size_are_each_reached", 142);
-  run_test(test_an_unmounted_name_is_no_longer_reached, "test_an_unmounted_name_is_no_longer_reached", 175);
+  run_test(test_a_path_under_no_tree_is_empty_and_a_whole_one_stays, "test_a_path_under_no_tree_is_empty_and_a_whole_one_stays", 128);
+  run_test(test_a_path_climbing_out_of_a_mount_is_refused, "test_a_path_climbing_out_of_a_mount_is_refused", 137);
+  run_test(test_a_mount_that_does_not_exist_is_refused, "test_a_mount_that_does_not_exist_is_refused", 145);
+  run_test(test_mounts_past_the_cells_first_size_are_each_reached, "test_mounts_past_the_cells_first_size_are_each_reached", 151);
+  run_test(test_an_unmounted_name_is_no_longer_reached, "test_an_unmounted_name_is_no_longer_reached", 184);
 
   return UNITY_END();
 }

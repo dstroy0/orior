@@ -502,6 +502,14 @@ void test_a_start_with_every_place_in_use_says_so(void)
     TEST_ASSERT_EQUAL_STRING(cli_message("debug-launch.four-debug-sessions-run"), text_of(&s_err));
 }
 
+void test_a_start_with_no_tree_open_is_refused_before_it_takes_a_place(void)
+{
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_debug_start, CliDebugRootCfg, .root = NULL, .json = s_tree, .start = s_start,
+                                 .options = s_options, .sink = NULL, .out = &s_out, .err_msg = &s_err));
+    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), text_of(&s_err));
+    TEST_ASSERT_FALSE(s_place->reserved);
+}
+
 void test_a_start_whose_plan_fails_gives_its_place_back(void)
 {
     s_plan_fails = 1;

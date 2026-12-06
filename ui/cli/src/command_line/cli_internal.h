@@ -879,7 +879,7 @@ void cli_unmounted_all(void);
 CliMounts cli_mounts(void);
 // a path inside the tree or a mount, refused where it climbs out
 int cli_inside(const CliRootCtx *args);
-// a path made full: inside the tree or a mount, else a whole path as it is
+// a path made full: inside the tree or a mount, else a whole path as it is. Another path with no tree open is empty
 void cli_full(const CliRootCtx *args);
 // a path written relative to the tree, or to the mount that holds it
 void cli_relative(const CliPathRootCtx *args);

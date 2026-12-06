@@ -389,6 +389,12 @@ int cli_debug_start(const CliDebugRootCfg *args)
 {
     CliDebugSink sink = args->sink;
     VerbaLinea *err_msg = args->err_msg;
+    // the plan joins each file to the tree, and the adapter's spec takes the tree as its folder
+    if (args->root == NULL)
+    {
+        mmgr_line_put(err_msg, cli_message("root.no-folder-open"));
+        return 0;
+    }
     CliDebugSession *const place = cli_debug_position();
     if (place == NULL)
     {
