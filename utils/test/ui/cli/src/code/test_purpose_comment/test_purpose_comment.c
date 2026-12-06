@@ -10,7 +10,15 @@
 // import of its name, and a file's purpose names the files of the tree that use it
 #include "ui/cli/src/code/purpose.h"
 #include "ui/cli/src/code/purpose_lines.h"
+#include "ui/cli/src/editor/files_internal.h"
+#include "ui/cli/src/plugins/plugins.h"
+#include "ui/cli/src/text/json_tree.h"
+#include "ui/cli/src/text/text.h"
+#include "ui/cli/src/toolchains/format.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the source compiled here, to reach the read of a plugin's marks
+#include "ui/cli/src/code/purpose_comment.c"
 
 static char s_out[1u << 14u];
 
@@ -95,4 +103,62 @@ void test_a_comments_memory_is_sized_to_its_text_and_released(void)
     TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_purpose_owner));
     TEST_ASSERT_NOT_EQUAL(0ULL, mmgr_owner_high_water(g_cli_purpose_owner));
     TEST_ASSERT_LESS_THAN_UINT64(65536ULL, mmgr_owner_high_water(g_cli_purpose_owner));
+}
+
+// a plugin of the id "lang" whose plugin.json is `text`, read for its comment marks into `work_state`
+static void marks_read(const char *text, CliCommentWorkState *work_state)
+{
+    unsigned int root = CLI_JSON_NONE;
+    const CliJson *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &root);
+    const CliPlugin plugin = {"lang", "bundled", NULL, text, CLI_UNITY_LENGTH(text), json, root};
+    memor.set(&(MemoriaCfg){.dst = work_state, .val = 0, .bytes = sizeof(*work_state)});
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = work_state->id, .src = "lang", .cap = sizeof(work_state->id)});
+    cli_plugin_each(&(CliEachPluginCfg){.context = work_state, .plugin = &plugin});
+}
+
+// a plugin.json whose line mark is `line` and whose block marks are `open` and `close`, into `out`
+static const char *marks_of(char *out, unsigned long long capacity, const char *line, const char *open,
+                            const char *close)
+{
+    VerbaLinea json = {out, capacity, 0ULL};
+    mmgr_line_put(&json, "{\"comments\":{\"line\":\"");
+    mmgr_line_put(&json, line);
+    mmgr_line_put(&json, "\",\"block\":[\"");
+    mmgr_line_put(&json, open);
+    mmgr_line_put(&json, "\",\"");
+    mmgr_line_put(&json, close);
+    mmgr_line_put(&json, "\"]}}");
+    (void)mmgr_line_finish(&json);
+    return out;
+}
+
+void test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_none(void)
+{
+    static CliCommentWorkState s_state;
+    static char s_long[CLI_NAME_MAX_LEN + 1u];
+    static char s_json[CLI_NAME_MAX_LEN * 4u];
+    marks_read(marks_of(s_json, sizeof(s_json), "--", "{-", "-}"), &s_state);
+    TEST_ASSERT_TRUE(s_state.has_line);
+    TEST_ASSERT_TRUE(s_state.has_block);
+    TEST_ASSERT_EQUAL_STRING("--", s_state.line_mark);
+    TEST_ASSERT_EQUAL_STRING("{-", s_state.open);
+    TEST_ASSERT_EQUAL_STRING("-}", s_state.close);
+    // a line mark, an opening and a closing each the length of its room
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = '#', .bytes = CLI_NAME_MAX_LEN});
+    const char *const kinds[3][3] = {{s_long, "{-", "-}"}, {"--", s_long, "-}"}, {"--", "{-", s_long}};
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        marks_read(marks_of(s_json, sizeof(s_json), kinds[at][0], kinds[at][1], kinds[at][2]), &s_state);
+        TEST_ASSERT_EQUAL_INT(at != 0u, s_state.has_line);
+        TEST_ASSERT_EQUAL_INT(at == 0u, s_state.has_block);
+        TEST_ASSERT_EQUAL_STRING((at != 0u) ? "--" : "", s_state.line_mark);
+        TEST_ASSERT_EQUAL_STRING((at == 0u) ? "{-" : "", s_state.open);
+        TEST_ASSERT_EQUAL_STRING((at == 0u) ? "-}" : "", s_state.close);
+    }
+    // one byte shorter fits
+    s_long[CLI_NAME_MAX_LEN - 1u] = '\0';
+    marks_read(marks_of(s_json, sizeof(s_json), s_long, s_long, s_long), &s_state);
+    TEST_ASSERT_TRUE(s_state.has_line);
+    TEST_ASSERT_TRUE(s_state.has_block);
+    TEST_ASSERT_EQUAL_STRING(s_long, s_state.open);
 }

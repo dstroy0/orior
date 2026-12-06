@@ -783,10 +783,21 @@ int cli_toolchains_open_install(const CliToolchainsIdErrMsgCfg *args)
                              .values = (const char *const[]){(name != NULL) ? name : args->id, cli_toolchains_system()},
                              .count = 2u});
     }
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = url, .text = page, .otherwise = "");
+    // a page cut short would open another page
+    const int fits = (page != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = page, .cap = sizeof(url)}) < sizeof(url));
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = url, .src = fits ? page : "", .cap = sizeof(url)});
     EMBED_CALL(cli_toolchains_json_internal.find_release, CliToolchainsJsonCtx, .json = &json);
     if (page == NULL)
     {
+        return 0;
+    }
+    if (!fits)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "toolchains-find.install-page-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
         return 0;
     }
     if (!cellul.starts(&(CatenaFinitaCfg){.src = url, .other = "https://", .cap = CLI_POOL_BYTES}))

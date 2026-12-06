@@ -326,8 +326,7 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     }
     if (names == NULL)
     {
-        g_platform_guard->buf_release(work->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+        g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
@@ -340,8 +339,7 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
     if ((cellul.eq(&(CatenaFinitaCfg){.src = args->language, .other = "markdown", .cap = CLI_POOL_BYTES})) &&
         !(settings && EMBED_CALL(cli_wraps_prose, FormatWidthCtx, .work = work, .text = work->settings)))
     {
-        g_platform_guard->buf_release(work->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+        g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
@@ -360,10 +358,10 @@ static int cli_format_margin_with(const CliFormatPathLanguageCfg *args, CliForma
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                       .object = tool, .name = "name"),
                    .length_pointer = NULL);
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = args->by, .text = name, .otherwise = "");
+    // the formatter's name is for display alone, and a name past its room shows cut to it
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->by, .src = (name != NULL) ? name : "", .cap = CLI_NAME_MAX_LEN});
     *width = found;
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);

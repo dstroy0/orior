@@ -250,10 +250,19 @@ int cli_debug_watch_data(const CliDebugOutCfg *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = info,
                                       .object = answer->root, .name = "description"),
                    .length_pointer = NULL);
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = data, .text = named, .otherwise = "");
+    // an id cut short would watch other data, or none
+    const int named_long =
+        (named != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(data)}) == sizeof(data));
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = data, .src = (named != NULL) ? named : "", .cap = sizeof(data)});
     (void)cellul.copy(&(CatenaFinitaCfg){
         .dst = description, .src = (described != NULL) ? described : args->name, .cap = sizeof(description)});
     EMBED_CALL(cli_debug_session_command_internal.answer_free, CliDebugSessionCommandCtx, .answer = answer);
+    if (named_long)
+    {
+        mmgr_line_put(args->err_msg, cli_message("debug-watch.data-id-too-long"));
+        EMBED_CALL(cli_debug_session_err_msg_internal.let_go, CliDebugSessionErrMsgCtx, .session = session);
+        return 0;
+    }
     if (named == NULL)
     {
         mmgr_line_put(args->err_msg,

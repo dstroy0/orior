@@ -124,13 +124,19 @@ static void cli_plugin_each(const CliEachPluginCfg *args)
                    .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &json,
                                       .array = block, .index = 1u),
                    .length_pointer = NULL);
-    work_state->has_line = line != NULL;
+    // A mark cut short would read text as a comment that is none. A mark past its room counts as none, as a plugin that
+    // names no mark
+    work_state->has_line =
+        (line != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = line, .cap = CLI_NAME_MAX_LEN}) < CLI_NAME_MAX_LEN);
+    work_state->has_block = (open != NULL) && (close != NULL) &&
+                            (cellul.len(&(CatenaFinitaCfg){.src = open, .cap = CLI_NAME_MAX_LEN}) < CLI_NAME_MAX_LEN) &&
+                            (cellul.len(&(CatenaFinitaCfg){.src = close, .cap = CLI_NAME_MAX_LEN}) < CLI_NAME_MAX_LEN);
     (void)cellul.copy(&(CatenaFinitaCfg){
-        .dst = work_state->line_mark, .src = (line != NULL) ? line : "", .cap = sizeof(work_state->line_mark)});
-    work_state->has_block = (open != NULL) && (close != NULL);
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = work_state->open, .text = open, .otherwise = "");
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = work_state->close, .text = close,
-               .otherwise = "");
+        .dst = work_state->line_mark, .src = work_state->has_line ? line : "", .cap = sizeof(work_state->line_mark)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = work_state->open, .src = work_state->has_block ? open : "", .cap = sizeof(work_state->open)});
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = work_state->close, .src = work_state->has_block ? close : "", .cap = sizeof(work_state->close)});
     // the first plugin of the id names the marks
     work_state->id[0] = '\0';
 }

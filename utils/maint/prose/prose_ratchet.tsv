@@ -1548,14 +1548,14 @@ utils/test/ui/cli/src/toolchains/test_format/test_format.c	1
 utils/test/ui/cli/src/toolchains/test_format_width/test_format_width.c	1
 utils/test/ui/cli/src/toolchains/test_toolchains_added/test_toolchains_added.c	7
 utils/test/ui/cli/src/toolchains/test_toolchains_chosen/test_toolchains_chosen.c	5
-utils/test/ui/cli/src/toolchains/test_toolchains_find/test_toolchains_find.c	6
+utils/test/ui/cli/src/toolchains/test_toolchains_find/test_toolchains_find.c	5
 utils/test/ui/cli/src/toolchains/test_toolchains_own/test_toolchains_own.c	5
 utils/test/ui/cli/src/toolchains/test_toolchains_path/test_toolchains_path.c	5
 utils/test/ui/query/src/learn/test_course/test_course.c	10
 utils/test/ui/query/src/learn/test_cross/test_cross.c	10
 utils/test/ui/query/src/learn/test_learn/test_learn.c	6
 utils/test/ui/query/src/learn/test_learn_files/test_learn_files.c	5
-utils/test/ui/query/src/learn/test_pairs/test_pairs.c	2
+utils/test/ui/query/src/learn/test_pairs/test_pairs.c	1
 utils/test/ui/query/src/learn/test_pairs_judged/test_pairs_judged.c	1
 utils/test/ui/query/src/learn/test_tables/test_tables.c	10
 utils/test/ui/query/src/learn/test_tables_pull/test_tables_pull.c	10

@@ -41,7 +41,7 @@ static void transport_words(int dry)
                .cross = "X", .nvdisasm = "N", .machine = "M", .layout = "L", .part = "sm_86", .dry = dry);
 }
 
-// `words` read as a pairs' mode into s_mode: 1, or 0 where they are refused
+// `words` read as a pairs' mode into s_mode: 1, or 0 where the read refuses them
 static int mode_read(const char *const *words, unsigned int count)
 {
     char why[512];

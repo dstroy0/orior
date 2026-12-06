@@ -4,6 +4,11 @@
 #include "unity.h"
 #include "ui/cli/src/code/purpose.h"
 #include "ui/cli/src/code/purpose_lines.h"
+#include "ui/cli/src/editor/files_internal.h"
+#include "ui/cli/src/plugins/plugins.h"
+#include "ui/cli/src/text/json_tree.h"
+#include "ui/cli/src/text/text.h"
+#include "ui/cli/src/toolchains/format.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -16,6 +21,7 @@ extern void test_a_comment_after_the_code_is_not_the_first(void);
 extern void test_a_markdown_files_first_paragraph(void);
 extern void test_a_long_comment_is_cut_at_a_sentence(void);
 extern void test_a_comments_memory_is_sized_to_its_text_and_released(void);
+extern void test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_none(void);
 
 
 /*=======Mock Management=====*/
@@ -101,20 +107,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_comments_memory_is_sized_to_its_text_and_released");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/code/test_purpose_comment/test_purpose_comment.c");
-  run_test(test_a_scripts_comment_end_its_license, "test_a_scripts_comment_end_its_license", 35);
-  run_test(test_a_rust_files_comment, "test_a_rust_files_comment", 43);
-  run_test(test_a_python_modules_docstring, "test_a_python_modules_docstring", 49);
-  run_test(test_a_stylesheets_block_comment, "test_a_stylesheets_block_comment", 55);
-  run_test(test_a_comment_after_the_code_is_not_the_first, "test_a_comment_after_the_code_is_not_the_first", 61);
-  run_test(test_a_markdown_files_first_paragraph, "test_a_markdown_files_first_paragraph", 66);
-  run_test(test_a_long_comment_is_cut_at_a_sentence, "test_a_long_comment_is_cut_at_a_sentence", 73);
-  run_test(test_a_comments_memory_is_sized_to_its_text_and_released, "test_a_comments_memory_is_sized_to_its_text_and_released", 92);
+  run_test(test_a_scripts_comment_end_its_license, "test_a_scripts_comment_end_its_license", 43);
+  run_test(test_a_rust_files_comment, "test_a_rust_files_comment", 51);
+  run_test(test_a_python_modules_docstring, "test_a_python_modules_docstring", 57);
+  run_test(test_a_stylesheets_block_comment, "test_a_stylesheets_block_comment", 63);
+  run_test(test_a_comment_after_the_code_is_not_the_first, "test_a_comment_after_the_code_is_not_the_first", 69);
+  run_test(test_a_markdown_files_first_paragraph, "test_a_markdown_files_first_paragraph", 74);
+  run_test(test_a_long_comment_is_cut_at_a_sentence, "test_a_long_comment_is_cut_at_a_sentence", 81);
+  run_test(test_a_comments_memory_is_sized_to_its_text_and_released, "test_a_comments_memory_is_sized_to_its_text_and_released", 100);
+  run_test(test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_none, "test_a_plugins_comment_marks_are_read_and_a_mark_past_its_room_counts_as_none", 135);
 
   return UNITY_END();
 }

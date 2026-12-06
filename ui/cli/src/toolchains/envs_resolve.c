@@ -102,7 +102,9 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
                                       .object = tool, .name = "name"),
                    .length_pointer = NULL);
     char name[CLI_NAME_MAX_LEN];
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = name, .text = displayed, .otherwise = id);
+    // the name is for messages alone, and a name past its room shows cut to it
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = name, .src = (displayed != NULL) ? displayed : id, .cap = sizeof(name)});
     unsigned int folders = 0u;
     char (*const path)[CLI_PATH_MAX_LEN] = cli_toolchains_path_allocated(&folders, g_cli_toolchains_owner);
     EMBED_CALL(cli_toolchains_json.find, CliToolchainsJsonCfg, .json = &json, .tool = tool,

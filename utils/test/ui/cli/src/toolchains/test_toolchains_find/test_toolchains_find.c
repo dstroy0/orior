@@ -211,7 +211,7 @@ static int python_tree_contains(const CliEachTypeCfg *args)
     return cellul.eq(&(CatenaFinitaCfg){.src = args->type, .other = ".py", .cap = CLI_POOL_BYTES});
 }
 
-// whether the check reported tool `id` of its array `tools` is used
+// whether the check reported that the tree uses tool `id` of its array `tools`
 static int tool_used(const CliJson *json, unsigned int tools, const char *id)
 {
     for (unsigned int tool = json->node[tools].first; tool != CLI_JSON_NONE; tool = json->node[tool].next)
@@ -592,6 +592,37 @@ void test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none(void)
     CLI_TEST_ASSERT_CONTAINS("Pathy", s_why);
     TEST_ASSERT_FALSE(asked(cli_toolchains_open_install, "bare"));
     TEST_ASSERT_FALSE(asked(cli_toolchains_open_install, "nowhere"));
+}
+
+void test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_opens(void)
+{
+    static char s_long[CLI_PATH_MAX_LEN * 2u];
+    for (unsigned int extra = 0u; extra < 2u; extra += 1u)
+    {
+        // a page of CLI_PATH_MAX_LEN bytes, then one byte shorter
+        VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+        mmgr_line_put(&line, "[{\"id\":\"long\",\"install\":{\"any\":\"https://");
+        for (unsigned int at = 8u + extra; at < CLI_PATH_MAX_LEN; at += 1u)
+        {
+            mmgr_line_ch(&line, 'p');
+        }
+        mmgr_line_put(&line, "\"}}]");
+        (void)mmgr_line_finish(&line);
+        own(s_long);
+        s_page_opens = 1;
+        s_opened[0] = '\0';
+        TEST_ASSERT_EQUAL_INT(extra, asked(cli_toolchains_open_install, "long"));
+        if (extra == 0u)
+        {
+            TEST_ASSERT_EQUAL_STRING("long has an install page longer than impero opens", s_why);
+            TEST_ASSERT_EQUAL_STRING("", s_opened);
+        }
+        else
+        {
+            TEST_ASSERT_EQUAL_UINT64(CLI_PATH_MAX_LEN - 1u,
+                                     cellul.len(&(CatenaFinitaCfg){.src = s_opened, .cap = CLI_PATH_MAX_LEN}));
+        }
+    }
 }
 
 void test_a_release_with_no_tree_lets_the_paths_folders_go(void)

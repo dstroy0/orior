@@ -2,6 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "ui/cli/src/toolchains/toolchains.h"
@@ -19,6 +22,7 @@ extern void test_a_language_with_no_formatter_has_no_width(void);
 extern void test_markdown_prose_has_no_width_unless_it_wraps(void);
 extern void test_prettiers_width_is_the_margin_of_a_script(void);
 extern void test_markdown_prose_allocs_the_width_where_it_wraps(void);
+extern void test_a_formatters_name_past_its_room_shows_cut_to_it(void);
 
 
 /*=======Mock Management=====*/
@@ -108,22 +112,25 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_markdown_prose_allocs_the_width_where_it_wraps");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_formatters_name_past_its_room_shows_cut_to_it");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_format_width/test_format_width.c");
-  run_test(test_blacks_width_is_read_within_its_table, "test_blacks_width_is_read_within_its_table", 56);
-  run_test(test_a_width_in_another_table_is_not_read, "test_a_width_in_another_table_is_not_read", 62);
-  run_test(test_rustfmts_width_is_read_before_any_table, "test_rustfmts_width_is_read_before_any_table", 67);
-  run_test(test_clang_formats_width_is_read_from_its_yaml, "test_clang_formats_width_is_read_from_its_yaml", 72);
-  run_test(test_prettiers_width_is_read_from_its_json, "test_prettiers_width_is_read_from_its_json", 77);
-  run_test(test_a_width_is_read_from_the_nearest_folder_above, "test_a_width_is_read_from_the_nearest_folder_above", 82);
-  run_test(test_a_language_with_no_formatter_has_no_width, "test_a_language_with_no_formatter_has_no_width", 87);
-  run_test(test_markdown_prose_has_no_width_unless_it_wraps, "test_markdown_prose_has_no_width_unless_it_wraps", 92);
-  run_test(test_prettiers_width_is_the_margin_of_a_script, "test_prettiers_width_is_the_margin_of_a_script", 98);
-  run_test(test_markdown_prose_allocs_the_width_where_it_wraps, "test_markdown_prose_allocs_the_width_where_it_wraps", 110);
+  run_test(test_blacks_width_is_read_within_its_table, "test_blacks_width_is_read_within_its_table", 81);
+  run_test(test_a_width_in_another_table_is_not_read, "test_a_width_in_another_table_is_not_read", 87);
+  run_test(test_rustfmts_width_is_read_before_any_table, "test_rustfmts_width_is_read_before_any_table", 92);
+  run_test(test_clang_formats_width_is_read_from_its_yaml, "test_clang_formats_width_is_read_from_its_yaml", 97);
+  run_test(test_prettiers_width_is_read_from_its_json, "test_prettiers_width_is_read_from_its_json", 102);
+  run_test(test_a_width_is_read_from_the_nearest_folder_above, "test_a_width_is_read_from_the_nearest_folder_above", 107);
+  run_test(test_a_language_with_no_formatter_has_no_width, "test_a_language_with_no_formatter_has_no_width", 112);
+  run_test(test_markdown_prose_has_no_width_unless_it_wraps, "test_markdown_prose_has_no_width_unless_it_wraps", 117);
+  run_test(test_prettiers_width_is_the_margin_of_a_script, "test_prettiers_width_is_the_margin_of_a_script", 123);
+  run_test(test_markdown_prose_allocs_the_width_where_it_wraps, "test_markdown_prose_allocs_the_width_where_it_wraps", 135);
+  run_test(test_a_formatters_name_past_its_room_shows_cut_to_it, "test_a_formatters_name_past_its_room_shows_cut_to_it", 141);
 
   return UNITY_END();
 }

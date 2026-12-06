@@ -8,10 +8,34 @@
 //
 // test_format.c: formatting: each formatter names a language, a width is read from each formatter's own settings, and a
 // file's language is the window's
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
 #include "ui/cli/src/toolchains/format.h"
 #include "ui/cli/src/toolchains/format_internal.h"
 #include "ui/cli/src/toolchains/toolchains.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// The tool of a language, as the case's JSON gives it where the case gives one. Else it is the manifest's own
+static const char *s_tool;
+
+static unsigned int tool_given(const CliFormatLanguageCtx *args)
+{
+    if (s_tool == NULL)
+    {
+        return cli_format_language_internal.tool(args);
+    }
+    return EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
+                      .json = &args->work->json, .text = s_tool, .size = CLI_UNITY_LENGTH(s_tool), .nodes_more = 0u,
+                      .text_more = 0ULL, .err_msg = args->err_msg, .owner = g_cli_toolchains_owner);
+}
+
+static const CliFormatLanguageNsTable s_test_tool = {.tool = tool_given};
+
+// the source compiled here, with the case's tool
+#define cli_format_language_internal s_test_tool
+#include "ui/cli/src/toolchains/format_width.c"
+#undef cli_format_language_internal
 
 static char s_dir[CLI_PATH_MAX_LEN];
 
@@ -42,6 +66,7 @@ static long long width_of(const char *name, const char *language)
 void setUp(void)
 {
     cli_unity_begun();
+    s_tool = NULL;
     cli_unity_folder("format_width", s_dir);
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_dir, .relative = "pkg", .joined = s_pkg);
     TEST_ASSERT_TRUE(EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_pkg));
@@ -111,4 +136,28 @@ void test_markdown_prose_allocs_the_width_where_it_wraps(void)
 {
     cli_unity_file(s_dir, ".prettierrc", "{ \"printWidth\": 100, \"proseWrap\": \"always\" }");
     TEST_ASSERT_EQUAL_INT64(100LL, width_of("a.md", "markdown"));
+}
+
+void test_a_formatters_name_past_its_room_shows_cut_to_it(void)
+{
+    static char s_json[CLI_NAME_MAX_LEN * 2u];
+    VerbaLinea json = {s_json, sizeof(s_json), 0ULL};
+    mmgr_line_put(&json, "{\"name\":\"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN + 10u; at += 1u)
+    {
+        mmgr_line_ch(&json, 'P');
+    }
+    mmgr_line_put(&json, "\",\"format\":{\"program\":\"prettier\"}}");
+    (void)mmgr_line_finish(&json);
+    s_tool = s_json;
+    char by[CLI_NAME_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    unsigned int width = 0u;
+    cli_unity_file(s_dir, ".prettierrc", "{ \"printWidth\": 90 }");
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_pkg, .relative = "a.js", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_format_path_language.margin, CliFormatPathLanguageCfg, .path = path,
+                                .language = "javascript", .width = &width, .by = by));
+    TEST_ASSERT_EQUAL_UINT(90u, width);
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, cellul.len(&(CatenaFinitaCfg){.src = by, .cap = CLI_NAME_MAX_LEN}));
+    TEST_ASSERT_EQUAL_CHAR('P', by[0]);
 }

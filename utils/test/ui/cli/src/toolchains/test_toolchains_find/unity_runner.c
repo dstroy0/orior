@@ -22,6 +22,7 @@ extern void test_a_version_is_the_first_line_with_a_dotted_number_else_the_first
 extern void test_a_version_that_cannot_be_asked_says_why(void);
 extern void test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it(void);
 extern void test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none(void);
+extern void test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_opens(void);
 extern void test_a_release_with_no_tree_lets_the_paths_folders_go(void);
 
 
@@ -112,6 +113,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_opens");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_release_with_no_tree_lets_the_paths_folders_go");
       UNITY_PRINT_EOL();
       return 0;
@@ -130,7 +133,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_version_that_cannot_be_asked_says_why, "test_a_version_that_cannot_be_asked_says_why", 520);
   run_test(test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it, "test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it", 541);
   run_test(test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none, "test_a_tools_setup_line_and_its_install_page_are_its_systems_or_none", 573);
-  run_test(test_a_release_with_no_tree_lets_the_paths_folders_go, "test_a_release_with_no_tree_lets_the_paths_folders_go", 597);
+  run_test(test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_opens, "test_an_install_page_past_a_paths_room_opens_nothing_and_one_that_fits_opens", 597);
+  run_test(test_a_release_with_no_tree_lets_the_paths_folders_go, "test_a_release_with_no_tree_lets_the_paths_folders_go", 628);
 
   return UNITY_END();
 }
