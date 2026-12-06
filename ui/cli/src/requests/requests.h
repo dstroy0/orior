@@ -34,6 +34,7 @@
 typedef struct CliRequestsTextCfg CliRequestsTextCfg;
 typedef struct CliRequestsAddressCfg CliRequestsAddressCfg;
 typedef struct CliRequestsCfg CliRequestsCfg;
+typedef struct CliRequestsSendCfg CliRequestsSendCfg;
 
 // the environment files a tree names
 #define CLI_REQUESTS_PUBLIC "http-client.env.json"
@@ -54,9 +55,18 @@ int cli_requests_environments(const CliRequestsTextCfg *args);
 // tree's .gitignore. Its path in the tree goes into `out` as a JSON string. 1, or 0 with why given (requests_values.c)
 int cli_requests_private_init(const CliRequestsTextCfg *args);
 
+// the answer that the request at line `line` of the file at `path` gets in environment `env`, none where it is NULL.
+// The text of the file is `size` bytes of `text`. The answer goes first among the request's last answers, and into
+// `out`. 1, or 0 with why given (requests_send.c)
+int cli_requests_sent_at(const CliRequestsTextCfg *args);
 // the answers stored for the request named `key` of the file at `path`, the last first, written into `out` with the key
 // (requests_history.c)
 int cli_requests_answers(const CliRequestsTextCfg *args);
+
+// the request of `method` to `url` sent, with its `headers` and the `body_size` bytes of `body`. It follows redirects,
+// and the system checks the peer's certificate. Its answer goes into `out` as the window reads one. 1, or 0 with why
+// given where nothing answered or the request is larger than impero supports (requests_send.c)
+int cli_requests_sent(const CliRequestsSendCfg *args);
 
 // the curl line that sends the request at line `line`, for bash and the shells that read quotes as it does. It goes
 // into `out` as a JSON string. 1, or 0 with why given (requests_curl_line.c)
@@ -95,23 +105,47 @@ struct CliRequestsCfg
     const char *line_text;
 };
 
+struct CliRequestsSendCfg
+{
+    const char *method;
+    const char *url;
+    const char *const *header_name;
+    const char *const *header_value;
+    unsigned int headers;
+    const char *body;
+    unsigned long long body_size;
+    VerbaLinea *out;
+    VerbaLinea *err_msg;
+};
+
 typedef struct
 {
     int (*parse)(const CliRequestsTextCfg *args);
     int (*key_at)(const CliRequestsTextCfg *args);
     int (*environments)(const CliRequestsTextCfg *args);
     int (*private_init)(const CliRequestsTextCfg *args);
+    int (*sent_at)(const CliRequestsTextCfg *args);
     int (*answers)(const CliRequestsTextCfg *args);
     int (*curl)(const CliRequestsTextCfg *args);
 } CliRequestsTextNs;
-EMBED_TABLE_LAYOUT(CliRequestsTextNs, parse, key_at, environments, private_init, answers, curl);
+EMBED_TABLE_LAYOUT(CliRequestsTextNs, parse, key_at, environments, private_init, sent_at, answers, curl);
 EMBED_TABLE_STORAGE CliRequestsTextNs cli_requests_text_table EMBED_UNUSED = {
     .parse = cli_requests_on_parse,
     .key_at = cli_requests_key_at,
     .environments = cli_requests_environments,
     .private_init = cli_requests_private_init,
+    .sent_at = cli_requests_sent_at,
     .answers = cli_requests_answers,
     .curl = cli_requests_curl,
+};
+
+typedef struct
+{
+    int (*sent)(const CliRequestsSendCfg *args);
+} CliRequestsSendNs;
+EMBED_TABLE_LAYOUT(CliRequestsSendNs, sent);
+EMBED_TABLE_STORAGE CliRequestsSendNs cli_requests_send_table EMBED_UNUSED = {
+    .sent = cli_requests_sent,
 };
 
 // The Requests view of the Comms pane as the window reads it (requests_pane.c). For the file of requests displayed, it

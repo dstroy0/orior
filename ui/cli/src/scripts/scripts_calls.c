@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // scripts_calls.c: the calls of `orior.*` that a host sends as `orior/call` {name, args} (scripts_internal.h). Each
-// call has its entry in a table. An entry can need a right. Then the path or the host of its first argument must be in
-// the right's list of plugin.json, and the reader must allow the right. A call of a right that the reader did not
-// answer waits. The window asks the reader, and the answer goes back to the host when the reader answers
+// call has its entry in a table, and an entry can need a right. The right's list of plugin.json must then name the
+// call's target: the path or host of its first argument, or the host of its url. The reader must allow the right. A
+// call of a right that the reader did not answer waits. The window asks the reader, and the answer goes back to the
+// host when the reader answers
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../editor/document.h"
 #include "../editor/files.h"
 #include "../editor/view.h"
+#include "../machine/net.h"
 #include "../machine/report.h"
 #include "../messages/messages.h"
 #include "../requests/requests_internal.h"
@@ -380,6 +382,26 @@ EMBED_INLINE const char *calls_string(const ScriptsCallsCtx *args)
                                          .json_read = args->json, .array = args->args, .index = args->index);
     return EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
                       .node = node, .length_pointer = NULL);
+}
+
+// the host of the address `url` of the object at the place `index` of the call's args, into `path_out`, sized for
+// CLI_PATH_MAX_LEN. NULL where the object holds no such string, or the address names no host
+EMBED_INLINE const char *calls_url_host(const ScriptsCallsCtx *args)
+{
+    const unsigned int object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                           .json_read = args->json, .array = args->args, .index = args->index);
+    const char *const url =
+        EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
+                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
+                                      .object = object, .name = "url"),
+                   .length_pointer = NULL);
+    if (url == NULL)
+    {
+        return NULL;
+    }
+    args->path_out[0] = '\0';
+    EMBED_CALL(cli_net_address_host.host_get, CliNetAddressHostCfg, .address = url, .host = args->path_out);
+    return (args->path_out[0] != '\0') ? args->path_out : NULL;
 }
 
 // the whole number of the node `node` of `json` into `number`: 1, or 0 where it is no whole number. The tree keeps a
@@ -1107,6 +1129,93 @@ static void calls_chrome_set(const ScriptsCallsCtx *args)
     mmgr_line_put(args->answer, "null");
 }
 
+// The member `name` of the request `object` as a string, with its bytes into `length`. `absent` where the request has
+// no such member, and NULL where the member is not a string
+static const char *calls_request_string(const CliJson *json, unsigned int object, const char *name, const char *absent,
+                                        unsigned long long *length)
+{
+    const unsigned int node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                         .object = object, .name = name);
+    *length = 0ULL;
+    if ((node == CLI_JSON_NONE) && (absent != NULL))
+    {
+        *length = cellul.len(&(CatenaFinitaCfg){.src = absent, .cap = CLI_NAME_MAX_LEN});
+        return absent;
+    }
+    return EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = json, .node = node,
+                      .length_pointer = length);
+}
+
+// net.request({url, method, headers, body}): the request sent from impero, with its redirects followed. The method is
+// GET where the request gives none, and the body is empty. Each header's value is a string. The answer goes back as
+// the window reads one, with its status, its headers and its body. The call refuses an answer that does not fit in
+// one answer, and never cuts it
+static void calls_net_request(const ScriptsCallsCtx *args)
+{
+    const CliJson *const json = args->json;
+    const unsigned int object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                           .json_read = json, .array = args->args, .index = 0u);
+    const char *refused = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+                                     .node = object, .type = CFG_JSON_OBJECT)
+                              ? NULL
+                              : "scripts-calls.request-not-object";
+    unsigned long long url_length = 0ULL;
+    unsigned long long method_length = 0ULL;
+    unsigned long long body_length = 0ULL;
+    const char *const url = (refused == NULL) ? calls_request_string(json, object, "url", NULL, &url_length) : NULL;
+    refused = ((refused == NULL) && (url == NULL)) ? "scripts-calls.address-not-string" : refused;
+    const char *const method =
+        (refused == NULL) ? calls_request_string(json, object, "method", "GET", &method_length) : NULL;
+    refused = ((refused == NULL) && (method == NULL)) ? "scripts-calls.no-method" : refused;
+    const char *const body = (refused == NULL) ? calls_request_string(json, object, "body", "", &body_length) : NULL;
+    refused = ((refused == NULL) && (body == NULL)) ? "scripts-calls.body-not-string" : refused;
+    const unsigned int headers = (refused == NULL) ? EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                                                .json_read = json, .object = object, .name = "headers")
+                                                   : CLI_JSON_NONE;
+    const int has_headers = (headers != CLI_JSON_NONE);
+    refused = (has_headers && !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+                                          .node = headers, .type = CFG_JSON_OBJECT))
+                  ? "scripts-calls.headers-not-object"
+                  : refused;
+    const unsigned int count = ((refused == NULL) && has_headers) ? json->node[headers].count : 0u;
+    refused = (count > CLI_REQUESTS_HEADERS) ? "scripts-calls.too-many-headers" : refused;
+    const char *header_name[CLI_REQUESTS_HEADERS];
+    const char *header_value[CLI_REQUESTS_HEADERS];
+    unsigned int member = ((refused == NULL) && has_headers) ? json->node[headers].first : CLI_JSON_NONE;
+    unsigned int at = 0u;
+    while ((refused == NULL) && (at < count))
+    {
+        header_name[at] = json->text + json->node[member].key;
+        header_value[at] = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                                      .json_read = json, .node = member, .length_pointer = NULL);
+        refused = (header_value[at] == NULL) ? "scripts-calls.header-not-string" : NULL;
+        member = json->node[member].next;
+        at += 1u;
+    }
+    if (refused != NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = cli_message(refused));
+        return;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const unsigned long long before = args->answer->at;
+    const int answered = EMBED_CALL(cli_requests_send_table.sent, CliRequestsSendCfg, .method = method, .url = url,
+                                    .header_name = header_name, .header_value = header_value, .headers = count,
+                                    .body = body, .body_size = body_length, .out = args->answer, .err_msg = &err_msg);
+    if (answered && mmgr_line_ok(args->answer))
+    {
+        return;
+    }
+    args->answer->at = before;
+    if (!answered)
+    {
+        (void)mmgr_line_finish(&err_msg);
+    }
+    EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+               .why = answered ? cli_message("scripts-calls.net-answer-too-large") : why);
+}
+
 // theme.colors(): the window answers it at its next step with the colors of its palette (calls_window_held). This
 // answer goes back only where the call cannot wait for the window, and it is null
 static void calls_theme_colors(const ScriptsCallsCtx *args)
@@ -1238,6 +1347,10 @@ static void calls_process_kill(const ScriptsCallsCtx *args)
         .id = args->id, .lsp = args->lsp, .json = args->json, .args = args->args, .answer = args->answer});
 }
 
+// what the right's list of an entry must name: the first argument of the call, or the host of its url
+#define CLI_SCRIPTS_TARGETS_FIRST 1
+#define CLI_SCRIPTS_TARGETS_HOST 2
+
 // where an entry runs: at once on the host's thread, on a thread of its own, or on the window's thread at its next step
 #define CLI_SCRIPTS_RUNS_AT_ONCE 0
 #define CLI_SCRIPTS_RUNS_THREAD 1
@@ -1245,8 +1358,8 @@ static void calls_process_kill(const ScriptsCallsCtx *args)
 
 // One entry of the calls: its name, the right that it needs, and what it does. Then where it runs. An entry that
 // waits on a server runs on a thread of its own, and an entry that reads the window waits for the window. Each of them
-// answers the host later. Last, whether the first argument is what the right's list must name. An entry of a right with
-// no such argument holds itself to the list
+// answers the host later. Last, what the right's list must name: nothing, the first argument, or the host of the first
+// argument's url. An entry of a right that names nothing holds itself to the list
 typedef struct
 {
     const char *name;
@@ -1257,27 +1370,28 @@ typedef struct
 } ScriptsCallEntry;
 
 static const ScriptsCallEntry s_calls[] = {
-    {"files.read", CLI_SCRIPTS_READS, calls_files_read, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
-    {"files.write", CLI_SCRIPTS_WRITES, calls_files_write, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"files.read", CLI_SCRIPTS_READS, calls_files_read, CLI_SCRIPTS_RUNS_AT_ONCE, CLI_SCRIPTS_TARGETS_FIRST},
+    {"files.write", CLI_SCRIPTS_WRITES, calls_files_write, CLI_SCRIPTS_RUNS_AT_ONCE, CLI_SCRIPTS_TARGETS_FIRST},
     {"server.start", CLI_SCRIPTS_NO_RIGHT, calls_server_start, CLI_SCRIPTS_RUNS_THREAD, 0},
     {"server.stop", CLI_SCRIPTS_NO_RIGHT, calls_server_stop, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"server.request", CLI_SCRIPTS_NO_RIGHT, calls_server_request, CLI_SCRIPTS_RUNS_THREAD, 0},
     {"server.notify", CLI_SCRIPTS_NO_RIGHT, calls_server_notify, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"tree.files", CLI_SCRIPTS_READS, calls_tree_files, CLI_SCRIPTS_RUNS_THREAD, 0},
     {"tree.relative", CLI_SCRIPTS_NO_RIGHT, calls_tree_relative, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
-    {"secrets.read", CLI_SCRIPTS_SECRETS, calls_secrets_read, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
-    {"secrets.write", CLI_SCRIPTS_SECRETS, calls_secrets_write, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"secrets.read", CLI_SCRIPTS_SECRETS, calls_secrets_read, CLI_SCRIPTS_RUNS_AT_ONCE, CLI_SCRIPTS_TARGETS_FIRST},
+    {"secrets.write", CLI_SCRIPTS_SECRETS, calls_secrets_write, CLI_SCRIPTS_RUNS_AT_ONCE, CLI_SCRIPTS_TARGETS_FIRST},
     {"settings.read", CLI_SCRIPTS_NO_RIGHT, calls_settings_read, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"settings.write", CLI_SCRIPTS_NO_RIGHT, calls_settings_write, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"browse", CLI_SCRIPTS_NO_RIGHT, calls_browse, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
-    {"editor.text", CLI_SCRIPTS_READS, calls_editor_text, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"editor.text", CLI_SCRIPTS_READS, calls_editor_text, CLI_SCRIPTS_RUNS_AT_ONCE, CLI_SCRIPTS_TARGETS_FIRST},
     {"editor.active", CLI_SCRIPTS_NO_RIGHT, calls_editor_active, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"git.ignored", CLI_SCRIPTS_NO_RIGHT, calls_git_ignored, CLI_SCRIPTS_RUNS_THREAD, 0},
     {"open", CLI_SCRIPTS_NO_RIGHT, calls_open, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"theme.colors", CLI_SCRIPTS_NO_RIGHT, calls_theme_colors, CLI_SCRIPTS_RUNS_WINDOW, 0},
     {"marks.set", CLI_SCRIPTS_NO_RIGHT, calls_marks_set, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"chrome.set", CLI_SCRIPTS_NO_RIGHT, calls_chrome_set, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
-    {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"net.request", CLI_SCRIPTS_REACHES, calls_net_request, CLI_SCRIPTS_RUNS_THREAD, CLI_SCRIPTS_TARGETS_HOST},
+    {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, CLI_SCRIPTS_RUNS_AT_ONCE, CLI_SCRIPTS_TARGETS_FIRST},
     {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"process.kill", CLI_SCRIPTS_NO_RIGHT, calls_process_kill, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
@@ -1443,11 +1557,21 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
         return 1;
     }
     const unsigned int right = s_calls[at].right;
-    // the target of a right is the path, the host or the key of the call's first argument
+    // the target of a right is the path, the host or the key of the call's first argument, or the host of its url
+    char host[CLI_PATH_MAX_LEN];
+    const int targeted = (right == CLI_SCRIPTS_NO_RIGHT) ? 0 : s_calls[at].targeted;
     const char *const target =
-        ((right == CLI_SCRIPTS_NO_RIGHT) || !s_calls[at].targeted)
-            ? NULL
-            : EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = call_args, .index = 0u);
+        (targeted == CLI_SCRIPTS_TARGETS_FIRST)
+            ? EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = call_args, .index = 0u)
+        : (targeted == CLI_SCRIPTS_TARGETS_HOST) ? EMBED_CALL(calls_url_host, ScriptsCallsCtx, .json = args->json,
+                                                              .args = call_args, .index = 0u, .path_out = host)
+                                                 : NULL;
+    if ((targeted == CLI_SCRIPTS_TARGETS_HOST) && (target == NULL))
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
+                   .why = cli_message("scripts-calls.address-not-string"));
+        return 1;
+    }
     if (right != CLI_SCRIPTS_NO_RIGHT)
     {
         const int named =

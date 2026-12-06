@@ -216,3 +216,132 @@ void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_n
     EMBED_CALL(cli_scripts_window.colors_answered, CliScriptsWindowCfg, .colors = "{}", .colors_length = 2ULL);
     TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_window_colors_asked());
 }
+
+// The server of one answer on the loopback: its listener, and the head of the request that came, with its bytes. Only
+// a job of the ring reads and writes the head
+typedef struct
+{
+    CliSocket listener;
+    char head[2048];
+    unsigned long long head_length;
+} ServedOnce;
+static ServedOnce s_served;
+static CliJobRing s_served_jobs = CLI_JOB_RING_INIT(s_served_jobs);
+
+// A head of a request that a job copies: from where, into where, and its bytes
+typedef struct
+{
+    const char *from;
+    char *to;
+    unsigned long long length;
+} ServedHead;
+
+static void served_head_job(void *context)
+{
+    const ServedHead *const head = (const ServedHead *)context;
+    memor.cpy(&(MemoriaCfg){.dst = head->to, .src = head->from, .bytes = head->length + 1ULL});
+}
+
+// the answer that the server gives, a JSON body of 11 bytes
+#define SERVED_ANSWER                                                                                                  \
+    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\nConnection: "                          \
+    "close\r\n\r\n{\"total\":3}"
+
+// One connection taken on the listener: the head of its request read whole and kept, and the answer written. Then the
+// connection and the listener close
+static void served_once(void *context)
+{
+    (void)context;
+    CliSocket peer = {0ULL};
+    char head[sizeof(s_served.head)];
+    unsigned long long length = 0ULL;
+    head[0] = '\0';
+    if (EMBED_CALL(cli_listener_internal.socket_accept, CliListenerCtx, .listener_read = &s_served.listener,
+                   .peer = &peer))
+    {
+        EMBED_CALL(cli_sock_internal.socket_wait, CliSockCtx, .sock = &peer, .milliseconds = 10000u);
+        long long read = 1LL;
+        int whole = 0;
+        while ((read > 0LL) && !whole && (length + 1ULL < sizeof(head)))
+        {
+            read = EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = &peer,
+                              .bytes_out = head + length, .capacity = sizeof(head) - 1ULL - length);
+            length += (read > 0LL) ? (unsigned long long)read : 0ULL;
+            head[length] = '\0';
+            whole = (length >= 4ULL) && cellul.has(&(CatenaFinitaCfg){.src = head, .other = "\r\n\r\n", .cap = length});
+        }
+        ServedHead kept = {head, s_served.head, length};
+        cli_job_ring_run(&s_served_jobs, served_head_job, &kept);
+        (void)EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = &peer, .bytes = SERVED_ANSWER,
+                         .size = CLI_UNITY_LENGTH(SERVED_ANSWER));
+        EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &peer);
+    }
+    EMBED_CALL(cli_err_msg_internal.socket_close, CliErrMsgCtx, .sock_out = &s_served.listener);
+}
+
+void test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused(void)
+{
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the request is not an object\"}", s_answer,
+                         entry_answered(calls_net_request, NULL, "[\"http://h/\"]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the address is not a string\"}", s_answer,
+                         entry_answered(calls_net_request, NULL, "[{\"method\":\"GET\"}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"The request has no method\"}", s_answer,
+                         entry_answered(calls_net_request, NULL, "[{\"url\":\"http://h/\",\"method\":1}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the body is not a string\"}", s_answer,
+                         entry_answered(calls_net_request, NULL, "[{\"url\":\"http://h/\",\"body\":{}}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the headers are not an object\"}", s_answer,
+                         entry_answered(calls_net_request, NULL, "[{\"url\":\"http://h/\",\"headers\":[]}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"a header's value is not a string\"}", s_answer,
+                         entry_answered(calls_net_request, NULL, "[{\"url\":\"http://h/\",\"headers\":{\"A\":1}}]"));
+}
+
+void test_the_right_of_a_request_names_the_host_of_its_url(void)
+{
+    unsigned int root = CLI_JSON_NONE;
+    static const char s_request[] = "[{\"url\":\"https://sonarcloud.io:443/api/x\"}]";
+    const CliJson *json = cli_unity_parsed(s_request, CLI_UNITY_LENGTH(s_request), &root);
+    char host[CLI_PATH_MAX_LEN];
+    TEST_ASSERT_EQUAL_STRING("sonarcloud.io", EMBED_CALL(calls_url_host, ScriptsCallsCtx, .json = json, .args = root,
+                                                         .index = 0u, .path_out = host));
+    json = cli_unity_parsed("[{\"url\":1}]", 11ULL, &root);
+    TEST_ASSERT_NULL(
+        EMBED_CALL(calls_url_host, ScriptsCallsCtx, .json = json, .args = root, .index = 0u, .path_out = host));
+}
+
+void test_a_request_off_the_network_is_refused_with_what_it_was_for(void)
+{
+    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 1);
+    const unsigned long long length =
+        entry_answered(calls_net_request, NULL, "[{\"url\":\"http://example.invalid/x\",\"method\":\"POST\"}]");
+    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 0);
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"impero is blocked from the network, and a POST request did not reach "
+                         "http://example.invalid/x: Preferences or Help, Network, lets it on\"}",
+                         s_answer, length);
+}
+
+void test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole(void)
+{
+    unsigned int port = 0u;
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_err_msg_port_internal.socket_listening, CliErrMsgPortCtx, .err_msg = &err_msg,
+                                .port_pointer = &port, .listener = &s_served.listener));
+    static CliThread s_thread = {served_once, NULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_thread_internal.thread_start, CliThreadCtx, .thread = &s_thread));
+    VerbaLinea call_args = {s_args, sizeof(s_args), 0ULL};
+    mmgr_line_put(&call_args, "[{\"url\":\"http://127.0.0.1:");
+    mmgr_line_decimal(&call_args, port, 1u);
+    mmgr_line_put(&call_args, "/api/x?p=1\",\"headers\":{\"Authorization\":\"Bearer t\"}}]");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&call_args));
+    const unsigned long long length = entry_answered(calls_net_request, NULL, s_args);
+    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){.src = s_answer, .other = "\"status\":200,", .cap = length}));
+    TEST_ASSERT_TRUE(
+        cellul.has(&(CatenaFinitaCfg){.src = s_answer, .other = "\"body\":\"{\\\"total\\\":3}\"", .cap = length}));
+    char head[sizeof(s_served.head)];
+    ServedHead taken = {s_served.head, head, sizeof(head) - 1ULL};
+    cli_job_ring_run(&s_served_jobs, served_head_job, &taken);
+    static const char s_line[] = "GET /api/x?p=1 HTTP/1.1\r\n";
+    TEST_ASSERT_EQUAL_STRING_LEN(s_line, head, sizeof(s_line) - 1u);
+    TEST_ASSERT_TRUE(
+        cellul.has(&(CatenaFinitaCfg){.src = head, .other = "\r\nAuthorization: Bearer t\r\n", .cap = sizeof(head)}));
+}

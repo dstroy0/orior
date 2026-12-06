@@ -16,9 +16,10 @@
 // its lines with their signs. The environments are the choices of the head, with the chosen one lit.
 //
 // The test reads the curl line of the request. A send runs on its worker, and Send shows its busy label until the
-// step takes its answers in
+// step takes its answers in. With impero off the network, the send stores why it failed, and that answer comes first
 #include "embed_atomic.h"
 #include "ui/cli/src/editor/files.h"
+#include "ui/cli/src/machine/net.h"
 #include "ui/cli/src/requests/requests_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -296,6 +297,7 @@ void test_no_view_displayed_leaves_nothing_to_copy(void)
 void test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come(void)
 {
     EMBED_CALL(cli_requests_pane.begin, CliRequestsPaneCfg, .woken = view_woken);
+    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 1);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_pane.send, CliRequestsPaneCfg, .root = s_root, .path = "calls.http",
                                 .key = PANE_KEY, .line = 1ULL));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_pane.sending, CliRequestsPaneCfg, .at = 0u));
@@ -314,6 +316,9 @@ void test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come(
         EMBED_CALL(cli_requests_pane.choice, CliRequestsPaneCfg, .at = CLI_REQUESTS_CHOICE_SEND, .row = &choice));
     CLI_TEST_ASSERT_TEXT("Send", choice.text, choice.text_length);
     TEST_ASSERT_FALSE(choice.inert);
-    CLI_TEST_ASSERT_TEXT("404 Not Found  0.0 ms, 7 B", row_at(0u)->text, row_at(0u)->text_length);
+    EMBED_CALL(cli_net.disable, CliNetCfg, .off = 0);
+    CLI_TEST_ASSERT_TEXT("impero is blocked from the network, and a GET request did not reach http://h/a: Preferences "
+                         "or Help, Network, lets it on",
+                         row_at(0u)->text, row_at(0u)->text_length);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_requests_pane.step, CliRequestsPaneCfg, .root = s_root, .displayed = 0));
 }

@@ -17,6 +17,10 @@ extern void test_marks_of_no_array_or_of_no_whole_line_or_of_a_text_past_the_bou
 extern void test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out(void);
 extern void test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused(void);
 extern void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void);
+extern void test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused(void);
+extern void test_the_right_of_a_request_names_the_host_of_its_url(void);
+extern void test_a_request_off_the_network_is_refused_with_what_it_was_for(void);
+extern void test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole(void);
 
 
 /*=======Mock Management=====*/
@@ -106,6 +110,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_right_of_a_request_names_the_host_of_its_url");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_off_the_network_is_refused_with_what_it_was_for");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -122,6 +134,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out, "test_the_window_takes_a_plugins_badge_and_accent_once_and_a_chrome_of_neither_takes_them_out", 180);
   run_test(test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused, "test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_refused", 200);
   run_test(test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer, "test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer", 212);
+  run_test(test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused, "test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused", 282);
+  run_test(test_the_right_of_a_request_names_the_host_of_its_url, "test_the_right_of_a_request_names_the_host_of_its_url", 298);
+  run_test(test_a_request_off_the_network_is_refused_with_what_it_was_for, "test_a_request_off_the_network_is_refused_with_what_it_was_for", 311);
+  run_test(test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole, "test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole", 322);
 
   return UNITY_END();
 }

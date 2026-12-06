@@ -111,8 +111,8 @@ typedef struct
 static RequestsPane s_requests = {.open = {0u, 0u, 1u}};
 
 // A send, a job of the jobs' ring of threads.c: its record of the ring, the tree, and the file. Also the key its text
-// is open under, and the request's line. It also holds what it read: the answers' JSON with its bytes, or why it
-// failed. The job reads the text through the document
+// is open under, the request's line, and the environment chosen, empty where none is. It also holds what it read: the
+// answers' JSON with its bytes, or why it failed. The job reads the text through the document
 typedef struct
 {
     CliThread thread;
@@ -120,6 +120,7 @@ typedef struct
     char path[CLI_PATH_MAX_LEN];
     char key[CLI_PATH_MAX_LEN];
     unsigned long long line;
+    char env[CLI_NAME_MAX_LEN];
     const CarcerMovableEntry *answer;
     unsigned long long answer_length;
     char why[CLI_ERR_MSG_MAX_LEN];
@@ -1070,13 +1071,31 @@ EMBED_INLINE const char *requests_env_name(const RequestsPaneCtx *args)
                : NULL;
 }
 
-// The answers stored for the send's request, read off the text the document gives into a cell of the call's own. They
-// go into a movable cell the send owns, or the send keeps why not
+// The send's request sent, its text the text that the document gives. The answer goes first among the request's
+// stored answers. Then those answers, read into a cell of the call's own, go into a movable cell that the send owns.
+// Else the send keeps why not
 static void requests_send_text(const CliEachTextLengthCfg *args)
 {
     RequestsSend *const send = (RequestsSend *)args->context;
     unsigned long long length_of = 0ULL;
     VerbaLinea why = {send->why, sizeof(send->why), 0ULL};
+    // the call stores the answer, and the stored answers give it to the pane. Thus its own text goes nowhere
+    char counting_bytes[REQUESTS_COUNTING];
+    VerbaLinea counting = {counting_bytes, sizeof(counting_bytes), 0ULL, requests_counted, NULL, 0ULL};
+    if (!cli_requests_text_table.sent_at(&(CliRequestsTextCfg){.text = args->text,
+                                                               .size = args->length,
+                                                               .out = &counting,
+                                                               .err_msg = &why,
+                                                               .line = send->line,
+                                                               .root = send->root,
+                                                               .path = send->path,
+                                                               .env = (send->env[0] != '\0') ? send->env : NULL}))
+    {
+        send->answer = NULL;
+        send->answer_length = 0ULL;
+        send->why_length = why.at;
+        return;
+    }
     char *const written =
         EMBED_CALL(requests_written, RequestsPaneCtx, .root = send->root, .path = send->path, .text = args->text,
                    .length = args->length, .line_at = send->line, .at = 0u, .length_out = &length_of, .err_msg = &why);
@@ -1177,6 +1196,18 @@ int cli_requests_pane_send(const CliRequestsPaneCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = s_send.path, .src = args->path, .bytes = path_length + 1ULL});
     memor.cpy(&(MemoriaCfg){.dst = s_send.key, .src = args->key, .bytes = key_length + 1ULL});
     s_send.line = args->line;
+    const char *const env = EMBED_CALL(requests_env_name, RequestsPaneCtx, .at = 0u);
+    const unsigned long long env_length =
+        (env != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = env, .cap = sizeof(s_send.env)}) : 0ULL;
+    if (env_length >= sizeof(s_send.env))
+    {
+        return 0;
+    }
+    s_send.env[0] = '\0';
+    if (env != NULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = s_send.env, .src = env, .bytes = env_length + 1ULL});
+    }
     s_send.answer = NULL;
     s_send.answer_length = 0ULL;
     s_send.why_length = 0ULL;

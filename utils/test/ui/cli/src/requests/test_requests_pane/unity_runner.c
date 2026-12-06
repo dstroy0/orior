@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "embed_atomic.h"
 #include "ui/cli/src/editor/files.h"
+#include "ui/cli/src/machine/net.h"
 #include "ui/cli/src/requests/requests_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -114,16 +115,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/requests/test_requests_pane/test_requests_pane.c");
-  run_test(test_a_request_with_no_answer_positions_the_row_that_reads_so, "test_a_request_with_no_answer_positions_the_row_that_reads_so", 135);
-  run_test(test_the_line_reads_its_requests_answers_the_last_first, "test_the_line_reads_its_requests_answers_the_last_first", 147);
-  run_test(test_the_same_request_is_not_read_again_unless_forced, "test_the_same_request_is_not_read_again_unless_forced", 181);
-  run_test(test_a_group_opened_positions_its_headers_and_closes, "test_a_group_opened_positions_its_headers_and_closes", 188);
-  run_test(test_an_answer_displayed_positions_its_json_body_positioned_out, "test_an_answer_displayed_positions_its_json_body_positioned_out", 201);
-  run_test(test_two_answers_checked_light_compare_and_position_the_comparison, "test_two_answers_checked_light_compare_and_position_the_comparison", 214);
-  run_test(test_the_environments_are_the_heads_choices_the_one_chosen_lit, "test_the_environments_are_the_heads_choices_the_one_chosen_lit", 252);
-  run_test(test_the_curl_line_of_the_request, "test_the_curl_line_of_the_request", 277);
-  run_test(test_no_view_displayed_leaves_nothing_to_copy, "test_no_view_displayed_leaves_nothing_to_copy", 288);
-  run_test(test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come, "test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come", 296);
+  run_test(test_a_request_with_no_answer_positions_the_row_that_reads_so, "test_a_request_with_no_answer_positions_the_row_that_reads_so", 136);
+  run_test(test_the_line_reads_its_requests_answers_the_last_first, "test_the_line_reads_its_requests_answers_the_last_first", 148);
+  run_test(test_the_same_request_is_not_read_again_unless_forced, "test_the_same_request_is_not_read_again_unless_forced", 182);
+  run_test(test_a_group_opened_positions_its_headers_and_closes, "test_a_group_opened_positions_its_headers_and_closes", 189);
+  run_test(test_an_answer_displayed_positions_its_json_body_positioned_out, "test_an_answer_displayed_positions_its_json_body_positioned_out", 202);
+  run_test(test_two_answers_checked_light_compare_and_position_the_comparison, "test_two_answers_checked_light_compare_and_position_the_comparison", 215);
+  run_test(test_the_environments_are_the_heads_choices_the_one_chosen_lit, "test_the_environments_are_the_heads_choices_the_one_chosen_lit", 253);
+  run_test(test_the_curl_line_of_the_request, "test_the_curl_line_of_the_request", 278);
+  run_test(test_no_view_displayed_leaves_nothing_to_copy, "test_no_view_displayed_leaves_nothing_to_copy", 289);
+  run_test(test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come, "test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come", 297);
 
   return UNITY_END();
 }

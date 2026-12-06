@@ -206,8 +206,8 @@ typedef struct
     unsigned long long end;
 } CliRequestsWorkState;
 
-// a file of requests read into `parsed`, with what it held before given back. Returns 1, or 0 where it is larger than
-// `parsed` fits or the cells refuse it (requests_parse.c)
+// a file of requests read into `parsed`, and the cells that `parsed` had before given back. Returns 1, or 0 where it is
+// larger than `parsed` fits or the cells refuse it (requests_parse.c)
 int cli_requests_parse(const CliRequestsTextSizeParsedCtx *args);
 // the request whose part holds line `line`, or the last before it, or the first where none does. NULL where the file
 // holds none (requests_parse.c)
@@ -284,6 +284,13 @@ int cli_requests_is_text(const CliRequestsNameAnswerCtx *args);
 CliRequestsWorkState *cli_requests_work_state_alloc(void);
 // the work state given back (requests_send.c)
 void cli_requests_work_state_free(const CliRequestsSizeErrMsgCtx *args);
+
+// the hop of the work state sent once, and its answer read into the work state's answer. The system checks the peer's
+// certificate where `verify` is 1. 1, or 0 with why given where nothing answered (requests_http.c)
+int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args);
+// `sent` sent from the work state, with each redirect that it follows. The answer, or what failed, goes into the work
+// state's answer (requests_send.c)
+void cli_requests_send(const CliRequestsSentCtx *args);
 
 // an answer written as serde writes it, with what the code sent. The code cuts its body to `max` bytes of its text at a
 // character's start, and then sets `cut` to true (requests_answer.c)
@@ -742,6 +749,24 @@ EMBED_TABLE_LAYOUT(CliRequestsSizeErrMsgNs, decode, capacity_free);
 EMBED_TABLE_STORAGE CliRequestsSizeErrMsgNs cli_requests_size_err_msg_internal EMBED_UNUSED = {
     .decode = cli_requests_decode,
     .capacity_free = cli_requests_work_state_free,
+};
+
+typedef struct
+{
+    int (*once)(const CliRequestsErrMsgWorkStateCtx *args);
+} CliRequestsErrMsgWorkStateNs;
+EMBED_TABLE_LAYOUT(CliRequestsErrMsgWorkStateNs, once);
+EMBED_TABLE_STORAGE CliRequestsErrMsgWorkStateNs cli_requests_err_msg_work_state_internal EMBED_UNUSED = {
+    .once = cli_requests_once,
+};
+
+typedef struct
+{
+    void (*send)(const CliRequestsSentCtx *args);
+} CliRequestsSentNs;
+EMBED_TABLE_LAYOUT(CliRequestsSentNs, send);
+EMBED_TABLE_STORAGE CliRequestsSentNs cli_requests_sent_internal EMBED_UNUSED = {
+    .send = cli_requests_send,
 };
 
 typedef struct

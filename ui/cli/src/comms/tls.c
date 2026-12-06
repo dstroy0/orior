@@ -1,8 +1,34 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tls.c: a whole write over whichever TLS the system gives, its pieces written in turn, and the count of the cells the
-// sessions occupy
+// tls.c: a whole write over whichever TLS the system gives, its pieces written in turn. Also the places of the
+// sessions, which each system's TLS takes and gives
 #include "tls.h"
+
+// The places as a ticket ring of embedded_types, one place for each session, behind its turnstiles. Then the next
+// ticket, and the stamp of each place's grant. The holder of a place alone reads and writes its session and its stamp
+EMBED_STATIC_ASSERT((CLI_TLS_MAX & (CLI_TLS_MAX - 1u)) == 0u, "CLI_TLS_MAX must be a power of two");
+static EmbedTicketRingSlot s_place_slots[CLI_TLS_MAX];
+static EmbedTicketRing s_place_ring = {.mask = CLI_TLS_MAX - 1u, .slots = s_place_slots};
+static EmbedTurnstiles s_place_turnstiles;
+static embed_atomic_u32 s_place_ticket;
+static embed_word s_place_stamps[CLI_TLS_MAX];
+
+unsigned int cli_tls_place_taken(const CliTlsPlaceCfg *args)
+{
+    embed_word stamp = 0u;
+    const unsigned int place = cli_ticket_place_taken(&s_place_ring, &s_place_turnstiles, &s_place_ticket,
+                                                      args->records, args->record_bytes, &stamp);
+    if (place < CLI_TLS_MAX)
+    {
+        s_place_stamps[place] = stamp;
+    }
+    return place;
+}
+
+void cli_tls_place_given(const CliTlsPlaceCfg *args)
+{
+    cli_ticket_place_given(&s_place_ring, &s_place_turnstiles, s_place_stamps[args->place]);
+}
 
 int cli_tls_on_write(const CliTlsDataCfg *args)
 {

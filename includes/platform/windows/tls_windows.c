@@ -18,7 +18,7 @@
 #if (defined(_WIN32))
 struct CliTls
 {
-    int used;
+    unsigned int place;
     CliSocket *socket;
     CredHandle credential;
     CtxtHandle context;
@@ -39,6 +39,8 @@ struct CliTls
 // one record stores three cells. They hold what came, what the session opened, and what it sealed to send
 #define CLI_SEALED_BYTES (1u << 17u)
 
+// The sessions, one for each place of tls.c. The cells of a session come from the persistent tier. A session outlives
+// the call that opens it, and its reads and writes are calls of their own
 static CliTls s_sessions[CLI_TLS_MAX];
 
 typedef struct
@@ -49,6 +51,7 @@ typedef struct
     CliTls *tls;
     unsigned long extra_len;
     const char *host;
+    SecBuffer *buffers;
 #endif
 } TlsWindowsCtx;
 // What a status Schannel gives means, in words where it is one a reader meets
@@ -86,6 +89,255 @@ EMBED_INLINE void cli_status_err_write(const TlsWindowsCtx *args)
     const char *const value = (mmgr_line_finish(&hex_line) != 0ULL) ? hex : "";
     cli_message_put(&(CliMessageCfg){
         .id = reason, .out = args->err_msg, .names = (const char *const[]){"code"}, .values = &value, .count = 1u});
+}
+
+// more of what came read onto the sealed bytes: the count, 0 where the peer closed or the cell is full
+EMBED_INLINE long long cli_fill(const TlsWindowsCtx *args)
+{
+    const long long read = EMBED_CALL(cli_capacity_internal.socket_some, CliCapacityCtx, .sock = args->tls->socket,
+                                      .bytes_out = args->tls->sealed + args->tls->sealed_size,
+                                      .capacity = args->tls->sealed_capacity - args->tls->sealed_size);
+    // a count read is below the cell's capacity, which an unsigned long counts
+    args->tls->sealed_size += (read > 0LL) ? (unsigned long)read : 0UL;
+    return read;
+}
+
+// the last `extra_len` sealed bytes moved to the front, and the rest let go
+EMBED_INLINE void cli_extra_save(const TlsWindowsCtx *args)
+{
+    if ((args->extra_len > 0UL) && (args->extra_len < args->tls->sealed_size))
+    {
+        memor.move_down(&(MemoriaCfg){.dst = args->tls->sealed,
+                                      .src = args->tls->sealed + (args->tls->sealed_size - args->extra_len),
+                                      .bytes = args->extra_len});
+    }
+    args->tls->sealed_size = args->extra_len;
+}
+
+EMBED_INLINE int cli_handshake(const TlsWindowsCtx *args)
+{
+    wchar_t target[CLI_PATH_MAX_LEN];
+    if (MultiByteToWideChar(CP_UTF8, 0, args->host, -1, target, CLI_PATH_MAX_LEN) == 0)
+    {
+        mmgr_line_put(args->err_msg, cli_message("tls.host-name-too-long"));
+        return 0;
+    }
+    const unsigned long wanted = ISC_REQ_SEQUENCE_DETECT | ISC_REQ_REPLAY_DETECT | ISC_REQ_CONFIDENTIALITY |
+                                 ISC_REQ_ALLOCATE_MEMORY | ISC_REQ_STREAM | ISC_REQ_EXTENDED_ERROR;
+    int first = 1;
+    for (;;)
+    {
+        SecBuffer input[2] = {{args->tls->sealed_size, SECBUFFER_TOKEN, args->tls->sealed},
+                              {0UL, SECBUFFER_EMPTY, NULL}};
+        SecBuffer output[1] = {{0UL, SECBUFFER_TOKEN, NULL}};
+        SecBufferDesc input_list = {SECBUFFER_VERSION, 2UL, input};
+        SecBufferDesc output_list = {SECBUFFER_VERSION, 1UL, output};
+        unsigned long given = 0UL;
+        const SECURITY_STATUS status = InitializeSecurityContextW(
+            &args->tls->credential, first ? NULL : &args->tls->context, target, wanted, 0UL, 0UL,
+            first ? NULL : &input_list, 0UL, &args->tls->context, &output_list, &given, NULL);
+        first = 0;
+        if (output[0].pvBuffer != NULL)
+        {
+            const int sent =
+                (output[0].cbBuffer == 0UL) ||
+                EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->tls->socket,
+                           .bytes = output[0].pvBuffer, .size = output[0].cbBuffer);
+            FreeContextBuffer(output[0].pvBuffer);
+            if (!sent)
+            {
+                mmgr_line_put(args->err_msg, cli_message("tls.handshake-write-failed"));
+                return 0;
+            }
+        }
+        const unsigned long extra = (input[1].BufferType == SECBUFFER_EXTRA) ? input[1].cbBuffer : 0UL;
+        if (status == SEC_E_OK)
+        {
+            EMBED_CALL(cli_extra_save, TlsWindowsCtx, .tls = args->tls, .extra_len = extra);
+            return 1;
+        }
+        if (status == SEC_I_INCOMPLETE_CREDENTIALS)
+        {
+            continue;
+        }
+        if ((status == SEC_I_CONTINUE_NEEDED) || (status == SEC_E_INCOMPLETE_MESSAGE))
+        {
+            if (status == SEC_I_CONTINUE_NEEDED)
+            {
+                EMBED_CALL(cli_extra_save, TlsWindowsCtx, .tls = args->tls, .extra_len = extra);
+            }
+            if (((status == SEC_E_INCOMPLETE_MESSAGE) || (args->tls->sealed_size == 0UL)) && (cli_fill(args) <= 0LL))
+            {
+                mmgr_line_put(args->err_msg, cli_message("tls.handshake-closed"));
+                return 0;
+            }
+            continue;
+        }
+        EMBED_CALL(cli_status_err_write, TlsWindowsCtx, .err_msg = args->err_msg, .status = status);
+        return 0;
+    }
+}
+
+// the session's cells sized to its largest record once the handshake gives it, with what came past the handshake
+// kept. 1, or 0 where the pool refuses a cell
+EMBED_INLINE int cli_records_reserve(const TlsWindowsCtx *args)
+{
+    const unsigned long record =
+        args->tls->sizes.cbHeader + args->tls->sizes.cbMaximumMessage + args->tls->sizes.cbTrailer;
+    const unsigned long sealed_capacity = (record > args->tls->sealed_size) ? record : args->tls->sealed_size;
+    unsigned char *const sealed = g_platform_guard->persistent_buf_alloc(sealed_capacity, g_cli_tls_owner);
+    args->tls->plain = g_platform_guard->persistent_buf_alloc(args->tls->sizes.cbMaximumMessage, g_cli_tls_owner);
+    args->tls->plain_capacity = (args->tls->plain != NULL) ? args->tls->sizes.cbMaximumMessage : 0ULL;
+    args->tls->message = g_platform_guard->persistent_buf_alloc(record, g_cli_tls_owner);
+    args->tls->message_capacity = (args->tls->message != NULL) ? record : 0ULL;
+    if (sealed == NULL)
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = sealed, .src = args->tls->sealed, .bytes = args->tls->sealed_size});
+    g_platform_guard->buf_release(args->tls->sealed, g_cli_tls_owner);
+    args->tls->sealed = sealed;
+    args->tls->sealed_capacity = sealed_capacity;
+    return (args->tls->plain != NULL) && (args->tls->message != NULL);
+}
+
+CliTls *cli_tls_connect(const CliTlsCfg *args)
+{
+    const unsigned int place = EMBED_CALL(cli_tls_place.taken, CliTlsPlaceCfg, .records = (unsigned char *)s_sessions,
+                                          .record_bytes = sizeof(s_sessions[0]));
+    if (place >= CLI_TLS_MAX)
+    {
+        mmgr_line_put(args->err_msg, cli_message("tls.too-many-sessions"));
+        return NULL;
+    }
+    CliTls *const tls = &s_sessions[place];
+    memor.set(&(MemoriaCfg){.dst = tls, .val = 0, .bytes = sizeof(*tls)});
+    tls->place = place;
+    tls->socket = args->socket;
+    SCHANNEL_CRED credentials;
+    memor.set(&(MemoriaCfg){.dst = &credentials, .val = 0, .bytes = sizeof(credentials)});
+    credentials.dwVersion = SCHANNEL_CRED_VERSION;
+    credentials.dwFlags = SCH_CRED_NO_DEFAULT_CREDS | SCH_USE_STRONG_CRYPTO |
+                          (args->verify ? SCH_CRED_AUTO_CRED_VALIDATION : SCH_CRED_MANUAL_CRED_VALIDATION);
+    SECURITY_STATUS status = AcquireCredentialsHandleW(NULL, (LPWSTR)UNISP_NAME_W, SECPKG_CRED_OUTBOUND, NULL,
+                                                       &credentials, NULL, NULL, &tls->credential, NULL);
+    if (status != SEC_E_OK)
+    {
+        EMBED_CALL(cli_status_err_write, TlsWindowsCtx, .err_msg = args->err_msg, .status = status);
+        EMBED_CALL(cli_tls_place.given, CliTlsPlaceCfg, .place = place);
+        return NULL;
+    }
+    tls->sealed = g_platform_guard->persistent_buf_alloc(CLI_SEALED_BYTES, g_cli_tls_owner);
+    if (tls->sealed == NULL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("tls.handshake-not-stored"));
+        EMBED_CALL(cli_tls_out.close, CliTlsOutCfg, .tls = tls);
+        return NULL;
+    }
+    tls->sealed_capacity = CLI_SEALED_BYTES;
+    if (!EMBED_CALL(cli_handshake, TlsWindowsCtx, .tls = tls, .host = args->host, .err_msg = args->err_msg))
+    {
+        EMBED_CALL(cli_tls_out.close, CliTlsOutCfg, .tls = tls);
+        return NULL;
+    }
+    status = QueryContextAttributesW(&tls->context, SECPKG_ATTR_STREAM_SIZES, &tls->sizes);
+    if (status != SEC_E_OK)
+    {
+        EMBED_CALL(cli_status_err_write, TlsWindowsCtx, .err_msg = args->err_msg, .status = status);
+        EMBED_CALL(cli_tls_out.close, CliTlsOutCfg, .tls = tls);
+        return NULL;
+    }
+    if (!EMBED_CALL(cli_records_reserve, TlsWindowsCtx, .tls = tls))
+    {
+        mmgr_line_put(args->err_msg, cli_message("tls.records-not-stored"));
+        EMBED_CALL(cli_tls_out.close, CliTlsOutCfg, .tls = tls);
+        return NULL;
+    }
+    return tls;
+}
+
+// the opened bytes of each part of a record that came, put after those that the session holds. Also the bytes that
+// came past the record, which the next read opens
+EMBED_INLINE void cli_opened_kept(const TlsWindowsCtx *args)
+{
+    const SecBuffer *const buffers = args->buffers;
+    unsigned long extra = 0UL;
+    for (unsigned int at = 0u; at < 4u; at += 1u)
+    {
+        if ((buffers[at].BufferType == SECBUFFER_DATA) && (buffers[at].cbBuffer > 0UL) &&
+            ((args->tls->plain_size + buffers[at].cbBuffer) <= args->tls->plain_capacity))
+        {
+            memor.cpy(&(MemoriaCfg){.dst = args->tls->plain + args->tls->plain_size,
+                                    .src = buffers[at].pvBuffer,
+                                    .bytes = buffers[at].cbBuffer});
+            args->tls->plain_size += buffers[at].cbBuffer;
+        }
+        extra = ((buffers[at].BufferType == SECBUFFER_EXTRA) && (extra == 0UL)) ? buffers[at].cbBuffer : extra;
+    }
+    EMBED_CALL(cli_extra_save, TlsWindowsCtx, .tls = args->tls, .extra_len = extra);
+}
+
+long long cli_tls_read(const CliTlsOutCfg *args)
+{
+    while ((args->tls->plain_size == 0ULL) && !args->tls->ended)
+    {
+        if (args->tls->sealed_size == 0UL)
+        {
+            const long long read = EMBED_CALL(cli_fill, TlsWindowsCtx, .tls = args->tls);
+            if (read == CLI_SOCKET_WAITED)
+            {
+                return CLI_SOCKET_WAITED;
+            }
+            if (read <= 0LL)
+            {
+                args->tls->ended = 1;
+                break;
+            }
+        }
+        SecBuffer buffers[4] = {{args->tls->sealed_size, SECBUFFER_DATA, args->tls->sealed},
+                                {0UL, SECBUFFER_EMPTY, NULL},
+                                {0UL, SECBUFFER_EMPTY, NULL},
+                                {0UL, SECBUFFER_EMPTY, NULL}};
+        SecBufferDesc list = {SECBUFFER_VERSION, 4UL, buffers};
+        const SECURITY_STATUS status = DecryptMessage(&args->tls->context, &list, 0UL, NULL);
+        if ((status == SEC_E_OK) || (status == SEC_I_RENEGOTIATE))
+        {
+            EMBED_CALL(cli_opened_kept, TlsWindowsCtx, .tls = args->tls, .buffers = buffers);
+            if ((status == SEC_I_RENEGOTIATE) && (args->tls->plain_size == 0ULL))
+            {
+                mmgr_line_put(args->err_msg, cli_message("tls.renegotiate"));
+                return CLI_SOCKET_FAILED;
+            }
+        }
+        else if (status == SEC_E_INCOMPLETE_MESSAGE)
+        {
+            const long long read = EMBED_CALL(cli_fill, TlsWindowsCtx, .tls = args->tls);
+            if (read == CLI_SOCKET_WAITED)
+            {
+                return CLI_SOCKET_WAITED;
+            }
+            args->tls->ended = (read <= 0LL);
+        }
+        else if (status == SEC_I_CONTEXT_EXPIRED)
+        {
+            args->tls->ended = 1;
+        }
+        else
+        {
+            EMBED_CALL(cli_status_err_write, TlsWindowsCtx, .err_msg = args->err_msg, .status = status);
+            return CLI_SOCKET_FAILED;
+        }
+    }
+    const unsigned long long taken = (args->capacity < args->tls->plain_size) ? args->capacity : args->tls->plain_size;
+    memor.cpy(&(MemoriaCfg){.dst = args->out, .src = args->tls->plain, .bytes = taken});
+    if (taken < args->tls->plain_size)
+    {
+        memor.move_down(&(MemoriaCfg){
+            .dst = args->tls->plain, .src = args->tls->plain + taken, .bytes = args->tls->plain_size - taken});
+    }
+    args->tls->plain_size -= taken;
+    // a count opened is below the capacity that a session has
+    return (long long)taken;
 }
 
 long long cli_tls_write(const CliTlsDataCfg *args)
@@ -143,6 +395,6 @@ void cli_tls_close(const CliTlsOutCfg *args)
     args->tls->sealed = NULL;
     args->tls->plain = NULL;
     args->tls->message = NULL;
-    args->tls->used = 0;
+    EMBED_CALL(cli_tls_place.given, CliTlsPlaceCfg, .place = args->tls->place);
 }
 #endif

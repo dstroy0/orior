@@ -823,12 +823,29 @@ int window_name_among(const GuiWindowCtx *args)
     return 0;
 }
 
+// whether the file on display opens as the language `name`, by the table of the plugins
+EMBED_INLINE int window_displayed_language(const GuiWindowCtx *args)
+{
+    char path[CLI_PATH_MAX_LEN];
+    char language[CLI_NAME_MAX_LEN];
+    unsigned long long row = 0ULL;
+    return (g_window != NULL) &&
+           EMBED_CALL(window_displayed_place, GuiWindowCtx, .window_read = g_window, .value_out = path,
+                      .row_out = &row) &&
+           EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+                      .id_out = language) &&
+           cellul.eq(&(CatenaFinitaCfg){.src = language, .other = args->name, .cap = CLI_NAME_MAX_LEN});
+}
+
 // The menus' answer to whether an item is off. It is off where it needs a file open and none is, or text chosen in the
 // terminal and none is. It is off where it needs the view on display changed and it is not, or any view changed and
-// none is. Else it is off where the reader can never choose it
+// none is. It is off where it needs a file of SQL or of requests on display and the file is not of it. Else it is off
+// where the reader can never choose it
 int window_item_disabled(const CliItem *item)
 {
     const char *const needs = item->needs;
+    const int needs_language = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "sql") ||
+                               EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "http");
     const int needs_editor = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "editor") ||
                              EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "tab");
     const int needs_chosen = EMBED_CALL(window_is, GuiWindowCtx, .name = needs, .key = "terminal-chosen");
@@ -851,7 +868,8 @@ int window_item_disabled(const CliItem *item)
     return never || (needs_editor && (count == 0u)) || (needs_tabs && (count == 0u)) ||
            (needs_others && (count < 2u)) ||
            (needs_chosen && !cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = needs})) ||
-           (needs_displayed_changed && !displayed_changed) || (needs_changed && !changed);
+           (needs_displayed_changed && !displayed_changed) || (needs_changed && !changed) ||
+           (needs_language && !EMBED_CALL(window_displayed_language, GuiWindowCtx, .name = needs));
 }
 
 // The menus' answer to the state an item shows. Reduce Motion shows the saved setting or the system's wish, and Focus
