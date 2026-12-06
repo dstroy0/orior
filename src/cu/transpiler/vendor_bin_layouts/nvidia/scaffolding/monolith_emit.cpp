@@ -31,6 +31,7 @@ extern "C"
 #include "memoria_operor/memoria_operor.h"
 }
 
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/rmc/word_web.h"
 #include "sass_target.h"
@@ -847,9 +848,11 @@ static void emit_our_text(char *text, size_t room, const SassMachine *machine)
 }
 
 // The record as the blocks give it: its table's rows and its bits apart, each a movable text, and the counts of its
-// summary. The calls of this module share them, and program_main begins the texts and writes them out
+// summary. The calls of this module share them. The call program_main begins the texts and writes them out. The text
+// s_record is the whole record, its summary, table and bits, which the run's writer takes as one file
 static PlatformText s_table;
 static PlatformText s_bits;
+static PlatformText s_record;
 static unsigned int s_rows;
 static unsigned int s_instructions;
 static unsigned int s_formless;
@@ -1659,22 +1662,10 @@ static void emit_block(const void *lines, unsigned long long line_count, unsigne
     }
 }
 
-// the record written as a table to `path`
+// the record written as a table to `path`, through the run's writer where a run is
 static int emit_record(const char *path, const char *listing)
 {
-    PlatformFile *const file = platform_file_open(path, "w");
-    if (file == nullptr)
-    {
-        EngineNote engine_note;
-        engine_note_begun(&engine_note);
-        mmgr_line_put(&engine_note.line, "the record ");
-        mmgr_line_put(&engine_note.line, path);
-        mmgr_line_put(&engine_note.line, " did not open");
-        mmgr_line_ch(&engine_note.line, '\n');
-        engine_note_written(&engine_note);
-        return 0;
-    }
-    VerbaLinea *const line = platform_file_line(file);
+    VerbaLinea *const line = &s_record.line;
     mmgr_line_put(line, "# The monolith checked against our compiler\n\n");
     mmgr_line_put(line, "Written by `monolith_emit ");
     mmgr_line_put(line, listing);
@@ -1719,7 +1710,19 @@ static int emit_record(const char *path, const char *listing)
     const unsigned long long bits_size = platform_text_size(&s_bits);
     const char *const bits = platform_text_bytes(&s_bits);
     (void)mmgr_line_put_n(line, (bits != NULL) ? bits : "", (size_t)((bits != NULL) ? bits_size : 0ULL));
-    platform_file_close(file);
+    const unsigned long long record_size = platform_text_size(&s_record);
+    const char *const record = platform_text_bytes(&s_record);
+    if ((record == NULL) || (qry_member_written(path, record, record_size) == 0ULL))
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "the record ");
+        mmgr_line_put(&engine_note.line, path);
+        mmgr_line_put(&engine_note.line, " was not written");
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 0;
+    }
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "the record of ");
@@ -1799,6 +1802,7 @@ int program_main(int count, char **arguments)
     }
     platform_text_begun(&s_table, EMIT_RECORD_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     platform_text_begun(&s_bits, EMIT_RECORD_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    platform_text_begun(&s_record, EMIT_RECORD_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     int status = 0;
     if (all)
     {
@@ -1828,6 +1832,7 @@ int program_main(int count, char **arguments)
             emit_block(lines, line_count, block, &machine, rules);
         }
     }
+    platform_text_ended(&s_record);
     platform_text_ended(&s_bits);
     platform_text_ended(&s_table);
     platform_movable_released(lines, platform_place_g_program_owner);
