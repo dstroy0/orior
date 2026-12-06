@@ -118,8 +118,8 @@ int kfile_lines_write_by(const KfileLines *file, const char *path, Who who)
     const unsigned long long time = verba_finis.ok(&(VerbaFinisCfg){.cap = sizeof(s_text_bytes), .at = written})
                                         ? qry_member_filed(path, s_text_bytes, written)
                                         : 0ULL;
-    const char *const name = qry_member_file_name(path);
-    if ((time != 0ULL) && (name != NULL))
+    char name[QRY_NAME_MAX_LEN + 1u];
+    if ((time != 0ULL) && qry_member_file_name(path, name, sizeof(name)))
     {
         // the file's row of the table files (files.oracle.tsv): the who that wrote it, its record and its name
         unsigned long long row[4] = {

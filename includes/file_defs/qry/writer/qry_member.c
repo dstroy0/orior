@@ -11,6 +11,13 @@
 
 #include "../qry_read.h"
 
+// The bytes at which a path parts. On Windows a path parts at `\` as it does at `/`. On POSIX, `\` is a byte of a name
+#if defined(_WIN32)
+#define QRY_MEMBER_SEPARATORS "/\\"
+#else
+#define QRY_MEMBER_SEPARATORS "/"
+#endif
+
 // the run this process is a member of, the path of its .qry, and how many runs it joined
 static QryShared *s_run = NULL;
 static int s_found = 0;
@@ -321,8 +328,8 @@ int qry_member_latest(const char *name, const QryRecord **record, unsigned long 
 int qry_member_file(const char *path, const QryRecord **record)
 {
     // a file that the run takes in fits half a ring, as each record does. The code appends it from its mapped bytes
-    const char *const name = qry_member_file_name(path);
-    if (name == NULL)
+    char name[QRY_NAME_MAX_LEN + 1u];
+    if (!qry_member_file_name(path, name, sizeof(name)))
     {
         return 0;
     }
@@ -381,19 +388,50 @@ int qry_member_blob(const char *name, const unsigned char **blob, unsigned long 
     return 1;
 }
 
-const char *qry_member_file_name(const char *path)
+// `path` copied into `normal`, which has room for `room`, with `/` in place of each separator (QRY_MEMBER_SEPARATORS).
+// The result is the length of the copy, or `room` where the copy does not fit
+static size_t qry_member_path_normal(const char *path, char *normal, size_t room)
+{
+    size_t at = 0u;
+    for (const char *walk = path;;)
+    {
+        const size_t part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
+                                       .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = QRY_MEMBER_SEPARATORS);
+        if ((at + part) >= room)
+        {
+            return room;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = normal + at, .src = walk, .bytes = part);
+        at += part;
+        walk += part;
+        if (*walk == '\0')
+        {
+            normal[at] = '\0';
+            return at;
+        }
+        normal[at] = '/';
+        at += 1u;
+        walk += 1;
+    }
+}
+
+int qry_member_file_name(const char *path, char *name, size_t room)
 {
     const QryShared *const run = qry_member_run();
-    const size_t top =
-        (run != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = run->top, .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                      : 0u;
-    if ((top == 0u) ||
-        (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR) <= (top + 1u)) ||
-        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = path, .other = run->top, .bytes = top) != 0) || (path[top] != '/'))
+    char top[QRY_WRITER_TOP_MAX_LEN];
+    char whole[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
+    const size_t top_length = (run != NULL) ? qry_member_path_normal(run->top, top, sizeof(top)) : 0u;
+    const size_t length = ((top_length != 0u) && (top_length < sizeof(top)))
+                              ? qry_member_path_normal(path, whole, sizeof(whole))
+                              : sizeof(whole);
+    if ((length >= sizeof(whole)) || (length <= (top_length + 1u)) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = whole, .other = top, .bytes = top_length) != 0) ||
+        (whole[top_length] != '/') || ((length - top_length - 1u) >= room))
     {
-        return NULL;
+        return 0;
     }
-    return path + top + 1u;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = name, .src = whole + top_length + 1u, .bytes = length - top_length);
+    return 1;
 }
 
 int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size)
@@ -430,8 +468,8 @@ int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned 
 
 unsigned long long qry_member_filed(const char *path, const void *bytes, unsigned long long size)
 {
-    const char *const name = qry_member_file_name(path);
-    return (name != NULL) ? qry_member_append(name, bytes, size, QRY_ORDINARY) : 0ULL;
+    char name[QRY_NAME_MAX_LEN + 1u];
+    return qry_member_file_name(path, name, sizeof(name)) ? qry_member_append(name, bytes, size, QRY_ORDINARY) : 0ULL;
 }
 
 unsigned long long qry_member_written(const char *path, const void *bytes, unsigned long long size)
@@ -466,6 +504,61 @@ unsigned long long qry_member_streamed(const char *name, const void *bytes, unsi
     path[qry_length] = ':';
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + qry_length + 1u, .src = name, .bytes = length + 1u);
     return time;
+}
+
+// the last part of `path`, past its last `/` or `\`
+static const char *qry_member_last_part(const char *path)
+{
+    const char *const slash =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '/');
+    const char *const back =
+        EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR, .byte = '\\');
+    const char *const last = ((slash != NULL) && ((back == NULL) || (slash > back))) ? slash : back;
+    return (last != NULL) ? (last + 1) : path;
+}
+
+// `path` copied into `read`, which has room for `room`: 1, or 0 where it does not fit
+static int qry_member_path_copied(const char *path, char *read, size_t room)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = path, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if (length >= room)
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read, .src = path, .bytes = length + 1u);
+    return 1;
+}
+
+unsigned long long qry_member_tool_written(const char *path, const void *bytes, unsigned long long size, char *read,
+                                           size_t room)
+{
+    if (qry_member_run() != NULL)
+    {
+        return qry_member_streamed(qry_member_last_part(path), bytes, size, read, room);
+    }
+    return qry_member_path_copied(path, read, room) ? qry_member_written(path, bytes, size) : 0ULL;
+}
+
+int qry_member_tool_path(const char *path, char *read, size_t room)
+{
+    const char *const qry = qry_member_path();
+    const char *const name = qry_member_last_part(path);
+    const size_t name_length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    const size_t qry_length =
+        (qry != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
+    if ((qry != NULL) && ((qry_length + 1u + name_length) < room))
+    {
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read, .src = qry, .bytes = qry_length);
+        read[qry_length] = ':';
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = read + qry_length + 1u, .src = name, .bytes = name_length + 1u);
+        // the stream is there only where the run took a file of that name for a program
+        unsigned long long size = 0ULL;
+        if (platform_file_size(read, &size) != 0)
+        {
+            return 1;
+        }
+    }
+    return qry_member_path_copied(path, read, room);
 }
 
 unsigned long long qry_member_clock(void)

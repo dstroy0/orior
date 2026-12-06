@@ -16,6 +16,8 @@
 #define SCHEDULER_SECTION_INSTRUCTIONS 65536u
 
 #define SCHEDULER_OPERATIONS 2048u
+// the bytes of the record at max: a row of at most 1024 bytes for each operation, and its head
+#define SCHEDULER_RECORD_BYTES ((SCHEDULER_OPERATIONS + 64ULL) * 1024ULL)
 
 #define SCHEDULER_READS 16u
 

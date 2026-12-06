@@ -337,12 +337,43 @@ int program_main(int count, char **words)
     {
         check_that(kdm_read(&s_file, words[2]) && (s_file.lines != 0u), "a part's .kdm reads");
         // read once from the disk, the file is the run's: every read of it after is from memory
-        const char *const part_name = qry_member_file_name(words[2]);
+        char part_name[QRY_NAME_MAX_LEN + 1u];
         const unsigned char *part_bytes = NULL;
         unsigned long long part_size = 0ULL;
-        check_that((part_name != NULL) && qry_member_blob(part_name, &part_bytes, &part_size, NULL) &&
-                       (part_size != 0ULL),
+        check_that(qry_member_file_name(words[2], part_name, sizeof(part_name)) &&
+                       qry_member_blob(part_name, &part_bytes, &part_size, NULL) && (part_size != 0ULL),
                    "and once read from the disk, the run stores it, and reads it from memory after");
+#if defined(_WIN32)
+        // On Windows, a path parts at `\` as it does at `/`. The part's path with `\` in place of each `/` names the
+        // same file in the run
+        char back[1024];
+        size_t back_at = 0u;
+        for (const char *walk = words[2];;)
+        {
+            const size_t part = EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = walk,
+                                           .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "/");
+            if ((back_at + part + 1u) >= sizeof(back))
+            {
+                back_at = 0u;
+                break;
+            }
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = back + back_at, .src = walk, .bytes = part);
+            back_at += part;
+            walk += part;
+            back[back_at] = (*walk == '/') ? '\\' : '\0';
+            if (*walk == '\0')
+            {
+                break;
+            }
+            back_at += 1u;
+            walk += 1;
+        }
+        char back_name[QRY_NAME_MAX_LEN + 1u];
+        check_that((back_at != 0u) && qry_member_file_name(back, back_name, sizeof(back_name)) &&
+                       EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = back_name, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                  .other = part_name, .ci = EMBED_FALSE),
+                   "and its path with `\\` in place of each `/` names the same file in the run");
+#endif
         const char *const before = joined(&s_file, 0u, s_before_bytes, sizeof(s_before_bytes));
         const unsigned int lines = s_file.lines;
         const unsigned int tail = kdm_tail_at(&s_file);

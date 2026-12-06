@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_main_forms.c: the forms: the listing, the operations taken and counted, a form printed, a bit
 // read, and the fields
+#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -54,7 +55,13 @@ int sass_list(SassProbe *probe, const char *name, SassListing *listing)
         mmgr_line_put(&buffer_line, ".sass");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const char *const command[] = {"nvdisasm", "-c", "-hex", cubin, NULL};
+    // the tools read the cubin where the run holds it as a stream, or at its path (qry_member_tool_path)
+    char read[1024];
+    if (!qry_member_tool_path(cubin, read, sizeof(read)))
+    {
+        return 0;
+    }
+    const char *const command[] = {"nvdisasm", "-c", "-hex", read, NULL};
     const int status = sass_run(command, output);
     if (status != 0)
     {
@@ -93,7 +100,7 @@ int sass_list(SassProbe *probe, const char *name, SassListing *listing)
         mmgr_line_put(&buffer_line, ".elf");
         (void)mmgr_line_finish(&buffer_line);
     }
-    const char *const elf[] = {"cuobjdump", "-elf", cubin, NULL};
+    const char *const elf[] = {"cuobjdump", "-elf", read, NULL};
     const int elf_status = sass_run(elf, output);
     if (elf_status != 0)
     {
@@ -371,13 +378,14 @@ int sass_fields(SassProbe *probe, const SassOperation *operation)
         mmgr_line_put(&buffer_line, ".bits");
         (void)mmgr_line_finish(&buffer_line);
     }
-    PlatformFile *const bits = platform_file_open(path, "w");
-    if (bits != NULL)
-    {
-        mmgr_line_put(platform_file_line(bits), "base: ");
-        mmgr_line_put(platform_file_line(bits), s_sass_texts[0]);
-        mmgr_line_put(platform_file_line(bits), "\n");
-    }
+    // the record of the bits, built here and given whole to the run's writer before the call returns
+    PlatformText bits_text;
+    platform_text_begun(&bits_text, (SASS_BITS + 1u) * (SASS_TEXT + SASS_CATEGORY + 16u),
+                        platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    VerbaLinea *const bits = &bits_text.line;
+    mmgr_line_put(bits, "base: ");
+    mmgr_line_put(bits, s_sass_texts[0]);
+    mmgr_line_put(bits, "\n");
     char run_category[SASS_CATEGORY] = "";
     char run_example[SASS_EXAMPLE] = "";
     unsigned int run_start = 0u;
@@ -388,16 +396,13 @@ int sass_fields(SassProbe *probe, const SassOperation *operation)
         if (bit < SASS_BITS)
         {
             sass_bit_read(&base, s_sass_texts[0], s_sass_texts[1u + bit], category, example);
-            if (bits != NULL)
-            {
-                mmgr_line_put(platform_file_line(bits), "bit ");
-                mmgr_line_decimal(platform_file_line(bits), bit, 1u);
-                mmgr_line_put(platform_file_line(bits), ": ");
-                mmgr_line_put(platform_file_line(bits), category);
-                mmgr_line_put(platform_file_line(bits), ": ");
-                mmgr_line_put(platform_file_line(bits), s_sass_texts[1u + bit]);
-                mmgr_line_put(platform_file_line(bits), "\n");
-            }
+            mmgr_line_put(bits, "bit ");
+            mmgr_line_decimal(bits, bit, 1u);
+            mmgr_line_put(bits, ": ");
+            mmgr_line_put(bits, category);
+            mmgr_line_put(bits, ": ");
+            mmgr_line_put(bits, s_sass_texts[1u + bit]);
+            mmgr_line_put(bits, "\n");
         }
         // a modifier bit is a run of its own, since each names a modifier of its own
         const int joined = (bit < SASS_BITS) && (bit != 0u) &&
@@ -427,9 +432,18 @@ int sass_fields(SassProbe *probe, const SassOperation *operation)
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = run_example, .src = example, .bytes = sizeof(run_example));
         }
     }
-    if (bits != NULL)
+    const char *const bits_bytes = platform_text_bytes(&bits_text);
+    const int filed = mmgr_line_ok(bits) && (bits_bytes != NULL) &&
+                      (qry_member_written(path, bits_bytes, platform_text_size(&bits_text)) != 0ULL);
+    platform_text_ended(&bits_text);
+    if (!filed)
     {
-        platform_file_close(bits);
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  ");
+        mmgr_line_put(output_line, path);
+        mmgr_line_put(output_line, " could not be written");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
     }
     return 1;
 }

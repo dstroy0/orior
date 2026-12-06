@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_read.c: running the disassembler through the interface and reading what it printed
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "interface_sass_probe.h"
@@ -15,7 +16,8 @@ static char s_sass_output[SASS_OUTPUT_CAPACITY];
 
 int sass_run(const char *const *command, const char *output_path)
 {
-    const InterfaceProbe probe = {command, output_path, SASS_LIMIT};
+    // the output joins in s_sass_output, and goes to `output_path` as a file that a tool reads once the process ends
+    const InterfaceProbe probe = {command, NULL, SASS_LIMIT};
     InterfaceAnswer answer;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);
     answer.output = s_sass_output;
@@ -50,6 +52,20 @@ int sass_run(const char *const *command, const char *output_path)
             mmgr_line_put(output_line, " bytes of output, more than the ");
             mmgr_line_decimal(output_line, SASS_OUTPUT_CAPACITY, 1u);
             mmgr_line_put(output_line, " read");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        return -1;
+    }
+    char read[1024];
+    if ((output_path != NULL) &&
+        (qry_member_tool_written(output_path, s_sass_output, answer.output_bytes, read, sizeof(read)) == 0ULL))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  ");
+            mmgr_line_put(output_line, output_path);
+            mmgr_line_put(output_line, " could not be written");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -234,17 +250,17 @@ void sass_parts_read(const char *text, SassParts *parts)
     }
 }
 
-// the encodings at `chosen`, written to `path`, the low word then the high, each byte by byte from the lowest. The
-// return is 1, or 0 where the write of the file failed
+// the bytes of the encodings that sass_binary_write puts, 16 for each encoding of a listing at its limit
+static unsigned char s_binary[16u * SASS_LISTING_LIMIT];
+
+// The `count` encodings at `chosen`, written as the file at `path` that the disassembler reads, the low word then the
+// high, each byte by byte from the lowest. The file is a stream in a run and the disk's file with no run
+// (qry_member_tool_written). The path that the disassembler reads goes into `read`, which has room for `room`. The
+// return is 1, or 0 where the write failed
 static int sass_binary_write(const char *path, const unsigned long long *low, const unsigned long long *high,
-                             const unsigned int *chosen, unsigned int count)
+                             const unsigned int *chosen, unsigned int count, char *read, size_t room)
 {
-    PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
-    {
-        return 0;
-    }
-    int written = 1;
+    unsigned long long size = 0ULL;
     for (unsigned int number = 0u; number < count; number += 1u)
     {
         const unsigned long long words[2] = {low[chosen[number]], high[chosen[number]]};
@@ -253,12 +269,12 @@ static int sass_binary_write(const char *path, const unsigned long long *low, co
             for (unsigned int byte = 0u; byte < 8u; byte += 1u)
             {
                 // one byte of the word, the lowest first
-                written = written && (platform_file_char_put((int)((words[word] >> (8u * byte)) & 0xffULL), file) !=
-                                      PLATFORM_FILE_END);
+                s_binary[size] = (unsigned char)((words[word] >> (8u * byte)) & 0xffULL);
+                size += 1ULL;
             }
         }
     }
-    return (platform_file_close(file) == 0) && written;
+    return qry_member_tool_written(path, s_binary, size, read, room) != 0ULL;
 }
 
 static SassListing s_sass_decoded;
@@ -353,7 +369,8 @@ static int sass_decode_pass(const char *architecture, const char *path, const un
         mmgr_line_put(&buffer_line, ".out");
         (void)mmgr_line_finish(&buffer_line);
     }
-    if (!sass_binary_write(binary, low, high, chosen, count))
+    char read[1024];
+    if (!sass_binary_write(binary, low, high, chosen, count, read, sizeof(read)))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -365,7 +382,7 @@ static int sass_decode_pass(const char *architecture, const char *path, const un
         }
         return -1;
     }
-    const char *const command[] = {"nvdisasm", "--binary", architecture, binary, NULL};
+    const char *const command[] = {"nvdisasm", "--binary", architecture, read, NULL};
     const int status = sass_run(command, output);
     if (status != 0)
     {

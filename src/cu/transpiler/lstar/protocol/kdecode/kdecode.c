@@ -141,10 +141,28 @@ int program_main(int count, char **words)
             read = kdecode_table(words[given], table, raw, from, to, slice) && read;
             continue;
         }
-        if (!qry_member_file_blob(words[given], &bytes, &size) || (size < KREP_HEAD_BYTES) ||
-            (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = KREP_MAGIC, .bytes = 8u) != 0))
+        // In a run, the file is as the run stores it. With no run, the call maps the disk's file and does not copy it.
+        // A run given whole can be larger than the pool of the program
+        const int mapped = (qry_member_run() == NULL);
+        if (mapped)
         {
-            const int ran = kdecode_run_whole(bytes, size);
+            bytes = qry_member_file_mapped(words[given], &size);
+        }
+        const int found = mapped ? (bytes != NULL) : qry_member_file_blob(words[given], &bytes, &size);
+        const int k_file = found && (size >= KREP_HEAD_BYTES) &&
+                           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = bytes, .other = KREP_MAGIC, .bytes = 8u) == 0);
+        char type[4];
+        if (k_file)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = type, .src = bytes + 8u, .bytes = 4u);
+        }
+        const int ran = !k_file && found && kdecode_run_whole(bytes, size);
+        if (mapped && (bytes != NULL))
+        {
+            qry_member_file_unmapped(bytes, size);
+        }
+        if (!k_file)
+        {
             kdecode_displayed_passed(1);
             mmgr_line_put(&s_displayed, "orior_kdecode: ");
             mmgr_line_put(&s_displayed, words[given]);
@@ -153,8 +171,6 @@ int program_main(int count, char **words)
             read = 0;
             continue;
         }
-        char type[4];
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = type, .src = bytes + 8u, .bytes = 4u);
         char error[1400];
         if (!raw && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = type, .other = KQR_TYPE, .bytes = 4u) == 0))
         {

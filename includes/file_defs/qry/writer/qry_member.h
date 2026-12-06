@@ -120,9 +120,10 @@ extern "C"
     // holds the file
     int qry_member_file(const char *path, const QryRecord **record);
 
-    // the name of the file at `path` in the run, its path from the top of the tree, where it is in `path`. The result
-    // is NULL where there is no run, or where the path is outside the top
-    const char *qry_member_file_name(const char *path);
+    // The name of the file at `path` in the run, into `name`, which has room for `room`. The name is the path from the
+    // top of the tree, with `/` at each separator. On Windows, `\` is a separator as `/` is. The result is 1, or 0
+    // where there is no run, where the path is outside the top, or where the name does not fit
+    int qry_member_file_name(const char *path, char *name, size_t room);
 
     // The blob of the file at `path` as the run stores it (qry_member_file), where it is, and its bytes. With no run,
     // the disk's file read into a cell that lives as long as the process, and the file stays free to write. The result
@@ -148,6 +149,18 @@ extern "C"
     // stream holds the bytes. It is 0 where the call cannot get the stream: no run, or a name with `/`, `\` or `:`
     unsigned long long qry_member_streamed(const char *name, const void *bytes, unsigned long long size, char *path,
                                            size_t room);
+
+    // The `size` bytes at `bytes`, written as the file at `path` for a program that reads its input only from the
+    // path of a file. In a run, the bytes go into the stream named for the last part of `path` (qry_member_streamed).
+    // With no run, the file goes whole onto the disk at `path`. The path that the program reads goes into `read`,
+    // which has room for `room`. The result is the time of the write, or 0 where the bytes did not go in
+    unsigned long long qry_member_tool_written(const char *path, const void *bytes, unsigned long long size, char *read,
+                                               size_t room);
+
+    // The path at which a program reads the file at `path`, into `read`, which has room for `room`. Where the run holds
+    // a stream named for the last part of `path` (qry_member_tool_written), the path is the stream's. Otherwise it is
+    // `path`. The result is 1, or 0 where the path does not fit
+    int qry_member_tool_path(const char *path, char *read, size_t room);
 
     // the place plus 1 of the panic on the line, 0 while the line is quiet
     unsigned long long qry_member_panicked(void);

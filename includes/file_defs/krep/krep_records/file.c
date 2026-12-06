@@ -144,8 +144,8 @@ static unsigned long long krep_filed(const KrepFile *file, const char *path, Who
     }
     const unsigned long long time =
         verba_finis.ok(&(VerbaFinisCfg){.cap = room, .at = text}) ? qry_member_filed(path, s_text_bytes, text) : 0ULL;
-    const char *const name = qry_member_file_name(path);
-    if ((time != 0ULL) && (name != NULL))
+    char name[QRY_NAME_MAX_LEN + 1u];
+    if ((time != 0ULL) && qry_member_file_name(path, name, sizeof(name)))
     {
         // the file's row of the table files (files.oracle.tsv): the who that wrote it, its record and its name
         unsigned long long row[4] = {
@@ -305,8 +305,8 @@ int krep_record_set(KrepFile *file, unsigned int at, const unsigned long long *w
 int krep_tabled_by(KrepFile *file, QryShared *buffer, const char *table, const char *path, Who who)
 {
     file->key = 0ULL;
-    const char *const name = qry_member_file_name(path);
-    if ((buffer == NULL) || (name == NULL))
+    char name[QRY_NAME_MAX_LEN + 1u];
+    if ((buffer == NULL) || !qry_member_file_name(path, name, sizeof(name)))
     {
         return 0;
     }

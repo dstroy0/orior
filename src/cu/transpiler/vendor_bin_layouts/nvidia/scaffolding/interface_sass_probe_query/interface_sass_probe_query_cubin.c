@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_sass_probe_query_cubin.c: the container, checked safe and run. Also its answers first and whole and by the
 // toolchain, the environment, and the clock. Last, a query's text and name, and the loop or the time preferred.
+#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -23,7 +24,10 @@ static unsigned char s_safe_image[SASS_SAFE_CUBIN];
 
 int sass_cubin_safe(const SassProbe *probe, const char *path)
 {
-    PlatformFile *const file = platform_file_open(path, "rb");
+    // the cubin where the run holds it as a stream, or at `path` (qry_member_tool_path)
+    char resolved[1024];
+    PlatformFile *const file =
+        qry_member_tool_path(path, resolved, sizeof(resolved)) ? platform_file_open(resolved, "rb") : NULL;
     const size_t size = (file != NULL) ? platform_file_read_items(s_safe_image, 1u, sizeof(s_safe_image), file) : 0u;
     if (file != NULL)
     {
@@ -68,9 +72,15 @@ static int sass_cubin_run(const SassProbe *probe, const char *path, unsigned int
         mmgr_line_hex(&buffer_line, first, 8u);
         (void)mmgr_line_finish(&buffer_line);
     }
+    // the prober reads the cubin where the run holds it as a stream, or at `path` (qry_member_tool_path)
+    char read[1024];
+    if (!qry_member_tool_path(path, read, sizeof(read)))
+    {
+        return 0;
+    }
     // one case of eight words, none of the other seven zero, so that the call never queries a question that divides for
     // a zero divisor
-    const char *const command[] = {probe->prober, "run",      path,       first_word, "00000007", "00000003",
+    const char *const command[] = {probe->prober, "run",      read,       first_word, "00000007", "00000003",
                                    "00000005",    "00000002", "00000009", "00000001", "00000004", NULL};
     const int status = sass_run(command, output);
     const char *const line = (status == 0) ? EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = sass_output(),

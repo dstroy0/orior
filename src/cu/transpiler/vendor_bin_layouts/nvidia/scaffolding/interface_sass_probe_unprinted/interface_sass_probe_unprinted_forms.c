@@ -17,7 +17,7 @@ typedef struct
 
 // question `number`, probed at every value of its field. The call prints the answer of each value and writes it into
 // `record`. The return is how many values answered as printed, or -1 where the call did not put the question
-int unprinted_query(const UnprintedQuestion *question, unsigned int number, PlatformFile *record)
+int unprinted_query(const UnprintedQuestion *question, unsigned int number, VerbaLinea *record)
 {
     // the field's bits as the record names them, none where the question turns no bit and runs its instruction as
     // the assembler wrote it
@@ -57,13 +57,13 @@ int unprinted_query(const UnprintedQuestion *question, unsigned int number, Plat
             platform_line_out_ended();
         }
         {
-            mmgr_line_put(platform_file_line(record), "| ");
-            mmgr_line_decimal(platform_file_line(record), number, 1u);
-            mmgr_line_put(platform_file_line(record), " | `");
-            mmgr_line_put(platform_file_line(record), question->turned);
-            mmgr_line_put(platform_file_line(record), "` | ");
-            mmgr_line_put(platform_file_line(record), span);
-            mmgr_line_put(platform_file_line(record), " | not put | | |\n");
+            mmgr_line_put(record, "| ");
+            mmgr_line_decimal(record, number, 1u);
+            mmgr_line_put(record, " | `");
+            mmgr_line_put(record, question->turned);
+            mmgr_line_put(record, "` | ");
+            mmgr_line_put(record, span);
+            mmgr_line_put(record, " | not put | | |\n");
         }
         return -1;
     }
@@ -155,20 +155,20 @@ int unprinted_query(const UnprintedQuestion *question, unsigned int number, Plat
             platform_line_out_ended();
         }
         {
-            mmgr_line_put(platform_file_line(record), "| ");
-            mmgr_line_decimal(platform_file_line(record), number, 1u);
-            mmgr_line_put(platform_file_line(record), " | `");
-            mmgr_line_put(platform_file_line(record), question->turned);
-            mmgr_line_put(platform_file_line(record), "` | ");
-            mmgr_line_put(platform_file_line(record), span);
-            mmgr_line_put(platform_file_line(record), fixed);
-            mmgr_line_put(platform_file_line(record), " | ");
-            mmgr_line_put(platform_file_line(record), value_text);
-            mmgr_line_put(platform_file_line(record), " | ");
-            mmgr_line_put(platform_file_line(record), digits);
-            mmgr_line_put(platform_file_line(record), " | ");
-            mmgr_line_put(platform_file_line(record), reading);
-            mmgr_line_put(platform_file_line(record), " |\n");
+            mmgr_line_put(record, "| ");
+            mmgr_line_decimal(record, number, 1u);
+            mmgr_line_put(record, " | `");
+            mmgr_line_put(record, question->turned);
+            mmgr_line_put(record, "` | ");
+            mmgr_line_put(record, span);
+            mmgr_line_put(record, fixed);
+            mmgr_line_put(record, " | ");
+            mmgr_line_put(record, value_text);
+            mmgr_line_put(record, " | ");
+            mmgr_line_put(record, digits);
+            mmgr_line_put(record, " | ");
+            mmgr_line_put(record, reading);
+            mmgr_line_put(record, " |\n");
         }
     }
     {
@@ -557,11 +557,11 @@ static void unprinted_form_run(const unsigned int *places, unsigned int copies, 
 // operands filled (unprinted_form_text), UNPRINTED_COPIES copies to a cubin. It probes each unprinted run at its values
 // against what the own bits of the form answer. There is a row of `record` for each run probed, and for each form not
 // probed
-void unprinted_forms(PlatformFile *record)
+void unprinted_forms(VerbaLinea *record)
 {
     {
         mmgr_line_put(
-            platform_file_line(record),
+            record,
             "# Every form's unprinted operands, probed on the part\n\nWritten by `interface_sass_probe_unprinted` "
             "(`interface_sass_unprinted.sh --forms`) whole on every run. Each form containing a run of an operand it "
             "does not print is written with its operands filled: its result R8, P0 or UR6, registers it reads R0 and "
@@ -570,11 +570,10 @@ void unprinted_forms(PlatformFile *record)
             "its address the answer's third word, R4 with 0x8 added, a register before the address R10 and one after "
             "it R0 and R6, and answers four words: the third word loaded back, the word it found, the third word, and "
             "0. Every cubin declares ");
-        mmgr_line_decimal(platform_file_line(record), UNPRINTED_REGISTERS, 1u);
-        mmgr_line_put(platform_file_line(record),
-                      " registers a thread. Each run is probed at every value where it is ");
-        mmgr_line_decimal(platform_file_line(record), UNPRINTED_FIELD_MAX, 1u);
-        mmgr_line_put(platform_file_line(record),
+        mmgr_line_decimal(record, UNPRINTED_REGISTERS, 1u);
+        mmgr_line_put(record, " registers a thread. Each run is probed at every value where it is ");
+        mmgr_line_decimal(record, UNPRINTED_FIELD_MAX, 1u);
+        mmgr_line_put(record,
                       " bits or fewer, else at the form's own value with each bit turned, against what the form's own "
                       "bits answer. A run every value of which answers alike is one the part does not read on that "
                       "question.\n\n| form | probed as | bits | the form contains | its own bits answer | values alike "
@@ -645,13 +644,13 @@ void unprinted_forms(PlatformFile *record)
                 platform_line_out_ended();
             }
             {
-                mmgr_line_put(platform_file_line(record), "| `");
-                mmgr_line_put(platform_file_line(record), form->text);
-                mmgr_line_put(platform_file_line(record), "` | ");
-                mmgr_line_put(platform_file_line(record), written ? instruction : "");
-                mmgr_line_put(platform_file_line(record), " | | | not probed: ");
-                mmgr_line_put(platform_file_line(record), why);
-                mmgr_line_put(platform_file_line(record), " | | |\n");
+                mmgr_line_put(record, "| `");
+                mmgr_line_put(record, form->text);
+                mmgr_line_put(record, "` | ");
+                mmgr_line_put(record, written ? instruction : "");
+                mmgr_line_put(record, " | | | not probed: ");
+                mmgr_line_put(record, why);
+                mmgr_line_put(record, " | | |\n");
             }
             continue;
         }
@@ -690,36 +689,36 @@ void unprinted_forms(PlatformFile *record)
                 platform_line_out_ended();
             }
             {
-                mmgr_line_put(platform_file_line(record), "| `");
-                mmgr_line_put(platform_file_line(record), form->text);
-                mmgr_line_put(platform_file_line(record), "` | `");
-                mmgr_line_put(platform_file_line(record), instruction);
-                mmgr_line_put(platform_file_line(record), "` | ");
-                mmgr_line_decimal(platform_file_line(record), run->first, 1u);
-                mmgr_line_put(platform_file_line(record), "-");
-                mmgr_line_decimal(platform_file_line(record), run->last, 1u);
-                mmgr_line_put(platform_file_line(record), " | ");
-                mmgr_line_put(platform_file_line(record), digits);
-                mmgr_line_put(platform_file_line(record), " | ");
-                mmgr_line_hex(platform_file_line(record), own[0], 8u);
-                mmgr_line_put(platform_file_line(record), " | ");
-                mmgr_line_decimal(platform_file_line(record), tally.alike, 1u);
-                mmgr_line_put(platform_file_line(record), " of ");
-                mmgr_line_decimal(platform_file_line(record), tally.queried, 1u);
-                mmgr_line_put(platform_file_line(record), " | ");
-                mmgr_line_put(platform_file_line(record), tally.otherwise);
-                mmgr_line_put(platform_file_line(record), " |\n");
+                mmgr_line_put(record, "| `");
+                mmgr_line_put(record, form->text);
+                mmgr_line_put(record, "` | `");
+                mmgr_line_put(record, instruction);
+                mmgr_line_put(record, "` | ");
+                mmgr_line_decimal(record, run->first, 1u);
+                mmgr_line_put(record, "-");
+                mmgr_line_decimal(record, run->last, 1u);
+                mmgr_line_put(record, " | ");
+                mmgr_line_put(record, digits);
+                mmgr_line_put(record, " | ");
+                mmgr_line_hex(record, own[0], 8u);
+                mmgr_line_put(record, " | ");
+                mmgr_line_decimal(record, tally.alike, 1u);
+                mmgr_line_put(record, " of ");
+                mmgr_line_decimal(record, tally.queried, 1u);
+                mmgr_line_put(record, " | ");
+                mmgr_line_put(record, tally.otherwise);
+                mmgr_line_put(record, " |\n");
             }
         }
     }
     {
-        mmgr_line_put(platform_file_line(record), "\n");
-        mmgr_line_decimal(platform_file_line(record), forms, 1u);
-        mmgr_line_put(platform_file_line(record), " forms contain an unprinted run, ");
-        mmgr_line_decimal(platform_file_line(record), queried, 1u);
-        mmgr_line_put(platform_file_line(record), " probed, ");
-        mmgr_line_decimal(platform_file_line(record), unread, 1u);
-        mmgr_line_put(platform_file_line(record), " runs answering alike at every value probed.\n");
+        mmgr_line_put(record, "\n");
+        mmgr_line_decimal(record, forms, 1u);
+        mmgr_line_put(record, " forms contain an unprinted run, ");
+        mmgr_line_decimal(record, queried, 1u);
+        mmgr_line_put(record, " probed, ");
+        mmgr_line_decimal(record, unread, 1u);
+        mmgr_line_put(record, " runs answering alike at every value probed.\n");
     }
     {
         VerbaLinea *const output_line = platform_line_out();

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // schedule.c: the schedule. That is what an instruction waits on, the same operation, what is behind later or earlier,
 // an instruction followed, and the container read. Then the stalls, the operations by count, and the record written
+#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -236,11 +237,11 @@ static int scheduler_by_count(const void *left, const void *right)
 // the record: every operation by how often NVIDIA wrote it, and the readings gathered from them
 int scheduler_record(const char *path)
 {
-    PlatformFile *const out = platform_file_open(path, "wb");
-    if (out == NULL)
-    {
-        return 0;
-    }
+    // The record grows over every operation, thus it is on the movable tier. It goes whole to the run's writer at the
+    // end
+    PlatformText record;
+    platform_text_begun(&record, SCHEDULER_RECORD_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    VerbaLinea *const out = &record.line;
     {
         // the room of the sort, on the temporary tier, which goes back as the sort ends
         void *const sort_room =
@@ -251,28 +252,28 @@ int scheduler_record(const char *path)
         platform_cell_released(sort_room, platform_place_g_program_owner);
     }
     {
-        mmgr_line_put(platform_file_line(out), "# The scheduler's bits NVIDIA's compiler writes\n\n");
+        mmgr_line_put(out, "# The scheduler's bits NVIDIA's compiler writes\n\n");
     }
     {
-        mmgr_line_put(platform_file_line(out),
+        mmgr_line_put(out,
                       "Written by `monolith_scheduler.sh` whole on every run. Every CUDA source of the tree is built "
                       "by NVIDIA's compiler for one part, each cubin's code sections are read from the ELF, each "
                       "instruction is named by our reader through the machine file and its bits 105 to 127 read "
                       "through the fields the machine file names. No listing is read and no disassembler is run.\n\n");
     }
     {
-        mmgr_line_decimal(platform_file_line(out), s_cubins, 1u);
-        mmgr_line_put(platform_file_line(out), " cubins, ");
-        mmgr_line_decimal(platform_file_line(out), s_instructions, 1u);
-        mmgr_line_put(platform_file_line(out), " instructions, ");
-        mmgr_line_decimal(platform_file_line(out), s_unread, 1u);
-        mmgr_line_put(platform_file_line(out), " no form reads, ");
-        mmgr_line_decimal(platform_file_line(out), s_operations, 1u);
-        mmgr_line_put(platform_file_line(out), " operations.\n\n");
+        mmgr_line_decimal(out, s_cubins, 1u);
+        mmgr_line_put(out, " cubins, ");
+        mmgr_line_decimal(out, s_instructions, 1u);
+        mmgr_line_put(out, " instructions, ");
+        mmgr_line_decimal(out, s_unread, 1u);
+        mmgr_line_put(out, " no form reads, ");
+        mmgr_line_decimal(out, s_operations, 1u);
+        mmgr_line_put(out, " operations.\n\n");
     }
     {
         mmgr_line_put(
-            platform_file_line(out),
+            out,
             "An operation's soonest read is the fewest cycles, its stalls summed, between it and the first instruction "
             "that reads the register it writes, over every place it sets no write barrier and no later one blocks it. "
             "Readers waiting count the first readers of a register it writes with a write barrier where a wait on that "
@@ -285,7 +286,7 @@ int scheduler_record(const char *path)
             "a read barrier, against the places a form was found.\n\n");
     }
     {
-        mmgr_line_put(platform_file_line(out),
+        mmgr_line_put(out,
                       "| operation | written | stalls | write barrier | read barrier | waits | soonest read | readers "
                       "waiting | behind a later one | behind an earlier one | machine file write | machine file read "
                       "|\n|---|---|---|---|---|---|---|---|---|---|---|---|\n");
@@ -327,39 +328,42 @@ int scheduler_record(const char *path)
             (void)mmgr_line_finish(&buffer_line);
         }
         {
-            mmgr_line_put(platform_file_line(out), "| `");
-            mmgr_line_put(platform_file_line(out), operation->name);
-            mmgr_line_put(platform_file_line(out), "` | ");
-            mmgr_line_decimal(platform_file_line(out), operation->count, 1u);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_put(platform_file_line(out), stalls);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_decimal(platform_file_line(out), operation->write_barriers, 1u);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_decimal(platform_file_line(out), operation->read_barriers, 1u);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_decimal(platform_file_line(out), operation->waits, 1u);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_put(platform_file_line(out), soonest);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_decimal(platform_file_line(out), operation->readers_waiting, 1u);
-            mmgr_line_put(platform_file_line(out), " of ");
-            mmgr_line_decimal(platform_file_line(out), operation->readers_waiting + operation->readers_not_waiting, 1u);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_decimal(platform_file_line(out), operation->readers_behind_later, 1u);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_put(platform_file_line(out), earlier);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_decimal(platform_file_line(out), operation->machine_barriers, 1u);
-            mmgr_line_put(platform_file_line(out), " of ");
-            mmgr_line_decimal(platform_file_line(out), operation->machine_formed, 1u);
-            mmgr_line_put(platform_file_line(out), " | ");
-            mmgr_line_decimal(platform_file_line(out), operation->machine_read_barriers, 1u);
-            mmgr_line_put(platform_file_line(out), " of ");
-            mmgr_line_decimal(platform_file_line(out), operation->machine_formed, 1u);
-            mmgr_line_put(platform_file_line(out), " |\n");
+            mmgr_line_put(out, "| `");
+            mmgr_line_put(out, operation->name);
+            mmgr_line_put(out, "` | ");
+            mmgr_line_decimal(out, operation->count, 1u);
+            mmgr_line_put(out, " | ");
+            mmgr_line_put(out, stalls);
+            mmgr_line_put(out, " | ");
+            mmgr_line_decimal(out, operation->write_barriers, 1u);
+            mmgr_line_put(out, " | ");
+            mmgr_line_decimal(out, operation->read_barriers, 1u);
+            mmgr_line_put(out, " | ");
+            mmgr_line_decimal(out, operation->waits, 1u);
+            mmgr_line_put(out, " | ");
+            mmgr_line_put(out, soonest);
+            mmgr_line_put(out, " | ");
+            mmgr_line_decimal(out, operation->readers_waiting, 1u);
+            mmgr_line_put(out, " of ");
+            mmgr_line_decimal(out, operation->readers_waiting + operation->readers_not_waiting, 1u);
+            mmgr_line_put(out, " | ");
+            mmgr_line_decimal(out, operation->readers_behind_later, 1u);
+            mmgr_line_put(out, " | ");
+            mmgr_line_put(out, earlier);
+            mmgr_line_put(out, " | ");
+            mmgr_line_decimal(out, operation->machine_barriers, 1u);
+            mmgr_line_put(out, " of ");
+            mmgr_line_decimal(out, operation->machine_formed, 1u);
+            mmgr_line_put(out, " | ");
+            mmgr_line_decimal(out, operation->machine_read_barriers, 1u);
+            mmgr_line_put(out, " of ");
+            mmgr_line_decimal(out, operation->machine_formed, 1u);
+            mmgr_line_put(out, " |\n");
         }
     }
-    platform_file_close(out);
-    return 1;
+    const char *const bytes = platform_text_bytes(&record);
+    const int filed =
+        mmgr_line_ok(out) && (bytes != NULL) && (qry_member_written(path, bytes, platform_text_size(&record)) != 0ULL);
+    platform_text_ended(&record);
+    return filed;
 }

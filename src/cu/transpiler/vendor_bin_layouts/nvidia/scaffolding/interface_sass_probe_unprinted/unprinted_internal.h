@@ -200,7 +200,7 @@ void unprinted_place_write(unsigned char *code, unsigned int place, const Unprin
                            unsigned int fixed_count, unsigned int first, unsigned int bits, unsigned long long value);
 int unprinted_run(const unsigned char *code, unsigned long long code_size, unsigned int *answered, char *ended,
                   size_t room);
-int unprinted_query(const UnprintedQuestion *question, unsigned int number, PlatformFile *record);
-void unprinted_forms(PlatformFile *record);
+int unprinted_query(const UnprintedQuestion *question, unsigned int number, VerbaLinea *record);
+void unprinted_forms(VerbaLinea *record);
 
 #endif

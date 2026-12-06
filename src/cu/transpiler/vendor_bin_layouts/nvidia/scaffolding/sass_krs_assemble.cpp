@@ -29,6 +29,7 @@ extern "C"
 }
 
 #include "../../../../../../includes/file_defs/krs/ruleset_flat.h"
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -353,8 +354,14 @@ int program_main(int count, char **arguments)
 {
     const char *const ruleset = (count > 1) ? arguments[1] : "src/cu/transpiler/lstar/protocol/table/sass.krs";
     const char *const path = (count > 2) ? arguments[2] : "src/cu/transpiler/lstar/protocol/table/sm_86.khw";
-    // the writing of every form that assembled, stored where a third argument names a file for it
-    PlatformFile *const output_file = (count > 3) ? platform_file_open(arguments[3], "w") : NULL;
+    // The writing of every form that assembled, kept where a third argument names a file for it. The text grows over
+    // every form, thus it is on the movable tier. It goes whole to the run's writer at the end
+    PlatformText output;
+    VerbaLinea *const output_file = (count > 3) ? &output.line : NULL;
+    if (output_file != NULL)
+    {
+        platform_text_begun(&output, KRS_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    }
     static SassMachine machine;
     if (!sass_machine_read(&machine, path))
     {
@@ -418,9 +425,8 @@ int program_main(int count, char **arguments)
             assembled += 1u;
             if (output_file != NULL)
             {
-                (void)mmgr_line_put_n(platform_file_line(output_file), bytes, length);
-                mmgr_line_put(platform_file_line(output_file),
-                              ((length != 0u) && (bytes[length - 1u] == '\n')) ? "" : "\n");
+                (void)mmgr_line_put_n(output_file, bytes, length);
+                mmgr_line_put(output_file, ((length != 0u) && (bytes[length - 1u] == '\n')) ? "" : "\n");
             }
         }
         else if (outcome == KRS_NO_INSTRUCTION)
@@ -456,13 +462,25 @@ int program_main(int count, char **arguments)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
+    int filed = 1;
     if (output_file != NULL)
     {
-        platform_file_close(output_file);
+        const char *const output_bytes = platform_text_bytes(&output);
+        filed = mmgr_line_ok(output_file) && (output_bytes != NULL) &&
+                (qry_member_written(arguments[3], output_bytes, platform_text_size(&output)) != 0ULL);
+        platform_text_ended(&output);
+    }
+    if (!filed)
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, arguments[3]);
+        mmgr_line_put(output_line, " could not be written");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
     }
     platform_text_ended(&whole);
     platform_text_ended(&wrote);
     platform_text_ended(&labels);
     platform_cell_released(forms, platform_place_g_program_owner);
-    return (refused == 0u) ? 0 : 1;
+    return ((refused == 0u) && filed) ? 0 : 1;
 }

@@ -147,6 +147,30 @@ void test_a_file_read_with_no_run_is_written_again_in_its_place(void)
     CLI_TEST_ASSERT_TEXT("defg", s_out, size);
 }
 
+void test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    char read[CLI_PATH_MAX_LEN];
+    char again[CLI_PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    cli_unity_folder("qry_tool", folder);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "tool.cubin", .joined = path);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_tool_written(path, "abc", 3ULL, read, sizeof(read)));
+    TEST_ASSERT_EQUAL_STRING(path, read);
+    TEST_ASSERT_TRUE(qry_member_tool_path(path, again, sizeof(again)));
+    TEST_ASSERT_EQUAL_STRING(path, again);
+    TEST_ASSERT_TRUE(platform_file_read(read, s_out, sizeof(s_out), &size));
+    CLI_TEST_ASSERT_TEXT("abc", s_out, size);
+}
+
+void test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused(void)
+{
+    char read[4];
+    TEST_ASSERT_FALSE(qry_member_tool_path("folder/tool.cubin", read, sizeof(read)));
+    TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_tool_written("folder/tool.cubin", "abc", 3ULL, read, sizeof(read)));
+}
+
 void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
 {
     char folder[CLI_PATH_MAX_LEN];
@@ -158,6 +182,8 @@ void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
     TEST_ASSERT_TRUE(qry_writer_stream_put(qry, "listing", 7u, (const unsigned char *)"abcd", 4ULL));
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
+    TEST_ASSERT_TRUE(platform_file_size(stream, &size));
+    TEST_ASSERT_EQUAL_UINT64(4ULL, size);
     TEST_ASSERT_TRUE(platform_file_read(stream, s_out, sizeof(s_out), &size));
     CLI_TEST_ASSERT_TEXT("abcd", s_out, size);
     TEST_ASSERT_TRUE(platform_file_read(qry, s_out, sizeof(s_out), &size));

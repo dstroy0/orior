@@ -4,6 +4,7 @@
 // tools. This is the other direction: it puts own instructions of the interface into a cubin that the part will load
 // and run. A cubin that the toolchain built serves as the pattern for everything that an ELF carries and no
 // instruction states
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../cubin_write.h"
 #include "../sass_assemble.h"
@@ -22,11 +23,13 @@ static unsigned char s_code[SASS_CODE_BYTES];
 static char s_text[SASS_TEXT_BYTES];
 static unsigned int s_exits[SASS_EXITS];
 
-// `path` read whole into `bytes`, which has room for `room` of them. The return is how many the call read, 0 where the
-// read failed
+// `path` read whole into `bytes`, which has room for `room` of them. Where the run holds a stream of the file, the
+// call reads the stream (qry_member_tool_path). The return is how many the call read, 0 where the read failed
 static unsigned long long sass_file_read(const char *path, unsigned char *bytes, unsigned long long room)
 {
-    PlatformFile *const file = platform_file_open(path, "rb");
+    char resolved[1024];
+    PlatformFile *const file =
+        qry_member_tool_path(path, resolved, sizeof(resolved)) ? platform_file_open(resolved, "rb") : NULL;
     if (file == NULL)
     {
         {
@@ -44,12 +47,13 @@ static unsigned long long sass_file_read(const char *path, unsigned char *bytes,
     return read;
 }
 
+// `size` bytes at `bytes`, written as the file at `path` that a tool reads: a stream in a run, the disk's file with no
+// run (qry_member_tool_written). The return is 1, or 0 where the write failed
 static int sass_file_write(const char *path, const unsigned char *bytes, unsigned long long size)
 {
-    PlatformFile *const file = platform_file_open(path, "wb");
-    const int written = (file != NULL) && (platform_file_write_items(bytes, 1u, (size_t)size, file) == size);
-    const int closed = (file != NULL) && (platform_file_close(file) == 0);
-    if (!written || !closed)
+    char read[1024];
+    const int written = (qry_member_tool_written(path, bytes, size, read, sizeof(read)) != 0ULL);
+    if (!written)
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  cubin: ");
@@ -58,7 +62,7 @@ static int sass_file_write(const char *path, const unsigned char *bytes, unsigne
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    return written && closed;
+    return written;
 }
 
 unsigned int sass_cubin_text(const char *folder, const char *name, char *text, unsigned int room)
@@ -80,7 +84,8 @@ unsigned int sass_cubin_text(const char *folder, const char *name, char *text, u
     }
     s_listing[listing_size] = '\0';
     const unsigned int text_size = sass_text_read((const char *)s_listing, "interface_probe", text, room);
-    // the text that the listing turned back into, stored beside it for a reader
+    // The text that the listing turned back into goes beside the listing for a reader. A later program reads it on the
+    // disk (interface_sass_unprinted.sh). Thus it goes through the run as a file and not as a stream
     {
         VerbaLinea buffer_line = mmgr_line_over(path, sizeof(path));
         mmgr_line_put(&buffer_line, folder);
@@ -89,7 +94,7 @@ unsigned int sass_cubin_text(const char *folder, const char *name, char *text, u
         mmgr_line_put(&buffer_line, ".text");
         (void)mmgr_line_finish(&buffer_line);
     }
-    sass_file_write(path, (const unsigned char *)text, text_size);
+    (void)qry_member_written(path, text, text_size);
     return text_size;
 }
 

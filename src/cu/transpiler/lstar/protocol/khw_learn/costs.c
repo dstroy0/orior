@@ -91,10 +91,11 @@ unsigned int khw_costs_queried(const char *path)
     // The forms that write a word come from the carried-in file alone
     const unsigned char *machine = NULL;
     unsigned long long machine_size = 0ULL;
-    const char *const machine_name = qry_member_file_name(s_path);
-    const size_t named = (machine_name != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_name,
-                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR)
-                                                : 0u;
+    char machine_name[QRY_NAME_MAX_LEN + 1u];
+    const size_t named =
+        qry_member_file_name(s_path, machine_name, sizeof(machine_name))
+            ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = machine_name, .cap = PLATFORM_TEXT_TO_TERMINATOR)
+            : 0u;
     unsigned long long read_at = 0ULL;
     const QryRecord *record = NULL;
     while ((named != 0u) && (machine == NULL) && qry_member_read(&read_at, &record))

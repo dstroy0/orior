@@ -160,11 +160,12 @@ static unsigned char s_links[QRY_WRITER_RING_BYTES / 2ULL];
 // head row `key`, the file's bytes written from the rows of its table
 static int written_from(const char *path, unsigned long long key)
 {
-    const char *const name = qry_member_file_name(path);
+    char name[QRY_NAME_MAX_LEN + 1u];
+    const int named = qry_member_file_name(path, name, sizeof(name));
     const QryRecord *record = NULL;
     const unsigned long long size = qry_member_gathered(TABLE_LINKS, s_links, sizeof(s_links));
     const unsigned char *const bytes = s_links;
-    if ((name == NULL) || !qry_member_latest(name, &record, NULL) || (size == QRY_MEMBER_UNREAD))
+    if (!named || !qry_member_latest(name, &record, NULL) || (size == QRY_MEMBER_UNREAD))
     {
         return 0;
     }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // probe.c: the probe. It holds a file read and written, bits and words read and written, the binary and the text, and
 // the kernel. Also a place found and written, and one question run on the part.
+#include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
@@ -39,12 +40,13 @@ unsigned long long unprinted_file_read(const char *path, unsigned char *bytes, u
     return read;
 }
 
-static int unprinted_file_write(const char *path, const unsigned char *bytes, unsigned long long size)
+// `size` bytes at `bytes`, written as the file at `path` that the runner reads: a stream in a run, the disk's file with
+// no run (qry_member_tool_written). The path that the runner reads goes into `read`, which has room for `room`. The
+// return is 1, or 0 where the write failed
+static int unprinted_file_write(const char *path, const unsigned char *bytes, unsigned long long size, char *read,
+                                size_t room)
 {
-    PlatformFile *const file = platform_file_open(path, "wb");
-    const int written = (file != NULL) && (platform_file_write_items(bytes, 1u, (size_t)size, file) == size);
-    const int closed = (file != NULL) && (platform_file_close(file) == 0);
-    return written && closed;
+    return qry_member_tool_written(path, bytes, size, read, room) != 0ULL;
 }
 
 // `bits` bits of `value` written into the encoding at `first`, the two words taken as one of 128 bits
@@ -207,7 +209,9 @@ int unprinted_run(const unsigned char *code, unsigned long long code_size, unsig
         mmgr_line_put(&buffer_line, "/unprinted.cubin");
         (void)mmgr_line_finish(&buffer_line);
     }
-    if (!cubin_write(&written, s_cubin, sizeof(s_cubin), &size) || !unprinted_file_write(cubin, s_cubin, size))
+    char read[1024];
+    if (!cubin_write(&written, s_cubin, sizeof(s_cubin), &size) ||
+        !unprinted_file_write(cubin, s_cubin, size, read, sizeof(read)))
     {
         {
             VerbaLinea buffer_line = mmgr_line_over(ended, room);
@@ -239,9 +243,10 @@ int unprinted_run(const unsigned char *code, unsigned long long code_size, unsig
         (void)mmgr_line_finish(&buffer_line);
     }
     // one case of eight words, none of the other seven zero, the case that every question of the probe tests over
-    const char *const command[] = {s_runner,   "run",      cubin,      "0000000b", "00000007", "00000003",
+    const char *const command[] = {s_runner,   "run",      read,       "0000000b", "00000007", "00000003",
                                    "00000005", "00000002", "00000009", "00000001", "00000004", NULL};
-    const InterfaceProbe probe = {command, output, UNPRINTED_LIMIT};
+    // the output joins in s_output, and goes to `output` as a file through the run once the runner ends
+    const InterfaceProbe probe = {command, NULL, UNPRINTED_LIMIT};
     InterfaceAnswer answer;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);
     answer.output = s_output;
@@ -257,6 +262,8 @@ int unprinted_run(const unsigned char *code, unsigned long long code_size, unsig
         }
         return 0;
     }
+    char output_read[1024];
+    (void)qry_member_tool_written(output, s_output, answer.output_bytes, output_read, sizeof(output_read));
     const char *const line =
         EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = s_output, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                    .other = "answered ", .other_cap = PLATFORM_TEXT_TO_TERMINATOR, .ci = EMBED_FALSE);
