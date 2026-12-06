@@ -198,9 +198,10 @@ EMBED_INLINE void cli_step(const HighlightLineCtx *args)
     const char *name = switching ? (args->next + sizeof(s_switch) - 1u) : args->next;
     name += EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = name, .at = 0ULL,
                        .size = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .set = "@");
-    if (args->coloring->depth < CLI_HIGHLIGHT_STACK)
+    // a reader's plugin gives its grammar, and a state past a name's room goes on no row, as a full stack takes none
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_NAME_MAX_LEN});
+    if ((args->coloring->depth < CLI_HIGHLIGHT_STACK) && (length < CLI_NAME_MAX_LEN))
     {
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES});
         memor.cpy(
             &(MemoriaCfg){.dst = args->work_state->stack[args->coloring->depth], .src = name, .bytes = length + 1u});
         args->coloring->state_at[args->coloring->depth] = EMBED_CALL(

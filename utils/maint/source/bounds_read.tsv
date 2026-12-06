@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 54
+# unread ceiling: 43
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -106,27 +106,26 @@ ui/cli/src/editor/archive_path.c	cli_archive_list	prefix	args->path	1	bounded	e5
 ui/cli/src/editor/bridge.c	cli_file_each	files->file[files->count].name	args->name	1	bounded	5c0de1f2050ed721	the check above refuses a name of CLI_NAME_MAX_LEN or more, the room of each name
 ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->index.path	args->path	1	bounded	7a368f10d423019e	index.path is CLI_PATH_MAX_LEN, and both callers pass a CLI_PATH_MAX_LEN path: a line that files_read.c joins, and the terminal tab's field
 ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->path	args->path	1	bounded	230d54573691d394	one->path is CLI_PATH_MAX_LEN, and both callers pass a CLI_PATH_MAX_LEN path: a line that files_read.c joins, and the terminal tab's field
-ui/cli/src/editor/document_branch_color.c	branch_find	text	leaves->ended	1	unread	-	no one read it yet
-ui/cli/src/editor/document_branch_reads.c	colored_by_owned	one->grammar	args->grammar	1	unread	-	no one read it yet
+ui/cli/src/editor/document_branch_color.c	branch_find	text	leaves->ended	1	bounded	89a82d52e460123a	the record's words count ended, and the check above refuses a record past found_capacity
+ui/cli/src/editor/document_branch_reads.c	colored_by_owned	one->grammar	args->grammar	1	bounded	9722ac21a445f1e8	the check above copies only a grammar below CLI_NAME_MAX_LEN, the room of one->grammar
 ui/cli/src/editor/editorconfig.c	cli_folders_read	relative	inside	1	bounded	f11a357cc1a487f6	inside ends the file's path, and the one caller, the view, refuses a path past a path's room
 ui/cli/src/editor/files_list.c	cli_entry_text_store	args->listing->text + at	args->text	1	bounded	88a3e27c41a43f75	the check just above refuses a text past the listing's capacity
 ui/cli/src/editor/files_list.c	cli_entries_alloc	text	args->listing->text + one->name	1	bounded	f8c2ed0f89f7829a	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/editor/files_list.c	cli_entries_alloc	text + name	args->listing->text + one->path	1	bounded	da03138678dd3be2	the cell holds the sum of the same lengths, measured in the loop above
-ui/cli/src/editor/files_paste.c	cli_paste_free	args->path_out	numbered	1	unread	-	no one read it yet
+ui/cli/src/editor/files_paste.c	cli_paste_free	args->path_out	numbered	1	bounded	8dcc1f721c357744	numbered is a CLI_PATH_MAX_LEN local written by a line, and path_out is written by a line of CLI_PATH_MAX_LEN in the same call
 ui/cli/src/editor/files_paste.c	cli_pending_append	args->pending->text + args->pending->used	args->source	1	bounded	7d9211d7d1883657	the call checks both lengths against the pending text's room just above
 ui/cli/src/editor/files_paste.c	cli_pending_append	args->pending->text + args->pending->used + source_length	args->target	1	bounded	ef10da3f3b5cda61	the call checks both lengths against the pending text's room just above
-ui/cli/src/editor/files_paste.c	cli_pending_name	pending->names + pending->names_used	args->name	1	unread	-	no one read it yet
+ui/cli/src/editor/files_paste.c	cli_pending_name	pending->names + pending->names_used	args->name	1	bounded	dfbaedfe51c82f38	the check above refuses a name past CLI_PENDING_TEXT, the room of names
 ui/cli/src/editor/files_paste.c	cli_paste_walk	from	pair	1	bounded	2f29165d9f3ec1d0	each pair is the walk's paths, path buffers or bounded lines of a path's room
 ui/cli/src/editor/files_paste.c	cli_paste_walk	to	pair + cellul.len(&(CatenaFinitaCfg){.src = pair, .cap = CLI_POOL_BYTES}) + 1	1	bounded	ec98f85e1dfe2925	each pair is the walk's paths, path buffers or bounded lines of a path's room
-ui/cli/src/editor/files_seen.c	walk_pending	cell	args->path	1	unread	-	no one read it yet
-ui/cli/src/editor/files_seen.c	cli_files_ignored_read	input + used	args->paths[at]	1	unread	-	no one read it yet
-ui/cli/src/editor/files_seen.c	cli_files_warm	s_root	args->root	1	unread	-	no one read it yet
-ui/cli/src/editor/highlight_line.c	cli_step	args->work_state->stack[args->coloring->depth]	name	1	unread	-	no one read it yet
+ui/cli/src/editor/files_seen.c	walk_pending	cell	args->path	1	bounded	56c3b9cfbf1fa70c	cell is taken for length plus 1 bytes, measured from the same path the copy takes
+ui/cli/src/editor/files_seen.c	cli_files_ignored_read	input + used	args->paths[at]	1	bounded	db8ce60b04d5a328	input is a cell of the paths' measured lengths and their NULs, and each copy takes its own measure again
+ui/cli/src/editor/files_seen.c	cli_files_warm	s_root	args->root	1	bounded	d2585f21cf94986b	s_root is CLI_PATH_MAX_LEN, and the one path to it passes the window's root from quick open, which checks it for NULL
 ui/cli/src/editor/highlight_store.c	cli_grammar_store	grammar.key	args->key	1	bounded	97aefa235b5d21cd	the check above refuses a key of CLI_NAME_MAX_LEN or more, the room of grammar.key
 ui/cli/src/editor/latex_read.c	cli_tex_names_get	args->file	start + root	1	bounded	27a0a878f5527939	start is a bounded line of a path's room, the room the call writes args->file in
-ui/cli/src/editor/watch.c	cli_change_append	args->changes->text + args->changes->used	args->path	1	unread	-	no one read it yet
-ui/cli/src/editor/watch.c	cli_watch_start	s_watching.root	args->root	1	unread	-	no one read it yet
-ui/cli/src/editor/watch.c	cli_watch_gathered_get	s_watching.root	args->root	1	unread	-	no one read it yet
+ui/cli/src/editor/watch.c	cli_change_append	args->changes->text + args->changes->used	args->path	1	bounded	ba484264808fe054	the check above refuses a path past the bytes of the changes' text
+ui/cli/src/editor/watch.c	cli_watch_start	s_watching.root	args->root	1	bounded	fdfa0475f9ded365	s_watching.root is CLI_PATH_MAX_LEN, and the one caller passes the window's root, CLI_PATH_MAX_LEN
+ui/cli/src/editor/watch.c	cli_watch_gathered_get	s_watching.root	args->root	1	bounded	860d418575395410	s_watching.root is CLI_PATH_MAX_LEN, and root is the tree's by the contract; only test_watch calls it yet
 ui/cli/src/machine/home.c	cli_home_file_ensure	folder	path	1	bounded	f7c74e849d054b0d	folder is CLI_PATH_MAX_LEN, and every path the callers pass is written by a line of CLI_PATH_MAX_LEN: home_by_name, the settings path of window_tabs.c and Maven's settings
 ui/cli/src/machine/report.c	cli_strike	forms[form]	args->found	1	bounded	880d319e933282cd	each form is CLI_PATH_MAX_LEN; found is a home read with the room of a path, a user name of CLI_NAME_MAX_LEN, or the root, root_text of command_line_console.c, CLI_PATH_MAX_LEN
 ui/cli/src/machine/report.c	cli_report_scrub	struck	args->text	1	bounded	bc3932ac6f14bf2c	struck is a cell of length plus 1 bytes, measured from the same text the copy takes
