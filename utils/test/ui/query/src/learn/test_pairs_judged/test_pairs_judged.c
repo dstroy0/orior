@@ -8,6 +8,7 @@
 //
 // test_query_pairs.c: the pairs' modes: the part's name for the vendor's reader, the modes and their targets, the dry
 // carrier's flags first as the carrier reads them, the kernel passed before the frame and the pairs, and the words read
+#include "includes/file_defs/kernel_blob/kernel_blob.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -110,7 +111,8 @@ void test_the_kernels_words(void)
     CLI_TEST_ASSERT_CONTAINS("/table/sm_86.khw", s_words.word_text[1]);
     CLI_TEST_ASSERT_CONTAINS("/nvidia/elf64_nvidia.tsv", s_words.word_text[2]);
     CLI_TEST_ASSERT_CONTAINS("/nvidia/mnemonic_nvidia.tsv", s_words.word_text[3]);
-    TEST_ASSERT_EQUAL_STRING("kernel.bin", s_words.word_text[4]);
+    // the name of the blob that the vendor's writer appends the kernel as, which the frame reads (kernel_blob.h)
+    TEST_ASSERT_EQUAL_STRING(KERNEL_BLOB_NAME, s_words.word_text[4]);
     TEST_ASSERT_EQUAL_STRING("kernel", s_words.word_text[5]);
 }
 

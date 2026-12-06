@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/file_defs/kernel_blob/kernel_blob.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
 
@@ -113,16 +114,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_pairs_judged/test_pairs_judged.c");
-  run_test(test_the_queues_target_is_the_stick, "test_the_queues_target_is_the_stick", 62);
-  run_test(test_the_pairs_targets_are_the_bridge_and_the_machine_file, "test_the_pairs_targets_are_the_bridge_and_the_machine_file", 67);
-  run_test(test_targets_use_forward_slashes_on_every_platform, "test_targets_use_forward_slashes_on_every_platform", 72);
-  run_test(test_the_stalls_target_is_the_machine_file, "test_the_stalls_target_is_the_machine_file", 78);
-  run_test(test_the_costs_targets, "test_the_costs_targets", 83);
-  run_test(test_the_curves_targets_are_its_own_words, "test_the_curves_targets_are_its_own_words", 88);
-  run_test(test_the_register_frame_and_fixed_modes_have_no_targets, "test_the_register_frame_and_fixed_modes_have_no_targets", 94);
-  run_test(test_the_kernels_words, "test_the_kernels_words", 101);
-  run_test(test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs, "test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs", 117);
-  run_test(test_the_kernel_is_not_transferred_before_the_register_mode, "test_the_kernel_is_not_transferred_before_the_register_mode", 124);
+  run_test(test_the_queues_target_is_the_stick, "test_the_queues_target_is_the_stick", 63);
+  run_test(test_the_pairs_targets_are_the_bridge_and_the_machine_file, "test_the_pairs_targets_are_the_bridge_and_the_machine_file", 68);
+  run_test(test_targets_use_forward_slashes_on_every_platform, "test_targets_use_forward_slashes_on_every_platform", 73);
+  run_test(test_the_stalls_target_is_the_machine_file, "test_the_stalls_target_is_the_machine_file", 79);
+  run_test(test_the_costs_targets, "test_the_costs_targets", 84);
+  run_test(test_the_curves_targets_are_its_own_words, "test_the_curves_targets_are_its_own_words", 89);
+  run_test(test_the_register_frame_and_fixed_modes_have_no_targets, "test_the_register_frame_and_fixed_modes_have_no_targets", 95);
+  run_test(test_the_kernels_words, "test_the_kernels_words", 102);
+  run_test(test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs, "test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs", 119);
+  run_test(test_the_kernel_is_not_transferred_before_the_register_mode, "test_the_kernel_is_not_transferred_before_the_register_mode", 126);
 
   return UNITY_END();
 }
