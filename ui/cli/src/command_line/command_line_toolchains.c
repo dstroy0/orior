@@ -268,7 +268,10 @@ EMBED_INLINE int toolchains_install(const CommandLineToolchainsCtx *args)
     VerbaLinea displayed = {displayed_text, sizeof(displayed_text), 0ULL};
     mmgr_line_put(&displayed, "$ ");
     mmgr_line_put(&displayed, setup_line);
-    EMBED_CALL(cli_command_line_text_size_internal.err_line, CliCommandLineTextSizeCtx, .text = displayed_text,
+    // The setup line holds at most CLI_TOOLCHAINS_LINE - 1 bytes, since its finish answered other than 0. With "$ "
+    // before it, it fits the CLI_TOOLCHAINS_LINE + 2 bytes of the displayed line, and so that line is always whole
+    EMBED_CALL(cli_command_line_text_size_internal.err_line, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+               CliCommandLineTextSizeCtx, .text = displayed_text,
                .size = mmgr_line_ok(&displayed) ? displayed.at : 0ULL);
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = path, .size = CLI_PATH_TEXT);
     const PlatformSetting setting = {"PATH", path};
