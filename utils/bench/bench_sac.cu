@@ -22,12 +22,33 @@
  */
 
 #include "../../includes/arith/arith.h"
+#include "../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
+
+// The bytes of one table of the bench at max. A table holds 32 rows for each round of each variant
+#define BENCH_TABLE_BYTES (1ULL << 28u)
+
+// The table written whole through the run's writer, then its text ended. The result is 1, or 0 with the reason
+// printed
+static int bench_table_filed(const char *path, PlatformText *table)
+{
+    const char *const bytes = platform_text_bytes(table);
+    const int filed = (mmgr_line_ok(&table->line) != 0) && (bytes != nullptr) &&
+                      (qry_member_written(path, bytes, platform_text_size(table)) != 0ULL);
+    platform_text_ended(table);
+    if (!filed)
+    {
+        mmgr_line_put(platform_line_out(), "\n  could not write ");
+        mmgr_line_put(platform_line_out(), path);
+        mmgr_line_put(platform_line_out(), "\n");
+    }
+    return filed;
+}
 
 namespace
 {
@@ -1914,14 +1935,12 @@ int program_main(int argc, char **argv)
         };
         const unsigned HOW_MANY = (unsigned)(sizeof(variants) / sizeof(variants[0]));
 
-        PlatformFile *const handle = platform_file_open("assay.csv", "w");
-        if (handle == nullptr)
-        {
-            mmgr_line_put(platform_line_out(), "\n  could not open assay.csv\n");
-            platform_device_given(device_matrix, platform_place_g_program_owner);
-            return 1;
-        }
-        mmgr_line_put(platform_file_line(handle), "variant,residue,round,value\n");
+        // the table grows over every round, thus it is on the movable tier. It goes whole to the run's writer at
+        // the end, as schedule.cu files its program
+        PlatformText table;
+        platform_text_begun(&table, BENCH_TABLE_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        VerbaLinea *const table_line = &table.line;
+        mmgr_line_put(table_line, "variant,residue,round,value\n");
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(HOW_MANY), 1u);
@@ -1948,21 +1967,21 @@ int program_main(int argc, char **argv)
 
                 for (unsigned at = 0u; at < 32u; at += 1u)
                 {
-                    mmgr_line_put(platform_file_line(handle), variants[which].name);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_fixed(platform_file_line(handle), (double)(folded[at]), 4u, 0u, EMBED_FALSE);
-                    mmgr_line_put(platform_file_line(handle), "\n");
+                    mmgr_line_put(table_line, variants[which].name);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_fixed(table_line, (double)(folded[at]), 4u, 0u, EMBED_FALSE);
+                    mmgr_line_put(table_line, "\n");
                 }
             }
             mmgr_line_put(platform_line_out(), "  ");
             mmgr_line_put_columns(platform_line_out(), variants[which].name, 14u);
             mmgr_line_put(platform_line_out(), " done\n");
         }
-        platform_file_close(handle);
+        (void)bench_table_filed("assay.csv", &table);
         platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(), "\n  Written to assay.csv. Process with utils/maint/radar/radar_assay.py\n");
@@ -2559,14 +2578,12 @@ int program_main(int argc, char **argv)
 
         const unsigned DEEPEST = 40u;
 
-        PlatformFile *const handle = platform_file_open("signed.csv", "w");
-        if (handle == nullptr)
-        {
-            mmgr_line_put(platform_line_out(), "\n  could not open signed.csv\n");
-            platform_device_given(device_matrix, platform_place_g_program_owner);
-            return 1;
-        }
-        mmgr_line_put(platform_file_line(handle), "type,axis,index,round,value\n");
+        // the table grows over every round, thus it is on the movable tier. It goes whole to the run's writer at
+        // the end, as schedule.cu files its program
+        PlatformText table;
+        platform_text_begun(&table, BENCH_TABLE_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        VerbaLinea *const table_line = &table.line;
+        mmgr_line_put(table_line, "type,axis,index,round,value\n");
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(DEEPEST), 1u);
@@ -2629,27 +2646,27 @@ int program_main(int argc, char **argv)
                 }
                 const unsigned mixed_here = OUTPUT_BITS - never_here - always_here;
 
-                mmgr_line_put(platform_file_line(handle), "never,inbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(never_here), 1u);
-                mmgr_line_put(platform_file_line(handle), "\n");
-                mmgr_line_put(platform_file_line(handle), "always,inbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(always_here), 1u);
-                mmgr_line_put(platform_file_line(handle), "\n");
-                mmgr_line_put(platform_file_line(handle), "mixed,inbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(mixed_here), 1u);
-                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(table_line, "never,inbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(never_here), 1u);
+                mmgr_line_put(table_line, "\n");
+                mmgr_line_put(table_line, "always,inbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(always_here), 1u);
+                mmgr_line_put(table_line, "\n");
+                mmgr_line_put(table_line, "mixed,inbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(mixed_here), 1u);
+                mmgr_line_put(table_line, "\n");
 
                 never_all += never_here;
                 always_all += always_here;
@@ -2677,28 +2694,27 @@ int program_main(int argc, char **argv)
                         always_here += 1u;
                     }
                 }
-                mmgr_line_put(platform_file_line(handle), "never,outbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(never_here), 1u);
-                mmgr_line_put(platform_file_line(handle), "\n");
-                mmgr_line_put(platform_file_line(handle), "always,outbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(always_here), 1u);
-                mmgr_line_put(platform_file_line(handle), "\n");
-                mmgr_line_put(platform_file_line(handle), "mixed,outbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_decimal(platform_file_line(handle),
-                                  (embed_u64)(unsigned)(INPUT_BITS - never_here - always_here), 1u);
-                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(table_line, "never,outbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(never_here), 1u);
+                mmgr_line_put(table_line, "\n");
+                mmgr_line_put(table_line, "always,outbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(always_here), 1u);
+                mmgr_line_put(table_line, "\n");
+                mmgr_line_put(table_line, "mixed,outbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(INPUT_BITS - never_here - always_here), 1u);
+                mmgr_line_put(table_line, "\n");
             }
 
             mmgr_line_put(platform_line_out(), "  ");
@@ -2714,7 +2730,7 @@ int program_main(int argc, char **argv)
             mmgr_line_put(platform_line_out(), "\n");
         }
 
-        platform_file_close(handle);
+        (void)bench_table_filed("signed.csv", &table);
         platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
@@ -2765,14 +2781,12 @@ int program_main(int argc, char **argv)
         };
         const unsigned HOW_MANY = (unsigned)(sizeof(sources) / sizeof(sources[0]));
 
-        PlatformFile *const handle = platform_file_open("sources.csv", "w");
-        if (handle == nullptr)
-        {
-            mmgr_line_put(platform_line_out(), "\n  could not open sources.csv\n");
-            platform_device_given(device_matrix, platform_place_g_program_owner);
-            return 1;
-        }
-        mmgr_line_put(platform_file_line(handle), "source,type,a,b,round,value\n");
+        // the table grows over every round, thus it is on the movable tier. It goes whole to the run's writer at
+        // the end, as schedule.cu files its program
+        PlatformText table;
+        platform_text_begun(&table, BENCH_TABLE_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        VerbaLinea *const table_line = &table.line;
+        mmgr_line_put(table_line, "source,type,a,b,round,value\n");
 
         mmgr_line_put(platform_line_out(), "\n  ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(HOW_MANY), 1u);
@@ -2804,14 +2818,14 @@ int program_main(int argc, char **argv)
                 fold_onto_residue(field, folded);
                 for (unsigned at = 0u; at < 32u; at += 1u)
                 {
-                    mmgr_line_put(platform_file_line(handle), sources[which].name);
-                    mmgr_line_put(platform_file_line(handle), ",residue,");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",0,");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_fixed(platform_file_line(handle), (double)(folded[at]), 4u, 0u, EMBED_FALSE);
-                    mmgr_line_put(platform_file_line(handle), "\n");
+                    mmgr_line_put(table_line, sources[which].name);
+                    mmgr_line_put(table_line, ",residue,");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at), 1u);
+                    mmgr_line_put(table_line, ",0,");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_fixed(table_line, (double)(folded[at]), 4u, 0u, EMBED_FALSE);
+                    mmgr_line_put(table_line, "\n");
                 }
 
                 for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
@@ -2822,15 +2836,14 @@ int program_main(int argc, char **argv)
                         const double here = field[((size_t)row * OUTPUT_BITS) + column];
                         along += here * here;
                     }
-                    mmgr_line_put(platform_file_line(handle), sources[which].name);
-                    mmgr_line_put(platform_file_line(handle), ",inbit,");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",0,");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_fixed(platform_file_line(handle), (double)(along - (double)OUTPUT_BITS), 2u, 0u,
-                                    EMBED_FALSE);
-                    mmgr_line_put(platform_file_line(handle), "\n");
+                    mmgr_line_put(table_line, sources[which].name);
+                    mmgr_line_put(table_line, ",inbit,");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(row), 1u);
+                    mmgr_line_put(table_line, ",0,");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_fixed(table_line, (double)(along - (double)OUTPUT_BITS), 2u, 0u, EMBED_FALSE);
+                    mmgr_line_put(table_line, "\n");
                 }
 
                 for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
@@ -2841,22 +2854,21 @@ int program_main(int argc, char **argv)
                         const double here = field[((size_t)row * OUTPUT_BITS) + column];
                         along += here * here;
                     }
-                    mmgr_line_put(platform_file_line(handle), sources[which].name);
-                    mmgr_line_put(platform_file_line(handle), ",outbit,");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",0,");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at_round), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_fixed(platform_file_line(handle), (double)(along - (double)INPUT_BITS), 2u, 0u,
-                                    EMBED_FALSE);
-                    mmgr_line_put(platform_file_line(handle), "\n");
+                    mmgr_line_put(table_line, sources[which].name);
+                    mmgr_line_put(table_line, ",outbit,");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(column), 1u);
+                    mmgr_line_put(table_line, ",0,");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at_round), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_fixed(table_line, (double)(along - (double)INPUT_BITS), 2u, 0u, EMBED_FALSE);
+                    mmgr_line_put(table_line, "\n");
                 }
             }
             mmgr_line_put(platform_line_out(), "  ");
             mmgr_line_put_columns(platform_line_out(), sources[which].name, 14u);
             mmgr_line_put(platform_line_out(), " done\n");
         }
-        platform_file_close(handle);
+        (void)bench_table_filed("sources.csv", &table);
         platform_device_given(device_matrix, platform_place_g_program_owner);
 
         mmgr_line_put(platform_line_out(),
@@ -2981,53 +2993,52 @@ int program_main(int argc, char **argv)
 
         platform_device_given(device_matrix, platform_place_g_program_owner);
 
-        PlatformFile *const handle = platform_file_open("shadows.csv", "w");
-        if (handle == nullptr)
-        {
-            mmgr_line_put(platform_line_out(), "\n  could not open shadows.csv\n");
-            return 1;
-        }
-        mmgr_line_put(platform_file_line(handle), "type,a,b,round,value\n");
+        // the table grows over every round, thus it is on the movable tier. It goes whole to the run's writer at
+        // the end, as schedule.cu files its program
+        PlatformText table;
+        platform_text_begun(&table, BENCH_TABLE_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+        VerbaLinea *const table_line = &table.line;
+        mmgr_line_put(table_line, "type,a,b,round,value\n");
         for (unsigned at = 0u; at < 32u; at += 1u)
         {
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
-                mmgr_line_put(platform_file_line(handle), "residue,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(at), 1u);
-                mmgr_line_put(platform_file_line(handle), ",0,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_fixed(platform_file_line(handle), (double)(residue_by_round[((size_t)at * DEEPEST) + slot]),
-                                4u, 0u, EMBED_FALSE);
-                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(table_line, "residue,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(at), 1u);
+                mmgr_line_put(table_line, ",0,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(slot + 1u), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_fixed(table_line, (double)(residue_by_round[((size_t)at * DEEPEST) + slot]), 4u, 0u,
+                                EMBED_FALSE);
+                mmgr_line_put(table_line, "\n");
             }
         }
         for (unsigned row = 0u; row < INPUT_BITS; row += 1u)
         {
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
-                mmgr_line_put(platform_file_line(handle), "inbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(row), 1u);
-                mmgr_line_put(platform_file_line(handle), ",0,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_fixed(platform_file_line(handle), (double)(inbit_by_round[((size_t)row * DEEPEST) + slot]),
-                                2u, 0u, EMBED_FALSE);
-                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(table_line, "inbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(row), 1u);
+                mmgr_line_put(table_line, ",0,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(slot + 1u), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_fixed(table_line, (double)(inbit_by_round[((size_t)row * DEEPEST) + slot]), 2u, 0u,
+                                EMBED_FALSE);
+                mmgr_line_put(table_line, "\n");
             }
         }
         for (unsigned column = 0u; column < OUTPUT_BITS; column += 1u)
         {
             for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
             {
-                mmgr_line_put(platform_file_line(handle), "outbit,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(column), 1u);
-                mmgr_line_put(platform_file_line(handle), ",0,");
-                mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
-                mmgr_line_put(platform_file_line(handle), ",");
-                mmgr_line_fixed(platform_file_line(handle),
-                                (double)(outbit_by_round[((size_t)column * DEEPEST) + slot]), 2u, 0u, EMBED_FALSE);
-                mmgr_line_put(platform_file_line(handle), "\n");
+                mmgr_line_put(table_line, "outbit,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(column), 1u);
+                mmgr_line_put(table_line, ",0,");
+                mmgr_line_decimal(table_line, (embed_u64)(unsigned)(slot + 1u), 1u);
+                mmgr_line_put(table_line, ",");
+                mmgr_line_fixed(table_line, (double)(outbit_by_round[((size_t)column * DEEPEST) + slot]), 2u, 0u,
+                                EMBED_FALSE);
+                mmgr_line_put(table_line, "\n");
             }
         }
         for (unsigned in_word = 0u; in_word < 16u; in_word += 1u)
@@ -3037,19 +3048,19 @@ int program_main(int argc, char **argv)
                 for (unsigned slot = 0u; slot < DEEPEST; slot += 1u)
                 {
                     const size_t where = ((((size_t)in_word * 8u) + out_word) * DEEPEST) + slot;
-                    mmgr_line_put(platform_file_line(handle), "word,");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(in_word), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(out_word), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_decimal(platform_file_line(handle), (embed_u64)(unsigned)(slot + 1u), 1u);
-                    mmgr_line_put(platform_file_line(handle), ",");
-                    mmgr_line_fixed(platform_file_line(handle), (double)(word_by_word[where]), 2u, 0u, EMBED_FALSE);
-                    mmgr_line_put(platform_file_line(handle), "\n");
+                    mmgr_line_put(table_line, "word,");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(in_word), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(out_word), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_decimal(table_line, (embed_u64)(unsigned)(slot + 1u), 1u);
+                    mmgr_line_put(table_line, ",");
+                    mmgr_line_fixed(table_line, (double)(word_by_word[where]), 2u, 0u, EMBED_FALSE);
+                    mmgr_line_put(table_line, "\n");
                 }
             }
         }
-        platform_file_close(handle);
+        (void)bench_table_filed("shadows.csv", &table);
 
         mmgr_line_put(platform_line_out(), "\n  Written to shadows.csv: ");
         mmgr_line_decimal(platform_line_out(), (embed_u64)(unsigned)(32u), 1u);

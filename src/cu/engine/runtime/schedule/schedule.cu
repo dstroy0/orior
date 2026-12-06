@@ -1,5 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../includes/platform/platform_device.h"
 #include "../../engine_note.h"
@@ -9,6 +10,9 @@
 #include "../../engine.h"
 
 const char *g_schedule_path = NULL;
+
+// the bytes of the program of stages at max, a text of the movable tier
+#define SCHEDULE_PROGRAM_BYTES (1ULL << 28u)
 
 int schedule_program(const char *set, char *const *names, unsigned int count)
 {
@@ -26,19 +30,11 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
         return 0;
     }
     const unsigned long long cap = free_bytes / 3ULL * 2ULL;
-    PlatformFile *const out = platform_file_open(g_schedule_path, "w");
-    if (out == NULL)
-    {
-        {
-            EngineNote engine_note;
-            engine_note_begun(&engine_note);
-            mmgr_line_put(&engine_note.line, "  could not open ");
-            mmgr_line_put(&engine_note.line, g_schedule_path);
-            mmgr_line_ch(&engine_note.line, '\n');
-            engine_note_written(&engine_note);
-        }
-        return 0;
-    }
+    // The program grows over every chunk of every sample, thus it is on the movable tier. It goes whole to the run's
+    // writer at the end, as the record of monolith_scheduler/schedule.c does
+    PlatformText program;
+    platform_text_begun(&program, SCHEDULE_PROGRAM_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    VerbaLinea *const out = &program.line;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  tower: ");
@@ -52,19 +48,19 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
         platform_line_out_ended();
     }
     {
-        mmgr_line_put(platform_file_line(out), "{\n  \"scheme\": \"cell_tracking.program\",\n  \"version\": 1,\n");
+        mmgr_line_put(out, "{\n  \"scheme\": \"cell_tracking.program\",\n  \"version\": 1,\n");
     }
     {
-        mmgr_line_put(platform_file_line(out), "  \"tower\": {\"free\": ");
-        mmgr_line_decimal(platform_file_line(out), free_bytes, 1u);
-        mmgr_line_put(platform_file_line(out), ", \"total\": ");
-        mmgr_line_decimal(platform_file_line(out), facts.pool_bytes, 1u);
-        mmgr_line_put(platform_file_line(out), ", \"cap\": ");
-        mmgr_line_decimal(platform_file_line(out), cap, 1u);
-        mmgr_line_put(platform_file_line(out), "},\n");
+        mmgr_line_put(out, "  \"tower\": {\"free\": ");
+        mmgr_line_decimal(out, free_bytes, 1u);
+        mmgr_line_put(out, ", \"total\": ");
+        mmgr_line_decimal(out, facts.pool_bytes, 1u);
+        mmgr_line_put(out, ", \"cap\": ");
+        mmgr_line_decimal(out, cap, 1u);
+        mmgr_line_put(out, "},\n");
     }
     {
-        mmgr_line_put(platform_file_line(out), "  \"stages\": [\n");
+        mmgr_line_put(out, "  \"stages\": [\n");
     }
     unsigned int written = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
@@ -121,24 +117,37 @@ int schedule_program(const char *set, char *const *names, unsigned int count)
             unsigned long long end = first + chunk_frames;
             end = (end > frames) ? frames : end;
             {
-                mmgr_line_put(platform_file_line(out), (written != 0u) ? ",\n" : "");
-                mmgr_line_put(platform_file_line(out), "    {\"sample\": \"");
-                mmgr_line_put(platform_file_line(out), names[at]);
-                mmgr_line_put(platform_file_line(out), "\", \"first\": ");
-                mmgr_line_decimal(platform_file_line(out), first, 1u);
-                mmgr_line_put(platform_file_line(out), ", \"past\": ");
-                mmgr_line_decimal(platform_file_line(out), end, 1u);
-                mmgr_line_put(platform_file_line(out), ", \"bytes\": ");
-                mmgr_line_decimal(platform_file_line(out), (end - first) * each, 1u);
-                mmgr_line_put(platform_file_line(out), "}");
+                mmgr_line_put(out, (written != 0u) ? ",\n" : "");
+                mmgr_line_put(out, "    {\"sample\": \"");
+                mmgr_line_put(out, names[at]);
+                mmgr_line_put(out, "\", \"first\": ");
+                mmgr_line_decimal(out, first, 1u);
+                mmgr_line_put(out, ", \"past\": ");
+                mmgr_line_decimal(out, end, 1u);
+                mmgr_line_put(out, ", \"bytes\": ");
+                mmgr_line_decimal(out, (end - first) * each, 1u);
+                mmgr_line_put(out, "}");
             }
             written += 1u;
         }
     }
     {
-        mmgr_line_put(platform_file_line(out), "\n  ]\n}\n");
+        mmgr_line_put(out, "\n  ]\n}\n");
     }
-    platform_file_close(out);
+    const char *const bytes = platform_text_bytes(&program);
+    const int filed = (mmgr_line_ok(out) != 0) && (bytes != NULL) &&
+                      (qry_member_written(g_schedule_path, bytes, platform_text_size(&program)) != 0ULL);
+    platform_text_ended(&program);
+    if (!filed)
+    {
+        EngineNote engine_note;
+        engine_note_begun(&engine_note);
+        mmgr_line_put(&engine_note.line, "  could not write ");
+        mmgr_line_put(&engine_note.line, g_schedule_path);
+        mmgr_line_ch(&engine_note.line, '\n');
+        engine_note_written(&engine_note);
+        return 0;
+    }
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");

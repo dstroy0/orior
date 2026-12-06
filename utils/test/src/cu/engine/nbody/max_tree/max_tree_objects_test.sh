@@ -2,7 +2,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 # The objects of the max tree on the device, with the engine linked into the program. The script builds the engine into
-# the folder of the test, and links its objects into the program of the test with the process stage of the platform.
+# the folder of the test. It links the objects of the engine into the program of the test with the process stage of
+# the platform.
 # The program checks the masses of the bodies of seeded residuals, and holds the outputs to the signum of each case.
 set -u
 

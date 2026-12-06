@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// record_lane_test_run.cu: interpretation, loading, the sweep and the latch
+// record_lane_test_run.cu: the interpreter, the load, the sweep and the latch
 #include "memoria_operor/memoria_operor.h"
 #include "record_lane_test_internal.h"
 
@@ -58,9 +58,9 @@ static unsigned int lane_output(LaneProgram *program, unsigned int step)
     return program->output_count - 1u;
 }
 
-// x = base + l and its hash: the low word of x times one odd multiplier, the xor with its own top half, and the low
-// word of that times another; the hit is [hash < T], (c + |c|) / 2 with c the order of T against the hash. With
-// `write_all` the lane, x, the hash and the hit are written; otherwise the hit alone
+// x = base + l and its hash. The hash takes the low word of x times one odd multiplier. It then takes the xor with its
+// own top half, and the low word of that times another. The hit is [hash < T], (c + |c|) / 2 with c the order of T
+// against the hash. With `write_all` the program writes the lane, x, the hash and the hit, else the hit alone
 void lane_search_build(LaneProgram *program, int write_all, LaneSearch *search)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = program, .bytes = sizeof(*program), .val = 0);
@@ -94,7 +94,7 @@ void lane_search_build(LaneProgram *program, int write_all, LaneSearch *search)
 }
 
 // the program encoded, arranged with reuse and loaded over one member of three limbs: base, then T. On the interpreter
-// where `interpret`, else compiled where NVRTC and nvJitLink are found
+// where `interpret`, else compiled where the process finds NVRTC and nvJitLink
 int lane_load(const LaneProgram *program, int interpret, LaneLoaded *loaded)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = loaded, .bytes = sizeof(*loaded), .val = 0);

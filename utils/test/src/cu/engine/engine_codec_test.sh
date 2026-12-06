@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# The codec of the engine from end to end. The script builds the engine into the folder of the test, and links its
-# objects into the program of the test with the process stage of the platform. The program writes a sample, ingests
-# it, proves the set, loads the sample back, and holds the bits of a lattice to the kernels of the tower and of
-# compression.
+# The codec of the engine from end to end. The script builds the engine into the folder of the test. It links the
+# objects of the engine into the program of the test with the process stage of the platform. The program writes a
+# sample, ingests it, proves the set and loads the sample back. It then holds the bits of a lattice to the kernels of
+# the tower and of compression.
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

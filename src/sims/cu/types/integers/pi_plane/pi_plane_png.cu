@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pi_plane_png.cu: PNG pictures
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pi_plane_internal.h"
@@ -120,7 +121,7 @@ int plane_png(const char *path, const unsigned char *pixels, unsigned long long 
     const size_t end_start = file.count;
     file.count += 8u;
     plane_chunk(&file, end_start, "IEND", 0u);
-    const int written = platform_file_written(path, file.byte, (unsigned long long)file.count);
+    const int written = qry_member_written(path, file.byte, (unsigned long long)file.count) != 0ULL;
     plane_given(file.byte);
     return written;
 }

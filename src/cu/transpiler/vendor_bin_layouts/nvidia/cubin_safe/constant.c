@@ -3,8 +3,9 @@
 // constant.c: rule 13. It blocks a read of the constant bank before the part, where the read reaches a bank that the
 // container has no section for. It also blocks a read past the bank's end. The gate reads the instruction through the
 // vendor's own instruction set.
-#include "cubin_safe_internal.h"
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
+#include "cubin_safe_internal.h"
 
 #include "../tables/read.h"
 
@@ -24,40 +25,16 @@ int cubin_safe_tables_read(const char *part)
         mmgr_line_put(&buffer_line, "_instructions.txt");
         (void)mmgr_line_finish(&buffer_line);
     }
-    PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
+    // the instruction set read once, through the run where the run holds it, as measuring_stick_query/vendor.c reads it
+    const unsigned char *text = NULL;
+    unsigned long long size = 0ULL;
+    if (!qry_member_file_blob(path, &text, &size))
     {
         return 0;
     }
-    unsigned char *text = NULL;
-    size_t length = 0u;
-    size_t room = 0u;
-    for (;;)
-    {
-        if (length == room)
-        {
-            room = (room == 0u) ? (1u << 20u) : (room * 2u);
-            unsigned char *const grown =
-                (unsigned char *)platform_cell_grown(text, length, room, platform_place_g_program_owner, 0);
-            if (grown == NULL)
-            {
-                platform_cell_released(text, platform_place_g_program_owner);
-                platform_file_close(file);
-                return 0;
-            }
-            text = grown;
-        }
-        const size_t got = platform_file_read_items(text + length, 1u, room - length, file);
-        if (got == 0u)
-        {
-            break;
-        }
-        length += got;
-    }
-    platform_file_close(file);
     tables_set_freed(&s_tables);
-    const int read = tables_set_read(&s_tables, text, length);
-    platform_cell_released(text, platform_place_g_program_owner);
+    // a file that the process holds in one cell has a size that a size_t counts
+    const int read = tables_set_read(&s_tables, text, (size_t)size);
     s_tables_ready = read && (s_tables.count != 0u);
     return s_tables_ready;
 }

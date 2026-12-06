@@ -41,6 +41,9 @@
 #include "../../../../../cu/engine/analysis/keymath/keymath.h"
 #include "sim.h"
 
+// The bytes of one line of a ledger at max, its end and its terminator included. Its readers skip a longer line
+#define OMEGA_LEDGER_LINE_BYTES 1024u
+
 #define OMEGA_LENGTH_MAX 60u
 
 #define OMEGA_LENGTH_DEFAULT 28u
@@ -160,7 +163,7 @@ void omega_rewrite_taken(OmegaRewrite *rewrite, size_t room, int ephemeral);
 
 void omega_rewrite_given(OmegaRewrite *rewrite);
 
-char *omega_text_read(const char *path, size_t *length);
+const char *omega_text_read(const char *path, size_t *length);
 
 size_t omega_text_lines(const char *text, size_t length);
 

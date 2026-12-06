@@ -1068,7 +1068,6 @@ utils/test/src/cu/engine/analysis/cycle/record_guide_test.cu	6
 utils/test/src/cu/engine/analysis/cycle/record_image.h	9
 utils/test/src/cu/engine/analysis/cycle/record_lane_test_enumerate.cu	2
 utils/test/src/cu/engine/analysis/cycle/record_lane_test_internal.h	9
-utils/test/src/cu/engine/analysis/cycle/record_lane_test_run.cu	4
 utils/test/src/cu/engine/analysis/cycle/record_order_test_floors.cu	3
 utils/test/src/cu/engine/analysis/cycle/record_order_test_internal.h	7
 utils/test/src/cu/engine/analysis/cycle/record_order_test_omega.cu	2
@@ -1095,13 +1094,11 @@ utils/test/src/cu/engine/analysis/tower/tower_edge_test.cu	6
 utils/test/src/cu/engine/analysis/tower/tower_job_test.cu	1
 utils/test/src/cu/engine/analysis/tower/tower_job_test.sh	2
 utils/test/src/cu/engine/analysis/unit_sweep/unit_sweep_planes_test.cu	5
-utils/test/src/cu/engine/engine_codec_test.sh	2
 utils/test/src/cu/engine/nbody/box_history/box_history_paths_test.cu	1
 utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_agree.c	2
 utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_draw.c	3
 utils/test/src/cu/engine/nbody/max_tree/max_tree_levels_test_internal.h	2
 utils/test/src/cu/engine/nbody/max_tree/max_tree_objects_test.cu	1
-utils/test/src/cu/engine/nbody/max_tree/max_tree_objects_test.sh	1
 utils/test/src/cu/engine/nbody/orior/orior_probe.def	1
 utils/test/src/cu/engine/nbody/orior/test_adversarial_cases.c	42
 utils/test/src/cu/engine/nbody/orior/test_adversarial_internal.h	35

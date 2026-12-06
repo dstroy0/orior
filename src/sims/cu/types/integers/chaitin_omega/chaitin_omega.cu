@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega.cu: the kernel, the ledger and the device run
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -159,14 +160,14 @@ static void omega_hand_settle(const OmegaCounts *counts, unsigned int length, un
 #define OMEGA_LEDGER_FIELDS 16
 
 // Every whole line of the ledger. A line cut short by a stop mid-write is not a job, and the run makes it again. The
-// text is a cell of the temporary tier. The jobs go in one cell of the persistent tier at the count of the ledger's
-// lines, which `jobs` names. The caller reads them to the end of its run. The answer is their count [RETURNS
-// OWNERSHIP]
+// text is the run's or lives as long as the process (omega_text_read). The jobs go in one cell of the persistent tier
+// at the count of the ledger's lines, which `jobs` names. The caller reads them to the end of its run. The answer is
+// their count [RETURNS OWNERSHIP]
 static size_t omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
 {
     *jobs = NULL;
     size_t length = 0u;
-    char *const text = omega_text_read(path, &length);
+    const char *const text = omega_text_read(path, &length);
     if (text == NULL)
     {
         return 0u;
@@ -238,7 +239,6 @@ static size_t omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
         read_jobs[count] = job;
         count += 1u;
     }
-    omega_given(text);
     *jobs = read_jobs;
     return count;
 }
@@ -246,62 +246,45 @@ static size_t omega_ledger_read(const char *path, OmegaLedgerJob **jobs)
 static int omega_ledger_write(const char *path, const OmegaCounts *counts, unsigned int length, unsigned long long from,
                               unsigned long long count, const OmegaResults *results)
 {
-    // the call first ends a line cut short by a stop mid-write. This job's line starts a line of its own
-    int ended = 1;
-    PlatformFile *before = platform_file_open(path, "rb");
-    if (before != NULL)
+    // the job's line in an array at a fixed bound, then added to the ledger as one record. The ledger's read ends a
+    // line that a stop cut short (omega_text_read), thus this line starts a line of its own
+    char text[OMEGA_LEDGER_LINE_BYTES];
+    VerbaLinea ledger_line = mmgr_line_over(text, sizeof(text));
     {
-        if (platform_file_seek(before, -1L, PLATFORM_FILE_FROM_END) == 0)
-        {
-            ended = (platform_file_char_get(before) == '\n');
-        }
-        platform_file_close(before);
+        mmgr_line_decimal(&ledger_line, counts->steps, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, counts->tokens, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, length, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, from, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, count, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[0][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[1][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[2][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[3][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[4][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[5][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->contradictions, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->max_steps[length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->steps_champion[length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->max_bits[length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->bits_champion[length], 1u);
+        mmgr_line_put(&ledger_line, "\n");
     }
-    PlatformFile *file = platform_file_open(path, "a");
-    if (file == NULL)
-    {
-        return 0;
-    }
-    if (ended == 0)
-    {
-        platform_file_char_put('\n', file);
-    }
-    {
-        mmgr_line_decimal(platform_file_line(file), counts->steps, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), counts->tokens, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), length, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), from, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), count, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[0][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[1][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[2][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[3][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[4][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[5][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->contradictions, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->max_steps[length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->steps_champion[length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->max_bits[length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->bits_champion[length], 1u);
-        mmgr_line_put(platform_file_line(file), "\n");
-    }
-    const int written = (platform_file_flush(file) == 0);
-    return (platform_file_close(file) == 0) && written;
+    return (mmgr_line_ok(&ledger_line) != 0) && (qry_member_added(path, text, ledger_line.at) != 0ULL);
 }
 
 // Every closed term through L bits run on the device as jobs. The host settles each launch's passed back terms while

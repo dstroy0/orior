@@ -34,6 +34,7 @@
  *       transform can still be its own inverse.
  */
 
+#include "../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../includes/platform/platform.h"
 #include "../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -534,7 +535,7 @@ static NttLimbs limbs_from(const char *path)
 
 static void limbs_into(const char *path, const embed_u32 *values, size_t count)
 {
-    if (platform_file_written(path, values, count * sizeof(embed_u32)) == 0)
+    if (qry_member_written(path, values, count * sizeof(embed_u32)) == 0ULL)
     {
         ntt_stopped("cannot write ", path);
     }

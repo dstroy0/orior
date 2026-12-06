@@ -32,6 +32,7 @@
  */
 
 #include "../../includes/arith/arith.h"
+#include "../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../includes/platform/platform.h"
 #include "bench_load_limit.h"
 #include "bench_seed.h"
@@ -372,8 +373,11 @@ Peak spectrum_peak(const unsigned char *samples, size_t count, double *real, dou
     return peak;
 }
 
+/** @brief The bytes of a wav header: the RIFF and format chunks, and the head of the data chunk. */
+#define BENCH_WAV_HEAD_BYTES 44ULL
+
 /**
- * @brief Writes an eight-bit unsigned mono wav file.
+ * @brief Writes an eight-bit unsigned mono wav file through the run's writer.
  *
  * @param[in] path    Where to write [BORROWS].
  * @param[in] samples The signal [BORROWS].
@@ -383,12 +387,6 @@ Peak spectrum_peak(const unsigned char *samples, size_t count, double *real, dou
  */
 int write_wav(const char *path, const unsigned char *samples, size_t count, embed_u32 rate)
 {
-    PlatformFile *const handle = platform_file_open(path, "wb");
-    if (handle == nullptr)
-    {
-        return 0;
-    }
-
     const embed_u32 data_bytes = (embed_u32)count;
     const embed_u32 riff_bytes = 36u + data_bytes;
     const embed_u32 format_bytes = 16u;
@@ -398,21 +396,34 @@ int write_wav(const char *path, const unsigned char *samples, size_t count, embe
     const embed_u16 block_align = 1u;
     const embed_u16 bits = 8u;
 
-    platform_file_write_items("RIFF", 1u, 4u, handle);
-    platform_file_write_items(&riff_bytes, 4u, 1u, handle);
-    platform_file_write_items("WAVEfmt ", 1u, 8u, handle);
-    platform_file_write_items(&format_bytes, 4u, 1u, handle);
-    platform_file_write_items(&format_tag, 2u, 1u, handle);
-    platform_file_write_items(&channels, 2u, 1u, handle);
-    platform_file_write_items(&rate, 4u, 1u, handle);
-    platform_file_write_items(&byte_rate, 4u, 1u, handle);
-    platform_file_write_items(&block_align, 2u, 1u, handle);
-    platform_file_write_items(&bits, 2u, 1u, handle);
-    platform_file_write_items("data", 1u, 4u, handle);
-    platform_file_write_items(&data_bytes, 4u, 1u, handle);
-    platform_file_write_items(samples, 1u, count, handle);
-    platform_file_close(handle);
-    return 1;
+    // The file goes in one cell of the temporary tier, at the count of its bytes, as krep_file_begun takes a k-file.
+    // The cell has one more byte for the terminator of the line. The run's writer then takes the file whole
+    const unsigned long long bytes = BENCH_WAV_HEAD_BYTES + count;
+    char *const file =
+        (char *)platform_cell_taken(bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (file == nullptr)
+    {
+        return 0;
+    }
+    // each field in the order of the format, its bytes in the order of this machine, little end first
+    VerbaLinea wave = mmgr_line_over(file, (size_t)(bytes + 1ULL));
+    (void)mmgr_line_put_n(&wave, "RIFF", 4u);
+    (void)mmgr_line_put_n(&wave, (const char *)&riff_bytes, 4u);
+    (void)mmgr_line_put_n(&wave, "WAVEfmt ", 8u);
+    (void)mmgr_line_put_n(&wave, (const char *)&format_bytes, 4u);
+    (void)mmgr_line_put_n(&wave, (const char *)&format_tag, 2u);
+    (void)mmgr_line_put_n(&wave, (const char *)&channels, 2u);
+    (void)mmgr_line_put_n(&wave, (const char *)&rate, 4u);
+    (void)mmgr_line_put_n(&wave, (const char *)&byte_rate, 4u);
+    (void)mmgr_line_put_n(&wave, (const char *)&block_align, 2u);
+    (void)mmgr_line_put_n(&wave, (const char *)&bits, 2u);
+    (void)mmgr_line_put_n(&wave, "data", 4u);
+    (void)mmgr_line_put_n(&wave, (const char *)&data_bytes, 4u);
+    (void)mmgr_line_put_n(&wave, (const char *)samples, count);
+    const int written =
+        (mmgr_line_ok(&wave) != 0) && (wave.at == bytes) && (qry_member_written(path, file, wave.at) != 0ULL);
+    platform_cell_released(file, platform_place_g_program_owner);
+    return written;
 }
 
 /** @brief Names a source, for a printed report. */

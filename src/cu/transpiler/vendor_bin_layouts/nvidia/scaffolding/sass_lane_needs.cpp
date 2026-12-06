@@ -20,6 +20,7 @@ extern "C"
 
 #include "../../../../../../includes/file_defs/krs/ruleset_core_words.h"
 #include "../../../../../../includes/file_defs/krs/ruleset_reader.h"
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "machine_ir_types.h"
@@ -201,7 +202,7 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     static int dumped;
     if ((dumped == 0) && (lane != NULL))
     {
-        dumped = platform_file_written("build/sass_lane_needs/lane.sass", lane, length);
+        dumped = (qry_member_written("build/sass_lane_needs/lane.sass", lane, length) != 0ULL);
     }
     platform_text_ended(&text);
     host_free(&loaded);

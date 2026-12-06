@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // icon_file.c: the program's icon file, orior.ico, written into the folder it runs in: the eye the window draws as
 // its icon, at every size the system shows an icon, each image a 32-bit bitmap with its alpha and an empty mask
+#include "../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../includes/platform/platform.h"
 #include "../../../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../../../ui/gui/src/window.h"
@@ -19,12 +20,13 @@ static void woken(void *context)
     (void)context;
 }
 
-// `value`'s low `bytes` written little-endian
-static void put(PlatformFile *file, unsigned int value, unsigned int bytes)
+// `value`'s low `bytes` put on the line little-endian
+static void put(VerbaLinea *file, unsigned int value, unsigned int bytes)
 {
     for (unsigned int byte = 0u; byte < bytes; byte += 1u)
     {
-        platform_file_char_put((int)((value >> (8u * byte)) & 0xffu), file);
+        // the mask keeps one byte, which a char holds
+        mmgr_line_ch(file, (char)((value >> (8u * byte)) & 0xffu));
     }
 }
 
@@ -55,8 +57,16 @@ int program_main(int word_count, char **words)
         }
         return 1;
     }
-    PlatformFile *const file = platform_file_open("orior.ico", "wb");
-    if (file == NULL)
+    // The file goes in one cell of the temporary tier, at the count of its bytes, as krep_file_begun takes a k-file.
+    // The cell has one more byte for the terminator of the line. The run's writer then takes the file whole
+    unsigned long long count = ICON_HEAD + (ICON_ENTRY * (unsigned long long)ICON_SIZES);
+    for (unsigned int at = 0u; at < ICON_SIZES; at += 1u)
+    {
+        count += image_bytes(s_sizes[at]);
+    }
+    char *const cell =
+        (char *)platform_cell_taken(count + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (cell == NULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -66,6 +76,9 @@ int program_main(int word_count, char **words)
         }
         return 1;
     }
+    // a cell that the process holds has a size that a size_t counts
+    VerbaLinea line = mmgr_line_over(cell, (size_t)(count + 1ULL));
+    VerbaLinea *const file = &line;
     put(file, 0u, 2u);
     put(file, 1u, 2u);
     put(file, (unsigned int)ICON_SIZES, 2u);
@@ -98,7 +111,7 @@ int program_main(int word_count, char **words)
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            platform_file_close(file);
+            platform_cell_released(cell, platform_place_g_program_owner);
             return 1;
         }
         put(file, ICON_BITMAP_HEADER, 4u);
@@ -131,8 +144,18 @@ int program_main(int word_count, char **words)
         icon.width = 0u;
         icon.height = 0u;
     }
-    platform_file_close(file);
+    const int written =
+        (mmgr_line_ok(file) != 0) && (line.at == count) && (qry_member_written("orior.ico", cell, line.at) != 0ULL);
+    platform_cell_released(cell, platform_place_g_program_owner);
     EMBED_CALL(gui_window_table.end, GuiWindowCfg, .window = &window);
+    if (!written)
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "orior.ico could not be written");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+        return 1;
+    }
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "orior.ico written with ");

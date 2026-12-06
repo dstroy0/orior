@@ -1,9 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // pi_plane_funnels.cu: the blind reading and funnels
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "memoria_operor/memoria_operor.h"
 #include "pi_plane_internal.h"
+
+// The bytes of one row of the blind answer at max: its words, and three numbers of 20 digits at max
+#define PLANE_ANSWER_ROW_BYTES 128u
 
 // the first PLANE_BLIND_RINGS rings, or every ring where there are fewer
 static void plane_blind_rings(const PlaneRings *sizes, PlaneRings *rings)
@@ -56,9 +60,9 @@ int plane_blind(SimResults *results, const PlaneRings *sizes, unsigned long long
     // the bits needed are at max 2^18 or so, far below 2^32
     int ok = plane_bits(results, (unsigned int)needed, all);
     char path[PLATFORM_PATH_BYTES];
-    plane_path(path, directory, "/blind_answer.txt", "", "");
-    PlatformFile *const answer = ok ? platform_file_open(path, "w") : NULL;
-    ok = ok && (answer != NULL);
+    // the answer has one row for each pair, at max PLANE_BLIND_MAX rows. It goes whole to the run's writer at the end
+    char text[(PLANE_BLIND_MAX * PLANE_ANSWER_ROW_BYTES) + 1u];
+    VerbaLinea answer = mmgr_line_over(text, sizeof(text));
     for (unsigned int pair = 0u; ok && (pair < pairs); pair += 1u)
     {
         const size_t from = (size_t)(seen + ((first + pair) * block));
@@ -74,22 +78,18 @@ int plane_blind(SimResults *results, const PlaneRings *sizes, unsigned long long
         ok = plane_ring_unrolled(&rings, pi_first ? mine : other, path);
         plane_path(path, directory, "/blind_", number, "_B.png");
         ok = ok && plane_ring_unrolled(&rings, pi_first ? other : mine, path);
-        {
-            mmgr_line_put(platform_file_line(answer), "pair ");
-            mmgr_line_decimal(platform_file_line(answer), pair + 1u, 1u);
-            mmgr_line_put(platform_file_line(answer), ": pi is ");
-            mmgr_line_put(platform_file_line(answer), pi_first ? "A" : "B");
-            mmgr_line_put(platform_file_line(answer), " (pi's bits ");
-            mmgr_line_decimal(platform_file_line(answer), (unsigned long long)from + 1ULL, 1u);
-            mmgr_line_put(platform_file_line(answer), " to ");
-            mmgr_line_decimal(platform_file_line(answer), (unsigned long long)(from + block), 1u);
-            mmgr_line_put(platform_file_line(answer), ")\n");
-        }
+        mmgr_line_put(&answer, "pair ");
+        mmgr_line_decimal(&answer, pair + 1u, 1u);
+        mmgr_line_put(&answer, ": pi is ");
+        mmgr_line_put(&answer, pi_first ? "A" : "B");
+        mmgr_line_put(&answer, " (pi's bits ");
+        mmgr_line_decimal(&answer, (unsigned long long)from + 1ULL, 1u);
+        mmgr_line_put(&answer, " to ");
+        mmgr_line_decimal(&answer, (unsigned long long)(from + block), 1u);
+        mmgr_line_put(&answer, ")\n");
     }
-    if (answer != NULL)
-    {
-        ok = (platform_file_close(answer) == 0) && ok;
-    }
+    plane_path(path, directory, "/blind_answer.txt", "", "");
+    ok = ok && (mmgr_line_ok(&answer) != 0) && (qry_member_written(path, text, answer.at) != 0ULL);
     plane_given(other);
     plane_given(all);
     sim_check(results, ok, "the blind pairs are drawn and their answer written");

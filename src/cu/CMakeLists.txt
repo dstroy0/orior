@@ -66,6 +66,13 @@ endif()
 add_library(orior_platform STATIC ${ORIOR_PLATFORM_TOP}/platform_process.c)
 target_link_libraries(orior_platform PUBLIC orior_platform_library)
 
+# The member of a run (includes/file_defs/qry/writer/qry_member.h). A target compiles it where it writes a file through
+# the run's writer. It holds the calls, the run's shared memory and file for each system, and the reader of a query
+# file
+set(ORIOR_QRY_MEMBER_SOURCES ${ORIOR_ROOT}/includes/file_defs/qry/writer/qry_member.c
+    ${ORIOR_PLATFORM_TOP}/windows/windows_qry_run.c ${ORIOR_PLATFORM_TOP}/posix/posix_qry_run.c
+    ${ORIOR_ROOT}/includes/file_defs/qry/qry_read.c)
+
 set(ORIOR_EXACT_PORTABLE_SOURCES ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_add.c
     ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_limbs.c ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_multiply.c
     ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_divide.c ${ORIOR_ROOT}/includes/exact_types/integers/exact_integer_gcd.c
@@ -184,7 +191,7 @@ endif()
 
 # check_language reads nvcc off the PATH, where the build scripts put the folder of the one this tree's imp finds
 
-set(ORIOR_RASTER_SOURCES engine/render/orior_raster.c engine/render/orior_raster_output.c)
+set(ORIOR_RASTER_SOURCES engine/render/orior_raster.c engine/render/orior_raster_output.c ${ORIOR_QRY_MEMBER_SOURCES})
 set(ORIOR_RASTER_DEFINES "")
 if(CMAKE_CUDA_COMPILER)
     enable_language(CUDA)

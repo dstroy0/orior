@@ -1,5 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -25,6 +26,10 @@
 #define LATTICE_SIGMAS_SQUARED 25ULL
 
 #define LATTICE_SECOND_MOMENT_PARTS 100ULL
+
+// The bytes of one row of the truth table at max. A row has seven numbers of 20 digits and a sign at max. Each number
+// has a tab or the newline after it
+#define LATTICE_TRUTH_ROW_BYTES 256ULL
 
 static void lattice_scene(SimScene *scene, SimBody *body)
 {
@@ -158,48 +163,55 @@ static int lattice_write_npy(const char *path, const SimScene *scene, const unsi
         mmgr_line_ch(&line, ' ');
     }
     mmgr_line_ch(&line, '\n');
-    PlatformFile *const file = platform_file_open(path, "wb");
+    const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u,
+                                     // the header length is below 128, one byte, stored little endian
+                                     (unsigned char)(line.at & 0xFFULL), (unsigned char)(line.at >> 8u)};
+    const unsigned long long lanes_bytes = scene->frames * sim_scene_voxels(scene) * sizeof(unsigned short);
+    // The file goes in one cell of the temporary tier, at the count of its bytes, as krep_file_begun takes a k-file.
+    // It holds the magic, the header, then the lanes. The cell has one more byte for the terminator of the line. The
+    // run's writer then takes the file whole
+    const unsigned long long bytes = sizeof(magic) + line.at + lanes_bytes;
+    char *const file = (char *)platform_cell_taken(bytes + 1ULL, (unsigned int)platform_place_g_program_owner,
+                                                   PLATFORM_TIER_TEMPORARY);
     if (file == NULL)
     {
         return 0;
     }
-    const unsigned char magic[10] = {0x93u, 'N', 'U', 'M', 'P', 'Y', 1u, 0u,
-                                     // the header length is below 128, one byte, stored little endian
-                                     (unsigned char)(line.at & 0xFFULL), (unsigned char)(line.at >> 8u)};
-    const unsigned long long lanes_count = scene->frames * sim_scene_voxels(scene);
-    int ok = platform_file_write_items(magic, 1u, sizeof(magic), file) == sizeof(magic);
-    ok = ok && (platform_file_write_items(head, 1u, (size_t)line.at, file) == (size_t)line.at);
-    ok = ok &&
-         (platform_file_write_items(lanes, sizeof(unsigned short), (size_t)lanes_count, file) == (size_t)lanes_count);
-    ok = (platform_file_close(file) == 0) && ok;
-    return ok;
+    // a cell that the process holds has a size that a size_t counts
+    VerbaLinea whole = mmgr_line_over(file, (size_t)(bytes + 1ULL));
+    (void)mmgr_line_put_n(&whole, (const char *)magic, sizeof(magic));
+    (void)mmgr_line_put_n(&whole, head, (size_t)line.at);
+    (void)mmgr_line_put_n(&whole, (const char *)lanes, (size_t)lanes_bytes);
+    const int written =
+        (mmgr_line_ok(&whole) != 0) && (whole.at == bytes) && (qry_member_written(path, file, whole.at) != 0ULL);
+    platform_cell_released(file, (unsigned int)platform_place_g_program_owner);
+    return written;
 }
 
 static int lattice_write_truth(const char *path, const SimScene *scene, const unsigned long long *truth)
 {
-    PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
+    // The table goes in one cell of the temporary tier, at a count known before it fills. It holds the head and one
+    // row for each body of each frame, each row at max LATTICE_TRUTH_ROW_BYTES. Then comes the terminator of the
+    // line. The run's writer then takes the table whole
+    const unsigned long long room = (((scene->frames * scene->bodies) + 1ULL) * LATTICE_TRUTH_ROW_BYTES) + 1ULL;
+    char *const table =
+        (char *)platform_cell_taken(room, (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if (table == NULL)
     {
         return 0;
     }
-    char text_buffer[256];
-    VerbaLinea line;
-    line.out = text_buffer;
-    line.capacity = sizeof(text_buffer);
-    line.at = 0ULL;
+    // a cell that the process holds has a size that a size_t counts
+    VerbaLinea line = mmgr_line_over(table, (size_t)room);
     mmgr_line_put(&line, "frame\tbody\tparent\tmass\tsum_z\tsum_y\tsum_x\n");
-    int ok = (mmgr_line_ok(&line) &&
-              (platform_file_write_items(line.out, 1u, mmgr_line_finish(&line), file) == line.at)) != 0;
-    for (unsigned long long frame = 0ULL; ok && (frame < scene->frames); frame += 1ULL)
+    for (unsigned long long frame = 0ULL; frame < scene->frames; frame += 1ULL)
     {
-        for (unsigned int index = 0u; ok && (index < scene->bodies); index += 1u)
+        for (unsigned int index = 0u; index < scene->bodies; index += 1u)
         {
             const unsigned long long *const field = &truth[((frame * scene->bodies) + index) * SIM_TRUTH_FIELDS];
             if (field[0] == 0ULL)
             {
                 continue;
             }
-            line.at = 0ULL;
             mmgr_line_decimal(&line, frame, 1u);
             mmgr_line_ch(&line, '\t');
             mmgr_line_decimal(&line, index, 1u);
@@ -211,12 +223,11 @@ static int lattice_write_truth(const char *path, const SimScene *scene, const un
                 mmgr_line_decimal(&line, field[word], 1u);
             }
             mmgr_line_ch(&line, '\n');
-            ok = (mmgr_line_ok(&line) &&
-                  (platform_file_write_items(line.out, 1u, mmgr_line_finish(&line), file) == line.at)) != 0;
         }
     }
-    ok = (platform_file_close(file) == 0) && ok;
-    return ok;
+    const int written = (mmgr_line_ok(&line) != 0) && (qry_member_written(path, table, line.at) != 0ULL);
+    platform_cell_released(table, (unsigned int)platform_place_g_program_owner);
+    return written;
 }
 
 static void lattice_moments(SimResults *results, const SimScene *scene, const SimCamera *camera,

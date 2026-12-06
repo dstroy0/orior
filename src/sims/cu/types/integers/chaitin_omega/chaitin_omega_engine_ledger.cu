@@ -1,19 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_engine_ledger.cu: the engine's threads, ledger and buffers
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../includes/platform/platform_device.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
 
 // The engine's ledger: one line a finished job, "engine" first and "end" last. A line cut anywhere is not a job. The
-// text is a cell of the temporary tier. The jobs go in one cell of the persistent tier at the count of the ledger's
-// lines, which `jobs` names. The answer is their count [RETURNS OWNERSHIP]
+// text is the run's or lives as long as the process (omega_text_read). The jobs go in one cell of the persistent tier
+// at the count of the ledger's lines, which `jobs` names. The answer is their count [RETURNS OWNERSHIP]
 size_t omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
 {
     *jobs = NULL;
     size_t length = 0u;
-    char *const text = omega_text_read(path, &length);
+    const char *const text = omega_text_read(path, &length);
     if (text == NULL)
     {
         return 0u;
@@ -100,67 +101,50 @@ size_t omega_engine_ledger_read(const char *path, OmegaEngineJob **jobs)
         read_jobs[count] = job;
         count += 1u;
     }
-    omega_given(text);
     *jobs = read_jobs;
     return count;
 }
 
 int omega_engine_ledger_write(const char *path, const OmegaEngineJob *job)
 {
-    int ended = 1;
-    PlatformFile *before = platform_file_open(path, "rb");
-    if (before != NULL)
-    {
-        if (platform_file_seek(before, -1L, PLATFORM_FILE_FROM_END) == 0)
-        {
-            ended = (platform_file_char_get(before) == '\n');
-        }
-        platform_file_close(before);
-    }
-    PlatformFile *file = platform_file_open(path, "a");
-    if (file == NULL)
-    {
-        return 0;
-    }
-    if (ended == 0)
-    {
-        platform_file_char_put('\n', file);
-    }
+    // the job's line in an array at a fixed bound, then added to the ledger as one record. The ledger's read ends a
+    // line that a stop cut short (omega_text_read), thus this line starts a line of its own
+    char text[OMEGA_LEDGER_LINE_BYTES];
+    VerbaLinea ledger_line = mmgr_line_over(text, sizeof(text));
     const unsigned int length = job->length;
     const OmegaResults *const results = &job->results;
     {
-        mmgr_line_put(platform_file_line(file), "engine ");
-        mmgr_line_decimal(platform_file_line(file), length, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), job->from, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), job->count, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[0][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[1][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[2][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[3][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[4][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->fate[5][length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->contradictions, 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->max_steps[length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->steps_champion[length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->max_bits[length], 1u);
-        mmgr_line_put(platform_file_line(file), " ");
-        mmgr_line_decimal(platform_file_line(file), results->bits_champion[length], 1u);
-        mmgr_line_put(platform_file_line(file), " end\n");
+        mmgr_line_put(&ledger_line, "engine ");
+        mmgr_line_decimal(&ledger_line, length, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, job->from, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, job->count, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[0][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[1][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[2][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[3][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[4][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->fate[5][length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->contradictions, 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->max_steps[length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->steps_champion[length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->max_bits[length], 1u);
+        mmgr_line_put(&ledger_line, " ");
+        mmgr_line_decimal(&ledger_line, results->bits_champion[length], 1u);
+        mmgr_line_put(&ledger_line, " end\n");
     }
-    const int flushed = (platform_file_flush(file) == 0);
-    return (platform_file_close(file) == 0) && flushed;
+    return (mmgr_line_ok(&ledger_line) != 0) && (qry_member_added(path, text, ledger_line.at) != 0ULL);
 }
 
 void omega_engine_settle(const OmegaCounts *counts, OmegaEngineJob *job, const OmegaSettled *settled,

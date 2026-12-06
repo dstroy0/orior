@@ -22,6 +22,7 @@
 // the work folder. Then the platform's workers run GHDL and Yosys on every job at once, one worker for each processor.
 // Last, the test reads what each job gave, in the order of the programs, and makes its checks.
 #include "../../../includes/file_defs/krep/krep.h"
+#include "../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../includes/platform/platform.h"
 #include "../../../utils/test/src/cu/engine/analysis/cycle/record_image.h"
 #include "../engine/engine_note.h"
@@ -390,7 +391,7 @@ static void vhdl_ends_written(const VhdlPlace *place, unsigned int index, VhdlPr
             char whole_path[PLATFORM_PATH_BYTES];
             (void)vhdl_job_folder(place, job, folder, sizeof(folder));
             (void)vhdl_path(folder, "whole.vhd", whole_path, sizeof(whole_path));
-            (void)platform_file_written(whole_path, program_text, program_length);
+            (void)qry_member_written(whole_path, program_text, program_length);
         }
     }
     platform_text_ended(&scheduled);

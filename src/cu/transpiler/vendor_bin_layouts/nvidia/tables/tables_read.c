@@ -15,50 +15,13 @@
 // `spans` prints each distinct pair of the span of a bank field and the span of an offset field. With it goes the count
 // of classes that put their constant operand so: `bank <first>..<last> offset <first>..<last> <count>`. Exit 0, 2 where
 // the words are not as above, and 1 where the program could not read the instruction set
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
 #include "../cubin_safe.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "read.h"
-
-// the file at `path` whole, or NULL
-static unsigned char *whole(const char *path, size_t *size)
-{
-    PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
-    {
-        return NULL;
-    }
-    unsigned char *bytes = NULL;
-    size_t length = 0u;
-    size_t room = 0u;
-    for (;;)
-    {
-        if (length == room)
-        {
-            room = (room == 0u) ? (1u << 20u) : (room * 2u);
-            unsigned char *const grown =
-                (unsigned char *)platform_cell_grown(bytes, length, room, platform_place_g_program_owner, 0);
-            if (grown == NULL)
-            {
-                platform_cell_released(bytes, platform_place_g_program_owner);
-                platform_file_close(file);
-                return NULL;
-            }
-            bytes = grown;
-        }
-        const size_t got = platform_file_read_items(bytes + length, 1u, room - length, file);
-        if (got == 0u)
-        {
-            break;
-        }
-        length += got;
-    }
-    platform_file_close(file);
-    *size = length;
-    return bytes;
-}
 
 static int spans_printed(const TablesSet *set)
 {
@@ -149,10 +112,13 @@ int program_main(int count, char **words)
         }
         return 2;
     }
-    size_t size = 0u;
-    unsigned char *const text = whole(words[1], &size);
+    // the instruction set read once, through the run where the run holds it, as measuring_stick_query/vendor.c reads
+    // it. A file that the process holds in one cell has a size that a size_t counts
+    const unsigned char *text = NULL;
+    unsigned long long size = 0ULL;
     TablesSet set = {NULL, 0u, 0u};
-    if ((text == NULL) || !tables_set_read(&set, text, size) || (set.count == 0u))
+    if (!qry_member_file_blob(words[1], &text, &size) || !tables_set_read(&set, text, (size_t)size) ||
+        (set.count == 0u))
     {
         {
             EngineNote engine_note;
@@ -163,10 +129,8 @@ int program_main(int count, char **words)
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }
-        platform_cell_released(text, platform_place_g_program_owner);
         return 1;
     }
-    platform_cell_released(text, platform_place_g_program_owner);
     if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = words[2], .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "spans",
                    .ci = EMBED_FALSE))
     {

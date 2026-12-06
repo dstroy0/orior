@@ -43,7 +43,8 @@ source "$TOP/includes/exact_types/exact_types.sh"
 # the host arm, its device stubs left out as the device arm is present
 EXACT_TYPES_EXTRA=(-I "$RENDER" -DORIOR_RASTER_HAVE_CUDA=1)
 exact_types_device_platform_link || exit 1
-exact_types_compile "$RENDER/orior_raster.c" "$RENDER/orior_raster_output.c" || exit 1
+exact_types_compile "$RENDER/orior_raster.c" "$RENDER/orior_raster_output.c" "$TOP/includes/file_defs/qry/writer/qry_member.c" \
+    "${PLATFORM_QRY_RUN[@]}" "$TOP/includes/file_defs/qry/qry_read.c" || exit 1
 HOST_OBJECTS=("${EXACT_TYPES_OBJECTS[@]}")
 rm -f "$BINARY"
 EXACT_TYPES_PROGRAM_FLAGS=(-I "$RENDER" -DORIOR_RASTER_HAVE_CUDA=1 "${EXACT_TYPES_FLAGS[@]}")

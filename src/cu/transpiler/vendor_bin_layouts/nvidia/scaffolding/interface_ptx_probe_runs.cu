@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // interface_ptx_probe_runs.cu: the probe's runs: PTX's header and the kernel, the cubins assembled, built, written
 // and run, and the membership, single and clocks probes
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform_device.h"
 #include "interface_ptx_probe_internal.h"
 
@@ -243,7 +244,10 @@ static int probe_write(PlatformText *text, int major, int minor, const char *pat
     {
         return 0;
     }
-    const int written = platform_file_written(path, cubin, size);
+    // the cubin goes where the tools read it: a stream in a run, the disk's file with no run, as
+    // interface_sass_probe_cubin.c writes one
+    char read[1024];
+    const int written = (qry_member_tool_written(path, cubin, size, read, sizeof(read)) != 0ULL);
     platform_cell_released(cubin, platform_place_g_program_owner);
     if (!written)
     {

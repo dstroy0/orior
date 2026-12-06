@@ -1,6 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // chaitin_omega_terms.cu: terms: the count of terms, a term from its rank, and the reduction of a term
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "chaitin_omega_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -421,26 +422,28 @@ OmegaFate omega_run(OmegaRewrite *rewrite, unsigned int steps, unsigned int toke
     return fate;
 }
 
-// The text of the file at `path`, read once into one cell of the temporary tier with a terminator past it, and its
-// length into `length`. NULL where the system cannot read the file [RETURNS OWNERSHIP]
-char *omega_text_read(const char *path, size_t *length)
+// The text of the ledger at `path`, read once through the run where the run holds it (qry_member_file_blob), and its
+// length into `length`. The text lives as long as the process, and the caller does not give it back. A stop in a write
+// can cut the last line short. Then the call adds a line end to the ledger, and the next line starts a line of its own.
+// NULL where the ledger is neither the run's nor the disk's
+const char *omega_text_read(const char *path, size_t *length)
 {
     *length = 0u;
+    const unsigned char *text = NULL;
     unsigned long long size = 0ULL;
-    if (platform_file_size(path, &size) == 0)
+    if (!qry_member_file_blob(path, &text, &size))
     {
         return NULL;
     }
-    char *const text = (char *)omega_taken(size + 1ULL, 1u, 1);
-    unsigned long long read = 0ULL;
-    if (platform_file_read(path, text, size, &read) == 0)
+    if ((size != 0ULL) && (text[size - 1ULL] != '\n'))
     {
-        omega_given(text);
-        return NULL;
+        // a line end that does not go in leaves the cut line. The next job's line then joins it, and the reader skips
+        // that line as it skips any cut line
+        (void)qry_member_added(path, "\n", 1ULL);
     }
-    text[read] = '\0';
-    *length = (size_t)read;
-    return text;
+    // a ledger that the process holds in one cell has a size that a size_t counts
+    *length = (size_t)size;
+    return (const char *)text;
 }
 
 // the ends of the lines in the text

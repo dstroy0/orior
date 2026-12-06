@@ -7,58 +7,15 @@
 //
 // Exit 0 where the program wrote both tables, and 1 where it could not read the capture or write a table. Exit 2 where
 // the capture holds no instruction archive that unpacks whole, and 3 where it holds no copies of the latencies.
-#include "funnel.h"
+#include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../engine/engine_note.h"
+#include "funnel.h"
 
-
-static unsigned char *tables_file_read(const char *path, size_t *size)
-{
-    PlatformFile *const file = platform_file_open(path, "rb");
-    if (file == NULL)
-    {
-        return NULL;
-    }
-    unsigned char *bytes = NULL;
-    size_t length = 0u;
-    size_t room = 0u;
-    for (;;)
-    {
-        if (length == room)
-        {
-            room = (room == 0u) ? (1u << 20u) : (room * 2u);
-            unsigned char *const grown =
-                (unsigned char *)platform_cell_grown(bytes, length, room, platform_place_g_program_owner, 0);
-            if (grown == NULL)
-            {
-                platform_cell_released(bytes, platform_place_g_program_owner);
-                platform_file_close(file);
-                return NULL;
-            }
-            bytes = grown;
-        }
-        const size_t got = platform_file_read_items(bytes + length, 1u, room - length, file);
-        if (got == 0u)
-        {
-            break;
-        }
-        length += got;
-    }
-    platform_file_close(file);
-    *size = length;
-    return bytes;
-}
-
+// a table written whole through the run's writer
 static int tables_file_written(const char *path, const TablesText *text)
 {
-    PlatformFile *const file = platform_file_open(path, "wb");
-    if (file == NULL)
-    {
-        return 0;
-    }
-    const int whole =
-        (text->length == 0u) || (platform_file_write_items(text->bytes, 1u, text->length, file) == text->length);
-    return (platform_file_close(file) == 0) && whole;
+    return qry_member_written(path, text->bytes, text->length) != 0ULL;
 }
 
 int program_main(int count, char **words)
@@ -74,9 +31,10 @@ int program_main(int count, char **words)
         }
         return 1;
     }
-    size_t size = 0u;
-    unsigned char *const bytes = tables_file_read(words[1], &size);
-    if (bytes == NULL)
+    // the capture read once into a cell that lives as long as the process
+    const unsigned char *bytes = NULL;
+    unsigned long long size = 0ULL;
+    if (!qry_member_file_blob(words[1], &bytes, &size))
     {
         {
             EngineNote engine_note;
@@ -91,8 +49,8 @@ int program_main(int count, char **words)
     }
     TablesText instructions = {NULL, 0u, 0u};
     TablesText latencies = {NULL, 0u, 0u};
-    tables_funnelled(bytes, size, &instructions, &latencies);
-    platform_cell_released(bytes, platform_place_g_program_owner);
+    // a capture that the process holds in one cell has a size that a size_t counts
+    tables_funnelled(bytes, (size_t)size, &instructions, &latencies);
     int code = 0;
     if (instructions.length == 0u)
     {
