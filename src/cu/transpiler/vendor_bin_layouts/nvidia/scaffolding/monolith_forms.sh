@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# Writes monolith_forms.md: every form the record programs' lanes decide asked of NVIDIA's compiler in one program, and
-# each read back off its listing and its PTX beside the form sass.krs and ptx.krs give (monolith_forms.cpp). Nothing is
-# run on the part: the program is built and read.
+# Writes monolith_forms.md. The tool asks NVIDIA's compiler, in one program, for every form that the record programs'
+# lanes decide. It reads each form back off the listing and the PTX, beside the form that sass.krs and ptx.krs give
+# (monolith_forms.cpp). The part runs nothing: the script builds the program and reads it.
 #
 #     src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.sh [apply] [arch]
 #
@@ -98,9 +98,12 @@ for source in "$KEYMATH_CU/keymath.cu" "$KEY_SCHEDULE_CU/key_schedule.cu" "$CODE
     OBJECTS+=("$object")
 done
 # The machine file's reader and our assembler, which assemble each SASS form that the tool reads before it writes the
-# form. Then the system classification, which takes the folds that this pass finds (interface_sass_probe_class.c)
+# form. Then the system classification, which takes the folds that this pass finds (interface_sass_probe_class.c). Then
+# the interface, which runs nvcc and cuobjdump for the tool
 for source in "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/*.c "${FILE_DEFS_FORMATS[@]}" "$TOP"/src/cu/transpiler/vendor_bin_layouts/nvidia/sass_assemble/*.c \
-    "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_class.c"; do
+    "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_class.c" \
+    "$TOP/src/cu/transpiler/lstar/interface/interface.c" "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" \
+    "${PLATFORM_PROBE[@]}"; do
     object="$OBJECT_OUT/$(printf '%s' "${source#"$TOP"/}" | tr '/' '_').o"
     if stale "$source" "$object"; then
         cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -w -I "$TOP/src/cu/engine" -I "$TOP/includes/parsers" \
@@ -115,10 +118,10 @@ done
 # the paths of the rulesets start at the top of the tree, which is where the generator reads them from
 cd "$TOP" || exit 1
 run_started "$OUT/qry"
-"$OUT/monolith_forms" write "$RULESETS/c.krs" "$RULESETS/ptx.krs" "$OUT/monolith_forms.cu" "$OUT/questions.tsv" || exit 1
-nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -cubin -arch="$ARCH" -O3 -o "$OUT/monolith_forms.cubin" "$OUT/monolith_forms.cu" || exit 1
-nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]}" -ptx -arch="$ARCH" -O3 -o "$OUT/monolith_forms.ptx" "$OUT/monolith_forms.cu" || exit 1
-cuobjdump -sass "$OUT/monolith_forms.cubin" > "$OUT/monolith_forms.sass" || exit 1
+# the tool compiles the monolith with nvcc and these words, and reads its cubin with cuobjdump. The cubin, the PTX and
+# the listing go into the run
+"$OUT/monolith_forms" write "$RULESETS/c.krs" "$RULESETS/ptx.krs" "$OUT/monolith_forms.cu" "$OUT/questions.tsv" "$ARCH" \
+    nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${HOST_FLAGS[@]+"${HOST_FLAGS[@]}"}" || exit 1
 "$OUT/monolith_forms" read "$OUT/questions.tsv" "$OUT/monolith_forms.sass" "$OUT/monolith_forms.ptx" \
     "$RULESETS/sass.krs" "$RULESETS/ptx.krs" "$RULESETS/sm_86.khw" "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_forms.md" \
     $APPLY || exit 1

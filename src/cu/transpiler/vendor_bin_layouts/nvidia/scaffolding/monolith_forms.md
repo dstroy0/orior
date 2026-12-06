@@ -4,16 +4,16 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 
 | tag | form | banks | read off | read | note |
 |---|---|---|---|---|---|
-| 1 | launch_load_wide | f2 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
-| 2 | launch_load_wide | f2 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
+| 1 | launch_load_wide | f2 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
+| 2 | launch_load_wide | f2 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
 | 3 | wide_mul | r5 f1 r8 | PTX | `mul.lo.s64 {to}, {left}, {right};` |  |
 | 4 | wide_mul | r5 f1 r8 | PTX | `mul.lo.s64 {to}, {left}, {right};` |  |
 | 5 | wide_add | f2 f2 r5 | PTX | `add.s64 {to}, {right}, {left};` |  |
-| 6 | launch_load_wide | f3 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
-| 7 | launch_load_wide | f3 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
+| 6 | launch_load_wide | f3 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
+| 7 | launch_load_wide | f3 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
 | 8 | test_wide_nonzero | f9 f3 | PTX | `setp.ne.s64 {where}, {value}, 0;` |  |
-| 9 | launch_load_wide | f5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
-| 10 | launch_load_wide | f5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
+| 9 | launch_load_wide | f5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
+| 10 | launch_load_wide | f5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
 | 11 | test_wide_eq | f10 f5 n | PTX | `setp.eq.s64 {where}, {left}, {right};` |  |
 | 12 | test_wide_eq | f10 f5 n | PTX | `setp.eq.s64 {where}, {left}, {right};` |  |
 | 13 | wide_select | f4 n f1 f10 | PTX | `setp.eq.s32 %p4, {where}, 0; \| selp.b64 {to}, {otherwise}, 0, %p4;` | the compiler writes 2 instructions where the ruleset writes 1 |
@@ -28,8 +28,8 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 22 | test_wide_lt | f11 f4 f5 | PTX | `setp.lt.u64 {where}, {left}, {right};` |  |
 | 23 | wide_select | f4 f4 n f11 | PTX | `setp.eq.s32 %p9, {where}, 0; \| selp.b64 {to}, 0, {chosen}, %p9;` | the compiler writes 2 instructions where the ruleset writes 1 |
 | 24 | wide_select | f4 f4 n f11 | PTX | `setp.eq.s32 %p10, {where}, 0; \| selp.b64 {to}, {otherwise}, {chosen}, %p10;` | the compiler writes 2 instructions where the ruleset writes 1 |
-| 25 | launch_load_wide | r7 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
-| 26 | launch_load_wide | r7 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
+| 25 | launch_load_wide | r7 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
+| 26 | launch_load_wide | r7 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
 | 27 | wide_mul | r5 f4 r8 | PTX | `shl.b64 {to}, {left}, 5;` | the system folds the number put for right; the reading does not name right |
 | 28 | wide_mul | r5 f4 r8 | PTX | `mul.lo.s64 {to}, {left}, {right};` |  |
 | 29 | wide_add | r7 r7 r5 | PTX | `add.s64 {to}, {right}, {left};` |  |
@@ -156,8 +156,8 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 150 | word_copy | r0 r4 | PTX | `` | the system folds the register put for to; the compiler writes no instruction for it |
 | 151 | sign_select | r1 r1 n r6 | PTX | `setp.eq.s32 %p40, {where}, 0; \| cvt.s32.s8 %r816, {chosen}; \| selp.b32 {to}, 0, %r816, %p40;` | the compiler writes 3 instructions where the ruleset writes 1 |
 | 152 | sign_select | r1 r1 n r6 | PTX | `setp.eq.s32 %p41, {where}, 0; \| cvt.s32.s8 %r820, {chosen}; \| selp.b32 {to}, {otherwise}, %r820, %p41;` | the compiler writes 3 instructions where the ruleset writes 1 |
-| 153 | launch_load_wide | r5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
-| 154 | launch_load_wide | r5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
+| 153 | launch_load_wide | r5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
+| 154 | launch_load_wide | r5 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
 | 155 | global_add_atomic_word | r5 | PTX | `atom.add.u32 %r822, [{address}], 1;` | the question names no address space |
 | 156 | record_store_word | n f0 | PTX | `st.u32 [<record>+{offset}], {from};` | the question names no address space |
 | 157 | record_store_word | n f0 | PTX | `st.u32 [<record>+{offset}], {from};` | the question names no address space |
@@ -210,8 +210,8 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 204 | word_sub_middle | r4 r0 r0 | PTX | `sub.s64 %rd447, {left}, {right}; \| sub.s64 {to}, %rd447, <carry>; \| shr.u64 %rd449, {to}, 32; \| cvt.u32.u64 %r917, %rd449; \| and.b32 <carry>, %r917, 1;` | the compiler writes 5 instructions where the ruleset writes 1 |
 | 205 | word_sub_middle | r4 f0 f0 | PTX | `sub.s64 %rd453, {left}, {right}; \| sub.s64 {to}, %rd453, <carry>; \| shr.u64 %rd455, {to}, 32; \| cvt.u32.u64 %r919, %rd455; \| and.b32 <carry>, %r919, 1;` | the compiler writes 5 instructions where the ruleset writes 1 |
 | 206 | word_borrow_read | r4 r6 | PTX | `neg.s32 {borrow}, <carry>; \| setp.ne.s32 {where}, <carry>, 0;` | the ruleset names no fixed register carry |
-| 207 | launch_load_wide | f6 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
-| 208 | launch_load_wide | f6 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` | the ruleset names no fixed register launch |
+| 207 | launch_load_wide | f6 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
+| 208 | launch_load_wide | f6 n | PTX | `ld.u64 {to}, [<launch>+{offset}];` |  |
 | 209 | wide_unpack | r0 r0 f1 | PTX | `shr.u64 {high}, {low}, 32;` | the system folds the register put for from; the reading does not name from |
 | 210 | test_wide_nonzero | r6 f1 | PTX | `setp.ne.s64 {where}, {value}, 0;` |  |
 | 211 | word_mul | r4 r4 r8 | PTX | `shl.b32 {to}, {left}, 1;` | the system folds the number put for right; the reading does not name right |
@@ -228,9 +228,9 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 222 | word_borrow_read | r4 r6 | PTX | `neg.s32 {borrow}, <carry>; \| setp.ne.s32 {where}, <carry>, 0;` | the ruleset names no fixed register carry |
 | 4097 | launch_load_wide | f2 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
 | 4098 | launch_load_wide | f2 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
-| 4099 | wide_mul | r5 f1 r8 | SASS | `IMAD R254, {left}.hi, 0x98, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x98, RZ; \| IMAD R254, {left}, {right}.hi, R254; \| IMAD.IADD {to}.hi, R27, 0x1, R254; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 152 is 2 times;  |
-| 4100 | wide_mul | r5 f1 r8 | SASS | `IMAD R254, {left}.hi, 0x94, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x94, RZ; \| IMAD R254, {left}, {right}.hi, R254; \| IMAD.IADD {to}.hi, R27, 0x1, R254; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 148 is 2 times;  |
-| 4101 | wide_mul | r5 f1 r8 | SASS, numbers loaded | `IMAD R254, {left}.hi, {right}, RZ; \| IMAD.WIDE.U32 R28, {left}, {right}, RZ; \| IMAD R254, {left}, {right}.hi, R254; \| IMAD.IADD {to}.hi, R29, 0x1, R254; \| IMAD.MOV.U32 {to}, RZ, RZ, R28;` | more scratch words than one;  |
+| 4099 | wide_mul | r5 f1 r8 | SASS | `IMAD R237, {left}.hi, 0x98, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x98, RZ; \| IMAD R237, {left}, {right}.hi, R237; \| IMAD.IADD {to}.hi, R27, 0x1, R237; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 152 is 2 times;  |
+| 4100 | wide_mul | r5 f1 r8 | SASS | `IMAD R237, {left}.hi, 0x94, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x94, RZ; \| IMAD R237, {left}, {right}.hi, R237; \| IMAD.IADD {to}.hi, R27, 0x1, R237; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 148 is 2 times;  |
+| 4101 | wide_mul | r5 f1 r8 | SASS, numbers loaded | `IMAD R237, {left}.hi, {right}, RZ; \| IMAD.WIDE.U32 R28, {left}, {right}, RZ; \| IMAD R237, {left}, {right}.hi, R237; \| IMAD.IADD {to}.hi, R29, 0x1, R237; \| IMAD.MOV.U32 {to}, RZ, RZ, R28;` | more scratch words than one;  |
 | 4102 | wide_add | f2 f2 r5 | SASS | `IADD3 {to}, P6, {left}, {right}, RZ; \| IMAD.X {to}.hi, {left}.hi, 0x1, {right}.hi, P6;` | the ruleset contains no form of the name |
 | 4103 | launch_load_wide | f3 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
 | 4104 | launch_load_wide | f3 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
@@ -258,9 +258,9 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 4126 | wide_select | f4 f4 n f11 | SASS, numbers loaded | `SEL {to}, {chosen}, {otherwise}, {where}; \| SEL {to}.hi, {chosen}.hi, {otherwise}.hi, {where};` | the ruleset contains no form of the name |
 | 4127 | launch_load_wide | r7 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
 | 4128 | launch_load_wide | r7 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
-| 4129 | wide_mul | r5 f4 r8 | SASS | `IMAD.SHL.U32 R254, {left}.hi, 0x20, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x20, RZ; \| IMAD R254, {left}, {right}.hi, R254; \| IMAD.IADD {to}.hi, R27, 0x1, R254; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 32 is 2 times;  |
-| 4130 | wide_mul | r5 f4 r8 | SASS | `IMAD R254, {left}.hi, 0x1c, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x1c, RZ; \| IMAD R254, {left}, {right}.hi, R254; \| IMAD.IADD {to}.hi, R27, 0x1, R254; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 28 is 2 times;  |
-| 4131 | wide_mul | r5 f4 r8 | SASS, numbers loaded | `IMAD R254, {left}.hi, {right}, RZ; \| IMAD.WIDE.U32 R28, {left}, {right}, RZ; \| IMAD R254, {left}, {right}.hi, R254; \| IMAD.IADD {to}.hi, R29, 0x1, R254; \| IMAD.MOV.U32 {to}, RZ, RZ, R28;` | more scratch words than one;  |
+| 4129 | wide_mul | r5 f4 r8 | SASS | `IMAD.SHL.U32 R237, {left}.hi, 0x20, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x20, RZ; \| IMAD R237, {left}, {right}.hi, R237; \| IMAD.IADD {to}.hi, R27, 0x1, R237; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 32 is 2 times;  |
+| 4130 | wide_mul | r5 f4 r8 | SASS | `IMAD R237, {left}.hi, 0x1c, RZ; \| IMAD.WIDE.U32 R26, {left}, 0x1c, RZ; \| IMAD R237, {left}, {right}.hi, R237; \| IMAD.IADD {to}.hi, R27, 0x1, R237; \| IMAD.MOV.U32 {to}, RZ, RZ, R26;` | the system folds the number put for right; more scratch words than one; the number 28 is 2 times;  |
+| 4131 | wide_mul | r5 f4 r8 | SASS, numbers loaded | `IMAD R237, {left}.hi, {right}, RZ; \| IMAD.WIDE.U32 R28, {left}, {right}, RZ; \| IMAD R237, {left}, {right}.hi, R237; \| IMAD.IADD {to}.hi, R29, 0x1, R237; \| IMAD.MOV.U32 {to}, RZ, RZ, R28;` | more scratch words than one;  |
 | 4132 | wide_add | r7 r7 r5 | SASS | `IADD3 {to}, P6, {left}, {right}, RZ; \| IMAD.X {to}.hi, {left}.hi, 0x1, {right}.hi, P6;` | the ruleset contains no form of the name |
 | 4133 | word_mul_add | f8 f7 r8 f8 | SASS | `IMAD {to}, {left}, {right}, {added};` | the ruleset contains no form of the name |
 | 4134 | word_mul_add | f8 f7 r8 f8 | SASS | `IMAD {to}, {left}, {right}, {added};` | the ruleset contains no form of the name |
@@ -291,8 +291,8 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 4159 | word_sub_first | r4 f0 r0 | SASS | `IADD3 {to}, P6, {left}, -{right}, RZ;` | the ruleset contains no form of the name |
 | 4160 | word_sub_middle | r4 f0 r0 | SASS | `IADD3.X {to}, P6, {left}, ~{right}, RZ, P6, !PT;` | the ruleset contains no form of the name |
 | 4161 | word_sub_last | r4 f0 r0 | SASS | `IMAD.X {to}, {left}, 0x1, ~{right}, P6;` | the ruleset contains no form of the name |
-| 4162 | word_mul_low | r0 r0 r0 r0 | SASS | `IMAD R254, {left}, {right}, RZ; \| IADD3 {to}, P6, R254, {added}, RZ;` | the ruleset contains no form of the name |
-| 4163 | word_mul_high | r4 r0 r0 | SASS | `IMAD.HI.U32 R254, {left}, {right}, RZ; \| IMAD.X {to}, R254, 0x1, <zero>, P6;` | the ruleset contains no form of the name |
+| 4162 | word_mul_low | r0 r0 r0 r0 | SASS | `IMAD R237, {left}, {right}, RZ; \| IADD3 {to}, P6, R237, {added}, RZ;` | the ruleset contains no form of the name |
+| 4163 | word_mul_high | r4 r0 r0 | SASS | `IMAD.HI.U32 R237, {left}, {right}, RZ; \| IMAD.X {to}, R237, 0x1, <zero>, P6;` | the ruleset contains no form of the name |
 | 4164 | word_add_first | r0 r0 r4 | SASS | `IADD3 {to}, P6, {left}, {right}, RZ;` | the ruleset contains no form of the name |
 | 4165 | word_add_last | r4 r4 f0 | SASS | `IMAD.X {to}, {left}, 0x1, {right}, P6;` | the ruleset contains no form of the name |
 | 4166 | word_add_middle | r0 r0 f0 | SASS | `IADD3.X {to}, P6, {left}, {right}, RZ, P6, !PT;` | the ruleset contains no form of the name |
@@ -369,8 +369,8 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 4237 | word_set | r4 r8 | SASS | `` | the system folds the number put for value; the compiler writes no instruction for it |
 | 4238 | word_set | r4 r8 | SASS | `` | the system folds the number put for value; the compiler writes no instruction for it |
 | 4239 | word_set | r4 r8 | SASS, numbers loaded | `` | the compiler writes no instruction for it |
-| 4240 | word_mul_low | r4 r0 r4 r4 | SASS | `IMAD R254, {left}, {right}, RZ; \| IADD3 {to}, P6, R254, {added}, RZ;` | the ruleset contains no form of the name |
-| 4241 | word_mul_high | r4 r0 r4 | SASS | `IMAD.HI.U32 R254, {left}, {right}, RZ; \| IMAD.X {to}, R254, 0x1, <zero>, P6;` | the ruleset contains no form of the name |
+| 4240 | word_mul_low | r4 r0 r4 r4 | SASS | `IMAD R237, {left}, {right}, RZ; \| IADD3 {to}, P6, R237, {added}, RZ;` | the ruleset contains no form of the name |
+| 4241 | word_mul_high | r4 r0 r4 | SASS | `IMAD.HI.U32 R237, {left}, {right}, RZ; \| IMAD.X {to}, R237, 0x1, <zero>, P6;` | the ruleset contains no form of the name |
 | 4242 | word_add | r4 r4 r4 | SASS | `IMAD.IADD {to}, {left}, 0x1, {right};` | the ruleset contains no form of the name |
 | 4243 | word_add_first | r4 r4 r4 | SASS | `IADD3 {to}, P6, {left}, {right}, RZ;` | the ruleset contains no form of the name |
 | 4244 | word_select | r4 f0 r8 r6 | SASS | `SEL {to}, {chosen}, {otherwise}, {where};` | the ruleset contains no form of the name |
@@ -387,7 +387,7 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | 4255 | sign_select | r1 r1 n r6 | SASS, numbers loaded | `SEL {to}, {chosen}, {otherwise}, {where};` | the ruleset contains no form of the name |
 | 4256 | launch_load_wide | r5 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
 | 4257 | launch_load_wide | r5 n | SASS | `LD.E.64 {to}, [<launch>.64+{offset}];` | the ruleset contains no form of the name |
-| 4258 | global_add_atomic_word | r5 | SASS | `VOTEU.ANY UR6, UPT, PT; \| UFLO.U32 UR7, UR6; \| POPC R254, UR6; \| ISETP.EQ.U32.AND P6, PT, R0, UR7, PT; \| @P6 RED.E.ADD.STRONG.GPU [{address}.64], R254;` | the ruleset contains no form of the name |
+| 4258 | global_add_atomic_word | r5 | SASS | `VOTEU.ANY UR6, UPT, PT; \| UFLO.U32 UR7, UR6; \| POPC R237, UR6; \| ISETP.EQ.U32.AND P6, PT, R0, UR7, PT; \| @P6 RED.E.ADD.STRONG.GPU [{address}.64], R237;` | the ruleset contains no form of the name |
 | 4259 | record_store_word | n f0 | SASS | `STG.E [<record>.64+{offset}], {from};` | the ruleset contains no form of the name |
 | 4260 | record_store_word | n f0 | SASS | `STG.E [<record>.64+{offset}], {from};` | the ruleset contains no form of the name |
 | 4261 | word_sub_first | r4 r4 r8 | SASS | `IADD3 {to}, P6, {left}, -{right}, RZ;` | the ruleset contains no form of the name |
@@ -443,7 +443,7 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | global_add_atomic_word | `` | `` | retained: the ruleset contains no form of the name | `red.global.add.u32 [{address}], 1;` | `` | retained: the question names no address space |
 | global_load_constant_word | `` | `` | retained: the ruleset contains no form of the name | `ld.global.nc.u32 {to}, [{address}+{offset}];` | `` | retained: the question names no address space |
 | global_load_word_if | `` | `` | retained: the reading contains a branch | `@{where} ld.global.nc.u32 {to}, [{address}];` | `` | retained: the reading contains a branch |
-| launch_load_wide | `` | `` | retained: the ruleset contains no form of the name | `ld.u64 {to}, [%launch+{offset}];` | `` | retained: the ruleset names no fixed register launch |
+| launch_load_wide | `` | `` | retained: the ruleset contains no form of the name | `ld.u64 {to}, [%launch+{offset}];` | `ld.u64 {to}, [%launch+{offset}];` | same |
 | predicate_bitand | `` | `` | retained: the ruleset contains no form of the name | `and.pred {where}, {left}, {right};` | `and.pred {where}, {left}, {right};` | same |
 | predicate_bitxor | `` | `` | retained: the ruleset contains no form of the name | `xor.pred {where}, {left}, {right};` | `xor.pred {where}, {left}, {right};` | same |
 | record_store_word | `` | `` | retained: the ruleset contains no form of the name | `st.global.u32 [%record+{offset}], {from};` | `` | retained: the question names no address space |
@@ -491,4 +491,4 @@ Written by `monolith_forms.sh` whole on every run. Every form the lanes of the r
 | word_sub_last | `` | `` | retained: the ruleset contains no form of the name | `subc.u32 {to}, {left}, {right};` | `` | retained: the compiler writes 2 instructions where the ruleset writes 1 |
 | word_sub_middle | `` | `` | retained: the ruleset contains no form of the name | `subc.cc.u32 {to}, {left}, {right};` | `` | retained: the compiler writes 5 instructions where the ruleset writes 1 |
 
-431 questions over 50 forms. Of the forms, sass.krs already gives 0 as read and 0 are read otherwise; ptx.krs gives 15 as read and 2 are read otherwise.
+431 questions over 50 forms. Of the forms, sass.krs already gives 0 as read and 0 are read otherwise; ptx.krs gives 16 as read and 2 are read otherwise.

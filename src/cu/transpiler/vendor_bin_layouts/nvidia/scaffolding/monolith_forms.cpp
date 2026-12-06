@@ -39,6 +39,7 @@
 extern "C"
 {
 #include "../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../lstar/interface/interface.h"
 #include "../sass_assemble.h"
 #include "../sass_machine.h"
 #include "interface_sass_probe.h"
@@ -2337,7 +2338,155 @@ static void forms_noted(const char *head, const char *path, const char *middle, 
     engine_note_written(&engine_note);
 }
 
-static int forms_write(const char *c_path, const char *ptx_path, const char *monolith_path, const char *questions_path)
+// the words of a tool's command at max: the words that the script gives, and the words of the call
+#define FORMS_TOOL_WORDS 48u
+
+// the room that the output of a tool takes first. A larger output grows it
+#define FORMS_TOOL_ROOM (1ULL << 20u)
+
+// the output that the last tool printed, in a cell that grows to hold the max that a tool prints, and its bytes
+static char *s_tool_output = NULL;
+static unsigned long long s_tool_room = 0ULL;
+static unsigned long long s_tool_size = 0ULL;
+
+// The tool `command` run to its end, its output joined into s_tool_output. What this process passed goes into the run
+// before the tool starts, and what the tool passed goes in once it ends (vendor_writer_run). The result is 1 where the
+// tool exited with 0. Otherwise it is 0, and the call prints what the tool printed
+static int forms_tool(const char *const *command)
+{
+    if (s_tool_output == NULL)
+    {
+        s_tool_output = (char *)platform_cell_grown(NULL, 0ULL, FORMS_TOOL_ROOM, platform_place_g_program_owner, 0);
+        s_tool_room = (s_tool_output != NULL) ? FORMS_TOOL_ROOM : 0ULL;
+    }
+    for (unsigned int tried = 0u; tried < 2u; tried += 1u)
+    {
+        InterfaceAnswer answer;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &answer, .bytes = sizeof(answer), .val = 0);
+        answer.output = s_tool_output;
+        answer.output_capacity = s_tool_room;
+        const InterfaceProbe probe = {command, NULL, 0ULL};
+        EngineError error;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
+        qry_member_settled();
+        const long ran = interface_probe_run(&probe, &answer, &error);
+        qry_member_rings_settled();
+        if ((ran != 0L) || (answer.ending == INTERFACE_ENDING_NOT_STARTED))
+        {
+            forms_noted("the tool ", command[0], " did not start", "", "");
+            return 0;
+        }
+        if (answer.output_bytes < s_tool_room)
+        {
+            s_tool_size = answer.output_bytes;
+            if ((answer.ending == INTERFACE_ENDING_EXITED) && (answer.code == 0ULL))
+            {
+                return 1;
+            }
+            VerbaLinea *const output_line = platform_line_out();
+            (void)mmgr_line_put_n(output_line, s_tool_output, (size_t)s_tool_size);
+            platform_line_out_ended();
+            forms_noted("the tool ", command[0], " did not end clean", "", "");
+            return 0;
+        }
+        // the output ran past its room: the room grows to hold it, and the tool runs again
+        const unsigned long long room = answer.output_bytes + FORMS_TOOL_ROOM;
+        char *const larger = (char *)platform_cell_grown(s_tool_output, s_tool_room, room,
+                                                         platform_place_g_program_owner, 0);
+        if (larger == NULL)
+        {
+            break;
+        }
+        s_tool_output = larger;
+        s_tool_room = room;
+    }
+    forms_noted("the output of the tool ", command[0], " did not fit its room", "", "");
+    return 0;
+}
+
+// The file at `path` that a tool wrote on the disk, put into the run as the file at `path`. With no run, the file is
+// the disk's already. The result is 1, or 0 where the file did not read or did not go into the run
+static int forms_tool_filed(const char *path)
+{
+    if (qry_member_run() == NULL)
+    {
+        return 1;
+    }
+    unsigned long long size = 0ULL;
+    const unsigned char *const bytes = qry_member_file_mapped(path, &size);
+    const int filed = (bytes != NULL) && (qry_member_filed(path, bytes, size) != 0ULL);
+    if (bytes != NULL)
+    {
+        qry_member_file_unmapped(bytes, size);
+    }
+    if (!filed)
+    {
+        forms_noted("the file ", path, " that a tool wrote did not go into the run", "", "");
+    }
+    return filed;
+}
+
+// The monolith at `monolith_path` compiled by nvcc for `arch`. The `word_count` words at `words` come first. They are
+// nvcc and the words that the script gives it. The compiler reads the monolith on the disk, and writes the cubin and
+// the PTX beside it, and both go into the run. Then cuobjdump reads the cubin, and its listing goes into the run as the
+// file at the stem with `.sass`. The result is 1, or 0 where a tool failed
+static int forms_compiled(const char *monolith_path, const char *arch, unsigned int word_count,
+                          const char *const *words)
+{
+    const size_t path_length = forms_length(monolith_path);
+    const size_t dot = forms_chr_last(monolith_path, path_length, '.');
+    FormsLine stem;
+    FORMS_SET_N(stem, monolith_path, dot);
+    FormsLine cubin;
+    FORMS_SET(cubin, stem.text);
+    FORMS_ADD(cubin, ".cubin");
+    FormsLine ptx;
+    FORMS_SET(ptx, stem.text);
+    FORMS_ADD(ptx, ".ptx");
+    FormsLine sass;
+    FORMS_SET(sass, stem.text);
+    FORMS_ADD(sass, ".sass");
+    FormsLine architecture;
+    FORMS_SET(architecture, "-arch=");
+    FORMS_ADD(architecture, arch);
+    if ((word_count + 7u) > FORMS_TOOL_WORDS)
+    {
+        forms_noted("the words of nvcc are more than a command holds", "", "", "", "");
+        return 0;
+    }
+    const char *command[FORMS_TOOL_WORDS];
+    for (unsigned int at = 0u; at < word_count; at += 1u)
+    {
+        command[at] = words[at];
+    }
+    command[word_count] = "-cubin";
+    command[word_count + 1u] = architecture.text;
+    command[word_count + 2u] = "-O3";
+    command[word_count + 3u] = "-o";
+    command[word_count + 4u] = cubin.text;
+    command[word_count + 5u] = monolith_path;
+    command[word_count + 6u] = NULL;
+    if (!forms_tool(command) || !forms_tool_filed(cubin.text))
+    {
+        return 0;
+    }
+    command[word_count] = "-ptx";
+    command[word_count + 4u] = ptx.text;
+    if (!forms_tool(command) || !forms_tool_filed(ptx.text))
+    {
+        return 0;
+    }
+    const char *const listing[4] = {"cuobjdump", "-sass", cubin.text, NULL};
+    if (!forms_tool(listing) || (qry_member_written(sass.text, s_tool_output, s_tool_size) == 0ULL))
+    {
+        forms_noted("the listing ", sass.text, " was not written", "", "");
+        return 0;
+    }
+    return 1;
+}
+
+static int forms_write(const char *c_path, const char *ptx_path, const char *monolith_path, const char *questions_path,
+                       const char *arch, unsigned int word_count, const char *const *words)
 {
     static Krs s_c;
     static Krs s_ptx;
@@ -2440,14 +2589,11 @@ static int forms_write(const char *c_path, const char *ptx_path, const char *mon
             }
         }
     }
-    PlatformFile *const out = platform_file_open(monolith_path, "wb");
-    PlatformFile *const rows = platform_file_open(questions_path, "wb");
-    if ((out == NULL) || (rows == NULL))
-    {
-        forms_noted("the monolith ", monolith_path, " or the questions ", questions_path, " was not written");
-        return 2;
-    }
-    VerbaLinea *const line = platform_file_line(out);
+    // The monolith grows here, and nvcc reads it whole on the disk, since its host compiler opens no stream of the
+    // run. The questions' rows go to the run's writer
+    PlatformText monolith;
+    forms_movable_begun(&monolith);
+    VerbaLinea *const line = &monolith.line;
     mmgr_line_put(line, "// written by monolith_forms from c.krs and the lanes of the record programs; not edited by "
                         "hand\ntypedef unsigned int u32;\ntypedef unsigned long long u64;\ntypedef signed char "
                         "s8;\n\n#define MONOLITH_TAG(tag_) asm volatile(\"pmevent.mask ");
@@ -2468,11 +2614,18 @@ static int forms_write(const char *c_path, const char *ptx_path, const char *mon
     mmgr_line_put(line, ");\n}\n");
     size_t rows_size = 0u;
     const char *const rows_bytes = forms_text_bytes(&writer->rows, &rows_size);
-    (void)mmgr_line_put_n(platform_file_line(rows), rows_bytes, rows_size);
-    platform_file_close(out);
-    platform_file_close(rows);
+    size_t monolith_size = 0u;
+    const char *const monolith_bytes = forms_text_bytes(&monolith, &monolith_size);
+    const int written = platform_file_written(monolith_path, monolith_bytes, monolith_size) &&
+                        (qry_member_written(questions_path, rows_bytes, rows_size) != 0ULL);
+    platform_text_ended(&monolith);
     platform_text_ended(&writer->rows);
     platform_text_ended(&writer->body);
+    if (!written)
+    {
+        forms_noted("the monolith ", monolith_path, " or the questions ", questions_path, " was not written");
+        return 2;
+    }
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "monolith_forms: ");
     mmgr_line_decimal(output_line, s_gathered_count, 1u);
@@ -2487,7 +2640,7 @@ static int forms_write(const char *c_path, const char *ptx_path, const char *mon
     mmgr_line_put(output_line, " out");
     mmgr_line_ch(output_line, '\n');
     platform_line_out_ended();
-    return 0;
+    return forms_compiled(monolith_path, arch, word_count, words) ? 0 : 2;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -2519,25 +2672,26 @@ struct Question
     unsigned int role_count;
 };
 
-// The file at `path` read whole into a cell of the temporary tier, terminated, and its bytes into `size`. The caller
-// gives the cell back before its work ends. NULL where the file does not read
+// The file at `path` as the run stores it, or the disk's file where there is no run (qry_member_file_blob). The call
+// copies it whole into a cell of the temporary tier, terminated, and its bytes go into `size`. The caller gives the
+// cell back before its work ends. NULL where the file does not read
 static char *forms_file_read(const char *path, size_t *size)
 {
+    const unsigned char *blob = NULL;
     unsigned long long bytes = 0ULL;
     char *const text =
-        (platform_file_size(path, &bytes) != 0)
+        qry_member_file_blob(path, &blob, &bytes)
             ? (char *)platform_cell_taken(bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
             : NULL;
-    unsigned long long read = 0ULL;
-    if ((text == NULL) || !platform_file_read(path, text, bytes, &read))
+    if (text == NULL)
     {
-        platform_cell_released(text, platform_place_g_program_owner);
         *size = 0u;
         return NULL;
     }
-    text[read] = '\0';
     // a file read whole is at max what a size_t counts
-    *size = (size_t)read;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = text, .src = blob, .bytes = (size_t)bytes);
+    text[bytes] = '\0';
+    *size = (size_t)bytes;
     return text;
 }
 
@@ -4839,7 +4993,7 @@ static int krs_apply(const char *path, int sass)
     }
     size_t out_size = 0u;
     const char *const out_bytes = forms_text_bytes(&out, &out_size);
-    const int failed = (qry_member_filed(path, out_bytes, out_size) == 0ULL);
+    const int failed = (qry_member_written(path, out_bytes, out_size) == 0ULL);
     platform_text_ended(&replaced);
     platform_text_ended(&out);
     return failed ? -1 : written;
@@ -4891,9 +5045,9 @@ static void sass_bases_read(const Blocks *blocks, Bases *bases)
 }
 
 // a line of the record, `text` with no more
-static void record_put(PlatformFile *out, const char *text)
+static void record_put(PlatformText *out, const char *text)
 {
-    mmgr_line_put(platform_file_line(out), text);
+    mmgr_line_put(&out->line, text);
 }
 
 static int forms_read(const char *questions_path, const char *listing, const char *ptx, const char *sass_krs,
@@ -4911,12 +5065,10 @@ static int forms_read(const char *questions_path, const char *listing, const cha
     }
     const Blocks sass_lines = sass_blocks(listing);
     const Blocks ptx_lines = ptx_blocks(ptx);
-    PlatformFile *const out = platform_file_open(record, "wb");
-    if (out == NULL)
-    {
-        forms_noted("the record ", record, " was not written", "", "");
-        return 2;
-    }
+    // the record grows over the pass and goes whole to the run's writer at its end
+    PlatformText record_text;
+    PlatformText *const out = &record_text;
+    forms_movable_begun(out);
     Bases bases = {-1, -1};
     static PtxBases s_ptx_bases;
     static const Question s_nothing = {};
@@ -5049,8 +5201,7 @@ static int forms_read(const char *questions_path, const char *listing, const cha
         }
         const size_t key_size = forms_length(question->key.text);
         const size_t space = forms_chr_n(question->key.text, key_size, ' ', 0u);
-        PlatformFile *const file = out;
-        VerbaLinea *const line = platform_file_line(file);
+        VerbaLinea *const line = &out->line;
         mmgr_line_put(line, "| ");
         mmgr_line_decimal(line, question->tag, 1u);
         mmgr_line_put(line, " | ");
@@ -5257,7 +5408,7 @@ static int forms_read(const char *questions_path, const char *listing, const cha
         state->ptx_adopted = forms_same(ptx_state.text, "read");
         sass_adopted += state->sass_adopted ? 1u : 0u;
         ptx_adopted += state->ptx_adopted ? 1u : 0u;
-        VerbaLinea *const line = platform_file_line(out);
+        VerbaLinea *const line = &out->line;
         mmgr_line_put(line, "| ");
         mmgr_line_put(line, state->form.text);
         mmgr_line_put(line, " | `");
@@ -5275,7 +5426,7 @@ static int forms_read(const char *questions_path, const char *listing, const cha
         mmgr_line_put(line, " |\n");
     }
     platform_text_ended(&flat);
-    VerbaLinea *const summary = platform_file_line(out);
+    VerbaLinea *const summary = &out->line;
     mmgr_line_put(summary, "\n");
     mmgr_line_decimal(summary, question_count, 1u);
     mmgr_line_put(summary, " questions over ");
@@ -5289,7 +5440,15 @@ static int forms_read(const char *questions_path, const char *listing, const cha
     mmgr_line_put(summary, " as read and ");
     mmgr_line_decimal(summary, ptx_adopted, 1u);
     mmgr_line_put(summary, " are read otherwise.\n");
-    platform_file_close(out);
+    size_t record_size = 0u;
+    const char *const record_bytes = forms_text_bytes(out, &record_size);
+    const int record_written = (qry_member_written(record, record_bytes, record_size) != 0ULL);
+    platform_text_ended(out);
+    if (!record_written)
+    {
+        forms_noted("the record ", record, " was not written", "", "");
+        return 2;
+    }
     VerbaLinea *const output_line = platform_line_out();
     mmgr_line_put(output_line, "monolith_forms: ");
     mmgr_line_decimal(output_line, question_count, 1u);
@@ -5384,16 +5543,19 @@ static int forms_read(const char *questions_path, const char *listing, const cha
 
 int program_main(int count, char **words)
 {
-    if ((count == 6) && forms_same(words[1], "write"))
+    // the words after the architecture are nvcc and the words that the script gives it, at least nvcc
+    if ((count >= 8) && forms_same(words[1], "write"))
     {
-        return forms_write(words[2], words[3], words[4], words[5]);
+        return forms_write(words[2], words[3], words[4], words[5], words[6], (unsigned int)(count - 7),
+                           (const char *const *)&words[7]);
     }
     if (((count == 9) || (count == 10)) && forms_same(words[1], "read"))
     {
         return forms_read(words[2], words[3], words[4], words[5], words[6], words[7], words[8],
                           (count == 10) && forms_same(words[9], "apply"));
     }
-    forms_noted("monolith_forms write <c.krs> <ptx.krs> <monolith.cu> <questions>\nmonolith_forms read "
+    forms_noted("monolith_forms write <c.krs> <ptx.krs> <monolith.cu> <questions> <arch> <nvcc> [nvcc's words]\n"
+                "monolith_forms read "
                 "<questions> <listing> <ptx> <sass.krs> <ptx.krs> <machine> <record> [apply]",
                 "", "", "", "");
     return 2;
