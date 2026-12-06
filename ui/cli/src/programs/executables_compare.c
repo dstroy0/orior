@@ -102,11 +102,12 @@ void cli_executables_compare_build(const CliExecutablesCfg *args)
     {
         return;
     }
-    // the job's id with every character but a character, a digit, `.` and `-` made `_`
-    char slug[CLI_PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = slug,
-                            .src = args->id,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES}) + 1u});
+    // the job's id with every character but a character, a digit, `.` and `-` made `_`. The id takes the room of a
+    // path and a name
+    char slug[CLI_PATH_MAX_LEN + CLI_NAME_MAX_LEN];
+    VerbaLinea slugged = {slug, sizeof(slug), 0ULL};
+    mmgr_line_put(&slugged, args->id);
+    (void)mmgr_line_finish(&slugged);
     EMBED_CALL(cli_text_size.save, CliTextSizeCfg, .text_out = slug,
                .size = cellul.len(&(CatenaFinitaCfg){.src = slug, .cap = CLI_POOL_BYTES}),
                .classes = CLI_TEXT_CHARACTERS | CLI_TEXT_DIGITS | CLI_TEXT_END_ASCII, .set = ".-", .other = '_');

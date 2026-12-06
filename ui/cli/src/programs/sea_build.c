@@ -161,6 +161,16 @@ typedef struct
 static int cli_sea_build_with(const CliSeaNodeCfg *args, CliSeaBuildCell *cell)
 {
     char config_text[CLI_PATH_MAX_LEN * 4u];
+    // the reader names the script and the executable, and the build writes each in the room of a path
+    const char *const paths[2] = {args->main, args->output};
+    for (unsigned int at = 0u; at < 2u; at += 1u)
+    {
+        if (cellul.len(&(CatenaFinitaCfg){.src = paths[at], .cap = CLI_PATH_MAX_LEN}) == CLI_PATH_MAX_LEN)
+        {
+            return EMBED_CALL(cli_fail, SeaBuildCtx, .path = paths[at], .how = "sea-build.path-too-long",
+                              .err_msg = args->err_msg);
+        }
+    }
     unsigned long long script_size = 0ULL;
     // the script read as its text, the zero of the slack after it
     const unsigned char *const mapped = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = args->main,

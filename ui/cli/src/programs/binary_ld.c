@@ -24,7 +24,7 @@ static void cli_included_each(const CliEachNameIsFolderCfg *args)
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES});
     const unsigned long long head = cellul.len(&(CatenaFinitaCfg){.src = included->head, .cap = CLI_POOL_BYTES});
     const unsigned long long tail = cellul.len(&(CatenaFinitaCfg){.src = included->tail, .cap = CLI_POOL_BYTES});
-    if (args->is_folder || (included->count >= 64u) || (length < (head + tail)) ||
+    if (args->is_folder || (included->count >= 64u) || (length < (head + tail)) || (length >= CLI_NAME_MAX_LEN) ||
         (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = args->name, .other_pointer = included->head,
                      .size = head)) ||
         (!cellul.eq(

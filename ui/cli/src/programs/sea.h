@@ -32,7 +32,7 @@ typedef struct CliSeaSystemCfg CliSeaSystemCfg;
 unsigned int cli_sea_outside(const CliSeaCfg *args);
 // the script at `main` built into the single executable `output` with `node`. `module` tells whether the script is an
 // ES module. Each step prints through `sink` as it goes. The executable's path goes into `made`, sized for
-// CLI_PATH_MAX_LEN. 1, or 0 with why (sea_build.c)
+// CLI_PATH_MAX_LEN. 1, or 0 with why, as where `main` or `output` passes that room (sea_build.c)
 int cli_sea_build(const CliSeaNodeCfg *args);
 
 // What a note added to a Linux node changes: the program headers as they become, `table` bytes of them. Also where the

@@ -16,6 +16,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_build_of_a_tree_that_is_not_clean_or_not_in_git_compares_nothing(void);
+extern void test_a_job_whose_id_passes_the_room_of_a_path_compares_nothing(void);
 extern void test_the_first_build_of_a_commit_is_kept_for_the_next(void);
 extern void test_a_build_the_same_as_the_last_says_so(void);
 extern void test_a_build_that_differs_names_its_first_ranges_and_the_bytes(void);
@@ -108,6 +109,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_build_of_a_tree_that_is_not_clean_or_not_in_git_compares_nothing");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_job_whose_id_passes_the_room_of_a_path_compares_nothing");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_first_build_of_a_commit_is_kept_for_the_next");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_build_the_same_as_the_last_says_so");
@@ -157,27 +160,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_executables_compare/test_executables_compare.c");
   run_test(test_a_build_of_a_tree_that_is_not_clean_or_not_in_git_compares_nothing, "test_a_build_of_a_tree_that_is_not_clean_or_not_in_git_compares_nothing", 171);
-  run_test(test_the_first_build_of_a_commit_is_kept_for_the_next, "test_the_first_build_of_a_commit_is_kept_for_the_next", 184);
-  run_test(test_a_build_the_same_as_the_last_says_so, "test_a_build_the_same_as_the_last_says_so", 199);
-  run_test(test_a_build_that_differs_names_its_first_ranges_and_the_bytes, "test_a_build_that_differs_names_its_first_ranges_and_the_bytes", 213);
-  run_test(test_a_build_that_ends_in_a_difference_or_runs_shorter_names_that_range, "test_a_build_that_ends_in_a_difference_or_runs_shorter_names_that_range", 230);
-  run_test(test_a_windows_program_whose_time_stamp_changed_names_the_field_and_the_linkers_flag, "test_a_windows_program_whose_time_stamp_changed_names_the_field_and_the_linkers_flag", 244);
-  run_test(test_a_windows_program_with_no_rich_header_or_a_change_past_its_stamp_gets_no_hint, "test_a_windows_program_with_no_rich_header_or_a_change_past_its_stamp_gets_no_hint", 265);
-  run_test(test_a_program_named_with_a_backslash_or_alone_is_kept_by_its_name, "test_a_program_named_with_a_backslash_or_alone_is_kept_by_its_name", 295);
-  run_test(test_a_build_whose_kept_folder_cannot_be_named_or_made_keeps_nothing, "test_a_build_whose_kept_folder_cannot_be_named_or_made_keeps_nothing", 315);
-  run_test(test_a_run_takes_the_trees_env_in_order, "test_a_run_takes_the_trees_env_in_order", 336);
-  run_test(test_a_run_in_the_jobs_folder_goes_there_first, "test_a_run_in_the_jobs_folder_goes_there_first", 362);
-  run_test(test_a_dotnet_program_with_its_runtime_config_runs_with_dotnets_root, "test_a_dotnet_program_with_its_runtime_config_runs_with_dotnets_root", 372);
-  run_test(test_a_program_with_no_runtime_config_or_no_dotnet_runs_without_dotnets_root, "test_a_program_with_no_runtime_config_or_no_dotnet_runs_without_dotnets_root", 382);
-  run_test(test_a_program_named_past_a_path_takes_no_runtime_config, "test_a_program_named_past_a_path_takes_no_runtime_config", 401);
-  run_test(test_a_run_whose_cells_the_pool_refuses_takes_no_env_and_no_path, "test_a_run_whose_cells_the_pool_refuses_takes_no_env_and_no_path", 410);
-  run_test(test_a_build_named_with_backslashes_alone_is_named_by_its_last_part, "test_a_build_named_with_backslashes_alone_is_named_by_its_last_part", 421);
-  run_test(test_a_short_commit_is_named_whole_and_bytes_in_a_row_are_one_range, "test_a_short_commit_is_named_whole_and_bytes_in_a_row_are_one_range", 427);
-  run_test(test_a_windows_program_with_no_r_before_its_stamp_gets_no_hint, "test_a_windows_program_with_no_r_before_its_stamp_gets_no_hint", 460);
-  run_test(test_a_windows_program_of_msvcs_linker_whose_stamp_is_the_same_gets_no_hint, "test_a_windows_program_of_msvcs_linker_whose_stamp_is_the_same_gets_no_hint", 474);
-  run_test(test_a_program_that_starts_with_no_dos_header_is_no_windows_program, "test_a_program_that_starts_with_no_dos_header_is_no_windows_program", 489);
-  run_test(test_a_run_whose_root_is_too_long_for_its_env_takes_none, "test_a_run_whose_root_is_too_long_for_its_env_takes_none", 506);
-  run_test(test_a_run_of_the_root_or_of_a_name_past_it_shows_how_it_is_named, "test_a_run_of_the_root_or_of_a_name_past_it_shows_how_it_is_named", 525);
+  run_test(test_a_job_whose_id_passes_the_room_of_a_path_compares_nothing, "test_a_job_whose_id_passes_the_room_of_a_path_compares_nothing", 184);
+  run_test(test_the_first_build_of_a_commit_is_kept_for_the_next, "test_the_first_build_of_a_commit_is_kept_for_the_next", 202);
+  run_test(test_a_build_the_same_as_the_last_says_so, "test_a_build_the_same_as_the_last_says_so", 217);
+  run_test(test_a_build_that_differs_names_its_first_ranges_and_the_bytes, "test_a_build_that_differs_names_its_first_ranges_and_the_bytes", 231);
+  run_test(test_a_build_that_ends_in_a_difference_or_runs_shorter_names_that_range, "test_a_build_that_ends_in_a_difference_or_runs_shorter_names_that_range", 248);
+  run_test(test_a_windows_program_whose_time_stamp_changed_names_the_field_and_the_linkers_flag, "test_a_windows_program_whose_time_stamp_changed_names_the_field_and_the_linkers_flag", 262);
+  run_test(test_a_windows_program_with_no_rich_header_or_a_change_past_its_stamp_gets_no_hint, "test_a_windows_program_with_no_rich_header_or_a_change_past_its_stamp_gets_no_hint", 283);
+  run_test(test_a_program_named_with_a_backslash_or_alone_is_kept_by_its_name, "test_a_program_named_with_a_backslash_or_alone_is_kept_by_its_name", 313);
+  run_test(test_a_build_whose_kept_folder_cannot_be_named_or_made_keeps_nothing, "test_a_build_whose_kept_folder_cannot_be_named_or_made_keeps_nothing", 333);
+  run_test(test_a_run_takes_the_trees_env_in_order, "test_a_run_takes_the_trees_env_in_order", 354);
+  run_test(test_a_run_in_the_jobs_folder_goes_there_first, "test_a_run_in_the_jobs_folder_goes_there_first", 380);
+  run_test(test_a_dotnet_program_with_its_runtime_config_runs_with_dotnets_root, "test_a_dotnet_program_with_its_runtime_config_runs_with_dotnets_root", 390);
+  run_test(test_a_program_with_no_runtime_config_or_no_dotnet_runs_without_dotnets_root, "test_a_program_with_no_runtime_config_or_no_dotnet_runs_without_dotnets_root", 400);
+  run_test(test_a_program_named_past_a_path_takes_no_runtime_config, "test_a_program_named_past_a_path_takes_no_runtime_config", 419);
+  run_test(test_a_run_whose_cells_the_pool_refuses_takes_no_env_and_no_path, "test_a_run_whose_cells_the_pool_refuses_takes_no_env_and_no_path", 428);
+  run_test(test_a_build_named_with_backslashes_alone_is_named_by_its_last_part, "test_a_build_named_with_backslashes_alone_is_named_by_its_last_part", 439);
+  run_test(test_a_short_commit_is_named_whole_and_bytes_in_a_row_are_one_range, "test_a_short_commit_is_named_whole_and_bytes_in_a_row_are_one_range", 445);
+  run_test(test_a_windows_program_with_no_r_before_its_stamp_gets_no_hint, "test_a_windows_program_with_no_r_before_its_stamp_gets_no_hint", 478);
+  run_test(test_a_windows_program_of_msvcs_linker_whose_stamp_is_the_same_gets_no_hint, "test_a_windows_program_of_msvcs_linker_whose_stamp_is_the_same_gets_no_hint", 492);
+  run_test(test_a_program_that_starts_with_no_dos_header_is_no_windows_program, "test_a_program_that_starts_with_no_dos_header_is_no_windows_program", 507);
+  run_test(test_a_run_whose_root_is_too_long_for_its_env_takes_none, "test_a_run_whose_root_is_too_long_for_its_env_takes_none", 524);
+  run_test(test_a_run_of_the_root_or_of_a_name_past_it_shows_how_it_is_named, "test_a_run_of_the_root_or_of_a_name_past_it_shows_how_it_is_named", 543);
 
   return UNITY_END();
 }

@@ -25,6 +25,33 @@ void tearDown(void)
 {
 }
 
+void test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched(void)
+{
+    static const char s_text[] = "console.log('one');\n";
+    static char s_long[CLI_PATH_MAX_LEN + 1u];
+    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        s_long[at] = 'o';
+    }
+    s_long[CLI_PATH_MAX_LEN] = '\0';
+    char dir[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    char made[CLI_PATH_MAX_LEN + 1u];
+    made[0] = '\0';
+    made[CLI_PATH_MAX_LEN] = 'z';
+    cli_unity_folder("sea_long", dir);
+    cli_unity_file(dir, "main.js", s_text);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "main.js", .joined = path);
+    const QuerySink sink = {NULL, NULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_sea_node.build, CliSeaNodeCfg, .node = "node", .main = path, .output = s_long,
+                                 .module = 0, .sink = sink, .made = made, .err_msg = &s_err_msg));
+    TEST_ASSERT_EQUAL_CHAR('\0', made[0]);
+    TEST_ASSERT_EQUAL_CHAR('z', made[CLI_PATH_MAX_LEN]);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_sea_node.build, CliSeaNodeCfg, .node = "node", .main = s_long, .output = path,
+                                 .module = 0, .sink = sink, .made = made, .err_msg = &s_err_msg));
+    TEST_ASSERT_EQUAL_CHAR('\0', made[0]);
+}
+
 void test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released(void)
 {
     static const char s_text[] = "const pad = require('left-pad');\n";

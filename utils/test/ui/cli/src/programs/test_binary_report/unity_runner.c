@@ -9,6 +9,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_windows_the_library_only_impero_finds_is_reported(void);
+extern void test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing(void);
 extern void test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program(void);
 
 
@@ -81,6 +82,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_windows_the_library_only_impero_finds_is_reported");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program");
       UNITY_PRINT_EOL();
       return 0;
@@ -90,7 +93,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_binary_report/test_binary_report.c");
   run_test(test_windows_the_library_only_impero_finds_is_reported, "test_windows_the_library_only_impero_finds_is_reported", 155);
-  run_test(test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program, "test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program", 170);
+  run_test(test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing, "test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing", 176);
+  run_test(test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program, "test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program", 195);
 
   return UNITY_END();
 }

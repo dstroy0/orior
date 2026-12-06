@@ -256,12 +256,21 @@ EMBED_INLINE int cli_cargo_target(const ExecutablesCtx *args)
         mmgr_line_put(err_msg, cli_message("executables.cargo-metadata-no-target"));
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){
-        .dst = out, .src = target, .bytes = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = CLI_POOL_BYTES}) + 1u});
+    // Cargo names the folder, and out holds the room of a path
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = target, .cap = CLI_PATH_MAX_LEN});
+    const int fits = length < CLI_PATH_MAX_LEN;
+    if (fits)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = out, .src = target, .bytes = length + 1u});
+    }
+    else
+    {
+        mmgr_line_put(err_msg, cli_message("executables.cargo-target-too-long"));
+    }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return 1;
+    return fits;
 }
 
 // the program that .NET's build made, from the last line it printed for the project, into `out`, sized for

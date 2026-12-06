@@ -541,6 +541,24 @@ void test_cargo_s_metadata_that_fails_or_names_no_target_says_why(void)
     TEST_ASSERT_FALSE(artifact_of("executable/Cargo.toml:app", path));
 }
 
+void test_cargo_s_target_folder_past_the_room_of_a_path_says_why(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    cli_unity_file(s_root, "Cargo.toml", "[package]\n");
+    static char target[CLI_PATH_MAX_LEN + 64u];
+    VerbaLinea line = {target, sizeof(target), 0ULL};
+    mmgr_line_put(&line, "{\"target_directory\":\"/");
+    for (unsigned int at = 1u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 't');
+    }
+    mmgr_line_put(&line, "\"}");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    s_out = target;
+    TEST_ASSERT_FALSE(artifact_of("executable/Cargo.toml:app", path));
+    TEST_ASSERT_TRUE(why_holds(cli_message("executables.cargo-target-too-long")));
+}
+
 void test_cmake_and_meson_artifacts_come_from_their_build_folders(void)
 {
     char path[CLI_PATH_MAX_LEN];

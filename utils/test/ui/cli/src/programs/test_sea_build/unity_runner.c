@@ -7,6 +7,7 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched(void);
 extern void test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released(void);
 
 
@@ -77,6 +78,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/programs/test_sea_build/test_sea_build.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released");
       UNITY_PRINT_EOL();
       return 0;
@@ -85,7 +88,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_sea_build/test_sea_build.c");
-  run_test(test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released, "test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released", 28);
+  run_test(test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched, "test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched", 28);
+  run_test(test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released, "test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released", 55);
 
   return UNITY_END();
 }

@@ -167,6 +167,31 @@ void test_windows_the_library_only_impero_finds_is_reported(void)
 #endif
 }
 
+// a library's name passed on as copied, counted
+static void copied_counted(const CliEachNameCfg *args)
+{
+    *(unsigned int *)args->context += 1u;
+}
+
+void test_a_program_whose_path_passes_the_room_of_a_path_copies_nothing(void)
+{
+    static char s_long[CLI_PATH_MAX_LEN + 1u];
+    static CliBinaryReport s_none;
+    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        s_long[at] = 'p';
+    }
+    s_long[CLI_PATH_MAX_LEN] = '\0';
+    char why[2u * CLI_PATH_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned int copied = 0u;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_binary_path.copy_adjacent, CliBinaryPathCfg, .path = s_long, .report_read = &s_none,
+                                 .copied = copied_counted, .context = &copied, .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_UINT(0u, copied);
+    CLI_TEST_ASSERT_CONTAINS(": its path is longer than impero reads a program at", why);
+}
+
 void test_windows_only_the_library_impero_finds_is_copied_adjacent_the_program(void)
 {
 #if defined(_WIN32)

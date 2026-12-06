@@ -453,6 +453,21 @@ void test_the_imports_and_the_delay_loaded_imports_are_read_once_each(void)
     TEST_ASSERT_EQUAL_INT(3, imports_of(&shape, 8u));
 }
 
+void test_a_program_whose_path_passes_the_room_of_a_path_is_refused(void)
+{
+    static char s_long[CLI_PATH_MAX_LEN + 1u];
+    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        s_long[at] = 'p';
+    }
+    s_long[CLI_PATH_MAX_LEN] = '\0';
+    s_err.at = 0ULL;
+    TEST_ASSERT_FALSE(cli_binary_read(&(CliBinaryPathOriorPathCfg){
+        .path = s_long, .orior_path = s_orior_cell, .count = 1u, .report = &s_report, .err_msg = &s_err}));
+    (void)mmgr_line_finish(&s_err);
+    CLI_TEST_ASSERT_CONTAINS(": its path is longer than impero reads a program at", s_why);
+}
+
 void test_a_file_that_is_no_windows_program_says_why(void)
 {
     PeShape shape = pe_of(NULL);

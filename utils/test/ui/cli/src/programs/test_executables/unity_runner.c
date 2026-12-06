@@ -20,6 +20,7 @@ extern void test_a_tool_that_fails_or_is_not_found_says_why_in_one_trimmed_line(
 extern void test_an_id_that_names_no_executable_job_or_build_script_says_so(void);
 extern void test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target(void);
 extern void test_cargo_s_metadata_that_fails_or_names_no_target_says_why(void);
+extern void test_cargo_s_target_folder_past_the_room_of_a_path_says_why(void);
 extern void test_cmake_and_meson_artifacts_come_from_their_build_folders(void);
 extern void test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them(void);
 extern void test_a_pyinstaller_spec_names_the_folder_of_its_artifact(void);
@@ -115,6 +116,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_cargo_s_metadata_that_fails_or_names_no_target_says_why");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_cargo_s_target_folder_past_the_room_of_a_path_says_why");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_cmake_and_meson_artifacts_come_from_their_build_folders");
       UNITY_PRINT_EOL();
       UnityPrint("  test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them");
@@ -146,14 +149,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_an_id_that_names_no_executable_job_or_build_script_says_so, "test_an_id_that_names_no_executable_job_or_build_script_says_so", 470);
   run_test(test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target, "test_cargo_s_artifact_lies_in_its_target_folder_by_profile_and_target", 497);
   run_test(test_cargo_s_metadata_that_fails_or_names_no_target_says_why, "test_cargo_s_metadata_that_fails_or_names_no_target_says_why", 524);
-  run_test(test_cmake_and_meson_artifacts_come_from_their_build_folders, "test_cmake_and_meson_artifacts_come_from_their_build_folders", 544);
-  run_test(test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them, "test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them", 563);
-  run_test(test_a_pyinstaller_spec_names_the_folder_of_its_artifact, "test_a_pyinstaller_spec_names_the_folder_of_its_artifact", 578);
-  run_test(test_dotnet_s_artifact_comes_from_the_last_line_of_its_project, "test_dotnet_s_artifact_comes_from_the_last_line_of_its_project", 600);
-  run_test(test_dotnet_s_lines_with_no_line_of_the_project_say_so, "test_dotnet_s_lines_with_no_line_of_the_project_say_so", 653);
-  run_test(test_a_job_of_dotnet_takes_its_artifact_from_its_lines, "test_a_job_of_dotnet_takes_its_artifact_from_its_lines", 666);
-  run_test(test_a_dotnet_program_is_adjacent_the_assembly_built, "test_a_dotnet_program_is_adjacent_the_assembly_built", 677);
-  run_test(test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first, "test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first", 693);
+  run_test(test_cargo_s_target_folder_past_the_room_of_a_path_says_why, "test_cargo_s_target_folder_past_the_room_of_a_path_says_why", 544);
+  run_test(test_cmake_and_meson_artifacts_come_from_their_build_folders, "test_cmake_and_meson_artifacts_come_from_their_build_folders", 562);
+  run_test(test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them, "test_go_npm_and_zig_artifacts_lie_where_their_builds_put_them", 581);
+  run_test(test_a_pyinstaller_spec_names_the_folder_of_its_artifact, "test_a_pyinstaller_spec_names_the_folder_of_its_artifact", 596);
+  run_test(test_dotnet_s_artifact_comes_from_the_last_line_of_its_project, "test_dotnet_s_artifact_comes_from_the_last_line_of_its_project", 618);
+  run_test(test_dotnet_s_lines_with_no_line_of_the_project_say_so, "test_dotnet_s_lines_with_no_line_of_the_project_say_so", 671);
+  run_test(test_a_job_of_dotnet_takes_its_artifact_from_its_lines, "test_a_job_of_dotnet_takes_its_artifact_from_its_lines", 684);
+  run_test(test_a_dotnet_program_is_adjacent_the_assembly_built, "test_a_dotnet_program_is_adjacent_the_assembly_built", 695);
+  run_test(test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first, "test_a_dotnet_program_is_in_the_folder_published_to_the_last_line_first", 711);
 
   return UNITY_END();
 }

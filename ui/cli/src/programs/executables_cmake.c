@@ -18,15 +18,14 @@ typedef struct
 static void cli_index_each(const CliEachNameIsFolderCfg *args)
 {
     CliIndex *const index = (CliIndex *)args->context;
-    if (!args->is_folder &&
+    // a name past the room of the last goes unread, as the walks of the other folders take none past it
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_NAME_MAX_LEN});
+    if (!args->is_folder && (length < CLI_NAME_MAX_LEN) &&
         (cellul.starts(&(CatenaFinitaCfg){.src = args->name, .other = "index-", .cap = CLI_POOL_BYTES})) &&
         (!index->has ||
          (EMBED_CALL(cli_text_size_one.order, CliTextSizeOneCfg, .one = args->name, .other_pointer = index->last) > 0)))
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = index->last,
-                          .src = args->name,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = index->last, .src = args->name, .bytes = length + 1u});
         index->has = 1;
     }
 }

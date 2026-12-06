@@ -181,6 +181,24 @@ void test_a_build_of_a_tree_that_is_not_clean_or_not_in_git_compares_nothing(voi
     TEST_ASSERT_EQUAL_STRING("", s_printed);
 }
 
+void test_a_job_whose_id_passes_the_room_of_a_path_compares_nothing(void)
+{
+    static char s_id[CLI_PATH_MAX_LEN + 200u];
+    VerbaLinea line = {s_id, sizeof(s_id), 0ULL};
+    mmgr_line_put(&line, "executable/");
+    for (unsigned int at = 0u; at < (CLI_PATH_MAX_LEN + 150u); at += 1u)
+    {
+        mmgr_line_ch(&line, 's');
+    }
+    mmgr_line_put(&line, ":app");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    char file[CLI_PATH_MAX_LEN];
+    cli_unity_file(s_dir, "app", "program");
+    path_of("app", file);
+    compared(s_id, file);
+    TEST_ASSERT_EQUAL_STRING("", s_printed);
+}
+
 void test_the_first_build_of_a_commit_is_kept_for_the_next(void)
 {
     char file[CLI_PATH_MAX_LEN];

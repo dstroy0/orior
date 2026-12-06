@@ -76,3 +76,22 @@ void test_a_conf_skips_a_folder_or_an_include_past_its_room_and_reads_the_rest(v
     TEST_ASSERT_EQUAL_STRING("/opt/fits", s_folders[0]);
     TEST_ASSERT_EQUAL_STRING("/opt/more", s_folders[1]);
 }
+
+void test_an_included_file_whose_name_passes_the_room_of_a_name_is_passed_over(void)
+{
+    static char s_long[CLI_NAME_MAX_LEN + 16u];
+    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    mmgr_line_put(&line, "more");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 'm');
+    }
+    mmgr_line_put(&line, ".conf");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    static CliIncluded s_included;
+    s_included = (CliIncluded){"more", ".conf", {{0}}, 0u};
+    cli_included_each(&(CliEachNameIsFolderCfg){.context = &s_included, .name = "more1.conf", .is_folder = 0});
+    cli_included_each(&(CliEachNameIsFolderCfg){.context = &s_included, .name = s_long, .is_folder = 0});
+    TEST_ASSERT_EQUAL_UINT(1u, s_included.count);
+    TEST_ASSERT_EQUAL_STRING("more1.conf", s_included.names[0]);
+}

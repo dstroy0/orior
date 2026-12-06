@@ -86,7 +86,7 @@ typedef struct
 
 // what the program at `path` loads, read into `report`. The call looks for each library as the system's loader looks
 // for it where the program opens on its own. Where it does not find it so, it looks through `orior_path`, the `count`
-// folders on the PATH of orior's jobs. 1, or 0 with why
+// folders on the PATH of orior's jobs. 1, or 0 with why, as where `path` passes the room of a path
 int cli_binary_read(const CliBinaryPathOriorPathCfg *args);
 // what a report tells of the program, each line passed to `sink`. That is each library found other than beside it or in
 // the system's own folders, and each run path of the machine that built it. Also the newest glibc that it requires
@@ -95,7 +95,7 @@ void cli_binary_report_print(const CliBinaryReportCfg *args);
 // it
 int cli_binary_print(const CliBinaryPathOriorPathCountCfg *args);
 // each library the program loads through a PATH, this machine's or orior's, copied beside it, each name passed to
-// `copied`: 1, or 0 with why given
+// `copied`. 1, or 0 with why given, as where `path` passes the room of a path
 int cli_binary_copy_adjacent(const CliBinaryPathCfg *args);
 
 // what binary.c and binary_elf.c share.

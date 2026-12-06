@@ -550,6 +550,16 @@ int cli_binary_read(const CliBinaryPathOriorPathCfg *args)
     report->build_paths = 0u;
     report->has_glibc = 0;
     report->glibc[0] = '\0';
+    // the reader names the program, and the readers below take its folder in the room of a path
+    if (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) == CLI_PATH_MAX_LEN)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "binary.path-too-long",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){path},
+                                         .count = 1u});
+        return 0;
+    }
     unsigned long long size = 0ULL;
     const unsigned char *const bytes = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
                                                   .size_pointer = &size, .owner = g_cli_programs_owner);

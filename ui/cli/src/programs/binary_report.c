@@ -123,9 +123,17 @@ int cli_binary_print(const CliBinaryPathOriorPathCountCfg *args)
 int cli_binary_copy_adjacent(const CliBinaryPathCfg *args)
 {
     char folder[CLI_PATH_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){.dst = folder,
-                            .src = args->path,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    if (length == CLI_PATH_MAX_LEN)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "binary.path-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"path"},
+                                         .values = (const char *const[]){args->path},
+                                         .count = 1u});
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = folder, .src = args->path, .bytes = length + 1u});
     char *cut = folder + cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES});
     cut = folder + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = folder,
                               .at = (unsigned long long)(cut - folder), .set = "/\\");

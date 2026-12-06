@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 24
+# unread ceiling: 0
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -151,40 +151,36 @@ ui/cli/src/plugins/validate_tool.c	tool_look	look->ids[at]	tool->id	1	bounded	b5
 ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	bounded	638922f6bb3d3b4a	each id of the look is a room of CLI_NAME_MAX_LEN, and the one caller gives a room of that size
 ui/cli/src/print/font_families.c	cli_walk_each	walk->found	path	1	bounded	95857a3b878e5ef3	path is a line-checked CLI_PATH_MAX_LEN local, and the caller writes found as a line of CLI_PATH_MAX_LEN
 ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	bounded	8534c78348dc9143	cli_print_media gives one of two literals of 22 bytes at most, into the media field of 64
-ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	unread	-	no one read it yet
-ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	args->path	1	unread	-	no one read it yet
-ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	"."	1	unread	-	no one read it yet
+ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	bounded	2011e643e83bec49	cli_binary_read refuses a path of CLI_PATH_MAX_LEN or more before it reads, and folder is CLI_PATH_MAX_LEN
+ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	args->path	1	bounded	1d2210916c0beb47	both callers pass a CLI_PATH_MAX_LEN out; the path is the program's, which cli_binary_read refuses at CLI_PATH_MAX_LEN or more, or a library's at, a line of CLI_PATH_MAX_LEN
+ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	"."	1	bounded	6e5b2a8aa5e943fa	the source is a literal of 2 bytes
 ui/cli/src/programs/binary_elf.c	cli_on_queue	one->name	args->name	1	bounded	fa356822bfe09203	each name is a needed name that the read of the ELF caps at a name's room
 ui/cli/src/programs/binary_elf.c	cli_on_queue	one->by	args->by	1	bounded	01bd7c51af74ee8c	by is a queued library's name or the program's file name, which a file system holds to 255 bytes
 ui/cli/src/programs/binary_elf.c	cli_on_queue	one->origin	args->origin	1	bounded	669f27f8d6aaaf03	each caller gives a local of a path's room
 ui/cli/src/programs/binary_elf.c	cli_on_queue	one->paths	(args->dynamic->runpath[0] != '\0') ? args->dynamic->runpath : args->dynamic->rpath	1	bounded	fe999b5eb4bfcc8d	rpath and runpath are bounded lines of twice a path's room, the room of paths
-ui/cli/src/programs/binary_ld.c	cli_included_each	included->names[place]	args->name	1	unread	-	no one read it yet
-ui/cli/src/programs/binary_ld.c	cli_included_each	args->folders[count]	from	1	unread	-	no one read it yet
-ui/cli/src/programs/binary_ld.c	cli_binary_linux_folders	folders[count]	s_system[at]	1	unread	-	no one read it yet
-ui/cli/src/programs/binary_report.c	cli_binary_copy_adjacent	folder	args->path	1	unread	-	no one read it yet
+ui/cli/src/programs/binary_ld.c	cli_included_each	included->names[place]	args->name	1	bounded	a799b7534b687870	the check above passes over a name of CLI_NAME_MAX_LEN or more, the room of each name
+ui/cli/src/programs/binary_ld.c	cli_included_each	args->folders[count]	from	1	bounded	16c7f183fe180f2f	the check above copies only a folder below CLI_PATH_MAX_LEN, the room of each folder
+ui/cli/src/programs/binary_ld.c	cli_binary_linux_folders	folders[count]	s_system[at]	1	bounded	e4d73697dc8a080e	the source is one of the literals of s_system, each shorter than a CLI_PATH_MAX_LEN folder
 ui/cli/src/programs/disasm_verify_read.c	read_one_spelling	args->out	args->mnemonic	1	bounded	ef6d8b1d75203889	the length is cut to CLI_DISASM_MNEMONIC less one, and both callers give rooms of CLI_DISASM_MNEMONIC
-ui/cli/src/programs/executables.c	cli_cargo_target	out	target	1	unread	-	no one read it yet
-ui/cli/src/programs/executables.c	cli_dotnet_artifact	artifact	args->out	1	unread	-	no one read it yet
-ui/cli/src/programs/executables.c	cli_executables_init	folder	args->root	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_advice.c	cli_pyinstaller_warn	args->folder_out	"."	1	unread	-	no one read it yet
+ui/cli/src/programs/executables.c	cli_dotnet_artifact	artifact	args->out	1	bounded	94d39511eb578f66	out was written by a line of CLI_PATH_MAX_LEN above, and artifact is CLI_PATH_MAX_LEN
+ui/cli/src/programs/executables.c	cli_executables_init	folder	args->root	1	bounded	242a9d633fcc5daf	folder is CLI_PATH_MAX_LEN, and the root is the run's, a CLI_PATH_MAX_LEN room
+ui/cli/src/programs/executables_advice.c	cli_pyinstaller_warn	args->folder_out	"."	1	bounded	3c6415ff3f5f8bd1	the source is a literal of 2 bytes
 ui/cli/src/programs/executables_cargo.c	cargo_key_read	args->package	value	1	bounded	1fb6e341b246fdf3	the call returns on a name past a name's room just above
 ui/cli/src/programs/executables_cargo.c	cargo_key_read	is_name ? bins->name[last] : bins->path[last]	value	1	bounded	fd9bd9b834dc2eed	the call returns on a name past a name's room above, and a path's value holds a path's room
 ui/cli/src/programs/executables_cargo.c	cargo_bins_listed	bins->reserved[bins->allocations]	trimmed	1	bounded	62ef676f09286ad0	trimmed ends path, a bounded line of a path's room
-ui/cli/src/programs/executables_cmake.c	cli_index_each	index->last	args->name	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_cmake.c	cli_cmake_artifact	args->out	artifact	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_compare.c	cli_executables_compare_build	slug	args->id	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_compare.c	cli_executables_run_command	full	args->root	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_cmake.c	cli_cmake_artifact	args->out	artifact	1	bounded	b69f8822a71287d9	artifact is read with a capacity of CLI_PATH_MAX_LEN, and out is CLI_PATH_MAX_LEN
+ui/cli/src/programs/executables_compare.c	cli_executables_run_command	full	args->root	1	bounded	53b18269cb992b6e	full is CLI_PATH_MAX_LEN, and the one caller passes the run's root, a CLI_PATH_MAX_LEN room
 ui/cli/src/programs/executables_go.c	cli_go_mains	package	inner	1	bounded	47d0872635cd46d8	inner ends a found path of a path's room
 ui/cli/src/programs/executables_go.c	cli_go_mains	args->mains->name[args->mains->count]	name	1	bounded	96123e268eaeb0cc	name is a path's last part, which a file system holds to 255 bytes
-ui/cli/src/programs/executables_jobs.c	cli_folder_get	folder	args->root	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_jobs.c	cli_folder_get	args->out	"."	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_read.c	cli_executables_pending_append	args->walk->pending[args->walk->pending_count]	args->path	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_read.c	cli_executables_found_append	args->walk->found[args->walk->found_count]	args->path	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_read.c	cli_found_append	one->script	args->script	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_read.c	cli_found_append	one->name	args->name	1	unread	-	no one read it yet
-ui/cli/src/programs/executables_read.c	cli_script_text_read	folder	root	1	unread	-	no one read it yet
-ui/cli/src/programs/sea_build.c	cli_slash	slashed	args->path	1	unread	-	no one read it yet
-ui/cli/src/programs/sea_build.c	cli_fail	args->made	args->output	1	unread	-	no one read it yet
+ui/cli/src/programs/executables_jobs.c	cli_folder_get	folder	args->root	1	bounded	f77ec6a8d29b6ba0	folder is CLI_PATH_MAX_LEN, and the callers pass the catalog's root, a CLI_PATH_MAX_LEN room
+ui/cli/src/programs/executables_jobs.c	cli_folder_get	args->out	"."	1	bounded	30649ecb45611d02	the source is a literal of 2 bytes
+ui/cli/src/programs/executables_read.c	cli_executables_pending_append	args->walk->pending[args->walk->pending_count]	args->path	1	bounded	deb14982be780cf8	each row is CLI_PATH_MAX_LEN, and each path is the walk's top or a join that refuses a path past CLI_PATH_MAX_LEN
+ui/cli/src/programs/executables_read.c	cli_executables_found_append	args->walk->found[args->walk->found_count]	args->path	1	bounded	2aa6c2f04355158c	each row is CLI_PATH_MAX_LEN, and each path is a checked join or a pending row of CLI_PATH_MAX_LEN
+ui/cli/src/programs/executables_read.c	cli_found_append	one->script	args->script	1	bounded	96213c838dd19b8e	one->script is CLI_PATH_MAX_LEN, and both callers pass a script of a CLI_PATH_MAX_LEN room
+ui/cli/src/programs/executables_read.c	cli_found_append	one->name	args->name	1	bounded	403e5d1ae6475a1d	each name passed is a row that scan_copy writes with a capacity of CLI_NAME_MAX_LEN, and one->name is CLI_NAME_MAX_LEN
+ui/cli/src/programs/executables_read.c	cli_script_text_read	folder	root	1	bounded	b23ab5e5ea926ca4	folder is CLI_PATH_MAX_LEN, and the root is the walk's tree root, a CLI_PATH_MAX_LEN room
+ui/cli/src/programs/sea_build.c	cli_slash	slashed	args->path	1	bounded	9ebdd4f9d0725149	cli_sea_build refuses a main of CLI_PATH_MAX_LEN or more first, and the other path is made, CLI_PATH_MAX_LEN, or a line of CLI_PATH_MAX_LEN
+ui/cli/src/programs/sea_build.c	cli_fail	args->made	args->output	1	bounded	6145f9df5f5ee30b	cli_sea_build refuses an output of CLI_PATH_MAX_LEN or more before this copy, and made is CLI_PATH_MAX_LEN by the contract
 ui/cli/src/requests/requests_ready.c	ready_init	args->sent->url	scheme	1	bounded	d5610cd939c45a8e	the check just above refuses a url whose scheme and text pass the room
 ui/cli/src/runs/qry.c	cli_view	view.path	args->path	1	bounded	1fc552c311019e6a	the check above refuses a path of CLI_PATH_MAX_LEN or more, the view's room
 ui/cli/src/runs/qry.c	cli_qry_append_run	s_member	args->path	1	bounded	645a095e928af22c	the check above refuses a path of CLI_PATH_MAX_LEN or more, the member's room
