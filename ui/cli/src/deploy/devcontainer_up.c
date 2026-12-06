@@ -511,15 +511,16 @@ EMBED_INLINE int cli_up_lock(const DevcontainerUpCtx *args)
     char image[CLI_PATH_MAX_LEN];
     if (plan->source == CLI_SOURCE_IMAGE)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = image,
-                          .src = EMBED_CALL(cli_devcontainer_plan_at.plan_text, CliDevcontainerPlanAtCfg, .plan = plan,
-                                            .at = plan->image),
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_devcontainer_plan_at.plan_text,
-                                                                                   CliDevcontainerPlanAtCfg,
-                                                                                   .plan = plan, .at = plan->image),
-                                                                 .cap = CLI_POOL_BYTES}) +
-                                   1u});
+        const char *const named =
+            EMBED_CALL(cli_devcontainer_plan_at.plan_text, CliDevcontainerPlanAtCfg, .plan = plan, .at = plan->image);
+        // an image cut short would name another
+        const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(image)});
+        if (length == sizeof(image))
+        {
+            mmgr_line_put(args->err_msg, cli_message("devcontainer-up.image-too-long"));
+            return 0;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = image, .src = named, .bytes = length + 1u});
     }
     else
     {

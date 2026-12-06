@@ -525,6 +525,7 @@
     "devcontainer-up.docker-compose-started-no": "docker compose started no {service}",
     "devcontainer-up.docker-exit-code": "docker {command} exited with code {code}",
     "devcontainer-up.docker-signal": "docker {command} was stopped by a signal",
+    "devcontainer-up.image-too-long": "the description's image is longer than impero holds",
     "dialog.picker-failed": "The system file dialog could not open.",
     "diff-view-open.clipboard-then-file": "clipboard, then file",
     "diff-view-open.commit": "{commit}",
