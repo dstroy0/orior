@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/print/ipp.h"
 #include "ui/cli/src/text/text.h"
 
@@ -14,6 +15,15 @@ extern void test_an_address_with_no_port_uses_ipps(void);
 extern void test_an_address_releases_its_port(void);
 extern void test_an_ipv6_host_is_read_from_its_brackets(void);
 extern void test_an_encrypted_address_is_refused(void);
+extern void test_an_address_reads_http_no_path_and_a_bracketed_port_it_cannot_read_as_631(void);
+extern void test_an_address_of_no_ipp_no_close_or_no_port_is_refused(void);
+extern void test_an_address_with_a_host_or_a_path_past_its_room_is_refused(void);
+extern void test_an_exchange_posts_the_request_and_its_document_and_reads_the_answer_by_its_length(void);
+extern void test_an_answer_with_no_length_reads_to_its_end_and_a_header_it_cannot_read_counts_for_none(void);
+extern void test_a_chunked_answer_is_put_together_from_its_chunks(void);
+extern void test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange(void);
+extern void test_a_status_that_is_no_http_a_401_and_another_code_each_say_why(void);
+extern void test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why(void);
 
 
 /*=======Mock Management=====*/
@@ -91,16 +101,43 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_encrypted_address_is_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_reads_http_no_path_and_a_bracketed_port_it_cannot_read_as_631");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_of_no_ipp_no_close_or_no_port_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_address_with_a_host_or_a_path_past_its_room_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_exchange_posts_the_request_and_its_document_and_reads_the_answer_by_its_length");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_with_no_length_reads_to_its_end_and_a_header_it_cannot_read_counts_for_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chunked_answer_is_put_together_from_its_chunks");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_status_that_is_no_http_a_401_and_another_code_each_say_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/print/test_ipp_exchange/test_ipp_exchange.c");
-  run_test(test_an_address_with_no_port_uses_ipps, "test_an_address_with_no_port_uses_ipps", 58);
-  run_test(test_an_address_releases_its_port, "test_an_address_releases_its_port", 63);
-  run_test(test_an_ipv6_host_is_read_from_its_brackets, "test_an_ipv6_host_is_read_from_its_brackets", 68);
-  run_test(test_an_encrypted_address_is_refused, "test_an_encrypted_address_is_refused", 73);
+  run_test(test_an_address_with_no_port_uses_ipps, "test_an_address_with_no_port_uses_ipps", 285);
+  run_test(test_an_address_releases_its_port, "test_an_address_releases_its_port", 290);
+  run_test(test_an_ipv6_host_is_read_from_its_brackets, "test_an_ipv6_host_is_read_from_its_brackets", 295);
+  run_test(test_an_encrypted_address_is_refused, "test_an_encrypted_address_is_refused", 300);
+  run_test(test_an_address_reads_http_no_path_and_a_bracketed_port_it_cannot_read_as_631, "test_an_address_reads_http_no_path_and_a_bracketed_port_it_cannot_read_as_631", 311);
+  run_test(test_an_address_of_no_ipp_no_close_or_no_port_is_refused, "test_an_address_of_no_ipp_no_close_or_no_port_is_refused", 320);
+  run_test(test_an_address_with_a_host_or_a_path_past_its_room_is_refused, "test_an_address_with_a_host_or_a_path_past_its_room_is_refused", 330);
+  run_test(test_an_exchange_posts_the_request_and_its_document_and_reads_the_answer_by_its_length, "test_an_exchange_posts_the_request_and_its_document_and_reads_the_answer_by_its_length", 373);
+  run_test(test_an_answer_with_no_length_reads_to_its_end_and_a_header_it_cannot_read_counts_for_none, "test_an_answer_with_no_length_reads_to_its_end_and_a_header_it_cannot_read_counts_for_none", 401);
+  run_test(test_a_chunked_answer_is_put_together_from_its_chunks, "test_a_chunked_answer_is_put_together_from_its_chunks", 422);
+  run_test(test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange, "test_a_chunk_it_cannot_read_or_one_past_the_answer_ends_the_exchange", 454);
+  run_test(test_a_status_that_is_no_http_a_401_and_another_code_each_say_why, "test_a_status_that_is_no_http_a_401_and_another_code_each_say_why", 492);
+  run_test(test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why, "test_an_exchange_that_cannot_connect_send_or_hold_its_answer_says_why", 522);
 
   return UNITY_END();
 }

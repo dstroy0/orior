@@ -1497,7 +1497,6 @@ utils/test/ui/cli/src/preview/test_cli_preview/test_cli_preview.c	8
 utils/test/ui/cli/src/preview/test_preview_markdown/test_preview_markdown.c	7
 utils/test/ui/cli/src/print/test_cli_raster/test_cli_raster.c	1
 utils/test/ui/cli/src/print/test_ipp/test_ipp.c	1
-utils/test/ui/cli/src/print/test_ipp_exchange/test_ipp_exchange.c	1
 utils/test/ui/cli/src/print/test_ipp_jobs/test_ipp_jobs.c	1
 utils/test/ui/cli/src/print/test_page/test_page.c	2
 utils/test/ui/cli/src/programs/test_sea/test_sea.c	3

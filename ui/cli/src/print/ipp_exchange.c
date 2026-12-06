@@ -82,6 +82,16 @@ EMBED_INLINE int cli_port(const IppExchangeCtx *args)
     return 1;
 }
 
+// why an address with a host or a path past its room goes unread
+EMBED_INLINE void cli_address_long(const IppExchangeCtx *args)
+{
+    cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.address-too-long",
+                                     .out = args->err_msg,
+                                     .names = (const char *const[]){"uri"},
+                                     .values = (const char *const[]){args->uri},
+                                     .count = 1u});
+}
+
 int cli_ipp_address(const CliIppErrMsgCfg *args)
 {
     unsigned int *port = args->port;
@@ -108,6 +118,12 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES, .byte = '/'});
     const char *const end =
         (slash != NULL) ? slash : (rest + cellul.len(&(CatenaFinitaCfg){.src = rest, .cap = CLI_POOL_BYTES}));
+    // a path that fills its room has no end within it, and the copy would pass it
+    if ((slash != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = slash, .cap = CLI_PATH_MAX_LEN}) == CLI_PATH_MAX_LEN))
+    {
+        EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
+        return 0;
+    }
     EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = args->path, .text = slash, .otherwise = "/");
     VerbaLinea named = {args->host, CLI_PATH_MAX_LEN, 0ULL};
     *port = 631u;
@@ -127,6 +143,11 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
         }
         mmgr_line_put_n(&named, rest + 1, (unsigned long long)(close - rest - 1));
         mmgr_line_finish(&named);
+        if (!mmgr_line_ok(&named))
+        {
+            EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
+            return 0;
+        }
         if (((close + 1) < end) && (close[1] == ':') &&
             !EMBED_CALL(cli_port, IppExchangeCtx, .from = close + 2, .to = end, .port = port))
         {
@@ -141,6 +162,11 @@ int cli_ipp_address(const CliIppErrMsgCfg *args)
     }
     mmgr_line_put_n(&named, rest, (unsigned long long)(((colon != NULL) ? colon : end) - rest));
     mmgr_line_finish(&named);
+    if (!mmgr_line_ok(&named))
+    {
+        EMBED_CALL(cli_address_long, IppExchangeCtx, .uri = args->uri, .err_msg = args->err_msg);
+        return 0;
+    }
     if ((colon != NULL) && !EMBED_CALL(cli_port, IppExchangeCtx, .from = colon + 1, .to = end, .port = port))
     {
         cli_message_put(&(CliMessageCfg){.id = "ipp-exchange.no-port",
@@ -246,7 +272,9 @@ EMBED_INLINE int cli_send(const IppExchangeCtx *args)
     mmgr_line_put(&line, "\r\nContent-Type: application/ipp\r\nContent-Length: ");
     mmgr_line_decimal(&line, body_size + size, 1u);
     mmgr_line_put(&line, "\r\nConnection: close\r\nUser-Agent: orior\r\n\r\n");
-    const int sent = mmgr_line_ok(&line) &&
+    // The host and the path each hold CLI_PATH_MAX_LEN bytes at most, and the head holds three times that. Thus the
+    // head always fits
+    const int sent = mmgr_line_ok(&line) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                      EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket,
                                 .bytes = head, .size = line.at) &&
                      EMBED_CALL(cli_bytes_size_internal.socket_write, CliBytesSizeCtx, .sock = args->socket,
@@ -395,7 +423,8 @@ EMBED_INLINE int cli_exchange(const IppExchangeCtx *args)
     {
         const unsigned long long line_start = at;
         at = EMBED_CALL(cli_line, IppExchangeCtx, .bytes = answer, .size = read, .at = at, .stop = &stop);
-        if ((stop == line_start) || (at == line_start))
+        // A line that the read ends at once is empty, and so its stop is its start too
+        if ((stop == line_start) || (at == line_start)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         {
             break;
         }
