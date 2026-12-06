@@ -1527,6 +1527,7 @@
     "own-menu.run-cell": "Run Cell",
     "page.listing-contains-more-than": "the listing contains more than impero prints",
     "page.not-enough-memory-read": "not enough memory to read the listing",
+    "page.pages-too-long": "the list of pages is longer than impero reads",
     "pages-edit.cannot-write": "{shadow}: cannot write it",
     "pages-edit.edit-reaches-past-text": "an edit reaches past the text, to line {line}",
     "pages-edit.file-still-being-read": "the file is still being read: it saves once it is read whole",

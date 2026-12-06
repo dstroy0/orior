@@ -293,20 +293,6 @@ void test_the_byte_of_a_utf16_unit_is_found_across_words(void)
         19ULL, EMBED_CALL(cli_text_at_size.unit_byte, CliTextAtSizeCfg, .text = text, .size = size, .at = 40ULL));
 }
 
-void test_a_text_is_copied(void)
-{
-    char copied[8];
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = copied, .text = "ab", .otherwise = "c");
-    TEST_ASSERT_EQUAL_STRING("ab", copied);
-}
-
-void test_the_fallback_is_copied_where_the_text_is_null(void)
-{
-    char copied[8];
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = copied, .text = NULL, .otherwise = "c");
-    TEST_ASSERT_EQUAL_STRING("c", copied);
-}
-
 void test_characters_are_raised_to_upper_case(void)
 {
     char upper[4] = "aZ9";

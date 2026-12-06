@@ -47,8 +47,8 @@ static void pdf_written(const char *layout_text)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
                                 .listing_pointer = &listing, .err_msg = &err_msg));
     json = cli_unity_parsed(layout_text, CLI_UNITY_LENGTH(layout_text), &read);
-    EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read,
-               .layout_out = &s_layout);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read,
+                                .layout_out = &s_layout, .err_msg = &err_msg));
     VerbaLinea pdf = {s_pdf, sizeof(s_pdf) - 1u, 0ULL};
     EMBED_CALL(cli_print_layout_listing_out.pdf, CliPrintLayoutListingOutCfg, .listing = listing, .layout = &s_layout,
                .out = &pdf, .pages = &s_pages);

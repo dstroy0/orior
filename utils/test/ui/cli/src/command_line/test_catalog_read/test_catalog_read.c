@@ -112,6 +112,23 @@ void test_a_short_name_stores_the_folder_and_the_name(void)
     TEST_ASSERT_EQUAL_STRING("cell_tracking/build_driver.sh", shortened);
 }
 
+void test_a_short_name_past_its_room_shows_cut_to_it(void)
+{
+    static char s_file[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea line = {s_file, sizeof(s_file), 0ULL};
+    mmgr_line_put(&line, "top/folder/");
+    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 'n');
+    }
+    (void)mmgr_line_finish(&line);
+    char shortened[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_catalog_out_internal.catalog_short, CliCatalogOutCtx, .file = s_file, .out = shortened);
+    TEST_ASSERT_EQUAL_UINT64(CLI_PATH_MAX_LEN - 1u,
+                             cellul.len(&(CatenaFinitaCfg){.src = shortened, .cap = CLI_PATH_MAX_LEN}));
+    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = shortened, .other = "folder/nnn", .bytes = 10u}));
+}
+
 void test_a_short_name_of_a_path_one_folder_deep_is_unchanged(void)
 {
     char shortened[CLI_PATH_MAX_LEN];

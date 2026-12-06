@@ -19,6 +19,8 @@ extern void test_the_page_ranges_read_as_written(void);
 extern void test_a_color_turns_gray_by_its_lightness(void);
 extern void test_a_color_reads_as_written(void);
 extern void test_the_papers_name_is_written_as_ipp_and_pwg_write_it(void);
+extern void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(void);
+extern void test_a_listings_title_past_its_room_shows_cut_to_it(void);
 
 
 /*=======Mock Management=====*/
@@ -110,6 +112,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_papers_name_is_written_as_ipp_and_pwg_write_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_listings_title_past_its_room_shows_cut_to_it");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -127,6 +133,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_color_turns_gray_by_its_lightness, "test_a_color_turns_gray_by_its_lightness", 180);
   run_test(test_a_color_reads_as_written, "test_a_color_reads_as_written", 189);
   run_test(test_the_papers_name_is_written_as_ipp_and_pwg_write_it, "test_the_papers_name_is_written_as_ipp_and_pwg_write_it", 198);
+  run_test(test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads, "test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads", 219);
+  run_test(test_a_listings_title_past_its_room_shows_cut_to_it, "test_a_listings_title_past_its_room_shows_cut_to_it", 248);
 
   return UNITY_END();
 }

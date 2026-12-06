@@ -379,14 +379,6 @@ CliTextLine cli_text_line_at(const CliTextAtCfg *args)
                          stop + 1ULL};
 }
 
-void cli_text_copied_or(const CliTextOutCfg *args)
-{
-    const char *const from = (args->text != NULL) ? args->text : args->otherwise;
-    memor.cpy(&(MemoriaCfg){.dst = args->out_capacity,
-                            .src = from,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = from, .cap = CLI_POOL_BYTES}) + 1u});
-}
-
 void cli_text_save(const CliTextSizeCfg *args)
 {
     for (unsigned long long at =

@@ -259,17 +259,21 @@ void cli_compile_words_each(const CliCompileDbTextCtx *args)
     }
 }
 
-// The first word of a command line, as the call reads the words
+// The first word of a command line, as the call reads the words, and whether the call read one yet
 typedef struct
 {
     char *first;
     int found;
+    int seen;
 } CliFirst;
 
 static void cli_first_each(const CliEachWordSizeCfg *args)
 {
     CliFirst *const first = (CliFirst *)args->context;
-    if (!first->found && (args->size < CLI_PATH_MAX_LEN))
+    // the first word alone is the compiler, and one past its room names none. The word after it is a flag
+    const int whole = !first->seen && (args->size < CLI_PATH_MAX_LEN);
+    first->seen = 1;
+    if (whole)
     {
         memor.cpy(&(MemoriaCfg){.dst = first->first, .src = args->word_text, .bytes = args->size});
         first->first[args->size] = '\0';
@@ -279,7 +283,7 @@ static void cli_first_each(const CliEachWordSizeCfg *args)
 
 int cli_compile_first_word(const CliCompileDbTextLengthCtx *args)
 {
-    CliFirst found = {args->first, 0};
+    CliFirst found = {args->first, 0, 0};
     EMBED_CALL(cli_compile_db_text_internal.compile_words_each, CliCompileDbTextCtx, .text = args->text,
                .length = args->length, .each = cli_first_each, .context = &found);
     return found.found;

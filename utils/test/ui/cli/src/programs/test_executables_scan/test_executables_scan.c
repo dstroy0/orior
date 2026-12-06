@@ -80,3 +80,27 @@ void test_mesons_executables_are_those_written_out(void)
                .names = &s_names);
     assert_names(0, "hello");
 }
+
+// `name` with the value `value` put after the names in s_names
+static void appended(const char *name, const char *value)
+{
+    EMBED_CALL(cli_executables_name_names_internal.names_append, CliExecutablesNameNamesCtx, .names = &s_names,
+               .name = name, .length = CLI_UNITY_LENGTH(name), .value = value);
+}
+
+void test_a_name_whose_entry_passes_a_paths_room_goes_unlisted_and_one_that_fits_is_listed(void)
+{
+    static char s_entry[CLI_PATH_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = &s_names, .val = 0, .bytes = sizeof(s_names)});
+    memor.set(&(MemoriaCfg){.dst = s_entry, .val = 'e', .bytes = CLI_PATH_MAX_LEN});
+    appended("long", s_entry);
+    TEST_ASSERT_EQUAL_UINT(0u, s_names.count);
+    s_entry[CLI_PATH_MAX_LEN - 1u] = '\0';
+    appended("fits", s_entry);
+    appended("bare", NULL);
+    TEST_ASSERT_EQUAL_UINT(2u, s_names.count);
+    TEST_ASSERT_EQUAL_STRING("fits", s_names.name[0]);
+    TEST_ASSERT_EQUAL_STRING(s_entry, s_names.value[0]);
+    TEST_ASSERT_EQUAL_STRING("bare", s_names.name[1]);
+    TEST_ASSERT_EQUAL_STRING("", s_names.value[1]);
+}

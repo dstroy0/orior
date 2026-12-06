@@ -155,10 +155,10 @@ void cli_print_alloc(void);
 // the work state let go (page.c)
 void cli_print_release(void);
 // the listing the window passes as JSON, `{title, lines: [{number, runs: [{text, color, bold, italic}]}], tab}`, read
-// into the one listing; and a layout's JSON, `{paper, landscape, gray, pages, copies}`, each left out its default:
-// 1, or 0 with why given
+// into the one listing; and a layout's JSON, `{paper, landscape, gray, pages, copies}`, each left out its default.
+// Each read gives 1, or 0 with why given
 int cli_print_listing_read(const CliPrintJsonCfg *args);
-void cli_print_layout_read(const CliPrintJsonNodeCfg *args);
+int cli_print_layout_read(const CliPrintJsonNodeCfg *args);
 // the paper's width and height in points, as it lies
 void cli_print_size(const CliPrintLayoutWidthCfg *args);
 // the paper's name as IPP and PWG write it
@@ -276,6 +276,7 @@ struct CliPrintJsonNodeCfg
     const CliJson *json;
     unsigned int node;
     CliPrintLayout *layout_out;
+    VerbaLinea *err_msg;
 };
 
 struct CliPrintLayoutWidthCfg
@@ -310,7 +311,7 @@ EMBED_TABLE_STORAGE CliPrintJsonNs cli_print_json EMBED_UNUSED = {
 
 typedef struct
 {
-    void (*layout_read)(const CliPrintJsonNodeCfg *args);
+    int (*layout_read)(const CliPrintJsonNodeCfg *args);
 } CliPrintJsonNodeNs;
 EMBED_TABLE_LAYOUT(CliPrintJsonNodeNs, layout_read);
 EMBED_TABLE_STORAGE CliPrintJsonNodeNs cli_print_json_node EMBED_UNUSED = {

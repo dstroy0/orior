@@ -24,8 +24,7 @@ static int gather_cells_alloc(CliGathering *gather)
     const int reserved = entries && (gather->flags_text.cell != NULL);
     if (!reserved)
     {
-        g_platform_guard->buf_release(gather->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
+        g_platform_guard->buf_release(gather->json.node, mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&gather->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         platform_text_ended(&gather->flags_text);
@@ -90,8 +89,9 @@ static void cli_of_entries(const CompileDbGatherCtx *args)
 {
     const CliJson *const json = &args->gather->json;
     args->database->has_folder = args->folder != NULL;
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = args->database->folder, .text = args->folder,
-               .otherwise = "");
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->database->folder,
+                                         .src = (args->folder != NULL) ? args->folder : "",
+                                         .cap = sizeof(args->database->folder)});
     args->database->compilers = 0u;
     args->database->msvc = 0;
     for (unsigned int at = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
@@ -118,8 +118,10 @@ static void cli_of_entries(const CompileDbGatherCtx *args)
         if (EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json, .node = arguments,
                        .type = CFG_JSON_ARRAY))
         {
-            found = first != NULL;
-            EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = compiler, .text = first, .otherwise = "");
+            // a compiler past its room names another file, and so it counts as none, as a first word does
+            found = (first != NULL) &&
+                    (cellul.len(&(CatenaFinitaCfg){.src = first, .cap = sizeof(compiler)}) < sizeof(compiler));
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = compiler, .src = found ? first : "", .cap = sizeof(compiler)});
         }
         else if (command != NULL)
         {
@@ -187,17 +189,22 @@ static void cli_compiler_found(const CliEachAtCfg *args)
         at += 1ULL;
     }
     value[length] = '\0';
+    // the value filled its room before its closing quote: the copy cut it
+    const int cut = (length >= (sizeof(value) - 1u)) && (at < size) && (piece[at] != '"');
     char compiler[CLI_PATH_MAX_LEN];
     int found = 0;
     if (arguments)
     {
-        EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = compiler, .text = value, .otherwise = "");
-        found = length != 0ULL;
+        // a compiler cut short names another file, and so it counts as none
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = compiler, .src = value, .cap = sizeof(compiler)});
+        found = (length != 0ULL) && !cut;
     }
     else
     {
+        // a command's first word is whole where a word follows it within the value, and cut where it runs to the cut
         found = EMBED_CALL(cli_compile_db_text_length_internal.compile_first_word, CliCompileDbTextLengthCtx,
-                           .text = value, .length = length, .first = compiler);
+                           .text = value, .length = length, .first = compiler) &&
+                !(cut && (cellul.len(&(CatenaFinitaCfg){.src = compiler, .cap = sizeof(compiler)}) == length));
     }
     if (found)
     {
@@ -330,8 +337,7 @@ void cli_compile_gather(const CliCompileDbRootCtx *args)
     {
         EMBED_CALL(gather_reserve, CompileDbGatherCtx, .gather = gather, .root = args->root,
                    .inputs = args->inputs_read, .database = args->database);
-        g_platform_guard->buf_release(gather->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
+        g_platform_guard->buf_release(gather->json.node, mmgr_owner_of_buf(platform_pool_series(), gather->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&gather->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         platform_text_ended(&gather->flags_text);

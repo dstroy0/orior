@@ -203,3 +203,66 @@ void test_the_papers_name_is_written_as_ipp_and_pwg_write_it(void)
     CliPrintLayout a4 = {.paper = "a4", .landscape = 0, .gray = 0, .has_pages = 0, .copies = 1u};
     TEST_ASSERT_EQUAL_STRING("iso_a4_210x297mm", EMBED_CALL(cli_print_layout.media, CliPrintLayoutCfg, .layout = &a4));
 }
+
+// the layout that the JSON `text` writes read into `layout`: what the read returns, why into `why`
+static int layout_read(const char *text, CliPrintLayout *layout, char *why, unsigned long long capacity)
+{
+    VerbaLinea err_msg = {why, capacity, 0ULL};
+    unsigned int read = CLI_JSON_NONE;
+    const CliJson *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &read);
+    const int done = EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = json, .node = read,
+                                .layout_out = layout, .err_msg = &err_msg);
+    (void)mmgr_line_finish(&err_msg);
+    return done;
+}
+
+void test_a_list_of_pages_past_its_room_prints_nothing_and_one_that_fits_reads(void)
+{
+    static CliPrintLayout s_layout;
+    static char s_text[CLI_NAME_MAX_LEN * 2u];
+    char why[256];
+    for (unsigned int extra = 0u; extra < 2u; extra += 1u)
+    {
+        // a list of CLI_NAME_MAX_LEN bytes, then one byte shorter: "1," again and again, then 9s to fill it
+        VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+        mmgr_line_put(&text, "{\"pages\":\"");
+        for (unsigned int at = extra + 1u; at < CLI_NAME_MAX_LEN; at += 1u)
+        {
+            mmgr_line_ch(&text, ((at % 2u) == 0u) ? '9' : ',');
+        }
+        mmgr_line_put(&text, "9\"}");
+        (void)mmgr_line_finish(&text);
+        why[0] = '\0';
+        TEST_ASSERT_EQUAL_INT(extra, layout_read(s_text, &s_layout, why, sizeof(why)));
+        TEST_ASSERT_EQUAL_STRING((extra == 0u) ? "the list of pages is longer than impero reads" : "", why);
+    }
+    TEST_ASSERT_TRUE(s_layout.has_pages);
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u,
+                             cellul.len(&(CatenaFinitaCfg){.src = s_layout.pages, .cap = CLI_NAME_MAX_LEN}));
+    // no list
+    TEST_ASSERT_TRUE(layout_read("{}", &s_layout, why, sizeof(why)));
+    TEST_ASSERT_FALSE(s_layout.has_pages);
+    TEST_ASSERT_EQUAL_STRING("", s_layout.pages);
+}
+
+void test_a_listings_title_past_its_room_shows_cut_to_it(void)
+{
+    static char s_text[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea text = {s_text, sizeof(s_text), 0ULL};
+    mmgr_line_put(&text, "{\"title\":\"");
+    for (unsigned int at = 0u; at < CLI_PATH_MAX_LEN + 10u; at += 1u)
+    {
+        mmgr_line_ch(&text, 't');
+    }
+    mmgr_line_put(&text, "\",\"lines\":[],\"tab\":4}");
+    (void)mmgr_line_finish(&text);
+    unsigned int read = CLI_JSON_NONE;
+    const CliJson *const json = cli_unity_parsed(s_text, text.at, &read);
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    CliPrintListing *listing = NULL;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_print_json.listing_read, CliPrintJsonCfg, .json = json, .node = read,
+                                .listing_pointer = &listing, .err_msg = &err_msg));
+    TEST_ASSERT_EQUAL_UINT64(CLI_PATH_MAX_LEN - 1u,
+                             cellul.len(&(CatenaFinitaCfg){.src = listing->title, .cap = CLI_PATH_MAX_LEN}));
+}

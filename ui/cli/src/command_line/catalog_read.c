@@ -74,7 +74,8 @@ void cli_catalog_short(const CliCatalogOutCtx *args)
         folder = args->file + EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = args->file,
                                          .at = (unsigned long long)(folder - args->file), .set = "/");
     }
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = out, .text = folder, .otherwise = args->file);
+    // the short name is a title for display, and one past the room shows cut to it
+    (void)cellul.copy(&(CatenaFinitaCfg){.dst = out, .src = folder, .cap = CLI_PATH_MAX_LEN});
 }
 
 // a job of a script: its id the group and its file, its title its file

@@ -86,12 +86,16 @@ void cli_names_append(const CliExecutablesNameNamesCtx *args)
             return;
         }
     }
-    if (args->names->count < CLI_EXECUTABLES_NAMES)
+    // a value is the path of the program's entry, and one cut short would run another file. Such a name goes unlisted
+    const int fits = (args->value == NULL) ||
+                     (cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_PATH_MAX_LEN}) < CLI_PATH_MAX_LEN);
+    if (fits && (args->names->count < CLI_EXECUTABLES_NAMES))
     {
         EMBED_CALL(cli_executables_length_text_internal.scan_copy, CliExecutablesLengthTextCtx, .text = args->name,
                    .length = args->length, .out = args->names->name[args->names->count], .capacity = CLI_NAME_MAX_LEN);
-        EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = args->names->value[args->names->count],
-                   .text = args->value, .otherwise = "");
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->names->value[args->names->count],
+                                             .src = (args->value != NULL) ? args->value : "",
+                                             .cap = CLI_PATH_MAX_LEN});
         args->names->count += 1u;
     }
 }

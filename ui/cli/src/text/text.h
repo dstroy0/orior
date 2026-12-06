@@ -21,7 +21,6 @@ typedef struct CliTextOutNameCfg CliTextOutNameCfg;
 typedef struct CliTextSetCfg CliTextSetCfg;
 typedef struct CliTextFromCfg CliTextFromCfg;
 typedef struct CliTextSizeFromCfg CliTextSizeFromCfg;
-typedef struct CliTextOutCfg CliTextOutCfg;
 typedef struct CliTextSizeByteCfg CliTextSizeByteCfg;
 typedef struct CliTextSizeSuffixCfg CliTextSizeSuffixCfg;
 typedef struct CliTextByteCfg CliTextByteCfg;
@@ -63,8 +62,6 @@ void cli_text_lower(const CliTextSizeFromCfg *args);
 // case: its length, the copy ended with a NUL
 void cli_text_raise(const CliTextSizeFromCfg *args);
 unsigned long long cli_text_lowered_into(const CliTextOutCapacityCfg *args);
-// the text `text`, `otherwise` where it is NULL, copied into `out` with its terminator
-void cli_text_copied_or(const CliTextOutCfg *args);
 // `size` bytes with each byte neither of `classes` nor of `set` made `other`
 void cli_text_save(const CliTextSizeCfg *args);
 unsigned long long cli_text_count(const CliTextSizeByteCfg *args);
@@ -295,13 +292,6 @@ struct CliTextSizeFromCfg
     char to;
 };
 
-struct CliTextOutCfg
-{
-    const char *text;
-    char *out_capacity;
-    const char *otherwise;
-};
-
 struct CliTextSizeByteCfg
 {
     const char *text;
@@ -421,15 +411,6 @@ typedef struct
 EMBED_TABLE_LAYOUT(CliTextOutCapacityNs, lowered_into);
 EMBED_TABLE_STORAGE CliTextOutCapacityNs cli_text_out_capacity EMBED_UNUSED = {
     .lowered_into = cli_text_lowered_into,
-};
-
-typedef struct
-{
-    void (*copied_or)(const CliTextOutCfg *args);
-} CliTextOutNs;
-EMBED_TABLE_LAYOUT(CliTextOutNs, copied_or);
-EMBED_TABLE_STORAGE CliTextOutNs cli_text_out EMBED_UNUSED = {
-    .copied_or = cli_text_copied_or,
 };
 
 typedef struct

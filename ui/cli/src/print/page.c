@@ -130,8 +130,9 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "title"),
                    .length_pointer = NULL);
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = listing_at->title, .text = title,
-               .otherwise = "");
+    // the title is for display alone, and a title past its room shows cut to it
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = listing_at->title, .src = (title != NULL) ? title : "", .cap = sizeof(listing_at->title)});
     const unsigned int tab = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
                                         .object = args->node, .name = "tab");
     unsigned long long tab_value = 0ULL;
@@ -228,7 +229,7 @@ int cli_print_listing_read(const CliPrintJsonCfg *args)
     return 1;
 }
 
-void cli_print_layout_read(const CliPrintJsonNodeCfg *args)
+int cli_print_layout_read(const CliPrintJsonNodeCfg *args)
 {
     const char *const paper =
         EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
@@ -252,9 +253,16 @@ void cli_print_layout_read(const CliPrintJsonNodeCfg *args)
                    .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = args->json,
                                       .object = args->node, .name = "pages"),
                    .length_pointer = NULL);
+    // a list of pages cut short would print other pages
+    if ((pages != NULL) && (cellul.len(&(CatenaFinitaCfg){.src = pages, .cap = sizeof(args->layout_out->pages)}) ==
+                            sizeof(args->layout_out->pages)))
+    {
+        mmgr_line_put(args->err_msg, cli_message("page.pages-too-long"));
+        return 0;
+    }
     args->layout_out->has_pages = pages != NULL;
-    EMBED_CALL(cli_text_out.copied_or, CliTextOutCfg, .out_capacity = args->layout_out->pages, .text = pages,
-               .otherwise = "");
+    (void)cellul.copy(&(CatenaFinitaCfg){
+        .dst = args->layout_out->pages, .src = (pages != NULL) ? pages : "", .cap = sizeof(args->layout_out->pages)});
     const unsigned int copies = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                            .json_read = args->json, .object = args->node, .name = "copies");
     unsigned long long value = 1ULL;
@@ -267,6 +275,7 @@ void cli_print_layout_read(const CliPrintJsonNodeCfg *args)
     }
     // checked against the max 32 bits represent above
     args->layout_out->copies = (unsigned int)value;
+    return 1;
 }
 
 // whether a name is `word` in ASCII's either case

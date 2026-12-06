@@ -26,8 +26,6 @@ extern void test_characters_are_alphabetic_or_alphanumeric_as_unicode_reads_them
 extern void test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped(void);
 extern void test_a_text_is_sorted_searched_trimmed_lowered_and_measured(void);
 extern void test_the_byte_of_a_utf16_unit_is_found_across_words(void);
-extern void test_a_text_is_copied(void);
-extern void test_the_fallback_is_copied_where_the_text_is_null(void);
 extern void test_characters_are_raised_to_upper_case(void);
 extern void test_a_number_reads_its_digits_and_reports_where_they_stop(void);
 extern void test_a_pair_is_found_where_it_is(void);
@@ -140,10 +138,6 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_byte_of_a_utf16_unit_is_found_across_words");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_text_is_copied");
-      UNITY_PRINT_EOL();
-      UnityPrint("  test_the_fallback_is_copied_where_the_text_is_null");
-      UNITY_PRINT_EOL();
       UnityPrint("  test_characters_are_raised_to_upper_case");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_number_reads_its_digits_and_reports_where_they_stop");
@@ -185,17 +179,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped, "test_a_text_is_written_marked_doubled_replaced_filled_lowered_swapped_and_unescaped", 199);
   run_test(test_a_text_is_sorted_searched_trimmed_lowered_and_measured, "test_a_text_is_sorted_searched_trimmed_lowered_and_measured", 236);
   run_test(test_the_byte_of_a_utf16_unit_is_found_across_words, "test_the_byte_of_a_utf16_unit_is_found_across_words", 274);
-  run_test(test_a_text_is_copied, "test_a_text_is_copied", 296);
-  run_test(test_the_fallback_is_copied_where_the_text_is_null, "test_the_fallback_is_copied_where_the_text_is_null", 303);
-  run_test(test_characters_are_raised_to_upper_case, "test_characters_are_raised_to_upper_case", 310);
-  run_test(test_a_number_reads_its_digits_and_reports_where_they_stop, "test_a_number_reads_its_digits_and_reports_where_they_stop", 317);
-  run_test(test_a_pair_is_found_where_it_is, "test_a_pair_is_found_where_it_is", 325);
-  run_test(test_a_pair_that_is_absent_reports_the_end, "test_a_pair_that_is_absent_reports_the_end", 331);
-  run_test(test_a_scan_end_classes_stops_at_the_first_byte_of_neither, "test_a_scan_end_classes_stops_at_the_first_byte_of_neither", 337);
-  run_test(test_a_control_byte_is_found_by_its_class, "test_a_control_byte_is_found_by_its_class", 344);
-  run_test(test_the_folded_compare_agrees_across_words, "test_the_folded_compare_agrees_across_words", 358);
-  run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 376);
-  run_test(test_paths_sort_in_byte_order_and_keep_each_path, "test_paths_sort_in_byte_order_and_keep_each_path", 389);
+  run_test(test_characters_are_raised_to_upper_case, "test_characters_are_raised_to_upper_case", 296);
+  run_test(test_a_number_reads_its_digits_and_reports_where_they_stop, "test_a_number_reads_its_digits_and_reports_where_they_stop", 303);
+  run_test(test_a_pair_is_found_where_it_is, "test_a_pair_is_found_where_it_is", 311);
+  run_test(test_a_pair_that_is_absent_reports_the_end, "test_a_pair_that_is_absent_reports_the_end", 317);
+  run_test(test_a_scan_end_classes_stops_at_the_first_byte_of_neither, "test_a_scan_end_classes_stops_at_the_first_byte_of_neither", 323);
+  run_test(test_a_control_byte_is_found_by_its_class, "test_a_control_byte_is_found_by_its_class", 330);
+  run_test(test_the_folded_compare_agrees_across_words, "test_the_folded_compare_agrees_across_words", 344);
+  run_test(test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is, "test_the_place_past_the_last_byte_outside_a_set_before_a_place_is_found_and_zero_where_none_is", 362);
+  run_test(test_paths_sort_in_byte_order_and_keep_each_path, "test_paths_sort_in_byte_order_and_keep_each_path", 375);
 
   return UNITY_END();
 }

@@ -95,10 +95,14 @@ static void print_laid_job(void *context)
                                       .object = laying->root, .name = "listing"),
                    .listing_pointer = &listing, .err_msg = laying->err_msg))
     {
-        EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = laying->json,
-                   .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = laying->json,
-                                      .object = laying->root, .name = "layout"),
-                   .layout_out = laying->layout);
+        if (!EMBED_CALL(cli_print_json_node.layout_read, CliPrintJsonNodeCfg, .json = laying->json,
+                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                           .json_read = laying->json, .object = laying->root, .name = "layout"),
+                        .layout_out = laying->layout, .err_msg = laying->err_msg))
+        {
+            cli_print_release();
+            return;
+        }
         cli_print_pdf(&(CliPrintLayoutListingOutCfg){
             .layout = laying->layout, .listing = listing, .out = laying->pdf_line, .pages = laying->pages});
         laying->printed = mmgr_line_ok(laying->pdf_line) && (laying->pdf_line->at != 0ULL);

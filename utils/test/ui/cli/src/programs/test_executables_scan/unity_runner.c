@@ -13,6 +13,7 @@ extern void test_cmakes_project_is_read(void);
 extern void test_cmakes_executables_skip_imports_aliases_and_comments(void);
 extern void test_mesons_project_is_read(void);
 extern void test_mesons_executables_are_those_written_out(void);
+extern void test_a_name_whose_entry_passes_a_paths_room_goes_unlisted_and_one_that_fits_is_listed(void);
 
 
 /*=======Mock Management=====*/
@@ -90,6 +91,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_mesons_executables_are_those_written_out");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_whose_entry_passes_a_paths_room_goes_unlisted_and_one_that_fits_is_listed");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -100,6 +103,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_cmakes_executables_skip_imports_aliases_and_comments, "test_cmakes_executables_skip_imports_aliases_and_comments", 62);
   run_test(test_mesons_project_is_read, "test_mesons_project_is_read", 69);
   run_test(test_mesons_executables_are_those_written_out, "test_mesons_executables_are_those_written_out", 77);
+  run_test(test_a_name_whose_entry_passes_a_paths_room_goes_unlisted_and_one_that_fits_is_listed, "test_a_name_whose_entry_passes_a_paths_room_goes_unlisted_and_one_that_fits_is_listed", 91);
 
   return UNITY_END();
 }
