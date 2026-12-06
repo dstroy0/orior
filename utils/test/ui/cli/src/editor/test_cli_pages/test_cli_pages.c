@@ -13,6 +13,7 @@
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/pages.h"
+#include "ui/cli/src/editor/pages_internal.h"
 #include "ui/cli/src/editor/view.h"
 #include "ui/cli/src/machine/state.h"
 #include "ui/cli/src/terminal/keys.h"
@@ -344,6 +345,36 @@ static void pages_tear_down(void)
 {
 }
 
+void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void)
+{
+    static char s_key[CLI_PATH_MAX_LEN];
+    for (unsigned int at = 0u; (at + 1u) < sizeof(s_key); at += 1u)
+    {
+        s_key[at] = 'k';
+    }
+    s_key[sizeof(s_key) - 1u] = '\0';
+    char path[CLI_PATH_MAX_LEN];
+    file_written("keyed.txt", "one\ntwo\n", 8ULL, path);
+    char shape_text[128];
+    VerbaLinea out = {shape_text, sizeof(shape_text), 0ULL};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_pages_path.open, CliPagesPathCfg, .key = s_key, .path = path, .out = &out, .err_msg = &err_msg));
+    const CliPaged *one = g_cli_paged;
+    while ((one != NULL) && !cellul.eq(&(CatenaFinitaCfg){.src = one->path, .other = path, .cap = CLI_PATH_MAX_LEN}))
+    {
+        one = one->next;
+    }
+    TEST_ASSERT_NOT_NULL(one);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one->key, .cap = CLI_NAME_MAX_LEN});
+    char kept[CLI_NAME_MAX_LEN];
+    memor.cpy(&(MemoriaCfg){.dst = kept, .src = one->key, .bytes = sizeof(kept)});
+    kept[sizeof(kept) - 1u] = '\0';
+    EMBED_CALL(cli_pages.release, CliPagesCfg, .key = kept);
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, length);
+}
+
 void test_a_file_ending_in_a_newline_has_an_empty_line_last(void)
 {
     lines_file_opened("read");
@@ -589,6 +620,7 @@ static const char *const s_fixture_pages[] = {
     "test_a_file_ending_in_a_newline_has_an_empty_line_last",
     "test_a_file_of_long_lines_has_its_lines_counted",
     "test_a_file_of_wide_lines_opens_and_is_indexed_complete",
+    "test_a_key_past_the_room_of_a_name_is_kept_cut_in_it",
     "test_a_save_writes_every_byte_of_every_wide_line",
     "test_a_step_into_long_lines_is_as_many_as_its_bytes_reach",
     "test_a_view_at_remainder_among_long_lines_is_positioned_its_rows_as_far_as_its_bytes_reach",

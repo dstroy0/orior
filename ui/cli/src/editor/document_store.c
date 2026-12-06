@@ -357,8 +357,10 @@ EMBED_INLINE CliStoredText *cli_stored_init(const DocumentStoreCtx *args)
     }
     memor.set(&(MemoriaCfg){.dst = one, .val = 0, .bytes = sizeof(*one)});
     one->reserved = 1;
-    memor.cpy(&(MemoriaCfg){
-        .dst = one->key, .src = key, .bytes = cellul.len(&(CatenaFinitaCfg){.src = key, .cap = CLI_POOL_BYTES}) + 1u});
+    // a view's key holds its file's path, and the record keeps it in a name's room, as the view keeps its own
+    VerbaLinea keyed = {one->key, sizeof(one->key), 0ULL};
+    mmgr_line_put(&keyed, key);
+    (void)mmgr_line_finish(&keyed);
     one->next = s_stored;
     s_stored = one;
     return one;

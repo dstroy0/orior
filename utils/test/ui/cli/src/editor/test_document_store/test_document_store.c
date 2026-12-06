@@ -230,6 +230,27 @@ void test_an_edit_end_the_text_is_refused_and_the_text_released(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_document_text.shape, CliDocumentTextCfg, .key = "edits", .shape = &shape));
 }
 
+void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void)
+{
+    static char s_key[CLI_PATH_MAX_LEN];
+    for (unsigned int at = 0u; (at + 1u) < sizeof(s_key); at += 1u)
+    {
+        s_key[at] = 'k';
+    }
+    s_key[sizeof(s_key) - 1u] = '\0';
+    CliShape shape;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = "one", .size = 3ULL,
+                                .shape = &shape));
+    const CliStoredText *const one = cli_document_texts();
+    TEST_ASSERT_NOT_NULL(one);
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = one->key, .cap = CLI_NAME_MAX_LEN});
+    char kept[CLI_NAME_MAX_LEN];
+    memor.cpy(&(MemoriaCfg){.dst = kept, .src = one->key, .bytes = sizeof(kept)});
+    kept[sizeof(kept) - 1u] = '\0';
+    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = kept);
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, length);
+}
+
 void test_a_text_is_stored_with_its_shape_until_it_is_released(void)
 {
     CliShape shape;

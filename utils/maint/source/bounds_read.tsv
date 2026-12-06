@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 60
+# unread ceiling: 54
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -103,13 +103,11 @@ ui/cli/src/editor/archive_path.c	cli_archive_split	args->inner	rest	1	bounded	d4
 ui/cli/src/editor/archive_path.c	cli_text_store	args->found->text + at	args->text	1	bounded	86ab9a45cf8888a8	the check just above refuses a text past CLI_ARCHIVE_NAMES
 ui/cli/src/editor/archive_path.c	cli_archive_open	args->descent->name	base	1	bounded	116c5ddd3e5a0708	the base is a tail of a file of a path's room, into a name of that room
 ui/cli/src/editor/archive_path.c	cli_archive_list	prefix	args->path	1	bounded	e5a48450d2d61f04	the listing passes a folder from a room of a path: a walked entry, an archive child, a crumb or the explorer's row
-ui/cli/src/editor/bridge.c	cli_file_each	files->file[files->count].name	args->name	1	unread	-	no one read it yet
-ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->index.path	args->path	1	unread	-	no one read it yet
-ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->key	args->key	1	unread	-	no one read it yet
-ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->path	args->path	1	unread	-	no one read it yet
+ui/cli/src/editor/bridge.c	cli_file_each	files->file[files->count].name	args->name	1	bounded	5c0de1f2050ed721	the check above refuses a name of CLI_NAME_MAX_LEN or more, the room of each name
+ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->index.path	args->path	1	bounded	7a368f10d423019e	index.path is CLI_PATH_MAX_LEN, and both callers pass a CLI_PATH_MAX_LEN path: a line that files_read.c joins, and the terminal tab's field
+ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->path	args->path	1	bounded	230d54573691d394	one->path is CLI_PATH_MAX_LEN, and both callers pass a CLI_PATH_MAX_LEN path: a line that files_read.c joins, and the terminal tab's field
 ui/cli/src/editor/document_branch_color.c	branch_find	text	leaves->ended	1	unread	-	no one read it yet
 ui/cli/src/editor/document_branch_reads.c	colored_by_owned	one->grammar	args->grammar	1	unread	-	no one read it yet
-ui/cli/src/editor/document_store.c	cli_stored_init	one->key	key	1	unread	-	no one read it yet
 ui/cli/src/editor/editorconfig.c	cli_folders_read	relative	inside	1	bounded	f11a357cc1a487f6	inside ends the file's path, and the one caller, the view, refuses a path past a path's room
 ui/cli/src/editor/files_list.c	cli_entry_text_store	args->listing->text + at	args->text	1	bounded	88a3e27c41a43f75	the check just above refuses a text past the listing's capacity
 ui/cli/src/editor/files_list.c	cli_entries_alloc	text	args->listing->text + one->name	1	bounded	f8c2ed0f89f7829a	the cell holds the sum of the same lengths, measured in the loop above
@@ -124,7 +122,7 @@ ui/cli/src/editor/files_seen.c	walk_pending	cell	args->path	1	unread	-	no one re
 ui/cli/src/editor/files_seen.c	cli_files_ignored_read	input + used	args->paths[at]	1	unread	-	no one read it yet
 ui/cli/src/editor/files_seen.c	cli_files_warm	s_root	args->root	1	unread	-	no one read it yet
 ui/cli/src/editor/highlight_line.c	cli_step	args->work_state->stack[args->coloring->depth]	name	1	unread	-	no one read it yet
-ui/cli/src/editor/highlight_store.c	cli_grammar_store	grammar.key	args->key	1	unread	-	no one read it yet
+ui/cli/src/editor/highlight_store.c	cli_grammar_store	grammar.key	args->key	1	bounded	97aefa235b5d21cd	the check above refuses a key of CLI_NAME_MAX_LEN or more, the room of grammar.key
 ui/cli/src/editor/latex_read.c	cli_tex_names_get	args->file	start + root	1	bounded	27a0a878f5527939	start is a bounded line of a path's room, the room the call writes args->file in
 ui/cli/src/editor/watch.c	cli_change_append	args->changes->text + args->changes->used	args->path	1	unread	-	no one read it yet
 ui/cli/src/editor/watch.c	cli_watch_start	s_watching.root	args->root	1	unread	-	no one read it yet

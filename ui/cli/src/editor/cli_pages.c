@@ -363,9 +363,10 @@ int cli_page_open_read_state(const CliPagesErrMsgCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = one->index.path,
                             .src = args->path,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
-    memor.cpy(&(MemoriaCfg){.dst = one->key,
-                            .src = args->key,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) + 1u});
+    // a view's key holds its file's path, and the record keeps it in a name's room, as the view keeps its own
+    VerbaLinea keyed = {one->key, sizeof(one->key), 0ULL};
+    mmgr_line_put(&keyed, args->key);
+    (void)mmgr_line_finish(&keyed);
     memor.cpy(&(MemoriaCfg){.dst = one->path,
                             .src = args->path,
                             .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});

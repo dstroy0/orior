@@ -19,6 +19,7 @@ extern void tearDown(void);
 extern void test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit_writes_it(void);
 extern void test_edits_are_written_from_the_last_to_the_first_with_the_texts_shape_after_them(void);
 extern void test_an_edit_end_the_text_is_refused_and_the_text_released(void);
+extern void test_a_key_past_the_room_of_a_name_is_kept_cut_in_it(void);
 extern void test_a_text_is_stored_with_its_shape_until_it_is_released(void);
 extern void test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read(void);
 extern void test_a_small_text_is_searched_while_the_pool_has_little_capacity(void);
@@ -102,6 +103,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_edit_end_the_text_is_refused_and_the_text_released");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_key_past_the_room_of_a_name_is_kept_cut_in_it");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_is_stored_with_its_shape_until_it_is_released");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read");
@@ -127,14 +130,15 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit_writes_it, "test_a_large_text_accepts_characters_one_edit_at_a_time_each_where_its_edit_writes_it", 167);
   run_test(test_edits_are_written_from_the_last_to_the_first_with_the_texts_shape_after_them, "test_edits_are_written_from_the_last_to_the_first_with_the_texts_shape_after_them", 208);
   run_test(test_an_edit_end_the_text_is_refused_and_the_text_released, "test_an_edit_end_the_text_is_refused_and_the_text_released", 220);
-  run_test(test_a_text_is_stored_with_its_shape_until_it_is_released, "test_a_text_is_stored_with_its_shape_until_it_is_released", 233);
-  run_test(test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read, "test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read", 244);
-  run_test(test_a_small_text_is_searched_while_the_pool_has_little_capacity, "test_a_small_text_is_searched_while_the_pool_has_little_capacity", 263);
-  run_test(test_a_stored_text_is_found_and_its_joined_lines_created_again_after_an_edit, "test_a_stored_text_is_found_and_its_joined_lines_created_again_after_an_edit", 294);
-  run_test(test_the_branchs_file_opens_as_a_paged_text_colored_by_a_grammar, "test_the_branchs_file_opens_as_a_paged_text_colored_by_a_grammar", 311);
-  run_test(test_a_stored_lines_units_are_copied_out_and_a_line_past_the_end_is_none, "test_a_stored_lines_units_are_copied_out_and_a_line_past_the_end_is_none", 318);
-  run_test(test_the_walks_telemetry_switches_on_and_off_around_a_walk, "test_the_walks_telemetry_switches_on_and_off_around_a_walk", 345);
-  run_test(test_undo_removes_the_break, "test_undo_removes_the_break", 497);
+  run_test(test_a_key_past_the_room_of_a_name_is_kept_cut_in_it, "test_a_key_past_the_room_of_a_name_is_kept_cut_in_it", 233);
+  run_test(test_a_text_is_stored_with_its_shape_until_it_is_released, "test_a_text_is_stored_with_its_shape_until_it_is_released", 254);
+  run_test(test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read, "test_a_text_is_put_as_its_file_holds_it_its_line_ends_as_they_were_read", 265);
+  run_test(test_a_small_text_is_searched_while_the_pool_has_little_capacity, "test_a_small_text_is_searched_while_the_pool_has_little_capacity", 284);
+  run_test(test_a_stored_text_is_found_and_its_joined_lines_created_again_after_an_edit, "test_a_stored_text_is_found_and_its_joined_lines_created_again_after_an_edit", 315);
+  run_test(test_the_branchs_file_opens_as_a_paged_text_colored_by_a_grammar, "test_the_branchs_file_opens_as_a_paged_text_colored_by_a_grammar", 332);
+  run_test(test_a_stored_lines_units_are_copied_out_and_a_line_past_the_end_is_none, "test_a_stored_lines_units_are_copied_out_and_a_line_past_the_end_is_none", 339);
+  run_test(test_the_walks_telemetry_switches_on_and_off_around_a_walk, "test_the_walks_telemetry_switches_on_and_off_around_a_walk", 366);
+  run_test(test_undo_removes_the_break, "test_undo_removes_the_break", 518);
 
   return UNITY_END();
 }
