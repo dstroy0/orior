@@ -22,6 +22,7 @@ extern void test_a_meson_compilers_type_is_named_by_its_stem(void);
 extern void test_a_program_with_debugging_information_or_built_later_ranks_higher(void);
 extern void test_a_path_on_a_system_that_folds_case_is_compared_in_lower_case(void);
 extern void test_a_search_whose_cells_the_pool_refuses_gives_no_program(void);
+extern void test_a_configuration_is_one_of_two_in_either_case_and_one_past_a_names_room_is_neither(void);
 
 
 /*=======Mock Management=====*/
@@ -117,6 +118,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_search_whose_cells_the_pool_refuses_gives_no_program");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_configuration_is_one_of_two_in_either_case_and_one_past_a_names_room_is_neither");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -136,6 +139,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_program_with_debugging_information_or_built_later_ranks_higher, "test_a_program_with_debugging_information_or_built_later_ranks_higher", 375);
   run_test(test_a_path_on_a_system_that_folds_case_is_compared_in_lower_case, "test_a_path_on_a_system_that_folds_case_is_compared_in_lower_case", 396);
   run_test(test_a_search_whose_cells_the_pool_refuses_gives_no_program, "test_a_search_whose_cells_the_pool_refuses_gives_no_program", 407);
+  run_test(test_a_configuration_is_one_of_two_in_either_case_and_one_past_a_names_room_is_neither, "test_a_configuration_is_one_of_two_in_either_case_and_one_past_a_names_room_is_neither", 416);
 
   return UNITY_END();
 }

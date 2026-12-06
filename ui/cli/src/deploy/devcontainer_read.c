@@ -203,16 +203,16 @@ EMBED_INLINE int cli_plan_read(const DevcontainerReadCtx *args)
     char base[CLI_PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){
         .dst = base, .src = file, .bytes = cellul.len(&(CatenaFinitaCfg){.src = file, .cap = CLI_POOL_BYTES}) + 1u});
-    char *const forward =
+    const char *const forward =
         EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = base,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES}), .byte = '/');
-    char *const backward =
+    const char *const backward =
         EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = base,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = base, .cap = CLI_POOL_BYTES}), .byte = '\\');
-    char *const cut = ((backward != NULL) && ((forward == NULL) || (backward > forward))) ? backward : forward;
+    const char *const cut = ((backward != NULL) && ((forward == NULL) || (backward > forward))) ? backward : forward;
     if (cut != NULL)
     {
-        cut[0] = '\0';
+        base[cut - base] = '\0';
     }
     else
     {

@@ -412,3 +412,18 @@ void test_a_search_whose_cells_the_pool_refuses_gives_no_program(void)
     s_grants = 1u;
     TEST_ASSERT_FALSE(searched());
 }
+
+void test_a_configuration_is_one_of_two_in_either_case_and_one_past_a_names_room_is_neither(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = "Debug", .one = "debug", .other = "x"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = "RelWithDebInfo", .one = "debug",
+                                .other = "relwithdebinfo"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = "Release", .one = "debug", .other = "x"));
+    static char s_long[CLI_NAME_MAX_LEN + 1u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'd', .bytes = CLI_NAME_MAX_LEN});
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = s_long, .one = "debug", .other = "x"));
+    // the call reads a name one byte shorter, and it is neither
+    s_long[CLI_NAME_MAX_LEN - 1u] = '\0';
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = s_long, .one = "debug", .other = "x"));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_one_get, CompileDbProgramCtx, .text = s_long, .one = "debug", .other = s_long));
+}

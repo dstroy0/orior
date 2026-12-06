@@ -103,12 +103,12 @@ int cli_home_file_ensure(const CliPathTextErrMsgCtx *args)
     char folder[CLI_PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){
         .dst = folder, .src = path, .bytes = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}) + 1u});
-    char *const slash =
+    const char *const slash =
         EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = folder,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = folder, .cap = CLI_POOL_BYTES}), .byte = '/');
     if (slash != NULL)
     {
-        *slash = '\0';
+        folder[slash - folder] = '\0';
         if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = folder))
         {
             cli_message_put(&(CliMessageCfg){.id = "history.cannot-make",

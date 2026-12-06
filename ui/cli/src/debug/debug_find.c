@@ -535,12 +535,12 @@ int cli_debug_build(const CliDebugErrMsgLanguageCtx *args)
     // the stem's own extension, where it has one, gives way to the ending a program's name takes on this system
     if (g_cli_system_facts.program_end[0] != '\0')
     {
-        char *const dot =
+        const char *const dot =
             EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = stem,
                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = CLI_POOL_BYTES}), .byte = '.');
         if ((dot != NULL) && (dot != stem))
         {
-            *dot = '\0';
+            stem[dot - stem] = '\0';
         }
         VerbaLinea exe = {stem + cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = CLI_POOL_BYTES}),
                           CLI_PATH_MAX_LEN - cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = CLI_POOL_BYTES}), 0ULL};

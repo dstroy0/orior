@@ -75,8 +75,13 @@ EMBED_INLINE int cli_one_get(const CompileDbProgramCtx *args)
     const char *text = args->text;
     const char *other = args->other;
     char lower[CLI_NAME_MAX_LEN];
-    memor.cpy(&(MemoriaCfg){
-        .dst = lower, .src = text, .bytes = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}) + 1u});
+    // a text past the room is neither of the two, which are short
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = sizeof(lower)});
+    if (length == sizeof(lower))
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = lower, .src = text, .bytes = length + 1u});
     EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = lower,
                .size = cellul.len(&(CatenaFinitaCfg){.src = lower, .cap = CLI_POOL_BYTES}));
     return (cellul.eq(&(CatenaFinitaCfg){.src = lower, .other = args->one, .cap = CLI_POOL_BYTES})) ||
@@ -393,12 +398,12 @@ EMBED_INLINE const char *cli_meson_compiler_type(const CompileDbProgramCtx *args
                    .at = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_POOL_BYTES}), .set = "/\\");
     name = (name_end != 0ULL) ? (name + name_end) : name;
     EMBED_CALL(cli_copy, CompileDbProgramCtx, .out = stem, .size = sizeof(stem), .text = name);
-    char *const dot =
+    const char *const dot =
         EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = stem,
                    .length_value = cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = CLI_POOL_BYTES}), .byte = '.');
     if ((dot != NULL) && (dot != stem))
     {
-        dot[0] = '\0';
+        stem[dot - stem] = '\0';
     }
     EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .text_out = stem,
                .size = cellul.len(&(CatenaFinitaCfg){.src = stem, .cap = CLI_POOL_BYTES}));
