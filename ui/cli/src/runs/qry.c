@@ -25,15 +25,11 @@ typedef struct
 } CliView;
 
 // the viewed runs, in a movable cell that grows as the window views more at once. Also the run that the window is a
-// member of to append to, and the run that the window's own work goes to. A job of the query ring reads and writes
-// each
+// member of to append to. A job of the query ring reads and writes each
 static const CarcerMovableEntry *s_views;
 static unsigned int s_views_capacity;
 static char s_member[CLI_PATH_MAX_LEN];
 static int s_membered;
-static char s_window[CLI_PATH_MAX_LEN];
-static int s_windowed;
-static int s_window_read;
 
 // The jobs that reach the views and the runs of the window, one at a time, on a claim and job ring of their own
 static CliJobRing s_qry_jobs = CLI_JOB_RING_INIT(s_qry_jobs);
@@ -404,83 +400,6 @@ int cli_qry_stop(const CliQryPathOutCfg *args)
     CliQryJobQryStop call = {args, 0};
     cli_qry_run(cli_qry_stop_job, &call);
     return call.result;
-}
-
-// the run that the window's work goes to, read from QRY the first time that a caller requests it. The read runs in a
-// job of the query ring
-static void cli_window_read(void)
-{
-    if (!s_window_read)
-    {
-        s_windowed = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "QRY",
-                                .value_out = s_window, .capacity = sizeof(s_window)) &&
-                     (s_window[0] != '\0');
-        s_window_read = 1;
-    }
-}
-
-static int cli_qry_join_run(const CliQryCfg *args)
-{
-    cli_window_read();
-    const int joined = s_windowed;
-    memor.cpy(&(MemoriaCfg){
-        .dst = args->path_out,
-        .src = joined ? s_window : "",
-        .bytes = cellul.len(&(CatenaFinitaCfg){.src = joined ? s_window : "", .cap = CLI_POOL_BYTES}) + 1u});
-    return joined;
-}
-
-// One call of cli_qry_join as a job of the qry: its arguments, and its result as the job ends
-typedef struct
-{
-    const CliQryCfg *args;
-    int result;
-} CliQryJobQryJoin;
-
-// the job of cli_qry_join, run by the thread that holds the claim of the qry
-static void cli_qry_join_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliQryJobQryJoin *const call = (CliQryJobQryJoin *)context;
-    call->result = cli_qry_join_run(call->args);
-}
-
-int cli_qry_join(const CliQryCfg *args)
-{
-    CliQryJobQryJoin call = {args, 0};
-    cli_qry_run(cli_qry_join_job, &call);
-    return call.result;
-}
-
-static void cli_qry_join_window_run(const CliQryPathPanickedCfg *args)
-{
-    s_window_read = 1;
-    s_windowed = (args->path != NULL) &&
-                 (cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) < CLI_PATH_MAX_LEN);
-    memor.cpy(&(MemoriaCfg){
-        .dst = s_window,
-        .src = s_windowed ? args->path : "",
-        .bytes = cellul.len(&(CatenaFinitaCfg){.src = s_windowed ? args->path : "", .cap = CLI_POOL_BYTES}) + 1u});
-}
-
-// One call of cli_qry_join_window as a job of the qry: its arguments, and its result as the job ends
-typedef struct
-{
-    const CliQryPathPanickedCfg *args;
-} CliQryJobQryJoinWindow;
-
-// the job of cli_qry_join_window, run by the thread that holds the claim of the qry
-static void cli_qry_join_window_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliQryJobQryJoinWindow *const call = (CliQryJobQryJoinWindow *)context;
-    cli_qry_join_window_run(call->args);
-}
-
-void cli_qry_join_window(const CliQryPathPanickedCfg *args)
-{
-    CliQryJobQryJoinWindow call = {args};
-    cli_qry_run(cli_qry_join_window_job, &call);
 }
 
 static int cli_qry_existing_run(const CliQryPathPanickedCfg *args)

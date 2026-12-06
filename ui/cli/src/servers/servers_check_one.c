@@ -418,35 +418,6 @@ int cli_servers_letting_go(const CliServersKeyCheckerCtx *args)
     return call.result;
 }
 
-static void cli_servers_wait_on_run(const CliServersKeyCheckerCtx *args)
-{
-    s_wait[args->checker].waiting = 1;
-    s_wait[args->checker].signals = 0u;
-    memor.cpy(&(MemoriaCfg){.dst = s_wait[args->checker].key,
-                            .src = args->key,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->key, .cap = CLI_POOL_BYTES}) + 1u});
-}
-
-// One call of cli_servers_wait_on as a job of the received: its arguments, and its result as the job ends
-typedef struct
-{
-    const CliServersKeyCheckerCtx *args;
-} CliReceivedJobServersWaitOn;
-
-// the job of cli_servers_wait_on, run by the thread that holds the claim of the received
-static void cli_servers_wait_on_job(void *context)
-{
-    // Explicit cast reads the context as the call that the job runs
-    CliReceivedJobServersWaitOn *const call = (CliReceivedJobServersWaitOn *)context;
-    cli_servers_wait_on_run(call->args);
-}
-
-void cli_servers_wait_on(const CliServersKeyCheckerCtx *args)
-{
-    CliReceivedJobServersWaitOn call = {args};
-    received_run(cli_servers_wait_on_job, &call);
-}
-
 static int cli_servers_was_wake_run(const CliServersKeyCheckerCtx *args)
 {
     const int woken = s_wait[args->checker].signals > 0u;

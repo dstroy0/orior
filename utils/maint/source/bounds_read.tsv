@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 108
+# unread ceiling: 107
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -194,8 +194,6 @@ ui/cli/src/programs/sea_build.c	cli_fail	args->made	args->output	1	unread	-	no o
 ui/cli/src/requests/requests_ready.c	ready_init	args->sent->url	scheme	1	bounded	d5610cd939c45a8e	the check just above refuses a url whose scheme and text pass the room
 ui/cli/src/runs/qry.c	cli_view	view.path	args->path	1	bounded	1fc552c311019e6a	the check above refuses a path of CLI_PATH_MAX_LEN or more, the view's room
 ui/cli/src/runs/qry.c	cli_qry_append_run	s_member	args->path	1	bounded	645a095e928af22c	the check above refuses a path of CLI_PATH_MAX_LEN or more, the member's room
-ui/cli/src/runs/qry.c	cli_qry_join_run	args->path_out	joined ? s_window : ""	1	bounded	f65d69e3aaf29cfe	s_window is a room of a path, and the contract sizes path_out the same
-ui/cli/src/runs/qry.c	cli_qry_join_window_run	s_window	s_windowed ? args->path : ""	1	bounded	e68dff9f1f9442d8	the window takes a path below CLI_PATH_MAX_LEN, and an empty text otherwise
 ui/cli/src/runs/query_jobs.c	jobs_program	path	found	1	bounded	ea1ffd255a7c9759	the check just above refuses a program past the capacity given
 ui/cli/src/runs/run_file.c	cli_ways	keys[1]	args->language	1	bounded	dfdcbe7214ea9e6d	the one caller reads the language into a local of CLI_NAME_MAX_LEN, the key's room
 ui/cli/src/runs/runner.c	cli_text_store	at	args->text	1	bounded	b612d94a42c3a9bc	the check just above refuses a text past CLI_COMMAND_TEXT
@@ -206,7 +204,6 @@ ui/cli/src/runs/runner_start.c	cli_run_unpinned	run->root	args->root	1	bounded	9
 ui/cli/src/servers/servers_check_files.c	check_files_language	one->id	args->id	1	bounded	60399a249648425f	the one caller gives a local of CLI_NAME_MAX_LEN, into an id of that room
 ui/cli/src/servers/servers_check_files.c	cli_servers_check_files	text + used	full	1	bounded	cba344435d0072d4	the check just above skips a path past the bytes left
 ui/cli/src/servers/servers_check_one.c	received_waited_job	wait->key	change->key	1	bounded	82980a5cb947881e	both waits give the key that cli_lsp_key_get made in a local of a path's room
-ui/cli/src/servers/servers_check_one.c	cli_servers_wait_on_run	s_wait[args->checker].key	args->key	1	unread	-	no one read it yet
 ui/cli/src/servers/servers_edits.c	edits_file	args->editing->edited[file]	args->path	1	bounded	e4d22f8527c816f8	both callers give locals of a path's room, into an edited room of the same size
 ui/cli/src/servers/servers_own.c	cli_servers_check_tree_own	job + at_byte	path	1	bounded	4323984c385f7610	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_request.c	request_items_alloc	text	one->type	1	bounded	99c26f6241029424	the cell holds the sum of the same lengths, measured in the loop above

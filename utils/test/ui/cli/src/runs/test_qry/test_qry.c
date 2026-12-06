@@ -111,6 +111,5 @@ void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "none", .joined = none);
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_qry_path_panicked.existing, CliQryPathPanickedCfg, .path = none, .panicked = &panicked));
-    EMBED_CALL(cli_qry_path_panicked.join_window, CliQryPathPanickedCfg, .path = NULL);
     EMBED_CALL(cli_qry_out_root.runs_lose, CliQryOutRootCfg, .root = folder);
 }

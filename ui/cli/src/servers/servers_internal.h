@@ -677,8 +677,6 @@ int cli_servers_letting_go(const CliServersKeyCheckerCtx *args);
 void cli_servers_check_set(const CliServersSinkCtx *args);
 // how far the check went, read back with how many files wait
 void cli_servers_check_count(const CliServersOnCtx *args);
-// a checker made to wait on the file of `key` (servers_check_one.c)
-void cli_servers_wait_on(const CliServersKeyCheckerCtx *args);
 // whether something woke that checker since
 int cli_servers_was_wake(const CliServersKeyCheckerCtx *args);
 // the file of `key`, let go as the check lets go of one
@@ -1680,18 +1678,15 @@ typedef struct
     void (*wake)(const CliServersKeyCheckerCtx *args);
     void (*gathering_end)(const CliServersKeyCheckerCtx *args);
     int (*letting_go)(const CliServersKeyCheckerCtx *args);
-    void (*wait_on)(const CliServersKeyCheckerCtx *args);
     int (*was_wake)(const CliServersKeyCheckerCtx *args);
     void (*let_go_get)(const CliServersKeyCheckerCtx *args);
 } CliServersKeyCheckerNs;
-EMBED_TABLE_LAYOUT(CliServersKeyCheckerNs, let_go_clear, wake, gathering_end, letting_go, wait_on, was_wake,
-                   let_go_get);
+EMBED_TABLE_LAYOUT(CliServersKeyCheckerNs, let_go_clear, wake, gathering_end, letting_go, was_wake, let_go_get);
 EMBED_TABLE_STORAGE CliServersKeyCheckerNs cli_servers_key_checker_internal EMBED_UNUSED = {
     .let_go_clear = cli_servers_let_go_clear,
     .wake = cli_servers_wake,
     .gathering_end = cli_servers_gathering_end,
     .letting_go = cli_servers_letting_go,
-    .wait_on = cli_servers_wait_on,
     .was_wake = cli_servers_was_wake,
     .let_go_get = cli_servers_let_go_get,
 };

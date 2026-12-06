@@ -326,6 +326,13 @@ static int s_tree_own;
 #undef cli_clock_milliseconds
 #undef cli_wake_internal
 
+// the checker `checker` set to wait on the file of `key`, as a check of a file it does not gather sets it
+static void waiting_set(const char *key, unsigned int checker)
+{
+    ReceivedWait waited = {checker, key, 0, {NULL, 0u, 0u}, NULL, 0ULL, 0};
+    received_run(received_waited_job, &waited);
+}
+
 // the folder of the case, the file checked, its URI and its key, and the server and the sink of the check
 static char s_root[CLI_PATH_MAX_LEN];
 static char s_path[CLI_PATH_MAX_LEN];
@@ -441,10 +448,10 @@ void test_a_file_let_go_is_known_once(void)
 
 void test_a_wake_reaches_the_checker_that_waits_on_its_file(void)
 {
-    cli_servers_wait_on(&(CliServersKeyCheckerCtx){.key = s_key, .checker = 2u});
+    waiting_set(s_key, 2u);
     cli_servers_wake(&(CliServersKeyCheckerCtx){.key = "other"});
     TEST_ASSERT_FALSE(cli_servers_was_wake(&(CliServersKeyCheckerCtx){.checker = 2u}));
-    cli_servers_wait_on(&(CliServersKeyCheckerCtx){.key = s_key, .checker = 2u});
+    waiting_set(s_key, 2u);
     woken_in();
     TEST_ASSERT_TRUE(cli_servers_was_wake(&(CliServersKeyCheckerCtx){.checker = 2u}));
     // a checker that waits no more takes no wake
@@ -874,7 +881,7 @@ static void release_run_result(void)
     EMBED_CALL(cli_lsp_length.key_get, CliLspLengthCfg, .uri = s_uri, .length = sizeof(s_uri) - 1u, .key = key);
     s_passed_on_at = 0ULL;
     s_passed_on[0] = '\0';
-    EMBED_CALL(cli_servers_key_checker_internal.wait_on, CliServersKeyCheckerCtx, .checker = 0u, .key = key);
+    waiting_set(key, 0u);
     diagnostics_published(s_uri, 1u);
     s_release_woken = EMBED_CALL(cli_servers_key_checker_internal.was_wake, CliServersKeyCheckerCtx, .checker = 0u);
     EMBED_CALL(cli_servers_key_checker_internal.let_go_get, CliServersKeyCheckerCtx, .key = key);

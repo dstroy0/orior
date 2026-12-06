@@ -30,7 +30,6 @@ typedef struct CliQryPathRootCfg CliQryPathRootCfg;
 typedef struct CliQryOutRootCfg CliQryOutRootCfg;
 typedef struct CliQryPathPanickedCfg CliQryPathPanickedCfg;
 typedef struct CliQryPathFromEachCfg CliQryPathFromEachCfg;
-typedef struct CliQryCfg CliQryCfg;
 typedef struct CliRunsPaneCfg CliRunsPaneCfg;
 
 // A record of a run, passed on at its read: the record where it is, and its sequence, its count among the run's records
@@ -74,11 +73,6 @@ int cli_qry_ready(const CliQryPathPanickedCfg *args);
 // a request to the writer of the run at `path` to write the rest of the run and stop. The window is a member of the run
 // for the request, and of none after. 1, or 0 with why given (qry.c)
 int cli_qry_stop(const CliQryPathOutCfg *args);
-// the run that the window appends its own work to, into `path`, sized for CLI_PATH_MAX_LEN. That is the run that QRY
-// names where the window started inside a run, or the one it last joined. 1, or 0 where none (qry.c)
-int cli_qry_join(const CliQryCfg *args);
-// the window joined to the run at `path`, or to none where `path` is NULL (qry.c)
-void cli_qry_join_window(const CliQryPathPanickedCfg *args);
 // the `size` bytes queued for the run at `path` as the record `name` at `priority`, on `channel`. A panic or a critical
 // record goes on the signal channel, whatever channel the caller names. A record larger than half a channel's ring goes
 // to the run before the call returns (qry_queue.c)
@@ -278,11 +272,6 @@ struct CliQryPathFromEachCfg
     unsigned long long *rest;
 };
 
-struct CliQryCfg
-{
-    char *path_out;
-};
-
 typedef struct
 {
     int (*joined_bytes)(const CliQryPathOutCfg *args);
@@ -326,23 +315,12 @@ EMBED_TABLE_STORAGE CliQryPathNs cli_qry_path EMBED_UNUSED = {
 typedef struct
 {
     int (*ready)(const CliQryPathPanickedCfg *args);
-    void (*join_window)(const CliQryPathPanickedCfg *args);
     int (*existing)(const CliQryPathPanickedCfg *args);
 } CliQryPathPanickedNs;
-EMBED_TABLE_LAYOUT(CliQryPathPanickedNs, ready, join_window, existing);
+EMBED_TABLE_LAYOUT(CliQryPathPanickedNs, ready, existing);
 EMBED_TABLE_STORAGE CliQryPathPanickedNs cli_qry_path_panicked EMBED_UNUSED = {
     .ready = cli_qry_ready,
-    .join_window = cli_qry_join_window,
     .existing = cli_qry_existing,
-};
-
-typedef struct
-{
-    int (*join)(const CliQryCfg *args);
-} CliQryNs;
-EMBED_TABLE_LAYOUT(CliQryNs, join);
-EMBED_TABLE_STORAGE CliQryNs cli_qry EMBED_UNUSED = {
-    .join = cli_qry_join,
 };
 
 typedef struct
