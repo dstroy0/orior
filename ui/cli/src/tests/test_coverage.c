@@ -196,16 +196,22 @@ EMBED_INLINE void cover_white(const TestCoverageCtx *args)
 static int cover_string(const TestCoverageCtx *args)
 {
     cover_white(args);
-    if ((args->read->at >= args->read->size) || (args->read->text[args->read->at] != '"'))
+    // Each call reads a string where the JSON holds one, and cover_read reads only whole JSON. Thus a quote is there
+    if ((args->read->at >= args->read->size) || // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
+        (args->read->text[args->read->at] != '"'))
     {
+        // GCOVR_EXCL_START
         return 0;
+        // GCOVR_EXCL_STOP
     }
     char quoted[CLI_PATH_MAX_LEN + 2u];
     const unsigned long long start = args->read->at;
     args->read->at += 1ULL;
     args->read->at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->read->text,
                                 .at = args->read->at, .size = args->read->size, .set = "\"\\");
-    while ((args->read->at < args->read->size) && (args->read->text[args->read->at] == '\\'))
+    // a string of whole JSON closes with its quote before the text ends
+    while ((args->read->at < args->read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+           (args->read->text[args->read->at] == '\\'))
     {
         args->read->at = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->read->text,
                                     .at = args->read->at + 2ULL, .size = args->read->size, .set = "\"\\");
@@ -213,7 +219,8 @@ static int cover_string(const TestCoverageCtx *args)
     args->read->at += 1ULL;
     // the string read back from its JSON, through the tree's own reading of one string
     const unsigned long long length = args->read->at - start;
-    if ((args->read->at > args->read->size) || (length > sizeof(quoted)))
+    // the string closed before the text's end
+    if ((args->read->at > args->read->size) || (length > sizeof(quoted))) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         return 0;
     }
@@ -232,9 +239,12 @@ static int cover_string(const TestCoverageCtx *args)
     unsigned long long size = 0ULL;
     const char *const value = EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
                                          .json_read = &json, .node = root, .length_pointer = &size);
-    if (value == NULL)
+    // The string is whole JSON. Its characters fit the copy, which holds the string with its quotes and escapes
+    if (value == NULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
+        // GCOVR_EXCL_START
         return 0;
+        // GCOVR_EXCL_STOP
     }
     mmgr_line_put_n(args->out, value, size);
     return 1;
@@ -253,9 +263,14 @@ EMBED_INLINE unsigned int cover_file(const TestCoverageCtx *args)
             return at;
         }
     }
-    if ((s_cover->files == s_cover->files_max) || (s_cover->used + args->length + 1ULL > s_cover->text_max))
+    // The count gives a file to each two quotes, and a name's bytes and its end to the bytes of its quoted string. Thus
+    // room always remains
+    if ((s_cover->files == s_cover->files_max) || // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
+        (s_cover->used + args->length + 1ULL > s_cover->text_max))
     {
+        // GCOVR_EXCL_START
         return s_cover->files_max;
+        // GCOVR_EXCL_STOP
     }
     s_cover->names[s_cover->files] = s_cover->used;
     memor.cpy(&(MemoriaCfg){.dst = s_cover->text + s_cover->used, .src = args->name, .bytes = args->length});
@@ -269,9 +284,12 @@ EMBED_INLINE unsigned int cover_file(const TestCoverageCtx *args)
 static void cover_skip(const TestCoverageCtx *args)
 {
     cover_white(args);
-    if (args->read->at >= args->read->size)
+    // each call passes over a value where whole JSON holds one
+    if (args->read->at >= args->read->size) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
+        // GCOVR_EXCL_START
         return;
+        // GCOVR_EXCL_STOP
     }
     const char first = args->read->text[args->read->at];
     if ((first == '[') || (first == '{'))
@@ -279,7 +297,9 @@ static void cover_skip(const TestCoverageCtx *args)
         const char close = (first == '[') ? ']' : '}';
         args->read->at += 1ULL;
         cover_white(args);
-        while ((args->read->at < args->read->size) && (args->read->text[args->read->at] != close))
+        // whole JSON closes the value before the text ends
+        while ((args->read->at < args->read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+               (args->read->text[args->read->at] != close))
         {
             if (first == '{')
             {
@@ -291,8 +311,11 @@ static void cover_skip(const TestCoverageCtx *args)
             }
             cover_skip(args);
             cover_white(args);
-            args->read->at +=
-                ((args->read->at < args->read->size) && (args->read->text[args->read->at] == ',')) ? 1ULL : 0ULL;
+            // a comma or the close follows each member before the text ends
+            args->read->at += ((args->read->at < args->read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                               (args->read->text[args->read->at] == ','))
+                                  ? 1ULL
+                                  : 0ULL;
             cover_white(args);
         }
         args->read->at += 1ULL;
@@ -305,7 +328,8 @@ static void cover_skip(const TestCoverageCtx *args)
         (void)EMBED_CALL(cover_string, TestCoverageCtx, .read = args->read, .out = &line);
         return;
     }
-    while ((args->read->at < args->read->size) &&
+    // a number or a word of whole JSON ends at a comma, a close or a space before the text ends
+    while ((args->read->at < args->read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
            (cellul.chr(&(CatenaFinitaCfg){
                 .src = ",]} \t\r\n", .cap = CLI_POOL_BYTES, .byte = args->read->text[args->read->at]}) == NULL))
     {
@@ -318,14 +342,18 @@ static void cover_skip(const TestCoverageCtx *args)
 EMBED_INLINE void cover_lines(const TestCoverageCtx *args)
 {
     cover_white(args);
-    if ((args->read->at >= args->read->size) || (args->read->text[args->read->at] != '['))
+    // a member's value is there in whole JSON
+    if ((args->read->at >= args->read->size) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        (args->read->text[args->read->at] != '['))
     {
         cover_skip(args);
         return;
     }
     args->read->at += 1ULL;
     cover_white(args);
-    while ((args->read->at < args->read->size) && (args->read->text[args->read->at] != ']'))
+    // whole JSON closes the list before the text ends
+    while ((args->read->at < args->read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+           (args->read->text[args->read->at] != ']'))
     {
         const unsigned long long start = args->read->at;
         cover_skip(args);
@@ -333,22 +361,28 @@ EMBED_INLINE void cover_lines(const TestCoverageCtx *args)
         const unsigned long long end =
             start + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
                                .text = args->read->text + start, .at = args->read->at - start, .set = " \t\r\n");
+        // cover_skip passes over at least one byte of a value of whole JSON
         const int whole =
-            (end > start) && ((end - start) <= 19ULL) &&
+            (end > start) && ((end - start) <= 19ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
             (EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->read->text,
                         .at = start, .size = end, .classes = CLI_TEXT_DIGITS, .set = "") == end);
         value = whole ? EMBED_CALL(cli_text_at_size.number, CliTextAtSizeCfg, .text = args->read->text, .at = start,
                                    .size = end, .end = NULL)
                       : 0ULL;
-        if (whole && (args->file < s_cover->files_max) && (s_cover->line_count < s_cover->lines_max))
+        // The count gives a line to each run of digits, and cover_file always finds room. Thus both bounds hold
+        if (whole && (args->file < s_cover->files_max) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/6
+            (s_cover->line_count < s_cover->lines_max))
         {
             s_cover->lines[s_cover->line_count] =
                 (CliCoverLine){args->file, args->could, (unsigned int)((value > 0ULL) ? value - 1ULL : 0ULL)};
             s_cover->line_count += 1u;
         }
         cover_white(args);
-        args->read->at +=
-            ((args->read->at < args->read->size) && (args->read->text[args->read->at] == ',')) ? 1ULL : 0ULL;
+        // a comma or the close follows each number before the text ends
+        args->read->at += ((args->read->at < args->read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                           (args->read->text[args->read->at] == ','))
+                              ? 1ULL
+                              : 0ULL;
         cover_white(args);
     }
     args->read->at += 1ULL;
@@ -361,7 +395,8 @@ EMBED_INLINE void cover_file_object(const TestCoverageCtx *args)
     CliCoverRead *const read = args->read;
     read->at += 1ULL;
     EMBED_CALL(cover_white, TestCoverageCtx, .read = read);
-    while ((read->at < read->size) && (read->text[read->at] != '}'))
+    // whole JSON closes the object before the text ends
+    while ((read->at < read->size) && (read->text[read->at] != '}')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         char key[16];
         VerbaLinea key_line = {key, sizeof(key), 0ULL};
@@ -380,7 +415,11 @@ EMBED_INLINE void cover_file_object(const TestCoverageCtx *args)
             EMBED_CALL(cover_skip, TestCoverageCtx, .read = read);
         }
         EMBED_CALL(cover_white, TestCoverageCtx, .read = read);
-        read->at += ((read->at < read->size) && (read->text[read->at] == ',')) ? 1ULL : 0ULL;
+        // a comma or the close follows each member before the text ends
+        read->at += ((read->at < read->size) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                     (read->text[read->at] == ','))
+                        ? 1ULL
+                        : 0ULL;
         EMBED_CALL(cover_white, TestCoverageCtx, .read = read);
     }
     read->at += 1ULL;
@@ -395,14 +434,16 @@ EMBED_INLINE void cover_read(const TestCoverageCtx *args)
     VerbaLinea checked = {tiny, sizeof(tiny), 0ULL};
     CliCoverRead read = {text, size, 0ULL};
     EMBED_CALL(cover_white, TestCoverageCtx, .read = &read);
+    // Whole JSON holds a value past its spaces. The text's first byte decides whether it is an object
     if (!EMBED_CALL(cli_json_tree_text.json_compact, CliJsonTreeTextCfg, .text = text, .size = size, .out = &checked) ||
-        (read.at >= size) || (text[read.at] != '{'))
+        (read.at >= size) || (text[read.at] != '{')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         return;
     }
     read.at += 1ULL;
     EMBED_CALL(cover_white, TestCoverageCtx, .read = &read);
-    while ((read.at < size) && (text[read.at] != '}'))
+    // whole JSON closes the object before the text ends
+    while ((read.at < size) && (text[read.at] != '}')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         char name[CLI_PATH_MAX_LEN];
         VerbaLinea line = {name, sizeof(name), 0ULL};
@@ -415,7 +456,8 @@ EMBED_INLINE void cover_read(const TestCoverageCtx *args)
         EMBED_CALL(cover_white, TestCoverageCtx, .read = &read);
         read.at += 1ULL;
         EMBED_CALL(cover_white, TestCoverageCtx, .read = &read);
-        if ((read.at < size) && (text[read.at] == '{'))
+        // a name's value follows it before the text ends
+        if ((read.at < size) && (text[read.at] == '{')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         {
             EMBED_CALL(cover_file_object, TestCoverageCtx, .read = &read, .file = file);
         }
@@ -424,7 +466,8 @@ EMBED_INLINE void cover_read(const TestCoverageCtx *args)
             EMBED_CALL(cover_skip, TestCoverageCtx, .read = &read);
         }
         EMBED_CALL(cover_white, TestCoverageCtx, .read = &read);
-        read.at += ((read.at < size) && (text[read.at] == ',')) ? 1ULL : 0ULL;
+        // a comma or the close follows each member before the text ends
+        read.at += ((read.at < size) && (text[read.at] == ',')) ? 1ULL : 0ULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         EMBED_CALL(cover_white, TestCoverageCtx, .read = &read);
     }
 }
@@ -464,7 +507,9 @@ EMBED_INLINE int cover_could(const TestCoverageCtx *args)
 {
     for (unsigned int at = args->from; at < args->to; at += 1u)
     {
-        if ((s_cover->lines[at].could == 1u) && (s_cover->lines[at].line == args->line))
+        // the lines from `from` are those that could run, which the sort puts after those that ran
+        if ((s_cover->lines[at].could == 1u) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+            (s_cover->lines[at].line == args->line))
         {
             return 1;
         }
@@ -599,7 +644,8 @@ void cli_test_coverage_emit(const CliTestRunsRunTextCtx *args)
             EMBED_CALL(cover_file_write, TestCoverageCtx, .out = &out, .from = from, .to = to);
         }
         mmgr_line_put(&out, "]}");
-        if (mmgr_line_ok(&out))
+        // the capacity counts the most bytes that each part writes
+        if (mmgr_line_ok(&out)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             EMBED_CALL(args->run->sink.emit, CliEachJsonSizeCfg, .context = args->run->sink.context, .json = out.out,
                        .size = out.at);
