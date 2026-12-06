@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 97
+# unread ceiling: 87
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -14,17 +14,17 @@ ui/cli/src/builds/compile_db.c	cli_tail_each	below	args->folder	1	bounded	6b6514
 ui/cli/src/builds/compile_db.c	cli_index_each	newest->index	path	1	bounded	90847cbb82c479b9	path is a local of a path's room, and both callers give an index of that room
 ui/cli/src/builds/compile_db_cmake.c	cli_slashed_init	slashed	text	1	bounded	b195792388c7453a	each text is a compiler's path field or a local file, each of a path's room
 ui/cli/src/builds/compile_db_cmake.c	cli_entry_init	file	args->path	1	bounded	2103ccd2f935dc55	the one caller reads the path from the reply with a path's room
-ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	top	root	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	args->path_out	joined + top_length + 1u	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_flags.c	cli_flags_lift	path	saved	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_flags.c	cli_flags_read	saved.root	root	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	top	root	1	bounded	b13bc9eca4cbeb44	top is CLI_PATH_MAX_LEN, and root is the tree's, a CLI_PATH_MAX_LEN room by the contract of the lookups; only test_compile_db_flags calls them yet
+ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	args->path_out	joined + top_length + 1u	1	bounded	32c075e84961ff0c	joined stays below CLI_PATH_MAX_LEN, a checked copy of named or a line of cli_full, and the one caller's path_out is CLI_PATH_MAX_LEN
+ui/cli/src/builds/compile_db_flags.c	cli_flags_lift	path	saved	1	bounded	4eb6de4b15dbf10d	the saved path is one that cli_flags_file_get wrote into a CLI_PATH_MAX_LEN room, and path is CLI_PATH_MAX_LEN
+ui/cli/src/builds/compile_db_flags.c	cli_flags_read	saved.root	root	1	bounded	1e91ca8e1363c952	saved.root is CLI_PATH_MAX_LEN, and root is the tree's, a CLI_PATH_MAX_LEN room by the contract of the lookups; only test_compile_db_flags calls them yet
 ui/cli/src/builds/compile_db_gather.c	cli_compiler_note	args->database->compiler[place]	args->compiler	1	bounded	5eb33f13df7f4b20	both callers give locals of a path's room, the room of a compiler
-ui/cli/src/builds/compile_db_gather.c	cli_project_append	args->gather->project[at].project	args->project	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_look.c	cli_compile_db_refresh_run	s_cache.root	args->root	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_program.c	cli_same	args->out	args->path	1	unread	-	no one read it yet
-ui/cli/src/builds/gradle_build.c	gradle_catalog_visit	catalogs->name[catalogs->count]	args->name	1	unread	-	no one read it yet
-ui/cli/src/builds/maven_complete.c	complete_folder_visit	at + folders->base_size	args->name	1	unread	-	no one read it yet
-ui/cli/src/builds/maven_model.c	cli_maven_program	at	args->folder	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_gather.c	cli_project_append	args->gather->project[at].project	args->project	1	bounded	cd89b0ce9096e3f0	each project is CLI_PATH_MAX_LEN, and the one caller's project is a CLI_PATH_MAX_LEN local that path_parent or compile_cmake_entries writes with a capacity of CLI_PATH_MAX_LEN
+ui/cli/src/builds/compile_db_look.c	cli_compile_db_refresh_run	s_cache.root	args->root	1	bounded	ea2aa80c5bbb46ba	s_cache.root is CLI_PATH_MAX_LEN, and the callers pass the roots of servers and trees, CLI_PATH_MAX_LEN rooms
+ui/cli/src/builds/compile_db_program.c	cli_same	args->out	args->path	1	bounded	1d2210916c0beb47	each caller passes a CLI_PATH_MAX_LEN out and a path that a line or a read of CLI_PATH_MAX_LEN wrote
+ui/cli/src/builds/gradle_build.c	gradle_catalog_visit	catalogs->name[catalogs->count]	args->name	1	bounded	a50c2bca4f8aa0fe	the check above refuses a name of CLI_NAME_MAX_LEN or more before .versions.toml, the room of each name, and the copy leaves out the NUL
+ui/cli/src/builds/maven_complete.c	complete_folder_visit	at + folders->base_size	args->name	1	bounded	b490f50e23e8ff28	the check above refuses a name that passes the rest of the CLI_MAVEN_FOLDERS_TEXT room
+ui/cli/src/builds/maven_model.c	cli_maven_program	at	args->folder	1	bounded	7a27f5bd5d81a4a9	at is CLI_PATH_MAX_LEN, and both callers pass a CLI_PATH_MAX_LEN folder that a line or path_parent writes
 ui/cli/src/bundle/plugins_bundle.c	cli_locale_each	locales->tag[locales->count]	args->name	1	bounded	ad4519fcba27609d	the check above refuses a tag of CLI_MESSAGES_TAG or more, the room of each tag, and the copy leaves out the NUL
 ui/cli/src/code/git_clone.c	cli_progress_emit	args->progress->fatal	text + 7	1	bounded	5bdfe77af1570522	text is a bounded line of CLI_GIT_PROGRESS, the room of fatal
 ui/cli/src/code/git_repositories.c	cli_git_repositories	search->pending[0].path	args->root	1	unread	-	no one read it yet
