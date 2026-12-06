@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 69
+# unread ceiling: 60
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -231,17 +231,16 @@ ui/cli/src/toolchains/format.c	cli_format_language_get	args->id	choice.id	1	boun
 ui/cli/src/toolchains/format.c	cli_format_edition_get	args->edition	"2021"	1	bounded	32dde66f288d6c75	the source is a literal of 5 bytes
 ui/cli/src/toolchains/toolchains.c	cli_toolchains_matches	left	args->pattern	1	bounded	0a3cff01b7197d52	the one caller gives a part cut to a name's room
 ui/cli/src/toolchains/toolchains.c	cli_toolchains_matches	right	args->name	1	bounded	bc8b9bb644ffedd1	a folder entry's name, which a file system holds to 255 bytes
-ui/cli/src/toolchains/toolchains.c	cli_toolchains_key_get	args->key	args->dir	1	unread	-	no one read it yet
-ui/cli/src/toolchains/toolchains_added.c	cli_groups_get	s_seen[seen]	group	1	unread	-	no one read it yet
-ui/cli/src/toolchains/toolchains_chosen.c	cli_toolchains_on_choose_run	args->folder	supplied	1	unread	-	no one read it yet
-ui/cli/src/toolchains/toolchains_find.c	cli_set	args->found->program	args->program	1	unread	-	no one read it yet
-ui/cli/src/toolchains/toolchains_find.c	cli_set	args->found->folder	args->program	1	unread	-	no one read it yet
-ui/cli/src/toolchains/toolchains_own.c	cli_toolchains_own	args->folder	full	1	unread	-	no one read it yet
-ui/cli/src/toolchains/toolchains_own.c	cli_toolchains_add_to_path	args->folder	found.folder	1	unread	-	no one read it yet
-ui/cli/src/toolchains/toolchains_path.c	cli_toolchains_set_tree	s_tree	args->root	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains.c	cli_toolchains_key_get	args->key	args->dir	1	bounded	e6653d98b45487be	the contract sizes key for CLI_PATH_MAX_LEN, and every dir the callers pass is a CLI_PATH_MAX_LEN row or local: the PATH's rows, an entry the Path parse checks, chosen folders, and lines of CLI_PATH_MAX_LEN
+ui/cli/src/toolchains/toolchains_added.c	cli_groups_get	s_seen[seen]	group	1	bounded	93c9319e2c0c68f9	a group of CLI_NAME_MAX_LEN or more counts as known above and is never copied, and each seen row is CLI_NAME_MAX_LEN
+ui/cli/src/toolchains/toolchains_find.c	cli_set	args->found->program	args->program	1	bounded	ff2939896c785f0e	found->program is CLI_PATH_MAX_LEN, and every program passed is a CLI_PATH_MAX_LEN room filled with its capacity or by a line of CLI_PATH_MAX_LEN
+ui/cli/src/toolchains/toolchains_find.c	cli_set	args->found->folder	args->program	1	bounded	bd50b76968728b58	found->folder is CLI_PATH_MAX_LEN, and every program passed is a CLI_PATH_MAX_LEN room filled with its capacity or by a line of CLI_PATH_MAX_LEN
+ui/cli/src/toolchains/toolchains_own.c	cli_toolchains_own	args->folder	full	1	bounded	d26d5d6c2bad8949	full is a CLI_PATH_MAX_LEN local filled with its capacity, and the contract sizes folder for CLI_PATH_MAX_LEN
+ui/cli/src/toolchains/toolchains_own.c	cli_toolchains_add_to_path	args->folder	found.folder	1	bounded	37538243aefef4eb	found.folder is CLI_PATH_MAX_LEN, filled from a program of CLI_PATH_MAX_LEN, and the one caller's folder is CLI_PATH_MAX_LEN
+ui/cli/src/toolchains/toolchains_path.c	cli_toolchains_set_tree	s_tree	args->root	1	bounded	83c30aa38ec547a7	s_tree is CLI_PATH_MAX_LEN, and the callers pass the roots of trees, CLI_PATH_MAX_LEN rooms
 ui/cli/src/toolchains/toolchains_path.c	cli_shell_read_stored	s_shell_path	retained->text	1	bounded	27d005eec6f5e75c	the shell's read holds CLI_PATH_TEXT less one byte and ends it, s_shell_path's room
 ui/cli/src/toolchains/toolchains_path.c	cli_shell_asked	args->path	s_shell_path	1	bounded	a284d4319e940bc1	both callers ask with CLI_PATH_TEXT, s_shell_path's room
-ui/cli/src/toolchains/toolchains_path.c	cli_chosen_each	chosen->folders[chosen->count]	args->folder	1	unread	-	no one read it yet
+ui/cli/src/toolchains/toolchains_path.c	cli_chosen_each	chosen->folders[chosen->count]	args->folder	1	bounded	36ce0330b4a00815	each row is CLI_PATH_MAX_LEN, and chosen_records_job records only a folder below CLI_PATH_MAX_LEN, with its NUL
 ui/query/src/commands_list.c	query_names_walk	stem	args->name	1	bounded	019330cc7593723a	the check above refuses a stem of QUERY_NAME_MAX_LEN or more, the room of stem
 ui/query/src/learn/cross.c	query_list_carried	s_other.qry	args->latest	1	bounded	4bebc0ad4d7a8ca3	the one caller passes latest, a QUERY_PATH_MAX_LEN local that latest_run writes by a line of its room, and s_other.qry is QUERY_PATH_MAX_LEN
 ui/query/src/learn/learn_files.c	query_words_text	text	args->text	1	bounded	2b23a868786f4bcd	each text row is QUERY_PATH_MAX_LEN; the callers pass QUERY_PATH_MAX_LEN locals that lines fill, a 64-byte reader and a 32-byte count

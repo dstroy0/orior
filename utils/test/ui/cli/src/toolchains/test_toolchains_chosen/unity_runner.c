@@ -10,6 +10,7 @@
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_chosen_folder_past_the_room_of_a_path_names_none(void);
 extern void test_a_read_the_cells_refuse_reports_no_chosen_folder(void);
 
 
@@ -80,6 +81,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/toolchains/test_toolchains_chosen/test_toolchains_chosen.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chosen_folder_past_the_room_of_a_path_names_none");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_read_the_cells_refuse_reports_no_chosen_folder");
       UNITY_PRINT_EOL();
       return 0;
@@ -88,7 +91,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_toolchains_chosen/test_toolchains_chosen.c");
-  run_test(test_a_read_the_cells_refuse_reports_no_chosen_folder, "test_a_read_the_cells_refuse_reports_no_chosen_folder", 45);
+  run_test(test_a_chosen_folder_past_the_room_of_a_path_names_none, "test_a_chosen_folder_past_the_room_of_a_path_names_none", 45);
+  run_test(test_a_read_the_cells_refuse_reports_no_chosen_folder, "test_a_read_the_cells_refuse_reports_no_chosen_folder", 85);
 
   return UNITY_END();
 }

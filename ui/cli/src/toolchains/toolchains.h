@@ -155,7 +155,7 @@ int cli_toolchains_remove(const CliToolchainsIdErrMsgCfg *args);
 // an empty group of the reader's, taken out. 1, or 0 with why given (toolchains_added.c)
 int cli_toolchains_remove_group(const CliToolchainsErrMsgNameCfg *args);
 // the folder that the reader gave impero for tool `id`, into `folder`, sized for CLI_PATH_MAX_LEN. Returns 1, or 0
-// where they gave none (toolchains_chosen.c)
+// where they gave none, or one past that room (toolchains_chosen.c)
 int cli_toolchains_on_choose(const CliToolchainsIdFolderCfg *args);
 // impero made to use `folder` for tool `id`, which must contain one of the tool's programs. The program that the code
 // finds there goes into `program`. 1, or 0 with why given (toolchains_chosen.c)
