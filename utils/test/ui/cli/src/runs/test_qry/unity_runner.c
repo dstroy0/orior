@@ -5,6 +5,7 @@
 #include "includes/file_defs/qry/qry.h"
 #include "includes/file_defs/qry/qry_read.h"
 #include "includes/file_defs/qry/writer/qry_member.h"
+#include "includes/file_defs/qry/writer/qry_writer_internal.h"
 #include "ui/cli/src/runs/qry.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -15,6 +16,8 @@ extern void test_a_names_records_are_joined(void);
 extern void test_another_names_records_are_joined(void);
 extern void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live(void);
 extern void test_a_file_written_with_no_run_lands_whole_on_the_disk(void);
+extern void test_a_file_read_with_no_run_is_written_again_in_its_place(void);
+extern void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void);
 
 
 /*=======Mock Management=====*/
@@ -94,17 +97,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_written_with_no_run_lands_whole_on_the_disk");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_read_with_no_run_is_written_again_in_its_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/runs/test_qry/test_qry.c");
-  run_test(test_a_runs_names_come_in_the_order_of_their_first_records, "test_a_runs_names_come_in_the_order_of_their_first_records", 74);
-  run_test(test_a_names_records_are_joined, "test_a_names_records_are_joined", 84);
-  run_test(test_another_names_records_are_joined, "test_another_names_records_are_joined", 92);
-  run_test(test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live, "test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live", 100);
-  run_test(test_a_file_written_with_no_run_lands_whole_on_the_disk, "test_a_file_written_with_no_run_lands_whole_on_the_disk", 119);
+  run_test(test_a_runs_names_come_in_the_order_of_their_first_records, "test_a_runs_names_come_in_the_order_of_their_first_records", 75);
+  run_test(test_a_names_records_are_joined, "test_a_names_records_are_joined", 85);
+  run_test(test_another_names_records_are_joined, "test_another_names_records_are_joined", 93);
+  run_test(test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live, "test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live", 101);
+  run_test(test_a_file_written_with_no_run_lands_whole_on_the_disk, "test_a_file_written_with_no_run_lands_whole_on_the_disk", 120);
+  run_test(test_a_file_read_with_no_run_is_written_again_in_its_place, "test_a_file_read_with_no_run_is_written_again_in_its_place", 134);
+  run_test(test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name, "test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name", 150);
 
   return UNITY_END();
 }

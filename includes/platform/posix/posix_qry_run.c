@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_qry_run.c: the run on POSIX: the shared memory a named object whose pages the system gives as they are touched,
-// the .qry a file descriptor, the one clock the monotonic clock, and the pause a sleep
+// posix_qry_run.c: the run on POSIX. The shared memory is a named object, and the system gives its pages as the run
+// touches them. The .qry is a file descriptor, the one clock is the monotonic clock, and the pause is a sleep
 #include "../../file_defs/qry/writer/qry_writer_internal.h"
 #include "../platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -177,13 +177,25 @@ QryShared *qry_member_shared(const char *path)
 int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_length, const unsigned char *bytes,
                           unsigned long long size)
 {
-    // POSIX gives a file no named streams
-    (void)qry;
-    (void)name;
-    (void)name_length;
-    (void)bytes;
-    (void)size;
-    return 0;
+    // POSIX gives a file no named streams. The stream is a file beside the .qry, and its name is `<qry>:<name>`, the
+    // path of the stream on Windows. A colon is a legal byte of a POSIX file name
+    char path[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if ((length >= QRY_WRITER_TOP_MAX_LEN) || (name_length > QRY_NAME_MAX_LEN))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = qry, .bytes = length);
+    path[length] = ':';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + length + 1u, .src = name, .bytes = name_length);
+    path[length + 1u + name_length] = '\0';
+    const long long file = qry_writer_file_made(path);
+    if (file < 0LL)
+    {
+        return 0;
+    }
+    const int whole = qry_writer_file_put(file, bytes, size);
+    return qry_writer_file_closed(file) && whole;
 }
 
 void qry_member_unshared(QryShared *run)

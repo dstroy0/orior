@@ -464,7 +464,6 @@ includes/file_defs/ksg/ksg_tool.h	2
 includes/file_defs/ksg/ksg_writing.c	2
 includes/file_defs/ksg/ksg_writing.h	5
 includes/file_defs/qry/qry.h	1
-includes/file_defs/qry/writer/qry_writer_internal.h	1
 includes/font/font.h	2
 includes/formats/dicom/dicom_parse.c	1
 includes/formats/dicom/dicom_read.c	1
@@ -494,7 +493,6 @@ includes/platform/posix/macos/macos_system.c	1
 includes/platform/posix/posix_clipboard.c	1
 includes/platform/posix/posix_descriptors.c	3
 includes/platform/posix/posix_executables.c	1
-includes/platform/posix/posix_qry_run.c	2
 includes/platform/posix/posix_system.c	1
 includes/platform/windows/windows_clipboard.c	4
 includes/platform/windows/windows_picker.c	1

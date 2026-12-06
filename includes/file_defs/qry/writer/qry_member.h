@@ -124,8 +124,9 @@ extern "C"
     // is NULL where there is no run, or where the path is outside the top
     const char *qry_member_file_name(const char *path);
 
-    // the blob of the file at `path` as the run stores it (qry_member_file), where it is, and its bytes. With no
-    // run, the disk's file mapped where it lies: 1, or 0 where the file is neither the run's nor the disk's
+    // The blob of the file at `path` as the run stores it (qry_member_file), where it is, and its bytes. With no run,
+    // the disk's file read into a cell that lives as long as the process, and the file stays free to write. The result
+    // is 1, or 0 where the file is neither the run's nor the disk's
     int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size);
 
     // the `size` bytes at `bytes`, appended as the file at `path`. The name of its record is its path from the top of
@@ -138,13 +139,13 @@ extern "C"
     // or 0 where the bytes did not go in
     unsigned long long qry_member_written(const char *path, const void *bytes, unsigned long long size);
 
-    // The `size` bytes at `bytes`, appended critical as `:<name>`. The writer writes them into the named stream
-    // `<qry>:<name>` of the .qry of the run as it takes them. This is for a program that reads its input only from the
-    // path of a file, as the disassembler of the vendor does.
+    // The `size` bytes at `bytes`, appended critical as `:<name>`. The writer writes them to the path `<qry>:<name>` as
+    // it takes them. On Windows, that path is a named stream of the .qry of the run. On POSIX, it is a file beside the
+    // .qry with that name. This is for a program that reads its input only from the path of a file, as the
+    // disassembler of the vendor does.
     //
     // The path of the stream goes into `path`, which has room for `room`. The result is the time of the record once the
-    // stream holds the bytes. It is 0 where the call cannot get the stream: no run, a name with `/`, `\` or `:`, or a
-    // system that gives a file no named stream
+    // stream holds the bytes. It is 0 where the call cannot get the stream: no run, or a name with `/`, `\` or `:`
     unsigned long long qry_member_streamed(const char *name, const void *bytes, unsigned long long size, char *path,
                                            size_t room);
 

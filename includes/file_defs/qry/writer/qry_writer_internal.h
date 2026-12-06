@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// qry_writer_internal.h: what the run's writer, its members and their platforms share: the run's shared memory, the
-// members' rings, the writer's schedule and the run's records, and the calls each platform makes by its own means
-// (platform/windows.c, platform/posix.c)
+// qry_writer_internal.h: what the run's writer, its members and their platforms share. That is the run's shared memory,
+// the members' rings, the writer's schedule and the run's records. It is also the calls that each platform makes by
+// its own means (platform/windows.c, platform/posix.c)
 #ifndef QRY_WRITER_INTERNAL_H
 #define QRY_WRITER_INTERNAL_H
 
@@ -158,9 +158,10 @@ int qry_writer_process_ended(unsigned long long process);
 // QRY_MEMBER_UNREAD, 0xffffffffffffffff, where the read was not whole or the input is larger than `room`
 unsigned long long qry_writer_input_read(unsigned char *bytes, unsigned long long room);
 
-// the `size` bytes at `bytes`, written whole into a named stream of the .qry at `qry`, `<qry>:<name>`. The
-// `name_length` characters at `name` name the stream. This is for a program that reads its input only from the path of
-// a file. The result is 1, or 0 where the write failed, as where the system gives the file no named streams
+// The `size` bytes at `bytes`, written whole to `<qry>:<name>` for the .qry at `qry`. On Windows, that path is a named
+// stream of the .qry. On POSIX, it is a file beside the .qry with that name. The `name_length` characters at `name`
+// name the stream. This is for a program that reads its input only from the path of a file. The result is 1, or 0
+// where the write failed
 int qry_writer_stream_put(const char *qry, const char *name, unsigned int name_length, const unsigned char *bytes,
                           unsigned long long size);
 

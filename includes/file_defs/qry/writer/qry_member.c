@@ -400,9 +400,23 @@ int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned 
 {
     if (qry_member_run() == NULL)
     {
-        // with no run, the file is the disk's, mapped where it lies for as long as the process runs
-        *blob = qry_member_file_mapped(path, size);
-        return *blob != NULL;
+        // With no run, the file is the disk's. The call reads it into a cell of the persistent tier. The blob lives as
+        // long as the process runs, and no other owner holds that life. The call maps nothing. Thus the process can
+        // write the file again
+        unsigned long long bytes = 0ULL;
+        unsigned char *const cell = (platform_file_size(path, &bytes) != 0)
+                                        ? (unsigned char *)platform_cell_taken(
+                                              bytes + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT)
+                                        : NULL;
+        unsigned long long read = 0ULL;
+        if ((cell == NULL) || !platform_file_read(path, cell, bytes, &read))
+        {
+            platform_cell_released(cell, platform_place_g_program_owner);
+            return 0;
+        }
+        *blob = cell;
+        *size = read;
+        return 1;
     }
     const QryRecord *record = NULL;
     if (!qry_member_file(path, &record))

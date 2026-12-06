@@ -12,6 +12,7 @@
 #include "includes/file_defs/qry/qry.h"
 #include "includes/file_defs/qry/qry_read.h"
 #include "includes/file_defs/qry/writer/qry_member.h"
+#include "includes/file_defs/qry/writer/qry_writer_internal.h"
 #include "ui/cli/src/runs/qry.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -128,4 +129,37 @@ void test_a_file_written_with_no_run_lands_whole_on_the_disk(void)
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_written(path, "abc", 3ULL));
     TEST_ASSERT_TRUE(platform_file_read(path, s_out, sizeof(s_out), &size));
     CLI_TEST_ASSERT_TEXT("abc", s_out, size);
+}
+
+void test_a_file_read_with_no_run_is_written_again_in_its_place(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    const unsigned char *blob = NULL;
+    unsigned long long size = 0ULL;
+    cli_unity_folder("qry_rewritten", folder);
+    cli_unity_file(folder, "rewritten.txt", "abc");
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "rewritten.txt", .joined = path);
+    TEST_ASSERT_TRUE(qry_member_file_blob(path, &blob, &size));
+    CLI_TEST_ASSERT_TEXT("abc", (const char *)blob, size);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_written(path, "defg", 4ULL));
+    TEST_ASSERT_TRUE(platform_file_read(path, s_out, sizeof(s_out), &size));
+    CLI_TEST_ASSERT_TEXT("defg", s_out, size);
+}
+
+void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char qry[CLI_PATH_MAX_LEN];
+    char stream[CLI_PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    cli_unity_folder("qry_stream", folder);
+    cli_unity_file(folder, "run.qry", "held");
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry", .joined = qry);
+    TEST_ASSERT_TRUE(qry_writer_stream_put(qry, "listing", 7u, (const unsigned char *)"abcd", 4ULL));
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "run.qry:listing", .joined = stream);
+    TEST_ASSERT_TRUE(platform_file_read(stream, s_out, sizeof(s_out), &size));
+    CLI_TEST_ASSERT_TEXT("abcd", s_out, size);
+    TEST_ASSERT_TRUE(platform_file_read(qry, s_out, sizeof(s_out), &size));
+    CLI_TEST_ASSERT_TEXT("held", s_out, size);
 }
