@@ -123,3 +123,11 @@ void test_the_window_takes_the_last_open_once_with_its_place(void)
     CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the path is not a string\"}", s_answer,
                          entry_answered(calls_open, NULL, "[3]"));
 }
+
+void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void)
+{
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_theme_colors, NULL, "[]"));
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_window_colors_asked());
+    EMBED_CALL(cli_scripts_window.colors_answered, CliScriptsWindowCfg, .colors = "{}", .colors_length = 2ULL);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_window_colors_asked());
+}

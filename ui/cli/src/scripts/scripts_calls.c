@@ -66,6 +66,18 @@ static char s_opening_path[CLI_PATH_MAX_LEN];
 static CliPosition s_opening_place;
 static void (*s_calls_woken)(void);
 
+// One call that waits for the window's answer: the server that waits on it and the request's id as JSON
+typedef struct
+{
+    CliLsp *lsp;
+    char request[64];
+} ScriptsWindowAsk;
+
+// the calls that wait for the window's answer, at most CLI_SCRIPTS_HELD, and their count. Only a job reads and writes
+// them
+static ScriptsWindowAsk s_window_asks[CLI_SCRIPTS_HELD];
+static unsigned int s_window_asked;
+
 // One job on the tree or on the calls that wait. It holds the tree that the job sets, or the copy that the job reads.
 // Then it holds the place, and the call that goes into a place or comes out of it. Then it holds the plugin and the
 // right that the call matches, and the result as the job ends.
@@ -85,6 +97,7 @@ typedef struct
     char *path_out;
     CliPosition place;
     void (*woken)(void);
+    ScriptsWindowAsk *asks;
 } ScriptsCallsJob;
 
 // the job of a set of the tree: the tree's top kept, or no tree where `root` is NULL or does not fit
@@ -176,6 +189,41 @@ static void calls_open_put_job(void *context)
     s_opening_place = call->place;
     s_opening = 1;
     call->woken = s_calls_woken;
+}
+
+// the job of a call that waits for the window: the call put after those that wait, with the window's wake copied into
+// `woken`. The result is 1, or 0 where CLI_SCRIPTS_HELD calls wait
+static void calls_window_ask_put_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->result = (s_window_asked < CLI_SCRIPTS_HELD);
+    if (call->result)
+    {
+        s_window_asks[s_window_asked] = call->asks[0];
+        s_window_asked += 1u;
+    }
+    call->woken = s_calls_woken;
+}
+
+// the job of the window's take: each call that waits copied into `asks`, sized for CLI_SCRIPTS_HELD, and none waits
+// after. The result is their count in `at`
+static void calls_window_asks_taken_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->at = s_window_asked;
+    memor.cpy(
+        &(MemoriaCfg){.dst = call->asks, .src = s_window_asks, .bytes = s_window_asked * sizeof(s_window_asks[0])});
+    s_window_asked = 0u;
+}
+
+// the job of the window's look: the count of the calls that wait, in `at`
+static void calls_window_asks_counted_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->at = s_window_asked;
 }
 
 // the job of the window's start: its wake kept
@@ -783,6 +831,13 @@ static void calls_open(const ScriptsCallsCtx *args)
     mmgr_line_put(args->answer, "null");
 }
 
+// theme.colors(): the window answers it at its next step with the colors of its palette (calls_window_held). This
+// answer goes back only where the call cannot wait for the window, and it is null
+static void calls_theme_colors(const ScriptsCallsCtx *args)
+{
+    mmgr_line_put(args->answer, "null");
+}
+
 // server.start(options, words): the plugin's server started at the tree's top, with the JSON `options` as its first
 // options. The strings of `words` come before the words of its plugin.json. Its messages go to the plugin's host
 static void calls_server_start(const ScriptsCallsCtx *args)
@@ -907,9 +962,15 @@ static void calls_process_kill(const ScriptsCallsCtx *args)
         .id = args->id, .lsp = args->lsp, .json = args->json, .args = args->args, .answer = args->answer});
 }
 
-// One entry of the calls: its name, the right that it needs, and what it does. An entry that waits on a server runs
-// on a thread of its own, and its answer goes to the host later. Last, whether the first argument is what the right's
-// list must name. An entry of a right with no such argument holds itself to the list
+// where an entry runs: at once on the host's thread, on a thread of its own, or on the window's thread at its next step
+#define CLI_SCRIPTS_RUNS_AT_ONCE 0
+#define CLI_SCRIPTS_RUNS_THREAD 1
+#define CLI_SCRIPTS_RUNS_WINDOW 2
+
+// One entry of the calls: its name, the right that it needs, and what it does. Then where it runs. An entry that
+// waits on a server runs on a thread of its own, and an entry that reads the window waits for the window. Each of them
+// answers the host later. Last, whether the first argument is what the right's list must name. An entry of a right with
+// no such argument holds itself to the list
 typedef struct
 {
     const char *name;
@@ -920,27 +981,28 @@ typedef struct
 } ScriptsCallEntry;
 
 static const ScriptsCallEntry s_calls[] = {
-    {"files.read", CLI_SCRIPTS_READS, calls_files_read, 0, 1},
-    {"files.write", CLI_SCRIPTS_WRITES, calls_files_write, 0, 1},
-    {"server.start", CLI_SCRIPTS_NO_RIGHT, calls_server_start, 1, 0},
-    {"server.stop", CLI_SCRIPTS_NO_RIGHT, calls_server_stop, 0, 0},
-    {"server.request", CLI_SCRIPTS_NO_RIGHT, calls_server_request, 1, 0},
-    {"server.notify", CLI_SCRIPTS_NO_RIGHT, calls_server_notify, 0, 0},
-    {"tree.files", CLI_SCRIPTS_READS, calls_tree_files, 1, 0},
-    {"tree.relative", CLI_SCRIPTS_NO_RIGHT, calls_tree_relative, 0, 0},
-    {"secrets.read", CLI_SCRIPTS_SECRETS, calls_secrets_read, 0, 1},
-    {"secrets.write", CLI_SCRIPTS_SECRETS, calls_secrets_write, 0, 1},
-    {"settings.read", CLI_SCRIPTS_NO_RIGHT, calls_settings_read, 0, 0},
-    {"settings.write", CLI_SCRIPTS_NO_RIGHT, calls_settings_write, 0, 0},
-    {"browse", CLI_SCRIPTS_NO_RIGHT, calls_browse, 0, 0},
-    {"editor.text", CLI_SCRIPTS_READS, calls_editor_text, 0, 1},
-    {"editor.active", CLI_SCRIPTS_NO_RIGHT, calls_editor_active, 0, 0},
-    {"git.ignored", CLI_SCRIPTS_NO_RIGHT, calls_git_ignored, 1, 0},
-    {"open", CLI_SCRIPTS_NO_RIGHT, calls_open, 0, 0},
-    {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, 0, 1},
-    {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, 0, 0},
-    {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, 0, 0},
-    {"process.kill", CLI_SCRIPTS_NO_RIGHT, calls_process_kill, 0, 0},
+    {"files.read", CLI_SCRIPTS_READS, calls_files_read, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"files.write", CLI_SCRIPTS_WRITES, calls_files_write, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"server.start", CLI_SCRIPTS_NO_RIGHT, calls_server_start, CLI_SCRIPTS_RUNS_THREAD, 0},
+    {"server.stop", CLI_SCRIPTS_NO_RIGHT, calls_server_stop, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"server.request", CLI_SCRIPTS_NO_RIGHT, calls_server_request, CLI_SCRIPTS_RUNS_THREAD, 0},
+    {"server.notify", CLI_SCRIPTS_NO_RIGHT, calls_server_notify, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"tree.files", CLI_SCRIPTS_READS, calls_tree_files, CLI_SCRIPTS_RUNS_THREAD, 0},
+    {"tree.relative", CLI_SCRIPTS_NO_RIGHT, calls_tree_relative, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"secrets.read", CLI_SCRIPTS_SECRETS, calls_secrets_read, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"secrets.write", CLI_SCRIPTS_SECRETS, calls_secrets_write, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"settings.read", CLI_SCRIPTS_NO_RIGHT, calls_settings_read, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"settings.write", CLI_SCRIPTS_NO_RIGHT, calls_settings_write, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"browse", CLI_SCRIPTS_NO_RIGHT, calls_browse, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"editor.text", CLI_SCRIPTS_READS, calls_editor_text, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"editor.active", CLI_SCRIPTS_NO_RIGHT, calls_editor_active, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"git.ignored", CLI_SCRIPTS_NO_RIGHT, calls_git_ignored, CLI_SCRIPTS_RUNS_THREAD, 0},
+    {"open", CLI_SCRIPTS_NO_RIGHT, calls_open, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"theme.colors", CLI_SCRIPTS_NO_RIGHT, calls_theme_colors, CLI_SCRIPTS_RUNS_WINDOW, 0},
+    {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
+    {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"process.kill", CLI_SCRIPTS_NO_RIGHT, calls_process_kill, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
 };
 
 // The call put whole in the first free place of the calls that wait, as a job, with its server kept. 1, or 0 where no
@@ -1044,6 +1106,39 @@ EMBED_INLINE int calls_later(const ScriptsCallsCtx *args)
     return 1;
 }
 
+// The call kept until the window answers it, with the server kept and the request left unanswered. The window's thread
+// wakes. 1, or 0 where the call cannot wait or CLI_SCRIPTS_HELD calls wait, and the caller runs it at once
+EMBED_INLINE int calls_window_held(const ScriptsCallsCtx *args)
+{
+    ScriptsWindowAsk ask = {args->lsp, {0}};
+    if ((args->lsp == NULL) ||
+        !EMBED_CALL(cli_lsp.answer_later, CliLspCfg, .id = ask.request, .capacity = sizeof(ask.request)))
+    {
+        return 0;
+    }
+    EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = args->lsp);
+    ScriptsCallsJob call = {.asks = &ask};
+    cli_job_ring_run(&s_calls_jobs, calls_window_ask_put_job, &call);
+    if (!call.result)
+    {
+        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = args->lsp);
+        char refusal[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea refusal_line = {refusal, sizeof(refusal), 0ULL};
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = &refusal_line,
+                   .why = cli_message("scripts-calls.no-memory-call"));
+        char why[CLI_ERR_MSG_MAX_LEN];
+        VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+        (void)EMBED_CALL(cli_lsp_answered_table.answered, CliLspAnsweredCfg, .lsp = args->lsp, .id = ask.request,
+                         .result = refusal, .size = refusal_line.at, .err_msg = &err_msg);
+        return 1;
+    }
+    if (call.woken != NULL)
+    {
+        call.woken();
+    }
+    return 1;
+}
+
 // The call run, its JSON already read with its root at `root`: its entry found, its right checked, and the entry run.
 // 1 where the call's answer is in `answer`, and 0 where the call waits on the reader
 EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
@@ -1108,9 +1203,14 @@ EMBED_INLINE int calls_run(const ScriptsCallsCtx *args)
             return 1;
         }
     }
-    if (s_calls[at].later && args->may_wait &&
+    if ((s_calls[at].later == CLI_SCRIPTS_RUNS_THREAD) && args->may_wait &&
         EMBED_CALL(calls_later, ScriptsCallsCtx, .id = args->id, .lsp = args->lsp, .params = args->params,
                    .size = args->size))
+    {
+        return 0;
+    }
+    if ((s_calls[at].later == CLI_SCRIPTS_RUNS_WINDOW) && args->may_wait &&
+        EMBED_CALL(calls_window_held, ScriptsCallsCtx, .lsp = args->lsp))
     {
         return 0;
     }
@@ -1188,6 +1288,30 @@ void cli_scripts_window_begin(const CliScriptsWindowCfg *args)
 {
     ScriptsCallsJob call = {.woken = args->woken};
     cli_job_ring_run(&s_calls_jobs, calls_woken_set_job, &call);
+}
+
+unsigned int cli_scripts_window_colors_asked(void)
+{
+    ScriptsCallsJob call = {.at = 0u};
+    cli_job_ring_run(&s_calls_jobs, calls_window_asks_counted_job, &call);
+    return call.at;
+}
+
+void cli_scripts_window_colors_answered(const CliScriptsWindowCfg *args)
+{
+    ScriptsWindowAsk asks[CLI_SCRIPTS_HELD];
+    ScriptsCallsJob call = {.asks = asks};
+    cli_job_ring_run(&s_calls_jobs, calls_window_asks_taken_job, &call);
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    for (unsigned int at = 0u; at < call.at; at += 1u)
+    {
+        err_msg.at = 0ULL;
+        (void)EMBED_CALL(cli_lsp_answered_table.answered, CliLspAnsweredCfg, .lsp = asks[at].lsp,
+                         .id = asks[at].request, .result = args->colors, .size = args->colors_length,
+                         .err_msg = &err_msg);
+        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = asks[at].lsp);
+    }
 }
 
 int cli_scripts_window_opened(const CliScriptsWindowCfg *args)

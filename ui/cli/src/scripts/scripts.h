@@ -114,6 +114,11 @@ extern "C"
     // the column into `column_out`, each from 0, the column in UTF-16 units. 1, or 0 where no open waits
     void cli_scripts_window_begin(const CliScriptsWindowCfg *args);
     int cli_scripts_window_opened(const CliScriptsWindowCfg *args);
+    // The calls of theme.colors that wait for the window, which answers them on its thread: first their count. Then
+    // each of them answered with `colors_length` bytes of `colors`, a JSON object of the palette's colors by their
+    // names, and none waits after
+    unsigned int cli_scripts_window_colors_asked(void);
+    void cli_scripts_window_colors_answered(const CliScriptsWindowCfg *args);
 
     struct CliScriptsWindowCfg
     {
@@ -121,17 +126,21 @@ extern "C"
         char *path_out;
         unsigned long long *line_out;
         unsigned long long *column_out;
+        const char *colors;
+        unsigned long long colors_length;
     };
 
     typedef struct
     {
         void (*begin)(const CliScriptsWindowCfg *args);
         int (*opened)(const CliScriptsWindowCfg *args);
+        void (*colors_answered)(const CliScriptsWindowCfg *args);
     } CliScriptsWindowNs;
-    EMBED_TABLE_LAYOUT(CliScriptsWindowNs, begin, opened);
+    EMBED_TABLE_LAYOUT(CliScriptsWindowNs, begin, opened, colors_answered);
     EMBED_TABLE_STORAGE CliScriptsWindowNs cli_scripts_window EMBED_UNUSED = {
         .begin = cli_scripts_window_begin,
         .opened = cli_scripts_window_opened,
+        .colors_answered = cli_scripts_window_colors_answered,
     };
 
     typedef struct

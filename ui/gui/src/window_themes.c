@@ -12,6 +12,8 @@
 #define GUI_WINDOW_THEMES_KEY "themes"
 #define GUI_WINDOW_THEME_KEY "theme.dark"
 #define GUI_WINDOW_THEMES_TEXT (1ULL << 19u)
+// the most bytes of the palette's colors as a plugin reads them, with the end
+#define GUI_WINDOW_COLORS_TEXT (1ULL << 16u)
 #define GUI_WINDOW_THEME_TEXT (1ULL << 16u)
 
 // the chosen theme's record read out of the themes' cell into the window's, where the reader chose one
@@ -119,6 +121,61 @@ void window_palette_rebuild(const GuiWindowCtx *args)
     }
     EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = theme);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
+}
+
+// The calls of theme.colors that wait, answered with the palette's named colors. The answer is a JSON object of each
+// name and its color as `#rrggbb`, or `#rrggbbaa` where the color is not opaque. The tokens of the displayed language
+// stay out. Where the text has no cell or does not fit, the answer is null
+void window_plugin_colors_answered(const GuiWindowCtx *args)
+{
+    if (cli_scripts_window_colors_asked() == 0u)
+    {
+        return;
+    }
+    const GuiPalette *const palette = args->window->palette;
+    PlatformText out;
+    platform_text_begun(&out, GUI_WINDOW_COLORS_TEXT, platform_place_g_cli_view_owner, PLATFORM_TIER_TEMPORARY);
+    unsigned long long length = 0ULL;
+    if (out.cell != NULL)
+    {
+        mmgr_line_ch(&out.line, '{');
+        const unsigned int count = EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = palette);
+        int written = 0;
+        for (unsigned int at = 0u; at < count; at += 1u)
+        {
+            char name[GUI_LABEL_MAX];
+            EMBED_CALL(gui_palette_at.name_name, GuiPaletteAtCfg, .palette = palette, .at = at, .name = name,
+                       .size = sizeof(name));
+            if (cellul.starts(&(CatenaFinitaCfg){.src = name, .other = "token.", .cap = GUI_LABEL_MAX}))
+            {
+                continue;
+            }
+            char value[16];
+            EMBED_CALL(gui_palette_size_color.value_text, GuiPaletteSizeColorCfg, .size = sizeof(value),
+                       .color = EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = palette, .at = at),
+                       .text = value, .alpha_always = 0);
+            if (written)
+            {
+                mmgr_line_ch(&out.line, ',');
+            }
+            written = 1;
+            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out.line,
+                       .text_bytes = (const unsigned char *)name,
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = GUI_LABEL_MAX}));
+            mmgr_line_ch(&out.line, ':');
+            EMBED_CALL(cli_json_tree_length_out.json_quoted_lossy, CliJsonTreeLengthOutCfg, .out = &out.line,
+                       .text_bytes = (const unsigned char *)value,
+                       .length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = sizeof(value)}));
+        }
+        mmgr_line_ch(&out.line, '}');
+        length = mmgr_line_finish(&out.line);
+    }
+    EMBED_CALL(cli_scripts_window.colors_answered, CliScriptsWindowCfg, .colors = (length != 0ULL) ? out.cell : "null",
+               .colors_length = (length != 0ULL) ? length : 4ULL);
+    if (out.cell != NULL)
+    {
+        platform_text_ended(&out);
+    }
 }
 
 // the themes written to the entry in orior's folder

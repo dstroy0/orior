@@ -12,6 +12,7 @@ extern void test_an_address_that_is_no_string_or_not_of_http_is_not_opened(void)
 extern void test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null(void);
 extern void test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not(void);
 extern void test_the_window_takes_the_last_open_once_with_its_place(void);
+extern void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void);
 
 
 /*=======Mock Management=====*/
@@ -91,6 +92,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_window_takes_the_last_open_once_with_its_place");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -102,6 +105,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null, "test_the_file_on_display_and_the_text_of_a_file_that_no_view_holds_are_null", 88);
   run_test(test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not, "test_a_path_that_the_trees_gitignore_names_is_ignored_and_another_is_not", 96);
   run_test(test_the_window_takes_the_last_open_once_with_its_place, "test_the_window_takes_the_last_open_once_with_its_place", 109);
+  run_test(test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer, "test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer", 127);
 
   return UNITY_END();
 }
