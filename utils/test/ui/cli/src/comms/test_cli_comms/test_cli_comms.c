@@ -15,6 +15,7 @@
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/comms_internal.h"
 #include "ui/cli/src/comms/transfer.h"
+#include "ui/cli/src/messages/messages.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 // what a listener received: its count, and the last channel, speaker and body
@@ -88,7 +89,7 @@ static int part_registered(const char *name, int has_process, unsigned int proce
     return made;
 }
 
-// `body` sent on `channel` as the part of `key`: how many received it, -1 where it was refused with why into `why`
+// `body` sent on `channel` as the part of `key`: how many received it, -1 where the comms refused it with why into `why`
 static long long body_sent(const char *key, const char *channel, const char *body, char *why)
 {
     unsigned long long delivered = 0ULL;
@@ -253,4 +254,24 @@ void test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pendin
     cli_descriptors_close(&(CliTransferSocketCfg){.pending = &pending});
     TEST_ASSERT_EQUAL_UINT(0u, pending.count);
 #endif
+}
+
+void test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read(void)
+{
+    static char s_channel[CLI_NAME_MAX_LEN + 1u];
+    char why[256];
+    CommsReceived received = {0};
+    keys_run_result();
+    memor.set(&(MemoriaCfg){.dst = s_channel, .val = 'c', .bytes = CLI_NAME_MAX_LEN});
+    TEST_ASSERT_FALSE(part_listening(s_key_one, s_channel, &received, why));
+    TEST_ASSERT_EQUAL_STRING(cli_message("comms.channel-too-long"), why);
+    TEST_ASSERT_EQUAL_INT64(-1LL, body_sent(s_key_one, s_channel, "x", why));
+    TEST_ASSERT_EQUAL_STRING(cli_message("comms.channel-too-long"), why);
+    EMBED_CALL(cli_comms_channel_bytes.transfer, CliCommsChannelBytesCfg, .channel = s_channel, .bytes = 1ULL);
+    // one byte shorter reaches the grants, which the part has none of
+    s_channel[CLI_NAME_MAX_LEN - 1u] = '\0';
+    TEST_ASSERT_FALSE(part_listening(s_key_one, s_channel, &received, why));
+    CLI_TEST_ASSERT_CONTAINS("cannot listen", why);
+    TEST_ASSERT_EQUAL_INT64(-1LL, body_sent(s_key_one, s_channel, "x", why));
+    CLI_TEST_ASSERT_CONTAINS("cannot send", why);
 }

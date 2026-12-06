@@ -627,9 +627,21 @@ int cli_comms_name_get(const CliCommsKeyCfg *args)
     return call.result;
 }
 
+// whether `channel` fits a channel's room. A channel comes off the wire from any part that joined, and every record of
+// the comms holds a channel in a name's room
+EMBED_INLINE int comms_channel_fits(const char *channel)
+{
+    return cellul.len(&(CatenaFinitaCfg){.src = channel, .cap = CLI_NAME_MAX_LEN}) < CLI_NAME_MAX_LEN;
+}
+
 static int cli_comms_listen_run(const CliCommsChannelCfg *args)
 {
     unsigned int *listener = args->listener;
+    if (!comms_channel_fits(args->channel))
+    {
+        mmgr_line_put(args->err_msg, cli_message("comms.channel-too-long"));
+        return 0;
+    }
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     if (at == CLI_COMMS_PARTS)
     {
@@ -896,6 +908,11 @@ static void comms_send_job(void *context)
     // Explicit cast reads the context as the send
     CliCommsSending *const sending = (CliCommsSending *)context;
     const CliCommsChannelErrMsgCfg *const args = sending->args;
+    if (!comms_channel_fits(args->channel))
+    {
+        mmgr_line_put(args->err_msg, cli_message("comms.channel-too-long"));
+        return;
+    }
     const unsigned int at = EMBED_CALL(comms_part_get, CommsCtx, .key = args->key);
     if (at == CLI_COMMS_PARTS)
     {
@@ -1007,6 +1024,11 @@ int cli_comms_send(const CliCommsChannelErrMsgCfg *args)
 
 static void cli_comms_transfer_run(const CliCommsChannelBytesCfg *args)
 {
+    // no send went on a channel past its room, and so it moved no bytes
+    if (!comms_channel_fits(args->channel))
+    {
+        return;
+    }
     const unsigned int traffic_at = EMBED_CALL(comms_traffic_get, CommsCtx, .channel = args->channel);
     if (traffic_at != CLI_COMMS_CHANNELS)
     {

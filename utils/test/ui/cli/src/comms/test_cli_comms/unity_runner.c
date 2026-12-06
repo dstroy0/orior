@@ -6,6 +6,7 @@
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/comms_internal.h"
 #include "ui/cli/src/comms/transfer.h"
+#include "ui/cli/src/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -18,6 +19,7 @@ extern void test_a_part_may_not_grant_every_channel(void);
 extern void test_a_part_that_leaves_receives_nothing_more(void);
 extern void test_a_key_of_a_part_that_left_opens_nothing(void);
 extern void test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor(void);
+extern void test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read(void);
 
 
 /*=======Mock Management=====*/
@@ -103,20 +105,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/comms/test_cli_comms/test_cli_comms.c");
-  run_test(test_a_key_is_64_hex_digits_and_no_two_are_alike, "test_a_key_is_64_hex_digits_and_no_two_are_alike", 195);
-  run_test(test_a_key_names_its_part, "test_a_key_names_its_part", 202);
-  run_test(test_a_part_starts_another_with_channels_of_its_own, "test_a_part_starts_another_with_channels_of_its_own", 210);
-  run_test(test_a_part_may_not_grant_a_channel_it_does_not_have, "test_a_part_may_not_grant_a_channel_it_does_not_have", 217);
-  run_test(test_a_part_may_not_grant_every_channel, "test_a_part_may_not_grant_every_channel", 224);
-  run_test(test_a_part_that_leaves_receives_nothing_more, "test_a_part_that_leaves_receives_nothing_more", 230);
-  run_test(test_a_key_of_a_part_that_left_opens_nothing, "test_a_key_of_a_part_that_left_opens_nothing", 237);
-  run_test(test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor, "test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor", 243);
+  run_test(test_a_key_is_64_hex_digits_and_no_two_are_alike, "test_a_key_is_64_hex_digits_and_no_two_are_alike", 196);
+  run_test(test_a_key_names_its_part, "test_a_key_names_its_part", 203);
+  run_test(test_a_part_starts_another_with_channels_of_its_own, "test_a_part_starts_another_with_channels_of_its_own", 211);
+  run_test(test_a_part_may_not_grant_a_channel_it_does_not_have, "test_a_part_may_not_grant_a_channel_it_does_not_have", 218);
+  run_test(test_a_part_may_not_grant_every_channel, "test_a_part_may_not_grant_every_channel", 225);
+  run_test(test_a_part_that_leaves_receives_nothing_more, "test_a_part_that_leaves_receives_nothing_more", 231);
+  run_test(test_a_key_of_a_part_that_left_opens_nothing, "test_a_key_of_a_part_that_left_opens_nothing", 238);
+  run_test(test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor, "test_a_part_registered_for_no_process_is_not_persistent_and_an_empty_pending_set_holds_no_descriptor", 244);
+  run_test(test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read, "test_a_channel_past_a_names_room_is_refused_before_any_grant_is_read", 259);
 
   return UNITY_END();
 }

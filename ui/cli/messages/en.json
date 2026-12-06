@@ -260,6 +260,7 @@
     "comms.cannot-grant-which-not": "{name} cannot grant {beyond}, which is not its own",
     "comms.cannot-listen": "{name} cannot listen on {channel}",
     "comms.cannot-send": "{name} cannot send on {channel}",
+    "comms.channel-too-long": "the channel's name is longer than impero holds",
     "comms.channels": "Channels",
     "comms.comms-layer-maximum-number": "the comms layer has the maximum number of parts",
     "comms.comms-layer-maximum-number-2": "the comms layer has the maximum number of listeners",
