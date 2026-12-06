@@ -23,8 +23,7 @@ CliFormatWorkState *cli_format_work_taken(void)
 
 void cli_format_work_given(CliFormatWorkState *work)
 {
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
     g_platform_guard->buf_release(work, g_cli_toolchains_owner);
 }
@@ -225,8 +224,7 @@ static int cli_format_program_get_with(const CliFormatLanguageCfg *args, CliForm
     {
         memor.cpy(&(MemoriaCfg){.dst = args->program, .src = named, .bytes = length + 1u});
     }
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
@@ -346,8 +344,7 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
                                          .language = args->language, .err_msg = args->err_msg);
     if (tool == CLI_JSON_NONE)
     {
-        g_platform_guard->buf_release(work->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+        g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
@@ -385,8 +382,7 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
                              .names = (const char *const[]){"program_name"},
                              .values = (const char *const[]){(tool_name != NULL) ? tool_name : program_name},
                              .count = 1u});
-        g_platform_guard->buf_release(work->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+        g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);
@@ -453,8 +449,7 @@ static int cli_format_with(const CliFormatPathCfg *args, CliFormatWorkState *wor
                                    .folder = in_folder ? folder : NULL, .settings = settings, .count = 1u,
                                    .input = args->text, .length = args->length, .milliseconds_u64 = CLI_FORMAT_PATIENCE,
                                    .run_result = run_result, .err_msg = &unstarted);
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->settings, g_cli_toolchains_owner);

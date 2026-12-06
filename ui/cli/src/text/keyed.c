@@ -95,7 +95,8 @@ EMBED_INLINE void keyed_ordered(const KeyedCtx *args)
     {
         return;
     }
-    KeyedOrder *const records = g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(KeyedOrder), g_cli_text_owner);
+    KeyedOrder *const records =
+        g_platform_guard->temporary_buf_alloc(2ULL * count * sizeof(KeyedOrder), g_cli_text_owner);
     if (records == NULL)
     {
         return;
@@ -254,10 +255,11 @@ EMBED_INLINE const CarcerMovableEntry *keyed_cell_reused(const KeyedCtx *args)
         return NULL;
     }
     CliKeyedEntry one = {0};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
-                                                            .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
-                                                            .dst = &one,
-                                                            .bytes = sizeof(one)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = keyed->page[at / CLI_KEYED_PAGE],
+                            .offset = (embed_word)(at % CLI_KEYED_PAGE) * sizeof(one),
+                            .dst = &one,
+                            .bytes = sizeof(one)});
     if (!one.used || (one.cell == NULL) || (one.size < args->needed))
     {
         EMBED_CALL(cli_keyed_table.remove_at, CliKeyedCfg, .keyed_out = keyed, .at = at);
@@ -331,9 +333,9 @@ int cli_keyed_append(const CliKeyedKeyAdjacentCfg *args)
         const unsigned long long left = args->size_value - at;
         const unsigned long long bytes = (left < sizeof(window)) ? left : sizeof(window);
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->text_cell,
-                                                                .offset = (embed_word)(args->text_at + at),
-                                                                .dst = window,
-                                                                .bytes = (embed_word)bytes});
+                                                                     .offset = (embed_word)(args->text_at + at),
+                                                                     .dst = window,
+                                                                     .bytes = (embed_word)bytes});
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
             .cell = place, .offset = (embed_word)(text_at + at), .src = window, .bytes = (embed_word)bytes});
         at += bytes;

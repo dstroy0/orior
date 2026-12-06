@@ -309,5 +309,4 @@ unsigned int kernel_frames_read(void **addresses, unsigned int capacity)
     return count;
 }
 
-
 #endif

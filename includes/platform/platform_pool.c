@@ -340,7 +340,8 @@ static void platform_idle_each(void *context, void *at, size_t bytes)
     }
     idle->gap_passed = 1;
     const unsigned long long base = (unsigned long long)(uintptr_t)record->base;
-    const unsigned long long persistent_reach = base + (unsigned long long)mmgr_series_cellularum_persistent_high_water(record);
+    const unsigned long long persistent_reach =
+        base + (unsigned long long)mmgr_series_cellularum_persistent_high_water(record);
     const unsigned long long temporary_reach =
         base + s_pool_bytes - (unsigned long long)mmgr_series_cellularum_temporary_high_water(record);
     const unsigned long long low_end = (persistent_reach < to) ? persistent_reach : to;
@@ -874,11 +875,11 @@ void platform_text_cut(PlatformText *text, unsigned long long size)
     }
     // the last part of a stage before the cut goes back into the stage, and the cell keeps the bytes before it
     const unsigned long long base = retained - (retained % PLATFORM_TEXT_STAGE_BYTES);
-    const int read =
-        (retained == base) || g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
-                                                                                 .offset = (size_t)base,
-                                                                                 .dst = text->stage,
-                                                                                 .bytes = (size_t)(retained - base)});
+    const int read = (retained == base) ||
+                     g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = platform_text_movable(text),
+                                                                            .offset = (size_t)base,
+                                                                            .dst = text->stage,
+                                                                            .bytes = (size_t)(retained - base)});
     text->line.flushed = (size_t)((read != 0) ? base : 0ULL);
     text->line.at = (size_t)((read != 0) ? (retained - base) : 0ULL);
 }

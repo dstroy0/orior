@@ -1685,8 +1685,7 @@ void cli_effect_input_back(const CliSymbolsTextLengthCtx *args)
         (&args->effect->branch_read[at].read)->capacity = 0u;
         if (args->effect->branch_read[at].from_disk)
         {
-            g_platform_guard->buf_release((void *)(embed_word)(args->effect->branch_read[at].bytes),
-                                                     g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)(args->effect->branch_read[at].bytes), g_cli_code_owner);
         }
     }
     g_platform_guard->buf_release(args->effect->branch_read, g_cli_code_owner);

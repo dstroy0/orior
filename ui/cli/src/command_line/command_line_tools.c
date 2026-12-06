@@ -232,7 +232,7 @@ EMBED_INLINE int tools_tree_reserve(const CommandLineToolsCtx *args)
         bytes += cellul.len(&(CatenaFinitaCfg){.src = args->words[at], .cap = CLI_POOL_BYTES}) + 1ULL;
     }
     g_platform_guard->buf_release(args->scratch->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->scratch->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), args->scratch->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &args->scratch->json,
@@ -449,8 +449,7 @@ static int cli_new_plugin_with(const CliCommandLineWordsCountCtx *args, CliTools
     }
     const int written = EMBED_CALL(tools_new_plugin, CommandLineToolsCtx, .scratch = scratch, .words = args->words,
                                    .count = args->count);
-    g_platform_guard->buf_release(scratch->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
+    g_platform_guard->buf_release(scratch->json.node, mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return written;
@@ -568,8 +567,7 @@ static int cli_toolchain_add_with(const CliCommandLineOutErrMsgCtx *args, CliToo
     const int added = (tool != CLI_JSON_NONE) &&
                       EMBED_CALL(cli_toolchains_err_msg.add, CliToolchainsErrMsgCfg, .supplied = &scratch->json,
                                  .tool = tool, .id_out = id, .err_msg = err_msg);
-    g_platform_guard->buf_release(scratch->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
+    g_platform_guard->buf_release(scratch->json.node, mmgr_owner_of_buf(platform_pool_series(), scratch->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&scratch->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!added)

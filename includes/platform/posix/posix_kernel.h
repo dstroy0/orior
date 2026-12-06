@@ -335,8 +335,8 @@ int kernel_clock_gettime(int clock, KernelTime *now);
 int kernel_nanosleep(const KernelTime *span);
 
 // The local date and time of `seconds` since 1970, from the zone of the system. That is the zone file of
-// /etc/localtime, or the time of the meridian of Greenwich where it has none. The fields go into `calendar` as PlatformCalendar holds
-// them. 0, or -1
+// /etc/localtime, or the time of the meridian of Greenwich where it has none. The fields go into `calendar` as
+// PlatformCalendar holds them. 0, or -1
 int kernel_local_time(embed_i64 seconds, unsigned int calendar[6]);
 
 // ---- processes ----

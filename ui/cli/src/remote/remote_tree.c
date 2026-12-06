@@ -77,11 +77,11 @@ void cli_remote_tree_taken(const unsigned char *bytes, unsigned long long size)
     unsigned int found = 0u;
     while ((found < count) && (at < text))
     {
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell,
-                                                                      .offset = sizeof(head) +
-                                                                                ((unsigned long long)found * sizeof(at)),
-                                                                      .src = &at,
-                                                                      .bytes = sizeof(at)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell,
+                                .offset = sizeof(head) + ((unsigned long long)found * sizeof(at)),
+                                .src = &at,
+                                .bytes = sizeof(at)});
         at += cellul.len(&(CatenaFinitaCfg){.src = paths + at, .cap = text - at}) + 1ULL;
         found += 1u;
     }
@@ -162,8 +162,8 @@ int cli_remote_tree_children(const char *dir, CliRemoteTreeEach each, void *cont
             break;
         }
         const char *const rest = path + prefix_length;
-        const char *const slash = EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = rest, .cap = CLI_PATH_MAX_LEN,
-                                             .byte = (uint8_t)'/');
+        const char *const slash =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = rest, .cap = CLI_PATH_MAX_LEN, .byte = (uint8_t)'/');
         if (slash == NULL)
         {
             each(context, rest, path, 0);
@@ -224,8 +224,7 @@ void cli_remote_tree_far_taken(CliRemoteLink *link, const char *root, const unsi
     unsigned int at = 0u;
     unsigned int listed = 0u;
     char path[CLI_PATH_MAX_LEN];
-    while ((listed < count) &&
-           EMBED_CALL(cli_symbols_at.tree_next_file, CliSymbolsAtCfg, .at = &at, .path_out = path))
+    while ((listed < count) && EMBED_CALL(cli_symbols_at.tree_next_file, CliSymbolsAtCfg, .at = &at, .path_out = path))
     {
         const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = sizeof(path)}) + 1ULL;
         if ((used + length) > text)

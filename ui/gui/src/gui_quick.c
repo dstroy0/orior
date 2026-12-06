@@ -110,9 +110,8 @@ EMBED_INLINE float quick_marked_draw(const QuickCtx *args)
             continue;
         }
         x = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                       .glyphs = args->glyphs, .face = args->face, .size = args->size, .x_f32 = x,
-                       .y = args->baseline, .text = args->text + at, .length = from - at, .color = args->color,
-                       .clip = args->clip);
+                       .glyphs = args->glyphs, .face = args->face, .size = args->size, .x_f32 = x, .y = args->baseline,
+                       .text = args->text + at, .length = from - at, .color = args->color, .clip = args->clip);
         x = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
                        .glyphs = args->glyphs, .face = bold, .size = args->size, .x_f32 = x, .y = args->baseline,
                        .text = args->text + from, .length = to - from, .color = args->palette->signal,
@@ -131,8 +130,8 @@ EMBED_INLINE void quick_field_draw(const QuickCtx *args)
     const CliQuickView *const view = args->view;
     const GuiRect field = args->layout->field;
     EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = args->raster, .rect = field,
-               .radius = (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame,
-                                                  .pixels = GUI_QUICK_RADIUS),
+               .radius =
+                   (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = GUI_QUICK_RADIUS),
                .color = args->palette->well);
     const int pad = EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = GUI_QUICK_PAD);
     const int caret = EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = GUI_QUICK_CARET);
@@ -146,8 +145,8 @@ EMBED_INLINE void quick_field_draw(const QuickCtx *args)
     {
         (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
                          .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = size, .x_f32 = text_x, .y = baseline,
-                         .text = view->placeholder, .length = view->placeholder_length,
-                         .color = args->palette->text_3, .clip = clip);
+                         .text = view->placeholder, .length = view->placeholder_length, .color = args->palette->text_3,
+                         .clip = clip);
     }
     else
     {
@@ -156,9 +155,9 @@ EMBED_INLINE void quick_field_draw(const QuickCtx *args)
                          .text = view->text, .length = view->length, .color = args->palette->editor_text, .clip = clip);
     }
     const unsigned long long before = (view->caret < view->length) ? view->caret : view->length;
-    const float caret_x = text_x + EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg,
-                                              .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = size,
-                                              .text = view->text, .length = before);
+    const float caret_x =
+        text_x + EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                            .face = GUI_FACE_CODE, .size = size, .text = view->text, .length = before);
     const int text_height = field.height - (2 * pad);
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,
                .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
@@ -181,24 +180,25 @@ EMBED_INLINE void quick_row_draw(const QuickCtx *args)
         (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = (int)GUI_QUICK_DETAIL_SIZE);
     const unsigned int keys_size =
         (unsigned int)EMBED_CALL(quick_scaled, QuickCtx, .frame = args->frame, .pixels = (int)GUI_QUICK_KEYS_SIZE);
-    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                    .one = (GuiRect){rect.x + pad, rect.y, rect.width - (2 * pad), rect.height},
-                                    .other = args->clip);
+    const GuiRect clip =
+        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
+                   .one = (GuiRect){rect.x + pad, rect.y, rect.width - (2 * pad), rect.height}, .other = args->clip);
     const int heading = row->type == CLI_QUICK_ROW_HEADING;
     const int sentence = (row->type == CLI_QUICK_ROW_TEXT) || (row->type == CLI_QUICK_ROW_READING);
     const unsigned int label_face = heading ? GUI_FACE_HEAD_BOLD : GUI_FACE_CODE;
-    const int label_baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                          .face = label_face, .size = label_size, .top = rect.y,
-                                          .pixel_height = rect.height);
+    const int label_baseline =
+        EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = label_face,
+                   .size = label_size, .top = rect.y, .pixel_height = rect.height);
     // the keys go first at the right end, and the label and the detail stop short of them
     float keys_width = 0.0f;
     if (row->keys_length != 0ULL)
     {
-        keys_width = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
-                                .face = GUI_FACE_CODE, .size = keys_size, .text = row->keys, .length = row->keys_length);
-        const int keys_baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                             .face = GUI_FACE_CODE, .size = keys_size, .top = rect.y,
-                                             .pixel_height = rect.height);
+        keys_width =
+            EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                       .face = GUI_FACE_CODE, .size = keys_size, .text = row->keys, .length = row->keys_length);
+        const int keys_baseline =
+            EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_CODE,
+                       .size = keys_size, .top = rect.y, .pixel_height = rect.height);
         (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
                          .glyphs = args->glyphs, .face = GUI_FACE_CODE, .size = keys_size,
                          .x_f32 = (float)(clip.x + clip.width) - keys_width, .y = keys_baseline, .text = row->keys,
@@ -214,14 +214,14 @@ EMBED_INLINE void quick_row_draw(const QuickCtx *args)
                                    .mark_count = row->label_mark_count, .color = label_color, .clip = text_clip);
     if (row->detail_length != 0ULL)
     {
-        const int detail_baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                               .face = GUI_FACE_CODE, .size = detail_size, .top = rect.y,
-                                               .pixel_height = rect.height);
+        const int detail_baseline =
+            EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_CODE,
+                       .size = detail_size, .top = rect.y, .pixel_height = rect.height);
         (void)EMBED_CALL(quick_marked_draw, QuickCtx, .raster = args->raster, .glyphs = args->glyphs,
                          .palette = args->palette, .face = GUI_FACE_CODE, .size = detail_size,
                          .x_f32 = after + (float)gap, .baseline = detail_baseline, .text = row->detail,
-                         .length = row->detail_length, .marks = row->detail_marks,
-                         .mark_count = row->detail_mark_count, .color = args->palette->text_3, .clip = text_clip);
+                         .length = row->detail_length, .marks = row->detail_marks, .mark_count = row->detail_mark_count,
+                         .color = args->palette->text_3, .clip = text_clip);
     }
 }
 

@@ -109,8 +109,7 @@ int cli_servers_hover(const CliServersPathOutCfg *args)
         }
         g_platform_guard->buf_release(displayed, g_cli_servers_owner);
     }
-    g_platform_guard->buf_release(quick->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
+    g_platform_guard->buf_release(quick->json.node, mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&quick->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return requested;
@@ -295,8 +294,7 @@ CliServerItems *cli_servers_items_alloc(const CliServersAskCfg *args)
     CliServerItems *const answered =
         requested ? EMBED_CALL(request_items_alloc, ServersRequestCtx, .items_found = items_found, .owner = args->owner)
                   : NULL;
-    g_platform_guard->buf_release(quick->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
+    g_platform_guard->buf_release(quick->json.node, mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&quick->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(items_found, g_cli_servers_owner);
@@ -325,8 +323,7 @@ int cli_servers_signature_read(const CliServersAskCfg *args)
     const int written =
         requested && EMBED_CALL(cli_servers_json_out_help_internal.signature_get, CliServersJsonOutHelpCtx,
                                 .json = &quick->json, .help = root, .store = args->store);
-    g_platform_guard->buf_release(quick->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
+    g_platform_guard->buf_release(quick->json.node, mmgr_owner_of_buf(platform_pool_series(), quick->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&quick->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return written;

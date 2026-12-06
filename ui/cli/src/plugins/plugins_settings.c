@@ -125,8 +125,9 @@ static void plugins_entry_add(const CliEachPluginCfg *args)
         EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg, .json = &json,
                    .text = args->plugin->text, .size = args->plugin->size, .nodes_more = 0u, .text_more = 0ULL,
                    .err_msg = &err_msg, .owner = g_cli_plugins_owner);
-    if ((root != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_stored.json_stored, CliJsonTreeStoredCfg,
-                                              .json_read = &json, .stored = &retained->tree, .owner = g_cli_plugins_owner))
+    if ((root != CLI_JSON_NONE) &&
+        EMBED_CALL(cli_json_tree_stored.json_stored, CliJsonTreeStoredCfg, .json_read = &json,
+                   .stored = &retained->tree, .owner = g_cli_plugins_owner))
     {
         retained->root = root;
     }
@@ -151,9 +152,9 @@ static const CarcerMovableEntry *plugins_table_build(void)
     PluginsBuilt built = {NULL, 0u, 0u};
     cli_plugins_files_each(&(CliPluginsEachCfg){.each = plugins_count, .context = &built});
     built.retained = (built.capacity != 0u)
-                     ? g_platform_guard->temporary_buf_alloc((unsigned long long)built.capacity * sizeof(PluginsEntry),
-                                                             g_cli_plugins_owner)
-                     : NULL;
+                         ? g_platform_guard->temporary_buf_alloc(
+                               (unsigned long long)built.capacity * sizeof(PluginsEntry), g_cli_plugins_owner)
+                         : NULL;
     if ((built.retained == NULL) && (built.capacity != 0u))
     {
         return NULL;
@@ -204,8 +205,8 @@ EMBED_INLINE void plugins_table_release(const CarcerMovableEntry *table)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         PluginsEntry retained;
-        if (g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = table, .offset = PLUGINS_ENTRY_AT(at), .dst = &retained, .bytes = sizeof(retained)}))
+        if (g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+                .cell = table, .offset = PLUGINS_ENTRY_AT(at), .dst = &retained, .bytes = sizeof(retained)}))
         {
             plugins_entry_release(&retained);
         }
@@ -235,8 +236,8 @@ EMBED_INLINE void plugins_table_ready(void)
     const CarcerMovableEntry *const built = plugins_table_build();
     embed_atomic_word_value none = 0u;
     // the token goes through the atomic word as the integer of its address
-    if (!EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_table_token, .expected = &none,
-                    .value = (embed_atomic_word_value)(embed_word)built))
+    if (!EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_table_token,
+                    .expected = &none, .value = (embed_atomic_word_value)(embed_word)built))
     {
         plugins_table_release(built);
     }
@@ -268,7 +269,7 @@ EMBED_INLINE int plugins_entry_copy(const PluginsSettingsCtx *args)
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if ((retained->tree.cell != NULL) && !EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg,
-                                                 .stored_read = &retained->tree, .json = args->json))
+                                                     .stored_read = &retained->tree, .json = args->json))
     {
         return 0;
     }
@@ -307,7 +308,9 @@ EMBED_INLINE int plugins_entry_pass(const PluginsSettingsCtx *args)
         return 0;
     }
     const char *const body =
-        retained.user ? text : ((retained.bundled < g_cli_bundled_count) ? (const char *)g_cli_bundled[retained.bundled].text : "");
+        retained.user
+            ? text
+            : ((retained.bundled < g_cli_bundled_count) ? (const char *)g_cli_bundled[retained.bundled].text : "");
     const CliPlugin plugin = {retained.id,
                               retained.user ? "user" : "bundled",
                               retained.user ? retained.folder : NULL,
@@ -443,8 +446,8 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
     PluginsEntry retained;
     CliJson from;
     char *text = NULL;
-    if (!EMBED_CALL(plugins_entry_copy, PluginsSettingsCtx, .table = table, .at = at, .retained = &retained, .json = &from,
-                    .text_out = &text))
+    if (!EMBED_CALL(plugins_entry_copy, PluginsSettingsCtx, .table = table, .at = at, .retained = &retained,
+                    .json = &from, .text_out = &text))
     {
         return 0;
     }
@@ -462,8 +465,8 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
     int put = EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = &to,
                          .nodes_max = from.nodes + 2u, .text_max = from.used + value_length + name_length + 2ULL,
                          .owner = g_cli_plugins_owner);
-    const unsigned int root = put ? EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg, .node = retained.root,
-                                               .to = &to, .from = &from)
+    const unsigned int root = put ? EMBED_CALL(cli_json_tree_node.json_copy_from, CliJsonTreeNodeCfg,
+                                               .node = retained.root, .to = &to, .from = &from)
                                   : CLI_JSON_NONE;
     g_platform_guard->buf_release(from.node, retained.tree.owner);
     const unsigned int object = (root != CLI_JSON_NONE)
@@ -499,8 +502,8 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
               &(CarcerMovableCfg){.cell = copy, .offset = 0ULL, .src = moved, .bytes = (embed_word)bytes});
     g_platform_guard->buf_release(moved, g_cli_plugins_owner);
     retained.root = root;
-    put = put && g_platform_guard->movable_buf_write(
-                     &(CarcerMovableCfg){.cell = copy, .offset = PLUGINS_ENTRY_AT(at), .src = &retained, .bytes = sizeof(retained)});
+    put = put && g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                     .cell = copy, .offset = PLUGINS_ENTRY_AT(at), .src = &retained, .bytes = sizeof(retained)});
     if (!put)
     {
         // a change that failed leaves the table as it was, and gives back what it took
@@ -513,8 +516,8 @@ EMBED_INLINE int plugins_setting_put(const CliPluginsSettingSetCfg *args, Plugin
     }
     // the token goes through the atomic word as the integer of its address
     embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)table;
-    if (!EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_table_token, .expected = &expected,
-                    .value = (embed_atomic_word_value)(embed_word)copy))
+    if (!EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_table_token,
+                    .expected = &expected, .value = (embed_atomic_word_value)(embed_word)copy))
     {
         cli_json_stored_release(&(CliJsonStoredCfg){.stored = &retained.tree});
         (void)g_platform_guard->movable_buf_release(copy, g_cli_plugins_owner);

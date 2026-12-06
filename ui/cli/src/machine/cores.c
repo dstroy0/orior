@@ -112,7 +112,7 @@ unsigned int cli_cores_on_reserve(void)
     read->layers.used = 0ULL;
     read->layers.capacity = 0ULL;
     g_platform_guard->buf_release(read->reader.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read->reader.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), read->reader.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read->reader.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     read->reader.files = 0u;

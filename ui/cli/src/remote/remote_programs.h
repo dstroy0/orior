@@ -55,7 +55,8 @@ int cli_remote_program_sized(const CliRemoteProgramsCfg *args);
 void cli_remote_program_input_closed(const CliRemoteProgramsCfg *args);
 // the program let go: its ends closed, and the far host told to end it where it runs
 void cli_remote_program_closed(const CliRemoteProgramsCfg *args);
-// one step of the near end's programs, on the mode's thread: input sent and output given to the pipes. 1 where it did work
+// one step of the near end's programs, on the mode's thread: input sent and output given to the pipes. 1 where it did
+// work
 int cli_remote_programs_step(void);
 // a message of the channel that came to the near end, on the mode's thread, in the link's step
 void cli_remote_programs_taken(const unsigned char *bytes, unsigned long long size);

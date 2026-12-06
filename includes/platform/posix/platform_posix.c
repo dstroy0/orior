@@ -508,7 +508,6 @@ char **platform_arguments_read(int *count)
     return NULL;
 }
 
-
 void platform_process_exited(int code)
 {
 #if defined(__linux__)

@@ -24,8 +24,8 @@ static CliDebugAnswer s_answers[CLI_DEBUG_ANSWERS];
 static embed_word s_answer_stamps[CLI_DEBUG_ANSWERS];
 static CliWake s_answers_wake = CLI_WAKE_INIT;
 
-// The places of the requests as a ticket ring of embedded_types, one place for each request, behind its turnstiles. Then
-// the next ticket
+// The places of the requests as a ticket ring of embedded_types, one place for each request, behind its turnstiles.
+// Then the next ticket
 EMBED_STATIC_ASSERT((CLI_DEBUG_ANSWERS & (CLI_DEBUG_ANSWERS - 1u)) == 0u, "CLI_DEBUG_ANSWERS must be a power of two");
 static EmbedTicketRingSlot s_answer_slots[CLI_DEBUG_ANSWERS];
 static EmbedTicketRing s_answer_ring = {.mask = CLI_DEBUG_ANSWERS - 1u, .slots = s_answer_slots};
@@ -260,7 +260,7 @@ void cli_debug_answer_free(const CliDebugSessionCommandCtx *args)
 {
     platform_text_ended(&args->answer->args);
     g_platform_guard->buf_release(args->answer->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->answer->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), args->answer->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     // the request lies in the table of the places, at or past its start
@@ -281,8 +281,7 @@ int cli_debug_request(const CliDebugSessionCommandCtx *args)
     }
     // the arguments as written, an empty object where none are; and the work state emptied for a request after this one
     const unsigned long long written = platform_text_size(&answer->args);
-    g_platform_guard->buf_release(answer->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
+    g_platform_guard->buf_release(answer->json.node, mmgr_owner_of_buf(platform_pool_series(), answer->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&answer->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     CliLspAnswer reply;

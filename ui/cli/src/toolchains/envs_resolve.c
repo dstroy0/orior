@@ -270,8 +270,7 @@ EMBED_INLINE int cli_nix_read(const EnvsResolveCtx *args)
 int cli_envs_resolve(const CliEnvsRootCfg *args)
 {
     // the tree names the place, and the environment records it in the room of a path
-    const unsigned long long place_length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_PATH_MAX_LEN});
+    const unsigned long long place_length = cellul.len(&(CatenaFinitaCfg){.src = args->place, .cap = CLI_PATH_MAX_LEN});
     if (place_length == CLI_PATH_MAX_LEN)
     {
         cli_message_put(&(CliMessageCfg){.id = "envs-resolve.place-too-long",

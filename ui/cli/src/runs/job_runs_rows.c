@@ -568,10 +568,11 @@ EMBED_INLINE void job_choose(const RowsCtx *args)
 {
     CliJobRunsStore *const store = &g_cli_job_runs_store;
     store->chosen = (args->write && (store->chosen == args->job)) ? CLI_CATALOG_NONE : args->job;
-    const char *const id = (store->chosen != CLI_CATALOG_NONE)
-                               ? EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = store->catalog,
-                                            .text_u32 = store->catalog->job[args->job].id)
-                               : NULL;
+    const char *const id =
+        (store->chosen != CLI_CATALOG_NONE)
+            ? EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = store->catalog,
+                         .text_u32 = store->catalog->job[args->job].id)
+            : NULL;
     const unsigned long long length =
         (id != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_PATH_MAX_LEN - 1ULL}) : 0ULL;
     if (length != 0ULL)
@@ -637,8 +638,8 @@ int cli_job_runs_menu(const CliJobRunsRowCfg *args)
     if (section.type == CLI_JOB_RUN_JOB)
     {
         // the rows run with the job's id, which each row copies
-        const char *const id = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg,
-                                          .catalog_read = store->catalog, .text_u32 = store->catalog->job[section.item].id);
+        const char *const id = EMBED_CALL(cli_catalog_text_table.at, CliCatalogTextCfg, .catalog_read = store->catalog,
+                                          .text_u32 = store->catalog->job[section.item].id);
         cli_menus_own_begin();
         (void)cli_menus_own_named(&(CliMenusCfg){.command = "job-start", .item_args = id});
         if (EMBED_CALL(job_live, RowsCtx, .job = section.item))

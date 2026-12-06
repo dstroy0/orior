@@ -66,8 +66,10 @@ static void cli_grammars_entry_read(const CarcerMovableEntry *table, unsigned in
     memor.set(&(MemoriaCfg){.dst = entry_out, .val = 0, .bytes = sizeof(*entry_out)});
     if (table != NULL)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
-            .cell = table, .offset = (embed_word)at * sizeof(*entry_out), .dst = entry_out, .bytes = sizeof(*entry_out)});
+        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = table,
+                                                                     .offset = (embed_word)at * sizeof(*entry_out),
+                                                                     .dst = entry_out,
+                                                                     .bytes = sizeof(*entry_out)});
     }
 }
 
@@ -286,10 +288,9 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = table, .bytes = bytes});
         args->entry_out->name_table = cell;
         args->entry_out->name_count = laid.count;
-        args->entry_out->name_serial =
-            EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg, .word = &s_name_serial,
-                       .value = 1u) +
-            1u;
+        args->entry_out->name_serial = EMBED_CALL(embed_atomic_u32_table.fetch_add, EmbedAtomicU32FetchAddCfg,
+                                                  .word = &s_name_serial, .value = 1u) +
+                                       1u;
     }
     g_platform_guard->buf_release(table, g_cli_grammars_owner);
     return cell != NULL;
@@ -330,11 +331,11 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
         unsigned int free_at = CLI_GRAMMARS_MAX;
         for (unsigned int at = 0u; at < CLI_GRAMMARS_MAX; at += 1u)
         {
-            entry_at = (entries[at].used && (entry_at == CLI_GRAMMARS_MAX) &&
-                        cellul.eq(&(CatenaFinitaCfg){
-                            .src = entries[at].key, .other = grammar->key, .cap = CLI_NAME_MAX_LEN}))
-                           ? at
-                           : entry_at;
+            entry_at =
+                (entries[at].used && (entry_at == CLI_GRAMMARS_MAX) &&
+                 cellul.eq(&(CatenaFinitaCfg){.src = entries[at].key, .other = grammar->key, .cap = CLI_NAME_MAX_LEN}))
+                    ? at
+                    : entry_at;
             free_at = (!entries[at].used && (free_at == CLI_GRAMMARS_MAX)) ? at : free_at;
         }
         const unsigned int to = (entry_at != CLI_GRAMMARS_MAX) ? entry_at : free_at;
@@ -345,15 +346,13 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
         {
             entries[to] = *grammar;
             table = g_platform_guard->movable_buf_alloc(bytes, g_cli_grammars_owner);
-            full = (table == NULL) ||
-                   !g_platform_guard->movable_buf_write(
-                       &(CarcerMovableCfg){.cell = table, .offset = 0ULL, .src = entries, .bytes = bytes});
+            full = (table == NULL) || !g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+                                          .cell = table, .offset = 0ULL, .src = entries, .bytes = bytes});
         }
         // the atomic word holds the integer of the token's address
         embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
-        published = !full && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg,
-                                        .word = &s_grammars, .expected = &expected,
-                                        .value = (embed_atomic_word_value)(embed_word)table);
+        published = !full && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_grammars,
+                                        .expected = &expected, .value = (embed_atomic_word_value)(embed_word)table);
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
         if (!published)
         {
@@ -373,8 +372,8 @@ static int cli_grammar_published(const CliGrammarEntry *grammar)
     return published;
 }
 
-// The grammar at `def`, read into `capacity` and stored under `key` in a cell of its own. It takes the place of one that
-// the store kept under that key before. 1, or 0 with why
+// The grammar at `def`, read into `capacity` and stored under `key` in a cell of its own. It takes the place of one
+// that the store kept under that key before. 1, or 0 with why
 EMBED_INLINE int cli_grammar_store(const HighlightStoreCtx *args)
 {
     const CliJson *json = args->json;

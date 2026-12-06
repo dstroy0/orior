@@ -40,7 +40,7 @@ void cli_schema_free(CliSchemaWork *work)
     cli_schema_complete_free(work);
     g_platform_guard->buf_release(work->read.node, g_cli_schema_owner);
     g_platform_guard->buf_release(work->store.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->store.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), work->store.json.node));
     g_platform_guard->buf_release(work, g_cli_code_owner);
 }
 

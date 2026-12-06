@@ -78,7 +78,7 @@ EMBED_INLINE void settings_sync_release(const SettingsSyncCtx *args)
     EMBED_CALL(cli_settings_sync_transferred_position_internal.transferred_clear, CliSettingsSyncTransferredPositionCtx,
                .transferred_out = args->paths);
     g_platform_guard->buf_release(work_state->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work_state->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), work_state->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work_state->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
@@ -183,8 +183,8 @@ static unsigned int settings_sync_plain_read(const SettingsSyncCtx *args)
     unsigned int root = CLI_JSON_NONE;
     if (args->fresh)
     {
-        g_platform_guard->buf_release(
-            args->work_state->json.node, mmgr_owner_of_buf(platform_pool_series(), args->work_state->json.node));
+        g_platform_guard->buf_release(args->work_state->json.node,
+                                      mmgr_owner_of_buf(platform_pool_series(), args->work_state->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->work_state->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         root = (plain_text != NULL)

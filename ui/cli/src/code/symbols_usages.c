@@ -533,8 +533,7 @@ EMBED_INLINE int usages_across(const SymbolsUsagesCtx *args)
         }
         if (mapped && (text != NULL))
         {
-            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text),
-                                                     g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_code_owner);
         }
         else
         {
@@ -565,8 +564,7 @@ EMBED_INLINE int usages_definition_dispatch(const SymbolsUsagesCtx *args)
                                       .path = args->defined, .text = text, .size = size, .err_msg = args->err_msg);
         if (mapped && (text != NULL))
         {
-            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text),
-                                                     g_cli_code_owner);
+            g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)text), g_cli_code_owner);
         }
         else
         {

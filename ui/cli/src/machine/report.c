@@ -33,8 +33,8 @@ static void cli_report_run(void (*run)(void *context), void *context)
 #define CLI_REPORT_STRUCK_MORE 64ULL
 
 // the run's recent errors, movable cells each of its error's bytes with their end. They are the segments of MMgr's
-// ring, which only a job of the reports reads and writes. The code lays the ring out over its part of the rings block at the first
-// error. Its segments are a power of two over the max kept
+// ring, which only a job of the reports reads and writes. The code lays the ring out over its part of the rings block
+// at the first error. Its segments are a power of two over the max kept
 EMBED_STATIC_ASSERT(MMGR_RING_POW2(CLI_REPORT_RETAIN_RING) && (CLI_REPORT_RETAIN_RING >= CLI_REPORT_RETAIN_MAX),
                     "the errors ring's segments are a power of two over the errors retained");
 static mmgr_ring s_errors_ring;

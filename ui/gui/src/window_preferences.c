@@ -435,8 +435,8 @@ EMBED_INLINE void window_preference_force_add(const GuiWindowCtx *args)
     {
         if (chains[chain]->json.node != NULL)
         {
-            g_platform_guard->buf_release(
-                chains[chain]->json.node, mmgr_owner_of_buf(platform_pool_series(), chains[chain]->json.node));
+            g_platform_guard->buf_release(chains[chain]->json.node,
+                                          mmgr_owner_of_buf(platform_pool_series(), chains[chain]->json.node));
         }
     }
     g_platform_guard->buf_release(read, g_cli_settings_owner);

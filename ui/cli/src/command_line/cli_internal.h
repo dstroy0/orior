@@ -376,8 +376,8 @@ EMBED_INLINE int cli_ticket_done(const EmbedTicketRing *ring, embed_u32 ticket)
            ((current & EMBED_TICKET_RELEASED_BIT) != 0u);
 }
 
-// Whether the place of the ticket `next` is ready for its grant on a ring whose consumer pops in ticket order. That is a
-// zero word on the first lap of the ring, else the released word of the ticket one lap before. The consumer waits for
+// Whether the place of the ticket `next` is ready for its grant on a ring whose consumer pops in ticket order. That is
+// a zero word on the first lap of the ring, else the released word of the ticket one lap before. The consumer waits for
 // the push of each ticket in turn, and so the producer grants each ticket that it takes, in its own place
 EMBED_INLINE int cli_ticket_room(const EmbedTicketRing *ring, embed_u32 next)
 {

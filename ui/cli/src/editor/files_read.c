@@ -191,10 +191,10 @@ static void files_bytes_stored(const CliEachBytesSizeCfg *args)
     FilesStored *const retained = args->context;
     const unsigned char *const bytes = (const unsigned char *)args->bytes;
     retained->text = !EMBED_CALL(cli_probe_zero, FilesReadCtx, .bytes = bytes, .size = args->size) &&
-                 EMBED_CALL(cli_utf8, FilesReadCtx, .bytes = bytes, .size = args->size, .cut = 0);
+                     EMBED_CALL(cli_utf8, FilesReadCtx, .bytes = bytes, .size = args->size, .cut = 0);
     CliShape shape;
     retained->stored = retained->text && EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = retained->key,
-                                            .text = args->bytes, .size = args->size, .shape = &shape);
+                                                    .text = args->bytes, .size = args->size, .shape = &shape);
 }
 
 // The bytes in the archive's cell read into a buffer of this call, checked and stored as the bytes of a file on disk

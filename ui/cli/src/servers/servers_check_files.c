@@ -107,8 +107,8 @@ unsigned int cli_servers_check_files(const CliServersFilesCtx *args)
     for (unsigned int file = 0u; (file < args->count) && (waiting < max); file += 1u)
     {
         char id[CLI_NAME_MAX_LEN];
-        if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg,
-                        .path = args->files[file], .id_out = id))
+        if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = args->files[file],
+                        .id_out = id))
         {
             continue;
         }

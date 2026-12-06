@@ -14,8 +14,8 @@
 #define CLI_CHECK_FIXES (1u << 16u)
 
 // A check as the call reads it, a cell of the temporary tier of the read. That is the checker's name, the tree, the
-// file that `-` is for, and the findings. Also the tree that the call reads a checker's JSON into, in a cell sized to that JSON
-// and given back as the reading ends
+// file that `-` is for, and the findings. Also the tree that the call reads a checker's JSON into, in a cell sized to
+// that JSON and given back as the reading ends
 struct CliCheckRead
 {
     const char *name;
@@ -521,8 +521,7 @@ void cli_checkers_read(const CliCheckersNameCtx *args)
                        .size = args->err_size);
         }
     }
-    g_platform_guard->buf_release(read->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read->json.node));
+    g_platform_guard->buf_release(read->json.node, mmgr_owner_of_buf(platform_pool_series(), read->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(read, g_cli_toolchains_owner);

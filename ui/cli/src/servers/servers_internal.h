@@ -259,8 +259,8 @@ void cli_servers_tree_checked(const char *checked_root, const CliServersSink *si
 void cli_servers_checkers_named(void);
 // `run` with `context` run as one job of the stores ring, which every read and write of the servers' shared stores
 // runs in. The stores are the diagnostics published, the checkers' findings and the names that builds give. Also the
-// names supplied, the editor's texts and the parses. No sink call and no send runs in one. Then a put, a remove and a clear of one of
-// them, each one job (servers_emit.c)
+// names supplied, the editor's texts and the parses. No sink call and no send runs in one. Then a put, a remove and a
+// clear of one of them, each one job (servers_emit.c)
 void cli_servers_stores_run(void (*run)(void *context), void *context);
 int cli_servers_store_put(const CliKeyedKeyAdjacentCfg *args);
 void cli_servers_store_removed(const CliKeyedKeyAdjacentCfg *args);
@@ -541,8 +541,8 @@ int cli_servers_slice_ranged_in(const CliServersPathJsonCtx *args);
 // It is NULL where they are of a version before the stored slice, or the cells cannot meet them
 char *cli_servers_slice_diagnostics(const CliServersPathSizeCtx *args);
 // the diagnostics that the server of the file at `path` last published. The call copies out the JSON array as the
-// store keeps it, as a job of the stores. The return is a cell counted to `owner` that the caller gives back, with its size into
-// `mapped_size`. It is NULL where the server published none (servers_emit.c)
+// store keeps it, as a job of the stores. The return is a cell counted to `owner` that the caller gives back, with its
+// size into `mapped_size`. It is NULL where the server published none (servers_emit.c)
 char *cli_servers_published_alloc(const CliServersPathSizeCtx *args);
 // The slice of a window of a file that the check gives its server in slices (servers_slice.c)
 typedef struct CliServersCut CliServersCut;

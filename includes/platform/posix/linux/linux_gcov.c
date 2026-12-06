@@ -161,14 +161,12 @@ static int linux_gcov_opened(void)
     int descriptor = kernel_open(s_gcov.path, KERNEL_O_RDWR | KERNEL_O_CLOEXEC, 0u);
     if (descriptor < 0)
     {
-        descriptor =
-            kernel_open(s_gcov.path, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0644u);
+        descriptor = kernel_open(s_gcov.path, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0644u);
     }
     if (descriptor < 0)
     {
         linux_gcov_folders_made();
-        descriptor =
-            kernel_open(s_gcov.path, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0644u);
+        descriptor = kernel_open(s_gcov.path, KERNEL_O_RDWR | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0644u);
     }
     if (descriptor < 0)
     {
@@ -250,8 +248,8 @@ void llvm_gcda_start_file(const char *orig_filename, uint32_t version, uint32_t 
     const unsigned int c3 = (unsigned int)(uint8_t)(version >> 24u);
     const unsigned int c2 = (unsigned int)(uint8_t)(version >> 16u);
     const unsigned int c1 = (unsigned int)(uint8_t)(version >> 8u);
-    s_gcov.version = (c3 >= 'A') ? (((c3 - 'A') * 100u) + ((c2 - '0') * 10u) + (c1 - '0'))
-                                 : (((c3 - '0') * 10u) + (c1 - '0'));
+    s_gcov.version =
+        (c3 >= 'A') ? (((c3 - 'A') * 100u) + ((c2 - '0') * 10u) + (c1 - '0')) : (((c3 - '0') * 10u) + (c1 - '0'));
     linux_gcov_put_32(LINUX_GCOV_DATA_MAGIC);
     linux_gcov_put_32(version);
     linux_gcov_put_32(checksum);
@@ -316,8 +314,7 @@ void llvm_gcda_summary_info(void)
         return;
     }
     const size_t before = s_gcov.at;
-    const uint32_t summary =
-        (s_gcov.version >= 90u) ? LINUX_GCOV_TAG_OBJECT_SUMMARY : LINUX_GCOV_TAG_PROGRAM_SUMMARY;
+    const uint32_t summary = (s_gcov.version >= 90u) ? LINUX_GCOV_TAG_OBJECT_SUMMARY : LINUX_GCOV_TAG_PROGRAM_SUMMARY;
     // A process writes each file once, at its end, and so it adds one run to the runs of the file
     uint32_t runs = 1u;
     const uint32_t tag = linux_gcov_got_32();
@@ -378,8 +375,8 @@ void llvm_gcda_end_file(void)
     size_t written = 0u;
     while (s_gcov.open && (written < s_gcov.at))
     {
-        const kernel_ssize wrote = kernel_pwrite(s_gcov.descriptor, s_gcov.bytes + written, s_gcov.at - written,
-                                                 (kernel_offset)written);
+        const kernel_ssize wrote =
+            kernel_pwrite(s_gcov.descriptor, s_gcov.bytes + written, s_gcov.at - written, (kernel_offset)written);
         if (wrote <= 0)
         {
             linux_gcov_said("cannot write ");

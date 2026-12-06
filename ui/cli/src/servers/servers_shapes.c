@@ -20,7 +20,7 @@ void cli_servers_read_state_begin(const CliServersReadStateAnswerCtx *args)
 unsigned int cli_servers_read(const CliServersReadStateCtx *args)
 {
     g_platform_guard->buf_release(args->read_state->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->read_state->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), args->read_state->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->read_state->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char quiet[256];

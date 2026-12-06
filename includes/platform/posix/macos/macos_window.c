@@ -256,7 +256,7 @@ static id system_application(void)
 static id system_string(const char *text)
 {
     return ((id (*)(id, SEL, const char *))objc_msgSend)(system_class("NSString"),
-                                                           system_selector("stringWithUTF8String:"), text);
+                                                         system_selector("stringWithUTF8String:"), text);
 }
 
 // a pool of Foundation that takes what the calls after it release later, and the pool given back
@@ -340,7 +340,8 @@ static void system_loop_poke(void)
             system_selector("otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:"
                             "data2:"),
             SYSTEM_EVENT_APPLICATION_DEFINED, CGPointZero, 0UL, 0.0, 0L, (id)NULL, (short)0, 0L, 0L);
-    ((void (*)(id, SEL, id, BOOL))objc_msgSend)(system_application(), system_selector("postEvent:atStart:"), event, YES);
+    ((void (*)(id, SEL, id, BOOL))objc_msgSend)(system_application(), system_selector("postEvent:atStart:"), event,
+                                                YES);
 }
 
 // the modifier keys down in an event's flags, as system.h names them. The command key and the control key are both Mod
@@ -368,7 +369,8 @@ EMBED_INLINE void system_input(const SystemMacCtx *args)
 {
     if (!args->system->blocked)
     {
-        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context, .input = args->input);
+        EMBED_CALL(args->system->events->input, GuiEachInputCfg, .context = args->system->context,
+                   .input = args->input);
     }
 }
 
@@ -377,8 +379,7 @@ EMBED_INLINE void system_input(const SystemMacCtx *args)
 EMBED_INLINE void system_border_set(const SystemMacCtx *args)
 {
     GuiSystem *const system = args->system;
-    const GuiColor color =
-        system->maximized ? 0u : (system->focused ? system->border_active : system->border_inactive);
+    const GuiColor color = system->maximized ? 0u : (system->focused ? system->border_active : system->border_inactive);
     const id layer = system_send(system->view, "layer");
     system_send_double(layer, "setCornerRadius:", system->maximized ? 0.0 : SYSTEM_CORNER_RADIUS);
     if ((color == system->border_shown) || (layer == NULL))
@@ -391,14 +392,14 @@ EMBED_INLINE void system_border_set(const SystemMacCtx *args)
         system_send_double(layer, "setBorderWidth:", 0.0);
         return;
     }
-    const CGColorRef border = CGColorCreateGenericRGB((double)GUI_RED_OF(color) / 255.0,
-                                                      (double)GUI_GREEN_OF(color) / 255.0,
-                                                      (double)GUI_BLUE_OF(color) / 255.0, 1.0);
+    const CGColorRef border =
+        CGColorCreateGenericRGB((double)GUI_RED_OF(color) / 255.0, (double)GUI_GREEN_OF(color) / 255.0,
+                                (double)GUI_BLUE_OF(color) / 255.0, 1.0);
     system_send_pointer(layer, "setBorderColor:", border);
     CGColorRelease(border);
     // one pixel of the screen, in points
-    system_send_double(layer, "setBorderWidth:",
-                       1.0 / EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system));
+    system_send_double(layer,
+                       "setBorderWidth:", 1.0 / EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system));
 }
 
 // The window's sides read again in pixels, and the view told where they or the scale changed
@@ -421,16 +422,14 @@ EMBED_INLINE void system_sized(const SystemMacCtx *args)
     // the refreshes of the screen in a second, where the screen says; macOS 12 and later say
     long rate = SYSTEM_RATE;
     const id screen = system_send(system->window, "screen");
-    if ((screen != NULL) &&
-        ((BOOL (*)(id, SEL, SEL))objc_msgSend)(screen, system_selector("respondsToSelector:"),
-                                                system_selector("maximumFramesPerSecond")))
+    if ((screen != NULL) && ((BOOL (*)(id, SEL, SEL))objc_msgSend)(screen, system_selector("respondsToSelector:"),
+                                                                   system_selector("maximumFramesPerSecond")))
     {
         const long said = system_long(screen, "maximumFramesPerSecond");
         rate = (said > 0L) ? said : SYSTEM_RATE;
     }
     EMBED_CALL(system->events->sized, GuiEachWidthHeightScaleCfg, .context = system->context, .width = width,
-               .height = height, .scale = percent,
-               .frame_ms = (unsigned int)((1000L + (rate / 2L)) / rate));
+               .height = height, .scale = percent, .frame_ms = (unsigned int)((1000L + (rate / 2L)) / rate));
 }
 
 // The view's drawRect: the color of the ground, then the raster displayed from the client's top left. The raster's
@@ -458,10 +457,9 @@ static void system_view_draw(id self, SEL command, CGRect dirty)
     const size_t row_bytes = (size_t)raster->width * sizeof(GuiColor);
     const CGDataProviderRef provider =
         CGDataProviderCreateWithData(NULL, raster->pixels, row_bytes * raster->height, NULL);
-    const CGImageRef image =
-        CGImageCreate(raster->width, raster->height, 8u, 32u, row_bytes, s_color_space,
-                      kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst, provider, NULL, false,
-                      kCGRenderingIntentDefault);
+    const CGImageRef image = CGImageCreate(raster->width, raster->height, 8u, 32u, row_bytes, s_color_space,
+                                           kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaNoneSkipFirst,
+                                           provider, NULL, false, kCGRenderingIntentDefault);
     if (image != NULL)
     {
         // The view counts down from its top, and an image draws up from its rectangle's bottom. The call turns the
@@ -493,8 +491,8 @@ EMBED_INLINE void system_draw_now(const SystemMacCtx *args)
     {
         const double scale = EMBED_CALL(system_window_scale, SystemMacCtx, .system_read = system);
         system_send_rect(system->view, "setNeedsDisplayInRect:",
-                         CGRectMake((double)args->part.x / scale, (double)args->part.y / scale, (double)args->part.width / scale,
-                                    (double)args->part.height / scale));
+                         CGRectMake((double)args->part.x / scale, (double)args->part.y / scale,
+                                    (double)args->part.width / scale, (double)args->part.height / scale));
     }
     (void)system_send(system->view, "displayIfNeeded");
 }
@@ -532,14 +530,22 @@ static void system_view_key(id self, SEL command, id event)
     {
         unsigned short code;
         const char *name;
-    } s_named[] = {{SYSTEM_KEY_LEFT, "Left"},       {SYSTEM_KEY_RIGHT, "Right"},
-                   {SYSTEM_KEY_UP, "Up"},           {SYSTEM_KEY_DOWN, "Down"},
-                   {SYSTEM_KEY_HOME, "Home"},       {SYSTEM_KEY_END, "End"},
-                   {SYSTEM_KEY_PAGE_UP, "PageUp"},  {SYSTEM_KEY_PAGE_DOWN, "PageDown"},
-                   {SYSTEM_KEY_BACKSPACE, "Backspace"}, {SYSTEM_KEY_DELETE, "Delete"},
-                   {SYSTEM_KEY_RETURN, "Enter"},    {SYSTEM_KEY_KEYPAD_ENTER, "Enter"},
-                   {SYSTEM_KEY_TAB, "Tab"},         {SYSTEM_KEY_ESCAPE, "Escape"},
-                   {SYSTEM_KEY_SPACE, "Space"},     {SYSTEM_KEY_HELP, "Insert"},
+    } s_named[] = {{SYSTEM_KEY_LEFT, "Left"},
+                   {SYSTEM_KEY_RIGHT, "Right"},
+                   {SYSTEM_KEY_UP, "Up"},
+                   {SYSTEM_KEY_DOWN, "Down"},
+                   {SYSTEM_KEY_HOME, "Home"},
+                   {SYSTEM_KEY_END, "End"},
+                   {SYSTEM_KEY_PAGE_UP, "PageUp"},
+                   {SYSTEM_KEY_PAGE_DOWN, "PageDown"},
+                   {SYSTEM_KEY_BACKSPACE, "Backspace"},
+                   {SYSTEM_KEY_DELETE, "Delete"},
+                   {SYSTEM_KEY_RETURN, "Enter"},
+                   {SYSTEM_KEY_KEYPAD_ENTER, "Enter"},
+                   {SYSTEM_KEY_TAB, "Tab"},
+                   {SYSTEM_KEY_ESCAPE, "Escape"},
+                   {SYSTEM_KEY_SPACE, "Space"},
+                   {SYSTEM_KEY_HELP, "Insert"},
                    {SYSTEM_KEY_CONTEXT_MENU, "ContextMenu"}};
     // the key codes of F1 to F12, in order
     static const unsigned short s_functions[12] = {0x7au, 0x78u, 0x63u, 0x76u, 0x60u, 0x61u,
@@ -573,10 +579,10 @@ static void system_view_key(id self, SEL command, id event)
     }
     // The key's own character, with no modifier but the shift key, as X11 reads a key's symbol
     const id plain = system_send(event, "charactersIgnoringModifiers");
-    const unsigned short first =
-        ((plain != NULL) && (system_unsigned(plain, "length") > 0UL))
-            ? ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(plain, system_selector("characterAtIndex:"), 0UL)
-            : 0u;
+    const unsigned short first = ((plain != NULL) && (system_unsigned(plain, "length") > 0UL))
+                                     ? ((unsigned short (*)(id, SEL, unsigned long))objc_msgSend)(
+                                           plain, system_selector("characterAtIndex:"), 0UL)
+                                     : 0u;
     if (!has_name && (first > 0x20u) && (first < 0x7fu))
     {
         // a character's key goes by its capital, and a digit or a punctuation key by its own character
@@ -700,8 +706,8 @@ static void system_view_left_down(id self, SEL command, id event)
         return;
     }
     GuiInput down = EMBED_CALL(system_at, SystemMacCtx, .system = system, .event = event);
-    const unsigned int hit =
-        EMBED_CALL(system->events->hit, GuiEachInputCfg, .context = system->context, .input = GUI_MOVED_INPUT(down.x, down.y));
+    const unsigned int hit = EMBED_CALL(system->events->hit, GuiEachInputCfg, .context = system->context,
+                                        .input = GUI_MOVED_INPUT(down.x, down.y));
     if (hit == GUI_HIT_CAPTION)
     {
         (void)system_send_id(system->window, "performWindowDragWithEvent:", event);
@@ -814,8 +820,8 @@ static void system_view_middle_up(id self, SEL command, id event)
 }
 
 // One turn of the wheel or of a touchpad. The window keeps the sum of its parts of a notch, GUI_WHEEL_UNITS a notch.
-// Each whole notch scrolls SYSTEM_WHEEL_ROWS rows. A touchpad gives points, and SYSTEM_LINE_POINTS of them make one notch. The system
-// gives up and left as positive, and the window takes down and right
+// Each whole notch scrolls SYSTEM_WHEEL_ROWS rows. A touchpad gives points, and SYSTEM_LINE_POINTS of them make one
+// notch. The system gives up and left as positive, and the window takes down and right
 static void system_view_wheel(id self, SEL command, id event)
 {
     (void)command;
@@ -920,8 +926,7 @@ static void system_delegate_shown(id self, SEL command, id note)
     if (on_screen != system->on_screen)
     {
         system->on_screen = on_screen;
-        EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context,
-                   .displayed = on_screen);
+        EMBED_CALL(system->events->displayed, GuiEachDisplayedCfg, .context = system->context, .displayed = on_screen);
     }
 }
 
@@ -1011,10 +1016,9 @@ static void system_begin(void)
 
     // an image of no representation is a cursor of no pixels
     const id clear = ((id (*)(id, SEL, CGSize))objc_msgSend)(system_send(system_class("NSImage"), "alloc"),
-                                                            system_selector("initWithSize:"), CGSizeMake(1.0, 1.0));
-    s_blank_cursor = ((id (*)(id, SEL, id, CGPoint))objc_msgSend)(system_send(system_class("NSCursor"), "alloc"),
-                                                                 system_selector("initWithImage:hotSpot:"), clear,
-                                                                 CGPointZero);
+                                                             system_selector("initWithSize:"), CGSizeMake(1.0, 1.0));
+    s_blank_cursor = ((id (*)(id, SEL, id, CGPoint))objc_msgSend)(
+        system_send(system_class("NSCursor"), "alloc"), system_selector("initWithImage:hotSpot:"), clear, CGPointZero);
     (void)system_send(clear, "release");
 }
 
@@ -1124,10 +1128,9 @@ unsigned int gui_system_areas(const GuiSystemAreasCfg *args)
             ((id (*)(id, SEL, unsigned long))objc_msgSend)(screens, system_selector("objectAtIndex:"), at);
         const CGRect area = system_rect(screen, "visibleFrame");
         // a screen's place and sides in pixels are far inside what an int counts
-        args->areas[put] = (CliWindowArea){(int)(area.origin.x * scale),
-                                           (int)((main_height - area.origin.y - area.size.height) * scale),
-                                           (unsigned int)(area.size.width * scale),
-                                           (unsigned int)(area.size.height * scale)};
+        args->areas[put] = (CliWindowArea){
+            (int)(area.origin.x * scale), (int)((main_height - area.origin.y - area.size.height) * scale),
+            (unsigned int)(area.size.width * scale), (unsigned int)(area.size.height * scale)};
         put += 1u;
     }
     system_pool_close(pool);
@@ -1255,9 +1258,9 @@ void gui_system_close(const GuiSystemCfg *args)
     }
     else
     {
-        (void)system_send_id(system_send(system_send(system_class("NSWorkspace"), "sharedWorkspace"),
-                                         "notificationCenter"),
-                             "removeObserver:", system->delegate);
+        (void)system_send_id(
+            system_send(system_send(system_class("NSWorkspace"), "sharedWorkspace"), "notificationCenter"),
+            "removeObserver:", system->delegate);
     }
     (void)system_send_id(system->window, "orderOut:", (id)NULL);
     (void)system_send(system->window, "close");
@@ -1332,12 +1335,12 @@ void gui_system_icon(const GuiSystemTitleIconCfg *args)
     memor.cpy(&(MemoriaCfg){.dst = s_icon_pixels, .src = icon->pixels, .bytes = pixels * sizeof(GuiColor)});
     const id pool = system_pool_open();
     const size_t row_bytes = (size_t)icon->width * sizeof(GuiColor);
-    const CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, s_icon_pixels, row_bytes * icon->height, NULL);
+    const CGDataProviderRef provider =
+        CGDataProviderCreateWithData(NULL, s_icon_pixels, row_bytes * icon->height, NULL);
     // the icon's alpha is straight, not multiplied into its colors
-    const CGImageRef image =
-        CGImageCreate(icon->width, icon->height, 8u, 32u, row_bytes, s_color_space,
-                      kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaFirst, provider, NULL, false,
-                      kCGRenderingIntentDefault);
+    const CGImageRef image = CGImageCreate(icon->width, icon->height, 8u, 32u, row_bytes, s_color_space,
+                                           kCGBitmapByteOrder32Little | (CGBitmapInfo)kCGImageAlphaFirst, provider,
+                                           NULL, false, kCGRenderingIntentDefault);
     CGDataProviderRelease(provider);
     if (image != NULL)
     {

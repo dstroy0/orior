@@ -986,9 +986,9 @@ EMBED_INLINE void editor_history_draw(const EditorCtx *args)
     // the author's name ends where a second name in brackets starts after it
     const char *const bracket =
         cellul.find(&(CatenaFinitaCfg){.src = author, .cap = CLI_POOL_BYTES, .other = " (", .other_cap = 3ULL});
-    const unsigned long long length = (bracket != NULL) ? (unsigned long long)(bracket - author)
-                                                        : cellul.len(&(CatenaFinitaCfg){.src = author,
-                                                                                         .cap = CLI_POOL_BYTES});
+    const unsigned long long length = (bracket != NULL)
+                                          ? (unsigned long long)(bracket - author)
+                                          : cellul.len(&(CatenaFinitaCfg){.src = author, .cap = CLI_POOL_BYTES});
     mmgr_line_put_n(&line, author, (length < GUI_EDITOR_HISTORY_AUTHOR) ? length : GUI_EDITOR_HISTORY_AUTHOR);
     mmgr_line_ch(&line, ' ');
     mmgr_line_decimal(&line, civil.year, 4u);
@@ -996,8 +996,8 @@ EMBED_INLINE void editor_history_draw(const EditorCtx *args)
     mmgr_line_decimal(&line, civil.month, 2u);
     mmgr_line_ch(&line, '-');
     mmgr_line_decimal(&line, civil.day, 2u);
-    const int left = args->place.x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
+    const int left = args->place.x + EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_GUTTER_BEFORE,
+                                                .scale = args->scale);
     const float width = (float)GUI_EDITOR_HISTORY_CELLS * args->cell;
     const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = args->place,
                                     .other = (GuiRect){left, args->place.y, (int)width, args->place.height});
@@ -1045,8 +1045,8 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
     if ((args->editor->path != NULL) &&
         EMBED_CALL(cli_breakpoints.has, CliBreakpointsCfg, .path = args->editor->path, .line = (unsigned int)line))
     {
-        const int side =
-            EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT, .scale = args->scale);
+        const int side = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT,
+                                    .scale = args->scale);
         const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_BREAKPOINT_GAP,
                                    .scale = args->scale);
         const GuiRect dot = {args->numbers_right - (int)(number_width + 0.5f) - gap - side,
@@ -1192,9 +1192,8 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
     if (args->editor->margin_line && (args->editor->margin != 0u))
     {
         const int margin_x = (int)(text_x + ((float)args->editor->margin * cell));
-        const GuiRect margin_rect =
-            EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = text_clip,
-                       .other = (GuiRect){margin_x, args->place.y, 1, args->place.height});
+        const GuiRect margin_rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = text_clip,
+                                               .other = (GuiRect){margin_x, args->place.y, 1, args->place.height});
         EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster, .rect = margin_rect,
                    .color = args->palette->line);
     }

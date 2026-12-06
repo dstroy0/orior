@@ -106,8 +106,8 @@ unsigned int cli_remote_mode_sent(unsigned int channel, const unsigned char *byt
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_out_turnstiles, address, &s_out,
                      stamp, &found);
-    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_out_turnstiles, address, &s_out,
-                     stamp, (void *)(embed_word)cell, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_out_turnstiles, address, &s_out, stamp,
+                     (void *)(embed_word)cell, &found);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_mode_wake);
     return CLI_REMOTE_QUEUED;
 }
@@ -127,8 +127,8 @@ static const CarcerMovableEntry *mode_out_taken(void)
     embed_u64 found = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_out_turnstiles, address, &s_out, stamp,
                      &popped, &found);
-    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_out_turnstiles, &s_out,
-                     stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_out_turnstiles, &s_out, stamp,
+                     &found);
     s_out_taken += 1u;
     // the sender that waits for the room of its place
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_out_wake);
@@ -152,8 +152,8 @@ static int mode_out_step(void)
         ModeOutHead head = {0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
-        unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(
-            (head.size != 0ULL) ? head.size : 1ULL, g_cli_remote_owner);
+        unsigned char *const bytes =
+            g_platform_guard->temporary_buf_alloc((head.size != 0ULL) ? head.size : 1ULL, g_cli_remote_owner);
         if (bytes == NULL)
         {
             s_out_waiting = cell;

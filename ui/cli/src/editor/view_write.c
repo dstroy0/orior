@@ -117,12 +117,12 @@ CliViewEdit *view_edit_cell(const ViewCtx *args)
 EMBED_INLINE const CarcerMovableEntry *view_edit_published(const ViewCtx *args)
 {
     const CliViewEditRetained retained = {args->made_read->from,
-                                      args->made_read->to,
-                                      args->made_read->end,
-                                      args->made_read->append_length,
-                                      args->made_read->consumed_length,
-                                      args->before,
-                                      NULL};
+                                          args->made_read->to,
+                                          args->made_read->end,
+                                          args->made_read->append_length,
+                                          args->made_read->consumed_length,
+                                          args->before,
+                                          NULL};
     const unsigned long long put_at = sizeof(retained);
     const unsigned long long consumed_at = put_at + args->made_read->append_length + 1ULL;
     const CarcerMovableEntry *const cell =

@@ -197,8 +197,8 @@ void cli_scripts_server_emit(const CliEachEventJsonSizeCfg *args)
     }
     memor.cpy(&(MemoriaCfg){.dst = json, .src = args->json, .bytes = (embed_word)args->size});
     json[args->size] = '\0';
-    ScriptsServerMessage *const message =
-        (ScriptsServerMessage *)g_platform_guard->persistent_buf_alloc(sizeof(ScriptsServerMessage), g_cli_scripts_owner);
+    ScriptsServerMessage *const message = (ScriptsServerMessage *)g_platform_guard->persistent_buf_alloc(
+        sizeof(ScriptsServerMessage), g_cli_scripts_owner);
     if (message == NULL)
     {
         g_platform_guard->buf_release(json, g_cli_scripts_owner);

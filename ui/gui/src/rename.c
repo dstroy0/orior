@@ -73,7 +73,8 @@ void gui_rename_open_empty(const GuiRenameCfg *args)
     {
         // the text goes in whole as the selection, which the first text typed replaces. The box opens empty where the
         // text does not fit it
-        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = sizeof(rename->text)});
+        const unsigned long long length =
+            cellul.len(&(CatenaFinitaCfg){.src = args->text, .cap = sizeof(rename->text)});
         if (length < sizeof(rename->text))
         {
             memor.cpy(&(MemoriaCfg){.dst = rename->text, .src = args->text, .bytes = (embed_word)length});
@@ -226,9 +227,9 @@ void gui_rename_draw(const GuiRenameCfg *args)
                          .color = args->palette->text_2, .clip = rename->rect);
     }
     const int field_y = y + label_row;
-    const int baseline = EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs,
-                                    .face = GUI_FACE_CODE, .size = size, .top = field_y,
-                                    .pixel_height = height - label_row);
+    const int baseline =
+        EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_CODE,
+                   .size = size, .top = field_y, .pixel_height = height - label_row);
     if (rename->selected && (rename->length != 0ULL))
     {
         EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = args->raster,

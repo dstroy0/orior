@@ -326,7 +326,8 @@ static void plugins_started(const CliEachPluginCfg *args)
 }
 
 // the place of the plugin's server reserved, as a job of the plugins ring. That is its own place where one runs or
-// starts, else a free place marked in use with the plugin's id and no server. CLI_SERVERS_PLUGINS where every place is in use
+// starts, else a free place marked in use with the plugin's id and no server. CLI_SERVERS_PLUGINS where every place is
+// in use
 static void plugins_reserved_job(void *context)
 {
     // Explicit cast reads the context as the look at the place
@@ -501,8 +502,8 @@ int cli_servers_plugin_notify(const CliServersErrMsgCfg *args)
 }
 
 // The servers that a change goes to: the change, and each server referenced with the name of the file's language for
-// it. The name is NULL where the server does not serve it. Each name is a copy in `names`, which a stop of its server does not change. Last,
-// their count
+// it. The name is NULL where the server does not serve it. Each name is a copy in `names`, which a stop of its server
+// does not change. Last, their count
 typedef struct
 {
     const CliPluginsChange *change;

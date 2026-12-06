@@ -129,8 +129,8 @@ static void serve_read(void *context)
 {
     CliRecordingReader *const reader = (CliRecordingReader *)context;
     const int open = EMBED_CALL(serve_lines, RecordingServeCtx, .reader = reader);
-    const int last =
-        (EMBED_CALL(embed_atomic_u32_table.fetch_sub, EmbedAtomicU32FetchSubCfg, .word = &s_readers, .value = 1u) == 1u);
+    const int last = (EMBED_CALL(embed_atomic_u32_table.fetch_sub, EmbedAtomicU32FetchSubCfg, .word = &s_readers,
+                                 .value = 1u) == 1u);
     if (!last)
     {
         return;

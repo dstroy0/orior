@@ -51,8 +51,7 @@ void cli_deploy_there_free(CliDeployWork *work)
     work->pool.used = 0ULL;
     work->pool.refused = 0;
     platform_text_ended(&work->listing);
-    g_platform_guard->buf_release(work->record.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->record.node));
+    g_platform_guard->buf_release(work->record.node, mmgr_owner_of_buf(platform_pool_series(), work->record.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->record),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
@@ -166,7 +165,7 @@ void cli_deploy_last_read(const CliDeployErrMsgIndexCtx *args)
     args->work->last = NULL;
     args->work->last_count = 0u;
     g_platform_guard->buf_release(args->work->record.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->work->record.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), args->work->record.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->work->record),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     char path[CLI_PATH_MAX_LEN];

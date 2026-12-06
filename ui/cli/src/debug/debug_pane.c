@@ -551,8 +551,8 @@ static void pane_emitted(const CliDebugEventCfg *args)
                                                                  .offset = sizeof(head) + head.name_length + 1ULL,
                                                                  .src = args->body,
                                                                  .bytes = head.body_length})) &&
-        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
-            .cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = sizeof(s_end)});
+        g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = cell, .offset = bytes - 1ULL, .src = &s_end, .bytes = sizeof(s_end)});
     if (!written)
     {
         (void)g_platform_guard->movable_buf_release(cell, g_cli_debug_pane_owner);
@@ -572,8 +572,8 @@ static void pane_emitted(const CliDebugEventCfg *args)
     // Explicit cast carries the token of the cell as the place that the passes enter at, and as the job of the place
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)cell;
     embed_u64 found = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_event_turnstiles, address,
-                     &s_events, stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_event_turnstiles, address, &s_events,
+                     stamp, &found);
     (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_event_turnstiles, address, &s_events,
                      stamp, (void *)(embed_word)cell, &found);
     if (g_cli_debug_pane.woken != NULL)
@@ -654,15 +654,15 @@ int cli_debug_pane_step(const CliDebugPaneViewCfg *args)
     int changed = 0;
     for (const CarcerMovableEntry *cell = pane_event_taken(); cell != NULL; cell = pane_event_taken())
     {
-        // the event's head read first, then the cell whole into one cell of this call, its name and body with their ends
+        // the event's head read first, then the cell whole into one cell of this call, its name and body with their
+        // ends
         PaneEventHead head = {0ULL, 0ULL, 0ULL};
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = &head, .bytes = sizeof(head)});
         const unsigned long long bytes = sizeof(head) + head.name_length + 1ULL + head.body_length + 1ULL;
         char *const read = g_platform_guard->temporary_buf_alloc(bytes, g_cli_debug_pane_owner);
-        if ((read != NULL) &&
-            g_platform_guard->movable_buf_read(
-                &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
+        if ((read != NULL) && g_platform_guard->movable_buf_read(
+                                  &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .dst = read, .bytes = bytes}))
         {
             changed = EMBED_CALL(pane_event, DebugPaneCtx, .session = head.session, .event = read + sizeof(head),
                                  .body = read + sizeof(head) + head.name_length + 1ULL, .size = head.body_length,

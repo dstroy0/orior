@@ -117,8 +117,8 @@ static void cli_thread_job_released(embed_u32 ticket, void (*run)(CliThread *thr
     {
         run(thread);
     }
-    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_job_turnstiles, &s_jobs,
-                     stamp, &found);
+    (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_job_turnstiles, &s_jobs, stamp,
+                     &found);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_job_wake);
 }
 

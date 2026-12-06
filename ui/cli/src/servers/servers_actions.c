@@ -179,14 +179,14 @@ int cli_servers_actions(const CliServersActionsCfg *args)
         }
     }
     const int retained = (array != CLI_JSON_NONE) &&
-                     EMBED_CALL(cli_json_tree_stored.json_stored, CliJsonTreeStoredCfg, .json_read = &read_state.json,
-                                .stored = &s_actions, .owner = g_cli_servers_owner);
+                         EMBED_CALL(cli_json_tree_stored.json_stored, CliJsonTreeStoredCfg,
+                                    .json_read = &read_state.json, .stored = &s_actions, .owner = g_cli_servers_owner);
     s_actions_array = array;
     VerbaLinea actions_path_line = {s_actions_path, sizeof(s_actions_path), 0ULL};
     mmgr_line_put(&actions_path_line, args->path);
     (void)mmgr_line_finish(&actions_path_line);
     g_platform_guard->buf_release(read_state.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read_state.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), read_state.json.node));
     return retained ? titles : 0;
 }
 
@@ -300,7 +300,7 @@ int cli_servers_act(const CliServersActionsCfg *args)
             mmgr_line_put(args->err_msg, cli_message("servers-actions.quick-fix-no-edit"));
         }
         g_platform_guard->buf_release(resolved.json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), resolved.json.node));
+                                      mmgr_owner_of_buf(platform_pool_series(), resolved.json.node));
     }
     g_platform_guard->buf_release(json.node, g_cli_servers_owner);
     return done;

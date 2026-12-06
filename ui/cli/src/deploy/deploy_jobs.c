@@ -125,8 +125,7 @@ void cli_deploy_jobs(const CliCatalogRootCfg *args)
         EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = args->catalog, .type_u32 = CLI_ARG_VALUE,
                    .a = "gone there", .b = NULL, .c = NULL, .d = NULL, .separated = 0);
     }
-    g_platform_guard->buf_release(tree->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), tree->json.node));
+    g_platform_guard->buf_release(tree->json.node, mmgr_owner_of_buf(platform_pool_series(), tree->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&tree->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(tree, g_cli_deploy_owner);

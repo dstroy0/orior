@@ -5,7 +5,6 @@
 // holds one. The references found go into one table in one movable cell. That is a record a file and a record a
 // reference, then the paths and the lines' texts. A rename edits each file's view, from the file's last reference to
 // its first. Thus each earlier place stays where the tree read it
-#include "references.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
@@ -15,6 +14,7 @@
 #include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
+#include "references.h"
 #include "symbols.h"
 
 // the max bytes the paths, the texts and the records each grow to as the tree answers

@@ -23,8 +23,8 @@ typedef struct
 // the bytes that the call writes a match's template in
 
 // A search's work state, a cell that each call takes and gives back. Thus searches on more than one thread at a time
-// share none of it. It holds the code's tokens and the pattern's parts, each part's hole, the holes and the matcher. The
-// tokens' and the holes' lists go after it in the same cell, as long as the code and the pattern are in bytes
+// share none of it. It holds the code's tokens and the pattern's parts, each part's hole, the holes and the matcher.
+// The tokens' and the holes' lists go after it in the same cell, as long as the code and the pattern are in bytes
 typedef struct
 {
     unsigned int *hole_of;
@@ -79,7 +79,8 @@ EMBED_INLINE unsigned int search_pattern(const ShapeSearchCtx *args)
     unsigned long long size = args->size;
     args->work_state->holes.count = 0u;
     if (!EMBED_CALL(cli_shape_languages_internal.tokens, CliShapeLanguagesCtx, .language = language,
-                    .src = args->pattern, .size = size, .tokens = &args->work_state->parts, .holes = &args->work_state->holes))
+                    .src = args->pattern, .size = size, .tokens = &args->work_state->parts,
+                    .holes = &args->work_state->holes))
     {
         return 0u;
     }
@@ -126,8 +127,9 @@ EMBED_INLINE void search_fill(const ShapeSearchCtx *args)
         const char *const colon =
             memor.chr(&(MemoriaCfg){.src = after, .val = ':', .bytes = (embed_word)(close - after)});
         const unsigned long long name_size = (unsigned long long)(((colon != NULL) ? colon : close) - after);
-        const unsigned int bound = EMBED_CALL(cli_shape_internal.bind, CliShapeCtx,
-                                              .matcher_read = &args->work_state->matcher, .name = after, .size = name_size);
+        const unsigned int bound =
+            EMBED_CALL(cli_shape_internal.bind, CliShapeCtx, .matcher_read = &args->work_state->matcher, .name = after,
+                       .size = name_size);
         if (bound == CLI_SHAPE_HOLES)
         {
             mmgr_line_ch(args->out, '$');
@@ -200,16 +202,16 @@ void cli_shape_search(const CliShapeLanguagesCfg *args)
         (args->size < CLI_SHAPE_TOKENS) ? ((unsigned int)args->size + 1u) : CLI_SHAPE_TOKENS;
     const unsigned int part_capacity =
         ((to - from) < CLI_SHAPE_PATTERN) ? ((unsigned int)(to - from) + 1u) : CLI_SHAPE_PATTERN;
-    CliShapeSearchWorkState *const work_state = EMBED_CALL(search_work_state_alloc, ShapeSearchCtx,
-                                                           .code_capacity = code_capacity, .part_capacity = part_capacity);
+    CliShapeSearchWorkState *const work_state = EMBED_CALL(
+        search_work_state_alloc, ShapeSearchCtx, .code_capacity = code_capacity, .part_capacity = part_capacity);
     if (work_state == NULL)
     {
         return;
     }
     work_state->matcher.pattern = pattern + from;
-    work_state->matcher.part_count = EMBED_CALL(search_pattern, ShapeSearchCtx, .work_state = work_state,
-                                                .language = args->language, .pattern = pattern + from,
-                                                .size = to - from);
+    work_state->matcher.part_count =
+        EMBED_CALL(search_pattern, ShapeSearchCtx, .work_state = work_state, .language = args->language,
+                   .pattern = pattern + from, .size = to - from);
     work_state->matcher.hole_of = work_state->hole_of;
     work_state->matcher.holes = &work_state->holes;
     if ((work_state->matcher.part_count == 0u) ||

@@ -96,8 +96,8 @@ EMBED_INLINE void breakpoints_written(const BreakpointsCtx *args)
         for (unsigned int at = file; at < s_count; at += 1u)
         {
             const CliBreakpoint *const one = &s_breakpoints[at];
-            if (!cellul.eq(&(CatenaFinitaCfg){.src = one->path, .other = s_breakpoints[file].path,
-                                               .cap = CLI_PATH_MAX_LEN}))
+            if (!cellul.eq(
+                    &(CatenaFinitaCfg){.src = one->path, .other = s_breakpoints[file].path, .cap = CLI_PATH_MAX_LEN}))
             {
                 continue;
             }
@@ -203,14 +203,14 @@ EMBED_INLINE int breakpoints_staged(const BreakpointsCtx *args)
             char *const outs[3] = {staged->condition, staged->hits, staged->log};
             for (unsigned int field = 0u; whole && (field < 3u); field += 1u)
             {
-                whole = EMBED_CALL(breakpoints_copied, BreakpointsCtx,
-                                   .text = EMBED_CALL(cli_debug_json_node_fallback_internal.text,
-                                                      CliDebugJsonNodeFallbackCtx, .json = json,
-                                                      .node = EMBED_CALL(cli_json_tree_object.json_member,
-                                                                         CliJsonTreeObjectCfg, .json_read = json,
-                                                                         .object = one, .name = s_names[field]),
-                                                      .fallback = ""),
-                                   .capacity = s_caps[field], .out = outs[field], .err_msg = args->err_msg);
+                whole = EMBED_CALL(
+                    breakpoints_copied, BreakpointsCtx,
+                    .text = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
+                                       .json = json,
+                                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                                          .json_read = json, .object = one, .name = s_names[field]),
+                                       .fallback = ""),
+                    .capacity = s_caps[field], .out = outs[field], .err_msg = args->err_msg);
             }
             if (!whole)
             {
@@ -269,19 +269,19 @@ void cli_breakpoints_begin(const CliBreakpointsCfg *args)
     }
     // the saved text copied out of the entries for this call alone: a cell of the temporary tier
     const unsigned long long size = cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = key});
-    char *const text =
-        (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_debug_owner) : NULL;
-    const char *const saved =
-        (text != NULL) ? cli_state_entry_value(&(CliStateEntryCfg){
-                             .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
-                       : NULL;
+    char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_debug_owner) : NULL;
+    const char *const saved = (text != NULL)
+                                  ? cli_state_entry_value(&(CliStateEntryCfg){
+                                        .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
+                                  : NULL;
     if (saved != NULL)
     {
         char why[CLI_ERR_MSG_MAX_LEN];
         VerbaLinea err_msg = {why, sizeof(why), 0ULL};
-        (void)cli_breakpoints_read(&(CliBreakpointsCfg){
-            .text = saved, .size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}),
-            .err_msg = &err_msg});
+        (void)cli_breakpoints_read(
+            &(CliBreakpointsCfg){.text = saved,
+                                 .size = cellul.len(&(CatenaFinitaCfg){.src = saved, .cap = size + 1ULL}),
+                                 .err_msg = &err_msg});
     }
     g_platform_guard->buf_release(text, g_cli_debug_owner);
 }
@@ -294,8 +294,7 @@ int cli_breakpoints_toggle(const CliBreakpointsCfg *args)
         (void)cli_breakpoints_remove(args);
         return 0;
     }
-    return cli_breakpoints_set(&(CliBreakpointsCfg){
-               .path = args->path, .line = args->line, .err_msg = args->err_msg})
+    return cli_breakpoints_set(&(CliBreakpointsCfg){.path = args->path, .line = args->line, .err_msg = args->err_msg})
                ? 1
                : -1;
 }

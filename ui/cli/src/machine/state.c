@@ -89,8 +89,7 @@ unsigned int cli_state_map_read(const CliStateJsonCtx *args)
         return root;
     }
     // an empty object in a tree of its own, with the capacity over requested
-    g_platform_guard->buf_release(args->json->node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->json->node));
+    g_platform_guard->buf_release(args->json->node, mmgr_owner_of_buf(platform_pool_series(), args->json->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = args->json,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return EMBED_CALL(cli_json_tree_nodes_max.json_reserve, CliJsonTreeNodesMaxCfg, .json = args->json,
@@ -590,8 +589,8 @@ int cli_state_value_save(const CliStateValueCfg *args)
     }
     else
     {
-        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes,
-                   .text = args->value, .length = value_size);
+        EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &changes, .text = args->value,
+                   .length = value_size);
     }
     mmgr_line_ch(&changes, '}');
     const int saved =

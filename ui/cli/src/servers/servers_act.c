@@ -186,8 +186,8 @@ int cli_servers_edits_write(const CliServersEditsCfg *args)
 }
 
 // The edits that servers asked the window to write, until its step takes them: one JSON array of each file's edits, on
-// the movable tier. The array is empty until its first add. A reading thread adds to it and the window's thread takes it,
-// each as a job of the edits' ring
+// the movable tier. The array is empty until its first add. A reading thread adds to it and the window's thread takes
+// it, each as a job of the edits' ring
 static CliJobRing s_edits_jobs = CLI_JOB_RING_INIT(s_edits_jobs);
 static PlatformText s_edits_waiting;
 static int s_edits_begun;

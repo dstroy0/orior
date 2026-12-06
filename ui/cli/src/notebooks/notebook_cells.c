@@ -165,8 +165,8 @@ EMBED_INLINE int ring_put(const NotebookCellsCtx *args)
 }
 
 // The message of `size` bytes of `text` from the kernel's receiver, in a movable cell of its own with its size. The
-// call pushes the cell on the ring of the messages under the next ticket. The receiver waits while the place of the ticket
-// holds the ticket of one lap before. 1, or 0 where the cells cannot meet it, the message lost
+// call pushes the cell on the ring of the messages under the next ticket. The receiver waits while the place of the
+// ticket holds the ticket of one lap before. 1, or 0 where the cells cannot meet it, the message lost
 EMBED_INLINE int message_sent(const NotebookCellsCtx *args)
 {
     CliNotebookModel *const model = args->model;
@@ -230,8 +230,8 @@ EMBED_INLINE const CarcerMovableEntry *message_taken(const NotebookCellsCtx *arg
 // every message that waits on the ring of the messages popped and its cell given back, unread
 EMBED_INLINE void messages_dropped(const NotebookCellsCtx *args)
 {
-    for (const CarcerMovableEntry *cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = args->model); cell != NULL;
-         cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = args->model))
+    for (const CarcerMovableEntry *cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = args->model);
+         cell != NULL; cell = EMBED_CALL(message_taken, NotebookCellsCtx, .model = args->model))
     {
         (void)g_platform_guard->movable_buf_release(cell, g_cli_notebook_open_owner);
     }

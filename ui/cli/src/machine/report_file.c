@@ -135,9 +135,9 @@ EMBED_INLINE const char *cli_on_strike(const ReportFileCtx *args)
     return (mmgr_line_finish(&into->line) != 0ULL) ? into->cell : "";
 }
 
-// the report struck as `report`, filed through the reporter's GitHub CLI, in a job that files reports. Where its error is
-// already an open issue, it files as nothing. 1 with `filed` set, or 0 where the CLI holds no sign-in or did not file
-// it
+// the report struck as `report`, filed through the reporter's GitHub CLI, in a job that files reports. Where its error
+// is already an open issue, it files as nothing. 1 with `filed` set, or 0 where the CLI holds no sign-in or did not
+// file it
 EMBED_INLINE int cli_file_by_gh(const ReportFileCtx *args)
 {
     const CliReport *report = args->report;

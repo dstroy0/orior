@@ -136,9 +136,10 @@ static void cli_shell_read_stored(void *context)
     const ToolchainsShellRead *const retained = (const ToolchainsShellRead *)context;
     if (retained->read)
     {
-        memor.cpy(&(MemoriaCfg){.dst = s_shell_path,
-                                .src = retained->text,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = retained->text, .cap = CLI_POOL_BYTES}) + 1u});
+        memor.cpy(
+            &(MemoriaCfg){.dst = s_shell_path,
+                          .src = retained->text,
+                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = retained->text, .cap = CLI_POOL_BYTES}) + 1u});
         s_shell_read = 1;
     }
     s_shell_ended = 1;

@@ -32,7 +32,7 @@ static CliFsEvents s_watch;
 
 // the events that tell the record lost: the system dropped events, or a folder needs a read of all under it
 #define CLI_FSEVENTS_LOST                                                                                              \
-    (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped |                                    \
+    (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped |                                     \
      kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged)
 // the events of a path that came in: made, or moved in under its new name
 #define CLI_FSEVENTS_CAME (kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRenamed)
@@ -117,10 +117,10 @@ int cli_watch_system_start(const CliRootContextCtx *args)
     s_watch.emit = args->emit;
     s_watch.context = args->context;
     FSEventStreamContext context = {0, NULL, NULL, NULL, NULL};
-    s_watch.stream = FSEventStreamCreate(
-        kCFAllocatorDefault, cli_fsevents_answered, &context, watched, kFSEventStreamEventIdSinceNow,
-        CLI_FSEVENTS_LATENCY,
-        kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot);
+    s_watch.stream = FSEventStreamCreate(kCFAllocatorDefault, cli_fsevents_answered, &context, watched,
+                                         kFSEventStreamEventIdSinceNow, CLI_FSEVENTS_LATENCY,
+                                         kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer |
+                                             kFSEventStreamCreateFlagWatchRoot);
     CFRelease(watched);
     if (s_watch.stream == NULL)
     {

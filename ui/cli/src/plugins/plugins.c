@@ -543,11 +543,11 @@ static unsigned int cli_languages_grammar_found(const CarcerMovableEntry *pairs,
     const unsigned long long wanted_bytes =
         cellul.len(&(CatenaFinitaCfg){.src = wanted, .cap = CLI_NAME_MAX_LEN}) + 1ULL;
     unsigned int at = 0u;
-    while ((at < head->grammars) &&
-           (g_platform_guard->movable_buf_compare(&(CarcerMovableCfg){.cell = pairs,
-                                                                     .offset = CLI_LANGUAGE_GRAMMAR_AT(head->count, at),
-                                                                     .src = wanted,
-                                                                     .bytes = wanted_bytes}) != 0))
+    while ((at < head->grammars) && (g_platform_guard->movable_buf_compare(
+                                         &(CarcerMovableCfg){.cell = pairs,
+                                                             .offset = CLI_LANGUAGE_GRAMMAR_AT(head->count, at),
+                                                             .src = wanted,
+                                                             .bytes = wanted_bytes}) != 0))
     {
         at += 1u;
     }
@@ -647,9 +647,8 @@ static void cli_languages_ready(void)
     const CarcerMovableEntry *const built = cli_languages_built();
     embed_atomic_word_value none = 0u;
     // the atomic word holds the integer of the token's address
-    if ((built != NULL) &&
-        !EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_languages, .expected = &none,
-                    .value = (embed_atomic_word_value)(embed_word)built))
+    if ((built != NULL) && !EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_languages,
+                                       .expected = &none, .value = (embed_atomic_word_value)(embed_word)built))
     {
         (void)g_platform_guard->movable_buf_release(built, g_cli_plugins_owner);
     }

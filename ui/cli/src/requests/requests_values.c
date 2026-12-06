@@ -103,7 +103,7 @@ EMBED_INLINE unsigned int values_read(const RequestsValuesCtx *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea read_err_msg = {why, sizeof(why), 0ULL};
     g_platform_guard->buf_release(args->environments->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->environments->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), args->environments->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     const unsigned int object =
@@ -288,7 +288,7 @@ int cli_requests_environments(const CliRequestsTextCfg *args)
     environments->names.used = 0ULL;
     environments->names.count = 0u;
     g_platform_guard->buf_release(environments->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return list_entries;
@@ -373,7 +373,7 @@ int cli_requests_values(const CliRequestsErrMsgRootCtx *args)
         at += 1u;
     }
     g_platform_guard->buf_release(environments->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (!fits)
@@ -419,7 +419,7 @@ int cli_requests_verifies(const CliRequestsErrMsgRootCtx *args)
         at += 1u;
     }
     g_platform_guard->buf_release(environments->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return verifies;
@@ -568,7 +568,7 @@ int cli_requests_private_init(const CliRequestsTextCfg *args)
     environments->names.used = 0ULL;
     environments->names.count = 0u;
     g_platform_guard->buf_release(environments->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), environments->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&environments->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     if (failed != NULL)

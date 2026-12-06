@@ -323,8 +323,8 @@ typedef struct
 int cli_files_ranked_find(const CliFilesRootRowsCfg *args);
 int cli_files_ranked_at(const CliFilesRankedAtCfg *args);
 // How a search reads its query: case as given or not, whole words only or not, and a regular expression or the text.
-// Last, whether the query is a pattern of code with placeholders, as code/shape.h reads one. A pattern matches each file
-// in the file's own language, and it takes the place of the regular expression
+// Last, whether the query is a pattern of code with placeholders, as code/shape.h reads one. A pattern matches each
+// file in the file's own language, and it takes the place of the regular expression
 typedef struct
 {
     int match_case;

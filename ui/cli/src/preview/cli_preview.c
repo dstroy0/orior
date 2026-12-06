@@ -8,8 +8,8 @@
 // A look reads the view's text through the document store, and sets it out again only where it differs from the last
 // text set out. A binary search over the blocks' starts finds a block. They are in order by top and by line, as the
 // layout sets them out in the source's order.
-#include "preview.h"
 #include "embed_types.h"
+#include "preview.h"
 
 #include "../editor/document.h"
 #include "../editor/view.h"

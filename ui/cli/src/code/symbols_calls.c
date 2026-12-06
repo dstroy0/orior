@@ -261,7 +261,7 @@ EMBED_INLINE void calls_file_released(const SymbolsCallsCtx *args)
     if (args->file_out->mapped && (args->file_out->text != NULL))
     {
         g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->file_out->text),
-                                                 g_cli_code_owner);
+                                      g_cli_code_owner);
     }
     else
     {

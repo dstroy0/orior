@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // dbgrid.c: the Database tool's grid drawn over the editor from the CLI's columns, rows and cells. The code draws the
-// rows in the window of the scroll alone, and tells the grid which rows it shows. The wheel and the keys scroll the rows
-// or go to the CLI's grid
+// rows in the window of the scroll alone, and tells the grid which rows it shows. The wheel and the keys scroll the
+// rows or go to the CLI's grid
 #include "dbgrid.h"
 
 #include "../../cli/src/command_line/cli_internal.h"

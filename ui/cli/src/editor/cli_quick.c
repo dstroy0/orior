@@ -6,8 +6,8 @@
 //
 // The call reads the menus' commands once into a cell with their size. It finds the best rows of a type in one pass,
 // into a bounded list in score order. A binary search finds a row's place in it.
-#include "quick.h"
 #include "embed_types.h"
+#include "quick.h"
 
 #include "../code/symbols.h"
 #include "../command_line/cli_internal.h"

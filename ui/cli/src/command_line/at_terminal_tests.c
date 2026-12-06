@@ -27,8 +27,8 @@ typedef struct
 #define CLI_AT_TERMINAL_TRANSFERRED (8ULL << 20u)
 
 // What one run of tests reported, a record of the call that runs it. That is the failed tests and the coverage,
-// each a line, and the counts once it finishes. Then whether the counts are good, and whether it finished, an atomic word
-// that the thread of the events stores after the rest. The waiter waits on the wake
+// each a line, and the counts once it finishes. Then whether the counts are good, and whether it finished, an atomic
+// word that the thread of the events stores after the rest. The waiter waits on the wake
 typedef struct
 {
     CliTestLines failed;
@@ -482,7 +482,7 @@ static int at_terminal_alloc_into(const CliAtTerminalCountCfg *args, CliTransfer
                                              .number_count = 1u});
         }
         g_platform_guard->buf_release(consumed_tree.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), consumed_tree.node));
+                                      mmgr_owner_of_buf(platform_pool_series(), consumed_tree.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&consumed_tree),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     }

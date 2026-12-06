@@ -333,7 +333,7 @@ int platform_program_processor_time(const PlatformProgram *program, unsigned lon
 #endif
 
 // 1 where this system builds a box: it has the seccomp calls that the filters name and the calls of Landlock
-#if defined(PLATFORM_FILTER_ARCH) && defined(LINUX_CALL_CLONE3) && defined(LINUX_CALL_IO_URING_SETUP) &&                           \
+#if defined(PLATFORM_FILTER_ARCH) && defined(LINUX_CALL_CLONE3) && defined(LINUX_CALL_IO_URING_SETUP) &&               \
     defined(LINUX_CALL_LANDLOCK_CREATE_RULESET) && defined(LANDLOCK_CREATE_RULESET_VERSION)
 #define PLATFORM_BOXES 1
 #else
@@ -657,7 +657,8 @@ static int platform_box_rooted(void)
     flags.attr_set = MOUNT_ATTR_RDONLY | MOUNT_ATTR_NOSUID | MOUNT_ATTR_NODEV | MOUNT_ATTR_NOEXEC;
     return (kernel_chdir(PLATFORM_BOX_MOUNT_ROOT) == 0) &&
            (linux_answered(linux_call6(LINUX_CALL_PIVOT_ROOT, (long)("."), (long)("."), 0L, 0L, 0L, 0L)) == 0L) &&
-           (linux_answered(linux_call6(LINUX_CALL_UMOUNT2, (long)("."), (long)(LINUX_MNT_DETACH), 0L, 0L, 0L, 0L)) == 0) &&
+           (linux_answered(linux_call6(LINUX_CALL_UMOUNT2, (long)("."), (long)(LINUX_MNT_DETACH), 0L, 0L, 0L, 0L)) ==
+            0) &&
            (kernel_chdir("/") == 0) &&
            (linux_answered(linux_call6(LINUX_CALL_MOUNT_SETATTR, (long)(KERNEL_AT_FDCWD), (long)("/"), (long)(0u),
                                        (long)(&flags), (long)(sizeof(flags)), 0L)) == 0L);

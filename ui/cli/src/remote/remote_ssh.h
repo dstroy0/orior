@@ -42,9 +42,9 @@ typedef struct CliRemoteSshCfg CliRemoteSshCfg;
 //
 // A new exchange of keys runs within the session, as RFC 4253 states it in section 9. The server starts one with its
 // offer, and the client starts one after `rekey_bytes` bytes or CLI_SSH_REKEY_MS with the same keys. The keys of the
-// exchange wait in `next_out` and `next_in`, and each way takes its new keys at its own NEWKEYS. From the client's offer
-// to its NEWKEYS, `exchanging` is 1 and the client sends only the messages of the exchange. The answers that it owes
-// then wait in `owed_requests` and `owed_channel`
+// exchange wait in `next_out` and `next_in`, and each way takes its new keys at its own NEWKEYS. From the client's
+// offer to its NEWKEYS, `exchanging` is 1 and the client sends only the messages of the exchange. The answers that it
+// owes then wait in `owed_requests` and `owed_channel`
 typedef struct
 {
     char host[256];

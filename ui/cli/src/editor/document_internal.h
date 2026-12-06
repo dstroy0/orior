@@ -69,8 +69,8 @@ typedef struct
 // go. The store holds as many texts as the cells meet.
 //
 // The walk colors the lines of a text inside its jobs of the store. A coloring claims lines, colors copies of them, and
-// puts what it found in, all in one job. For that the text saves the serial that its lines and states are at. A paged text is a branch that the walk reads through the pages, and the pages hold the text
-// under the same key
+// puts what it found in, all in one job. For that the text saves the serial that its lines and states are at. A paged
+// text is a branch that the walk reads through the pages, and the pages hold the text under the same key
 typedef struct CliStoredText
 {
     int reserved;
@@ -145,8 +145,8 @@ typedef struct CliStoredText
     unsigned long long serial;
     // A count that moves each time the colorer puts colors into the text, or the store puts the file of the last commit
     // beside it. A reader that saw the same count sees the same colors and the same marks against the last commit. The
-    // thread of the view reads it outside the jobs of the store. Thus it is atomic. It wraps, and a reader tests it for a change
-    // alone
+    // thread of the view reads it outside the jobs of the store. Thus it is atomic. It wraps, and a reader tests it for
+    // a change alone
     embed_atomic_u32 colors_serial;
     // How many colorings and walks hold it across the coloring that they give back to their callers. Then whether its
     // holder let it go while one did. Its cells go back as the last ends

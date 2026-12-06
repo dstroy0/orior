@@ -396,8 +396,7 @@ static void run_free(CliDeployRun *run)
 {
     run->pool.used = 0ULL;
     run->pool.refused = 0;
-    g_platform_guard->buf_release(run->tree.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), run->tree.json.node));
+    g_platform_guard->buf_release(run->tree.json.node, mmgr_owner_of_buf(platform_pool_series(), run->tree.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&run->tree.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     run->tree.pool.used = 0ULL;

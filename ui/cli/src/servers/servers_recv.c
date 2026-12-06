@@ -134,7 +134,7 @@ EMBED_INLINE void recv_edit(const ServersRecvCtx *args)
     }
     platform_text_ended(&edits);
     g_platform_guard->buf_release(read_state_read->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }
@@ -247,7 +247,7 @@ EMBED_INLINE void recv_configuration(const ServersRecvCtx *args)
     }
     mmgr_line_ch(args->answer, ']');
     g_platform_guard->buf_release(read_state_read->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), read_state_read->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&read_state_read->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }

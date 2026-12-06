@@ -37,8 +37,7 @@ static CliCheckWorkState *checkers_work_taken(void)
 // the manifest read into the work state, the one read before given back: its array of toolchains
 static unsigned int cli_manifest(CliCheckWorkState *work)
 {
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return EMBED_CALL(cli_toolchains_json_nodes_more.manifest, CliToolchainsJsonNodesMoreCfg, .json_out = &work->json,
@@ -155,8 +154,7 @@ int cli_checkers_by_name(const CliCheckersNameCfg *args)
                               .bytes = cellul.len(&(CatenaFinitaCfg){.src = tool_id, .cap = CLI_POOL_BYTES}) + 1u});
         }
     }
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work, g_cli_toolchains_owner);
@@ -178,8 +176,7 @@ int cli_checkers_reads_tree(const CliCheckersCfg *args)
                                 .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                    .json_read = &work->json, .object = spec, .name = "tree"),
                                 .type = CFG_JSON_ARRAY);
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work, g_cli_toolchains_owner);
@@ -201,8 +198,7 @@ int cli_checkers_reads_input(const CliCheckersCfg *args)
                                  .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                     .json_read = &work->json, .object = spec, .name = "stdin"),
                                  .type = CFG_JSON_TRUE);
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work, g_cli_toolchains_owner);
@@ -237,8 +233,7 @@ int cli_checkers_checks(const CliCheckersCfg *args)
         checks = (one != NULL) &&
                  (cellul.eq(&(CatenaFinitaCfg){.src = one, .other = args->language, .cap = CLI_POOL_BYTES}));
     }
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work, g_cli_toolchains_owner);
@@ -435,8 +430,7 @@ int cli_checkers_check_file(const CliCheckersOutCfg *args)
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
                                          .count = 1u});
-        g_platform_guard->buf_release(work->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+        g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work, g_cli_toolchains_owner);
@@ -484,8 +478,7 @@ int cli_checkers_check_file(const CliCheckersOutCfg *args)
                    .first = 1);
         EMBED_CALL(cli_findings_write, CheckersCtx, .work = work, .out = args->out);
     }
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work, g_cli_toolchains_owner);
@@ -510,8 +503,7 @@ int cli_checkers_check_tree(const CliCheckersOutCfg *args)
                     .type = CFG_JSON_ARRAY))
     {
         mmgr_line_put(args->out, "[]");
-        g_platform_guard->buf_release(work->json.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+        g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         g_platform_guard->buf_release(work, g_cli_toolchains_owner);
@@ -524,8 +516,7 @@ int cli_checkers_check_tree(const CliCheckersOutCfg *args)
     {
         EMBED_CALL(cli_findings_write, CheckersCtx, .work = work, .out = args->out);
     }
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work, g_cli_toolchains_owner);

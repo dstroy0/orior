@@ -146,7 +146,8 @@ EMBED_INLINE GuiRect database_button(const DatabaseCtx *args)
 EMBED_INLINE int database_label_draw(const DatabaseCtx *args)
 {
     const GuiPaneCfg *const pane = args->pane;
-    const int left = args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
+    const int left =
+        args->rect.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_PAD_LEFT);
     const int column = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_DATABASE_LABEL);
     (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = pane, .clipped = 1, .face = GUI_FACE_HEAD,
                      .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)left, .text = args->row->text,
@@ -205,8 +206,9 @@ static void database_row_draw(const GuiPaneCfg *args)
         {
             EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args,
                        .rect = (GuiRect){rect.x + pad, rect.y + 1, rect.width - (2 * pad), rect.height - 2},
-                       .text = prompt->secret ? dots : prompt->text, .length = prompt->secret ? hidden.at : prompt->length,
-                       .placeholder = "", .keys = 1, .right = rect.x + rect.width - pad);
+                       .text = prompt->secret ? dots : prompt->text,
+                       .length = prompt->secret ? hidden.at : prompt->length, .placeholder = "", .keys = 1,
+                       .right = rect.x + rect.width - pad);
             return;
         }
         (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args,
@@ -293,10 +295,10 @@ static int database_press(const GuiPaneCfg *args)
         {
             const GuiRect button =
                 EMBED_CALL(database_button, DatabaseCtx, .pane = args, .row = &row, .rect = rect, .which = at);
-            choice = EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = button, .x = args->x,
-                                .y = args->y)
-                         ? at
-                         : choice;
+            choice =
+                EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = button, .x = args->x, .y = args->y)
+                    ? at
+                    : choice;
         }
     }
     const int keys =

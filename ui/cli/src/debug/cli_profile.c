@@ -3,7 +3,6 @@
 // cli_profile.c: a profile run. The code starts the program under the shim, here or by `ssh` on another machine, and
 // gives the shim on its input. It reports each line that the program writes as output or as the counts so far, and it
 // reports the program's end
-#include "profile.h"
 #include "../command_line/callback_cfg.h"
 #include "../command_line/cli_internal.h"
 #include "../messages/messages.h"
@@ -13,6 +12,7 @@
 #include "../toolchains/toolchains.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
+#include "profile.h"
 
 // A profile: where it reports, its process, and whether a wait on it is still due. Also the code that the shim reported
 // the program ended with. Last, its readers. The reader of its output runs on a thread of its own. The reader of its
@@ -49,7 +49,8 @@ static embed_word s_stamps[CLI_PROFILES];
 static CliProfile *s_running;
 static CliWake s_wake = CLI_WAKE_INIT;
 
-// The places as a ticket ring of embedded_types, one place for each profile, behind its turnstiles. Then the next ticket
+// The places as a ticket ring of embedded_types, one place for each profile, behind its turnstiles. Then the next
+// ticket
 EMBED_STATIC_ASSERT((CLI_PROFILES & (CLI_PROFILES - 1u)) == 0u, "CLI_PROFILES must be a power of two");
 static EmbedTicketRingSlot s_place_slots[CLI_PROFILES];
 static EmbedTicketRing s_place_ring = {.mask = CLI_PROFILES - 1u, .slots = s_place_slots};

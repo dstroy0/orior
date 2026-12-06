@@ -172,6 +172,5 @@ const char *cli_test_file_read(const CliTestRunsPathCtx *args)
 
 void cli_test_file_let_go(const CliTestRunsTextWorkerCtx *args)
 {
-    g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->text),
-                                             g_cli_tests_owner);
+    g_platform_guard->buf_release((void *)(embed_word)((const unsigned char *)args->text), g_cli_tests_owner);
 }

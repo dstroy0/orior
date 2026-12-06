@@ -49,8 +49,7 @@ EMBED_INLINE const char *cli_first(const RunnerCommandCtx *args)
 EMBED_INLINE const char *cli_for_bash(const RunnerCommandCtx *args)
 {
     // a value comes from the command line or a form, whose length nothing else bounds
-    const unsigned long long length =
-        cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_PATH_MAX_LEN * 4u});
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_PATH_MAX_LEN * 4u});
     if (length == (CLI_PATH_MAX_LEN * 4u))
     {
         args->command->words.full = 1;
@@ -716,11 +715,10 @@ static int cli_runner_command_with(const CliRunnerCommandCfg *args, CliRunnerCom
     }
     for (unsigned int at = 0u; at < cell->args.count; at += 1u)
     {
-        const char *const word_text =
-            (args->step->program == CLI_PROGRAM_BASH)
-                ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .command = args->command,
-                             .value = cell->args.word_text[at], .out = bashed)
-                : cell->args.word_text[at];
+        const char *const word_text = (args->step->program == CLI_PROGRAM_BASH)
+                                          ? EMBED_CALL(cli_for_bash, RunnerCommandCtx, .command = args->command,
+                                                       .value = cell->args.word_text[at], .out = bashed)
+                                          : cell->args.word_text[at];
         EMBED_CALL(cli_displayed_word, RunnerCommandCtx, .displayed = args->displayed, .word_text = word_text,
                    .length = cellul.len(&(CatenaFinitaCfg){.src = word_text, .cap = CLI_POOL_BYTES}), .first = &first);
     }

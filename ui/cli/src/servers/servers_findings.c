@@ -200,8 +200,7 @@ void cli_servers_findings_store(const CliServersSizeCtx *args)
         }
     }
     g_platform_guard->buf_release(changed_files, g_cli_servers_owner);
-    g_platform_guard->buf_release(found->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), found->json.node));
+    g_platform_guard->buf_release(found->json.node, mmgr_owner_of_buf(platform_pool_series(), found->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&found->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
 }

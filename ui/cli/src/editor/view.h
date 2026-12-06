@@ -335,8 +335,8 @@ void cli_view_fill_set(const CliViewAtCfg *args);
 // The view goes on display, and the one on display before it stays kept. Its cursor goes to `place` where it is not
 // NULL. Else it goes to the line and the column the path ends in, each a colon and digits counted from 1. A line alone
 // goes to its start. Returns the view's place, or -1 where the window refused the file, why written into `err_msg`. In
-// the remote mode it returns CLI_VIEW_FILE_WAITS while the far imp sends the text, and an open again after the text came
-// opens the view.
+// the remote mode it returns CLI_VIEW_FILE_WAITS while the far imp sends the text, and an open again after the text
+// came opens the view.
 //
 // Then the view at `at` closed and its text let go. Last, the session: the views' paths in order, a line each, the
 // one on display first. It goes into orior's folder under a key of the tree `root`'s own. The views it names open

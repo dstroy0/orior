@@ -67,7 +67,7 @@ int cli_servers_capable(const CliServersServerCtx *args)
                         !EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
                                     .json_read = capabilities_tree, .node = member, .type = CFG_JSON_FALSE);
     g_platform_guard->buf_release(capabilities_tree->node,
-                                             mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
+                                  mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return capable;
@@ -87,7 +87,7 @@ int cli_servers_capable_true(const CliServersServerCtx *args)
                                       .json_read = capabilities_tree, .object = member, .name = args->inner),
                    .type = CFG_JSON_TRUE);
     g_platform_guard->buf_release(capabilities_tree->node,
-                                             mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
+                                  mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return capable;
@@ -116,7 +116,7 @@ int cli_servers_capable_command(const CliServersServerCommandCtx *args)
             (name != NULL) && cellul.eq(&(CatenaFinitaCfg){.src = name, .other = args->command, .cap = CLI_POOL_BYTES});
     }
     g_platform_guard->buf_release(capabilities_tree->node,
-                                             mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
+                                  mmgr_owner_of_buf(platform_pool_series(), capabilities_tree->node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = capabilities_tree,
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     return list_entries;

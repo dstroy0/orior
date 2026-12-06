@@ -92,10 +92,11 @@ void *branch_work_room(const DocumentBranchCtx *args)
 unsigned int *branch_record_alloc(const DocumentBranchCtx *args)
 {
     unsigned int runs = 0u;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->one_read->run,
-                                                            .offset = (unsigned long long)args->place * sizeof(runs),
-                                                            .dst = &runs,
-                                                            .bytes = sizeof(runs)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = args->one_read->run,
+                            .offset = (unsigned long long)args->place * sizeof(runs),
+                            .dst = &runs,
+                            .bytes = sizeof(runs)});
     const unsigned long long words = CLI_DOC_RECORD_HEAD + (2ULL * runs);
     unsigned int *const record =
         (args->work != NULL) ? EMBED_CALL(branch_work_room, DocumentBranchCtx, .work = args->work,
@@ -126,10 +127,11 @@ unsigned int *branch_line_record(const DocumentBranchCtx *args)
         .dst = &place,
         .bytes = sizeof(place)});
     *args->place_out = place;
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = lines->lengths,
-                                                            .offset = args->line_number * sizeof(*args->length_out),
-                                                            .dst = args->length_out,
-                                                            .bytes = sizeof(*args->length_out)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = lines->lengths,
+                            .offset = args->line_number * sizeof(*args->length_out),
+                            .dst = args->length_out,
+                            .bytes = sizeof(*args->length_out)});
     return (place != CLI_DOC_NO_RUNS) ? EMBED_CALL(branch_record_alloc, DocumentBranchCtx, .one_read = args->one_read,
                                                    .place = place, .work = args->work)
                                       : NULL;
@@ -164,7 +166,8 @@ EMBED_INLINE int branch_state_is(const DocumentBranchCtx *args)
     const CarcerMovableEntry *const cell =
         EMBED_CALL(branch_state_cell, DocumentBranchCtx, .one_read = args->one_read, .at = args->at);
     // the call compares the length of the state first, so that a state that the text only starts differs from it
-    return (cell != NULL) && (g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = cell}) == args->length) &&
+    return (cell != NULL) &&
+           (g_platform_guard->movable_buf_measure(&(CarcerMovableCfg){.cell = cell}) == args->length) &&
            (g_platform_guard->movable_buf_compare(
                 &(CarcerMovableCfg){.cell = cell, .src = args->text, .bytes = args->length + 1ULL}) == 0);
 }
@@ -181,10 +184,11 @@ static int branch_place_order(const void *left, const void *right)
 static BranchStatePlace branch_index_place(const CliStoredText *one, unsigned int at)
 {
     BranchStatePlace place = {0u, 0u};
-    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = one->state_index,
-                                                            .offset = (unsigned long long)at * sizeof(BranchStatePlace),
-                                                            .dst = &place,
-                                                            .bytes = sizeof(place)});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = one->state_index,
+                            .offset = (unsigned long long)at * sizeof(BranchStatePlace),
+                            .dst = &place,
+                            .bytes = sizeof(place)});
     return place;
 }
 
@@ -320,8 +324,8 @@ EMBED_INLINE int branch_index_init(const DocumentBranchCtx *args)
         {
             return 0;
         }
-        const CarcerMovableEntry *const cells =
-            g_platform_guard->movable_buf_alloc(CLI_DOC_STATES_MAX * sizeof(const CarcerMovableEntry *), g_cli_editor_owner);
+        const CarcerMovableEntry *const cells = g_platform_guard->movable_buf_alloc(
+            CLI_DOC_STATES_MAX * sizeof(const CarcerMovableEntry *), g_cli_editor_owner);
         if (cells == NULL)
         {
             (void)g_platform_guard->movable_buf_release(cell, g_cli_editor_owner);
@@ -372,7 +376,8 @@ unsigned int branch_state(const DocumentBranchCtx *args)
         args->one->refused = 1;
         return CLI_DOC_ROOT;
     }
-    (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = cell, .src = args->text, .bytes = length + 1ULL});
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = cell, .src = args->text, .bytes = length + 1ULL});
     const unsigned int at = args->one->state_count;
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->one->state_cells,
@@ -431,23 +436,24 @@ void branch_line_append(const DocumentBranchCtx *args)
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
         .cell = args->lines->lengths, .offset = line * sizeof(count), .dst = &count, .bytes = sizeof(count)});
     unsigned short *const unit =
-        (count == 0ULL)        ? NULL
-        : (args->work != NULL) ? EMBED_CALL(branch_work_room, DocumentBranchCtx, .work = args->work,
-                                            .at_u64 = count * sizeof(unsigned short))
-                               : g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned short), g_cli_editor_owner);
+        (count == 0ULL) ? NULL
+        : (args->work != NULL)
+            ? EMBED_CALL(branch_work_room, DocumentBranchCtx, .work = args->work,
+                         .at_u64 = count * sizeof(unsigned short))
+            : g_platform_guard->temporary_buf_alloc(count * sizeof(unsigned short), g_cli_editor_owner);
     if (unit == NULL)
     {
         return;
     }
     unsigned long long line_start = 0ULL;
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->lines->starts,
-                                                            .offset = line * sizeof(line_start),
-                                                            .dst = &line_start,
-                                                            .bytes = sizeof(line_start)});
+                                                                 .offset = line * sizeof(line_start),
+                                                                 .dst = &line_start,
+                                                                 .bytes = sizeof(line_start)});
     (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->lines->units,
-                                                            .offset = line_start * sizeof(unsigned short),
-                                                            .dst = unit,
-                                                            .bytes = count * sizeof(unsigned short)});
+                                                                 .offset = line_start * sizeof(unsigned short),
+                                                                 .dst = unit,
+                                                                 .bytes = count * sizeof(unsigned short)});
     EMBED_CALL(branch_units_utf8, DocumentBranchCtx, .units = unit, .count_u64 = count, .out = args->out);
     if (args->work == NULL)
     {
@@ -515,10 +521,11 @@ EMBED_INLINE unsigned int branch_line_runs(const DocumentBranchCtx *args)
     unsigned int line_runs = 0u;
     if (place != CLI_DOC_NO_RUNS)
     {
-        (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->one_read->run,
-                                                                .offset = (unsigned long long)place * sizeof(line_runs),
-                                                                .dst = &line_runs,
-                                                                .bytes = sizeof(line_runs)});
+        (void)g_platform_guard->movable_buf_read(
+            &(CarcerMovableCfg){.cell = args->one_read->run,
+                                .offset = (unsigned long long)place * sizeof(line_runs),
+                                .dst = &line_runs,
+                                .bytes = sizeof(line_runs)});
     }
     return line_runs;
 }
@@ -626,9 +633,9 @@ void branch_runs_save(const DocumentBranchCtx *args)
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->one->run, .offset = at, .src = head, .bytes = sizeof(head)});
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->one->run,
-                                                             .offset = at + sizeof(head),
-                                                             .src = args->leaves->col,
-                                                             .bytes = args->leaves->runs * sizeof(unsigned int)});
+                                                                  .offset = at + sizeof(head),
+                                                                  .src = args->leaves->col,
+                                                                  .bytes = args->leaves->runs * sizeof(unsigned int)});
     (void)g_platform_guard->movable_buf_write(
         &(CarcerMovableCfg){.cell = args->one->run,
                             .offset = at + sizeof(head) + (args->leaves->runs * sizeof(unsigned int)),
@@ -734,10 +741,11 @@ void branch_roles_read(const DocumentBranchCtx *args)
                                     .bytes = sizeof(roles)});
         }
         roles |= (rank < CLI_DOC_RANKS) ? ((rank + 1u) << CLI_DOC_RANK_AT) : 0u;
-        (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = args->one->roles,
-                                                                 .offset = (unsigned long long)place * sizeof(roles),
-                                                                 .src = &roles,
-                                                                 .bytes = sizeof(roles)});
+        (void)g_platform_guard->movable_buf_write(
+            &(CarcerMovableCfg){.cell = args->one->roles,
+                                .offset = (unsigned long long)place * sizeof(roles),
+                                .src = &roles,
+                                .bytes = sizeof(roles)});
         rank += ((roles & CLI_ROLE_PAIR) != 0u) ? 1u : 0u;
     }
     args->one->roles_complete = 1;

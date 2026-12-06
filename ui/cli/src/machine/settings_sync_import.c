@@ -270,7 +270,7 @@ void cli_settings_sync_differences(const CliSettingsSyncHomeCfg *args)
     EMBED_CALL(cli_settings_sync_transferred_position_internal.transferred_clear, CliSettingsSyncTransferredPositionCtx,
                .transferred_out = &s_alloc.here);
     g_platform_guard->buf_release(s_alloc.work_state.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     platform_text_ended(&settings);
@@ -492,7 +492,7 @@ int cli_settings_sync_alloc(const CliSettingsSyncHomeCfg *args)
                    .pretty = 0, .out = args->out);
     }
     g_platform_guard->buf_release(s_alloc.work_state.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), s_alloc.work_state.json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&s_alloc.work_state.json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(allocating->place, g_cli_machine_owner);

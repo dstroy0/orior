@@ -71,19 +71,18 @@ EMBED_INLINE void marks_read(const MarksCtx *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     const unsigned int root = EMBED_CALL(cli_json_tree_text_size_err_msg.json_alloc, CliJsonTreeTextSizeErrMsgCfg,
-                                         .json = &json, .text = text, .size = size, .nodes_more = 0u,
-                                         .text_more = 0ULL, .err_msg = &err_msg, .owner = g_cli_editor_owner);
-    for (unsigned int at = 0u;
-         (root != CLI_JSON_NONE) && (s_count < CLI_MARKS_MAX) &&
-         (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &json, .array = root,
-                     .index = at) != CLI_JSON_NONE);
+                                         .json = &json, .text = text, .size = size, .nodes_more = 0u, .text_more = 0ULL,
+                                         .err_msg = &err_msg, .owner = g_cli_editor_owner);
+    for (unsigned int at = 0u; (root != CLI_JSON_NONE) && (s_count < CLI_MARKS_MAX) &&
+                               (EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                           .json_read = &json, .array = root, .index = at) != CLI_JSON_NONE);
          at += 1u)
     {
-        const char *const path = EMBED_CALL(
-            cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
-            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg, .json_read = &json,
-                               .array = root, .index = at),
-            .length_pointer = NULL);
+        const char *const path =
+            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = &json,
+                       .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                          .json_read = &json, .array = root, .index = at),
+                       .length_pointer = NULL);
         VerbaLinea retained = {s_marks[s_count], CLI_PATH_MAX_LEN, 0ULL};
         mmgr_line_put(&retained, (path != NULL) ? path : "");
         s_count += ((path != NULL) && (mmgr_line_finish(&retained) != 0ULL)) ? 1u : 0u;
@@ -107,10 +106,10 @@ void cli_marks_begin(const CliMarksCfg *args)
     // the saved text copied out of the entries for this call alone: a cell of the temporary tier
     const unsigned long long size = cli_state_entry_size(&(CliStateEntryCfg){.entries = args->entries, .key = key});
     char *const text = (size != 0ULL) ? g_platform_guard->temporary_buf_alloc(size + 1ULL, g_cli_editor_owner) : NULL;
-    const char *const saved =
-        (text != NULL) ? cli_state_entry_value(&(CliStateEntryCfg){
-                             .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
-                       : NULL;
+    const char *const saved = (text != NULL)
+                                  ? cli_state_entry_value(&(CliStateEntryCfg){
+                                        .entries = args->entries, .key = key, .out = text, .capacity = size + 1ULL})
+                                  : NULL;
     if (saved != NULL)
     {
         EMBED_CALL(marks_read, MarksCtx, .text = saved,

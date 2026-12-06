@@ -347,7 +347,8 @@ static void processes_read(void *context)
         VerbaLinea params_line = mmgr_line_over(text, capacity);
         mmgr_line_put(&params_line, "{\"key\":");
         mmgr_line_decimal(&params_line, process->key, 1u);
-        mmgr_line_put(&params_line, stream->errors ? ",\"stream\":\"stderr\",\"data\":\"" : ",\"stream\":\"stdout\",\"data\":\"");
+        mmgr_line_put(&params_line,
+                      stream->errors ? ",\"stream\":\"stderr\",\"data\":\"" : ",\"stream\":\"stdout\",\"data\":\"");
         EMBED_CALL(cli_base64_table.base64, CliBase64Cfg, .out = &params_line, .bytes = (const unsigned char *)piece,
                    .size = got);
         mmgr_line_put(&params_line, "\"}");
@@ -494,9 +495,9 @@ void cli_scripts_process_write(const CliScriptsProcessCtx *args)
     const unsigned long long capacity = ((length / 4ULL) + 1ULL) * 3ULL;
     unsigned char *const bytes = g_platform_guard->temporary_buf_alloc(capacity, g_cli_scripts_owner);
     unsigned long long size = 0ULL;
-    const int decoded = (bytes != NULL) && EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = data,
-                                                      .length = length, .out_bytes = bytes, .capacity = capacity,
-                                                      .size_pointer = &size);
+    const int decoded =
+        (bytes != NULL) && EMBED_CALL(cli_base64_text.unbase64, CliBase64TextCfg, .text = data, .length = length,
+                                      .out_bytes = bytes, .capacity = capacity, .size_pointer = &size);
     const int written = decoded && processes_used(args->lsp, key, bytes, size, 0);
     g_platform_guard->buf_release(bytes, g_cli_scripts_owner);
     if (written)

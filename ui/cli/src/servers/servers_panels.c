@@ -423,14 +423,12 @@ static void panels_hover_tree_run(void *context)
     // the Markdown written into the asker's line, where it gives one
     VerbaLinea *const out = ask->out;
     const size_t begun = (out != NULL) ? out->at : 0u;
-    const CliSymbolsQueryMaxCfg query = {.query = ask->word_text,
-                                         .max = CLI_PANELS_DECLARATIONS,
-                                         .each = panels_hover_found,
-                                         .context = &found};
-    ask->reading = remote ? cli_remote_symbols_declarations(&query)
-                          : EMBED_CALL(cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg,
-                                       .query = query.query, .max = query.max, .each = query.each,
-                                       .context = query.context);
+    const CliSymbolsQueryMaxCfg query = {
+        .query = ask->word_text, .max = CLI_PANELS_DECLARATIONS, .each = panels_hover_found, .context = &found};
+    ask->reading =
+        remote ? cli_remote_symbols_declarations(&query)
+               : EMBED_CALL(cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg, .query = query.query,
+                            .max = query.max, .each = query.each, .context = query.context);
     const unsigned int parts = found.parts;
     if (out == NULL)
     {

@@ -259,7 +259,7 @@ int cli_deploy_read(const CliDeployRootCtx *args)
     char path[CLI_PATH_MAX_LEN];
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = args->root, .relative = "deploy.json", .joined = path);
     g_platform_guard->buf_release(args->tree->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), args->tree->json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), args->tree->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&args->tree->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     args->tree->pool.used = 0ULL;

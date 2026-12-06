@@ -441,8 +441,7 @@ int cli_state_save(const CliStateFolderCfg *args)
     if (!EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = &supplied, .node = changed,
                     .type = CFG_JSON_OBJECT))
     {
-        g_platform_guard->buf_release(supplied.node,
-                                                 mmgr_owner_of_buf(platform_pool_series(), supplied.node));
+        g_platform_guard->buf_release(supplied.node, mmgr_owner_of_buf(platform_pool_series(), supplied.node));
         EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&supplied),
                    .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         return 0;

@@ -416,8 +416,8 @@ static long long remote_read(CliRemoteLink *link, unsigned long long now_ms)
     unsigned long long read = 0ULL;
     while (read < CLI_REMOTE_STEP_BYTES)
     {
-        const long long got = link->transport.read(link->transport.context, &link->in[link->in_at],
-                                                   CLI_REMOTE_FRAME_MAX - link->in_at);
+        const long long got =
+            link->transport.read(link->transport.context, &link->in[link->in_at], CLI_REMOTE_FRAME_MAX - link->in_at);
         if (got < 0LL)
         {
             return -1LL;

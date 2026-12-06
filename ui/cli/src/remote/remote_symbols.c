@@ -186,9 +186,9 @@ static unsigned char *symbols_asked(unsigned int kind, const unsigned char *fiel
     const int sent =
         cli_remote_mode_sent(CLI_REMOTE_SYMBOLS, message, SYMBOLS_HEAD + field_size, &err_msg) == CLI_REMOTE_QUEUED;
     g_platform_guard->buf_release(message, g_cli_remote_owner);
-    // The wait ends as the answer comes, as the link goes down, or as its time runs out. One job of the ring of the asks
-    // takes an ask whose wait ends out of `SYMBOLS_ASK_WAITING`. Where the mode's thread fills it first, the wait goes on to its
-    // answer
+    // The wait ends as the answer comes, as the link goes down, or as its time runs out. One job of the ring of the
+    // asks takes an ask whose wait ends out of `SYMBOLS_ASK_WAITING`. Where the mode's thread fills it first, the wait
+    // goes on to its answer
     const unsigned long long until = cli_clock_milliseconds() + CLI_REMOTE_SYMBOLS_WAIT_MS;
     unsigned char *answer = NULL;
     for (;;)
@@ -306,8 +306,7 @@ int cli_remote_symbols_names(const CliSymbolsPathEachCfg *args)
     const unsigned long long path_bytes =
         cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN}) + 1ULL;
     unsigned long long size = 0ULL;
-    unsigned char *const answer =
-        symbols_asked(SYMBOLS_NAMES, (const unsigned char *)args->path, path_bytes, &size);
+    unsigned char *const answer = symbols_asked(SYMBOLS_NAMES, (const unsigned char *)args->path, path_bytes, &size);
     if (answer == NULL)
     {
         return 0;
@@ -371,8 +370,8 @@ void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long siz
     }
     // a number is four bytes, which an unsigned int holds
     const unsigned int number = (unsigned int)remote_number_read(&bytes[1], 4u);
-    // The ask of the number that waits taken into `SYMBOLS_ASK_FILLING`, on the mode's thread. The read of its number and
-    // its move run as one job inside one pass
+    // The ask of the number that waits taken into `SYMBOLS_ASK_FILLING`, on the mode's thread. The read of its number
+    // and its move run as one job inside one pass
     for (unsigned int at = 0u; at < SYMBOLS_ASKS_MAX; at += 1u)
     {
         SymbolsAsk *const ask = &s_symbols.asks[at];
@@ -395,7 +394,8 @@ void cli_remote_symbols_taken(const unsigned char *bytes, unsigned long long siz
 
 void cli_remote_symbols_ended(void)
 {
-    // the call frees each answer that came and no caller took. A caller's wait ends with the link, and frees its own ask
+    // the call frees each answer that came and no caller took. A caller's wait ends with the link, and frees its own
+    // ask
     for (unsigned int at = 0u; at < SYMBOLS_ASKS_MAX; at += 1u)
     {
         SymbolsAskJob held = {&s_symbols.asks[at], 0u, 0u, 0u, 0};
@@ -457,9 +457,8 @@ static void symbols_far_job(const CliServersJobCfg *args)
     // the call reads the job's bytes where the jobs ring hands them, for as long as it runs
     const SymbolsFarJob *const job = (const SymbolsFarJob *)args->job;
     const unsigned char *const field = (const unsigned char *)(job + 1);
-    const unsigned long long room = SYMBOLS_HEAD + ((job->kind == SYMBOLS_SIGNATURE)
-                                                        ? (1ULL + sizeof(CliSignatureStore))
-                                                        : SYMBOLS_ANSWER_MAX);
+    const unsigned long long room =
+        SYMBOLS_HEAD + ((job->kind == SYMBOLS_SIGNATURE) ? (1ULL + sizeof(CliSignatureStore)) : SYMBOLS_ANSWER_MAX);
     unsigned char *const message = g_platform_guard->temporary_buf_alloc(room, g_cli_remote_owner);
     if (message == NULL)
     {
@@ -473,11 +472,10 @@ static void symbols_far_job(const CliServersJobCfg *args)
     {
         EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = root);
         mmgr_line_ch(&out, '\0');
-        const int reading = EMBED_CALL(cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg,
-                                       .query = (const char *)field + 4,
-                                       // a max is four bytes, which an unsigned int holds
-                                       .max = (unsigned int)remote_number_read(field, 4u), .each = symbols_far_found,
-                                       .context = &out);
+        const int reading = EMBED_CALL(
+            cli_symbols_query_max.tree_declarations_each, CliSymbolsQueryMaxCfg, .query = (const char *)field + 4,
+            // a max is four bytes, which an unsigned int holds
+            .max = (unsigned int)remote_number_read(field, 4u), .each = symbols_far_found, .context = &out);
         message[SYMBOLS_HEAD] = reading ? 1u : 0u;
     }
     else if (job->kind == SYMBOLS_NAMES)

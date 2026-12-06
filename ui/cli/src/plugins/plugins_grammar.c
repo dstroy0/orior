@@ -190,8 +190,8 @@ static int grammar_stamp_same(const char *id, unsigned long long stamp)
 static void grammar_stamp_published(const char *id, unsigned long long stamp)
 {
     // Explicit cast reads the temporary cell as the table that the store makes
-    CliPluginGrammars *const grammars = (CliPluginGrammars *)g_platform_guard->temporary_buf_alloc(
-        sizeof(CliPluginGrammars), g_cli_plugins_owner);
+    CliPluginGrammars *const grammars =
+        (CliPluginGrammars *)g_platform_guard->temporary_buf_alloc(sizeof(CliPluginGrammars), g_cli_plugins_owner);
     const unsigned long long id_bytes = cellul.len(&(CatenaFinitaCfg){.src = id, .cap = CLI_NAME_MAX_LEN - 1u}) + 1ULL;
     int published = 0;
     int full = grammars == NULL;
@@ -229,9 +229,8 @@ static void grammar_stamp_published(const char *id, unsigned long long stamp)
         }
         // the atomic word holds the integer of the token's address
         embed_atomic_word_value expected = (embed_atomic_word_value)(embed_word)old;
-        published = !full && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg,
-                                        .word = &s_grammars, .expected = &expected,
-                                        .value = (embed_atomic_word_value)(embed_word)table);
+        published = !full && EMBED_CALL(embed_atomic_word_table.swap_if, EmbedAtomicWordSwapIfCfg, .word = &s_grammars,
+                                        .expected = &expected, .value = (embed_atomic_word_value)(embed_word)table);
         EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_grammars_turnstiles, place);
         if (!published)
         {

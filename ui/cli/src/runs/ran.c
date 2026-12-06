@@ -84,7 +84,7 @@ void cli_run_result_free(const CliWordsCtx *args)
         args->run_result->out_size = 0ULL;
         args->run_result->err_size = 0ULL;
         g_platform_guard->buf_release(EMBED_CALL(cli_capacity_get, RanCtx, .run_result = args->run_result),
-                                                 g_cli_runs_owner);
+                                      g_cli_runs_owner);
     }
 }
 

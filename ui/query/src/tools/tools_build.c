@@ -6,8 +6,8 @@
 // compiles anything.
 //
 // The stamp of the objects is `compiled.stamp` in their folder. It holds the compilers and every word of the compile
-// and the link of the last build that linked. A tool whose stamp differs from the words of now is stale, and every object of it
-// compiles again. The times of the files cannot tell that the words changed.
+// and the link of the last build that linked. A tool whose stamp differs from the words of now is stale, and every
+// object of it compiles again. The times of the files cannot tell that the words changed.
 #include "../../../cli/src/messages/messages.h"
 #include "../../../cli/src/text/text.h"
 #include "../query_loops.h"
@@ -560,9 +560,9 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     VerbaLinea no_reason = {unused, sizeof(unused), 0ULL};
     s_c[0] = '\0';
     s_cxx[0] = '\0';
-    const int has_c = EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg,
-                                 .context = args->programs->context, .role = QUERY_ROLE_C, .path = s_c,
-                                 .capacity = sizeof(s_c), .err_msg = &no_reason);
+    const int has_c =
+        EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
+                   .role = QUERY_ROLE_C, .path = s_c, .capacity = sizeof(s_c), .err_msg = &no_reason);
     if (!EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
                     .role = QUERY_ROLE_CXX, .path = s_cxx, .capacity = sizeof(s_cxx), .err_msg = &no_reason))
     {
@@ -603,15 +603,16 @@ int query_tool_built_into(const QueryNameCapacityCtx *args)
     if (!has_c)
     {
         // the reason that the machine has no C compiler, said through the caller's own line
-        (void)EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg, .context = args->programs->context,
-                         .role = QUERY_ROLE_C, .path = s_c, .capacity = sizeof(s_c), .err_msg = args->err_msg);
+        (void)EMBED_CALL(args->programs->program, QueryEachRolePathCapacityErrMsgCfg,
+                         .context = args->programs->context, .role = QUERY_ROLE_C, .path = s_c, .capacity = sizeof(s_c),
+                         .err_msg = args->err_msg);
         return 0;
     }
-    const int built = EMBED_CALL(query_tool_compile, ToolsBuildCtx, .root = args->root, .programs = args->programs,
-                                 .name = args->name, .tool = tool, .out = args->out_text, .binary = args->binary,
-                                 .c_compiler = s_c, .cxx_compiler = s_cxx, .every = !stamped,
-                                 .stamp = stamp_known ? stamp_path : NULL, .stamp_bytes = stamp_bytes,
-                                 .err_msg = args->err_msg);
+    const int built =
+        EMBED_CALL(query_tool_compile, ToolsBuildCtx, .root = args->root, .programs = args->programs,
+                   .name = args->name, .tool = tool, .out = args->out_text, .binary = args->binary, .c_compiler = s_c,
+                   .cxx_compiler = s_cxx, .every = !stamped, .stamp = stamp_known ? stamp_path : NULL,
+                   .stamp_bytes = stamp_bytes, .err_msg = args->err_msg);
     g_platform_guard->buf_release(g_query_c_sources.path, g_query_owner);
     g_query_c_sources = (QueryPaths){NULL, 0u, 0u};
     g_platform_guard->buf_release(g_query_cxx_sources.path, g_query_owner);
@@ -752,9 +753,10 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
                                                 .seconds = &source_time);
             const int object_known = EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = object,
                                                 .seconds = &object_time);
-            if (args->every || !EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx,
-                                           .source_known = source_known, .source = source_time,
-                                           .object_known = object_known, .object = object_time, .newest_header = newest))
+            if (args->every ||
+                !EMBED_CALL(query_tools_source_known_internal.fresh, QueryToolsSourceKnownCtx,
+                            .source_known = source_known, .source = source_time, .object_known = object_known,
+                            .object = object_time, .newest_header = newest))
             {
                 EMBED_CALL(query_compile_add, ToolsBuildCtx, .compile = &compile_list[compiles],
                            .compiler = (list == 0u) ? args->c_compiler : args->cxx_compiler,

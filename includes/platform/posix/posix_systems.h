@@ -56,17 +56,36 @@ extern const CliSystemFolder g_cli_posix_config_folders[2];
 // file or a link, and 1 where zsh is the reader's shell. Then come the three folders of its fonts, Go's name of it,
 // .NET's name of it and the processor, and 1 where it is Linux
 #define CLI_POSIX_SYSTEM_FACTS(name_, opener_, zsh_default_, font_folders_, go_system_, dotnet_runtime_, on_linux_)    \
-    {                                                                                                                  \
-        .program_end = "", .program_ends = g_cli_posix_program_ends, .program_end_count = 1u, .list_separator = ':',  \
-        .list_quoted = 0, .path_separator = '/', .path_separators = "/", .case_folded = 0,                            \
-        .host_variable = "HOSTNAME", .home_variable = "HOME", .system_name = (name_),                                  \
-        .rust_processor = CLI_POSIX_RUST_PROCESSOR, .env_bin = "bin", .opener = (opener_), .opener_word = NULL,         \
-        .font_folders = (font_folders_), .font_folder_count = 3u, .fonts_nested = 1, .path_in_profiles = 1,            \
-        .zsh_default = (zsh_default_), .config_folders = g_cli_posix_config_folders, .config_folder_count = 2u,        \
-        .file_opener = (opener_), .python_name = "python3", .signals = 1, .lldb_watch_by_script = 0,                   \
-        .go_system = (go_system_), .go_processor = CLI_POSIX_GO_PROCESSOR, .dotnet_runtime = (dotnet_runtime_),        \
-        .on_linux = (on_linux_)                                                                                        \
-    }
+    {.program_end = "",                                                                                                \
+     .program_ends = g_cli_posix_program_ends,                                                                         \
+     .program_end_count = 1u,                                                                                          \
+     .list_separator = ':',                                                                                            \
+     .list_quoted = 0,                                                                                                 \
+     .path_separator = '/',                                                                                            \
+     .path_separators = "/",                                                                                           \
+     .case_folded = 0,                                                                                                 \
+     .host_variable = "HOSTNAME",                                                                                      \
+     .home_variable = "HOME",                                                                                          \
+     .system_name = (name_),                                                                                           \
+     .rust_processor = CLI_POSIX_RUST_PROCESSOR,                                                                       \
+     .env_bin = "bin",                                                                                                 \
+     .opener = (opener_),                                                                                              \
+     .opener_word = NULL,                                                                                              \
+     .font_folders = (font_folders_),                                                                                  \
+     .font_folder_count = 3u,                                                                                          \
+     .fonts_nested = 1,                                                                                                \
+     .path_in_profiles = 1,                                                                                            \
+     .zsh_default = (zsh_default_),                                                                                    \
+     .config_folders = g_cli_posix_config_folders,                                                                     \
+     .config_folder_count = 2u,                                                                                        \
+     .file_opener = (opener_),                                                                                         \
+     .python_name = "python3",                                                                                         \
+     .signals = 1,                                                                                                     \
+     .lldb_watch_by_script = 0,                                                                                        \
+     .go_system = (go_system_),                                                                                        \
+     .go_processor = CLI_POSIX_GO_PROCESSOR,                                                                           \
+     .dotnet_runtime = (dotnet_runtime_),                                                                              \
+     .on_linux = (on_linux_)}
 
 // ---- the container (posix_container.c; linux/linux_container.c, macos/macos_container.c) ----
 

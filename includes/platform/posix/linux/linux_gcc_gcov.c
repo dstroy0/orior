@@ -3,9 +3,9 @@
 // linux_gcc_gcov.c: the runtime of gcov's counters for a coverage build of Linux that GCC compiles, with no C library.
 // It is the counterpart of linux_gcov.c, which holds the runtime of clang's counters.
 //
-// GCC's manual gives the way for a program with no C library. Each object compiles with -fprofile-info-section=gcov_info.
-// GCC then gives the object no constructor and no destructor of its counters. The object puts a pointer to its gcov
-// information in the section gcov_info.
+// GCC's manual gives the way for a program with no C library. Each object compiles with
+// -fprofile-info-section=gcov_info. GCC then gives the object no constructor and no destructor of its counters. The
+// object puts a pointer to its gcov information in the section gcov_info.
 //
 // The name of that section is a C identifier. GNU ld thus gives the bounds __start_gcov_info and __stop_gcov_info
 // itself, and keeps the section under --gc-sections. At the end that exit gives, the destructor of this file streams
@@ -130,8 +130,8 @@ LINUX_GCC_GCOV_UNCOUNTED static int linux_gcc_gcov_opened(void)
         {
             s_gcc_gcov.path[end + step] = suffix[step];
         }
-        s_gcc_gcov.descriptor = kernel_open(
-            s_gcc_gcov.path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0644u);
+        s_gcc_gcov.descriptor =
+            kernel_open(s_gcc_gcov.path, KERNEL_O_WRONLY | KERNEL_O_CREAT | KERNEL_O_EXCL | KERNEL_O_CLOEXEC, 0644u);
         if (s_gcc_gcov.descriptor >= 0)
         {
             return 1;

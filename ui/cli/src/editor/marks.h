@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // marks.h: the tree's marked files, a list in order, each a file's path under the tree. The keys Ctrl+1 to Ctrl+9 open
-// the first nine. The table is the process's own, at a fixed bound, and it holds the marks of one tree. Each change goes
-// into orior's folder under the tree's key as a JSON array of the paths, and the next start reads them back (marks.c)
+// the first nine. The table is the process's own, at a fixed bound, and it holds the marks of one tree. Each change
+// goes into orior's folder under the tree's key as a JSON array of the paths, and the next start reads them back
+// (marks.c)
 #ifndef CLI_MARKS_H
 #define CLI_MARKS_H
 #include "../command_line/cli_internal.h"
@@ -16,9 +17,9 @@ typedef struct CliMarksCfg CliMarksCfg;
 
 // The list begun for the tree at `root`, its marks read back from the saved `entries`.
 //
-// Then `path` marked last where it has no mark, 1, or its mark let go where it has one, 0. Or refused with why, -1, where
-// the list is full or the path passes its bound. Then the mark of `path` let go: 1, or 0 where it has none. Then its
-// mark moved one place up: 1, or 0 where it has none or is first.
+// Then `path` marked last where it has no mark, 1, or its mark let go where it has one, 0. Or refused with why, -1,
+// where the list is full or the path passes its bound. Then the mark of `path` let go: 1, or 0 where it has none. Then
+// its mark moved one place up: 1, or 0 where it has none or is first.
 //
 // Then the place of `path`'s mark, CLI_MARKS_MAX where it has none. Then the path at the place `at` into `path_out`,
 // sized for CLI_PATH_MAX_LEN: 1, or 0 past the last. Last, how many marks there are. The list saves each change in

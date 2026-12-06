@@ -448,12 +448,10 @@ int cli_validate_tool_for(const CliValidateCfg *args)
                                 .src = min,
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = min, .cap = CLI_POOL_BYTES}) + 1u});
     }
-    g_platform_guard->buf_release(work->json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->json.node));
+    g_platform_guard->buf_release(work->json.node, mmgr_owner_of_buf(platform_pool_series(), work->json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    g_platform_guard->buf_release(work->manifest.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), work->manifest.node));
+    g_platform_guard->buf_release(work->manifest.node, mmgr_owner_of_buf(platform_pool_series(), work->manifest.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&work->manifest),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
     g_platform_guard->buf_release(work->output, g_cli_plugins_owner);

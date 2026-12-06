@@ -162,8 +162,7 @@ EMBED_INLINE CliValues cli_parents(const PythonPathsEvalCtx *args)
         const char *const value = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py,
                                              .at = args->py->value[args->values.first + index]);
         // the script writes its own texts, and one past the room of a path names no folder to climb from
-        const unsigned long long value_length =
-            cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_PATH_MAX_LEN});
+        const unsigned long long value_length = cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_PATH_MAX_LEN});
         if (value_length == CLI_PATH_MAX_LEN)
         {
             continue;
