@@ -13,6 +13,12 @@
 #define QRY_CRITICAL 1u
 #define QRY_ORDINARY 2u
 
+// The first byte of a name that tells what the record is to the file that the rest of the name names. QRY_ADDED marks
+// bytes added at the end of the file. QRY_HANDED marks the file whole, its bytes in the stream of the .qry that the
+// blob names. A record larger than half a ring goes in that way
+#define QRY_ADDED '+'
+#define QRY_HANDED '@'
+
 // a record head: the time on the one clock when the writer added it, and the bytes of the blob and the name. Then the
 // priority
 typedef struct

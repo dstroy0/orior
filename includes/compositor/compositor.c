@@ -330,14 +330,18 @@ EMBED_INLINE int compositor_same(const CompositorCtx *args)
            (one->tile_bottom == other->tile_bottom);
 }
 
-// how many bits of `bits` are 1, `words` words of them
+// How many bits of `bits` are 1, `words` words of them. Each word adds its pairs, nibbles and bytes in place. A program
+// with no C library has no libgcc, and __builtin_popcountll calls libgcc where the processor has no popcnt instruction
 static embed_u32 compositor_bits_count(const embed_u64 *bits, embed_u32 words)
 {
     embed_u32 count = 0u;
     for (embed_u32 at = 0u; at < words; at += 1u)
     {
+        const embed_u64 pairs = bits[at] - ((bits[at] >> 1u) & 0x5555555555555555ULL);
+        const embed_u64 nibbles = (pairs & 0x3333333333333333ULL) + ((pairs >> 2u) & 0x3333333333333333ULL);
+        const embed_u64 bytes = (nibbles + (nibbles >> 4u)) & 0x0F0F0F0F0F0F0F0FULL;
         // a count of a word's bits is at most 64
-        count += (embed_u32)__builtin_popcountll(bits[at]);
+        count += (embed_u32)((bytes * 0x0101010101010101ULL) >> 56u);
     }
     return count;
 }

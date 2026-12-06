@@ -15,6 +15,8 @@
 #   - `who_check` holds a who to what the who table gives, and every write to the who that the run records of it.
 #   - `qry_rows_check` holds a row of a table of the run to its who and its columns as passed. It holds a text of the
 #     table of texts to its number, passed once.
+#   - `qry_files_check` holds the files that one record does not hold to how the run reads them and places them. These
+#     are a file larger than half a ring and the additions to a file.
 #   - `kdecode_check` holds orior_kdecode's select over a run's tables to what the run holds. It does this on the run
 #     that the checks above wrote.
 #   - `ksc_check` holds the .ksc's reader and writer to what its users read of it. A question's rows go again under a
@@ -136,6 +138,8 @@ cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINU
     "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/qry_rows_check" "$TOP/utils/test/src/cu/types/file_defs/qry/qry_rows_check.c" \
     "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/qry_files_check" "$TOP/utils/test/src/cu/types/file_defs/qry/qry_files_check.c" \
+    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/ksc_check" "$TOP/utils/test/src/cu/types/file_defs/ksc/ksc_check.c" \
     "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/krf_check" "$TOP/utils/test/src/cu/types/file_defs/krf/krf_check.c" \
@@ -224,6 +228,7 @@ fi
     "$OUT/kqr_check" "$OUT" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.kqr" &&
         "$OUT/who_check" "$OUT" &&
         "$OUT/qry_rows_check" &&
+        "$OUT/qry_files_check" "$OUT" &&
         "$OUT/frame_check" "$OUT" &&
         "$OUT/krf_check" "$OUT" &&
         "$OUT/ksc_check" "$OUT" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.ksc" &&
@@ -238,6 +243,8 @@ else
     echo "  the file the run held is NOT in its place now the run has ended"
     exit 1
 fi
+# the files of that run that one record does not hold, each in its place after the end of the run
+"$OUT/qry_files_check" "$OUT" placed || exit 1
 # orior_kdecode's select over the tables of that run, read once it ended
 bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || exit 1
 "$OUT/survivors_check" || exit 1
@@ -281,7 +288,12 @@ bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || 
 # the scenario then has no trace to read. The trace of an earlier run goes first, which leaves no old trace to read
 rm -f "$OUT/gnascor_trace.txt"
 "$OUT/gnascor_trace" "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt" || exit 1
-python "$TOP/utils/maint/engine/gnascor_read.py" --check || exit 1
+# the Python of the system, as build_stamp.sh finds it: python on Windows, python3 on a system that names it so
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) CHAIN_PYTHON=python ;;
+*) CHAIN_PYTHON=python3 ;;
+esac
+"$CHAIN_PYTHON" "$TOP/utils/maint/engine/gnascor_read.py" --check || exit 1
 if [ -f "$OUT/gnascor_trace.txt" ]; then
-    python "$TOP/utils/maint/engine/gnascor_read.py" --scenario "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt"
+    "$CHAIN_PYTHON" "$TOP/utils/maint/engine/gnascor_read.py" --scenario "$TOP/utils/maint/engine/gnascor_scenario.txt" "$OUT/gnascor_trace.txt"
 fi

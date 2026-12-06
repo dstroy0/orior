@@ -434,6 +434,180 @@ int qry_member_file_name(const char *path, char *name, size_t room)
     return 1;
 }
 
+// what a record is to a file: of another name, the file whole, the file whole in a stream, or bytes added to it
+#define QRY_MEMBER_OTHER 0u
+#define QRY_MEMBER_WHOLE 1u
+#define QRY_MEMBER_IN_STREAM 2u
+#define QRY_MEMBER_ADDITION 3u
+
+// the streams that this process handed to the run, a count that names each
+static embed_atomic_u64 s_handed;
+
+// what the record at `record` is to the file whose name is the `length` bytes at `name` (QRY_MEMBER_OTHER and on)
+static unsigned int qry_member_file_kind(const QryRecord *record, const char *name, size_t length)
+{
+    const char *const named = QRY_RECORD_NAME(record);
+    if ((record->name_length == length) &&
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = named, .other = name, .bytes = length) == 0))
+    {
+        return QRY_MEMBER_WHOLE;
+    }
+    if ((record->name_length != (length + 1u)) ||
+        (EMBED_CALL(memor.cmp, MemoriaCfg, .src = named + 1, .other = name, .bytes = length) != 0))
+    {
+        return QRY_MEMBER_OTHER;
+    }
+    return (named[0] == QRY_HANDED) ? QRY_MEMBER_IN_STREAM
+                                    : ((named[0] == QRY_ADDED) ? QRY_MEMBER_ADDITION : QRY_MEMBER_OTHER);
+}
+
+// `mark` and then the `length` bytes at `name`, into `marked`. The result is 1, or 0 where the marked name is longer
+// than a name of a record
+static int qry_member_marked(char mark, const char *name, size_t length, char marked[QRY_NAME_MAX_LEN + 1u])
+{
+    if ((length + 1u) > QRY_NAME_MAX_LEN)
+    {
+        return 0;
+    }
+    marked[0] = mark;
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = marked + 1, .src = name, .bytes = length);
+    marked[length + 1u] = '\0';
+    return 1;
+}
+
+// The path of a stream of the .qry of the run, into `path`, which has room for `room`. The `length` bytes at `stream`
+// name the stream. The result is 1, or 0 where there is no run or the path does not fit
+static int qry_member_stream_path(const char *stream, size_t length, char *path, size_t room)
+{
+    const char *const qry = qry_member_path();
+    const size_t qry_length =
+        (qry != NULL) ? EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = qry, .cap = PLATFORM_TEXT_TO_TERMINATOR) : 0u;
+    if ((qry == NULL) || ((qry_length + 1u + length) >= room))
+    {
+        return 0;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path, .src = qry, .bytes = qry_length);
+    path[qry_length] = ':';
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + qry_length + 1u, .src = stream, .bytes = length);
+    path[qry_length + 1u + length] = '\0';
+    return 1;
+}
+
+// The file whose name in the run is `name`, the `size` bytes at `bytes`, handed to the run. This process writes the
+// bytes into a stream of the .qry, and appends a record of the file that names the stream (QRY_HANDED). Thus no ring
+// holds the bytes. The result is the time of the record, or 0 where the bytes or the record did not go in
+static unsigned long long qry_member_handed(const char *name, const void *bytes, unsigned long long size)
+{
+    const unsigned long long number =
+        EMBED_CALL(embed_atomic_u64_fetch_add, EmbedAtomicU64FetchAddCfg, &s_handed, 1ULL);
+    char stream[64];
+    {
+        VerbaLinea buffer_line = mmgr_line_over(stream, sizeof(stream));
+        mmgr_line_put(&buffer_line, "file-");
+        mmgr_line_hex(&buffer_line, qry_member_process(), 0u);
+        mmgr_line_put(&buffer_line, "-");
+        mmgr_line_hex(&buffer_line, number, 0u);
+        (void)mmgr_line_finish(&buffer_line);
+    }
+    const size_t stream_length =
+        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = stream, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    char marked[QRY_NAME_MAX_LEN + 1u];
+    const char *const qry = qry_member_path();
+    if ((qry == NULL) ||
+        !qry_member_marked(QRY_HANDED, name,
+                           EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                           marked) ||
+        !qry_writer_stream_put(qry, stream, (unsigned int)stream_length, (const unsigned char *)bytes, size))
+    {
+        return 0ULL;
+    }
+    return qry_member_append(marked, stream, stream_length, QRY_ORDINARY);
+}
+
+// The latest whole write of a file and the additions after it, joined into a cell of the persistent tier. The `length`
+// bytes at `name` name the file. `whole` is that write, or NULL where the run holds none, and then the disk's file
+// comes first. `whole_at` is the place past it. The blob lives as long as the process runs, and no other owner holds
+// that life. The result is 1, or 0 where the pool or a stream does not give the bytes
+static int qry_member_file_joined(const char *path, const char *name, size_t length, const QryRecord *whole,
+                                  unsigned long long whole_at, unsigned long long end, unsigned long long added,
+                                  const unsigned char **blob, unsigned long long *size)
+{
+    QryShared *const run = qry_member_run();
+    const unsigned char *base = NULL;
+    unsigned long long base_size = 0ULL;
+    int mapped = 0;
+    char stream[QRY_WRITER_TOP_MAX_LEN + QRY_NAME_MAX_LEN + 2u];
+    if ((whole != NULL) && (qry_member_file_kind(whole, name, length) == QRY_MEMBER_WHOLE))
+    {
+        base = QRY_RECORD_BLOB(whole);
+        base_size = whole->blob_length;
+    }
+    else if (whole != NULL)
+    {
+        mapped = qry_member_stream_path((const char *)QRY_RECORD_BLOB(whole), (size_t)whole->blob_length, stream,
+                                        sizeof(stream));
+        base = mapped ? qry_member_file_mapped(stream, &base_size) : NULL;
+        if (base == NULL)
+        {
+            return 0;
+        }
+    }
+    else
+    {
+        // the disk's file, which the additions go after. A file that the disk does not hold is empty
+        base = qry_member_file_mapped(path, &base_size);
+        mapped = (base != NULL);
+        base_size = mapped ? base_size : 0ULL;
+    }
+    unsigned char *const cell = (unsigned char *)platform_cell_taken(
+        base_size + added + 1ULL, platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    if (cell != NULL)
+    {
+        // a blob that this process maps is at max the whole of its memory, which a size_t counts
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cell, .src = base, .bytes = (size_t)base_size);
+    }
+    if (mapped)
+    {
+        qry_member_file_unmapped(base, base_size);
+    }
+    if (cell == NULL)
+    {
+        return 0;
+    }
+    unsigned long long put = base_size;
+    for (unsigned long long at = whole_at; at < end; at += 1ULL)
+    {
+        const QryRecord *const record = (const QryRecord *)(qry_shared_records(run) + qry_shared_schedule(run)[at]);
+        if (qry_member_file_kind(record, name, length) == QRY_MEMBER_ADDITION)
+        {
+            // a record fits half a ring, whose bytes a size_t counts
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cell + put, .src = QRY_RECORD_BLOB(record),
+                       .bytes = (size_t)record->blob_length);
+            put += record->blob_length;
+        }
+    }
+    *blob = cell;
+    *size = put;
+    return 1;
+}
+
+unsigned long long qry_member_added(const char *path, const void *bytes, unsigned long long size)
+{
+    if (qry_member_run() == NULL)
+    {
+        // with no run, the bytes go at the end of the disk's file
+        return platform_file_appended(path, bytes, size) ? qry_member_clock() : 0ULL;
+    }
+    char name[QRY_NAME_MAX_LEN + 1u];
+    char marked[QRY_NAME_MAX_LEN + 1u];
+    return (qry_member_file_name(path, name, sizeof(name)) &&
+            qry_member_marked(QRY_ADDED, name,
+                              EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR),
+                              marked))
+               ? qry_member_append(marked, bytes, size, QRY_ORDINARY)
+               : 0ULL;
+}
+
 int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size)
 {
     if (qry_member_run() == NULL)
@@ -456,20 +630,67 @@ int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned 
         *size = read;
         return 1;
     }
-    const QryRecord *record = NULL;
-    if (!qry_member_file(path, &record))
+    char name[QRY_NAME_MAX_LEN + 1u];
+    if (!qry_member_file_name(path, name, sizeof(name)))
     {
         return 0;
     }
-    *blob = QRY_RECORD_BLOB(record);
-    *size = record->blob_length;
-    return 1;
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    // the latest whole write of the file, the schedule read from its end back, and the bytes added after it
+    QryShared *const run = qry_member_run();
+    (void)qry_member_settled();
+    const QryRecord *whole = NULL;
+    unsigned long long whole_at = 0ULL;
+    unsigned long long added = 0ULL;
+    int additions = 0;
+    const unsigned long long settled_end = qry_member_scheduled(run);
+    for (unsigned long long at = settled_end; (whole == NULL) && (at != 0ULL); at -= 1ULL)
+    {
+        const QryRecord *const record =
+            (const QryRecord *)(qry_shared_records(run) + qry_shared_schedule(run)[at - 1ULL]);
+        const unsigned int kind = qry_member_file_kind(record, name, length);
+        additions = additions || (kind == QRY_MEMBER_ADDITION);
+        added += (kind == QRY_MEMBER_ADDITION) ? record->blob_length : 0ULL;
+        whole = ((kind == QRY_MEMBER_WHOLE) || (kind == QRY_MEMBER_IN_STREAM)) ? record : NULL;
+        whole_at = (whole != NULL) ? at : 0ULL;
+    }
+    if ((whole != NULL) && !additions && (qry_member_file_kind(whole, name, length) == QRY_MEMBER_WHOLE))
+    {
+        *blob = QRY_RECORD_BLOB(whole);
+        *size = whole->blob_length;
+        return 1;
+    }
+    if ((whole != NULL) || additions)
+    {
+        return qry_member_file_joined(path, name, length, whole, whole_at, settled_end, added, blob, size);
+    }
+    // The run holds nothing of the file. The call takes the disk's file into the run. A file larger than a record of
+    // half a ring holds goes in through a stream
+    unsigned long long disk_size = 0ULL;
+    const unsigned char *const disk = qry_member_file_mapped(path, &disk_size);
+    if (disk == NULL)
+    {
+        return 0;
+    }
+    const unsigned long long time = (QRY_RECORD_BYTES(length, disk_size) <= (QRY_WRITER_RING_BYTES / 2ULL))
+                                        ? qry_member_append(name, disk, disk_size, QRY_ORDINARY)
+                                        : qry_member_handed(name, disk, disk_size);
+    qry_member_file_unmapped(disk, disk_size);
+    return (time != 0ULL) && qry_member_file_blob(path, blob, size);
 }
 
 unsigned long long qry_member_filed(const char *path, const void *bytes, unsigned long long size)
 {
     char name[QRY_NAME_MAX_LEN + 1u];
-    return qry_member_file_name(path, name, sizeof(name)) ? qry_member_append(name, bytes, size, QRY_ORDINARY) : 0ULL;
+    if (!qry_member_file_name(path, name, sizeof(name)))
+    {
+        return 0ULL;
+    }
+    // a file larger than one record of half a ring holds goes into a stream of the .qry (qry_member_handed)
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    return (QRY_RECORD_BYTES(length, size) <= (QRY_WRITER_RING_BYTES / 2ULL))
+               ? qry_member_append(name, bytes, size, QRY_ORDINARY)
+               : qry_member_handed(name, bytes, size);
 }
 
 unsigned long long qry_member_written(const char *path, const void *bytes, unsigned long long size)

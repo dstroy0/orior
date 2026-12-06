@@ -56,12 +56,13 @@ Linux) PLATFORM_LINUX_PROGRAM=("$PLATFORM_TOP/posix/linux/linux_runtime.c"
 esac
 # The words that compile a program of Linux with no C library, as ui/cli/build.sh compiles one. No math call sets
 # errno. An atomic on aarch64 is the processor's own instruction, with no call into libgcc. C++ compiles with no
-# exceptions: nothing throws, and the unwind of an exception is a call into the runtime of C++
+# exceptions: nothing throws, and the unwind of an exception is a call into the runtime of C++. A function has no
+# stack protector, which a gcc of a distribution adds by default. Its failure is a call into the C library
 PLATFORM_LINUX_WORDS=()
 PLATFORM_LINUX_LINK=()
 case "$(uname -s)" in
 Linux)
-    PLATFORM_LINUX_WORDS=(-fno-math-errno -fno-exceptions)
+    PLATFORM_LINUX_WORDS=(-fno-math-errno -fno-exceptions -fno-stack-protector)
     case "$(uname -m)" in
     aarch64) PLATFORM_LINUX_WORDS+=(-mno-outline-atomics) ;;
     *) ;;

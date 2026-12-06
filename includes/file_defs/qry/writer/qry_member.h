@@ -125,15 +125,28 @@ extern "C"
     // where there is no run, where the path is outside the top, or where the name does not fit
     int qry_member_file_name(const char *path, char *name, size_t room);
 
-    // The blob of the file at `path` as the run stores it (qry_member_file), where it is, and its bytes. With no run,
-    // the disk's file read into a cell that lives as long as the process, and the file stays free to write. The result
-    // is 1, or 0 where the file is neither the run's nor the disk's
+    // The blob of the file at `path` as the run stores it, and its bytes. That is the latest whole write of the file,
+    // or the disk's file where the run holds none, then the additions after it (qry_member_added). Where the run holds
+    // the plain record alone, the blob is where the run holds it. Else the call joins the bytes into a cell that lives
+    // as long as the process. Where the run holds nothing of the file, the call first takes the disk's file into the
+    // run.
+    //
+    // With no run, the call reads the disk's file into a cell that lives as long as the process. The file then stays
+    // free to write. The result is 1, or 0 where the file is neither the run's nor the disk's
     int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size);
 
-    // the `size` bytes at `bytes`, appended as the file at `path`. The name of its record is its path from the top of
-    // the tree. The writer writes it in the place of the file as the run ends. The result is the time of the record, or
-    // 0 where the path is outside the top or the record did not go in
+    // The `size` bytes at `bytes`, appended as the file at `path`. The name of its record is its path from the top of
+    // the tree. The writer writes it in the place of the file as the run ends. A file larger than a record of half a
+    // ring holds goes into a stream of the .qry, and its record names the stream (QRY_HANDED). The result is the time
+    // of the record, or 0 where the path is outside the top or the record did not go in
     unsigned long long qry_member_filed(const char *path, const void *bytes, unsigned long long size);
+
+    // The `size` bytes at `bytes`, at max a record of half a ring, added at the end of the file at `path`. In a run,
+    // the call appends them as a record of an addition to the file (QRY_ADDED). As the run ends, the file in its place
+    // is its latest whole write, or the disk's file. Each addition after that write follows, in the order of the run.
+    // With no run, the bytes go at the end of the disk's file. The result is the time of the write, or 0 where the
+    // bytes did not go in
+    unsigned long long qry_member_added(const char *path, const void *bytes, unsigned long long size);
 
     // The `size` bytes at `bytes`, written as the file at `path`. In a run, the call appends them as qry_member_filed
     // does. With no run, the call writes the file whole on the disk where it lies. The result is the time of the write,

@@ -102,6 +102,17 @@ int kernel_setpriority(int which, unsigned int who, int priority)
     return (int)linux_answered(linux_call3(LINUX_CALL_SETPRIORITY, (long)which, (long)who, (long)priority));
 }
 
+// The set bits of `word`, each pair, nibble and byte added in place. A program with no C library has no libgcc, and
+// __builtin_popcountll calls libgcc where the processor has no popcnt instruction
+static unsigned int linux_bits_set(embed_u64 word)
+{
+    const embed_u64 pairs = word - ((word >> 1u) & 0x5555555555555555ULL);
+    const embed_u64 nibbles = (pairs & 0x3333333333333333ULL) + ((pairs >> 2u) & 0x3333333333333333ULL);
+    const embed_u64 bytes = (nibbles + (nibbles >> 4u)) & 0x0F0F0F0F0F0F0F0FULL;
+    // Explicit cast narrows a count of 64 at max
+    return (unsigned int)((bytes * 0x0101010101010101ULL) >> 56u);
+}
+
 unsigned int kernel_processors(void)
 {
     // the processors of the mask of the process, a bit for each, which 1024 bits hold on any machine of the tree
@@ -112,7 +123,7 @@ unsigned int kernel_processors(void)
     // each word of the mask that the kernel wrote, its set bits counted
     for (long word = 0L; (word * 8L) < bytes; word += 1L)
     {
-        count += (unsigned int)__builtin_popcountll(mask[word]);
+        count += linux_bits_set(mask[word]);
     }
     return (count > 0u) ? count : 1u;
 }
