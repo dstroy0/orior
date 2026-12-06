@@ -5,6 +5,7 @@
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/machine/cores.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/test_runs_internal.h"
 
@@ -19,6 +20,7 @@ extern void test_a_runs_end_has_its_counts(void);
 extern void test_a_real_failure_has_its_message_and_line(void);
 extern void test_a_real_skipped_test_is_reported_skipped(void);
 extern void test_coverage_reports_a_files_lines_run_result_and_missed(void);
+extern void test_a_run_with_no_tree_open_is_refused(void);
 extern void test_a_stop_with_no_run_going_changes_nothing(void);
 
 
@@ -105,6 +107,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_coverage_reports_a_files_lines_run_result_and_missed");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_with_no_tree_open_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_stop_with_no_run_going_changes_nothing");
       UNITY_PRINT_EOL();
       return 0;
@@ -113,15 +117,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/tests/test_test_runs/test_test_runs.c");
-  run_test(test_a_run_is_spread_by_complete_files_the_largest_first, "test_a_run_is_spread_by_complete_files_the_largest_first", 220);
-  run_test(test_a_run_has_no_more_shares_than_files, "test_a_run_has_no_more_shares_than_files", 242);
-  run_test(test_a_run_has_one_share_where_one_is_requested, "test_a_run_has_one_share_where_one_is_requested", 254);
-  run_test(test_two_files_use_two_processes, "test_two_files_use_two_processes", 266);
-  run_test(test_a_runs_end_has_its_counts, "test_a_runs_end_has_its_counts", 277);
-  run_test(test_a_real_failure_has_its_message_and_line, "test_a_real_failure_has_its_message_and_line", 287);
-  run_test(test_a_real_skipped_test_is_reported_skipped, "test_a_real_skipped_test_is_reported_skipped", 310);
-  run_test(test_coverage_reports_a_files_lines_run_result_and_missed, "test_coverage_reports_a_files_lines_run_result_and_missed", 321);
-  run_test(test_a_stop_with_no_run_going_changes_nothing, "test_a_stop_with_no_run_going_changes_nothing", 349);
+  run_test(test_a_run_is_spread_by_complete_files_the_largest_first, "test_a_run_is_spread_by_complete_files_the_largest_first", 221);
+  run_test(test_a_run_has_no_more_shares_than_files, "test_a_run_has_no_more_shares_than_files", 243);
+  run_test(test_a_run_has_one_share_where_one_is_requested, "test_a_run_has_one_share_where_one_is_requested", 255);
+  run_test(test_two_files_use_two_processes, "test_two_files_use_two_processes", 267);
+  run_test(test_a_runs_end_has_its_counts, "test_a_runs_end_has_its_counts", 278);
+  run_test(test_a_real_failure_has_its_message_and_line, "test_a_real_failure_has_its_message_and_line", 288);
+  run_test(test_a_real_skipped_test_is_reported_skipped, "test_a_real_skipped_test_is_reported_skipped", 311);
+  run_test(test_coverage_reports_a_files_lines_run_result_and_missed, "test_coverage_reports_a_files_lines_run_result_and_missed", 322);
+  run_test(test_a_run_with_no_tree_open_is_refused, "test_a_run_with_no_tree_open_is_refused", 350);
+  run_test(test_a_stop_with_no_run_going_changes_nothing, "test_a_stop_with_no_run_going_changes_nothing", 363);
 
   return UNITY_END();
 }

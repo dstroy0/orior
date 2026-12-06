@@ -509,6 +509,12 @@ int cli_test_runs_start(const CliTestRunsRootCfg *args)
     unsigned long long *number = args->number;
     static const char *s_rust[CLI_TEST_NAMED];
     static const char *s_python[CLI_TEST_NAMED];
+    // the run records each path relative to the tree, and a window with no tree passes none
+    if (root == NULL)
+    {
+        mmgr_line_put(args->err_msg, cli_message("root.no-folder-open"));
+        return 0;
+    }
     cli_test_runs_stop();
     if (count == 0u)
     {

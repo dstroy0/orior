@@ -35,7 +35,7 @@ int cli_test_python(const CliTestRunsCfg *args);
 
 // `count` tests by their names or files by their paths, `supplied`, run in the tree at `root`. The call first stops any
 // run in progress. It spreads them over the machine's cores where `parallel`, and records coverage where `cover`. The
-// run's number goes into `run`. 1, or 0 with why given. What it finds comes by `sink`
+// run's number goes into `run`. 1, or 0 with why given, as where no tree is open. What it finds comes by `sink`
 int cli_test_runs_start(const CliTestRunsRootCfg *args);
 // the run in progress stopped, where one is
 void cli_test_runs_stop(void);

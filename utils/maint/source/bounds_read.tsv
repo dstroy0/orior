@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 114
+# unread ceiling: 108
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -211,11 +211,11 @@ ui/cli/src/servers/servers_edits.c	edits_file	args->editing->edited[file]	args->
 ui/cli/src/servers/servers_own.c	cli_servers_check_tree_own	job + at_byte	path	1	bounded	4323984c385f7610	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_request.c	request_items_alloc	text	one->type	1	bounded	99c26f6241029424	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_start.c	start_spec	args->spec->id_extension[args->spec->ids]	key	1	bounded	082b6ee4ce694835	the call checks the key against id_extension's room just above
-ui/cli/src/tests/cargo_found.c	found_visit	args->walk->seen_text + args->walk->seen_used	args->file	1	unread	-	no one read it yet
-ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	args->package	1	unread	-	no one read it yet
-ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	folder	args->package	1	unread	-	no one read it yet
-ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	folder	1	unread	-	no one read it yet
-ui/cli/src/tests/cargo_run.c	run_tree_path	full	path	1	unread	-	no one read it yet
+ui/cli/src/tests/cargo_found.c	found_visit	args->walk->seen_text + args->walk->seen_used	args->file	1	bounded	93e0e340623a9d75	the check above refuses a name past seen_text_capacity, CLI_CARGO_TEXT, the size of the text's part of the seen cell
+ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	args->package	1	bounded	ab10bc6e10213ed0	the contract sizes workspace for CLI_PATH_MAX_LEN, and the one caller passes package, a CLI_PATH_MAX_LEN local that cli_full writes as a line, with the worker's CLI_PATH_MAX_LEN workspace
+ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	folder	args->package	1	bounded	bf9d4739b8153a4f	folder is CLI_PATH_MAX_LEN, and the one caller passes package, a CLI_PATH_MAX_LEN local that cli_full writes as a line
+ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	folder	1	bounded	74ce58c65d98290a	folder is CLI_PATH_MAX_LEN, a copy of package or of the parent path_parent writes, and the one caller's workspace is CLI_PATH_MAX_LEN
+ui/cli/src/tests/cargo_run.c	run_tree_path	full	path	1	bounded	de1c2486d3659930	full is CLI_PATH_MAX_LEN; both callers pass a path that cargo_position_get or cargo_build_error writes through a line of CLI_PATH_MAX_LEN
 ui/cli/src/tests/cargo_targets.c	found_first	first->name	args->name	1	bounded	a03a0b86c3d44646	the callers give names capped at a name's room: entries, listings, the package name and a literal
 ui/cli/src/tests/cargo_targets.c	found_first	first->path	args->path	1	bounded	c92908df21a7735b	the callers give bounded lines of a path's room, entries' joined paths and a literal
 ui/cli/src/tests/cargo_targets.c	found_entry	entry->name	args->name	1	bounded	ce1ad4e728865eeb	a folder entry's name, which a file system holds to 255 bytes
@@ -223,7 +223,7 @@ ui/cli/src/tests/cargo_targets.c	found_setting_put	args->path_out	value	1	bounde
 ui/cli/src/tests/cargo_targets.c	found_setting_put	last->name	value	1	bounded	f0894226482c9015	the call copies a name only where it fits its room
 ui/cli/src/tests/cargo_targets.c	found_setting_put	last->path	value	1	bounded	497e2a9802b46bb5	value holds a path's room, the room of path
 ui/cli/src/tests/test_python.c	python_file	junit + 11	worker->report	1	bounded	cfe3786a7aad6a31	junit holds a path's room and 16 more, and report a path's room
-ui/cli/src/tests/test_runs.c	cli_test_runs_start	run->root	root	1	unread	-	no one read it yet
+ui/cli/src/tests/test_runs.c	cli_test_runs_start	run->root	root	1	bounded	924b5d7e719b7fef	run->root is CLI_PATH_MAX_LEN, the call refuses a NULL root above, and the callers pass CLI_PATH_MAX_LEN rooms: the window's root, found_text and the command job's root
 ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	required	from	1	bounded	d0e361edc5e07687	the one caller, in servers_checkers.c, gives a name below CLI_NAME_MAX_LEN
 ui/cli/src/toolchains/checkers.c	cli_checkers_by_name	args->id_out	tool_id	1	bounded	e7c8f42ab9fca500	the loop matches no tool whose id passes CLI_NAME_MAX_LEN, the room of the contract
 ui/cli/src/toolchains/checkers_read.c	cli_key	args->key_out	args->path	1	bounded	20984afa59dee241	the one caller gives a key of a path's room and a path of the same room

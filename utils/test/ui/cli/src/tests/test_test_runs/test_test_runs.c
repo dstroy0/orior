@@ -12,6 +12,7 @@
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/job_ring.h"
 #include "ui/cli/src/machine/cores.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/tests/test_runs_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -344,6 +345,19 @@ void test_coverage_reports_a_files_lines_run_result_and_missed(void)
     TEST_ASSERT_TRUE(numbers_contain(EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                 .json_read = s_json, .object = shapes, .name = "missed"),
                                      '5'));
+}
+
+void test_a_run_with_no_tree_open_is_refused(void)
+{
+    static const char *const s_paths[1] = {"a.py"};
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    unsigned long long run = 0ULL;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_test_runs_root.start, CliTestRunsRootCfg, .root = NULL, .supplied = s_paths,
+                                 .count = 1u, .parallel = 1, .cover = 0, .sink = (CliJsonSink){event_recorded, NULL},
+                                 .number = &run, .err_msg = &err_msg));
+    (void)mmgr_line_finish(&err_msg);
+    TEST_ASSERT_EQUAL_STRING(cli_message("root.no-folder-open"), why);
 }
 
 void test_a_stop_with_no_run_going_changes_nothing(void)
