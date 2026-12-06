@@ -206,7 +206,8 @@ int cli_schema_same(const CliSchemaReadJsonCtx *args)
         unsigned int theirs = args->json->node[args->value].first;
         for (unsigned int at = one->first; at != CLI_SCHEMA_NONE; at = args->read->node[at].next)
         {
-            if ((theirs == CLI_JSON_NONE) ||
+            // Each list's count is the items it links, and the counts are equal. Thus the lists end together
+            if ((theirs == CLI_JSON_NONE) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
                 !EMBED_CALL(cli_schema_read_json_internal.same, CliSchemaReadJsonCtx, .work = args->work,
                             .read = args->read, .node = at, .json = args->json, .value = theirs))
             {
@@ -278,7 +279,8 @@ int cli_schema_same_values(const CliSchemaReadOneCtx *args)
         unsigned int theirs = right->first;
         for (unsigned int at = left->first; at != CLI_SCHEMA_NONE; at = args->read->node[at].next)
         {
-            if ((theirs == CLI_SCHEMA_NONE) ||
+            // Each list's count is the items it links, and the counts are equal. Thus the lists end together
+            if ((theirs == CLI_SCHEMA_NONE) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
                 !EMBED_CALL(cli_schema_read_one_internal.same_values, CliSchemaReadOneCtx, .work = args->work,
                             .read = args->read, .one = at, .other = theirs))
             {
