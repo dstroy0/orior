@@ -77,8 +77,8 @@ int codegen_device_steps(const LayoutRequest *request, const AsmPrinterRuleset *
                          const ScheduleCosts *costs, PlatformText *text, VerbaLinea *error);
 
 // The forms of the lane of `layout` as the device decides them, in the order of the text. Each construct takes its
-// scratch from `scratch`, `scratch_count` words (ruleset_scratch). The call reads them back into `items`, an array of
-// MachineInstr that the caller began. Where `costs` is NULL, they are the forms that CodeGenerator::decided gives.
+// scratch from `scratch`, `scratch_count` words (ruleset_scratch). The call reads them back into `items`, the
+// MachineInstr records that the caller began. Where `costs` is NULL, they are the forms that CodeGenerator::decided gives.
 // Else the call splits the lane into states by `costs`, tells `report` how, and gives the forms as the scheduled
 // decided gives them.
 //

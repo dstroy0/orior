@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# The record machine's lane as C source held to the host oracle off the device (record_c_test.cpp): the code generator,
-# keymath and key_schedule are host code in .cu files and the test C++, compiled as C++; cycle.c, the exact integer's
-# pieces and MMgr's line as C. Each program's lane is built by the host's C++ compiler and run in a work folder under the build's
-# output.
+# The test checks the record machine's lane as C source against the host oracle, off the device (record_c_test.cpp).
+# The C++ compiler compiles the code generator, keymath, key_schedule and the test, with no platform of the device
+# (PLATFORM_DEVICE_ABSENT). The C compiler compiles cycle.c, the exact integer's pieces and MMgr's line. The host's C++
+# compiler builds each program's lane, and the lane runs in a work folder under the build's output.
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

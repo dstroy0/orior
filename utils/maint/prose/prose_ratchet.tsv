@@ -551,13 +551,10 @@ sonar-project.properties	7
 src/cu/engine/engine_config_requests.h	1
 src/cu/engine/nbody/orior/orior_field.c	2
 src/cu/engine/nbody/orior/orior_steer.c	3
-src/cu/engine/rmc/codegen_device.h	1
 src/cu/engine/rmc/precepts.h	1
 src/cu/engine/runtime/daemon/service/tessera.service	4
 src/cu/engine/runtime/daemon/service/tessera.socket	1
 src/cu/engine/runtime/daemon/tessera_ledger_core_heap.h	1
-src/cu/scaffolding/record_vhdl_test.sh	3
-src/cu/scaffolding/vhdl_construction_set.sh	2
 src/cu/scaffolding/yosys_script.h	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1
 src/cu/transpiler/lstar/protocol/khw_learn/costs.c	1
@@ -581,10 +578,8 @@ src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_mac
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_main/interface_sass_probe_main_queries.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_probe_query/cubin_queries.c	2
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/interface_sass_take.sh	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_emit.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler.sh	3
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/monolith_scheduler/schedule.c	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_krs_check.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_all.sh	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/scaffolding/sass_widen_ask.sh	1
 src/sims/cu/engine/analysis/noise_root/noise_root.cu	1
@@ -1053,7 +1048,6 @@ utils/test/src/cu/engine/analysis/cycle/record_boundary_test_internal.h	16
 utils/test/src/cu/engine/analysis/cycle/record_boundary_test_run.cu	2
 utils/test/src/cu/engine/analysis/cycle/record_boundary_test_transform.cu	4
 utils/test/src/cu/engine/analysis/cycle/record_c_test.cpp	7
-utils/test/src/cu/engine/analysis/cycle/record_c_test.sh	3
 utils/test/src/cu/engine/analysis/cycle/record_coherence_test_internal.h	6
 utils/test/src/cu/engine/analysis/cycle/record_coherence_test_inverse.cu	3
 utils/test/src/cu/engine/analysis/cycle/record_coherence_test_programs.cu	2
@@ -1114,7 +1108,6 @@ utils/test/src/cu/engine/render/raster_device_test.cu	2
 utils/test/src/cu/engine/rmc/codegen_test.cu	8
 utils/test/src/cu/engine/rmc/codegen_test.sh	2
 utils/test/src/cu/engine/rmc/ruleset_read_test.cu	18
-utils/test/src/cu/engine/rmc/ruleset_read_test.sh	5
 utils/test/src/cu/engine/rmc/rulesets/flagless/c.krs	4
 utils/test/src/cu/engine/rmc/rulesets/flagless/ptx.krs	11
 utils/test/src/cu/engine/rmc/web_check.c	13

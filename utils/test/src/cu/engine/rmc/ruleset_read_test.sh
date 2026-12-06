@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# Every ruleset read against its code generator's schema, and the files each is read from held against each other for
-# the relations no set of them should hold (ruleset_read_test.cu); files given as arguments are held against each
-# other instead. The code generator is host code in .cu files, compiled as C++, and needs no CUDA toolchain and no
-# device
+# The test reads every ruleset against its code generator's schema (ruleset_read_test.cu). It compares the files of
+# each ruleset with each other for the relations that no set of them may have. Files that the caller names replace
+# them. The C++ compiler compiles the code generator with no platform of the device (PLATFORM_DEVICE_ABSENT). The test
+# needs no CUDA toolchain and no device
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

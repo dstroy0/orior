@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# Builds and runs the two checks a hand editing sass.krs wants, neither of which needs a device or a CUDA toolchain:
+# Builds and runs the two checks for a hand edit of sass.krs. Neither of them needs a device or a CUDA toolchain:
 #
 #   sass_krs_assemble   every form sass.krs writes, assembled against the part's machine file
 #   ruleset_read_one    one form written, to read what a construct puts out

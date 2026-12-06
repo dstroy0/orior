@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# The record machine's lane as VHDL held to the host oracle, where GHDL is on the path: the code generator, keymath and
-# key_schedule and krep are host code in .cu files and the test C++, compiled as C++; cycle.c, the exact integer's
-# pieces and MMgr's line as C. GHDL analyzes and runs each schedule of each program's lane in a folder of its own
-# under the build's output, all of them at once. Where the build's output holds vhdl.kcs (vhdl_construction_set.sh),
-# that construction set cuts the lane as well. GHDL's LLVM backend runs the benches where it is installed.
+# The test checks the record machine's lane as VHDL against the host oracle where GHDL is on the path. The C++ compiler
+# compiles the code generator, keymath, key_schedule, krep and the test, with no platform of the device
+# (PLATFORM_DEVICE_ABSENT). The C compiler compiles cycle.c, the exact integer's pieces and MMgr's line. GHDL analyzes
+# and runs each schedule of each program's lane at once, each in a folder of its own under the build's output. Where
+# the build's output holds vhdl.kcs (vhdl_construction_set.sh), that construction set cuts the lane as well. GHDL's
+# LLVM backend runs the benches where the system has it.
 set -u
 
 TEST="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
