@@ -12,6 +12,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_checker_is_found_by_its_id_or_its_name_whatever_the_case(void);
+extern void test_a_checker_whose_id_passes_the_room_of_an_id_is_none(void);
 extern void test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages(void);
 extern void test_each_ask_with_no_cell_for_its_work_answers_no(void);
 extern void test_a_file_is_checked_through_its_input_and_its_findings_go_by_file(void);
@@ -96,6 +97,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_checker_is_found_by_its_id_or_its_name_whatever_the_case");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_checker_whose_id_passes_the_room_of_an_id_is_none");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages");
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_ask_with_no_cell_for_its_work_answers_no");
@@ -129,19 +132,20 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_checkers/test_checkers.c");
   run_test(test_a_checker_is_found_by_its_id_or_its_name_whatever_the_case, "test_a_checker_is_found_by_its_id_or_its_name_whatever_the_case", 251);
-  run_test(test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages, "test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages", 262);
-  run_test(test_each_ask_with_no_cell_for_its_work_answers_no, "test_each_ask_with_no_cell_for_its_work_answers_no", 273);
-  run_test(test_a_file_is_checked_through_its_input_and_its_findings_go_by_file, "test_a_file_is_checked_through_its_input_and_its_findings_go_by_file", 288);
-  run_test(test_a_file_checked_with_its_text_given_reads_that_text, "test_a_file_checked_with_its_text_given_reads_that_text", 302);
-  run_test(test_a_check_of_a_checker_that_the_manifest_lacks_says_so, "test_a_check_of_a_checker_that_the_manifest_lacks_says_so", 315);
-  run_test(test_a_check_in_a_tree_that_its_trust_blocks_does_not_run, "test_a_check_in_a_tree_that_its_trust_blocks_does_not_run", 322);
-  run_test(test_a_check_whose_program_is_not_found_says_so, "test_a_check_whose_program_is_not_found_says_so", 329);
-  run_test(test_a_checker_that_does_not_start_says_why, "test_a_checker_that_does_not_start_says_why", 339);
-  run_test(test_a_checker_that_writes_only_errors_says_the_last_of_them, "test_a_checker_that_writes_only_errors_says_the_last_of_them", 346);
-  run_test(test_a_checker_s_words_stop_at_their_bound_and_drop_one_past_its_room, "test_a_checker_s_words_stop_at_their_bound_and_drop_one_past_its_room", 366);
-  run_test(test_the_tree_is_checked_with_its_own_words, "test_the_tree_is_checked_with_its_own_words", 391);
-  run_test(test_a_checker_that_does_not_check_the_tree_finds_nothing_there, "test_a_checker_that_does_not_check_the_tree_finds_nothing_there", 401);
-  run_test(test_a_checker_reads_its_input_or_a_tree_as_its_spec_says, "test_a_checker_reads_its_input_or_a_tree_as_its_spec_says", 410);
+  run_test(test_a_checker_whose_id_passes_the_room_of_an_id_is_none, "test_a_checker_whose_id_passes_the_room_of_an_id_is_none", 265);
+  run_test(test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages, "test_a_checker_s_spec_tells_its_tree_its_input_and_its_languages", 287);
+  run_test(test_each_ask_with_no_cell_for_its_work_answers_no, "test_each_ask_with_no_cell_for_its_work_answers_no", 298);
+  run_test(test_a_file_is_checked_through_its_input_and_its_findings_go_by_file, "test_a_file_is_checked_through_its_input_and_its_findings_go_by_file", 313);
+  run_test(test_a_file_checked_with_its_text_given_reads_that_text, "test_a_file_checked_with_its_text_given_reads_that_text", 327);
+  run_test(test_a_check_of_a_checker_that_the_manifest_lacks_says_so, "test_a_check_of_a_checker_that_the_manifest_lacks_says_so", 340);
+  run_test(test_a_check_in_a_tree_that_its_trust_blocks_does_not_run, "test_a_check_in_a_tree_that_its_trust_blocks_does_not_run", 347);
+  run_test(test_a_check_whose_program_is_not_found_says_so, "test_a_check_whose_program_is_not_found_says_so", 354);
+  run_test(test_a_checker_that_does_not_start_says_why, "test_a_checker_that_does_not_start_says_why", 364);
+  run_test(test_a_checker_that_writes_only_errors_says_the_last_of_them, "test_a_checker_that_writes_only_errors_says_the_last_of_them", 371);
+  run_test(test_a_checker_s_words_stop_at_their_bound_and_drop_one_past_its_room, "test_a_checker_s_words_stop_at_their_bound_and_drop_one_past_its_room", 391);
+  run_test(test_the_tree_is_checked_with_its_own_words, "test_the_tree_is_checked_with_its_own_words", 416);
+  run_test(test_a_checker_that_does_not_check_the_tree_finds_nothing_there, "test_a_checker_that_does_not_check_the_tree_finds_nothing_there", 426);
+  run_test(test_a_checker_reads_its_input_or_a_tree_as_its_spec_says, "test_a_checker_reads_its_input_or_a_tree_as_its_spec_says", 435);
 
   return UNITY_END();
 }
