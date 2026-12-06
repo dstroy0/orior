@@ -205,7 +205,9 @@ EMBED_INLINE int jupyter_debug_request_run(const JupyterDebugCtx *args)
                   kernel->listening ? "{}" : "{\"port\":\"__import__('debugpy').listen(('127.0.0.1', 0))[1]\"}");
     mmgr_line_put(&content_line, ",\"allow_stdin\":false,\"stop_on_error\":false}");
     const unsigned long long length = content_line.at;
-    if (!mmgr_line_ok(&code) || !mmgr_line_ok(&content_line))
+    // The quote of the code at most doubles a byte, and the template's 480 bytes double only 25. Thus the code's 16384
+    // bytes take at most 32482 of the content's 32768, and the content fits wherever the code does
+    if (!mmgr_line_ok(&code) || !mmgr_line_ok(&content_line)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         cli_message_put(&(CliMessageCfg){.id = "jupyter-debug.path-too-long",
                                          .out = err_msg,
