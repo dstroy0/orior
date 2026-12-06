@@ -84,17 +84,15 @@ static void read_value_append(const CliEachNameValueCfg *args)
         }
     }
     recorded->count = count;
-    if ((args->value != NULL) && (recorded->count < recorded->capacity))
+    // A name cut short would name another variable. The read keeps no value for a change whose name passes its room. A
+    // value is for display alone, and one past its room shows cut to it
+    const int named = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = sizeof(recorded->values[0].name)}) <
+                      sizeof(recorded->values[0].name);
+    if ((args->value != NULL) && named && (recorded->count < recorded->capacity))
     {
         CliRecordedValue *const put = &recorded->values[recorded->count];
-        memor.cpy(
-            &(MemoriaCfg){.dst = put->name,
-                          .src = args->name,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_POOL_BYTES}) + 1u});
-        memor.cpy(
-            &(MemoriaCfg){.dst = put->value,
-                          .src = args->value,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->value, .cap = CLI_POOL_BYTES}) + 1u});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->name, .src = args->name, .cap = sizeof(put->name)});
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = put->value, .src = args->value, .cap = sizeof(put->value)});
         put->has = 1;
         recorded->count += 1u;
     }

@@ -119,10 +119,9 @@ static int dap_answer_run(const DapCtx *args)
         {
             if (args->error != NULL)
             {
-                memor.cpy(&(MemoriaCfg){
-                    .dst = waiter->error,
-                    .src = args->error,
-                    .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->error, .cap = CLI_POOL_BYTES}) + 1u});
+                // the error is for display alone, and an error past its room shows cut to it
+                (void)cellul.copy(
+                    &(CatenaFinitaCfg){.dst = waiter->error, .src = args->error, .cap = sizeof(waiter->error)});
             }
             else
             {

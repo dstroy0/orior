@@ -14,6 +14,7 @@ extern void test_a_stack_positions_each_caller_at_its_line(void);
 extern void test_a_stack_has_only_its_own_frame_once_the_call_returned(void);
 extern void test_a_names_history_lists_each_line_that_changed_it(void);
 extern void test_a_names_history_is_of_its_own_frame(void);
+extern void test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_value(void);
 
 
 /*=======Mock Management=====*/
@@ -95,6 +96,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_names_history_is_of_its_own_frame");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_value");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -107,6 +110,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_stack_has_only_its_own_frame_once_the_call_returned, "test_a_stack_has_only_its_own_frame_once_the_call_returned", 119);
   run_test(test_a_names_history_lists_each_line_that_changed_it, "test_a_names_history_lists_each_line_that_changed_it", 124);
   run_test(test_a_names_history_is_of_its_own_frame, "test_a_names_history_is_of_its_own_frame", 130);
+  run_test(test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_value, "test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_value", 135);
 
   return UNITY_END();
 }

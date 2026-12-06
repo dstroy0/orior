@@ -131,3 +131,39 @@ void test_a_names_history_is_of_its_own_frame(void)
 {
     assert_history("1:5:2", 1u, "a");
 }
+
+void test_a_value_past_its_room_shows_cut_and_a_name_past_its_room_keeps_no_value(void)
+{
+    // a step that changes a name past its room, and the name v to a value past its room
+    static char s_lines[CLI_PATH_MAX_LEN * 4u];
+    VerbaLinea line = {s_lines, sizeof(s_lines), 0ULL};
+    mmgr_line_put(
+        &line,
+        "[\"thread\",1,\"MainThread\"]\n[\"file\",0,\"a.py\"]\n[\"call\",1,0,0,\"<module>\",1]\n[\"line\",1,1,{\"");
+    for (unsigned int at = 0u; at < 256u; at += 1u)
+    {
+        mmgr_line_ch(&line, 'n');
+    }
+    mmgr_line_put(&line, "\":\"1\",\"v\":\"");
+    for (unsigned int at = 0u; at < 2100u; at += 1u)
+    {
+        mmgr_line_ch(&line, 'w');
+    }
+    mmgr_line_put(&line, "\"},[]]\n[\"line\",1,2,{},[]]\n[\"end\",0]\n");
+    (void)mmgr_line_finish(&line);
+    char dir[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    cli_recording_let_go();
+    cli_unity_folder("recording_long", dir);
+    cli_unity_file(dir, "r.jsonl", s_lines);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "r.jsonl", .joined = path);
+    EMBED_CALL(cli_recording_path_internal.read, CliRecordingPathCtx, .path = path);
+    CliRecordedValue *values = NULL;
+    const unsigned int count = EMBED_CALL(cli_recording_at_internal.values, CliRecordingAtCtx, .serial = 1u, .at = 0u,
+                                          .reserved = &values, .max = 8u, .owner = g_checks_owner);
+    TEST_ASSERT_EQUAL_UINT(1u, count);
+    TEST_ASSERT_EQUAL_STRING("v", values[0].name);
+    TEST_ASSERT_EQUAL_UINT64(sizeof(values[0].value) - 1u,
+                             cellul.len(&(CatenaFinitaCfg){.src = values[0].value, .cap = sizeof(values[0].value)}));
+    g_platform_guard->buf_release(values, g_checks_owner);
+}
