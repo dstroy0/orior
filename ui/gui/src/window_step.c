@@ -415,6 +415,10 @@ static void window_step_called(const GuiWindowCfg *args)
         }
         window->pending = 1;
     }
+    if (cli_scripts_marks_step())
+    {
+        window->pending = 1;
+    }
     if (cli_servers_problems_step())
     {
         window->side_menu.problems_marked = cli_servers_problems_counts().errors != 0u;

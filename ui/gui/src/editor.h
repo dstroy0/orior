@@ -50,6 +50,8 @@ typedef struct GuiEditorCfg GuiEditorCfg;
 // a breakpoint's dot, its side and its gap before the line's number
 #define GUI_EDITOR_BREAKPOINT 8
 #define GUI_EDITOR_BREAKPOINT_GAP 4
+// a plugin's mark's dot, its side, in the middle of the gutter's space before the numbers
+#define GUI_EDITOR_PLUGIN_MARK 6
 
 // the find bar's field in the page's pixels, its gap from the editor's right edge, its padding, a toggle's width and
 // the count's

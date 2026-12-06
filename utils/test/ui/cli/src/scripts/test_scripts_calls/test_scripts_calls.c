@@ -124,6 +124,59 @@ void test_the_window_takes_the_last_open_once_with_its_place(void)
                          entry_answered(calls_open, NULL, "[3]"));
 }
 
+// the count of the plugins' marks on the lines of src/m.c from `line` for `lines`
+static unsigned int marks_counted(unsigned long long line, unsigned long long lines)
+{
+    return EMBED_CALL(cli_scripts_marks.counted, CliScriptsMarksCfg, .path = "src/m.c", .line = line, .lines = lines);
+}
+
+void test_a_plugins_marks_read_in_the_order_of_their_lines_and_no_marks_take_them_out(void)
+{
+    CLI_TEST_ASSERT_TEXT(
+        "null", s_answer,
+        entry_answered(calls_marks_set, NULL,
+                       "[\"src/m.c\",[{\"line\":5,\"text\":\"b\"},{\"line\":2,\"text\":\"a\\nmore\"},{\"line\":40}]]"));
+    TEST_ASSERT_TRUE(cli_scripts_marks_step());
+    TEST_ASSERT_FALSE(cli_scripts_marks_step());
+    TEST_ASSERT_EQUAL_UINT(2u, marks_counted(0ULL, 10ULL));
+    CliScriptsMark marks[2];
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_scripts_marks.read, CliScriptsMarksCfg, .path = "src/m.c", .line = 0ULL,
+                                          .lines = 10ULL, .marks_out = marks, .capacity = 2u));
+    TEST_ASSERT_EQUAL_UINT64(2ULL, marks[0].line);
+    TEST_ASSERT_EQUAL_STRING("a", marks[0].text);
+    TEST_ASSERT_EQUAL_UINT64(5ULL, marks[1].line);
+    TEST_ASSERT_EQUAL_STRING("b", marks[1].text);
+    TEST_ASSERT_EQUAL_UINT(1u, EMBED_CALL(cli_scripts_marks.read, CliScriptsMarksCfg, .path = "src/m.c", .line = 40ULL,
+                                          .lines = 1ULL, .marks_out = marks, .capacity = 2u));
+    TEST_ASSERT_EQUAL_STRING("", marks[0].text);
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_marks_set, NULL, "[\"src/m.c\",[]]"));
+    TEST_ASSERT_EQUAL_UINT(0u, marks_counted(0ULL, 100ULL));
+    TEST_ASSERT_TRUE(cli_scripts_marks_step());
+}
+
+void test_marks_of_no_array_or_of_no_whole_line_or_of_a_text_past_the_bound_are_refused(void)
+{
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the path is not a string\"}", s_answer,
+                         entry_answered(calls_marks_set, NULL, "[1,[]]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the marks are not an array\"}", s_answer,
+                         entry_answered(calls_marks_set, NULL, "[\"src/m.c\",1]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"a mark's line is not a whole number\"}", s_answer,
+                         entry_answered(calls_marks_set, NULL, "[\"src/m.c\",[{\"text\":\"a\"}]]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"a mark's text is not a string\"}", s_answer,
+                         entry_answered(calls_marks_set, NULL, "[\"src/m.c\",[{\"line\":1,\"text\":2}]]"));
+    VerbaLinea args = {s_args, sizeof(s_args), 0ULL};
+    mmgr_line_put(&args, "[\"src/m.c\",[{\"line\":1,\"text\":\"");
+    for (unsigned int at = 0u; at < CLI_SCRIPTS_MARK_TEXT; at += 1u)
+    {
+        mmgr_line_ch(&args, 'x');
+    }
+    mmgr_line_put(&args, "\"}]]");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&args));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"a mark's text is too long\"}", s_answer,
+                         entry_answered(calls_marks_set, NULL, s_args));
+    TEST_ASSERT_EQUAL_UINT(0u, marks_counted(0ULL, 100ULL));
+}
+
 void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void)
 {
     CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_theme_colors, NULL, "[]"));

@@ -226,6 +226,14 @@ static void calls_window_asks_counted_job(void *context)
     call->at = s_window_asked;
 }
 
+// the job of a call that changes what the window draws: the window's wake copied into `woken`
+static void calls_woken_read_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsCallsJob *const call = (ScriptsCallsJob *)context;
+    call->woken = s_calls_woken;
+}
+
 // the job of the window's start: its wake kept
 static void calls_woken_set_job(void *context)
 {
@@ -290,18 +298,25 @@ EMBED_INLINE const char *calls_string(const ScriptsCallsCtx *args)
                       .node = node, .length_pointer = NULL);
 }
 
-// the whole number at the place `index` of the call's args into `number`: 1, or 0 where it is no whole number. The tree
-// keeps a number's text as the JSON writes it
-static int calls_number(const ScriptsCallsCtx *args, unsigned long long *number)
+// the whole number of the node `node` of `json` into `number`: 1, or 0 where it is no whole number. The tree keeps a
+// number's text as the JSON writes it
+static int calls_node_number(const CliJson *json, unsigned int node, unsigned long long *number)
 {
-    const unsigned int node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                         .json_read = args->json, .array = args->args, .index = args->index);
-    const int is_number = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+    const int is_number = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
                                      .node = node, .type = CFG_JSON_NUMBER);
-    const char *const text = is_number ? args->json->text + args->json->node[node].text : NULL;
+    const char *const text = is_number ? json->text + json->node[node].text : NULL;
     const char *end = text;
     *number = is_number ? cellul.to_ulong_in(&(TransfiguroCfg){.src = text, .end = &end, .base = 10u}) : 0ULL;
-    return is_number && (end == text + args->json->node[node].length);
+    return is_number && (end == text + json->node[node].length);
+}
+
+// the whole number at the place `index` of the call's args into `number`: 1, or 0 where it is no whole number
+static int calls_number(const ScriptsCallsCtx *args, unsigned long long *number)
+{
+    return calls_node_number(args->json,
+                             EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                        .json_read = args->json, .array = args->args, .index = args->index),
+                             number);
 }
 
 // the full path of the tree's file `name` into `path_out`, sized for CLI_PATH_MAX_LEN: 1, or 0 where no tree is open
@@ -788,10 +803,9 @@ static void calls_git_ignored(const ScriptsCallsCtx *args)
     mmgr_line_put(args->answer, (ignored != 0u) ? "true" : "false");
 }
 
-// open(path, line, col): the file `path` opened in the editor, null after. The path is a whole path in the tree or a
-// path from its top. The cursor goes to the line `line` and the column `col`, each from 0, and 0 where a number is
-// absent. The window opens the file at its next step, and a later open takes the place of an open that waits
-static void calls_open(const ScriptsCallsCtx *args)
+// The path that is the call's first argument, NULL with the call refused where it is no string or does not fit in
+// CLI_PATH_MAX_LEN
+static const char *calls_path(const ScriptsCallsCtx *args)
 {
     const char *const path =
         EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
@@ -799,7 +813,7 @@ static void calls_open(const ScriptsCallsCtx *args)
     {
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer,
                    .why = cli_message("scripts-calls.path-not-string"));
-        return;
+        return NULL;
     }
     if (cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_PATH_MAX_LEN}) >= CLI_PATH_MAX_LEN)
     {
@@ -812,6 +826,19 @@ static void calls_open(const ScriptsCallsCtx *args)
                                          .count = 1u});
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
+        return NULL;
+    }
+    return path;
+}
+
+// open(path, line, col): the file `path` opened in the editor, null after. The path is a whole path in the tree or a
+// path from its top. The cursor goes to the line `line` and the column `col`, each from 0, and 0 where a number is
+// absent. The window opens the file at its next step, and a later open takes the place of an open that waits
+static void calls_open(const ScriptsCallsCtx *args)
+{
+    const char *const path = calls_path(args);
+    if (path == NULL)
+    {
         return;
     }
     ScriptsCallsJob call = {.path = path};
@@ -829,6 +856,97 @@ static void calls_open(const ScriptsCallsCtx *args)
         call.woken();
     }
     mmgr_line_put(args->answer, "null");
+}
+
+// One mark of marks.set read out of the item `item` of `json` into `mark`. Its member `line` is a whole number, and
+// its member `text` is a string or absent. The mark keeps the text to its first line end. NULL, or the message's id
+// of why the call refuses the mark
+static const char *calls_mark_read(const CliJson *json, unsigned int item, CliScriptsMark *mark)
+{
+    if (!calls_node_number(json,
+                           EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                      .object = item, .name = "line"),
+                           &mark->line))
+    {
+        return "scripts-calls.mark-line-not-number";
+    }
+    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                           .object = item, .name = "text");
+    unsigned long long length = 0ULL;
+    const char *const text = (member == CLI_JSON_NONE)
+                                 ? ""
+                                 : EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg,
+                                              .json_read = json, .node = member, .length_pointer = &length);
+    if (text == NULL)
+    {
+        return "scripts-calls.mark-text-not-string";
+    }
+    const char *const end =
+        (length != 0ULL) ? memor.chr(&(MemoriaCfg){.src = text, .val = '\n', .bytes = (embed_word)length}) : NULL;
+    // Explicit cast reads the distance from the text to its line end, which is not negative, as a count of bytes
+    const unsigned long long line_length = (end != NULL) ? (unsigned long long)(end - text) : length;
+    if (line_length >= CLI_SCRIPTS_MARK_TEXT)
+    {
+        return "scripts-calls.mark-text-too-long";
+    }
+    memor.cpy(&(MemoriaCfg){.dst = mark->text, .src = text, .bytes = (embed_word)line_length});
+    mark->text[line_length] = '\0';
+    return NULL;
+}
+
+// marks.set(path, marks): the plugin's marks on the file `path`, a path from the tree's top, null after. Each mark is
+// {line, text}, its line from 0. The marks take the place of the plugin's last marks on the file, and no marks take
+// them out. The window draws each mark's sign in the gutter and its text after the line's end
+static void calls_marks_set(const ScriptsCallsCtx *args)
+{
+    const char *const path = calls_path(args);
+    if (path == NULL)
+    {
+        return;
+    }
+    const unsigned int list = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                         .json_read = args->json, .array = args->args, .index = 1u);
+    const int is_array = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = args->json,
+                                    .node = list, .type = CFG_JSON_ARRAY);
+    const unsigned int count = is_array ? args->json->node[list].count : 0u;
+    const char *refused = is_array ? NULL : "scripts-calls.marks-not-array";
+    refused = ((refused == NULL) && (count > CLI_SCRIPTS_MARKS)) ? "scripts-calls.too-many-marks" : refused;
+    CliScriptsMark *const marks = ((refused == NULL) && (count != 0u))
+                                      ? g_platform_guard->temporary_buf_alloc(
+                                            (unsigned long long)count * sizeof(CliScriptsMark), g_cli_scripts_owner)
+                                      : NULL;
+    refused = ((refused == NULL) && (count != 0u) && (marks == NULL)) ? "scripts-calls.no-memory-call" : refused;
+    unsigned int item = (refused == NULL) ? args->json->node[list].first : CLI_JSON_NONE;
+    unsigned int at = 0u;
+    while ((refused == NULL) && (at < count))
+    {
+        refused = calls_mark_read(args->json, item, &marks[at]);
+        item = args->json->node[item].next;
+        at += 1u;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (refused != NULL)
+    {
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = cli_message(refused));
+    }
+    else if (!cli_scripts_marks_set(&(CliScriptsMarksCfg){
+                 .id = args->id, .path = path, .marks = marks, .count = count, .err_msg = &err_msg}))
+    {
+        (void)mmgr_line_finish(&err_msg);
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
+    }
+    else
+    {
+        ScriptsCallsJob call = {.woken = NULL};
+        cli_job_ring_run(&s_calls_jobs, calls_woken_read_job, &call);
+        if (call.woken != NULL)
+        {
+            call.woken();
+        }
+        mmgr_line_put(args->answer, "null");
+    }
+    g_platform_guard->buf_release(marks, g_cli_scripts_owner);
 }
 
 // theme.colors(): the window answers it at its next step with the colors of its palette (calls_window_held). This
@@ -999,6 +1117,7 @@ static const ScriptsCallEntry s_calls[] = {
     {"git.ignored", CLI_SCRIPTS_NO_RIGHT, calls_git_ignored, CLI_SCRIPTS_RUNS_THREAD, 0},
     {"open", CLI_SCRIPTS_NO_RIGHT, calls_open, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"theme.colors", CLI_SCRIPTS_NO_RIGHT, calls_theme_colors, CLI_SCRIPTS_RUNS_WINDOW, 0},
+    {"marks.set", CLI_SCRIPTS_NO_RIGHT, calls_marks_set, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, CLI_SCRIPTS_RUNS_AT_ONCE, 1},
     {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"process.close", CLI_SCRIPTS_NO_RIGHT, calls_process_close, CLI_SCRIPTS_RUNS_AT_ONCE, 0},

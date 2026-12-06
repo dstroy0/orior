@@ -11,6 +11,7 @@
 #include "../../cli/src/command_line/pool.h"
 #include "../../cli/src/editor/document_changes.h"
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/scripts/scripts.h"
 #include "../../cli/src/text/text.h"
 #include "gutter.h"
 
@@ -72,6 +73,8 @@ typedef struct
     const unsigned char *marks;
     unsigned long long marks_from;
     unsigned long long marks_count;
+    const CliScriptsMark *plugin_marks;
+    unsigned int plugin_marked;
 } EditorCtx;
 
 // how many digits the file's line count takes, three at the least, as the page gives its gutter capacity
@@ -467,6 +470,56 @@ EMBED_INLINE float editor_folded_draw(const EditorCtx *args)
                             .face = GUI_FACE_CODE, .size = size, .text = closer, .length = args->fold->closer_length);
     }
     return reach;
+}
+
+// the first of the plugins' marks of the frame at the line `line` or after it, their count where none is. The marks
+// are in the order of their lines, and the search halves them
+EMBED_INLINE unsigned int editor_plugin_first(const EditorCtx *args)
+{
+    unsigned int low = 0u;
+    unsigned int high = args->plugin_marked;
+    while (low < high)
+    {
+        const unsigned int middle = low + ((high - low) / 2u);
+        if (args->plugin_marks[middle].line < args->line)
+        {
+            low = middle + 1u;
+        }
+        else
+        {
+            high = middle;
+        }
+    }
+    return low;
+}
+
+// The plugins' marks of the line `line`, from the mark `at`. A dot goes in the middle of the gutter's space before the
+// numbers. Each mark's text goes from `x` in the color of the line numbers, with two cells between texts
+EMBED_INLINE void editor_plugin_marks_draw(const EditorCtx *args)
+{
+    GuiRaster *raster = args->raster;
+    const int side =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_EDITOR_PLUGIN_MARK, .scale = args->scale);
+    const int before =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_GUTTER_BEFORE, .scale = args->scale);
+    const GuiRect dot = {args->place.x + ((before - side) / 2), args->row_rect.y + ((args->line_height - side) / 2),
+                         side, side};
+    EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = raster,
+               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = dot, .other = args->place),
+               .radius = (unsigned int)(side / 2), .color = args->palette->note);
+    float x = args->x;
+    for (unsigned int mark = args->at; (mark < args->plugin_marked) && (args->plugin_marks[mark].line == args->line);
+         mark += 1u)
+    {
+        const char *const text = args->plugin_marks[mark].text;
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_SCRIPTS_MARK_TEXT});
+        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = args->glyphs,
+                   .face = GUI_FACE_CODE, .size = args->size, .x_f32 = x, .y = args->baseline, .text = text,
+                   .length = length, .color = args->palette->number, .clip = args->clip);
+        x += EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs,
+                        .face = GUI_FACE_CODE, .size = args->size, .text = text, .length = length) +
+             (2.0f * args->cell);
+    }
 }
 
 GuiColor gui_editor_color(const GuiEditorPaletteCfg *args)
@@ -1076,16 +1129,33 @@ EMBED_INLINE void editor_row_draw(const EditorCtx *args)
                .raster = raster, .glyphs = args->glyphs, .palette = args->palette, .x = args->text_x, .y = args->y,
                .cell = args->cell, .size = args->size, .clip = args->clip, .row_rect = args->row_rect,
                .scale = args->scale);
-    if (folded)
+    // The folded mark and the plugins' marks go after the line's end, the plugins' marks after the folded mark
+    const unsigned int plugin_at = EMBED_CALL(editor_plugin_first, EditorCtx, .plugin_marks = args->plugin_marks,
+                                              .plugin_marked = args->plugin_marked, .line = line);
+    const int plugin_marked = (plugin_at < args->plugin_marked) && (args->plugin_marks[plugin_at].line == line);
+    if (folded || plugin_marked)
     {
-        const float after = args->text_x + ((float)(EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
-                                                               .line_line_pointer = stored_line, .col = ~0ULL) +
-                                                    1ULL) *
-                                            args->cell);
-        (void)EMBED_CALL(editor_folded_draw, EditorCtx, .editor = args->editor, .fold = fold, .raster = raster,
-                         .glyphs = args->glyphs, .palette = args->palette, .x = after, .top = args->row_rect.y,
-                         .baseline = args->y, .line_height = args->line_height, .cell = args->cell, .size = args->size,
-                         .scale = args->scale, .clip = args->clip);
+        float after = args->text_x + ((float)(EMBED_CALL(editor_cell_get, EditorCtx, .editor = args->editor,
+                                                         .line_line_pointer = stored_line, .col = ~0ULL) +
+                                              1ULL) *
+                                      args->cell);
+        if (folded)
+        {
+            after = EMBED_CALL(editor_folded_draw, EditorCtx, .editor = args->editor, .fold = fold, .raster = raster,
+                               .glyphs = args->glyphs, .palette = args->palette, .x = after, .top = args->row_rect.y,
+                               .baseline = args->y, .line_height = args->line_height, .cell = args->cell,
+                               .size = args->size, .scale = args->scale, .clip = args->clip) +
+                    args->cell;
+        }
+        if (plugin_marked)
+        {
+            EMBED_CALL(editor_plugin_marks_draw, EditorCtx, .raster = raster, .glyphs = args->glyphs,
+                       .palette = args->palette, .plugin_marks = args->plugin_marks,
+                       .plugin_marked = args->plugin_marked, .at = plugin_at, .line = line, .x = after + args->cell,
+                       .baseline = args->y, .row_rect = args->row_rect, .line_height = args->line_height,
+                       .cell = args->cell, .size = args->size, .scale = args->scale, .place = args->place,
+                       .clip = args->clip);
+        }
     }
     EMBED_CALL(editor_pair_draw, EditorCtx, .editor = args->editor, .raster = raster, .palette = args->palette,
                .line = line, .stored_line = stored_line, .row_rect = args->row_rect, .text_x = args->text_x,
@@ -1168,6 +1238,25 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
         EMBED_CALL(cli_document_change.marks, CliChangeCfg, .key = args->key, .line = marks_from,
                    .count = (unsigned int)marks_count, .marks_out = marks);
     }
+    // The plugins' marks of the lines in view, in the order of their lines. The code counts them, takes a temporary
+    // cell of their count, then reads them once for the frame. The key's path from the tree's top comes after its head
+    const int keyed =
+        (args->key != NULL) &&
+        cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = CLI_VIEW_KEY_HEAD, .cap = CLI_PATH_MAX_LEN});
+    const char *const marked_path = keyed ? args->key + (sizeof(CLI_VIEW_KEY_HEAD) - 1u) : NULL;
+    const unsigned int plugin_count = ((marked_path != NULL) && (marks_count != 0ULL))
+                                          ? EMBED_CALL(cli_scripts_marks.counted, CliScriptsMarksCfg,
+                                                       .path = marked_path, .line = marks_from, .lines = marks_count)
+                                          : 0u;
+    CliScriptsMark *const plugin_marks =
+        (plugin_count != 0u) ? g_platform_guard->temporary_buf_alloc(
+                                   (unsigned long long)plugin_count * sizeof(CliScriptsMark), g_cli_views_owner)
+                             : NULL;
+    const unsigned int plugin_marked =
+        (plugin_marks != NULL)
+            ? EMBED_CALL(cli_scripts_marks.read, CliScriptsMarksCfg, .path = marked_path, .line = marks_from,
+                         .lines = marks_count, .marks_out = plugin_marks, .capacity = plugin_count)
+            : 0u;
     for (int row = 0; row < rows; row += 1)
     {
         // a row's count is not negative
@@ -1185,8 +1274,9 @@ void gui_editor_draw(const GuiEditorPositionScaleCfg *args)
                    .text_x = text_x, .cell = cell, .size = size, .scale = scale, .clip = text_clip,
                    .numbers_right = numbers_right, .line_height = line_height, .selected = selected,
                    .selected_from = selected_from, .selected_to = selected_to, .marks = marks, .marks_from = marks_from,
-                   .marks_count = marks_count);
+                   .marks_count = marks_count, .plugin_marks = plugin_marks, .plugin_marked = plugin_marked);
     }
+    g_platform_guard->buf_release(plugin_marks, g_cli_views_owner);
     g_platform_guard->buf_release(marks, g_cli_views_owner);
     // the formatter's line width: a line down the text at its cell column, in the color of the editor's lines
     if (args->editor->margin_line && (args->editor->margin != 0u))

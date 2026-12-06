@@ -143,6 +143,57 @@ extern "C"
         .colors_answered = cli_scripts_window_colors_answered,
     };
 
+// the most bytes of a mark's text, with its end. Then the most marks of one plugin on one file, and the most files
+// that hold the marks of a plugin at once
+#define CLI_SCRIPTS_MARK_TEXT 512u
+#define CLI_SCRIPTS_MARKS 1024u
+#define CLI_SCRIPTS_MARKED 64u
+
+    // One mark of a plugin: its line, from 0, and its text, one line
+    typedef struct
+    {
+        unsigned long long line;
+        char text[CLI_SCRIPTS_MARK_TEXT];
+    } CliScriptsMark;
+
+    typedef struct CliScriptsMarksCfg CliScriptsMarksCfg;
+
+    // The marks of the plugin `id` on the file at `path`, a path from the tree's top (scripts_marks.c). The call puts
+    // the `count` marks at `marks` in the order of their lines. They take the place of the plugin's last marks on the
+    // file, and no marks take the last out. 1, or 0 with why given where the pool has no cell or CLI_SCRIPTS_MARKED
+    // files hold marks
+    int cli_scripts_marks_set(const CliScriptsMarksCfg *args);
+    // The marks of every plugin on the file at `path`, on the lines from `line` for `lines`. First their count. Then
+    // the marks copied into `marks_out`, sized for `capacity`, in the order of their lines: their count
+    unsigned int cli_scripts_marks_counted(const CliScriptsMarksCfg *args);
+    unsigned int cli_scripts_marks_read(const CliScriptsMarksCfg *args);
+    // whether a plugin changed its marks after the last step
+    int cli_scripts_marks_step(void);
+
+    struct CliScriptsMarksCfg
+    {
+        const char *id;
+        const char *path;
+        CliScriptsMark *marks;
+        unsigned int count;
+        unsigned long long line;
+        unsigned long long lines;
+        CliScriptsMark *marks_out;
+        unsigned int capacity;
+        VerbaLinea *err_msg;
+    };
+
+    typedef struct
+    {
+        unsigned int (*counted)(const CliScriptsMarksCfg *args);
+        unsigned int (*read)(const CliScriptsMarksCfg *args);
+    } CliScriptsMarksNs;
+    EMBED_TABLE_LAYOUT(CliScriptsMarksNs, counted, read);
+    EMBED_TABLE_STORAGE CliScriptsMarksNs cli_scripts_marks EMBED_UNUSED = {
+        .counted = cli_scripts_marks_counted,
+        .read = cli_scripts_marks_read,
+    };
+
     typedef struct
     {
         void (*set_tree)(const CliScriptsTreeCfg *args);
