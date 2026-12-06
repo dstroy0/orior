@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 209
+# unread ceiling: 187
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -75,34 +75,34 @@ ui/cli/src/databases/db_open.c	cli_db_connect	open->password	args->password	1	bo
 ui/cli/src/databases/db_results.c	results_row	column->type	column_type	1	bounded	e4dd766a4d2448e6	a literal: integer, real or text
 ui/cli/src/databases/db_results.c	cli_db_results_begin	results->done	results->has_done ? args->tag : ""	1	unread	-	no one read it yet
 ui/cli/src/databases/db_run.c	run_work	running->transaction	EMBED_CALL(cli_db_internal.link_transaction, CliDbCtx, .link_read = link)	1	bounded	89477cf5ba9c1007	link_transaction gives a literal: open, failed or idle
-ui/cli/src/databases/mysql_sign.c	sign_seal	secret	args->password	1	unread	-	no one read it yet
-ui/cli/src/databases/mysql_sign.c	sign_switch	answer	password	1	unread	-	no one read it yet
-ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.host	args->host	1	unread	-	no one read it yet
-ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.user	args->user	1	unread	-	no one read it yet
-ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args->password	1	unread	-	no one read it yet
+ui/cli/src/databases/mysql_sign.c	sign_seal	secret	args->password	1	bounded	9a8b1aa31555c689	db_link gives the place's password, refused past CLI_NAME_MAX_LEN by cli_db_connect, or the cancel's of that room; the secret holds one byte more
+ui/cli/src/databases/mysql_sign.c	sign_switch	answer	password	1	bounded	c34a648295f9b17c	db_link gives the place's password, refused past CLI_NAME_MAX_LEN by cli_db_connect, or the cancel's of that room; the answer holds one byte more
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.host	args->host	1	bounded	d24e8bcb64065dd7	the host is a connection's field of CLI_NAME_MAX_LEN, a literal, or a cancel's of the same room
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.user	args->user	1	bounded	f00b261818bff451	the user is a connection's field of CLI_NAME_MAX_LEN or a cancel's of the same room
+ui/cli/src/databases/mysql_sign.c	cli_mysql_connect	mysql->cancel.password	args->password	1	bounded	06c204edb1e93cb8	db_link gives the place's password, refused past CLI_NAME_MAX_LEN by cli_db_connect, or the cancel's of that room
 ui/cli/src/databases/pg_rows.c	cli_pg_finish	args->tag	done_tag	1	bounded	f67820855f1f8d9d	the one caller gives a tag of CLI_DB_TAG, done_tag's room, as pg.h states
-ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host	1	unread	-	no one read it yet
+ui/cli/src/databases/pg_sign.c	cli_pg_signed_in	args->pg->cancel.host	args->host	1	bounded	16d4b6f2d5b55647	pg.c gives the host of db_link, a connection's field of CLI_NAME_MAX_LEN or a literal
 ui/cli/src/debug/dap_start.c	cli_dap_start	dap->path	args->path	1	unread	-	no one read it yet
 ui/cli/src/debug/debug_find.c	cli_debug_build_program	args->program	args->made->program	1	unread	-	no one read it yet
 ui/cli/src/debug/debug_find.c	cli_debug_build	keys[1]	args->language	1	unread	-	no one read it yet
 ui/cli/src/debug/debug_find.c	cli_debug_build	args->program	out	1	unread	-	no one read it yet
-ui/cli/src/debug/debug_processes.c	processes_text_store	args->listing->text + at	args->text	1	unread	-	no one read it yet
+ui/cli/src/debug/debug_processes.c	processes_text_store	args->listing->text + at	args->text	1	bounded	0ff49faa52b6473f	the check just above refuses a text past the listing's capacity
 ui/cli/src/debug/debug_start.c	start_parent_language_run	args->language	session->info.language	1	unread	-	no one read it yet
 ui/cli/src/debug/debug_start.c	start_adapter	args->plan->language	EMBED_CALL(cli_cargo_tests_id.cargo_is_rust, CliCargoTestsIdCfg, .id = args->plan->id) ? "rust" : "python"	1	unread	-	no one read it yet
 ui/cli/src/debug/recording_read.c	cli_recording_read	recording->path	args->path	1	unread	-	no one read it yet
 ui/cli/src/debug/recording_replay.c	cli_replay_full	args->full	g_cli_replay->root	1	unread	-	no one read it yet
 ui/cli/src/debug/recording_request.c	cli_recording_begin	g_cli_replay->root	args->root	1	unread	-	no one read it yet
-ui/cli/src/deploy/deploy_tar.c	tar_header	args->header	args->name	1	unread	-	no one read it yet
+ui/cli/src/deploy/deploy_tar.c	tar_header	args->header	args->name	1	bounded	7042218cabbad501	the copy takes 100 bytes at most, the name field of a ustar header
 ui/cli/src/deploy/devcontainer.c	cli_devcontainer_find	args->file	found_read.min	1	unread	-	no one read it yet
 ui/cli/src/deploy/devcontainer_plan.c	cli_plan_append	args->plan->text + at	args->text	1	unread	-	no one read it yet
 ui/cli/src/deploy/devcontainer_read.c	cli_plan_read	base	root	1	unread	-	no one read it yet
 ui/cli/src/deploy/devcontainer_up.c	cli_compose_up	container	output	1	unread	-	no one read it yet
-ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	full	1	unread	-	no one read it yet
-ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	above	1	unread	-	no one read it yet
-ui/cli/src/editor/archive_path.c	cli_archive_split	args->inner	rest	1	unread	-	no one read it yet
-ui/cli/src/editor/archive_path.c	cli_text_store	args->found->text + at	args->text	1	unread	-	no one read it yet
-ui/cli/src/editor/archive_path.c	cli_archive_open	args->descent->name	base	1	unread	-	no one read it yet
-ui/cli/src/editor/archive_path.c	cli_archive_list	prefix	args->path	1	unread	-	no one read it yet
+ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	full	1	bounded	8f3c70a8f332b4cb	cli_inside refuses a join past a path's room, and the four callers give files of that room
+ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	above	1	bounded	9a5a66b594f948eb	a parent of a path's room into a file of the same room
+ui/cli/src/editor/archive_path.c	cli_archive_split	args->inner	rest	1	bounded	d42ba9e165396019	the rest is a tail of the joined path, and the four callers give inner rooms of a path
+ui/cli/src/editor/archive_path.c	cli_text_store	args->found->text + at	args->text	1	bounded	86ab9a45cf8888a8	the check just above refuses a text past CLI_ARCHIVE_NAMES
+ui/cli/src/editor/archive_path.c	cli_archive_open	args->descent->name	base	1	bounded	116c5ddd3e5a0708	the base is a tail of a file of a path's room, into a name of that room
+ui/cli/src/editor/archive_path.c	cli_archive_list	prefix	args->path	1	bounded	e5a48450d2d61f04	the listing passes a folder from a room of a path: a walked entry, an archive child, a crumb or the explorer's row
 ui/cli/src/editor/bridge.c	cli_file_each	files->file[files->count].name	args->name	1	unread	-	no one read it yet
 ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->index.path	args->path	1	unread	-	no one read it yet
 ui/cli/src/editor/cli_pages.c	cli_page_open_read_state	one->key	args->key	1	unread	-	no one read it yet
@@ -111,9 +111,9 @@ ui/cli/src/editor/document_branch_color.c	branch_find	text	leaves->ended	1	unrea
 ui/cli/src/editor/document_branch_reads.c	colored_by_owned	one->grammar	args->grammar	1	unread	-	no one read it yet
 ui/cli/src/editor/document_store.c	cli_stored_init	one->key	key	1	unread	-	no one read it yet
 ui/cli/src/editor/editorconfig.c	cli_folders_read	relative	inside	1	bounded	f11a357cc1a487f6	inside ends the file's path, and the one caller, the view, refuses a path past a path's room
-ui/cli/src/editor/files_list.c	cli_entry_text_store	args->listing->text + at	args->text	1	unread	-	no one read it yet
-ui/cli/src/editor/files_list.c	cli_entries_alloc	text	args->listing->text + one->name	1	unread	-	no one read it yet
-ui/cli/src/editor/files_list.c	cli_entries_alloc	text + name	args->listing->text + one->path	1	unread	-	no one read it yet
+ui/cli/src/editor/files_list.c	cli_entry_text_store	args->listing->text + at	args->text	1	bounded	88a3e27c41a43f75	the check just above refuses a text past the listing's capacity
+ui/cli/src/editor/files_list.c	cli_entries_alloc	text	args->listing->text + one->name	1	bounded	f8c2ed0f89f7829a	the cell holds the sum of the same lengths, measured in the loop above
+ui/cli/src/editor/files_list.c	cli_entries_alloc	text + name	args->listing->text + one->path	1	bounded	da03138678dd3be2	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/editor/files_paste.c	cli_paste_free	args->path_out	numbered	1	unread	-	no one read it yet
 ui/cli/src/editor/files_paste.c	cli_pending_append	args->pending->text + args->pending->used	args->source	1	bounded	7d9211d7d1883657	the call checks both lengths against the pending text's room just above
 ui/cli/src/editor/files_paste.c	cli_pending_append	args->pending->text + args->pending->used + source_length	args->target	1	bounded	ef10da3f3b5cda61	the call checks both lengths against the pending text's room just above
@@ -145,8 +145,8 @@ ui/cli/src/machine/state.c	cli_json_file_each	files->name[place]	name	1	unread	-
 ui/cli/src/machine/trust_code.c	cli_trust_own_code	one->tree	args->tree	1	unread	-	no one read it yet
 ui/cli/src/machine/trust_code.c	cli_trust_git_words	folder	args->tree	1	unread	-	no one read it yet
 ui/cli/src/notebooks/jupyter_specs.c	jupyter_entry	listing->entries[listing->entry_count]	args->name	1	bounded	162edc2bb8d374f1	the call checks the name below CLI_KERNEL_ENTRY, the entry's room, just above
-ui/cli/src/notebooks/jupyter_wire.c	jupyter_sign	block	args->key	1	unread	-	no one read it yet
-ui/cli/src/notebooks/zmtp.c	cli_zmtp_greet	&ready[at]	args->type	1	unread	-	no one read it yet
+ui/cli/src/notebooks/jupyter_wire.c	jupyter_sign	block	args->key	1	bounded	56573ee2cc05628e	a key past the block's 64 bytes goes as its digest instead, just above
+ui/cli/src/notebooks/zmtp.c	cli_zmtp_greet	&ready[at]	args->type	1	bounded	84320aae614dd42a	the one chain of callers gives DEALER or SUB, after 22 bytes of a room of 64
 ui/cli/src/plugins/plugins.c	cli_user_each	user->name[place]	name	1	unread	-	no one read it yet
 ui/cli/src/plugins/plugins.c	plugins_code_each	code->folder	folder	1	unread	-	no one read it yet
 ui/cli/src/plugins/plugins_tables.c	cli_plugins_set_tree	s_tree	args->root	1	unread	-	no one read it yet
@@ -156,7 +156,7 @@ ui/cli/src/plugins/validate_run.c	validate_fill	runs	args->program	1	unread	-	no
 ui/cli/src/plugins/validate_tool.c	tool_look	look->ids[at]	tool->id	1	bounded	b5bbc61be6b03486	the call returns on an id of CLI_NAME_MAX_LEN or more just above
 ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	unread	-	no one read it yet
 ui/cli/src/print/font_families.c	cli_walk_each	walk->found	path	1	unread	-	no one read it yet
-ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	unread	-	no one read it yet
+ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	bounded	8534c78348dc9143	cli_print_media gives one of two literals of 22 bytes at most, into the media field of 64
 ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	unread	-	no one read it yet
 ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	args->path	1	unread	-	no one read it yet
 ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	"."	1	unread	-	no one read it yet
@@ -168,7 +168,7 @@ ui/cli/src/programs/binary_ld.c	cli_included_each	included->names[place]	args->n
 ui/cli/src/programs/binary_ld.c	cli_included_each	args->folders[count]	from	1	unread	-	no one read it yet
 ui/cli/src/programs/binary_ld.c	cli_binary_linux_folders	folders[count]	s_system[at]	1	unread	-	no one read it yet
 ui/cli/src/programs/binary_report.c	cli_binary_copy_adjacent	folder	args->path	1	unread	-	no one read it yet
-ui/cli/src/programs/disasm_verify_read.c	read_one_spelling	args->out	args->mnemonic	1	unread	-	no one read it yet
+ui/cli/src/programs/disasm_verify_read.c	read_one_spelling	args->out	args->mnemonic	1	bounded	ef6d8b1d75203889	the length is cut to CLI_DISASM_MNEMONIC less one, and both callers give rooms of CLI_DISASM_MNEMONIC
 ui/cli/src/programs/executables.c	cli_cargo_target	out	target	1	unread	-	no one read it yet
 ui/cli/src/programs/executables.c	cli_dotnet_artifact	artifact	args->out	1	unread	-	no one read it yet
 ui/cli/src/programs/executables.c	cli_executables_init	folder	args->root	1	unread	-	no one read it yet
@@ -191,7 +191,7 @@ ui/cli/src/programs/executables_read.c	cli_found_append	one->name	args->name	1	u
 ui/cli/src/programs/executables_read.c	cli_script_text_read	folder	root	1	unread	-	no one read it yet
 ui/cli/src/programs/sea_build.c	cli_slash	slashed	args->path	1	unread	-	no one read it yet
 ui/cli/src/programs/sea_build.c	cli_fail	args->made	args->output	1	unread	-	no one read it yet
-ui/cli/src/requests/requests_ready.c	ready_init	args->sent->url	scheme	1	unread	-	no one read it yet
+ui/cli/src/requests/requests_ready.c	ready_init	args->sent->url	scheme	1	bounded	d5610cd939c45a8e	the check just above refuses a url whose scheme and text pass the room
 ui/cli/src/runs/qry.c	cli_view	view.path	args->path	1	unread	-	no one read it yet
 ui/cli/src/runs/qry.c	cli_qry_append_run	s_member	args->path	1	unread	-	no one read it yet
 ui/cli/src/runs/qry.c	cli_qry_join_run	args->path_out	joined ? s_window : ""	1	unread	-	no one read it yet
