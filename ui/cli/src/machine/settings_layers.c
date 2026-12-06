@@ -43,11 +43,14 @@ typedef struct
 
 // the bytes the layers' texts are first taken with
 
+// the texts of a read whose cell the pool refused: each place reads the empty text there
+static char s_no_text[1];
+
 unsigned int cli_settings_text_store(const CliSettingsTextLengthCtx *args)
 {
     const char *text = args->text;
     const unsigned long long max = args->layers->used + args->length + 1ULL;
-    if (max > CLI_SETTINGS_TEXT)
+    if ((max > CLI_SETTINGS_TEXT) || (args->layers->text == s_no_text))
     {
         return 0u;
     }
@@ -58,6 +61,9 @@ unsigned int cli_settings_text_store(const CliSettingsTextLengthCtx *args)
                             PLATFORM_TIER_TEMPORARY);
         if (args->layers->grown.cell == NULL)
         {
+            // Every place a store gives is 0, and the readers compare the text there. Thus it reads empty, and the
+            // read stores nothing after it
+            args->layers->text = s_no_text;
             return 0u;
         }
         args->layers->capacity = CLI_SETTINGS_TEXT;
@@ -161,7 +167,9 @@ static int cli_look(const CliEachNameLengthOutCfg *args)
                 (memor.cmp(&(MemoriaCfg){.src = raw->key, .other = name + 8, .bytes = args->length - 8ULL}) == 0))
             {
                 names->depth += 1u;
-                EMBED_CALL(cli_value_write, SettingsLayersCtx, .chain = raw->chain, .value = raw->value, .out = out);
+                // the value read goes on with the same names, which its own `${name}` reads
+                EMBED_CALL(cli_value_write, SettingsLayersCtx, .names = names, .chain = raw->chain, .value = raw->value,
+                           .out = out);
                 names->depth -= 1u;
                 found = 1;
             }
@@ -260,7 +268,9 @@ EMBED_INLINE void cli_missing_report(const SettingsLayersCtx *args)
     args->names->missings = 0u;
 }
 
-// a text put among the layers' over or under, in the place of one it had for the same key
+// A text put among the layers' over or under, where they hold none for the same key. The call reads the parts from the
+// one in force first. A key ranks again only past the sources' max, where cli_set_before misses its first part. Then
+// the text set first stays in force
 EMBED_INLINE void cli_text_set(const SettingsLayersCtx *args)
 {
     CliLayers *layers = args->layers;
@@ -271,7 +281,6 @@ EMBED_INLINE void cli_text_set(const SettingsLayersCtx *args)
         if (cellul.eq(&(CatenaFinitaCfg){
                 .src = layers->text + args->texts[at].key, .other = args->key, .cap = CLI_POOL_BYTES}))
         {
-            args->texts[at].text = text;
             return;
         }
     }
@@ -568,7 +577,8 @@ void cli_settings_layers(const CliSettingsRootCfg *args)
         const int of_tree = at >= args->reader->files;
         const CliChain *const chain = of_tree ? args->tree : args->reader;
         const unsigned int file = of_tree ? (at - args->reader->files) : at;
-        if (args->layers->files < (CLI_SETTINGS_DEEPEST * 2u))
+        // each chain holds at max CLI_SETTINGS_DEEPEST files, and so the two chains' files always fit
+        if (args->layers->files < (CLI_SETTINGS_DEEPEST * 2u)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             args->layers->file[args->layers->files] =
                 EMBED_CALL(cli_settings_text_length_internal.text_store, CliSettingsTextLengthCtx,
