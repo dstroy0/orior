@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 129
+# unread ceiling: 116
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -25,7 +25,7 @@ ui/cli/src/builds/compile_db_program.c	cli_same	args->out	args->path	1	unread	-	
 ui/cli/src/builds/gradle_build.c	gradle_catalog_visit	catalogs->name[catalogs->count]	args->name	1	unread	-	no one read it yet
 ui/cli/src/builds/maven_complete.c	complete_folder_visit	at + folders->base_size	args->name	1	unread	-	no one read it yet
 ui/cli/src/builds/maven_model.c	cli_maven_program	at	args->folder	1	unread	-	no one read it yet
-ui/cli/src/bundle/plugins_bundle.c	cli_locale_each	locales->tag[locales->count]	args->name	1	unread	-	no one read it yet
+ui/cli/src/bundle/plugins_bundle.c	cli_locale_each	locales->tag[locales->count]	args->name	1	bounded	ad4519fcba27609d	the check above refuses a tag of CLI_MESSAGES_TAG or more, the room of each tag, and the copy leaves out the NUL
 ui/cli/src/code/git_clone.c	cli_progress_emit	args->progress->fatal	text + 7	1	bounded	5bdfe77af1570522	text is a bounded line of CLI_GIT_PROGRESS, the room of fatal
 ui/cli/src/code/git_repositories.c	cli_git_repositories	search->pending[0].path	args->root	1	unread	-	no one read it yet
 ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	args->root	1	unread	-	no one read it yet
@@ -68,12 +68,12 @@ ui/cli/src/comms/interface_client.c	cli_ipc_next	args->channel_out	entry->channe
 ui/cli/src/comms/interface_client.c	cli_ipc_next	args->from	entry->from	1	bounded	0302f428eb89e931	the entry's from is a bounded line of CLI_NAME_MAX_LEN, and the contract and its one caller give that room
 ui/cli/src/comms/interface_serve.c	serve_recv	entry->channel	args->channel	1	bounded	f04eca80e4ff6111	the comms' send refuses a channel past a name's room before it calls a listener
 ui/cli/src/comms/interface_serve.c	serve_recv	entry->from	args->from	1	bounded	fb15d1a773d10ab4	from is the sender's name, a part's name of CLI_NAME_MAX_LEN
-ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_cli_ipc_served.address	1	unread	-	no one read it yet
-ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_cli_ipc_served.address	2	unread	-	no one read it yet
-ui/cli/src/databases/db_open.c	cli_db_connect	open->root	args->root	1	unread	-	no one read it yet
+ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_cli_ipc_served.address	1	bounded	bfec215839082614	the source is a CLI_PATH_MAX_LEN field; the contract sizes address for CLI_PATH_MAX_LEN, and the one caller, reach.c, passes a CLI_PATH_MAX_LEN local
+ui/cli/src/comms/interface_serve.c	cli_ipc_open_run	args->address	g_cli_ipc_served.address	2	bounded	0ff75b138f7e60d2	the source is a CLI_PATH_MAX_LEN field; the contract sizes address for CLI_PATH_MAX_LEN, and the one caller, reach.c, passes a CLI_PATH_MAX_LEN local
+ui/cli/src/databases/db_open.c	cli_db_connect	open->root	args->root	1	bounded	99cebdfdb748d40f	open->root is CLI_PATH_MAX_LEN, and the root comes from the window's tree root, a CLI_PATH_MAX_LEN room
 ui/cli/src/databases/db_open.c	cli_db_connect	open->password	args->password	1	bounded	503f78229104e3a8	the call refuses a password past its room at its start
 ui/cli/src/databases/db_results.c	results_row	column->type	column_type	1	bounded	e4dd766a4d2448e6	a literal: integer, real or text
-ui/cli/src/databases/db_results.c	cli_db_results_begin	results->done	results->has_done ? args->tag : ""	1	unread	-	no one read it yet
+ui/cli/src/databases/db_results.c	cli_db_results_begin	results->done	results->has_done ? args->tag : ""	1	bounded	5daa5dda818f7d76	results->done is CLI_DB_TAG; the tag is running->tag, CLI_DB_TAG, which each driver writes through a line of CLI_DB_TAG
 ui/cli/src/databases/db_run.c	run_work	running->transaction	EMBED_CALL(cli_db_internal.link_transaction, CliDbCtx, .link_read = link)	1	bounded	89477cf5ba9c1007	link_transaction gives a literal: open, failed or idle
 ui/cli/src/databases/mysql_sign.c	sign_seal	secret	args->password	1	bounded	9a8b1aa31555c689	db_link gives the place's password, refused past CLI_NAME_MAX_LEN by cli_db_connect, or the cancel's of that room; the secret holds one byte more
 ui/cli/src/databases/mysql_sign.c	sign_switch	answer	password	1	bounded	c34a648295f9b17c	db_link gives the place's password, refused past CLI_NAME_MAX_LEN by cli_db_connect, or the cancel's of that room; the answer holds one byte more
@@ -93,10 +93,10 @@ ui/cli/src/debug/recording_read.c	cli_recording_read	recording->path	args->path	
 ui/cli/src/debug/recording_replay.c	cli_replay_full	args->full	g_cli_replay->root	1	bounded	06208c704bb3cf0d	the root is a room of a path, and the three callers give locals of that size
 ui/cli/src/debug/recording_request.c	cli_recording_begin	g_cli_replay->root	args->root	1	bounded	6e09bfa30b1d8ee2	the one chain gives the command line window's root, a room of a path
 ui/cli/src/deploy/deploy_tar.c	tar_header	args->header	args->name	1	bounded	7042218cabbad501	the copy takes 100 bytes at most, the name field of a ustar header
-ui/cli/src/deploy/devcontainer.c	cli_devcontainer_find	args->file	found_read.min	1	unread	-	no one read it yet
-ui/cli/src/deploy/devcontainer_plan.c	cli_plan_append	args->plan->text + at	args->text	1	unread	-	no one read it yet
-ui/cli/src/deploy/devcontainer_read.c	cli_plan_read	base	root	1	unread	-	no one read it yet
-ui/cli/src/deploy/devcontainer_up.c	cli_compose_up	container	output	1	unread	-	no one read it yet
+ui/cli/src/deploy/devcontainer.c	cli_devcontainer_find	args->file	found_read.min	1	bounded	16e3959f7f58fc6a	min is CLI_PATH_MAX_LEN, filled from a line-checked path of that size, and the same call writes args->file as a line of CLI_PATH_MAX_LEN
+ui/cli/src/deploy/devcontainer_plan.c	cli_plan_append	args->plan->text + at	args->text	1	bounded	112c8cd8df46d624	the check above refuses a text past CLI_PLAN_TEXT, the room of the plan's text
+ui/cli/src/deploy/devcontainer_read.c	cli_plan_read	base	root	1	bounded	383be279b8ddd62f	base is CLI_PATH_MAX_LEN, and the one production caller passes root_text, a CLI_PATH_MAX_LEN local of command_line_console.c
+ui/cli/src/deploy/devcontainer_up.c	cli_compose_up	container	output	1	bounded	389008cb5d807638	the line above clamps the length to the room of container less the NUL
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	full	1	bounded	8f3c70a8f332b4cb	cli_inside refuses a join past a path's room, and the four callers give files of that room
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->file	above	1	bounded	9a5a66b594f948eb	a parent of a path's room into a file of the same room
 ui/cli/src/editor/archive_path.c	cli_archive_split	args->inner	rest	1	bounded	d42ba9e165396019	the rest is a tail of the joined path, and the four callers give inner rooms of a path
@@ -147,15 +147,15 @@ ui/cli/src/machine/trust_code.c	cli_trust_git_words	folder	args->tree	1	unread	-
 ui/cli/src/notebooks/jupyter_specs.c	jupyter_entry	listing->entries[listing->entry_count]	args->name	1	bounded	162edc2bb8d374f1	the call checks the name below CLI_KERNEL_ENTRY, the entry's room, just above
 ui/cli/src/notebooks/jupyter_wire.c	jupyter_sign	block	args->key	1	bounded	56573ee2cc05628e	a key past the block's 64 bytes goes as its digest instead, just above
 ui/cli/src/notebooks/zmtp.c	cli_zmtp_greet	&ready[at]	args->type	1	bounded	84320aae614dd42a	the one chain of callers gives DEALER or SUB, after 22 bytes of a room of 64
-ui/cli/src/plugins/plugins.c	cli_user_each	user->name[place]	name	1	unread	-	no one read it yet
-ui/cli/src/plugins/plugins.c	plugins_code_each	code->folder	folder	1	unread	-	no one read it yet
-ui/cli/src/plugins/plugins_tables.c	cli_plugins_set_tree	s_tree	args->root	1	unread	-	no one read it yet
+ui/cli/src/plugins/plugins.c	cli_user_each	user->name[place]	name	1	bounded	e574790799cfc64b	cli_user_include refuses a name of CLI_NAME_MAX_LEN or more, the room of each name
+ui/cli/src/plugins/plugins.c	plugins_code_each	code->folder	folder	1	bounded	60dcd272b655186d	code->folder is CLI_PATH_MAX_LEN; a user plugin's folder is a line-checked CLI_PATH_MAX_LEN local, and a bundled one's is empty
+ui/cli/src/plugins/plugins_tables.c	cli_plugins_set_tree	s_tree	args->root	1	bounded	83c30aa38ec547a7	s_tree is CLI_PATH_MAX_LEN, and both callers pass CLI_PATH_MAX_LEN rooms: the window's root and the far host's tree
 ui/cli/src/plugins/validate.c	validate_options	name	lift + 2	1	bounded	45f4437b38120f84	the check just above skips a name past its room
 ui/cli/src/plugins/validate_report.c	cli_validate_finding_append	args->work->finding_text + put->lifted	lifted	1	bounded	aaef4c4567c653b0	the check at the top refuses a finding whose message and lifted text pass CLI_VALIDATE_FINDING_TEXT
 ui/cli/src/plugins/validate_run.c	validate_fill	runs	args->program	1	bounded	fb25b7dce1be6d59	the one chain of callers gives found.program, a room of a path
 ui/cli/src/plugins/validate_tool.c	tool_look	look->ids[at]	tool->id	1	bounded	b5bbc61be6b03486	the call returns on an id of CLI_NAME_MAX_LEN or more just above
 ui/cli/src/plugins/validate_tool.c	cli_validate_tool_for	args->id	min	1	bounded	638922f6bb3d3b4a	each id of the look is a room of CLI_NAME_MAX_LEN, and the one caller gives a room of that size
-ui/cli/src/print/font_families.c	cli_walk_each	walk->found	path	1	unread	-	no one read it yet
+ui/cli/src/print/font_families.c	cli_walk_each	walk->found	path	1	bounded	95857a3b878e5ef3	path is a line-checked CLI_PATH_MAX_LEN local, and the caller writes found as a line of CLI_PATH_MAX_LEN
 ui/cli/src/print/raster_write.c	cli_print_pwg_page	head + 1732u	media	1	bounded	8534c78348dc9143	cli_print_media gives one of two literals of 22 bytes at most, into the media field of 64
 ui/cli/src/programs/binary.c	cli_pe_read	folder	path	1	unread	-	no one read it yet
 ui/cli/src/programs/binary_elf.c	cli_folder_get	args->out	args->path	1	unread	-	no one read it yet
