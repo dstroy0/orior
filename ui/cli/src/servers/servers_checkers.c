@@ -277,7 +277,8 @@ static void checkers_names_put(CliServersCheckersRead *read, const char *names, 
             EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = names, .at = start,
                        .size = size, .set = CLI_SERVERS_CHECKERS_PARTS);
         checkers_named_put(read, names + start, stop - start);
-        at = (stop > at) ? stop : size;
+        // A name starts past a part at `at`, or at `at` and takes its byte. Thus `stop` always passes `at`
+        at = (stop > at) ? stop : size; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     }
 }
 
@@ -350,7 +351,7 @@ void cli_servers_checkers_named(void)
     cli_servers_table_run(checkers_named_job, read);
     platform_text_ended(&read->layers.grown);
     g_platform_guard->buf_release(read->reader.json.node,
-                                             mmgr_owner_of_buf(platform_pool_series(), read->reader.json.node));
+                                  mmgr_owner_of_buf(platform_pool_series(), read->reader.json.node));
     g_platform_guard->buf_release(read, g_cli_servers_owner);
 }
 
