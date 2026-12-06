@@ -106,6 +106,8 @@
     "builds.update-snapshots-runs-already": "The update of the snapshots runs already.",
     "cargo-binary.cargo-test-built-no": "cargo test built no program for {id}",
     "cargo-binary.not-rust-test-project": "{id} is not a Rust test of this project",
+    "cargo-binary.program-path-too-long": "cargo test built the program for {id} at a path longer than impero supports",
+    "cargo-binary.test-name-too-long": "{id}: its name is longer than impero supports",
     "cargo-binary.test-s-build-failed": "The test's build failed: ",
     "cargo-run.no-more-processes-run": "no more processes are run at once",
     "cargo-run.no-tests": "cargo test ran no tests",

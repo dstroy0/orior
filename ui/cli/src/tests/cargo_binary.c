@@ -69,8 +69,9 @@ EMBED_INLINE int binary_is(const CargoBinaryCtx *args)
            (cellul.eq(&(CatenaFinitaCfg){.src = args->target->name, .other = args->name, .cap = CLI_POOL_BYTES}));
 }
 
-// the program that one line of Cargo's words, `size` bytes of `line`, names for the test, into `program`. The call
-// reads the line into a tree with its size, and gives the tree back. 1, or 0 where it names none
+// the program that one line of Cargo's words, `size` bytes of `line`, names for the test, into `program`, sized for
+// CLI_PATH_MAX_LEN. The call reads the line into a tree with its size, and gives the tree back. 1, 0 where it names
+// none, or -1 where the program's path passes the room
 EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
 {
     unsigned long long size = args->size;
@@ -116,20 +117,22 @@ EMBED_INLINE int binary_line(const CargoBinaryCtx *args)
                    .types = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = &json,
                                        .object = target, .name = "type"),
                    .name = (name != NULL) ? name : "");
-    if (named)
+    // the room of the program is a path's, and Cargo writes the path of a deep tree past it
+    const unsigned long long length =
+        named ? cellul.len(&(CatenaFinitaCfg){.src = executable, .cap = CLI_PATH_MAX_LEN}) : 0ULL;
+    const int fits = named && (length < CLI_PATH_MAX_LEN);
+    if (fits)
     {
-        memor.cpy(
-            &(MemoriaCfg){.dst = args->program,
-                          .src = executable,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = executable, .cap = CLI_POOL_BYTES}) + 1u});
+        memor.cpy(&(MemoriaCfg){.dst = args->program, .src = executable, .bytes = length + 1u});
     }
     g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
     EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
-    return named;
+    return fits ? 1 : (named ? -1 : 0);
 }
 
-// the program Cargo's words name for the test, read line by line from what it wrote: 1, or 0 where none does
+// the program Cargo's words name for the test, read line by line from what it wrote. 1, 0 where none does, or -1
+// where the program's path passes the room
 EMBED_INLINE int binary_read(const CargoBinaryCtx *args)
 {
     unsigned long long size = args->size;
@@ -141,10 +144,11 @@ EMBED_INLINE int binary_read(const CargoBinaryCtx *args)
         const unsigned long long end = bounds.stop;
         const unsigned long long start = at;
         at = bounds.next;
-        if (EMBED_CALL(binary_line, CargoBinaryCtx, .one = args->one, .line = args->out + start, .size = end - start,
-                       .program = args->program))
+        const int read = EMBED_CALL(binary_line, CargoBinaryCtx, .one = args->one, .line = args->out + start,
+                                    .size = end - start, .program = args->program);
+        if (read != 0)
         {
-            return 1;
+            return read;
         }
     }
     return 0;
@@ -202,9 +206,18 @@ EMBED_INLINE int binary_build_with(const CargoBinaryCtx *args, CliBinaryBuildCel
         EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
     }
-    const int built = EMBED_CALL(binary_read, CargoBinaryCtx, .one = args->one, .out = run_result->out,
-                                 .size = run_result->out_size, .program = args->program);
-    if (!built)
+    const int read = EMBED_CALL(binary_read, CargoBinaryCtx, .one = args->one, .out = run_result->out,
+                                .size = run_result->out_size, .program = args->program);
+    const int built = read > 0;
+    if (read < 0)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "cargo-binary.program-path-too-long",
+                                         .out = err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->one->test.id},
+                                         .count = 1u});
+    }
+    else if (!built)
     {
         char error[4096];
         char path[CLI_PATH_MAX_LEN];
@@ -265,9 +278,20 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
                   : NULL;
     }
     int built = 0;
+    // the name that the harness gives a test joins its modules, and the caller's room for it is a path's
+    const unsigned long long full_length =
+        (one != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = CLI_PATH_MAX_LEN}) : 0ULL;
     if (one == NULL)
     {
         cli_message_put(&(CliMessageCfg){.id = "cargo-binary.not-rust-test-project",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"id"},
+                                         .values = (const char *const[]){args->id},
+                                         .count = 1u});
+    }
+    else if (full_length == CLI_PATH_MAX_LEN)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "cargo-binary.test-name-too-long",
                                          .out = args->err_msg,
                                          .names = (const char *const[]){"id"},
                                          .values = (const char *const[]){args->id},
@@ -285,10 +309,7 @@ static int cli_cargo_binary_with(const CliCargoTestsIdCfg *args, CliCargoBinaryC
                            .program = args->program, .err_msg = args->err_msg);
         if (built)
         {
-            memor.cpy(
-                &(MemoriaCfg){.dst = args->full,
-                              .src = one->full,
-                              .bytes = cellul.len(&(CatenaFinitaCfg){.src = one->full, .cap = CLI_POOL_BYTES}) + 1u});
+            memor.cpy(&(MemoriaCfg){.dst = args->full, .src = one->full, .bytes = full_length + 1u});
         }
     }
     CliCargoPiece *piece = cell->binary_tests.pieces;

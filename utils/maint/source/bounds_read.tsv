@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 116
+# unread ceiling: 114
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -211,8 +211,6 @@ ui/cli/src/servers/servers_edits.c	edits_file	args->editing->edited[file]	args->
 ui/cli/src/servers/servers_own.c	cli_servers_check_tree_own	job + at_byte	path	1	bounded	4323984c385f7610	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_request.c	request_items_alloc	text	one->type	1	bounded	99c26f6241029424	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_start.c	start_spec	args->spec->id_extension[args->spec->ids]	key	1	bounded	082b6ee4ce694835	the call checks the key against id_extension's room just above
-ui/cli/src/tests/cargo_binary.c	binary_line	args->program	executable	1	unread	-	no one read it yet
-ui/cli/src/tests/cargo_binary.c	binary_build	args->full	one->full	1	unread	-	no one read it yet
 ui/cli/src/tests/cargo_found.c	found_visit	args->walk->seen_text + args->walk->seen_used	args->file	1	unread	-	no one read it yet
 ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	args->package	1	unread	-	no one read it yet
 ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	folder	args->package	1	unread	-	no one read it yet
