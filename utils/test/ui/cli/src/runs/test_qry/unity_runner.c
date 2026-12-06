@@ -17,6 +17,8 @@ extern void test_another_names_records_are_joined(void);
 extern void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live(void);
 extern void test_a_file_written_with_no_run_lands_whole_on_the_disk(void);
 extern void test_a_file_read_with_no_run_is_written_again_in_its_place(void);
+extern void test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path(void);
+extern void test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused(void);
 extern void test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name(void);
 
 
@@ -99,6 +101,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_read_with_no_run_is_written_again_in_its_place");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name");
       UNITY_PRINT_EOL();
       return 0;
@@ -113,7 +119,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live, "test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_live", 101);
   run_test(test_a_file_written_with_no_run_lands_whole_on_the_disk, "test_a_file_written_with_no_run_lands_whole_on_the_disk", 120);
   run_test(test_a_file_read_with_no_run_is_written_again_in_its_place, "test_a_file_read_with_no_run_is_written_again_in_its_place", 134);
-  run_test(test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name, "test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name", 150);
+  run_test(test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path, "test_a_file_for_a_tool_with_no_run_lands_on_the_disk_and_the_tool_reads_its_path", 150);
+  run_test(test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused, "test_a_path_for_a_tool_that_does_not_fit_its_room_is_refused", 167);
+  run_test(test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name, "test_a_stream_reads_back_at_the_path_of_its_qry_a_colon_and_its_name", 174);
 
   return UNITY_END();
 }
