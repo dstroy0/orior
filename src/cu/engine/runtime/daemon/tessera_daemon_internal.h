@@ -200,6 +200,10 @@ void daemon_ended(void);
 // Where the daemon runs as a service, the service manager told that it runs, or that it stops. Each beat tells the
 // stop again while jobs hold it, with its count of beats moved on
 void daemon_service_status_set(DWORD state);
+
+// The user of the client of `pipe`, sealed into `owner`. The daemon reads data from the pipe before the call, since
+// Windows lets a server act as a pipe's client only after that. 1, or 0 where the user does not read
+int daemon_pipe_owner(HANDLE pipe, EngineSignum *owner);
 #endif
 
 #endif

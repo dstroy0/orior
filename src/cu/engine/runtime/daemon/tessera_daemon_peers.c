@@ -480,6 +480,7 @@ static void daemon_peer(void *argument)
     int open = measurement.hEvent != NULL;
     embed_u32 last = 0u;
     int sent = 0;
+    int owned = 0;
     while (open)
     {
         if (!pending)
@@ -507,6 +508,13 @@ static void daemon_peer(void *argument)
         }
         pending = 0;
         got += moved;
+        // The thread reads the user of the peer after its first read. Windows lets the daemon act as the pipe's client
+        // only after a read. The daemon's thread reads the user only for a frame, which comes after
+        if (!owned && !daemon_pipe_owner(peer->pipe, &peer->owner))
+        {
+            break;
+        }
+        owned = 1;
         if (got == TESSERA_FRAME_BYTES)
         {
             got = 0u;

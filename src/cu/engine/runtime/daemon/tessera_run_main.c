@@ -87,7 +87,15 @@ int program_main(int count, char **arguments)
             mmgr_line_put(&engine_note.line, label);
             mmgr_line_put(&engine_note.line, " was not admitted by the system's daemon (");
             mmgr_line_put(&engine_note.line, named ? endpoint : "no endpoint");
-            mmgr_line_put(&engine_note.line, ")");
+            // the error of the refusal: its type, its module, the line of the module that raised it, and its status
+            mmgr_line_put(&engine_note.line, "), error type ");
+            mmgr_line_decimal(&engine_note.line, (unsigned int)error.type, 1u);
+            mmgr_line_put(&engine_note.line, ", module ");
+            mmgr_line_decimal(&engine_note.line, (unsigned int)error.module, 1u);
+            mmgr_line_put(&engine_note.line, ", line ");
+            mmgr_line_decimal(&engine_note.line, error.site, 1u);
+            mmgr_line_put(&engine_note.line, ", status ");
+            mmgr_line_decimal_signed(&engine_note.line, error.status);
             mmgr_line_ch(&engine_note.line, '\n');
             engine_note_written(&engine_note);
         }

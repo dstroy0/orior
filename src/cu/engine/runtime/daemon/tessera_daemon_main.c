@@ -130,7 +130,7 @@ static void WINAPI daemon_service_main(DWORD count, LPSTR *words)
 // The user of the pipe's client. The daemon acts as the client only long enough to read the user of its token, and
 // stops at once. A daemon that cannot return to its own user ends, since it would else act for the next peer with
 // that user's rights. 1, or 0 where the user does not read
-static int daemon_pipe_owner(HANDLE pipe, EngineSignum *owner)
+int daemon_pipe_owner(HANDLE pipe, EngineSignum *owner)
 {
     if (!ImpersonateNamedPipeClient(pipe))
     {
@@ -410,8 +410,9 @@ static int daemon_run(int count, char **arguments)
             (connected && !daemon_stopping())
                 ? (TesseraPeer *)platform_cell_cleared(1u, sizeof(TesseraPeer), platform_place_g_program_owner, 0)
                 : NULL;
-        const int named = (peer != NULL) && GetNamedPipeClientProcessId(listening, &pid) &&
-                          daemon_pipe_owner(listening, &peer->owner);
+        // The user of the peer comes later, from the peer's thread. Windows lets the daemon act as a pipe's client only
+        // after it reads data from the pipe (daemon_pipe_owner)
+        const int named = (peer != NULL) && GetNamedPipeClientProcessId(listening, &pid);
         if (named)
         {
             peer->pipe = listening;

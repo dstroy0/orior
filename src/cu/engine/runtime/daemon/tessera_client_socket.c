@@ -14,11 +14,49 @@
 #include <aclapi.h>
 // the user of this process and the owner of the daemon's pipe are advapi32's
 #pragma comment(lib, "advapi32.lib")
+
+// The system's daemon opens the process of each client. It reads the facts of the process and waits for its end. The
+// daemon's service runs as LocalService, and the security of a user's process gives LocalService no right. The call
+// grants LocalService these two rights on this process alone. 1, or 0 where the security of the process did not change
+static int tessera_service_granted(void)
+{
+    _Alignas(8) unsigned char local_service[SECURITY_MAX_SID_SIZE];
+    DWORD local_bytes = (DWORD)sizeof(local_service);
+    PACL held = NULL;
+    PSECURITY_DESCRIPTOR descriptor = NULL;
+    if (!CreateWellKnownSid(WinLocalServiceSid, NULL, local_service, &local_bytes) ||
+        (GetSecurityInfo(GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL, NULL, &held, NULL,
+                         &descriptor) != ERROR_SUCCESS))
+    {
+        return 0;
+    }
+    EXPLICIT_ACCESS_A grant;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &grant, .bytes = sizeof(grant), .val = 0);
+    grant.grfAccessPermissions = PROCESS_QUERY_LIMITED_INFORMATION | SYNCHRONIZE;
+    grant.grfAccessMode = GRANT_ACCESS;
+    grant.grfInheritance = NO_INHERITANCE;
+    grant.Trustee.TrusteeForm = TRUSTEE_IS_SID;
+    grant.Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
+    // Explicit cast gives the SID where the trustee holds a name, as TRUSTEE_IS_SID tells the call to read it
+    grant.Trustee.ptstrName = (LPSTR)local_service;
+    PACL granted = NULL;
+    const int merged = SetEntriesInAclA(1u, &grant, held, &granted) == ERROR_SUCCESS;
+    const int set = merged && (SetSecurityInfo(GetCurrentProcess(), SE_KERNEL_OBJECT, DACL_SECURITY_INFORMATION, NULL,
+                                               NULL, granted, NULL) == ERROR_SUCCESS);
+    LocalFree(granted);
+    LocalFree(descriptor);
+    return set;
+}
 #endif
 
 TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
 {
 #if defined(_WIN32)
+    // the daemon drops a client whose process it cannot open
+    if (!tessera_service_granted())
+    {
+        return TESSERA_CONNECT_FAILED;
+    }
     for (;;)
     {
         // The client asks to read and to write data alone. GENERIC_WRITE holds FILE_CREATE_PIPE_INSTANCE, which
