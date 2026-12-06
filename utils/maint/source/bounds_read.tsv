@@ -1,24 +1,24 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 221
-includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	unread	-	no one read it yet
+# unread ceiling: 209
+includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
-includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	unread	-	no one read it yet
-includes/platform/windows/windows_registry.c	cli_registry_expand	args->out	args->text	1	unread	-	no one read it yet
-includes/platform/windows/windows_system.c	cli_temp_folder	args->folder_out	"."	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db.c	cli_compile_stamp	args->stamped->path	args->path	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db.c	cli_walked_below	below.pending[0].path	args->top	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db.c	cli_found_append	args->found->path[args->found->count]	args->path	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db.c	cli_tail_each	below	args->folder	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db.c	cli_index_each	newest->index	path	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_cmake.c	cli_slashed_init	slashed	text	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_cmake.c	cli_entry_init	file	args->path	1	unread	-	no one read it yet
+includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
+includes/platform/windows/windows_registry.c	cli_registry_expand	args->out	args->text	1	bounded	68690044b478c24f	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
+includes/platform/windows/windows_system.c	cli_temp_folder	args->folder_out	"."	1	bounded	a0ac3549f38beebd	a literal of 2 bytes into a room of a path
+ui/cli/src/builds/compile_db.c	cli_compile_stamp	args->stamped->path	args->path	1	bounded	72fa0a8906f0c093	the four callers give locals of a path's room
+ui/cli/src/builds/compile_db.c	cli_walked_below	below.pending[0].path	args->top	1	bounded	2ca7cb82667ca550	each top is a local of a path's room that cli_root_internal.full wrote
+ui/cli/src/builds/compile_db.c	cli_found_append	args->found->path[args->found->count]	args->path	1	bounded	2e7503e062d917a6	both callers give locals of a path's room
+ui/cli/src/builds/compile_db.c	cli_tail_each	below	args->folder	1	bounded	6b651405d1939c20	the walk gives its folder, a local of a path's room copied whole
+ui/cli/src/builds/compile_db.c	cli_index_each	newest->index	path	1	bounded	90847cbb82c479b9	path is a local of a path's room, and both callers give an index of that room
+ui/cli/src/builds/compile_db_cmake.c	cli_slashed_init	slashed	text	1	bounded	b195792388c7453a	each text is a compiler's path field or a local file, each of a path's room
+ui/cli/src/builds/compile_db_cmake.c	cli_entry_init	file	args->path	1	bounded	2103ccd2f935dc55	the one caller reads the path from the reply with a path's room
 ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	top	root	1	unread	-	no one read it yet
 ui/cli/src/builds/compile_db_flags.c	cli_flags_file_get	args->path_out	joined + top_length + 1u	1	unread	-	no one read it yet
 ui/cli/src/builds/compile_db_flags.c	cli_flags_lift	path	saved	1	unread	-	no one read it yet
 ui/cli/src/builds/compile_db_flags.c	cli_flags_read	saved.root	root	1	unread	-	no one read it yet
-ui/cli/src/builds/compile_db_gather.c	cli_compiler_note	args->database->compiler[place]	args->compiler	1	unread	-	no one read it yet
+ui/cli/src/builds/compile_db_gather.c	cli_compiler_note	args->database->compiler[place]	args->compiler	1	bounded	5eb33f13df7f4b20	both callers give locals of a path's room, the room of a compiler
 ui/cli/src/builds/compile_db_gather.c	cli_project_append	args->gather->project[at].project	args->project	1	unread	-	no one read it yet
 ui/cli/src/builds/compile_db_look.c	cli_compile_db_refresh_run	s_cache.root	args->root	1	unread	-	no one read it yet
 ui/cli/src/builds/compile_db_program.c	cli_same	args->out	args->path	1	unread	-	no one read it yet
