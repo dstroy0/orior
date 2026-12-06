@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// qry_member.h: a module of the run: its ring in the run's shared memory, which its writer drains (qry_writer.c), and
-// the run's records, read where the writer puts them in the order of its schedule
+// qry_member.h: a module of the run, and its ring in the run's shared memory, which its writer drains (qry_writer.c).
+// Also the run's records, read where the writer puts them in the order of its schedule
 #ifndef QRY_MEMBER_H
 #define QRY_MEMBER_H
 
@@ -132,6 +132,11 @@ extern "C"
     // the tree. The writer writes it in the place of the file as the run ends. The result is the time of the record, or
     // 0 where the path is outside the top or the record did not go in
     unsigned long long qry_member_filed(const char *path, const void *bytes, unsigned long long size);
+
+    // The `size` bytes at `bytes`, written as the file at `path`. In a run, the call appends them as qry_member_filed
+    // does. With no run, the call writes the file whole on the disk where it lies. The result is the time of the write,
+    // or 0 where the bytes did not go in
+    unsigned long long qry_member_written(const char *path, const void *bytes, unsigned long long size);
 
     // The `size` bytes at `bytes`, appended critical as `:<name>`. The writer writes them into the named stream
     // `<qry>:<name>` of the .qry of the run as it takes them. This is for a program that reads its input only from the

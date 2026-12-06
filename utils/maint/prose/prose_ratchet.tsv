@@ -464,8 +464,6 @@ includes/file_defs/ksg/ksg_tool.h	2
 includes/file_defs/ksg/ksg_writing.c	2
 includes/file_defs/ksg/ksg_writing.h	5
 includes/file_defs/qry/qry.h	1
-includes/file_defs/qry/writer/qry_member.c	1
-includes/file_defs/qry/writer/qry_member.h	1
 includes/file_defs/qry/writer/qry_writer_internal.h	1
 includes/font/font.h	2
 includes/formats/dicom/dicom_parse.c	1
@@ -1507,7 +1505,6 @@ utils/test/ui/cli/src/requests/test_requests_ready/test_requests_ready.c	3
 utils/test/ui/cli/src/requests/test_requests_url/test_requests_url.c	4
 utils/test/ui/cli/src/requests/test_requests_values/test_requests_values.c	3
 utils/test/ui/cli/src/requests/test_requests_written/test_requests_written.c	3
-utils/test/ui/cli/src/runs/test_qry/test_qry.c	5
 utils/test/ui/cli/src/runs/test_query_jobs/test_query_jobs.c	2
 utils/test/ui/cli/src/runs/test_ran/test_ran.c	3
 utils/test/ui/cli/src/runs/test_run_file/test_run_file.c	3

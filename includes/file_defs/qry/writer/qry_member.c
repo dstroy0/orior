@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// qry_member.c: a module's run found, its ring taken, a record written once into the ring with its time and CRC, the
-// run's records read where the writer puts them, and the panic line
+// qry_member.c: a module's run found and its ring taken. A record written once into the ring with its time and CRC.
+// The run's records read where the writer puts them, and the panic line
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_atomic.h"
@@ -418,6 +418,16 @@ unsigned long long qry_member_filed(const char *path, const void *bytes, unsigne
 {
     const char *const name = qry_member_file_name(path);
     return (name != NULL) ? qry_member_append(name, bytes, size, QRY_ORDINARY) : 0ULL;
+}
+
+unsigned long long qry_member_written(const char *path, const void *bytes, unsigned long long size)
+{
+    if (qry_member_run() != NULL)
+    {
+        return qry_member_filed(path, bytes, size);
+    }
+    // with no run, the file is the disk's, written whole where it lies
+    return platform_file_written(path, bytes, size) ? qry_member_clock() : 0ULL;
 }
 
 unsigned long long qry_member_streamed(const char *name, const void *bytes, unsigned long long size, char *path,

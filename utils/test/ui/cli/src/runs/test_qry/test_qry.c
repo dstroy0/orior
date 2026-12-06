@@ -6,10 +6,12 @@
 //
 // Its cases come from the first suite test_qry.
 //
-// test_qry.c: a finished run is read whole and then from where a read stopped, a run's bytes open as its names each
-// joined, a tree's runs are listed, and a lesson line is read and any other skipped
+// test_qry.c: the suite reads a finished run whole, and then from where a read stopped. A run's bytes open as its
+// names, each joined. The suite lists a tree's runs, reads a lesson line, and skips any other line. With no run, a file
+// that the suite writes lands whole on the disk
 #include "includes/file_defs/qry/qry.h"
 #include "includes/file_defs/qry/qry_read.h"
+#include "includes/file_defs/qry/writer/qry_member.h"
 #include "ui/cli/src/runs/qry.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -18,7 +20,7 @@ static EMBED_ALIGN(8) unsigned char s_run[4096];
 
 static char s_out[1u << 16u];
 
-// a record of `name` containing `blob`, written at `time` with `priority`, placed after the `at` bytes of s_run: the
+// a record of `name` that holds `blob`, written at `time` with `priority`, placed after the `at` bytes of s_run: the
 // bytes after it
 static unsigned long long record_append(unsigned long long at, const char *name, const char *blob,
                                         unsigned long long time, unsigned int priority)
@@ -112,4 +114,18 @@ void test_a_members_joined_size_is_its_blobs_and_a_run_that_is_not_there_is_not_
     TEST_ASSERT_FALSE(
         EMBED_CALL(cli_qry_path_panicked.existing, CliQryPathPanickedCfg, .path = none, .panicked = &panicked));
     EMBED_CALL(cli_qry_out_root.runs_lose, CliQryOutRootCfg, .root = folder);
+}
+
+void test_a_file_written_with_no_run_lands_whole_on_the_disk(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    unsigned long long size = 0ULL;
+    cli_unity_folder("qry_written", folder);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = folder, .relative = "written.txt", .joined = path);
+    TEST_ASSERT_NULL(qry_member_run());
+    TEST_ASSERT_EQUAL_UINT64(0ULL, qry_member_filed(path, "abc", 3ULL));
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, qry_member_written(path, "abc", 3ULL));
+    TEST_ASSERT_TRUE(platform_file_read(path, s_out, sizeof(s_out), &size));
+    CLI_TEST_ASSERT_TEXT("abc", s_out, size);
 }
