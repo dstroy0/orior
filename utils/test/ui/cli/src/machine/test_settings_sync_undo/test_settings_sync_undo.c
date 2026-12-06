@@ -9,8 +9,15 @@
 // test_settings_sync.c: settings travel by a file, are compared before they are applied, and an application is undone;
 // and settings travel by a folder that is a repository and are committed
 #include "ui/cli/src/code/git.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/sort.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the source compiled here, to reach the read of a saved import
+#include "ui/cli/src/machine/settings_sync_undo.c"
 
 static CliTransferred s_packed;
 
@@ -141,4 +148,54 @@ void test_an_undo_removes_the_record(void)
     TEST_ASSERT_TRUE(EMBED_CALL(cli_settings_sync_home_out.undo, CliSettingsSyncHomeOutCfg, .home = s_two, .id = s_id,
                                 .out = &out, .err_msg = &s_err_msg));
     TEST_ASSERT_EQUAL_UINT(0u, applications_recorded());
+}
+
+// the saved import that `text` writes read: what the read returns
+static int saved_read(const char *text)
+{
+    static CliAllocations s_allocations;
+    static char s_places[CLI_ALLOCATING_FILES][CLI_NAME_MAX_LEN];
+    static unsigned char s_existed[CLI_ALLOCATING_FILES];
+    char dir[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    cli_unity_folder("sync_undo_saved", dir);
+    cli_unity_file(dir, "import.json", text);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = dir, .relative = "import.json", .joined = path);
+    s_allocations.allocating.place = s_places;
+    s_allocations.allocating.existed = s_existed;
+    return EMBED_CALL(cli_allocating_read, SettingsSyncUndoCtx, .file = path, .allocating = &s_allocations.allocating,
+                      .allocations = &s_allocations);
+}
+
+// a saved import whose id is `id_size` bytes, whose folder is `from_size` and whose one place is `place_size`
+static const char *saved_of(unsigned int id_size, unsigned int from_size, unsigned int place_size)
+{
+    static char s_text[CLI_PATH_MAX_LEN * 4u];
+    VerbaLinea line = {s_text, sizeof(s_text), 0ULL};
+    mmgr_line_put(&line, "{\"id\":\"");
+    for (unsigned int at = 0u; at < id_size; at += 1u)
+    {
+        mmgr_line_ch(&line, 'i');
+    }
+    mmgr_line_put(&line, "\",\"from\":\"/");
+    for (unsigned int at = 1u; at < from_size; at += 1u)
+    {
+        mmgr_line_ch(&line, 'f');
+    }
+    mmgr_line_put(&line, "\",\"at\":5,\"files\":[[\"");
+    for (unsigned int at = 0u; at < place_size; at += 1u)
+    {
+        mmgr_line_ch(&line, 'p');
+    }
+    mmgr_line_put(&line, "\",true]]}");
+    (void)mmgr_line_finish(&line);
+    return s_text;
+}
+
+void test_a_saved_import_whose_id_folder_or_place_passes_its_room_does_not_read(void)
+{
+    TEST_ASSERT_TRUE(saved_read(saved_of(31u, CLI_PATH_MAX_LEN - 1u, CLI_NAME_MAX_LEN - 1u)));
+    TEST_ASSERT_FALSE(saved_read(saved_of(32u, 8u, 8u)));
+    TEST_ASSERT_FALSE(saved_read(saved_of(8u, CLI_PATH_MAX_LEN, 8u)));
+    TEST_ASSERT_FALSE(saved_read(saved_of(8u, 8u, CLI_NAME_MAX_LEN)));
 }

@@ -3,12 +3,17 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/code/git.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/machine/settings_sync_internal.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/sort.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_an_undo_removes_the_record(void);
+extern void test_a_saved_import_whose_id_folder_or_place_passes_its_room_does_not_read(void);
 
 
 /*=======Mock Management=====*/
@@ -80,13 +85,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_undo_removes_the_record");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_saved_import_whose_id_folder_or_place_passes_its_room_does_not_read");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/machine/test_settings_sync_undo/test_settings_sync_undo.c");
-  run_test(test_an_undo_removes_the_record, "test_an_undo_removes_the_record", 137);
+  run_test(test_an_undo_removes_the_record, "test_an_undo_removes_the_record", 144);
+  run_test(test_a_saved_import_whose_id_folder_or_place_passes_its_room_does_not_read, "test_a_saved_import_whose_id_folder_or_place_passes_its_room_does_not_read", 195);
 
   return UNITY_END();
 }
