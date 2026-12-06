@@ -161,7 +161,10 @@ EMBED_INLINE int stop_rewritten_run(const DebugEventsCtx *args)
                                        .src = cli_message("debug-events.data-changed"), .cap = CLI_ERR_MSG_MAX_LEN})));
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = args->root,
                .out = out, .indent = 0u, .sorted = 0);
-    return !json->full && mmgr_line_ok(out);
+    // The members written again add `data breakpoint` and the catalog's description, 12 bytes in en.json. The tree and
+    // the line have CLI_DEBUG_EVENT_MORE_TEXT bytes and CLI_DEBUG_EVENT_MORE_NODES nodes over the body for them. The
+    // compact write grows past the body by those members alone
+    return !json->full && mmgr_line_ok(out); // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
 }
 
 // One call of stop_rewritten as a job of the sessions: its arguments, and its result as the job ends
