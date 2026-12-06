@@ -62,7 +62,8 @@ FIXES = (
     ("the system has no monospace", "install a monospace font, such as DejaVu Sans Mono (package fonts-dejavu-core)"),
     ("no tree is found", "run the suites inside a clone of orior, or set ORIOR_ROOT to one"),
     ("no impero is named for the tests", "build impero first: harness.py cli build"),
-    ("ORIOR_CUPS", "set ORIOR_CUPS to host:port of a CUPS server with a shared printer that takes PDF"),
+    ("ORIOR_CUPS", "harness.py services up, or set ORIOR_CUPS to host:port of a CUPS server with a shared printer "
+                   "that takes PDF"),
     ("ORIOR_REMOTE_TEST_HOST", "set ORIOR_REMOTE_TEST_HOST to user@host of an ssh server on port 22 that takes "
                                "impero's key, ORIOR_REMOTE_TEST_IMP to impero's path there, and "
                                "ORIOR_REMOTE_TEST_TREE to a tree there"),

@@ -6,9 +6,15 @@
     status          show each service.
     down            remove the services and their secrets.
 
-The services are PostgreSQL 16, MySQL 8.4, MariaDB 11 and an ssh hop beside PostgreSQL. test_db_servers, test_pg and
-test_mysql run their live cases on them. A suite ignores those cases where no service answers. Each service listens
-on 127.0.0.1 alone, at a port of its own past the usual ones. Thus no service meets a database of the machine's own.
+The services are PostgreSQL 16, MySQL 8.4, MariaDB 11, an ssh hop beside PostgreSQL, and CUPS. test_db_servers,
+test_pg, test_mysql, test_ipp and test_ipp_jobs run their live cases on them. A suite ignores those cases where no
+service answers. Each service listens on 127.0.0.1 alone, at a port of its own past the usual ones. Thus no service
+meets a database or a printer of the machine's own.
+
+CUPS has one shared printer, `orior`, whose device is a port where nothing listens. Thus it takes every job and
+prints none, and a job stays queued until a case cancels it. The suites reach it from Docker's network, which CUPS
+counts as another host. That host must sign in to prove that it owns a job, and so the service lets it cancel a job
+with no sign-in. CUPS on the reader's own machine trusts the owner's name the same way.
 
 The first `up` makes the services' passwords and the hop's key, and keeps them under build/services, which only the
 user reads. No command prints them. `harness.py cli test` reads them from there for each service that runs, and
@@ -25,6 +31,7 @@ import stat
 import subprocess
 import sys
 import time
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
@@ -43,7 +50,16 @@ SERVICES = {
     "mysql": {"container": "orior-svc-mysql", "image": "mysql:8.4", "port": 13306, "inner": 3306},
     "mariadb": {"container": "orior-svc-mariadb", "image": "mariadb:11", "port": 13307, "inner": 3306},
     "ssh": {"container": "orior-svc-ssh", "image": "lscr.io/linuxserver/openssh-server:latest", "port": 12222, "inner": 2222},
+    "cups": {"container": "orior-svc-cups", "image": "olbat/cupsd:latest", "port": 13631, "inner": 631},
 }
+
+# The CUPS service's printer: added and shared, then its cancel let go with no sign-in, and the scheduler told to
+# read its settings again
+CUPS_PRINTER = "orior"
+CUPS_SETUP = ("lpadmin -p " + CUPS_PRINTER + " -E -v socket://127.0.0.1:9 && lpadmin -p " + CUPS_PRINTER
+              + " -o printer-is-shared=true && cupsctl --share-printers && sed -i "
+              + "'/<Limit Cancel-Job CUPS-Authenticate-Job>/,/<\\/Limit>/{/Require user/d}' /etc/cups/cupsd.conf"
+              + " && kill -HUP 1")
 
 PG_HBA = "local all all trust\nhost all orior_md5 all md5\nhost all orior_plain all password\nhost all all all scram-sha-256\n"
 
@@ -139,6 +155,8 @@ def run_words(name, state):
         return words + ["-e", "MYSQL_ROOT_PASSWORD=" + state["mysql"], service["image"], "--mysql-native-password=ON"]
     if name == "mariadb":
         return words + ["-e", "MARIADB_ROOT_PASSWORD=" + state["mariadb"], service["image"]]
+    if name == "cups":
+        return words + [service["image"]]
     with open(state["key"] + ".pub", encoding="utf-8") as public:
         key = public.read().strip()
     return words + ["-e", "USER_NAME=" + SSH_USER, "-e", "PUBLIC_KEY=" + key,
@@ -154,11 +172,42 @@ def answers(name, state):
         words = ["exec", container, "mysql", "-uroot", "-p" + state["mysql"], "-h", "127.0.0.1", "-e", "SELECT 1"]
     elif name == "mariadb":
         words = ["exec", container, "mariadb", "-uroot", "-p" + state["mariadb"], "-h", "127.0.0.1", "-e", "SELECT 1"]
+    elif name == "cups":
+        return cups_lists_printer()
     else:
         ran = subprocess.run([*ssh_words(state), "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
                               SSH_USER + "@127.0.0.1", "true"], stdin=subprocess.DEVNULL, capture_output=True, check=False)
         return ran.returncode == 0
     return docker(words, capture_output=True).returncode == 0
+
+
+def cups_lists_printer():
+    """1 where the CUPS service, asked from this machine, lists its shared printer. That is after the scheduler read
+    its settings again."""
+    address = "http://127.0.0.1:%d/printers/%s" % (SERVICES["cups"]["port"], CUPS_PRINTER)
+    try:
+        with urllib.request.urlopen(address, timeout=5) as page:
+            return (page.status == 200) and (CUPS_PRINTER.encode() in page.read())
+    except (OSError, ValueError):
+        return False
+
+
+def cups_configured():
+    """The CUPS service's printer added, once its scheduler answers inside its container: 1, or 0 with why printed."""
+    container = SERVICES["cups"]["container"]
+    until = time.monotonic() + READY_SECONDS
+    while docker(["exec", container, "lpstat", "-r"], capture_output=True).returncode != 0:
+        if time.monotonic() >= until:
+            print("  cups: its scheduler did not start within %d seconds; docker logs %s shows why" % (READY_SECONDS, container))
+            return 0
+        time.sleep(1)
+    made = docker(["exec", container, "sh", "-c", CUPS_SETUP], capture_output=True, text=True, errors="replace")
+    if made.returncode != 0:
+        print("  cups: its printer was not added:")
+        for line in made.stderr.strip().splitlines() or ["no reason given"]:
+            print("    " + line)
+        return 0
+    return 1
 
 
 def started(name, state):
@@ -174,6 +223,8 @@ def started(name, state):
             print("  %s: did not start:" % name)
             for line in made.stderr.strip().splitlines() or ["no reason given"]:
                 print("    " + line)
+            return 0
+        if (name == "cups") and not cups_configured():
             return 0
     until = time.monotonic() + READY_SECONDS
     while time.monotonic() < until:
@@ -247,6 +298,8 @@ def settings():
     if container_state(SERVICES["mariadb"]["container"]) == "running":
         named["ORIOR_MARIADB_ADDRESS"] = "127.0.0.1:%d" % SERVICES["mariadb"]["port"]
         named["ORIOR_MARIADB_PASSWORD"] = state["mariadb"]
+    if container_state(SERVICES["cups"]["container"]) == "running":
+        named["ORIOR_CUPS"] = "127.0.0.1:%d" % SERVICES["cups"]["port"]
     return named
 
 
@@ -255,7 +308,7 @@ def register(sub):
     group = sub.add_parser("services", help="the servers that the CLI's suites sign in to, as containers of this machine's Docker")
     services = group.add_subparsers(dest="command", required=True)
     p = services.add_parser("up", help="each service started, or those named, and waited on until it answers")
-    p.add_argument("names", nargs="*", help="pg, mysql, mariadb or ssh; every one where none is named")
+    p.add_argument("names", nargs="*", help="pg, mysql, mariadb, ssh or cups; every one where none is named")
     p.set_defaults(fn=cmd_services_up)
     p = services.add_parser("status", help="each service and its state")
     p.set_defaults(fn=cmd_services_status)

@@ -115,7 +115,7 @@ python utils/test/harness.py cli test                 every suite
 python utils/test/harness.py cli test pg mysql        the suites you name
 ```
 
-Some suites sign in to real servers: `test_db_servers`, `test_pg` and `test_mysql`. They need PostgreSQL, MySQL, MariaDB and an ssh server. The harness starts all four as containers of your own Docker:
+Some suites sign in to real servers: `test_db_servers`, `test_pg`, `test_mysql`, `test_ipp` and `test_ipp_jobs`. They need PostgreSQL, MySQL, MariaDB, an ssh server and a CUPS print server. The harness starts all five as containers of your own Docker:
 
 ```sh
 python utils/test/harness.py services up       start the servers, and wait until each one answers
@@ -137,6 +137,7 @@ These are the usual causes:
 | --- | --- |
 | `ORIOR_PG_PASSWORD names no password` | `harness.py services up` |
 | `no ssh or password is named for the tests` | `harness.py services up` |
+| `ORIOR_CUPS names no server` | `harness.py services up` |
 | `no Python with pytest on this machine` | install pytest for the first `python3` on your PATH |
 | `no keychain on this machine` | on Linux, install `secret-tool` (package `libsecret-tools`) and run a Secret Service, such as GNOME Keyring |
 
