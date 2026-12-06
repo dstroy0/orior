@@ -66,8 +66,8 @@ static int listed(const char *list, const char *word)
     mmgr_line_put(&line, word);
     mmgr_line_ch(&line, ' ');
     (void)mmgr_line_finish(&line);
-    return cellul.find(&(CatenaFinitaCfg){.src = list, .cap = CLI_POOL_BYTES, .other = between,
-                                          .other_cap = CLI_POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = list, .cap = CLI_POOL_BYTES, .other = between, .other_cap = CLI_POOL_BYTES}) != NULL;
 }
 
 // `text` put after what `out` holds, which has room for `size`, ended
@@ -317,7 +317,7 @@ static void info_given(const CliDebugInfoCtx *args)
         mmgr_line_put(args->out, info->filters[at].on ? "+" : "-");
     }
     mmgr_line_ch(args->out, '|');
-    const int capabilities[8] = {info->conditions, info->hits,           info->logs,      info->memory,
+    const int capabilities[8] = {info->conditions,  info->hits, info->logs,           info->memory,
                                  info->disassembly, info->data, info->exception_info, info->step_back};
     for (unsigned int at = 0u; at < 8u; at += 1u)
     {
@@ -419,8 +419,8 @@ static void tree_given(const char *text)
     s_tree = cli_unity_parsed(text, CLI_UNITY_LENGTH(text), &root);
     s_start = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_tree, .object = root,
                          .name = "start");
-    s_options = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_tree,
-                           .object = root, .name = "options");
+    s_options = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_tree, .object = root,
+                           .name = "options");
     s_plan.spec = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_tree,
                              .object = s_start, .name = "spec");
     s_plan.arguments = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = s_tree,
@@ -562,8 +562,10 @@ void test_a_recorded_run_replays_in_impero(void)
     s_ready_at = 3u;
     TEST_ASSERT_TRUE(started());
     TEST_ASSERT_EQUAL_STRING("within", s_started);
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = text_of(&s_out), .cap = CLI_POOL_BYTES,
-                                                    .other = "|recorded|", .other_cap = CLI_POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = text_of(&s_out), .cap = CLI_POOL_BYTES, .other = "|recorded|", .other_cap = CLI_POOL_BYTES}) !=
+        NULL);
 }
 
 void test_a_recording_with_no_memory_to_replay_gives_its_place_back(void)
@@ -629,21 +631,21 @@ void test_a_launch_that_does_not_send_fails(void)
 {
     s_send_ok = 0;
     TEST_ASSERT_FALSE(started());
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES,
-                                                      .other = "the pipe closed"}));
+    TEST_ASSERT_TRUE(
+        cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES, .other = "the pipe closed"}));
 }
 
 void test_an_adapter_that_never_reports_ready_says_so_unless_the_launch_failed(void)
 {
     TEST_ASSERT_FALSE(started());
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES,
-                                                      .other = "lldb-dap did not report it was ready"}));
+    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){
+        .src = text_of(&s_err), .cap = CLI_POOL_BYTES, .other = "lldb-dap did not report it was ready"}));
     tearDown();
     setUp();
     s_answer = 0;
     TEST_ASSERT_FALSE(started());
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES,
-                                                      .other = "the launch failed"}));
+    TEST_ASSERT_TRUE(
+        cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES, .other = "the launch failed"}));
 }
 
 void test_a_configuration_that_fails_fails_the_start(void)
@@ -651,8 +653,8 @@ void test_a_configuration_that_fails_fails_the_start(void)
     s_ready_at = 3u;
     s_failing = " configurationDone ";
     TEST_ASSERT_FALSE(started());
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES,
-                                                      .other = "the adapter refused"}));
+    TEST_ASSERT_TRUE(cellul.starts(
+        &(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES, .other = "the adapter refused"}));
 }
 
 void test_a_launch_that_does_not_answer_fails_the_start(void)
@@ -660,8 +662,8 @@ void test_a_launch_that_does_not_answer_fails_the_start(void)
     s_ready_at = 3u;
     s_launched = 0;
     TEST_ASSERT_FALSE(started());
-    TEST_ASSERT_TRUE(cellul.starts(&(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES,
-                                                      .other = "the launch did not answer"}));
+    TEST_ASSERT_TRUE(cellul.starts(
+        &(CatenaFinitaCfg){.src = text_of(&s_err), .cap = CLI_POOL_BYTES, .other = "the launch did not answer"}));
 }
 
 void test_the_process_the_adapter_reports_is_listed_by_its_low_bits(void)
@@ -669,8 +671,9 @@ void test_the_process_the_adapter_reports_is_listed_by_its_low_bits(void)
     s_ready_at = 3u;
     EMBED_ATOMIC_STORE(&s_place->pid, 0x100000005ULL);
     TEST_ASSERT_TRUE(started());
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = text_of(&s_out), .cap = CLI_POOL_BYTES, .other = "|run|5|",
-                                                    .other_cap = CLI_POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = text_of(&s_out), .cap = CLI_POOL_BYTES, .other = "|run|5|", .other_cap = CLI_POOL_BYTES}) != NULL);
 }
 
 void test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_them(void)
@@ -682,8 +685,10 @@ void test_a_process_the_plan_names_and_a_parent_are_listed_as_the_plan_gives_the
     s_plan.parent = 9ULL;
     EMBED_ATOMIC_STORE(&s_place->pid, 7ULL);
     TEST_ASSERT_TRUE(started());
-    TEST_ASSERT_TRUE(cellul.find(&(CatenaFinitaCfg){.src = text_of(&s_out), .cap = CLI_POOL_BYTES,
-                                                    .other = "|run|42|child", .other_cap = CLI_POOL_BYTES}) != NULL);
+    TEST_ASSERT_TRUE(
+        cellul.find(&(CatenaFinitaCfg){
+            .src = text_of(&s_out), .cap = CLI_POOL_BYTES, .other = "|run|42|child", .other_cap = CLI_POOL_BYTES}) !=
+        NULL);
 }
 
 void test_more_filters_than_a_session_holds_are_cut_at_its_max(void)
@@ -700,6 +705,40 @@ void test_more_filters_than_a_session_holds_are_cut_at_its_max(void)
     s_capabilities = capabilities;
     s_ready_at = 3u;
     TEST_ASSERT_TRUE(started());
+}
+
+void test_a_filter_past_its_room_is_skipped_and_a_label_past_its_room_shows_cut(void)
+{
+    // a filter of CLI_NAME_MAX_LEN bytes, then a filter "ok" whose label passes its room
+    static char capabilities[CLI_NAME_MAX_LEN * 4u];
+    static char label[CLI_NAME_MAX_LEN];
+    VerbaLinea line = {capabilities, sizeof(capabilities), 0ULL};
+    mmgr_line_put(&line, "{\"exceptionBreakpointFilters\":[{\"filter\":\"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN; at += 1u)
+    {
+        mmgr_line_ch(&line, 'f');
+    }
+    mmgr_line_put(&line, "\"},{\"filter\":\"ok\",\"label\":\"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN + 20u; at += 1u)
+    {
+        mmgr_line_ch(&line, 'L');
+    }
+    mmgr_line_put(&line, "\"}]}");
+    (void)mmgr_line_finish(&line);
+    memor.set(&(MemoriaCfg){.dst = label, .val = 'L', .bytes = CLI_NAME_MAX_LEN - 1u});
+    label[CLI_NAME_MAX_LEN - 1u] = '\0';
+    s_capabilities = capabilities;
+    s_ready_at = 3u;
+    TEST_ASSERT_TRUE(started());
+    // the info's filters, between its third and fourth bars, are the one that fits with its label cut
+    const char *const info = text_of(&s_out);
+    const char *const filters = cellul.find(
+        &(CatenaFinitaCfg){.src = info, .cap = CLI_POOL_BYTES, .other = "|ok=", .other_cap = CLI_POOL_BYTES});
+    TEST_ASSERT_NOT_NULL(filters);
+    TEST_ASSERT_EQUAL_INT(0,
+                          memor.cmp(&(MemoriaCfg){.src = filters + 4, .other = label, .bytes = CLI_NAME_MAX_LEN - 1u}));
+    TEST_ASSERT_EQUAL_CHAR('-', filters[4u + CLI_NAME_MAX_LEN - 1u]);
+    TEST_ASSERT_EQUAL_CHAR('|', filters[5u + CLI_NAME_MAX_LEN - 1u]);
 }
 
 void test_a_start_that_was_not_stored_cannot_start_its_adapter(void)

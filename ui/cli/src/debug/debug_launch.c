@@ -206,28 +206,23 @@ EMBED_INLINE void launch_info(const DebugLaunchCtx *args)
                        .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = reply,
                                           .object = one, .name = "filter"),
                        .length_pointer = NULL);
-        if (filter == NULL)
+        // a filter is the adapter's own id for it, and one cut short names none. The read skips it, as one with none
+        if ((filter == NULL) ||
+            (cellul.len(&(CatenaFinitaCfg){.src = filter, .cap = CLI_NAME_MAX_LEN}) == CLI_NAME_MAX_LEN))
         {
             continue;
         }
         CliDebugFilter *const session_at = &args->info->filters[args->info->filter_count];
-        memor.cpy(&(MemoriaCfg){.dst = session_at->filter,
-                                .src = filter,
-                                .bytes = cellul.len(&(CatenaFinitaCfg){.src = filter, .cap = CLI_POOL_BYTES}) + 1u});
-        memor.cpy(&(MemoriaCfg){
+        (void)cellul.copy(
+            &(CatenaFinitaCfg){.dst = session_at->filter, .src = filter, .cap = sizeof(session_at->filter)});
+        // the label is for display alone, and one past its room shows cut to it
+        (void)cellul.copy(&(CatenaFinitaCfg){
             .dst = session_at->label,
             .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = reply,
                               .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
                                                  .json_read = reply, .object = one, .name = "label"),
                               .fallback = filter),
-            .bytes = cellul.len(&(CatenaFinitaCfg){
-                         .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                           .json = reply,
-                                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                              .json_read = reply, .object = one, .name = "label"),
-                                           .fallback = filter),
-                         .cap = CLI_POOL_BYTES}) +
-                     1u});
+            .cap = sizeof(session_at->label)});
         session_at->on = 0;
         for (unsigned int on = 0u; EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
                                               .json_read = json, .array = exceptions, .index = on) != CLI_JSON_NONE;

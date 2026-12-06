@@ -440,6 +440,7 @@
     "debug-pane.variables": "Variables",
     "debug-session.arguments-request-too-large": "the arguments of the request are too large",
     "debug-session.session-ended": "that session has ended",
+    "debug-start.field-too-long": "field `{name}` is longer than impero holds",
     "debug-start.missing-field": "missing field `{name}`",
     "debug-start.missing-field-parent": "missing field `parent`",
     "debug-start.missing-field-pid": "missing field `pid`",

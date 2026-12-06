@@ -26,7 +26,7 @@ typedef struct
 } DebugStartCtx;
 
 // a string member `name` of the object `object` of `json`, into `out`, sized for `capacity`. 1, or 0 with the member
-// named as absent where it is not a string
+// named as absent where it is not a string, or as too long where it passes `capacity`
 EMBED_INLINE int start_field(const DebugStartCtx *args)
 {
     const CliJson *json = args->json;
@@ -46,9 +46,18 @@ EMBED_INLINE int start_field(const DebugStartCtx *args)
                                          .count = 1u});
         return 0;
     }
-    memor.cpy(&(MemoriaCfg){.dst = args->out,
-                            .src = text,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}) + 1u});
+    // a field cut short would name another program, file, host or language
+    const embed_word length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = args->capacity});
+    if (length >= args->capacity)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "debug-start.field-too-long",
+                                         .out = args->err_msg,
+                                         .names = (const char *const[]){"name"},
+                                         .values = (const char *const[]){name},
+                                         .count = 1u});
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = args->out, .src = text, .bytes = length + 1u});
     return 1;
 }
 
@@ -464,20 +473,23 @@ EMBED_INLINE int start_reach(const DebugStartCtx *args)
                                            .value_u64s = &port);
         // a port retains its low 16 bits, as the protocol's ports are
         args->plan->port = (unsigned int)(port & 0xffffULL);
-        memor.cpy(&(MemoriaCfg){
-            .dst = args->plan->host,
-            .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
-                              .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                 .json_read = json, .object = connect, .name = "host"),
-                              .fallback = "127.0.0.1"),
-            .bytes = cellul.len(&(CatenaFinitaCfg){
-                         .src = EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx,
-                                           .json = json,
-                                           .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
-                                                              .json_read = json, .object = connect, .name = "host"),
-                                           .fallback = "127.0.0.1"),
-                         .cap = CLI_POOL_BYTES}) +
-                     1u});
+        const char *const host =
+            EMBED_CALL(cli_debug_json_node_fallback_internal.text, CliDebugJsonNodeFallbackCtx, .json = json,
+                       .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                          .object = connect, .name = "host"),
+                       .fallback = "127.0.0.1");
+        // a host cut short would reach another machine
+        const embed_word host_length = cellul.len(&(CatenaFinitaCfg){.src = host, .cap = sizeof(args->plan->host)});
+        if (host_length >= sizeof(args->plan->host))
+        {
+            cli_message_put(&(CliMessageCfg){.id = "debug-start.field-too-long",
+                                             .out = args->err_msg,
+                                             .names = (const char *const[]){"name"},
+                                             .values = (const char *const[]){"host"},
+                                             .count = 1u});
+            return 0;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = args->plan->host, .src = host, .bytes = host_length + 1u});
         args->plan->ends_program = 1;
         return 1;
     }

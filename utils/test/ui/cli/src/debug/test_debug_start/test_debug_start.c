@@ -193,13 +193,12 @@ static int planned(const char *start, const char *options)
     {
         cli_unity_pool_filled(g_cli_debug_owner);
     }
-    const int made = EMBED_CALL(
-        cli_debug_plan, CliDebugStartCfg, .place = s_place, .root = "/r", .json = json,
-        .start = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json, .object = root,
-                            .name = "start"),
-        .options = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
-                              .object = root, .name = "options"),
-        .plan = &s_plan, .err_msg = &s_err);
+    const int made = EMBED_CALL(cli_debug_plan, CliDebugStartCfg, .place = s_place, .root = "/r", .json = json,
+                                .start = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                                    .json_read = json, .object = root, .name = "start"),
+                                .options = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                                      .json_read = json, .object = root, .name = "options"),
+                                .plan = &s_plan, .err_msg = &s_err);
     s_arguments[0] = '\0';
     CliJson stored;
     if (made && EMBED_CALL(cli_json_tree_stored.json_pinned, CliJsonTreeStoredCfg, .stored_read = &s_place->start,
@@ -224,8 +223,8 @@ static const char *why_read(void)
 // whether the arguments made hold `part`
 static int arguments_hold(const char *part)
 {
-    return cellul.find(&(CatenaFinitaCfg){.src = s_arguments, .cap = sizeof(s_arguments), .other = part,
-                                          .other_cap = CLI_POOL_BYTES}) != NULL;
+    return cellul.find(&(CatenaFinitaCfg){
+               .src = s_arguments, .cap = sizeof(s_arguments), .other = part, .other_cap = CLI_POOL_BYTES}) != NULL;
 }
 
 void setUp(void)
@@ -532,6 +531,51 @@ void test_a_child_named_in_its_config_attaches_in_its_parents_language(void)
     TEST_ASSERT_EQUAL_STRING("h", s_plan.host);
     TEST_ASSERT_TRUE(s_plan.ends_program);
     TEST_ASSERT_TRUE(arguments_hold("\"name\":\"worker\""));
+}
+
+// a start of the JSON `head`, then a text of `size` 'h's, then `tail`, into s_long
+static char s_long[CLI_PATH_MAX_LEN * 4u];
+static const char *long_start(const char *head, unsigned int size, const char *tail)
+{
+    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    mmgr_line_put(&line, head);
+    for (unsigned int at = 0u; at < size; at += 1u)
+    {
+        mmgr_line_ch(&line, 'h');
+    }
+    mmgr_line_put(&line, tail);
+    (void)mmgr_line_finish(&line);
+    return s_long;
+}
+
+void test_a_field_or_a_childs_host_past_its_room_names_the_field_and_one_that_fits_plans(void)
+{
+    // an address's host of CLI_NAME_MAX_LEN bytes has no room for its end, and one byte less fits
+    TEST_ASSERT_FALSE(
+        planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", CLI_NAME_MAX_LEN, "\"}"), "{}"));
+    TEST_ASSERT_EQUAL_STRING("field `host` is longer than impero holds", why_read());
+    s_err.at = 0ULL;
+    TEST_ASSERT_TRUE(
+        planned(long_start("{\"type\":\"address\",\"port\":1,\"host\":\"", CLI_NAME_MAX_LEN - 1u, "\"}"), "{}"));
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_plan.host));
+    // a type past its room
+    s_err.at = 0ULL;
+    TEST_ASSERT_FALSE(planned(long_start("{\"type\":\"", CLI_NAME_MAX_LEN, "\"}"), "{}"));
+    TEST_ASSERT_EQUAL_STRING("field `type` is longer than impero holds", why_read());
+    // a child's host past its room, and one that fits
+    parent_listed("python");
+    s_err.at = 0ULL;
+    TEST_ASSERT_FALSE(
+        planned(long_start("{\"type\":\"child\",\"parent\":5,\"config\":{\"connect\":{\"port\":1,\"host\":\"",
+                           CLI_NAME_MAX_LEN, "\"}}}"),
+                "{}"));
+    TEST_ASSERT_EQUAL_STRING("field `host` is longer than impero holds", why_read());
+    s_err.at = 0ULL;
+    TEST_ASSERT_TRUE(
+        planned(long_start("{\"type\":\"child\",\"parent\":5,\"config\":{\"connect\":{\"port\":1,\"host\":\"",
+                           CLI_NAME_MAX_LEN - 1u, "\"}}}"),
+                "{}"));
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(s_plan.host));
 }
 
 void test_a_child_with_a_process_number_is_named_by_it_and_connects_locally(void)
