@@ -159,15 +159,16 @@ EMBED_INLINE CliValues cli_parents(const PythonPathsEvalCtx *args)
     const unsigned int mark = args->py->values;
     for (unsigned int index = 0u; index < args->values.count; index += 1u)
     {
-        memor.cpy(&(MemoriaCfg){
-            .dst = at_text,
-            .src = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py,
-                              .at = args->py->value[args->values.first + index]),
-            .bytes = cellul.len(&(CatenaFinitaCfg){.src = EMBED_CALL(cli_python_paths_at_internal.py_text,
-                                                                     CliPythonPathsAtCtx, .py = args->py,
-                                                                     .at = args->py->value[args->values.first + index]),
-                                                   .cap = CLI_POOL_BYTES}) +
-                     1u});
+        const char *const value = EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py,
+                                             .at = args->py->value[args->values.first + index]);
+        // the script writes its own texts, and one past the room of a path names no folder to climb from
+        const unsigned long long value_length =
+            cellul.len(&(CatenaFinitaCfg){.src = value, .cap = CLI_PATH_MAX_LEN});
+        if (value_length == CLI_PATH_MAX_LEN)
+        {
+            continue;
+        }
+        memor.cpy(&(MemoriaCfg){.dst = at_text, .src = value, .bytes = value_length + 1u});
         for (long long step = 0LL; step < args->steps; step += 1LL)
         {
             VerbaLinea up = {up_text, sizeof(up_text), 0ULL};
@@ -529,9 +530,14 @@ CliValues cli_py_upward(const CliPythonPathsOutCtx *args)
     char at_text[CLI_PATH_MAX_LEN];
     char up_text[CLI_PATH_MAX_LEN];
     const unsigned int mark = args->py->values;
-    memor.cpy(&(MemoriaCfg){.dst = at_text,
-                            .src = args->path,
-                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_POOL_BYTES}) + 1u});
+    // the script writes its own texts, and one past the room of a path names no folders above it
+    const unsigned long long path_length = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = CLI_PATH_MAX_LEN});
+    if (path_length == CLI_PATH_MAX_LEN)
+    {
+        return EMBED_CALL(cli_python_paths_first_internal.py_values_from, CliPythonPathsFirstCtx, .py = args->py,
+                          .first = mark);
+    }
+    memor.cpy(&(MemoriaCfg){.dst = at_text, .src = args->path, .bytes = path_length + 1u});
     EMBED_CALL(cli_python_paths_text_type_internal.py_value_append, CliPythonPathsTextTypeCtx, .py = args->py,
                .text_u32 = EMBED_CALL(cli_python_paths_text_internal.py_text_append, CliPythonPathsTextCtx,
                                       .py = args->py, .text = at_text,

@@ -1,7 +1,7 @@
 # The copies of a text by its own length that a person read, one row each, for bounds_check.py. A row's columns, tab
 # separated, are the path, the function, the place and the text. Then come the copy's order among the same four and
 # the verdict, bounded or unread. Last come the digest of the text that a bounded read rests on, and why.
-# unread ceiling: 43
+# unread ceiling: 34
 includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	args->positions[count]	s_usual[at]	1	bounded	de3c1c0aaa664d28	literals of 24 bytes at most into rooms of a path, the fourth of CLI_DOTNET_POSITIONS at most
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
@@ -27,15 +27,13 @@ ui/cli/src/builds/maven_complete.c	complete_folder_visit	at + folders->base_size
 ui/cli/src/builds/maven_model.c	cli_maven_program	at	args->folder	1	bounded	7a27f5bd5d81a4a9	at is CLI_PATH_MAX_LEN, and both callers pass a CLI_PATH_MAX_LEN folder that a line or path_parent writes
 ui/cli/src/bundle/plugins_bundle.c	cli_locale_each	locales->tag[locales->count]	args->name	1	bounded	ad4519fcba27609d	the check above refuses a tag of CLI_MESSAGES_TAG or more, the room of each tag, and the copy leaves out the NUL
 ui/cli/src/code/git_clone.c	cli_progress_emit	args->progress->fatal	text + 7	1	bounded	5bdfe77af1570522	text is a bounded line of CLI_GIT_PROGRESS, the room of fatal
-ui/cli/src/code/git_repositories.c	cli_git_repositories	search->pending[0].path	args->root	1	unread	-	no one read it yet
-ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	args->root	1	unread	-	no one read it yet
-ui/cli/src/code/git_run.c	cli_git_adjacent	above	args->root	1	unread	-	no one read it yet
-ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	above	1	unread	-	no one read it yet
-ui/cli/src/code/python_paths.c	cli_py_paths_in	args->py->file	args->file	1	unread	-	no one read it yet
-ui/cli/src/code/python_paths_eval.c	cli_parents	at_text	EMBED_CALL(cli_python_paths_at_internal.py_text, CliPythonPathsAtCtx, .py = args->py, .at = args->py->value[args->values.first + index])	1	unread	-	no one read it yet
-ui/cli/src/code/python_paths_eval.c	cli_parents	at_text	(length == 0ULL) ? "" : up_text	1	unread	-	no one read it yet
-ui/cli/src/code/python_paths_eval.c	cli_folder_each	folders->text + folders->used	args->name	1	unread	-	no one read it yet
-ui/cli/src/code/python_paths_eval.c	cli_py_upward	at_text	args->path	1	unread	-	no one read it yet
+ui/cli/src/code/git_repositories.c	cli_git_repositories	search->pending[0].path	args->root	1	bounded	7d803a8e4456c847	each pending path is CLI_PATH_MAX_LEN, and the callers pass the roots of trees, CLI_PATH_MAX_LEN rooms
+ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	args->root	1	bounded	4c7b3d636097747f	cli_inside above writes the root into a CLI_PATH_MAX_LEN line and fails where it does not fit, and folder is CLI_PATH_MAX_LEN
+ui/cli/src/code/git_run.c	cli_git_adjacent	above	args->root	1	bounded	9b01680313aa0588	cli_inside above writes the root into a CLI_PATH_MAX_LEN line and fails where it does not fit, and above is CLI_PATH_MAX_LEN
+ui/cli/src/code/git_run.c	cli_git_adjacent	args->folder	above	1	bounded	1040fd9cf701ff34	above is a CLI_PATH_MAX_LEN local that path_parent or the checked root fills, and folder is CLI_PATH_MAX_LEN
+ui/cli/src/code/python_paths.c	cli_py_paths_in	args->py->file	args->file	1	bounded	0489b1b130c10f22	py->file is CLI_PATH_MAX_LEN, and the one caller passes a CLI_PATH_MAX_LEN path that a checked line joins
+ui/cli/src/code/python_paths_eval.c	cli_parents	at_text	(length == 0ULL) ? "" : up_text	1	bounded	2025b145c05d40e7	up_text is a CLI_PATH_MAX_LEN line, and at_text has the same room
+ui/cli/src/code/python_paths_eval.c	cli_folder_each	folders->text + folders->used	args->name	1	bounded	7bc76f9d659e89d2	the check above refuses a name past CLI_PY_FOLDER_TEXT, the room of the folders' text
 ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	top	root	1	unread	-	no one read it yet
 ui/cli/src/code/python_paths_search.c	cli_py_counted_cell	head.root	root	1	unread	-	no one read it yet
 ui/cli/src/code/symbols.c	cli_leaf_declare	read_state->read_text + type_at	args->type	1	unread	-	no one read it yet

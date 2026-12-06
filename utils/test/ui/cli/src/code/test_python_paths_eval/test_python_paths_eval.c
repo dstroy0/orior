@@ -64,3 +64,41 @@ void test_the_parent_of_a_posix_path(void)
 {
     assert_parent("/a", "/a/b");
 }
+
+// the script `head`, a text of 1100 bytes in quotes, and then `tail`, read: the folders it puts on its path, counted
+static unsigned int long_text_read(const char *head, const char *tail)
+{
+    static char s_script[4096];
+    static CliPy s_py;
+    VerbaLinea line = {s_script, sizeof(s_script), 0ULL};
+    mmgr_line_put(&line, head);
+    mmgr_line_ch(&line, '"');
+    for (unsigned int at = 0u; at < 1100u; at += 1u)
+    {
+        mmgr_line_ch(&line, 'p');
+    }
+    mmgr_line_ch(&line, '"');
+    mmgr_line_put(&line, tail);
+    const unsigned long long size = mmgr_line_finish(&line);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, size);
+    EMBED_CALL(cli_python_paths_size_internal.py_paths_in, CliPythonPathsSizeCtx, .py = &s_py, .file = s_file,
+               .text = s_script, .size = size);
+    const unsigned int founds = s_py.founds;
+    cli_py_read_state_free(&s_py);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_cli_python_owner));
+    return founds;
+}
+
+void test_the_parent_of_a_text_past_the_room_of_a_path_names_no_folder(void)
+{
+    TEST_ASSERT_EQUAL_UINT(0u, long_text_read("import os, sys\nsys.path.insert(0, os.path.dirname(", "))\n"));
+}
+
+void test_a_walk_up_from_a_text_past_the_room_of_a_path_names_no_folder_above_it(void)
+{
+    // the one found is the join of the text and `src` that the script puts on its path; the walk adds none above it
+    TEST_ASSERT_EQUAL_UINT(
+        1u, long_text_read("import os, sys\nROOT = ",
+                           "\nwhile not os.path.isdir(os.path.join(ROOT, \"src\")):\n    ROOT = os.path.dirname(ROOT)\n"
+                           "sys.path.insert(0, os.path.join(ROOT, \"src\"))\n"));
+}

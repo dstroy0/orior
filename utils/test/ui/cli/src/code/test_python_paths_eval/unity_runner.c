@@ -10,6 +10,8 @@ extern void tearDown(void);
 extern void test_the_parent_of_a_windows_path(void);
 extern void test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive(void);
 extern void test_the_parent_of_a_posix_path(void);
+extern void test_the_parent_of_a_text_past_the_room_of_a_path_names_no_folder(void);
+extern void test_a_walk_up_from_a_text_past_the_room_of_a_path_names_no_folder_above_it(void);
 
 
 /*=======Mock Management=====*/
@@ -85,6 +87,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_parent_of_a_posix_path");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_parent_of_a_text_past_the_room_of_a_path_names_no_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_walk_up_from_a_text_past_the_room_of_a_path_names_no_folder_above_it");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -94,6 +100,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_parent_of_a_windows_path, "test_the_parent_of_a_windows_path", 48);
   run_test(test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive, "test_the_parent_of_a_folder_on_a_windows_drive_is_the_drive", 53);
   run_test(test_the_parent_of_a_posix_path, "test_the_parent_of_a_posix_path", 63);
+  run_test(test_the_parent_of_a_text_past_the_room_of_a_path_names_no_folder, "test_the_parent_of_a_text_past_the_room_of_a_path_names_no_folder", 92);
+  run_test(test_a_walk_up_from_a_text_past_the_room_of_a_path_names_no_folder_above_it, "test_a_walk_up_from_a_text_past_the_room_of_a_path_names_no_folder_above_it", 97);
 
   return UNITY_END();
 }
