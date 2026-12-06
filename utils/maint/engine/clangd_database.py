@@ -13,7 +13,8 @@
 # The scanner of the sonarcloud workflow reads the same entries. It gives --under for src, includes, ui, examples and
 # evidence, so that the sources of those folders get an entry. A folder in --under does not give an entry to MMgr or
 # embedded_types, because each one has its own repository and scan. The workflow also gives --merge with the database
-# of the build wrapper, and --out with the file that the scanner reads.
+# of the build wrapper, and --out with the file that the scanner reads. The bounds check of utils/maint/source reads C
+# alone and gives --no-toolchain, which asks imp for no toolkit, and thus builds no imp.
 import argparse
 import json
 import os
@@ -176,6 +177,8 @@ def arguments():
                         help="a folder from the top of the tree; only its sources get an entry")
     parser.add_argument("--merge", default="",
                         help="a database of a build; its entries stay, and a translation unit it does not have gets one")
+    parser.add_argument("--no-toolchain", action="store_true",
+                        help="ask imp for no CUDA and no MSVC; a CUDA entry gets no toolkit, for a reader of C alone")
     return parser.parse_args()
 
 
@@ -204,7 +207,9 @@ def main():
                 return 1
             named[name] = path
     reached = c_headers(files, by_name)
-    cuda, architecture, host = toolchain()
+    # imp finds the toolkits, and the tree builds imp to ask it. A reader of the C alone, such as bounds_check.py,
+    # needs neither the toolkits nor that build
+    cuda, architecture, host = ("", "sm_86", []) if options.no_toolchain else toolchain()
     folders = {scope: ["-I" + directory for directory in sorted({os.path.dirname(path) for path in named.values()})]
                for scope, named in by_name.items()}
     includes = library_flags() + folders[""]

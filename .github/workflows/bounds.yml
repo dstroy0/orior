@@ -48,7 +48,10 @@ jobs:
   bounds:
     runs-on: ubuntu-latest
     steps:
+      # MMgr and the embedded types are submodules, and each C file reads their headers
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # clang's library, its own headers and its Python binding, for the system's python3
       - name: clang's library

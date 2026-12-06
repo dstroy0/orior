@@ -161,7 +161,7 @@ def database():
     """the compile commands of every source, written by clangd_database.py: each file's flags"""
     os.makedirs(os.path.dirname(DATABASE), exist_ok=True)
     words = [sys.executable, "-I", os.path.join(ROOT, "utils", "maint", "engine", "clangd_database.py"), "--out",
-             DATABASE]
+             DATABASE, "--no-toolchain"]
     for tree in TREES:
         words += ["--under", tree]
     subprocess.run(words, check=True, stdout=subprocess.DEVNULL)
