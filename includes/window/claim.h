@@ -1,16 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// claim.h: the claim: while the reader edits, the work takes the bar's row, the side_menu's column and the status bar's
-// row and saves the frame's gap on every side, and inside the work the editor's text takes the tabs row's inset and
-// the minimap's. A pointer resting within three gaps of an edge brings that edge's part back: the status bar at the
-// foot, the bar at the head, the side_menu at the left, the minimap at the right, and in the controls'
-// corner the three controls alone as a tab, a ghost of them showing as soon as the pointer slows in the corner. A
-// part goes back a linger after the pointer leaves it, and one edge's part comes only once another's has gone. The
-// tabs row is a claim of its own inside the work: a rest in the band under the head's brings it, and the head's
-// rest leaves it away. A
-// pointer crossing a gap faster than the criterion is passing through, not resting. Every number the parts move on
-// runs from 0 to 1 and back on one curve over one slide, as the page's claim does; the claim saves the numbers and
-// the timers and says when it next wants the clock, and the frame positions the parts out for the numbers (claim.c)
+// claim.h: the claim. While the reader edits, the work takes the bar's row, the side_menu's column and the status
+// bar's row. It also saves the frame's gap on every side. Inside the work, the editor's text takes the tabs row's
+// inset and the minimap's. A pointer at rest within three gaps of an edge brings that edge's part back. The parts are
+// the status bar at the foot, the bar at the head, the side_menu at the left and the minimap at the right.
+//
+// In the controls' corner, the three controls come alone as a tab. A ghost of them shows as soon as the pointer slows
+// in the corner. A part goes back a linger after the pointer leaves it. One edge's part comes only once another's
+// goes. The tabs row is a claim of its own inside the work. A rest in the band under the head's brings it, and the
+// head's rest leaves it away.
+//
+// A pointer that crosses a gap faster than the criterion only passes through, and it does not rest. Every number that
+// the parts move on runs from 0 to 1 and back on one curve over one slide, as the page's claim does. The claim saves
+// the numbers and the timers, and says when it next wants the clock. The frame positions the parts for the numbers
+// (claim.c)
 #ifndef GUI_AUTOHIDE_H
 #define GUI_AUTOHIDE_H
 #include "embed_dispatch_layout.h"

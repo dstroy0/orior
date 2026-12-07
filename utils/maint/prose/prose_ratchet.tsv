@@ -513,8 +513,6 @@ includes/window/busy.c	4
 includes/window/busy.h	6
 includes/window/button.c	1
 includes/window/button.h	2
-includes/window/claim.c	5
-includes/window/claim.h	11
 includes/window/controls.c	1
 includes/window/controls.h	1
 includes/window/dialog.c	1
