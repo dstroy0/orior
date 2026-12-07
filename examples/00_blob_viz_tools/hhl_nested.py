@@ -311,10 +311,11 @@ def _field():
 
     spike = numpy.full(size, 0.25)
     spike[generator.choice(size, size=8, replace=False)] = 8.0
-    cases.append(("spikeball", spike))
-
-    cases.append(("fuzzball", 1.0 + 0.1 * generator.standard_normal(size)))
-    cases.append(("fuzzball wide", 1.0 + 0.5 * generator.standard_normal(size)))
+    cases.extend([
+        ("spikeball", spike),
+        ("fuzzball", 1.0 + 0.1 * generator.standard_normal(size)),
+        ("fuzzball wide", 1.0 + 0.5 * generator.standard_normal(size)),
+    ])
 
     for name, field in cases:
         if field.min() <= 0.0:
@@ -376,11 +377,13 @@ def _arrange(size=256):
         return field
 
     arrangements = []
-    arrangements.append(("clustered", range(spikes)))
-    arrangements.append(("clustered middle", range(size // 2, size // 2 + spikes)))
-    arrangements.append(("spread evenly", [int(round(at * size / float(spikes))) % size
-                                           for at in range(spikes)]))
-    arrangements.append(("both ends", list(range(spikes // 2)) + list(range(size - spikes // 2, size))))
+    arrangements.extend([
+        ("clustered", range(spikes)),
+        ("clustered middle", range(size // 2, size // 2 + spikes)),
+        ("spread evenly", [int(round(at * size / float(spikes))) % size
+            for at in range(spikes)]),
+        ("both ends", list(range(spikes // 2)) + list(range(size - spikes // 2, size))),
+    ])
 
     generator = numpy.random.default_rng(20260912)
     randoms = []

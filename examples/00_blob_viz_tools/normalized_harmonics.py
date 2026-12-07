@@ -329,14 +329,16 @@ def _agree(top=8, digits=40):
             scale = max(scale, abs(want))
 
     lines = []
-    lines.append("  degree %d, 16 directions, %d digits here against double precision there" % (top, digits))
-    lines.append("  largest basis value over the sample: %.6e" % scale)
-    lines.append("  worst disagreement:                  %.6e" % worst)
-    lines.append("  relative to the basis scale:         %.6e" % (worst / max(scale, 1e-300)))
-    lines.append("")
-    lines.append("  The floats carry sixteen digits and the recurrence is 2*degree steps long, a")
-    lines.append("  few units in their last place is agreement and anything larger is a convention")
-    lines.append("  difference rather than rounding.")
+    lines.extend([
+        "  degree %d, 16 directions, %d digits here against double precision there" % (top, digits),
+        "  largest basis value over the sample: %.6e" % scale,
+        "  worst disagreement:                  %.6e" % worst,
+        "  relative to the basis scale:         %.6e" % (worst / max(scale, 1e-300)),
+        "",
+        "  The floats carry sixteen digits and the recurrence is 2*degree steps long, a",
+        "  few units in their last place is agreement and anything larger is a convention",
+        "  difference rather than rounding.",
+    ])
     sys.stdout.write("\n".join(lines) + "\n")
     return 0
 

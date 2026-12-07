@@ -65,7 +65,7 @@ examples/00_blob_viz_tools/conserved.py	20
 examples/00_blob_viz_tools/cut_project.py	22
 examples/00_blob_viz_tools/deform_rate.py	52
 examples/00_blob_viz_tools/earth_view_template.html	1
-examples/00_blob_viz_tools/exact_qubits.py	34
+examples/00_blob_viz_tools/exact_qubits.py	33
 examples/00_blob_viz_tools/frame_audit.py	27
 examples/00_blob_viz_tools/funnel_coherence.py	10
 examples/00_blob_viz_tools/gpu_pack.py	20
@@ -89,7 +89,7 @@ examples/00_blob_viz_tools/nonce_ring_factor.py	12
 examples/00_blob_viz_tools/nonce_support.py	25
 examples/00_blob_viz_tools/nonce_validset.py	11
 examples/00_blob_viz_tools/nonce_web.py	11
-examples/00_blob_viz_tools/normalized_harmonics.py	50
+examples/00_blob_viz_tools/normalized_harmonics.py	49
 examples/00_blob_viz_tools/null_first.py	22
 examples/00_blob_viz_tools/null_harness.py	43
 examples/00_blob_viz_tools/o2_boundary.py	16
@@ -109,7 +109,7 @@ examples/00_blob_viz_tools/ring_quadrant.py	25
 examples/00_blob_viz_tools/scope_view_template.html	5
 examples/00_blob_viz_tools/script_check.py	44
 examples/00_blob_viz_tools/shapes_view_template.html	2
-examples/00_blob_viz_tools/shor_trace.py	22
+examples/00_blob_viz_tools/shor_trace.py	21
 examples/00_blob_viz_tools/sources_view_template.html	2
 examples/00_blob_viz_tools/stabilizer_rank.py	49
 examples/00_blob_viz_tools/step_view_template.html	3
@@ -360,13 +360,13 @@ examples/proofing/bbp_search.py	21
 examples/proofing/bbp_sweep.py	26
 examples/proofing/device_engine.py	21
 examples/proofing/digit_engine.py	36
-examples/proofing/digit_reach.py	26
+examples/proofing/digit_reach.py	23
 examples/proofing/exact_harmonics.py	13
 examples/proofing/four_step.py	16
 examples/proofing/gpu_multiply.py	38
-examples/proofing/host_bench.py	15
-examples/proofing/precision_floor.py	36
-examples/proofing/precision_plot.py	25
+examples/proofing/host_bench.py	13
+examples/proofing/precision_floor.py	34
+examples/proofing/precision_plot.py	23
 examples/proofing/proth_reach.py	9
 examples/proofing/relation_search.py	31
 examples/proofing/state_deflection.py	29

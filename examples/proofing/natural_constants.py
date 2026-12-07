@@ -251,39 +251,43 @@ def tree_tables():
 
 def _report(digits):
     lines = []
-    lines.append("  computed constants, %d places" % digits)
-    lines.append("")
-    lines.append("    pi              %s" % displayed(pi_machin(digits), digits))
-    lines.append("    root two        %s" % displayed(scaled_root(2, 2, digits), digits))
-    lines.append("    root five       %s" % displayed(scaled_root(5, 2, digits), digits))
-    lines.append("    golden angle    %s   radians per index step" % displayed(golden_angle(digits), digits))
-    lines.append("    harmonic unit   %s   the degree zero harmonic" % displayed(harmonic_unit(digits), digits, whole=1))
-    lines.append("")
-    lines.append("    a double carries about 16 of these places and a shader float about 7, so")
-    lines.append("    every digit past the sixteenth is for grading the shader and not for feeding it")
-    lines.append("")
+    lines.extend([
+        "  computed constants, %d places" % digits,
+        "",
+        "    pi              %s" % displayed(pi_machin(digits), digits),
+        "    root two        %s" % displayed(scaled_root(2, 2, digits), digits),
+        "    root five       %s" % displayed(scaled_root(5, 2, digits), digits),
+        "    golden angle    %s   radians per index step" % displayed(golden_angle(digits), digits),
+        "    harmonic unit   %s   the degree zero harmonic" % displayed(harmonic_unit(digits), digits, whole=1),
+        "",
+        "    a double carries about 16 of these places and a shader float about 7, so",
+        "    every digit past the sixteenth is for grading the shader and not for feeding it",
+        "",
+    ])
 
     mine = round_constants()
     start = starting_words()
-    lines.append("  SHA-256's own constants, recomputed from the primes")
-    lines.append("    64 round constants from cube roots:   %s"
-                 % ("all match FIPS 180-4" if mine == FIPS_ROUND else "MISMATCH"))
-    lines.append("    8 starting words from square roots:   %s"
-                 % ("all match FIPS 180-4" if start == FIPS_START else "MISMATCH"))
-    lines.append("    that is 2,048 published bits reproduced from the definition, and it is the")
-    lines.append("    check that makes the root code above trustworthy at any length")
-    lines.append("")
-
-    lines.append("  every copy of the table in the tree, graded against the definition")
+    lines.extend([
+        "  SHA-256's own constants, recomputed from the primes",
+        "    64 round constants from cube roots:   %s"
+            % ("all match FIPS 180-4" if mine == FIPS_ROUND else "MISMATCH"),
+        "    8 starting words from square roots:   %s"
+            % ("all match FIPS 180-4" if start == FIPS_START else "MISMATCH"),
+        "    that is 2,048 published bits reproduced from the definition, and it is the",
+        "    check that makes the root code above trustworthy at any length",
+        "",
+        "  every copy of the table in the tree, graded against the definition",
+    ])
     for path, words in sorted(tree_tables().items()):
         lines.append("    %-44s %s" % (path, "matches" if words == mine else "DIFFERS"))
-    lines.append("")
-
-    lines.append("  what the engine does not use")
-    lines.append("    no physical constant appears in the reading path. Every number above is")
-    lines.append("    decidable, so the engine carries no experimental uncertainty at all and its")
-    lines.append("    only floors are chosen ones: the degree ceiling, the number format, and the")
-    lines.append("    calibrated null.")
+    lines.extend([
+        "",
+        "  what the engine does not use",
+        "    no physical constant appears in the reading path. Every number above is",
+        "    decidable, so the engine carries no experimental uncertainty at all and its",
+        "    only floors are chosen ones: the degree ceiling, the number format, and the",
+        "    calibrated null.",
+    ])
 
     sys.stdout.write("\n".join(lines) + "\n")
     return 0

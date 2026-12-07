@@ -212,9 +212,11 @@ def check():
             failed += 1
 
     if recorded is None:
-        lines.append("  NO RECORD at %s" % os.path.relpath(RECORD, ROOT))
-        lines.append("    a first record is written with --write, and checked in, so that a page")
-        lines.append("    changing without the record changing is a change nobody wrote down")
+        lines.extend([
+            "  NO RECORD at %s" % os.path.relpath(RECORD, ROOT),
+            "    a first record is written with --write, and checked in, so that a page",
+            "    changing without the record changing is a change nobody wrote down",
+        ])
         failed += 1
     else:
         moved = differences(recorded, live)
@@ -275,9 +277,11 @@ def _check():
     room = os.path.join(HERE, "room_view_template.html")
     if os.path.exists(room):
         need, ask = template_reads(room)
-        lines.append("  room template: %d required, %d optional" % (len(need), len(ask)))
-        lines.append("    required: %s" % ", ".join(need))
-        lines.append("    optional: %s" % ", ".join(ask))
+        lines.extend([
+            "  room template: %d required, %d optional" % (len(need), len(ask)),
+            "    required: %s" % ", ".join(need),
+            "    optional: %s" % ", ".join(ask),
+        ])
         if "clock" in need:
             lines.append("    FAIL clock is guarded everywhere and must not be required")
             failed += 1

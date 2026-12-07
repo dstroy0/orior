@@ -146,12 +146,14 @@ def main():
 
     tasks = []
     held = load_texts("para_", 5, 300000, lambda stem: families.get(stem, "?"))
-    tasks.append(("which family a language is in", [row for row in held if row[0] != "?"]))
-    tasks.append(("which writer wrote it, english",
-                  load_texts("author_", 7, 200000, lambda stem: stem.rsplit("_", 1)[0])))
-    tasks.append(("which writer wrote it, japanese",
-                  load_texts("jp_", 3, 30000, lambda stem: stem.rsplit("_", 2)[0])))
-    tasks.append(("which century it is from, german", german_texts(60000)))
+    tasks.extend([
+        ("which family a language is in", [row for row in held if row[0] != "?"]),
+        ("which writer wrote it, english",
+            load_texts("author_", 7, 200000, lambda stem: stem.rsplit("_", 1)[0])),
+        ("which writer wrote it, japanese",
+            load_texts("jp_", 3, 30000, lambda stem: stem.rsplit("_", 2)[0])),
+        ("which century it is from, german", german_texts(60000)),
+    ])
 
     for title, rows in tasks:
         if len(rows) < 8:

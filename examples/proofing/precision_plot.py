@@ -178,11 +178,13 @@ def _report():
     lines.append("")
 
     slope, intercept, worst = fitted_slope(points)
-    lines.append("  the line, against a prediction with no fitted quantity in it")
-    lines.append("    measured   %.4f decades per digit" % -slope)
-    lines.append("    predicted  1.0000, since a format with d digits rounds at 10^-d")
-    lines.append("    worst departure from the line   %.3f decades" % worst)
-    lines.append("")
+    lines.extend([
+        "  the line, against a prediction with no fitted quantity in it",
+        "    measured   %.4f decades per digit" % -slope,
+        "    predicted  1.0000, since a format with d digits rounds at 10^-d",
+        "    worst departure from the line   %.3f decades" % worst,
+        "",
+    ])
 
     if device:
         by_width = {}

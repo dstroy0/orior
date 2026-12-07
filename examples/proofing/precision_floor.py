@@ -244,11 +244,13 @@ def residual_at(digits):
 
 def _report():
     lines = []
-    lines.append("  deflection under rotation, the same null at rising precision")
-    lines.append("")
-    lines.append("    arithmetic          working digits   worst relative change in P_l")
-    lines.append("    float64             %-14.4f   %s" % (53.0 / math.log2(10.0),
-                                                           format(residual_at(None), ".3e")))
+    lines.extend([
+        "  deflection under rotation, the same null at rising precision",
+        "",
+        "    arithmetic          working digits   worst relative change in P_l",
+        "    float64             %-14.4f   %s" % (53.0 / math.log2(10.0),
+            format(residual_at(None), ".3e")),
+    ])
     previous = None
     for digits in (20, 30, 40, 50):
         got = residual_at(digits)
@@ -259,19 +261,21 @@ def _report():
         lines.append("    decimal, %2d asked   %-14d   %.3e%s"
                      % (digits, working_digits(digits), float(got), slope))
         previous = got
-    lines.append("")
-    lines.append("    the working column is the one to read and the asked column is not: the guard")
-    lines.append("    digits are arithmetic too, so a run asked for 20 rounds at 32")
-    lines.append("")
-    lines.append("    the law puts this residual at exactly zero, so every value above is")
-    lines.append("    arithmetic. A slope near one decade per digit says the floor belongs to the")
-    lines.append("    number format and to nothing in the reading.")
-    lines.append("")
-    lines.append("  what this settles about the published floor")
-    lines.append("    null_harness reports 4.005e-16 for this null and the viewer runs in float64,")
-    lines.append("    so that number is the right threshold to hand a float64 caller. It is not a")
-    lines.append("    property of the boundary reading, and it must not be quoted as one: the")
-    lines.append("    reading's own residual is zero and its floor is whatever precision is bought.")
+    lines.extend([
+        "",
+        "    the working column is the one to read and the asked column is not: the guard",
+        "    digits are arithmetic too, so a run asked for 20 rounds at 32",
+        "",
+        "    the law puts this residual at exactly zero, so every value above is",
+        "    arithmetic. A slope near one decade per digit says the floor belongs to the",
+        "    number format and to nothing in the reading.",
+        "",
+        "  what this settles about the published floor",
+        "    null_harness reports 4.005e-16 for this null and the viewer runs in float64,",
+        "    so that number is the right threshold to hand a float64 caller. It is not a",
+        "    property of the boundary reading, and it must not be quoted as one: the",
+        "    reading's own residual is zero and its floor is whatever precision is bought.",
+    ])
     sys.stdout.write("\n".join(lines) + "\n")
     return 0
 

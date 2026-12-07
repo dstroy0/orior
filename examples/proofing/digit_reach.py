@@ -169,22 +169,25 @@ def _check():
         if held < 6:
             trouble += 1
     failed += trouble
-    lines.append("")
-    lines.append("    %s" % ("every place held at least six digits"
-                             if not trouble else "%d place(s) held under six" % trouble))
-    lines.append("")
-
-    lines.append("  THE REACH IS NOT READING THE FRONT, which is the whole claim")
+    lines.extend([
+        "",
+        "    %s" % ("every place held at least six digits"
+            if not trouble else "%d place(s) held under six" % trouble),
+        "",
+        "  THE REACH IS NOT READING THE FRONT, which is the whole claim",
+    ])
     start = time.perf_counter()
     hex_at(50000, 4)
     far = time.perf_counter() - start
     start = time.perf_counter()
     hex_at(500, 4)
     near = time.perf_counter() - start
-    lines.append("    place 500    %.4f s" % near)
-    lines.append("    place 50000  %.4f s" % far)
-    lines.append("    cost grows with the place and the memory does not move, which is the point")
-    lines.append("")
+    lines.extend([
+        "    place 500    %.4f s" % near,
+        "    place 50000  %.4f s" % far,
+        "    cost grows with the place and the memory does not move, which is the point",
+        "",
+    ])
 
     sys.stdout.write("\n".join(lines) + "\n")
     sys.stdout.write("%d check(s) failed\n" % failed)

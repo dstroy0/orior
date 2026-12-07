@@ -502,9 +502,11 @@ def _check():
     lines.append("  a 41 gate mixed circuit at 20 digits against 60: worst amplitude gap %.3e"
                  % float(gap))
     if gap == 0:
-        lines.append("    FAIL a Hadamard-bearing circuit came out bit-identical at two very")
-        lines.append("         different precisions, so this control cannot see inexactness and")
-        lines.append("         the exact-gate rows above are unsupported")
+        lines.extend([
+            "    FAIL a Hadamard-bearing circuit came out bit-identical at two very",
+            "         different precisions, so this control cannot see inexactness and",
+            "         the exact-gate rows above are unsupported",
+        ])
         failed += 1
 
     # X twice is the identity, exactly. A permutation check with no tolerance.

@@ -100,12 +100,14 @@ def chart(rows):
     constructed = [one for one in rounds if one < beam_read.FIRST_LIVE_ROUND]
     if constructed:
         edge = left + plot_width * len(constructed) / len(rounds)
-        parts.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" class="band" />'
-                     % (left, top, edge - left, plot_height))
-        parts.append('<text x="%.1f" y="%.1f" class="bandlabel">nonce has not entered</text>'
-                     % (left + 6.0, top + 14.0))
-        parts.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="divide" />'
-                     % (edge, top, edge, top + plot_height))
+        parts.extend([
+            '<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" class="band" />'
+                % (left, top, edge - left, plot_height),
+            '<text x="%.1f" y="%.1f" class="bandlabel">nonce has not entered</text>'
+                % (left + 6.0, top + 14.0),
+            '<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="divide" />'
+                % (edge, top, edge, top + plot_height),
+        ])
 
     # Horizontal guides at round fractions, labeled with the value they mean.
     for step in (0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6):

@@ -104,10 +104,11 @@ def bench(quick):
             rate = "  exponent %.3f" % (math.log(grew) / math.log(times))
         lines.append("  %14s %11.4fs%s" % (format(digits, ","), spent, rate))
         prev = (digits, spent)
-    lines.append("")
-
-    lines.append("  DIVISION-FREE RECIPROCAL AND DIVIDE, timed and checked against floor division")
-    lines.append("  %14s %12s %12s %10s" % ("bits", "Newton", "Python //", "agree"))
+    lines.extend([
+        "",
+        "  DIVISION-FREE RECIPROCAL AND DIVIDE, timed and checked against floor division",
+        "  %14s %12s %12s %10s" % ("bits", "Newton", "Python //", "agree"),
+    ])
     for bits in ((1 << 14, 1 << 16) if quick else (1 << 14, 1 << 16, 1 << 18, 1 << 20)):
         top = made(2 * bits, 3)
         bottom = made(bits, 7)
@@ -118,10 +119,11 @@ def bench(quick):
                      % (format(bits, ","), mine_t, theirs_t, "yes" if agree else "NO"))
         if not agree:
             failed += 1
-    lines.append("")
-
-    lines.append("  DIVISION-FREE ROOT, timed and checked against math.isqrt")
-    lines.append("  %14s %12s %12s %10s" % ("bits", "Newton", "isqrt", "agree"))
+    lines.extend([
+        "",
+        "  DIVISION-FREE ROOT, timed and checked against math.isqrt",
+        "  %14s %12s %12s %10s" % ("bits", "Newton", "isqrt", "agree"),
+    ])
     for bits in ((1 << 14, 1 << 16) if quick else (1 << 14, 1 << 16, 1 << 18)):
         value = made(bits, 9)
         mine, mine_t = timed(lambda: digit_engine.root_scaled(value, 0))
@@ -131,10 +133,11 @@ def bench(quick):
                      % (format(bits, ","), mine_t, theirs_t, "yes" if agree else "NO"))
         if not agree:
             failed += 1
-    lines.append("")
-
-    lines.append("  MODULAR EXPONENTIATION, timed and checked against pow(b, e, m)")
-    lines.append("  %14s %12s %12s %10s" % ("modulus bits", "power_mod", "pow", "agree"))
+    lines.extend([
+        "",
+        "  MODULAR EXPONENTIATION, timed and checked against pow(b, e, m)",
+        "  %14s %12s %12s %10s" % ("modulus bits", "power_mod", "pow", "agree"),
+    ])
     for bits in ((256, 512) if quick else (256, 512, 1024, 2048)):
         modulus = made(bits, 5) | 1
         base = made(bits - 8, 11)
@@ -146,10 +149,11 @@ def bench(quick):
                      % (format(bits, ","), mine_t, theirs_t, "yes" if agree else "NO"))
         if not agree:
             failed += 1
-    lines.append("")
-
-    lines.append("  PROTH CERTIFICATION, timed and checked against Miller-Rabin, verdict for verdict")
-    lines.append("  %14s %12s %10s %10s" % ("decimal digits", "seconds", "verdict", "agree"))
+    lines.extend([
+        "",
+        "  PROTH CERTIFICATION, timed and checked against Miller-Rabin, verdict for verdict",
+        "  %14s %12s %10s %10s" % ("decimal digits", "seconds", "verdict", "agree"),
+    ])
     proth = ((27, 40), (7, 50), (31, 60)) if quick else ((27, 40), (7, 50), (31, 60), (5, 100), (3, 128))
     for multiplier, power in proth:
         value = multiplier * (1 << power) + 1
@@ -163,10 +167,11 @@ def bench(quick):
                      % (format(len(str(value)), ","), spent, mine, "yes" if agree else "NO"))
         if not agree:
             failed += 1
-    lines.append("")
-
-    lines.append("  CHUDNOVSKY PI, host only, timed and checked three ways")
-    lines.append("  %14s %12s %10s" % ("places", "seconds", "agree"))
+    lines.extend([
+        "",
+        "  CHUDNOVSKY PI, host only, timed and checked three ways",
+        "  %14s %12s %10s" % ("places", "seconds", "agree"),
+    ])
     prefix = nc.PI_PREFIX.replace(".", "")
     for places in ((1000, 10000) if quick else (1000, 10000, 100000)):
         value, spent = timed(lambda: digit_engine.chudnovsky(places))
@@ -177,12 +182,13 @@ def bench(quick):
                      % (format(places, ","), spent, "yes" if good else "NO"))
         if not good:
             failed += 1
-    lines.append("")
-
-    lines.append("  Every operation above ran on the CPU alone. The card was never opened, so this")
-    lines.append("  bench and the miner do not contend.")
-    lines.append("")
-    lines.append("  %d check(s) failed" % failed)
+    lines.extend([
+        "",
+        "  Every operation above ran on the CPU alone. The card was never opened, so this",
+        "  bench and the miner do not contend.",
+        "",
+        "  %d check(s) failed" % failed,
+    ])
     sys.stdout.write("\n".join(lines) + "\n")
     return failed
 

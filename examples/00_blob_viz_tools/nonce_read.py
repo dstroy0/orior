@@ -95,10 +95,12 @@ def features_of(state, angles):
     total = sum(power) or 1.0
 
     out = [float(len(live))]                       # the weight, which is the plainest feature
-    out.append(float(power[0] / total))            # the monopole share
-    out.append(float(power[1] / total))            # the dipole share
-    out.append(float(power[2] / total))            # the quadrupole share
-    out.append(float(sum(power[5:]) / total))      # the fine structure share
+    out.extend([
+        float(power[0] / total),
+        float(power[1] / total),
+        float(power[2] / total),
+        float(sum(power[5:]) / total),
+    ])
     real, _imaginary = table.get((1, 0), (0.0, 0.0))
     out.append(float(real))                        # the zonal dipole, signed
     return out
@@ -261,9 +263,11 @@ def _check():
     got = abs(correlate(weights, zeros))
     lines.append("  final state weight against final leading zeros: correlation %.4f" % got)
     if got < 0.15:
-        lines.append("    NOTE even the final state's weight correlates weakly with leading zeros,")
-        lines.append("         which is expected: leading zeros depend on the top word alone while")
-        lines.append("         the weight is over all 256 bits. The stronger control is below.")
+        lines.extend([
+            "    NOTE even the final state's weight correlates weakly with leading zeros,",
+            "         which is expected: leading zeros depend on the top word alone while",
+            "         the weight is over all 256 bits. The stronger control is below.",
+        ])
 
     # The sharper positive control: the top word of the final state must determine the leading
     # zeros exactly, by construction. This proves the readout is wired to the right quantity.

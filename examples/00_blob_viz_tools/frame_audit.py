@@ -222,11 +222,13 @@ def audit(path):
 def report(path):
     findings, total, onpath, shared = audit(path)
     out = []
-    out.append("  %s" % os.path.basename(path))
-    out.append("  %d functions, %d of them on the frame path" % (total, onpath))
-    out.append("  %d resources built once at the top level: %s" %
-               (len(shared), ", ".join(shared[:8]) + (" ..." if len(shared) > 8 else "")))
-    out.append("")
+    out.extend([
+        "  %s" % os.path.basename(path),
+        "  %d functions, %d of them on the frame path" % (total, onpath),
+        "  %d resources built once at the top level: %s" %
+            (len(shared), ", ".join(shared[:8]) + (" ..." if len(shared) > 8 else "")),
+        "",
+    ])
 
     types = {}
     for type, at, who, deep, why, text in findings:
@@ -263,10 +265,12 @@ def _check():
         failed += len(hard)
 
     soft = [one for one in findings if one[0] == "allocation"]
-    lines_out.append("  allocations on the frame path: %d, listed by the report and not failed here"
-                     % len(soft))
-    lines_out.append("    because a site's cost depends on how often it runs, which a reader")
-    lines_out.append("    decides and a pattern cannot")
+    lines_out.extend([
+        "  allocations on the frame path: %d, listed by the report and not failed here"
+            % len(soft),
+        "    because a site's cost depends on how often it runs, which a reader",
+        "    decides and a pattern cannot",
+    ])
 
     sys.stdout.write("\n".join(lines_out) + "\n\n")
     sys.stdout.write("%d check(s) failed\n" % failed)

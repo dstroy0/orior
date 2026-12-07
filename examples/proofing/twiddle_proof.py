@@ -282,11 +282,12 @@ def _check():
             failed += 1
 
     # The one this tree used without checking. Its verdict is the finding, whichever way it falls.
-    lines.append("    %-12d the modulus taken on faith, proved %s"
-                 % (1610612737, verdicts.get(1610612737)))
-    lines.append("")
-
-    lines.append("  THE ORDER PROOF, on cases whose answers are known in advance")
+    lines.extend([
+        "    %-12d the modulus taken on faith, proved %s"
+            % (1610612737, verdicts.get(1610612737)),
+        "",
+        "  THE ORDER PROOF, on cases whose answers are known in advance",
+    ])
     trouble = 0
     prime = 2013265921
     generator, _ = generator_of(prime)

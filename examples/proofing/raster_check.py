@@ -152,9 +152,11 @@ def grade(path, sampled=SAMPLED):
     # would otherwise divide a rounding error by a rounding error, and report noise as a finding.
     worst_relative = worst_absolute / scale if scale > 0 else float("inf")
 
-    lines.append("  field scale over the sample      %.6f" % scale)
-    lines.append("  worst absolute disagreement      %.3e" % worst_absolute)
-    lines.append("  worst against the field's scale  %.3e" % worst_relative)
+    lines.extend([
+        "  field scale over the sample      %.6f" % scale,
+        "  worst absolute disagreement      %.3e" % worst_absolute,
+        "  worst against the field's scale  %.3e" % worst_relative,
+    ])
 
     failed = 0
     if worst_relative > BASIS_FLOOR:

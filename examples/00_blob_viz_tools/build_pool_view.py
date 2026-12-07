@@ -267,12 +267,14 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
     if telemetry:
         util = telemetry["utilization.gpu"]
         cooking = []
-        cooking.append(cell("temperature", telemetry["temperature.gpu"] + " &deg;C"))
-        cooking.append(cell("power draw", telemetry["power.draw"]))
-        cooking.append(cell("utilization", util))
-        cooking.append(cell("SM clock", telemetry["clocks.sm"]))
-        cooking.append(cell("fan", telemetry["fan.speed"]))
-        cooking.append(cell("memory", telemetry["memory.used"] + " of " + telemetry["memory.total"]))
+        cooking.extend([
+            cell("temperature", telemetry["temperature.gpu"] + " &deg;C"),
+            cell("power draw", telemetry["power.draw"]),
+            cell("utilization", util),
+            cell("SM clock", telemetry["clocks.sm"]),
+            cell("fan", telemetry["fan.speed"]),
+            cell("memory", telemetry["memory.used"] + " of " + telemetry["memory.total"]),
+        ])
         device_name = telemetry["name"]
         idle_note = ""
         try:
@@ -336,13 +338,15 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
     if totals and totals["accepted"] and totals["seconds"]:
         per_share_hashes = totals["hashes"] / float(totals["accepted"])
         per_hour = totals["accepted"] / (totals["seconds"] / 3600.0)
-        share_win.append(cell("shares won", "%.2f / hour" % per_hour,
-                              "%d over %.2f hours, measured"
-                              % (totals["accepted"], totals["seconds"] / 3600.0)))
-        share_win.append(cell("hashes per share", "%.3e" % per_share_hashes))
-        share_win.append(cell("first try rate, achieved", "1 in %.3e" % per_share_hashes,
-                              "p = %.3e, measured from our own spacing"
-                              % (1.0 / per_share_hashes)))
+        share_win.extend([
+            cell("shares won", "%.2f / hour" % per_hour,
+                "%d over %.2f hours, measured"
+                % (totals["accepted"], totals["seconds"] / 3600.0)),
+            cell("hashes per share", "%.3e" % per_share_hashes),
+            cell("first try rate, achieved", "1 in %.3e" % per_share_hashes,
+                "p = %.3e, measured from our own spacing"
+                % (1.0 / per_share_hashes)),
+        ])
     else:
         share_win.append(absent("share win rate", "no accepted shares recorded"))
 
@@ -386,12 +390,14 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
         # better choice of the first one. The period probe in examples/00_blob_viz_tools/nonce_period.py looks for
         # structure across nonces, and finds none, down to a limit of 1.83e-02.
         per_nonce = float(chain["target"] + 1) / float(1 << 256)
-        block_win.append(cell("first try rate", "1 in %.3e" % (1.0 / per_nonce),
-                              "p = %.3e, exact from the target" % per_nonce))
-        block_win.append(cell("first tries a second", "%.3e" % mean_rate,
-                              "each hash is an independent first try"))
-        block_win.append(cell("median nonces to a block", "%.3e" % (math.log(2.0) / per_nonce),
-                              "half the time it lands sooner than this"))
+        block_win.extend([
+            cell("first try rate", "1 in %.3e" % (1.0 / per_nonce),
+                "p = %.3e, exact from the target" % per_nonce),
+            cell("first tries a second", "%.3e" % mean_rate,
+                "each hash is an independent first try"),
+            cell("median nonces to a block", "%.3e" % (math.log(2.0) / per_nonce),
+                "half the time it lands sooner than this"),
+        ])
 
         # The win rate per block IS this miner's share of the network rate: one hash is one independent trial. The
         # fraction of the trials that run here is the probability that the block goes to this miner. It is one number,
@@ -400,15 +406,17 @@ def render(telemetry, totals, rates, chain, pool=None, liveness=None):
         per_block = share_of_network * BLOCK_REWARD
         blocks_to_win = 1.0 / share_of_network
         years_to_win = blocks_to_win * BLOCK_SECONDS / SECONDS_PER_YEAR
-        block_win.append(cell("network hash rate", "%.3e H/s" % chain["network"],
-                              "derived from the chain's own difficulty"))
-        block_win.append(cell("win rate per block", "%.3e" % share_of_network,
-                              "our share of the network's hashes, which is the same number"))
-        block_win.append(cell("expected per block", "%.3e BTC" % per_block,
-                              "at a %.3f BTC subsidy" % BLOCK_REWARD))
-        block_win.append(cell("expected per day", "%.3e BTC" % (per_block * BLOCKS_PER_DAY)))
-        block_win.append(cell("one block, expected wait", "%.2e years" % years_to_win,
-                              "%.3e blocks, and the bits route agrees" % blocks_to_win))
+        block_win.extend([
+            cell("network hash rate", "%.3e H/s" % chain["network"],
+                "derived from the chain's own difficulty"),
+            cell("win rate per block", "%.3e" % share_of_network,
+                "our share of the network's hashes, which is the same number"),
+            cell("expected per block", "%.3e BTC" % per_block,
+                "at a %.3f BTC subsidy" % BLOCK_REWARD),
+            cell("expected per day", "%.3e BTC" % (per_block * BLOCKS_PER_DAY)),
+            cell("one block, expected wait", "%.2e years" % years_to_win,
+                "%.3e blocks, and the bits route agrees" % blocks_to_win),
+        ])
 
         # THE GAP BETWEEN THE TWO WINS, COMPUTED AND NOT CLAIMED. The sentence reads the number that it describes: the
         # ratio of the two difficulties.
