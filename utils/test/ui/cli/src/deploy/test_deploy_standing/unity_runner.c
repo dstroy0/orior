@@ -4,11 +4,26 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
+#include "ui/cli/src/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_difference_shows_the_removed_and_added_lines(void);
+extern void test_a_difference_reads_lines_as_rust_splits_them(void);
+extern void test_texts_of_too_many_lines_or_with_no_cell_show_no_difference(void);
+extern void test_a_place_whose_hashes_do_not_read_says_why(void);
+extern void test_a_file_changed_at_the_place_shows_its_difference(void);
+extern void test_a_change_to_be_replaced_and_a_file_gone_to_be_deleted_say_so(void);
+extern void test_a_file_gone_from_a_release_elsewhere_is_left_out_unless_a_pattern_leaves_it_out(void);
+extern void test_a_copy_elsewhere_is_read_by_its_machine(void);
+extern void test_a_copy_that_is_no_text_or_too_large_shows_no_difference(void);
+extern void test_our_copy_that_is_not_there_or_no_text_shows_no_difference(void);
+extern void test_no_cell_for_a_copy_there_shows_no_difference(void);
+extern void test_a_pool_too_full_for_the_lists_says_so(void);
+extern void test_the_record_holds_the_files_sent_and_those_kept_in_order(void);
+extern void test_a_record_past_the_room_of_its_text_is_not_written(void);
+extern void test_no_record_is_written_where_its_path_is_none_or_has_no_folder(void);
 
 
 /*=======Mock Management=====*/
@@ -80,13 +95,55 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_difference_shows_the_removed_and_added_lines");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_difference_reads_lines_as_rust_splits_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_texts_of_too_many_lines_or_with_no_cell_show_no_difference");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_whose_hashes_do_not_read_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_changed_at_the_place_shows_its_difference");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_change_to_be_replaced_and_a_file_gone_to_be_deleted_say_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_gone_from_a_release_elsewhere_is_left_out_unless_a_pattern_leaves_it_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_copy_elsewhere_is_read_by_its_machine");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_copy_that_is_no_text_or_too_large_shows_no_difference");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_our_copy_that_is_not_there_or_no_text_shows_no_difference");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_cell_for_a_copy_there_shows_no_difference");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pool_too_full_for_the_lists_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_record_holds_the_files_sent_and_those_kept_in_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_record_past_the_room_of_its_text_is_not_written");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_record_is_written_where_its_path_is_none_or_has_no_folder");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/deploy/test_deploy_standing/test_deploy_standing.c");
-  run_test(test_a_difference_shows_the_removed_and_added_lines, "test_a_difference_shows_the_removed_and_added_lines", 39);
+  run_test(test_a_difference_shows_the_removed_and_added_lines, "test_a_difference_shows_the_removed_and_added_lines", 223);
+  run_test(test_a_difference_reads_lines_as_rust_splits_them, "test_a_difference_reads_lines_as_rust_splits_them", 229);
+  run_test(test_texts_of_too_many_lines_or_with_no_cell_show_no_difference, "test_texts_of_too_many_lines_or_with_no_cell_show_no_difference", 248);
+  run_test(test_a_place_whose_hashes_do_not_read_says_why, "test_a_place_whose_hashes_do_not_read_says_why", 263);
+  run_test(test_a_file_changed_at_the_place_shows_its_difference, "test_a_file_changed_at_the_place_shows_its_difference", 270);
+  run_test(test_a_change_to_be_replaced_and_a_file_gone_to_be_deleted_say_so, "test_a_change_to_be_replaced_and_a_file_gone_to_be_deleted_say_so", 300);
+  run_test(test_a_file_gone_from_a_release_elsewhere_is_left_out_unless_a_pattern_leaves_it_out, "test_a_file_gone_from_a_release_elsewhere_is_left_out_unless_a_pattern_leaves_it_out", 315);
+  run_test(test_a_copy_elsewhere_is_read_by_its_machine, "test_a_copy_elsewhere_is_read_by_its_machine", 329);
+  run_test(test_a_copy_that_is_no_text_or_too_large_shows_no_difference, "test_a_copy_that_is_no_text_or_too_large_shows_no_difference", 349);
+  run_test(test_our_copy_that_is_not_there_or_no_text_shows_no_difference, "test_our_copy_that_is_not_there_or_no_text_shows_no_difference", 381);
+  run_test(test_no_cell_for_a_copy_there_shows_no_difference, "test_no_cell_for_a_copy_there_shows_no_difference", 398);
+  run_test(test_a_pool_too_full_for_the_lists_says_so, "test_a_pool_too_full_for_the_lists_says_so", 413);
+  run_test(test_the_record_holds_the_files_sent_and_those_kept_in_order, "test_the_record_holds_the_files_sent_and_those_kept_in_order", 444);
+  run_test(test_a_record_past_the_room_of_its_text_is_not_written, "test_a_record_past_the_room_of_its_text_is_not_written", 465);
+  run_test(test_no_record_is_written_where_its_path_is_none_or_has_no_folder, "test_no_record_is_written_where_its_path_is_none_or_has_no_folder", 476);
 
   return UNITY_END();
 }

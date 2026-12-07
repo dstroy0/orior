@@ -2,13 +2,34 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/command_line/cli_internal_calls.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/programs/executables.h"
 #include "ui/cli/src/programs/sea.h"
+#include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched(void);
 extern void test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released(void);
+extern void test_a_script_that_cannot_be_read_or_is_too_large_is_refused(void);
+extern void test_a_node_that_builds_itself_builds_from_its_configuration(void);
+extern void test_a_node_of_a_later_major_builds_itself(void);
+extern void test_a_module_is_named_as_one(void);
+extern void test_an_older_node_makes_a_blob_and_copies_itself_with_it(void);
+extern void test_a_node_before_twenty_makes_none(void);
+extern void test_an_older_node_whose_steps_fail_makes_none(void);
+extern void test_a_node_whose_version_does_not_read_makes_none(void);
+extern void test_a_node_that_does_not_start_or_fails_says_why(void);
+extern void test_a_blob_or_node_that_cannot_be_read_or_a_copy_that_fails_makes_none(void);
+extern void test_an_output_with_no_extension_takes_the_systems(void);
+extern void test_an_output_whose_folder_cannot_be_made_is_refused(void);
+extern void test_a_configuration_that_cannot_be_written_is_refused(void);
+extern void test_paths_too_long_for_the_configuration_are_refused(void);
+extern void test_no_cell_for_the_build_makes_none(void);
 
 
 /*=======Mock Management=====*/
@@ -82,14 +103,59 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_script_that_cannot_be_read_or_is_too_large_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_node_that_builds_itself_builds_from_its_configuration");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_node_of_a_later_major_builds_itself");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_module_is_named_as_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_older_node_makes_a_blob_and_copies_itself_with_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_node_before_twenty_makes_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_older_node_whose_steps_fail_makes_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_node_whose_version_does_not_read_makes_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_node_that_does_not_start_or_fails_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_blob_or_node_that_cannot_be_read_or_a_copy_that_fails_makes_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_output_with_no_extension_takes_the_systems");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_output_whose_folder_cannot_be_made_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_configuration_that_cannot_be_written_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_paths_too_long_for_the_configuration_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_cell_for_the_build_makes_none");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_sea_build/test_sea_build.c");
-  run_test(test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched, "test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched", 28);
-  run_test(test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released, "test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released", 55);
+  run_test(test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched, "test_an_output_past_the_room_of_a_path_is_refused_and_made_is_untouched", 304);
+  run_test(test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released, "test_a_script_that_requires_an_outside_module_is_refused_and_its_memory_released", 321);
+  run_test(test_a_script_that_cannot_be_read_or_is_too_large_is_refused, "test_a_script_that_cannot_be_read_or_is_too_large_is_refused", 329);
+  run_test(test_a_node_that_builds_itself_builds_from_its_configuration, "test_a_node_that_builds_itself_builds_from_its_configuration", 343);
+  run_test(test_a_node_of_a_later_major_builds_itself, "test_a_node_of_a_later_major_builds_itself", 358);
+  run_test(test_a_module_is_named_as_one, "test_a_module_is_named_as_one", 366);
+  run_test(test_an_older_node_makes_a_blob_and_copies_itself_with_it, "test_an_older_node_makes_a_blob_and_copies_itself_with_it", 372);
+  run_test(test_a_node_before_twenty_makes_none, "test_a_node_before_twenty_makes_none", 389);
+  run_test(test_an_older_node_whose_steps_fail_makes_none, "test_an_older_node_whose_steps_fail_makes_none", 397);
+  run_test(test_a_node_whose_version_does_not_read_makes_none, "test_a_node_whose_version_does_not_read_makes_none", 406);
+  run_test(test_a_node_that_does_not_start_or_fails_says_why, "test_a_node_that_does_not_start_or_fails_says_why", 413);
+  run_test(test_a_blob_or_node_that_cannot_be_read_or_a_copy_that_fails_makes_none, "test_a_blob_or_node_that_cannot_be_read_or_a_copy_that_fails_makes_none", 429);
+  run_test(test_an_output_with_no_extension_takes_the_systems, "test_an_output_with_no_extension_takes_the_systems", 451);
+  run_test(test_an_output_whose_folder_cannot_be_made_is_refused, "test_an_output_whose_folder_cannot_be_made_is_refused", 476);
+  run_test(test_a_configuration_that_cannot_be_written_is_refused, "test_a_configuration_that_cannot_be_written_is_refused", 485);
+  run_test(test_paths_too_long_for_the_configuration_are_refused, "test_paths_too_long_for_the_configuration_are_refused", 493);
+  run_test(test_no_cell_for_the_build_makes_none, "test_no_cell_for_the_build_makes_none", 508);
 
   return UNITY_END();
 }

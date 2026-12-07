@@ -2,6 +2,8 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/command_line/cli_internal_calls.h"
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/json_tree.h"
@@ -15,6 +17,18 @@ extern void tearDown(void);
 extern void test_a_tool_not_found_says_so_by_its_name_cut_to_its_room(void);
 extern void test_a_place_past_the_room_of_a_path_is_refused(void);
 extern void test_a_tool_with_no_name_says_so_by_its_id(void);
+extern void test_a_tool_the_manifest_does_not_name_says_so(void);
+extern void test_a_virtual_environment_takes_its_python_and_its_programs_folder(void);
+extern void test_a_virtual_environment_in_a_folder_records_its_place(void);
+extern void test_a_folder_with_no_python_is_no_environment(void);
+extern void test_a_type_of_no_environment_is_refused(void);
+extern void test_no_cell_for_the_resolve_says_so(void);
+extern void test_pipenv_names_the_virtual_environment_of_the_folder(void);
+extern void test_a_tool_that_does_not_start_or_fails_says_why(void);
+extern void test_no_cell_for_a_tools_answer_says_so(void);
+extern void test_nix_takes_its_store_folders_and_the_first_python_among_them(void);
+extern void test_nix_keeps_at_most_its_folders_max(void);
+extern void test_nix_with_no_path_or_no_json_says_so(void);
 
 
 /*=======Mock Management=====*/
@@ -90,15 +104,51 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_tool_with_no_name_says_so_by_its_id");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tool_the_manifest_does_not_name_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_virtual_environment_takes_its_python_and_its_programs_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_virtual_environment_in_a_folder_records_its_place");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_with_no_python_is_no_environment");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_type_of_no_environment_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_cell_for_the_resolve_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_pipenv_names_the_virtual_environment_of_the_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tool_that_does_not_start_or_fails_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_cell_for_a_tools_answer_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nix_takes_its_store_folders_and_the_first_python_among_them");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nix_keeps_at_most_its_folders_max");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nix_with_no_path_or_no_json_says_so");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/toolchains/test_envs_resolve/test_envs_resolve.c");
-  run_test(test_a_tool_not_found_says_so_by_its_name_cut_to_its_room, "test_a_tool_not_found_says_so_by_its_name_cut_to_its_room", 73);
-  run_test(test_a_place_past_the_room_of_a_path_is_refused, "test_a_place_past_the_room_of_a_path_is_refused", 92);
-  run_test(test_a_tool_with_no_name_says_so_by_its_id, "test_a_tool_with_no_name_says_so_by_its_id", 108);
+  run_test(test_a_tool_not_found_says_so_by_its_name_cut_to_its_room, "test_a_tool_not_found_says_so_by_its_name_cut_to_its_room", 187);
+  run_test(test_a_place_past_the_room_of_a_path_is_refused, "test_a_place_past_the_room_of_a_path_is_refused", 206);
+  run_test(test_a_tool_with_no_name_says_so_by_its_id, "test_a_tool_with_no_name_says_so_by_its_id", 219);
+  run_test(test_a_tool_the_manifest_does_not_name_says_so, "test_a_tool_the_manifest_does_not_name_says_so", 226);
+  run_test(test_a_virtual_environment_takes_its_python_and_its_programs_folder, "test_a_virtual_environment_takes_its_python_and_its_programs_folder", 233);
+  run_test(test_a_virtual_environment_in_a_folder_records_its_place, "test_a_virtual_environment_in_a_folder_records_its_place", 244);
+  run_test(test_a_folder_with_no_python_is_no_environment, "test_a_folder_with_no_python_is_no_environment", 253);
+  run_test(test_a_type_of_no_environment_is_refused, "test_a_type_of_no_environment_is_refused", 260);
+  run_test(test_no_cell_for_the_resolve_says_so, "test_no_cell_for_the_resolve_says_so", 266);
+  run_test(test_pipenv_names_the_virtual_environment_of_the_folder, "test_pipenv_names_the_virtual_environment_of_the_folder", 273);
+  run_test(test_a_tool_that_does_not_start_or_fails_says_why, "test_a_tool_that_does_not_start_or_fails_says_why", 293);
+  run_test(test_no_cell_for_a_tools_answer_says_so, "test_no_cell_for_a_tools_answer_says_so", 313);
+  run_test(test_nix_takes_its_store_folders_and_the_first_python_among_them, "test_nix_takes_its_store_folders_and_the_first_python_among_them", 348);
+  run_test(test_nix_keeps_at_most_its_folders_max, "test_nix_keeps_at_most_its_folders_max", 373);
+  run_test(test_nix_with_no_path_or_no_json_says_so, "test_nix_with_no_path_or_no_json_says_so", 387);
 
   return UNITY_END();
 }

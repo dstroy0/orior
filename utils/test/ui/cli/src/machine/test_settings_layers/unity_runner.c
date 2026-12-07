@@ -150,28 +150,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/machine/test_settings_layers/test_settings_layers.c");
-  run_test(test_the_tree_goes_over_the_readers_own_file_and_the_files_it_takes_go_under, "test_the_tree_goes_over_the_readers_own_file_and_the_files_it_takes_go_under", 160);
-  run_test(test_a_value_the_tree_sets_is_over_the_readers_own, "test_a_value_the_tree_sets_is_over_the_readers_own", 184);
-  run_test(test_a_systems_part_and_the_machines_part_name_themselves, "test_a_systems_part_and_the_machines_part_name_themselves", 194);
-  run_test(test_each_name_in_a_value_reads_what_gives_it, "test_each_name_in_a_value_reads_what_gives_it", 208);
-  run_test(test_a_name_that_nothing_gives_stays_and_is_a_problem_once, "test_a_name_that_nothing_gives_stays_and_is_a_problem_once", 222);
-  run_test(test_the_problems_stop_at_their_max, "test_the_problems_stop_at_their_max", 271);
-  run_test(test_the_missing_names_of_one_value_stop_at_their_max, "test_the_missing_names_of_one_value_stop_at_their_max", 278);
-  run_test(test_a_value_too_long_to_read_stores_the_empty_text, "test_a_value_too_long_to_read_stores_the_empty_text", 295);
-  run_test(test_the_keys_over_stop_at_their_max, "test_the_keys_over_stop_at_their_max", 310);
-  run_test(test_the_readers_own_keys_stop_at_their_max, "test_the_readers_own_keys_stop_at_their_max", 318);
-  run_test(test_the_types_settings_stop_at_their_max, "test_the_types_settings_stop_at_their_max", 325);
-  run_test(test_past_the_sources_max_the_file_read_first_stays_in_force, "test_past_the_sources_max_the_file_read_first_stays_in_force", 332);
-  run_test(test_the_trees_name_reads_nothing_where_the_layers_have_no_tree, "test_the_trees_name_reads_nothing_where_the_layers_have_no_tree", 345);
-  run_test(test_a_list_or_an_object_reads_the_names_in_its_texts, "test_a_list_or_an_object_reads_the_names_in_its_texts", 353);
-  run_test(test_a_text_in_a_list_too_long_to_read_reads_empty, "test_a_text_in_a_list_too_long_to_read_reads_empty", 366);
-  run_test(test_a_types_themes_are_its_own_and_another_setting_of_it_is_a_problem, "test_a_types_themes_are_its_own_and_another_setting_of_it_is_a_problem", 382);
-  run_test(test_the_chains_problems_are_the_layers_once_each, "test_the_chains_problems_are_the_layers_once_each", 402);
-  run_test(test_no_reader_file_gives_no_own_file, "test_no_reader_file_gives_no_own_file", 413);
-  run_test(test_no_cell_for_the_read_leaves_the_layers_begun, "test_no_cell_for_the_read_leaves_the_layers_begun", 421);
-  run_test(test_texts_past_their_max_read_empty, "test_texts_past_their_max_read_empty", 431);
-  run_test(test_a_text_cell_that_cannot_grow_stores_the_empty_text, "test_a_text_cell_that_cannot_grow_stores_the_empty_text", 457);
-  run_test(test_no_cell_for_the_texts_reads_each_as_empty, "test_no_cell_for_the_texts_reads_each_as_empty", 468);
+  run_test(test_the_tree_goes_over_the_readers_own_file_and_the_files_it_takes_go_under, "test_the_tree_goes_over_the_readers_own_file_and_the_files_it_takes_go_under", 172);
+  run_test(test_a_value_the_tree_sets_is_over_the_readers_own, "test_a_value_the_tree_sets_is_over_the_readers_own", 196);
+  run_test(test_a_systems_part_and_the_machines_part_name_themselves, "test_a_systems_part_and_the_machines_part_name_themselves", 206);
+  run_test(test_each_name_in_a_value_reads_what_gives_it, "test_each_name_in_a_value_reads_what_gives_it", 220);
+  run_test(test_a_name_that_nothing_gives_stays_and_is_a_problem_once, "test_a_name_that_nothing_gives_stays_and_is_a_problem_once", 234);
+  run_test(test_the_problems_stop_at_their_max, "test_the_problems_stop_at_their_max", 283);
+  run_test(test_the_missing_names_of_one_value_stop_at_their_max, "test_the_missing_names_of_one_value_stop_at_their_max", 290);
+  run_test(test_a_value_too_long_to_read_stores_the_empty_text, "test_a_value_too_long_to_read_stores_the_empty_text", 307);
+  run_test(test_the_keys_over_stop_at_their_max, "test_the_keys_over_stop_at_their_max", 322);
+  run_test(test_the_readers_own_keys_stop_at_their_max, "test_the_readers_own_keys_stop_at_their_max", 330);
+  run_test(test_the_types_settings_stop_at_their_max, "test_the_types_settings_stop_at_their_max", 337);
+  run_test(test_past_the_sources_max_the_file_read_first_stays_in_force, "test_past_the_sources_max_the_file_read_first_stays_in_force", 344);
+  run_test(test_the_trees_name_reads_nothing_where_the_layers_have_no_tree, "test_the_trees_name_reads_nothing_where_the_layers_have_no_tree", 357);
+  run_test(test_a_list_or_an_object_reads_the_names_in_its_texts, "test_a_list_or_an_object_reads_the_names_in_its_texts", 365);
+  run_test(test_a_text_in_a_list_too_long_to_read_reads_empty, "test_a_text_in_a_list_too_long_to_read_reads_empty", 378);
+  run_test(test_a_types_themes_are_its_own_and_another_setting_of_it_is_a_problem, "test_a_types_themes_are_its_own_and_another_setting_of_it_is_a_problem", 394);
+  run_test(test_the_chains_problems_are_the_layers_once_each, "test_the_chains_problems_are_the_layers_once_each", 414);
+  run_test(test_no_reader_file_gives_no_own_file, "test_no_reader_file_gives_no_own_file", 425);
+  run_test(test_no_cell_for_the_read_leaves_the_layers_begun, "test_no_cell_for_the_read_leaves_the_layers_begun", 433);
+  run_test(test_texts_past_their_max_read_empty, "test_texts_past_their_max_read_empty", 443);
+  run_test(test_a_text_cell_that_cannot_grow_stores_the_empty_text, "test_a_text_cell_that_cannot_grow_stores_the_empty_text", 469);
+  run_test(test_no_cell_for_the_texts_reads_each_as_empty, "test_no_cell_for_the_texts_reads_each_as_empty", 480);
 
   return UNITY_END();
 }
