@@ -135,8 +135,9 @@ typedef struct
     // the mouse's raw input and the pointer's lock as last ordered of the system
     int raw_ordered;
     int lock_ordered;
-    // the moves to the next monitor ordered of the system
+    // the moves to the next monitor ordered of the system, and each minimize that a command asked for, as ordered
     unsigned int displays_ordered;
+    unsigned int minimized_ordered;
 } CliView;
 
 static CliView s_view;
@@ -1227,6 +1228,13 @@ static void view_display_follow(void)
            EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
     {
         s_view.displays_ordered += 1u;
+    }
+    // each minimize that a command asked for, in the same way
+    const CliViewOrder minimized = {.type = CLI_VIEW_ORDER_ACT, .act = GUI_ACT_MINIMIZE};
+    while ((s_view.minimized_ordered != window->minimized_asked) &&
+           EMBED_CALL(view_order_write, ViewThreadCtx, .order = &minimized))
+    {
+        s_view.minimized_ordered += 1u;
     }
 }
 

@@ -2501,6 +2501,55 @@ static void sticky_notch_checked(void)
               "a press on the sticky row puts its line at the view's top");
 }
 
+// View, Show Only a Tool Window. The explorer takes the whole inside, and the editor gets no room. The explorer stays
+// past the rest that collapses a side pane. The command again gives the editor its room back. The terminal takes the
+// whole inside the same way. With the word window, the tool floats, and the main window asks to minimize
+static void solo_checked(void)
+{
+    const int side_before = s_window.side_menu.displayed;
+    const int foot_before = s_window.side_menu.foot;
+    const int panel_before = s_window.terminal.panel.open;
+    cli_check(asked("solo", "explorer") && (s_window.frame.solo == GUI_FRAME_SOLO_SIDE) && s_window.sides.held,
+              "solo explorer makes the side the solo part");
+    stepped_for(GUI_SIDES_REST_MS + GUI_SIDES_SLIDE_MS + 100ULL);
+    const GuiFrame *const frame = &s_window.frame;
+    cli_check(!s_window.side_menu.collapsed && (frame->side.width == frame->inside.width) &&
+                  (frame->editor.width == 0) && (frame->terminal.height == 0),
+              "the explorer takes the whole inside past the rest, and the editor and the panel get no room");
+    cli_check(asked("solo", "explorer") && (frame->solo == GUI_FRAME_SOLO_OFF) && !s_window.sides.held &&
+                  (frame->editor.width > 0),
+              "solo explorer again gives the editor its room back");
+    // the panel takes the whole inside while it arrives, as the stages of its arrival read the solo part
+    cli_check(asked("solo", "terminal") && (frame->solo == GUI_FRAME_SOLO_FOOT) && s_window.terminal.panel.open &&
+                  (frame->terminal.height == frame->inside.height) && (frame->editor.height == 0),
+              "solo terminal makes the panel take the whole inside");
+    cli_check(asked("solo", NULL) && (frame->solo == GUI_FRAME_SOLO_OFF) &&
+                  (frame->terminal.height < frame->inside.height),
+              "solo with no word ends it");
+    const unsigned int minimized = s_window.minimized_asked;
+    const char *const alone[2] = {"jobs", "window"};
+    cli_check(asked_words("solo", alone, 2u) && (s_window.floated_tool >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = g_gui_tools[s_window.floated_tool].name, .other = "runs", .cap = 32ULL}) &&
+                  (s_window.minimized_asked == minimized + 1u),
+              "solo jobs window floats the Runs tool and asks the main window to minimize");
+    (void)asked("float", "jobs");
+    // the side, the panel and the foot as the check found them
+    const char *const side_words[2] = {(side_before >= 0) ? g_gui_tools[side_before].name : "explorer",
+                                       (side_before >= 0) ? "on" : "off"};
+    (void)asked_words("pane-show", side_words, 2u);
+    if (foot_before < 0)
+    {
+        const char *const runs_off[2] = {"runs", "off"};
+        (void)asked_words("pane-show", runs_off, 2u);
+    }
+    if (s_window.terminal.panel.open != panel_before)
+    {
+        (void)asked("toggle", NULL);
+    }
+    stepped_for(2000ULL);
+}
+
 // View, Hide Tool Strip Until Its Edge. The switch takes the side_menu away with no edit under way, and the bar and the
 // status bar stay. A rest in the head's band brings nothing. A rest in the left band brings the strip, and it goes
 // again after the pointer leaves it. The switch off gives the column back
@@ -3882,6 +3931,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
+                                       {"solo", solo_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
                                        {"commands_run", commands_run_checked},

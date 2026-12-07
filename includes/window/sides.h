@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // sides.h: the side pane coming and going as the page's panes do: it is with no wait while the pointer is on it or
-// on the side_menu beside it, and collapses GUI_SIDES_REST_MS after the pointer leaves both, its width going back to the
-// editor, unless at that moment the pointer is back on one of them or a menu is open, when it is looked at again a
+// on the side_menu beside it, and collapses GUI_SIDES_REST_MS after the pointer leaves both, its width going back to
+// the editor, unless at that moment the pointer is back on one of them or a menu is open, when it is looked at again a
 // rest later; collapsed, the pointer resting GUI_SIDES_EDGE_REST_MS
 // on the view's left edge, GUI_SIDES_EDGE pixels wide, and off it no longer than GUI_SIDES_EDGE_GRACE_MS at a time,
 // brings it back; a press on a side tool's icon shows its pane, or collapses it where it shows; and the pointer
@@ -43,8 +43,10 @@ typedef struct GuiSidesCfg GuiSidesCfg;
 //   - whether a preview exists, the icon that it shows, and the tool and the collapse of the pane before it.
 //   - its slide: the share of its way gone, from and to, GUI_FIXED_ONE gone, over GUI_SIDES_SLIDE_MS on the ease of
 //     the page. It is at rest where its two ends are the same.
+//   - whether the pane stays: while it stays, no wait collapses it.
 typedef struct
 {
+    int held;
     int over_pane;
     int over_strip;
     int over_edge;
@@ -86,8 +88,8 @@ int gui_sides_tick(const GuiSidesCfg *args);
 // when the next wait ends, 0 for none
 unsigned long long gui_sides_next_deadline_ms(const GuiSidesCfg *args);
 // the share of its way that the pane went at `time_ms`, GUI_FIXED_ONE gone, 0 at rest. Then whether the side is in the
-// work at `time_ms` for the tool `side_menu_read` of the side_menu, 1 or 0. A pane in its collapse keeps its width until
-// its slide ends. Then when the slide ends, 0 where none runs at `time_ms`
+// work at `time_ms` for the tool `side_menu_read` of the side_menu, 1 or 0. A pane in its collapse keeps its width
+// until its slide ends. Then when the slide ends, 0 where none runs at `time_ms`
 int gui_sides_away(const GuiSidesCfg *args);
 int gui_sides_is(const GuiSidesCfg *args);
 unsigned long long gui_sides_slide_end_ms(const GuiSidesCfg *args);

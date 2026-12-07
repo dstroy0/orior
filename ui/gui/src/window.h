@@ -221,8 +221,10 @@ typedef struct GuiWindow
     // view's thread. Then the mouse's relative motion added up since the last read, and a read of it the door holds
     int raw_wanted;
     int lock_wanted;
-    // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread
+    // the moves to the next monitor that commands asked for, each ordered of the system once by the view's thread. Then
+    // the same for each time that a command asked to minimize the window
     unsigned int displays_moved;
+    unsigned int minimized_asked;
     long long relative_x;
     long long relative_y;
     int relative_read_held;

@@ -165,10 +165,20 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     const int tabs_height = EMBED_CALL(frame_share, FrameCtx, .share = tabs_share, .pixels = tabs_whole);
     const int inner_width = args->frame->work.width - pad_left - pad_right;
     const int inside_height = args->frame->work.height - pad_top - pad_bottom;
-    const int terminal = EMBED_CALL(frame_terminal_height, FrameCtx, .frame = args->frame, .pixels = inside_height);
+    const int panel = EMBED_CALL(frame_terminal_height, FrameCtx, .frame = args->frame, .pixels = inside_height);
+    // The solo part takes the whole inside where it has something in it. The other parts and the editor get no room
+    const int solo_side = (args->frame->solo == GUI_FRAME_SOLO_SIDE) && (args->side_width > 0);
+    const int solo_foot = (args->frame->solo == GUI_FRAME_SOLO_FOOT) && (panel > 0);
+    const int solo = solo_side || solo_foot;
+    int terminal = solo ? 0 : panel;
+    terminal = solo_foot ? ((inside_height > 0) ? inside_height : 0) : terminal;
     const int inner_height = inside_height - terminal;
     int side;
-    if (args->side_width > inner_width)
+    if (solo_foot)
+    {
+        side = 0;
+    }
+    else if (solo_side || (args->side_width > inner_width))
     {
         if (inner_width > 0)
         {
@@ -185,7 +195,7 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     }
     // the definitions' column at the right, no wider than what the side leaves
     const int definitions_whole =
-        args->frame->definitions_displayed
+        (args->frame->definitions_displayed && !solo)
             ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_DEFINITIONS_WIDTH, .scale = scale)
             : 0;
     const int definitions = (definitions_whole < inner_width - side) ? definitions_whole : (inner_width - side);
@@ -252,8 +262,10 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     args->frame->tabs_row =
         (GuiRect){args->frame->tabs.x, args->frame->tabs.y + tabs_height - tabs_whole, rest, tabs_whole};
     args->frame->tabs_share = EMBED_CALL(frame_part_share, FrameCtx, .share = tabs_share);
+    // the editor's height is none where the panel takes the whole inside
+    const int editor_height = inner_height - tabs_height - tabs_gap;
     args->frame->editor = (GuiRect){args->frame->tabs.x, args->frame->tabs.y + tabs_height, rest - map,
-                                    inner_height - tabs_height - tabs_gap};
+                                    (editor_height > 0) ? editor_height : 0};
     args->frame->map = (GuiRect){args->frame->editor.x + args->frame->editor.width, args->frame->editor.y, map,
                                  args->frame->editor.height};
     // the map is whole from the left of its column. When the claim shuts the column, the map slides out past the edge
@@ -708,6 +720,12 @@ void gui_frame_definitions(const GuiFrameDisplayedCfg *args)
 void gui_frame_toolbar(const GuiFrameDisplayedCfg *args)
 {
     args->frame->toolbar_hidden = !args->displayed;
+    EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
+}
+
+void gui_frame_solo(const GuiFrameDisplayedCfg *args)
+{
+    args->frame->solo = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 

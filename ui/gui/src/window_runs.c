@@ -34,12 +34,119 @@ int window_switch_next(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {
-        "sticky-scroll", "smooth-scroll", "flick-scroll",  "past-ends",       "whitespace",    "auto-collapse",
-        "margin-line",   "focus-follows", "profile-view",  "containers-view", "database-view", "comms-view",
-        "pane-open",     "pane-show",     "bracket-pairs", "toolbar",         "float",         "strip-edge"};
+    static const char *const s_view_switches[] = {"sticky-scroll", "smooth-scroll",   "flick-scroll",  "past-ends",
+                                                  "whitespace",    "auto-collapse",   "margin-line",   "focus-follows",
+                                                  "profile-view",  "containers-view", "database-view", "comms-view",
+                                                  "pane-open",     "pane-show",       "bracket-pairs", "toolbar",
+                                                  "float",         "strip-edge",      "solo"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
+}
+
+// the main window's tool by the words: a tool by its name, `jobs` the Runs tool, `window` no name. With no name it is
+// the tool in the side, else the tool in the panel. The count where none is
+EMBED_INLINE unsigned int window_solo_named(const GuiWindowCtx *args)
+{
+    const GuiWindow *const window = args->window_read;
+    const char *const word = (args->count != 0u) ? args->words[0] : "";
+    if ((args->count != 0u) && !EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "window"))
+    {
+        const int jobs = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "jobs");
+        return EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
+    }
+    // the tools displayed are among the tools
+    if ((window->side_menu.displayed >= 0) && !window->side_menu.collapsed)
+    {
+        return (unsigned int)window->side_menu.displayed;
+    }
+    if (window->side_menu.foot >= 0)
+    {
+        return (unsigned int)window->side_menu.foot;
+    }
+    return window->terminal.panel.open ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "terminal")
+                                       : g_gui_tools_count;
+}
+
+// The editor given its room back, and the side free to collapse at rest again
+EMBED_INLINE void window_solo_ended(const GuiWindowCtx *args)
+{
+    args->window->sides.held = 0;
+    EMBED_CALL(gui_frame_displayed.solo, GuiFrameDisplayedCfg, .frame = &args->window->frame,
+               .displayed = GUI_FRAME_SOLO_OFF);
+    // a slide under way takes stages made from the frame as it is now
+    args->window->stages_stale = 1;
+    EMBED_CALL(window_terminal, GuiWindowCtx, .window = args->window);
+    args->window->pending = 1;
+}
+
+// View, Show Only a Tool Window. The tool takes the whole inside, and the editor gets no room. A side tool's pane then
+// stays. The command again for the same tool, or with no word, gives the editor its room back.
+//
+// With the word `window`, the tool floats in a window of its own, and the main window minimizes
+static int window_solo_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const int alone =
+        ((args->count != 0u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "window")) ||
+        ((args->count > 1u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[1], .key = "window"));
+    const int worded =
+        (args->count != 0u) && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "window");
+    if (!alone && !worded && (window->frame.solo != GUI_FRAME_SOLO_OFF))
+    {
+        EMBED_CALL(window_solo_ended, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    const unsigned int named =
+        EMBED_CALL(window_solo_named, GuiWindowCtx, .window_read = window, .words = args->words, .count = args->count);
+    const int terminal = (named < g_gui_tools_count) &&
+                         EMBED_CALL(window_is, GuiWindowCtx, .name = g_gui_tools[named].name, .key = "terminal");
+    if ((named == g_gui_tools_count) || g_gui_tools[named].menu ||
+        ((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[named].name) == NULL) && !terminal))
+    {
+        cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
+        return 1;
+    }
+    const int region = g_gui_tools[named].side ? GUI_FRAME_SOLO_SIDE : GUI_FRAME_SOLO_FOOT;
+    // the tools' count is far inside what an int represents
+    const int floated = window->floated_tool == (int)named;
+    const int shown =
+        !floated &&
+        (g_gui_tools[named].side ? ((window->side_menu.displayed == (int)named) && !window->side_menu.collapsed)
+                                 : EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named));
+    const int again = !alone && (window->frame.solo == region) && shown;
+    if (window->frame.solo != GUI_FRAME_SOLO_OFF)
+    {
+        EMBED_CALL(window_solo_ended, GuiWindowCtx, .window = window);
+    }
+    if (again)
+    {
+        return 1;
+    }
+    if (alone)
+    {
+        if (!floated)
+        {
+            EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = named);
+        }
+        window->minimized_asked += 1u;
+        return 1;
+    }
+    // the tool comes back from its own window, and shows in the main window where it does not
+    if (floated)
+    {
+        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_gui_tools_count);
+    }
+    if (!EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named) ||
+        (g_gui_tools[named].side && window->side_menu.collapsed))
+    {
+        EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = named);
+    }
+    window->sides.held = region == GUI_FRAME_SOLO_SIDE;
+    EMBED_CALL(gui_frame_displayed.solo, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = region);
+    window->stages_stale = 1;
+    EMBED_CALL(window_terminal, GuiWindowCtx, .window = window);
+    window->pending = 1;
+    return 1;
 }
 
 // the View menu's commands with their `words`, `count` of them: 1 where one ran, 0 where `name` is none of them
@@ -96,6 +203,8 @@ int window_view_run(const GuiWindowCtx *args)
         const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
                                   .on = !window->frame.toolbar_hidden);
         EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
+        // a slide under way takes stages made from the frame as it is now
+        window->stages_stale = 1;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
         window->pending = 1;
         return 1;
@@ -144,6 +253,10 @@ int window_view_run(const GuiWindowCtx *args)
         // the claim follows the switch at once: let go where it is off, made where the editor has the keys
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "solo"))
+    {
+        return EMBED_CALL(window_solo_run, GuiWindowCtx, .window = window, .words = args->words, .count = args->count);
     }
     // A tool by its name, the first word, in a window of its own, `jobs` the Runs tool. With no word it is the tool in
     // the side, else the tool in the panel. The floated tool goes back to the main window as the command names it
