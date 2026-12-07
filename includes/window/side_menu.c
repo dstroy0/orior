@@ -35,6 +35,7 @@ const GuiTool g_gui_tools[] = {
     {"containers", "containers", "tool.containers", "", GUI_TOOL_FOOTER, 0, 0},
     {"database", "database", "tool.database", "", GUI_TOOL_FOOTER, 0, 0},
     {"comms", "comms", "tool.comms", "", GUI_TOOL_FOOTER, 0, 0},
+    {"plugins", "plugins", "tool.plugins", "", GUI_TOOL_FOOTER, 0, 0},
     {"problems", "problems", "tool.problems", "", GUI_TOOL_FOOTER, 0, 1},
     {"tests", "tests", "tool.tests", "", GUI_TOOL_FOOTER, 0, 1},
     {"git", "git", "tool.git", "", GUI_TOOL_FOOTER, 0, 1},

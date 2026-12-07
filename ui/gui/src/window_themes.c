@@ -154,6 +154,28 @@ void window_plugin_chrome(const GuiWindowCtx *args)
     }
 }
 
+// The plugins' panels taken where one changed, and the window draws again. Where a panel came that did not show
+// before, the Plugins tool opens in the panel at the work's foot
+void window_plugin_panels(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    const unsigned int changes = cli_scripts_panels_step();
+    if (changes == 0u)
+    {
+        return;
+    }
+    window->pending = 1;
+    for (unsigned int at = 0u; ((changes & CLI_SCRIPTS_PANELS_CAME) != 0u) && (at < g_gui_tools_count); at += 1u)
+    {
+        // the tools are fewer than an int counts
+        if (cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[at].name, .other = "plugins", .cap = 16ULL}) &&
+            (window->side_menu.foot != (int)at))
+        {
+            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = at);
+        }
+    }
+}
+
 // The calls of theme.colors that wait, answered with the palette's named colors. The answer is a JSON object of each
 // name and its color as `#rrggbb`, or `#rrggbbaa` where the color is not opaque. The tokens of the displayed language
 // stay out. Where the text has no cell or does not fit, the answer is null

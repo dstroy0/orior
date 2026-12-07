@@ -1129,6 +1129,272 @@ static void calls_chrome_set(const ScriptsCallsCtx *args)
     mmgr_line_put(args->answer, "null");
 }
 
+// One refusal of panels.show: the message's id, and the member that the message names
+typedef struct
+{
+    const char *id;
+    const char *member;
+} ScriptsPanelRefused;
+
+// the answer of the refusal `refused`, with its member in the place of {member} in the message
+static void calls_panel_refused(const ScriptsCallsCtx *args, const ScriptsPanelRefused *refused)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    cli_message_put(&(CliMessageCfg){.id = refused->id,
+                                     .out = &err_msg,
+                                     .names = (const char *const[]){"member"},
+                                     .values = (const char *const[]){refused->member},
+                                     .count = 1u});
+    (void)mmgr_line_finish(&err_msg);
+    EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
+}
+
+// The member `name` of `object` as one line into `out` of `capacity` bytes, and an absent member is empty. 1, or 0 with
+// the refusal in `refused`
+static int calls_panel_line(const CliJson *json, unsigned int object, const char *name, char *out,
+                            unsigned long long capacity, ScriptsPanelRefused *refused)
+{
+    const unsigned int kept = calls_member_line(json, object, name, out, capacity);
+    refused->member = name;
+    refused->id = (kept == CLI_SCRIPTS_LINE_NOT_STRING) ? "scripts-calls.member-not-string"
+                  : (kept == CLI_SCRIPTS_LINE_TOO_LONG) ? "scripts-calls.member-too-long"
+                                                        : NULL;
+    return refused->id == NULL;
+}
+
+// The member `value` of `object` written as JSON into `out` of CLI_SCRIPTS_PANEL_VALUE bytes, and an absent member is
+// empty. 1, or 0 with the refusal in `refused` where the JSON does not fit
+static int calls_panel_value(const CliJson *json, unsigned int object, char *out, ScriptsPanelRefused *refused)
+{
+    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                           .object = object, .name = "value");
+    VerbaLinea line = {out, CLI_SCRIPTS_PANEL_VALUE, 0ULL};
+    if (member != CLI_JSON_NONE)
+    {
+        EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = json, .node = member,
+                   .out = &line);
+    }
+    refused->member = "value";
+    refused->id = (mmgr_line_ok(&line) && (line.at < CLI_SCRIPTS_PANEL_VALUE)) ? NULL : "scripts-calls.member-too-long";
+    (void)mmgr_line_finish(&line);
+    return refused->id == NULL;
+}
+
+// whether the member `name` of `object` is true
+EMBED_INLINE int calls_panel_true(const CliJson *json, unsigned int object, const char *name)
+{
+    return EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+                      .node = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                         .object = object, .name = name),
+                      .type = CFG_JSON_TRUE);
+}
+
+// whether the node `node` of `json` is an object. Where it is not, the refusal names `kind`
+static int calls_panel_object(const CliJson *json, unsigned int node, const char *kind, ScriptsPanelRefused *refused)
+{
+    const int is_object = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
+                                     .node = node, .type = CFG_JSON_OBJECT);
+    refused->member = kind;
+    refused->id = is_object ? NULL : "scripts-calls.member-not-object";
+    return is_object;
+}
+
+// The member `name` of `object`: absent, or a list of `most` items at most. Its first item goes into `first`, and its
+// count into `count`, 0 where it is absent. 1, or 0 with the refusal in `refused`
+static int calls_panel_list(const CliJson *json, unsigned int object, const char *name, unsigned int most,
+                            unsigned int *first, unsigned int *count, ScriptsPanelRefused *refused)
+{
+    const unsigned int member = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
+                                           .object = object, .name = name);
+    const int is_array =
+        (member != CLI_JSON_NONE) && EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg,
+                                                .json_read = json, .node = member, .type = CFG_JSON_ARRAY);
+    *count = is_array ? json->node[member].count : 0u;
+    *first = is_array ? json->node[member].first : CLI_JSON_NONE;
+    refused->member = name;
+    refused->id = ((member != CLI_JSON_NONE) && !is_array) ? "scripts-calls.member-not-array"
+                  : (*count > most)                        ? "scripts-calls.member-too-many"
+                                                           : NULL;
+    return refused->id == NULL;
+}
+
+// One tab or action of panels.show read out of the item `item` of `json` into `part`, an object of `kind`: 1, or 0
+// with the refusal in `refused`. Its label, its command and its value, and for a tab whether the plugin chose it
+static int calls_panel_part(const CliJson *json, unsigned int item, const char *kind, CliScriptsPanelPart *part,
+                            ScriptsPanelRefused *refused)
+{
+    memor.set(&(MemoriaCfg){.dst = part, .val = 0, .bytes = sizeof(*part)});
+    if (!calls_panel_object(json, item, kind, refused))
+    {
+        return 0;
+    }
+    part->chosen = calls_panel_true(json, item, "chosen");
+    return calls_panel_line(json, item, "label", part->label, sizeof(part->label), refused) &&
+           calls_panel_line(json, item, "command", part->command, sizeof(part->command), refused) &&
+           calls_panel_value(json, item, part->value, refused);
+}
+
+// One row of panels.show read out of the item `item` of `json` into `row`: 1, or 0 with the refusal in `refused`. Its
+// type is heading or item, and an item where it is absent
+static int calls_panel_row(const CliJson *json, unsigned int item, CliScriptsPanelRow *row,
+                           ScriptsPanelRefused *refused)
+{
+    memor.set(&(MemoriaCfg){.dst = row, .val = 0, .bytes = sizeof(*row)});
+    char type[CLI_NAME_MAX_LEN];
+    if (!calls_panel_object(json, item, "row", refused) ||
+        !calls_panel_line(json, item, "type", type, sizeof(type), refused))
+    {
+        return 0;
+    }
+    const int heading = cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "heading", .cap = sizeof(type)});
+    if (!heading && (type[0] != '\0') &&
+        !cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "item", .cap = sizeof(type)}))
+    {
+        refused->id = "scripts-calls.row-type-unknown";
+        return 0;
+    }
+    row->type = heading ? CLI_SCRIPTS_ROW_HEADING : CLI_SCRIPTS_ROW_ITEM;
+    row->failed = calls_panel_true(json, item, "failed");
+    return calls_panel_line(json, item, "name", row->name, sizeof(row->name), refused) &&
+           calls_panel_line(json, item, "status", row->status, sizeof(row->status), refused) &&
+           calls_panel_line(json, item, "detail", row->detail, sizeof(row->detail), refused) &&
+           calls_panel_line(json, item, "command", row->command, sizeof(row->command), refused) &&
+           calls_panel_value(json, item, row->value, refused);
+}
+
+// The tabs or the actions of panels.show, `count` items from `first`, read into `parts`: 1, or 0 with the refusal in
+// `refused`
+static int calls_panel_parts(const CliJson *json, unsigned int first, unsigned int count, const char *kind,
+                             CliScriptsPanelPart *parts, ScriptsPanelRefused *refused)
+{
+    unsigned int item = first;
+    int read = 1;
+    for (unsigned int at = 0u; read && (at < count); at += 1u)
+    {
+        read = calls_panel_part(json, item, kind, &parts[at], refused);
+        item = json->node[item].next;
+    }
+    return read;
+}
+
+// the panel's id, the string at the place 0 of the call's args, into `panel`: 1, or 0 with the refusal in `refused`
+static int calls_panel_id(const ScriptsCallsCtx *args, char *panel, ScriptsPanelRefused *refused)
+{
+    const char *const text =
+        EMBED_CALL(calls_string, ScriptsCallsCtx, .json = args->json, .args = args->args, .index = 0u);
+    const unsigned long long length =
+        (text != NULL) ? cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_NAME_MAX_LEN}) : 0ULL;
+    refused->member = "id";
+    refused->id = (text == NULL)                 ? "scripts-calls.member-not-string"
+                  : (length >= CLI_NAME_MAX_LEN) ? "scripts-calls.member-too-long"
+                                                 : NULL;
+    if (refused->id == NULL)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = panel, .src = text, .bytes = (embed_word)length + 1u});
+    }
+    return refused->id == NULL;
+}
+
+// the window woken after a call that moved what it draws
+static void calls_window_woken(void)
+{
+    ScriptsCallsJob call = {.woken = NULL};
+    cli_job_ring_run(&s_calls_jobs, calls_woken_read_job, &call);
+    if (call.woken != NULL)
+    {
+        call.woken();
+    }
+}
+
+// panels.show(panel, {title, tabs, actions, rows}): the plugin's panel `panel` shown in the Plugins tool, null after.
+// The tabs and the actions are {label, command, value}, and the head lights a tab with chosen true. A row is {type,
+// name, status, detail, failed, command, value}, its type heading or item. A press sends the command and the value to
+// the handler of commands.on. The show takes the whole place of the panel's last show
+static void calls_panels_show(const ScriptsCallsCtx *args)
+{
+    char panel[CLI_NAME_MAX_LEN];
+    char title[CLI_SCRIPTS_PANEL_TITLE];
+    CliScriptsPanelPart tabs[CLI_SCRIPTS_PANEL_PARTS];
+    CliScriptsPanelPart actions[CLI_SCRIPTS_PANEL_PARTS];
+    unsigned int tab_first = CLI_JSON_NONE;
+    unsigned int tab_count = 0u;
+    unsigned int action_first = CLI_JSON_NONE;
+    unsigned int action_count = 0u;
+    unsigned int row_first = CLI_JSON_NONE;
+    unsigned int row_count = 0u;
+    ScriptsPanelRefused refused = {NULL, ""};
+    const unsigned int object = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                           .json_read = args->json, .array = args->args, .index = 1u);
+    const int read =
+        calls_panel_id(args, panel, &refused) && calls_panel_object(args->json, object, "panel", &refused) &&
+        calls_panel_line(args->json, object, "title", title, sizeof(title), &refused) &&
+        calls_panel_list(args->json, object, "tabs", CLI_SCRIPTS_PANEL_PARTS, &tab_first, &tab_count, &refused) &&
+        calls_panel_list(args->json, object, "actions", CLI_SCRIPTS_PANEL_PARTS, &action_first, &action_count,
+                         &refused) &&
+        calls_panel_list(args->json, object, "rows", CLI_SCRIPTS_PANEL_ROWS, &row_first, &row_count, &refused) &&
+        calls_panel_parts(args->json, tab_first, tab_count, "tab", tabs, &refused) &&
+        calls_panel_parts(args->json, action_first, action_count, "action", actions, &refused);
+    CliScriptsPanelRow *const rows =
+        (read && (row_count != 0u))
+            ? g_platform_guard->temporary_buf_alloc((unsigned long long)row_count * sizeof(CliScriptsPanelRow),
+                                                    g_cli_scripts_owner)
+            : NULL;
+    int whole = read;
+    if (whole && (row_count != 0u) && (rows == NULL))
+    {
+        refused = (ScriptsPanelRefused){"scripts-calls.no-memory-call", ""};
+        whole = 0;
+    }
+    unsigned int item = row_first;
+    for (unsigned int at = 0u; whole && (at < row_count); at += 1u)
+    {
+        whole = calls_panel_row(args->json, item, &rows[at], &refused);
+        item = args->json->node[item].next;
+    }
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!whole)
+    {
+        calls_panel_refused(args, &refused);
+    }
+    else if (!cli_scripts_panels_show(&(CliScriptsPanelsCfg){.id = args->id,
+                                                             .panel = panel,
+                                                             .title = title,
+                                                             .tabs = tabs,
+                                                             .tab_count = tab_count,
+                                                             .actions = actions,
+                                                             .action_count = action_count,
+                                                             .rows = rows,
+                                                             .row_count = row_count,
+                                                             .err_msg = &err_msg}))
+    {
+        (void)mmgr_line_finish(&err_msg);
+        EMBED_CALL(calls_refused, ScriptsCallsCtx, .answer = args->answer, .why = why);
+    }
+    else
+    {
+        calls_window_woken();
+        mmgr_line_put(args->answer, "null");
+    }
+    g_platform_guard->buf_release(rows, g_cli_scripts_owner);
+}
+
+// panels.hide(panel): the plugin's panel `panel` hidden, where it shows, null after
+static void calls_panels_hide(const ScriptsCallsCtx *args)
+{
+    char panel[CLI_NAME_MAX_LEN];
+    ScriptsPanelRefused refused = {NULL, ""};
+    if (!calls_panel_id(args, panel, &refused))
+    {
+        calls_panel_refused(args, &refused);
+        return;
+    }
+    cli_scripts_panels_hide(&(CliScriptsPanelsCfg){.id = args->id, .panel = panel});
+    calls_window_woken();
+    mmgr_line_put(args->answer, "null");
+}
+
 // The member `name` of the request `object` as a string, with its bytes into `length`. `absent` where the request has
 // no such member, and NULL where the member is not a string
 static const char *calls_request_string(const CliJson *json, unsigned int object, const char *name, const char *absent,
@@ -1390,6 +1656,8 @@ static const ScriptsCallEntry s_calls[] = {
     {"theme.colors", CLI_SCRIPTS_NO_RIGHT, calls_theme_colors, CLI_SCRIPTS_RUNS_WINDOW, 0},
     {"marks.set", CLI_SCRIPTS_NO_RIGHT, calls_marks_set, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"chrome.set", CLI_SCRIPTS_NO_RIGHT, calls_chrome_set, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"panels.show", CLI_SCRIPTS_NO_RIGHT, calls_panels_show, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
+    {"panels.hide", CLI_SCRIPTS_NO_RIGHT, calls_panels_hide, CLI_SCRIPTS_RUNS_AT_ONCE, 0},
     {"net.request", CLI_SCRIPTS_REACHES, calls_net_request, CLI_SCRIPTS_RUNS_THREAD, CLI_SCRIPTS_TARGETS_HOST},
     {"process.start", CLI_SCRIPTS_STARTS, calls_process_start, CLI_SCRIPTS_RUNS_AT_ONCE, CLI_SCRIPTS_TARGETS_FIRST},
     {"process.write", CLI_SCRIPTS_NO_RIGHT, calls_process_write, CLI_SCRIPTS_RUNS_AT_ONCE, 0},

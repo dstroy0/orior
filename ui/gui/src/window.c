@@ -1615,6 +1615,7 @@ static void window_tick_called(const GuiWindowCfg *args)
     EMBED_CALL(window_plugin_opened, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_plugin_colors_answered, GuiWindowCtx, .window = args->window);
     EMBED_CALL(window_plugin_chrome, GuiWindowCtx, .window = args->window);
+    EMBED_CALL(window_plugin_panels, GuiWindowCtx, .window = args->window);
     (void)EMBED_CALL(gui_autohide_state.step, GuiAutohideStateCfg, .claim = &args->window->claim,
                      .menu_open = cli_menus_levels() > 0u, .time_ms = cli_clock_milliseconds());
     const int moving =

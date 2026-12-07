@@ -527,7 +527,6 @@ includes/window/docks.c	1
 includes/window/docks.h	5
 includes/window/glyphs.c	4
 includes/window/glyphs.h	1
-includes/window/icons.c	5
 includes/window/icons.h	2
 includes/window/palette.c	2
 includes/window/palette.h	1

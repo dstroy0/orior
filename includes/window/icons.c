@@ -1,10 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// icons.c: the icons as the page's icons module draws them, each path in the path language of SVG, the moves, lines,
-// cubic curves, arcs and closes, absolute and relative, and its dots as circles. A curve is flattened to short lines,
-// and each line is positioned as a capsule, the pixels within half the line's width of it covered by the distance left
-// to its edge, the cover of a pixel the max any capsule gives it, which draws the line with round ends and joins; a dot
-// is a capsule of no length. The cog is drawn from its teeth
+// icons.c: the icons as the page's icons module draws them. Each path is in the path language of SVG: moves, lines,
+// cubic curves, arcs and closes, absolute and relative. Its dots are circles.
+//
+// The draw cuts a curve into short lines, and puts a capsule on each line. A pixel within half the line's width of it
+// takes the cover of the distance left to its edge. The cover of a pixel is the max that any capsule gives it, and so
+// the line has round ends and joins. A dot is a capsule of no length. The draw of the cog starts from its teeth
 #include "icons.h"
 #include "embed_types.h"
 #include "palette.h"
@@ -163,6 +164,11 @@ static const GuiIconShape s_shapes[] = {
     {"comms",
      {"M8 6.3a1.7 1.7 0 1 1 0 3.4a1.7 1.7 0 0 1 0-3.4z", "M8 6.3V3.6M6.5 8.9l-2.3 1.4M9.5 8.9l2.3 1.4",
       "M8 1.6a1 1 0 1 1 0 2a1 1 0 0 1 0-2zM3.3 10a1 1 0 1 1 0 2a1 1 0 0 1 0-2zM12.7 10a1 1 0 1 1 0 2a1 1 0 0 1 0-2z"},
+     NULL,
+     0u,
+     0},
+    {"plugins",
+     {"M3.25 4.75h2.5a1.5 1.5 0 1 1 3 0h2.5v2.5a1.5 1.5 0 1 1 0 3v2.5h-2.5a1.5 1.5 0 1 0-3 0h-2.5z", NULL, NULL},
      NULL,
      0u,
      0},

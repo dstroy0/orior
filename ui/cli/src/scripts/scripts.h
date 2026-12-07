@@ -231,6 +231,134 @@ extern "C"
         .read = cli_scripts_marks_read,
     };
 
+// The most panels that show at once, and the most tabs and the most actions of one panel. Then the most rows of one
+// panel. Then the most bytes, each with its end: a panel's title, and a tab's or an action's label. Then a row's name
+// or status, a row's detail, a command, and the JSON of a value. Last, the most presses that wait for the plugins, a
+// power of two
+#define CLI_SCRIPTS_PANELS 16u
+#define CLI_SCRIPTS_PRESSES 16u
+#define CLI_SCRIPTS_PANEL_PARTS 8u
+#define CLI_SCRIPTS_PANEL_ROWS 4096u
+#define CLI_SCRIPTS_PANEL_TITLE 128u
+#define CLI_SCRIPTS_PANEL_LABEL 64u
+#define CLI_SCRIPTS_PANEL_NAME 256u
+#define CLI_SCRIPTS_PANEL_DETAIL 512u
+#define CLI_SCRIPTS_PANEL_COMMAND 128u
+#define CLI_SCRIPTS_PANEL_VALUE 512u
+
+// a row's type: a heading, or an item under it
+#define CLI_SCRIPTS_ROW_HEADING 0u
+#define CLI_SCRIPTS_ROW_ITEM 1u
+
+// what a press sends its command from: a row, a tab of the head, or an action of the head
+#define CLI_SCRIPTS_PRESS_ROW 0u
+#define CLI_SCRIPTS_PRESS_TAB 1u
+#define CLI_SCRIPTS_PRESS_ACTION 2u
+
+// what a step of the panels finds: a panel changed, and a panel came that did not show before
+#define CLI_SCRIPTS_PANELS_MOVED 1u
+#define CLI_SCRIPTS_PANELS_CAME 2u
+
+// no panel
+#define CLI_SCRIPTS_PANEL_NONE CLI_SCRIPTS_PANELS
+
+    // One tab or action of a panel's head: its label, and the command that a press sends with its value as JSON. Last,
+    // whether the head lights the tab. The head never lights an action
+    typedef struct
+    {
+        char label[CLI_SCRIPTS_PANEL_LABEL];
+        char command[CLI_SCRIPTS_PANEL_COMMAND];
+        char value[CLI_SCRIPTS_PANEL_VALUE];
+        int chosen;
+    } CliScriptsPanelPart;
+
+    // One row of a panel: its type, and whether it failed. Then its name, its status and its detail, each one line.
+    // Last, the command that a press sends with its value as JSON, the command empty where a press sends none
+    typedef struct
+    {
+        unsigned int type;
+        int failed;
+        char name[CLI_SCRIPTS_PANEL_NAME];
+        char status[CLI_SCRIPTS_PANEL_NAME];
+        char detail[CLI_SCRIPTS_PANEL_DETAIL];
+        char command[CLI_SCRIPTS_PANEL_COMMAND];
+        char value[CLI_SCRIPTS_PANEL_VALUE];
+    } CliScriptsPanelRow;
+
+    typedef struct CliScriptsPanelsCfg CliScriptsPanelsCfg;
+
+    // The panels that the script plugins show, which the window draws in the Plugins tool (scripts_panels.c).
+    //
+    // The panel `panel` of the plugin `id` shown with its title, its `tab_count` tabs, its `action_count` actions and
+    // its `row_count` rows. It takes the whole place of the plugin's last show of the panel. A panel that did not show
+    // before comes after the last, and goes on display. 1, or 0 with why given where the pool has no cell or
+    // CLI_SCRIPTS_PANELS panels show
+    int cli_scripts_panels_show(const CliScriptsPanelsCfg *args);
+    // The panel `panel` of the plugin `id` hidden, where it shows. The panel before it is on display where it was
+    void cli_scripts_panels_hide(const CliScriptsPanelsCfg *args);
+    // What changed after the last step, CLI_SCRIPTS_PANELS_MOVED and CLI_SCRIPTS_PANELS_CAME or 0, and nothing after
+    unsigned int cli_scripts_panels_step(void);
+    // how many panels show, and the panel on display, CLI_SCRIPTS_PANEL_NONE for none
+    unsigned int cli_scripts_panels_count(void);
+    unsigned int cli_scripts_panels_displayed(void);
+    // the panel `at` put on display
+    void cli_scripts_panels_choose(const CliScriptsPanelsCfg *args);
+    // the title of the panel `at` into `title_out`, sized for CLI_SCRIPTS_PANEL_TITLE: 1, or 0 past the last
+    int cli_scripts_panels_title(const CliScriptsPanelsCfg *args);
+    // The tabs of the panel on display, or its actions where `actions`, copied into `parts_out`, sized for
+    // CLI_SCRIPTS_PANEL_PARTS: their count
+    unsigned int cli_scripts_panels_parts(const CliScriptsPanelsCfg *args);
+    // how many rows the panel on display has, and its row `at` copied into `row_out`: 1, or 0 past the last
+    unsigned int cli_scripts_panels_rows(void);
+    int cli_scripts_panels_row(const CliScriptsPanelsCfg *args);
+    // The press of the row, the tab or the action `at` of the panel on display, by `source`. A worker thread asks the
+    // plugin's command with the value, and a notice tells where the ask fails. 1, or 0 where the press has no command
+    // or CLI_SCRIPTS_PRESSES presses wait
+    int cli_scripts_panels_press(const CliScriptsPanelsCfg *args);
+    // every panel's cell let go as the program ends
+    void cli_scripts_panels_end(void);
+
+    struct CliScriptsPanelsCfg
+    {
+        const char *id;
+        const char *panel;
+        const char *title;
+        const CliScriptsPanelPart *tabs;
+        unsigned int tab_count;
+        const CliScriptsPanelPart *actions;
+        unsigned int action_count;
+        const CliScriptsPanelRow *rows;
+        unsigned int row_count;
+        unsigned int at;
+        unsigned int source;
+        int on;
+        char *title_out;
+        CliScriptsPanelPart *parts_out;
+        CliScriptsPanelRow *row_out;
+        VerbaLinea *err_msg;
+    };
+
+    typedef struct
+    {
+        int (*show)(const CliScriptsPanelsCfg *args);
+        void (*hide)(const CliScriptsPanelsCfg *args);
+        void (*choose)(const CliScriptsPanelsCfg *args);
+        int (*title)(const CliScriptsPanelsCfg *args);
+        unsigned int (*parts)(const CliScriptsPanelsCfg *args);
+        int (*row)(const CliScriptsPanelsCfg *args);
+        int (*press)(const CliScriptsPanelsCfg *args);
+    } CliScriptsPanelsNs;
+    EMBED_TABLE_LAYOUT(CliScriptsPanelsNs, show, hide, choose, title, parts, row, press);
+    EMBED_TABLE_STORAGE CliScriptsPanelsNs cli_scripts_panels EMBED_UNUSED = {
+        .show = cli_scripts_panels_show,
+        .hide = cli_scripts_panels_hide,
+        .choose = cli_scripts_panels_choose,
+        .title = cli_scripts_panels_title,
+        .parts = cli_scripts_panels_parts,
+        .row = cli_scripts_panels_row,
+        .press = cli_scripts_panels_press,
+    };
+
     typedef struct
     {
         void (*set_tree)(const CliScriptsTreeCfg *args);
@@ -265,7 +393,7 @@ extern "C"
     int cli_scripts_running(const CliScriptsCfg *args);
     // each host quiet for CLI_SCRIPTS_QUIET_MS at `now_ms` stopped, its state stored first
     void cli_scripts_quiet(const CliScriptsCfg *args);
-    // every host stopped as the program ends, each state stored first
+    // every host stopped as the program ends, each state stored first. Then the cells of the panels go back
     void cli_scripts_end(void);
 
     struct CliScriptsCfg

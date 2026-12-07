@@ -729,4 +729,5 @@ void cli_scripts_end(void)
     {
         EMBED_CALL(cli_scripts.stop, CliScriptsCfg, .id = going[at]);
     }
+    cli_scripts_panels_end();
 }

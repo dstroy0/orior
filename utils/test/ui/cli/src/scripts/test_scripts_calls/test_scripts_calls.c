@@ -209,6 +209,116 @@ void test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color_is_ref
                          entry_answered(calls_chrome_set, NULL, "[{\"accent\":\"#12345\"}]"));
 }
 
+// a panel of a title, two tabs, an action and two rows, the first a heading
+#define PANEL_SHOWN                                                                                                    \
+    "[\"issues\",{\"title\":\"Issues\",\"tabs\":[{\"label\":\"Open\",\"command\":\"tab\",\"value\":1,\"chosen\":"      \
+    "true},{\"label\":\"All\"}],\"actions\":[{\"label\":\"Read\",\"command\":\"read\"}],\"rows\":[{\"type\":"          \
+    "\"heading\",\"name\":\"src\"},{\"name\":\"a.c\",\"status\":\"3\",\"detail\":\"d\",\"failed\":true,"               \
+    "\"command\":\"open\",\"value\":{\"k\":\"a.c\"}}]}]"
+
+void test_a_panel_shown_reads_its_title_tabs_actions_and_rows_and_a_show_again_takes_its_place(void)
+{
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_panels_show, NULL, PANEL_SHOWN));
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_PANELS_MOVED | CLI_SCRIPTS_PANELS_CAME, cli_scripts_panels_step());
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_step());
+    TEST_ASSERT_EQUAL_UINT(1u, cli_scripts_panels_count());
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_displayed());
+    char title[CLI_SCRIPTS_PANEL_TITLE];
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.title, CliScriptsPanelsCfg, .at = 0u, .title_out = title));
+    TEST_ASSERT_EQUAL_STRING("Issues", title);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_panels.title, CliScriptsPanelsCfg, .at = 1u, .title_out = title));
+    static CliScriptsPanelPart s_parts[CLI_SCRIPTS_PANEL_PARTS];
+    TEST_ASSERT_EQUAL_UINT(2u, EMBED_CALL(cli_scripts_panels.parts, CliScriptsPanelsCfg, .parts_out = s_parts));
+    TEST_ASSERT_EQUAL_STRING("Open", s_parts[0].label);
+    TEST_ASSERT_EQUAL_STRING("1", s_parts[0].value);
+    TEST_ASSERT_TRUE(s_parts[0].chosen);
+    TEST_ASSERT_EQUAL_STRING("", s_parts[1].command);
+    TEST_ASSERT_FALSE(s_parts[1].chosen);
+    TEST_ASSERT_EQUAL_UINT(1u,
+                           EMBED_CALL(cli_scripts_panels.parts, CliScriptsPanelsCfg, .on = 1, .parts_out = s_parts));
+    TEST_ASSERT_EQUAL_STRING("read", s_parts[0].command);
+    TEST_ASSERT_EQUAL_UINT(2u, cli_scripts_panels_rows());
+    static CliScriptsPanelRow s_row;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = 0u, .row_out = &s_row));
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_ROW_HEADING, s_row.type);
+    TEST_ASSERT_EQUAL_STRING("src", s_row.name);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = 1u, .row_out = &s_row));
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_ROW_ITEM, s_row.type);
+    TEST_ASSERT_TRUE(s_row.failed);
+    TEST_ASSERT_EQUAL_STRING("3", s_row.status);
+    TEST_ASSERT_EQUAL_STRING("d", s_row.detail);
+    TEST_ASSERT_EQUAL_STRING("{\"k\":\"a.c\"}", s_row.value);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = 2u, .row_out = &s_row));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 1u, .source = CLI_SCRIPTS_PRESS_TAB));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 1u, .source = CLI_SCRIPTS_PRESS_ACTION));
+    TEST_ASSERT_FALSE(
+        EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 0u, .source = CLI_SCRIPTS_PRESS_ROW));
+    CLI_TEST_ASSERT_TEXT("null", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"issues\",{\"title\":\"Issues again\"}]"));
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_PANELS_MOVED, cli_scripts_panels_step());
+    TEST_ASSERT_EQUAL_UINT(1u, cli_scripts_panels_count());
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_rows());
+    TEST_ASSERT_EQUAL_UINT(0u, EMBED_CALL(cli_scripts_panels.parts, CliScriptsPanelsCfg, .parts_out = s_parts));
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_panels_hide, NULL, "[\"issues\"]"));
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_count());
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_PANEL_NONE, cli_scripts_panels_displayed());
+}
+
+void test_a_second_panel_goes_on_display_a_choice_moves_it_and_a_hide_puts_the_one_before_on_display(void)
+{
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_panels_show, NULL, "[\"one\",{\"title\":\"1\"}]"));
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_panels_show, NULL, "[\"two\",{\"title\":\"2\"}]"));
+    TEST_ASSERT_EQUAL_UINT(2u, cli_scripts_panels_count());
+    TEST_ASSERT_EQUAL_UINT(1u, cli_scripts_panels_displayed());
+    EMBED_CALL(cli_scripts_panels.choose, CliScriptsPanelsCfg, .at = 0u);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_displayed());
+    EMBED_CALL(cli_scripts_panels.choose, CliScriptsPanelsCfg, .at = 5u);
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_displayed());
+    EMBED_CALL(cli_scripts_panels.choose, CliScriptsPanelsCfg, .at = 1u);
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_panels_hide, NULL, "[\"two\"]"));
+    TEST_ASSERT_EQUAL_UINT(1u, cli_scripts_panels_count());
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_displayed());
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_panels_hide, NULL, "[\"absent\"]"));
+    TEST_ASSERT_EQUAL_UINT(1u, cli_scripts_panels_count());
+    cli_scripts_panels_end();
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_count());
+}
+
+void test_a_panel_of_a_member_of_the_wrong_type_or_past_its_bound_is_refused_and_shows_nothing(void)
+{
+    (void)cli_scripts_panels_step();
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the id is not a string\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[1,{}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the panel is not an object\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"p\",1]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the title is not a string\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"p\",{\"title\":1}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the rows are not an array\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"p\",{\"rows\":{}}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the tab is not an object\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"p\",{\"tabs\":[1]}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the command is not a string\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"p\",{\"actions\":[{\"command\":2}]}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"a row's type is not heading or item\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"p\",{\"rows\":[{\"type\":\"other\"}]}]"));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"too many tabs\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, "[\"p\",{\"tabs\":[{},{},{},{},{},{},{},{},{}]}]"));
+    VerbaLinea args = {s_args, sizeof(s_args), 0ULL};
+    mmgr_line_put(&args, "[\"p\",{\"rows\":[{\"value\":\"");
+    for (unsigned int at = 0u; at < CLI_SCRIPTS_PANEL_VALUE; at += 1u)
+    {
+        mmgr_line_ch(&args, 'x');
+    }
+    mmgr_line_put(&args, "\"}]}]");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&args));
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the value is too long\"}", s_answer,
+                         entry_answered(calls_panels_show, NULL, s_args));
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_count());
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_step());
+}
+
 void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void)
 {
     CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_theme_colors, NULL, "[]"));
