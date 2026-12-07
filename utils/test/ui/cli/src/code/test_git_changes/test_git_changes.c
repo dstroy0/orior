@@ -437,13 +437,12 @@ void test_every_line_of_a_part_out_leaves_its_file_out_and_one_in_takes_it_again
 void test_a_file_open_in_a_view_shows_the_views_text(void)
 {
     static const char s_key[] = "check:changes-a";
-    char path[CLI_PATH_MAX_LEN];
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "a.txt", .joined = path);
     CliShape shape;
     static const char s_text[] = "one\nTWO\nthree\nfour\nfive\n";
     TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
                                 .size = sizeof(s_text) - 1u, .shape = &shape));
-    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = path));
+    // the window opens a view by its path in the tree
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = "a.txt"));
     const unsigned int a = file_row("a.txt");
     const int opened = EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a);
     const unsigned int under = rows_under("a.txt");
@@ -576,4 +575,66 @@ void test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls
     (void)EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind);
     TEST_ASSERT_EQUAL_UINT(0u, ahead);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = s_repo), refused());
+}
+
+// ---- more of the parts ----
+
+void test_a_part_closed_before_another_moves_the_other_up(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("a.txt")));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("new.txt")));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("a.txt")));
+    TEST_ASSERT_FALSE(row_at(file_row("a.txt"))->open);
+    TEST_ASSERT_TRUE(row_at(file_row("new.txt"))->open);
+}
+
+// whether git exits with 0 for the words, run in the case's repository
+static int git_succeeds(const char *const *words, unsigned int count)
+{
+    const char *line[8] = {"git"};
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        line[at + 1u] = words[at];
+    }
+    line[count + 1u] = NULL;
+    CliRunResult *const run_result = cli_run_result_alloc();
+    char why[256];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    const int succeeded = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = line, .folder = s_repo,
+                                     .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = &err_msg) &&
+                          (run_result->code == 0);
+    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
+    return succeeded;
+}
+
+// A file taken in part and then taken from the tree: its part closes at the next read, and the commit takes the file
+// out. The part's text, which the store kept, does not come back as the file
+void test_a_part_whose_file_goes_from_the_tree_closes_and_the_commit_takes_the_file_out(void)
+{
+    const unsigned int a = file_row("a.txt");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a));
+    EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = a + 2u);
+    TEST_ASSERT_TRUE(row_at(a)->part);
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "a.txt", .joined = path);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path));
+    read_again();
+    const CliChangedRow *const gone = row_at(file_row("a.txt"));
+    TEST_ASSERT_EQUAL_CHAR('D', gone->state);
+    TEST_ASSERT_FALSE(gone->open);
+    TEST_ASSERT_FALSE(gone->part);
+    message_typed("a goes");
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo), refused());
+    const char *const in_head[3] = {"cat-file", "-e", "HEAD:a.txt"};
+    TEST_ASSERT_FALSE_MESSAGE(git_succeeds(in_head, 3u), "the commit takes a.txt out");
+}
+
+void test_a_head_with_no_cell_opens_nothing_and_all_taken_with_no_list_does_nothing(void)
+{
+    temporary_refused(1u);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("a.txt")));
+    s_temporary_refused = 0u;
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
+    EMBED_CALL(cli_changes.take_all, CliGitChangesCfg, .root = s_repo, .on = 1);
+    TEST_ASSERT_EQUAL_UINT(0u, taken_now());
 }

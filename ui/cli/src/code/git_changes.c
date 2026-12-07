@@ -210,6 +210,13 @@ EMBED_INLINE int left_has(const ChangesCtx *args)
     return 0;
 }
 
+// whether the changes of a file in the state `state` open under its row: a file changed, put in, or that git does not
+// track. A file that git takes out, renames or holds in conflict has no text of its own to show against its last commit
+EMBED_INLINE int state_opens(const ChangesCtx *args)
+{
+    return (args->state == 'M') || (args->state == 'A') || (args->state == 'U');
+}
+
 // the path of the file `file` of the list copied into `path_out`, CLI_PATH_MAX_LEN bytes
 EMBED_INLINE const char *file_path(const ChangesCtx *args)
 {
@@ -557,7 +564,8 @@ EMBED_INLINE void parts_matched(const ChangesCtx *args)
                        : CHANGES_NONE_AT;
         }
         ChangesCount count;
-        if ((file == CHANGES_NONE_AT) ||
+        // a part whose file left the list, or whose file no longer opens, closes: its text is no longer the file's
+        if ((file == CHANGES_NONE_AT) || !EMBED_CALL(state_opens, ChangesCtx, .state = s_changed.item[file].state) ||
             !EMBED_CALL(head_stored, ChangesCtx, .path = part_path_text, .key_text = part_key_text, .root = args->root,
                         .state = s_changed.item[file].state, .count = &count))
         {
@@ -1093,7 +1101,7 @@ static int cli_changes_row_run(const CliGitChangesCfg *args)
         row->folder_length = (changed->name > 0u) ? changed->name - 1u : 0u;
         row->taken = !out;
         row->part = open && EMBED_CALL(part_partial, ChangesCtx, .part = &part);
-        row->opens = (changed->state == 'M') || (changed->state == 'A') || (changed->state == 'U');
+        row->opens = EMBED_CALL(state_opens, ChangesCtx, .state = changed->state);
         row->open = open;
         return 1;
     }
@@ -1247,9 +1255,11 @@ static void cli_changes_toggle_run(const CliGitChangesCfg *args)
         EMBED_CALL(choice_settled, ChangesCtx, .size = 0ULL);
         return;
     }
-    if (!open)
+    // A change's row and a line's row are there only while their part is open. The check keeps the reads of the part
+    // inside its cell for any other caller
+    if (!open) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
-        return;
+        return; // GCOVR_EXCL_LINE
     }
     unsigned int one[4];
     (void)g_platform_guard->movable_buf_read(
