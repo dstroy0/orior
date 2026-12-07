@@ -909,7 +909,6 @@ utils/maint/prose/docs_check/printed.py	21
 utils/maint/prose/docs_check/prose.py	38
 utils/maint/prose/docs_check/punctuation.py	49
 utils/maint/prose/docs_check/quoting.py	44
-utils/maint/prose/docs_check/ratchet.py	17
 utils/maint/prose/docs_check/rate.py	22
 utils/maint/prose/docs_check/readings.py	16
 utils/maint/prose/docs_check/refs.py	25
