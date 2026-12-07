@@ -303,7 +303,7 @@ examples/language/4_measure/onomatopoeia_overlap.py	11
 examples/language/4_measure/phoneme_lexer.py	14
 examples/language/4_measure/positional_ambiguity.py	11
 examples/language/4_measure/prime_ranks.py	8
-examples/language/4_measure/procedure_arc.py	31
+examples/language/4_measure/procedure_arc.py	30
 examples/language/4_measure/register_bands.py	16
 examples/language/4_measure/scale_profile.py	4
 examples/language/4_measure/script_confound.py	17

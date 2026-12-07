@@ -46,7 +46,8 @@ OF_TOTAL = "%d of %d"
 
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
 
     loaded = []

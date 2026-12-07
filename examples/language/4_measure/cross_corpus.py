@@ -65,7 +65,8 @@ def load(prefix):
     return out
 
 
-def main():
+# main returns the exit status of the script, which is 0 on each path here
+def main():  # NOSONAR
     io_out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     first = load("para_")
     second = load("para2_")
