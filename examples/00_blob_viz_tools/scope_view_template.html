@@ -284,7 +284,7 @@ function litSet(r) {
   if (litCache.has(r)) return litCache.get(r);
   const hex = DATA.rounds[r], bits = new Uint8Array(256);
   for (let i = 0; i < 64; i++) {
-    const nib = parseInt(hex[i], 16);
+    const nib = Number.parseInt(hex[i], 16);
     for (let b = 0; b < 4; b++) bits[i * 4 + b] = (nib >> (3 - b)) & 1;
   }
   litCache.set(r, bits);
@@ -479,7 +479,7 @@ function drawBall() {
 }
 function hexA(hex, a) {
   const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+  const n = Number.parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
   return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
 }
 

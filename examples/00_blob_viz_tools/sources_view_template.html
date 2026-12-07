@@ -294,7 +294,7 @@
       if (c.length === 3) {
         c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
       }
-      var n = parseInt(c, 16);
+      var n = Number.parseInt(c, 16);
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
 

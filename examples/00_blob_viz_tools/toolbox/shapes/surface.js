@@ -41,7 +41,7 @@ EV.surface = (f) => (u, v, ctx) => {
   const dv = [(alongV[0] - here[0]) * signV, (alongV[1] - here[1]) * signV, (alongV[2] - here[2]) * signV];
   let n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
   const len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-  if (!len || !isFinite(len)) {
+  if (!len || !Number.isFinite(len)) {
     return { p: here, n: [0, 1, 0] };
   }
   n = [n[0] / len, n[1] / len, n[2] / len];
@@ -58,7 +58,7 @@ EV.superRadius = (angle, m, n1, n2, n3) => {
   let one = Math.pow(Math.abs(Math.cos(t)), n2);
   let two = Math.pow(Math.abs(Math.sin(t)), n3);
   let r = Math.pow(one + two, -1 / n1);
-  return isFinite(r) ? r : 0;
+  return Number.isFinite(r) ? r : 0;
 };
 
 EV.superAt = (u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) => {

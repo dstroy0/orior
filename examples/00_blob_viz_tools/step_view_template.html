@@ -608,12 +608,12 @@
       if (!cell) {
         return;
       }
-      probe(cell.dataset.name, parseInt(cell.dataset.bit, 10), parseInt(cell.dataset.round, 10));
+      probe(cell.dataset.name, Number.parseInt(cell.dataset.bit, 10), Number.parseInt(cell.dataset.round, 10));
     });
 
     var slider = document.getElementById("round");
     slider.addEventListener("input", function () {
-      at = parseInt(this.value, 10);
+      at = Number.parseInt(this.value, 10);
       document.getElementById("round-out").textContent = at;
       draw();
       drawWeights();

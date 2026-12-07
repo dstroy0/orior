@@ -910,7 +910,7 @@
       var one = Math.pow(Math.abs(Math.cos(t)), n2);
       var two = Math.pow(Math.abs(Math.sin(t)), n3);
       var r = Math.pow(one + two, -1 / n1);
-      return isFinite(r) ? r : 0;
+      return Number.isFinite(r) ? r : 0;
     }
 
     function superAt(u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) {
@@ -1006,7 +1006,7 @@
         var dv = [(alongV[0] - here[0]) * signV, (alongV[1] - here[1]) * signV, (alongV[2] - here[2]) * signV];
         var n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
         var len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-        if (!len || !isFinite(len)) {
+        if (!len || !Number.isFinite(len)) {
           return { p: here, n: [0, 1, 0] };
         }
         n = [n[0] / len, n[1] / len, n[2] / len];
@@ -1562,7 +1562,7 @@
       if (clean.length === 3) {
         clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
       }
-      var n = parseInt(clean, 16);
+      var n = Number.parseInt(clean, 16);
       return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
     }
 
@@ -1964,7 +1964,7 @@
       redraw();
     }
     stepPick.addEventListener("change", function () {
-      showStep(parseInt(this.value, 10));
+      showStep(Number.parseInt(this.value, 10));
     });
     document.getElementById("step-back").addEventListener("click", function () {
       showStep(VIEWS.indexOf(view) - 1);
@@ -1976,7 +1976,7 @@
     var shapePick = document.getElementById("pick-shape");
     fillOptions(shapePick, SHAPES, 0);
     shapePick.addEventListener("change", function () {
-      shape = SHAPES[parseInt(this.value, 10)];
+      shape = SHAPES[Number.parseInt(this.value, 10)];
       document.getElementById("shape-note").textContent = shape.note;
       redraw();
     });
@@ -1985,7 +1985,7 @@
     var transformPick = document.getElementById("pick-transform");
     fillOptions(transformPick, TRANSFORMS, 0);
     transformPick.addEventListener("change", function () {
-      transform = TRANSFORMS[parseInt(this.value, 10)];
+      transform = TRANSFORMS[Number.parseInt(this.value, 10)];
       redraw();
     });
 
@@ -1999,7 +1999,7 @@
     );
     fillOptions(overlayPick, overlayItems, 0);
     overlayPick.addEventListener("change", function () {
-      overlay = overlayItems[parseInt(this.value, 10)].field;
+      overlay = overlayItems[Number.parseInt(this.value, 10)].field;
       redraw();
     });
 
@@ -2011,25 +2011,25 @@
     orderSlider.max = 1000;
     orderSlider.value = Math.round((1000 * Math.log(6 / 3)) / Math.log(4096 / 3));
     orderSlider.addEventListener("input", function () {
-      orderAt = Math.round(3 * Math.pow(4096 / 3, parseInt(this.value, 10) / 1000));
+      orderAt = Math.round(3 * Math.pow(4096 / 3, Number.parseInt(this.value, 10) / 1000));
       document.getElementById("order-out").textContent = orderAt;
       redraw();
     });
 
     document.getElementById("wrap").addEventListener("input", function () {
-      wrapAt = parseInt(this.value, 10);
+      wrapAt = Number.parseInt(this.value, 10);
       document.getElementById("wrap-out").textContent = wrapAt;
       redraw();
     });
 
     document.getElementById("height").addEventListener("input", function () {
-      lift = parseInt(this.value, 10);
+      lift = Number.parseInt(this.value, 10);
       document.getElementById("height-out").textContent = lift;
       redraw();
     });
 
     document.getElementById("floor").addEventListener("input", function () {
-      floorAt = parseInt(this.value, 10);
+      floorAt = Number.parseInt(this.value, 10);
       document.getElementById("floor-out").textContent = floorAt;
       redraw();
     });
@@ -2186,7 +2186,7 @@
           }
         }
       }
-      if (!isFinite(low)) {
+      if (!Number.isFinite(Number(low))) {
         low = 0;
         high = 1;
       }
@@ -2256,7 +2256,7 @@
 
       // A cell clicked in the object shows as a line at its value. The user can find the thing seen
       // in the shape in the distribution.
-      if (picked !== null && isFinite(picked) && binTo > binFrom) {
+      if (picked !== null && Number.isFinite(Number(picked)) && binTo > binFrom) {
         var mark = ((picked - binFrom) / (binTo - binFrom)) * wide;
         ctx.fillStyle = token("--warm");
         ctx.fillRect(Math.max(0, Math.min(wide - 2, mark)), 0, 2, high);
@@ -2455,7 +2455,7 @@
     // the quiet cells toward full color, and makes a faint structure visible against a plateau.
     // Above one, it does the reverse, and leaves only the loudest cells in color.
     document.getElementById("contrast").addEventListener("input", function () {
-      contrastAt = parseInt(this.value, 10) / 100;
+      contrastAt = Number.parseInt(this.value, 10) / 100;
       document.getElementById("contrast-out").textContent = contrastAt.toFixed(2);
       redraw();
     });
@@ -2482,7 +2482,7 @@
         from.value = mark.from;
         from.title = "from this value";
         from.addEventListener("change", function () {
-          mark.from = parseFloat(this.value);
+          mark.from = Number.parseFloat(this.value);
           redraw();
         });
 
@@ -2492,7 +2492,7 @@
         to.value = mark.to;
         to.title = "to this value";
         to.addEventListener("change", function () {
-          mark.to = parseFloat(this.value);
+          mark.to = Number.parseFloat(this.value);
           redraw();
         });
 
@@ -2736,7 +2736,7 @@
     ].forEach(function (pair) {
       var slider = document.getElementById(pair[0]);
       slider.addEventListener("input", function () {
-        var much = parseInt(this.value, 10);
+        var much = Number.parseInt(this.value, 10);
         document.getElementById(pair[0] + "-out").textContent = much;
         pair[1].style.opacity = String(much / 100);
       });

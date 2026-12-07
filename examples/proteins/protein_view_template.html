@@ -115,7 +115,7 @@ const DATA = /*PROTEIN_DATA*/null;
 
 function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 function lerp(a,b,t){ return a+(b-a)*t; }
-function hexToRgb(h){ h=h.replace('#',''); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
+function hexToRgb(h){ h=h.replace('#',''); return [Number.parseInt(h.slice(0,2),16),Number.parseInt(h.slice(2,4),16),Number.parseInt(h.slice(4,6),16)]; }
 // Sequential ramp within one accent family: low gap sits near the deposit ink, high gap is bright.
 function rampColor(t){
   const lo=hexToRgb(css('--deposit')), mid=hexToRgb(css('--accent')), hi=hexToRgb(css('--accent-hi'));

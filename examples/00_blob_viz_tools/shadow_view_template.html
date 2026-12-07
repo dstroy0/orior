@@ -530,7 +530,7 @@
       if (clean.length === 3) {
         clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
       }
-      var n = parseInt(clean, 16);
+      var n = Number.parseInt(clean, 16);
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
     }
 
@@ -727,7 +727,7 @@
 
     var slider = document.getElementById("round");
     slider.addEventListener("input", function () {
-      atRound = parseInt(this.value, 10);
+      atRound = Number.parseInt(this.value, 10);
       document.getElementById("round-out").textContent = atRound;
       refresh();
     });

@@ -135,7 +135,7 @@ window.BAR = (function () {
       }
       field.addEventListener("input", function () {
         var text = field.value;
-        var parsed = rule.type === "int" ? parseInt(text, 10) : parseFloat(text);
+        var parsed = rule.type === "int" ? Number.parseInt(text, 10) : Number.parseFloat(text);
         if (readout) {
           readout.textContent = field.value;
         }
