@@ -9,8 +9,8 @@
 // opens or closes. A path, a commit's id or its message goes on the clipboard. The explorer lists again or its folders
 // close.
 //
-// The tab of a path closes, or every tab but it. A commit's files open or close. Returns 1, or 0 where `name` is none
-// of them
+// The tab of a path closes, or every tab but it. A file opens in a window of its own. A commit's files open or close.
+// Returns 1, or 0 where `name` is none of them
 EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
@@ -22,6 +22,20 @@ EMBED_INLINE int window_words_run(const GuiWindowCtx *args)
         {
             EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = first, .place = NULL);
         }
+        return 1;
+    }
+    // the file opened in a window of its own on the same tree, which starts this program again with the file
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-open-window") ||
+        EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tab-new-window"))
+    {
+        // a start that fails says why in its notice
+        if (args->count == 0u)
+        {
+            (void)EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+            return 1;
+        }
+        (void)EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = cli_command_line_root(), .words = args->words,
+                         .count = 1u);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-copy-path") ||

@@ -1138,8 +1138,21 @@ void window_workspace_mounted(void)
     }
 }
 
+// The file that ORIOR_FILE names, opened in `window` as it starts. Open in New Window starts the window with it
+void window_file_started(const GuiWindowCtx *args)
+{
+    char file[CLI_PATH_MAX_LEN];
+    if (EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_FILE",
+                   .value_out = file, .capacity = sizeof(file)) &&
+        (file[0] != '\0'))
+    {
+        EMBED_CALL(window_file_open, GuiWindowCtx, .window = args->window, .name = file, .place = NULL);
+    }
+}
+
 // This program started again on the tree at `name`, a window of its own. Where `value` is not NULL, it is the workspace
-// file that the window reads its other folders from. 1, or 0 with a notice
+// file that the window reads its other folders from. Where `count` is 1, the first of `words` is a file that the window
+// opens at its start. 1, or 0 with a notice
 int window_folder_window_open(const GuiWindowCtx *args)
 {
     char program[CLI_PATH_MAX_LEN];
@@ -1151,12 +1164,15 @@ int window_folder_window_open(const GuiWindowCtx *args)
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("window.no-executable"), .failed = 1});
         return 0;
     }
+    // The program starts with no words, and thus no window on the tree takes its start. The start takes out a setting
+    // with no value, and the new window does not get this window's setting
     const char *const words[2] = {program, NULL};
-    const PlatformSetting settings[2] = {{"ORIOR_ROOT", args->name}, {"ORIOR_WORKSPACE", args->value}};
+    const PlatformSetting settings[3] = {{"ORIOR_ROOT", args->name},
+                                         {"ORIOR_WORKSPACE", args->value},
+                                         {"ORIOR_FILE", (args->count != 0u) ? args->words[0] : NULL}};
     PlatformProgram spawned;
     if (!EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .words = words, .folder = args->name,
-                    .settings = settings, .count = (args->value != NULL) ? 2u : 1u, .detached = 1, .spawned = &spawned,
-                    .err_msg = &err_msg))
+                    .settings = settings, .count = 3u, .detached = 1, .spawned = &spawned, .err_msg = &err_msg))
     {
         (void)mmgr_line_finish(&err_msg);
         EMBED_CALL(window_failed_notice, GuiWindowCtx, .key = "window-runs.window-could-not-open", .name = why);

@@ -311,6 +311,8 @@ void window_joined_notice(const GuiWindowCtx *args);
 void window_failed_notice(const GuiWindowCtx *args);
 int window_workspace_folder(const GuiWindowCtx *args);
 void window_workspace_mounted(void);
+// the file that the window's start setting names, opened as the window starts
+void window_file_started(const GuiWindowCtx *args);
 int window_folder_window_open(const GuiWindowCtx *args);
 int window_remote_window_open(const GuiWindowCtx *args);
 int window_folder_wanted(const GuiWindowCtx *args);

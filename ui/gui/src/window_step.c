@@ -352,6 +352,7 @@ static void window_start_called(const GuiWindowCfg *args)
         }
         (void)window_command_named(launch->command, words, launch->args);
     }
+    EMBED_CALL(window_file_started, GuiWindowCtx, .window = window);
     EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
     EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
     // the pane in sight collapses a rest after the window begins, where the pointer never comes to it
