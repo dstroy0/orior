@@ -198,7 +198,7 @@ def main():
         if listed < DISPLAYED:
             listed += 1
             sites = len(crystal.site_table(text))
-            displayed = sorted({elements for elements in found.values()})
+            displayed = sorted(set(found.values()))
             out.write(
                 "  %-12s %-7d %-9d %s\n"
                 % (

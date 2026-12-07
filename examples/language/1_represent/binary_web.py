@@ -119,7 +119,7 @@ def main():  # NOSONAR
                  else "at %d bits, %d codes" % (width, 1 << width)))
     languages = sorted({row[0] for row in rows})
     depths = [1, 2, 3, 5, 8]
-    retained = {depth: 0 for depth in depths}
+    retained = dict.fromkeys(depths, 0)
     for index, (language, _, values) in enumerate(rows):
         order = []
         for other in languages:

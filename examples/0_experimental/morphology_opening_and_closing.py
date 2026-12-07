@@ -35,11 +35,11 @@ def window(values, index, radius):
 
 
 def erode_sorted(values, radius):
-    return [sorted(window(values, i, radius))[0] for i in range(len(values))]
+    return [min(window(values, i, radius)) for i in range(len(values))]
 
 
 def dilate_sorted(values, radius):
-    return [sorted(window(values, i, radius))[-1] for i in range(len(values))]
+    return [max(window(values, i, radius)) for i in range(len(values))]
 
 
 def erode_running(values, radius):

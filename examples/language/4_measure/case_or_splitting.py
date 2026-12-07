@@ -85,7 +85,7 @@ def keyed_null(sentences, rng):
     for folded in pool:
         rng.shuffle(pool[folded])
 
-    reached = {folded: 0 for folded in pool}
+    reached = dict.fromkeys(pool, 0)
     keyed = []
     for sentence in sentences:
         row = []

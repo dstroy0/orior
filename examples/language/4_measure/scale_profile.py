@@ -89,7 +89,8 @@ def main():  # NOSONAR
 
     sources = [source for source, _, _ in SOURCES]
     counts = {}
-    for source, language in gathered:
+    # each key is the pair of a source and a language, and the loop reads no value
+    for source, language in gathered:  # NOSONAR
         counts.setdefault(language, []).append(source)
     several = sorted(language for language, held in counts.items() if len(held) >= 2)
     if len(several) < 5:

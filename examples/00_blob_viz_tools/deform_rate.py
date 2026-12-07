@@ -606,15 +606,15 @@ def _check():
     lines.append("  distinct source states per topology: %s" % counts)
     spread = set()
     for shape, build in TOPOLOGIES:
-        spread.add(tuple(sorted(set(round(depth, 6) for _point, depth in build()))))
+        spread.add(tuple(sorted({round(depth, 6) for _point, depth in build()})))
     lines.append("  the depth sets across topologies are distinct: %s" % (len(spread) > 1))
     if len(spread) <= 1:
         lines.append("    FAIL bubbles do not differ from points in depth, so the axis is inert")
         failed += 1
 
     # Foam must put its sources somewhere a point cloud does not. Compared as direction sets.
-    point_dirs = set(tuple(round(v, 9) for v in p) for p, _d in points_at())
-    foam_dirs = set(tuple(round(v, 9) for v in p) for p, _d in foam_at())
+    point_dirs = {tuple(round(v, 9) for v in p) for p, _d in points_at()}
+    foam_dirs = {tuple(round(v, 9) for v in p) for p, _d in foam_at()}
     overlap = len(point_dirs & foam_dirs)
     lines.append("  foam directions shared with the point cloud: %d of %d"
                  % (overlap, len(foam_dirs)))

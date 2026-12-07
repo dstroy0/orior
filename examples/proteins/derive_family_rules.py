@@ -84,7 +84,8 @@ def hellinger(v):
     return numpy.sqrt(v / s) if s else v
 
 
-def sqdist(X, C):
+# X and C are matrices, of rows and of centers, named as the linear algebra names them
+def sqdist(X, C):  # NOSONAR
     return (X * X).sum(1)[:, None] - 2.0 * (X @ C.T) + (C * C).sum(1)[None, :]
 
 
@@ -101,7 +102,8 @@ def kmeans(X, k, seed):
         lab = numpy.zeros(len(X), dtype=int)
         for _ in range(40):
             lab = sqdist(X, C).argmin(1)
-            newC = numpy.array([X[lab == j].mean(0) if (lab == j).any() else C[j] for j in range(k)])
+            # the matrices take capital names, as the linear algebra names them
+            newC = numpy.array([X[lab == j].mean(0) if (lab == j).any() else C[j] for j in range(k)])  # NOSONAR
             if numpy.allclose(newC, C):
                 break
             C = newC
@@ -113,9 +115,10 @@ def kmeans(X, k, seed):
 
 def gap_kstar(X, kmax, out):
     """The gap statistic against a uniform PCA-box reference; returns k*, labels, centroids."""
-    Xc = X - X.mean(0)
-    _, _, Vt = numpy.linalg.svd(Xc, full_matrices=False)
-    Xr = Xc @ Vt.T
+    # the matrices take capital names, as the linear algebra names them
+    Xc = X - X.mean(0)  # NOSONAR
+    _, _, Vt = numpy.linalg.svd(Xc, full_matrices=False)  # NOSONAR
+    Xr = Xc @ Vt.T  # NOSONAR
     lo, hi = Xr.min(0), Xr.max(0)
     gaps, sds, retain = {}, {}, {}
     for k in range(1, kmax + 1):
@@ -223,7 +226,7 @@ def main():
 
     families = []
     for j in range(kstar):
-        members = numpy.where(lab == j)[0]
+        members = numpy.nonzero(lab == j)[0]
         mean_sig = numpy.mean([usable[m] / usable[m].sum() for m in members], axis=0)
         excess = mean_sig - marg
         quirk_cells = [c for c in numpy.argsort(excess)[::-1] if excess[c] > 0][:8]

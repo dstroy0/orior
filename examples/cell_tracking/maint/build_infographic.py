@@ -56,23 +56,24 @@ def share(part, whole):
 
 
 def read_stages(path):
-    totals = {name: 0 for name, _, _, _ in STEPS}
+    totals = dict.fromkeys((name for name, _, _, _ in STEPS), 0)
     frames = 0
     samples = 0
     wall = 0
     pooled = {}
     with open(path, encoding="utf-8") as handle:
         for line in handle:
-            if re.match(r"^  [0-9a-f]{4}_[0-9a-f]{8} ", line):
+            if re.match(r"^ {2}[0-9a-f]{4}_[0-9a-f]{8} ", line):
                 samples += 1
-                frames += int(re.search(r"(\d+) frames", line).group(1))
+                # a line of the stage log, short and bounded, which keeps a walk back over its digits short
+                frames += int(re.search(r"(\d+) frames", line).group(1))  # NOSONAR
                 for name in totals:
                     found = re.search(r"\b%s (\d+)" % name, line)
                     totals[name] += int(found.group(1)) if found else 0
-            found = re.match(r"^    (correct link|wrong link|no link made|target among branches|endpoint undetected)\s+(\d+)", line)
+            found = re.match(r"^ {4}(correct link|wrong link|no link made|target among branches|endpoint undetected)\s+(\d+)", line)
             if found:
                 pooled[found.group(1)] = int(found.group(2))
-            found = re.match(r"^  (\d+) ms$", line)
+            found = re.match(r"^ {2}(\d+) ms$", line)
             if found:
                 wall = int(found.group(1))
     return totals, frames, samples, wall, pooled
@@ -128,7 +129,7 @@ def main():
     per_pair = whole - per_frame
     edges = sum(pooled.values())
     correct = pooled.get("correct link", 0)
-    first_name = sorted(objects)[0]
+    first_name = min(objects)
     object_bytes, header = objects[first_name]
     dense = header[2] * header[3] * header[4] * header[5] * 4
     all_object_bytes = sum(size for size, _ in objects.values())

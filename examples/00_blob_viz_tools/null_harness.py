@@ -276,7 +276,7 @@ NULLS = (
 
 def floors():
     """Every shipped null, measured now, as {name: residual}."""
-    return dict((name, run()) for name, _, run in NULLS)
+    return {name: run() for name, _, run in NULLS}
 
 
 def quantize(value, floor):

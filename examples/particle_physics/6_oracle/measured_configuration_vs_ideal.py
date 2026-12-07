@@ -97,7 +97,7 @@ def occupation(shells, neutral):
     can error on it and not compare a half-read configuration.
     """
     counts = {}
-    for token in re.sub(r"\(.*?\)", "", shells).split("."):
+    for token in re.sub(r"\([^)]*\)", "", shells).split("."):
         token = token.strip()
         if not token:
             continue

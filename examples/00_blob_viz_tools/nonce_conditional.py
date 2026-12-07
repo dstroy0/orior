@@ -182,8 +182,8 @@ def _check():
     vectors = nonce_local.unit_vectors()
     stream = build_sha_sphere_view.draw(1)
     pairs = sample_pairs(block, [next(stream) & MASK for _ in range(400)], 5, 6, vectors)
-    groups = len(set(group for group, _ in pairs))
-    regions = len(set(region for _, region in pairs))
+    groups = len({group for group, _ in pairs})
+    regions = len({region for _, region in pairs})
     say("  over 400 nonces at round 6: %d distinct word-0 buckets, %d distinct tail regions"
         % (groups, regions))
     if groups < 2 or regions < 2:

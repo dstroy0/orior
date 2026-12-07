@@ -373,7 +373,7 @@ def main(argv):
               % (count, window))
         print("  a real structure lands the winner in the same tail across headers; noise wanders")
         print("  %8s %s" % ("height", " ".join("r%02d" % (r + 1) for r in focus)))
-        tails = {r: 0 for r in focus}
+        tails = dict.fromkeys(focus, 0)
         for chosen in picks:
             report = sweep_self(chosen, window, focus)
             cells = []

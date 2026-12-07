@@ -60,7 +60,7 @@ LANGUAGES = (
 # fifteen hundred, because almost nobody writes 2-gram or 3-gram: they write bigram and trigram, and
 # generic n-gram with the character n, which states no length at all.
 ORDERS = (
-    re.compile(r"\b(\d)\s*-?\s*gram", re.I),
+    re.compile(r"\b(\d)\s*(?:-\s*)?gram", re.I),
     re.compile(r"\bn\s*=\s*(\d)\b", re.I),
     re.compile(r"\border\s+(\d)\b", re.I),
 )

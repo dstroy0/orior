@@ -386,8 +386,8 @@ def _report(samples, top, draws, word):
 
     closer = {"spacing": [], "alignment": [], "delta": []}
     for index in range(entry, build_bend_view.ROUNDS):
-        found = readings(grid, [value for value in _field(basis, first_rows[index])],
-                         [value for value in _field(basis, second_rows[index])])
+        found = readings(grid, list(_field(basis, first_rows[index])),
+                         list(_field(basis, second_rows[index])))
         spacing_verdict = verdict(found["spacing"], bands["spacing"], True)
         alignment_verdict = verdict(found["alignment"], bands["alignment"], True)
         delta_verdict = verdict(found["delta"], bands["delta"], True)

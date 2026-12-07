@@ -9,7 +9,7 @@ def main():
     table = {}
     samples = []
     for line in open(sys.argv[1], encoding="utf-8"):
-        head = re.match(r"^  (\S+)\s+\d+ frames, (\d+) windows", line)
+        head = re.match(r"^ {2}(\S+)\s+\d+ frames, (\d+) windows", line)
         if head:
             sample = head.group(1)
             table = {}

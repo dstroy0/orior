@@ -262,7 +262,7 @@ def _check():
     occupancy = (generator.random(SOURCES) < 0.5).astype(float)
     print("")
 
-    sources = dict((name, directions) for name, directions, _note in light_sources(SOURCES))
+    sources = {name: directions for name, directions, _note in light_sources(SOURCES)}
 
     # THE NEGATIVE CONTROL IS THE WHOLE EXPERIMENT. Parallel beams must NOT recover the object. If
     # they do, direction is irrelevant and every other row in the report is meaningless.

@@ -90,7 +90,7 @@ def main():  # NOSONAR
         if (first is not None) and (second is not None):
             plain[language] = first
             held[language] = second
-            sizes[language] = len({unit for unit in aksharas(cut)})
+            sizes[language] = len(set(aksharas(cut)))
 
     names = sorted(held)
     if len(names) < 5:

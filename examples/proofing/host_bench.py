@@ -186,7 +186,7 @@ def bench(quick):
         value, spent = timed(lambda: digit_engine.chudnovsky(places))  # NOSONAR
         against = nc.pi_machin(places) if places <= 20000 else None
         text = str(value)
-        good = text[:len(prefix)] == prefix and (against is None or value == against)
+        good = text.startswith(prefix) and (against is None or value == against)
         lines.append("  %14s %11.4fs %10s"
                      % (format(places, ","), spent, "yes" if good else "NO"))
         if not good:

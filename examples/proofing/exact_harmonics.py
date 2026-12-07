@@ -77,7 +77,6 @@ def legendre(degree, order, cos_theta, places):
     # sin theta from the identity, by Newton's root in the engine.
     square = (cos_theta * cos_theta) >> places
     sin_square = scale - square
-    sin_theta = digit_engine.root_scaled(sin_square, 0) if sin_square > 0 else 0
     if sin_square > 0:
         # root_scaled works in decimal places; do the binary root directly instead.
         sin_theta = binary_root(sin_square, places)

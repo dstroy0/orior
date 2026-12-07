@@ -227,7 +227,7 @@ def _check():
     lines.append("  THE PUBLISHED PREFIX, which came from none of the three")
     prefix = nc.PI_PREFIX.replace(".", "")
     text = str(chudnovsky(len(prefix) + 10))
-    agree = text[:len(prefix)] == prefix
+    agree = text.startswith(prefix)
     lines.append("    %d places  %s" % (len(prefix), "agree" if agree else "DIFFER"))
     if not agree:
         failed += 1

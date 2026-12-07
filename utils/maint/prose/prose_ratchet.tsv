@@ -33,7 +33,7 @@ evidence/sims/r/hypotheses/language_variance.R	7
 evidence/sims/r/hypotheses/ratio_normality.R	5
 examples/00_blob_viz_tools/aimed_arms.py	21
 examples/00_blob_viz_tools/arm_rank.py	24
-examples/00_blob_viz_tools/beam_illuminate.py	32
+examples/00_blob_viz_tools/beam_illuminate.py	31
 examples/00_blob_viz_tools/beam_rows.py	28
 examples/00_blob_viz_tools/bend_view_template.html	11
 examples/00_blob_viz_tools/blind_view_template.html	2
@@ -359,7 +359,7 @@ examples/proofing/bbp_scaling.py	9
 examples/proofing/bbp_search.py	19
 examples/proofing/bbp_sweep.py	26
 examples/proofing/device_engine.py	21
-examples/proofing/digit_engine.py	36
+examples/proofing/digit_engine.py	32
 examples/proofing/digit_reach.py	23
 examples/proofing/exact_harmonics.py	13
 examples/proofing/four_step.py	16

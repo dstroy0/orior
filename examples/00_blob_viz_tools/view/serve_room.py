@@ -10,8 +10,9 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-SAMPLE_NAME = re.compile(r"^[A-Za-z0-9_]+$")
-DATA_FILE = re.compile(r"^/data/([A-Za-z0-9_]+\.(?:vbo|ibo|smp))$")
+# the names this server takes are ASCII, and in Python \w also takes the letters and digits of each other script
+SAMPLE_NAME = re.compile(r"^[A-Za-z0-9_]+$")  # NOSONAR
+DATA_FILE = re.compile(r"^/data/([A-Za-z0-9_]+\.(?:vbo|ibo|smp))$")  # NOSONAR
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "cell_tracking", "maint"))
 import zarr_frames

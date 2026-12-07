@@ -138,7 +138,8 @@ def _check():
     lines.append("  THE FIRST PLACES, against the published hexadecimal expansion")
     known = "243f6a8885a308d313198a2e03707344"
     got = hex_at(1, 16)
-    agree = got == known[:16]
+    # the read is 16 places long, and it must equal the first 16 published, not only start them
+    agree = got == known[:16]  # NOSONAR
     lines.append("    place 1     %s" % got)
     lines.append("    published   %s   %s" % (known[:16], "agree" if agree else "DIFFER"))
     if not agree:

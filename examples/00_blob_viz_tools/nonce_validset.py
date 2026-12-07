@@ -83,8 +83,8 @@ def survival_gap(survivors, next_level_set):
     positions = sorted(nonce for nonce, _ in survivors)
     gap_of = {}
     for index, nonce in enumerate(positions):
-        left = positions[index] - positions[index - 1] if index > 0 else None
-        right = positions[index + 1] - positions[index] if index + 1 < len(positions) else None
+        left = nonce - positions[index - 1] if index > 0 else None
+        right = positions[index + 1] - nonce if index + 1 < len(positions) else None
         candidates = [gap for gap in (left, right) if gap is not None]
         gap_of[nonce] = min(candidates) if candidates else 0
     advanced = [gap_of[nonce] for nonce, _ in survivors if nonce in next_level_set]
@@ -259,15 +259,15 @@ def main(argv):
               % ("level", "survivors", "advance", "gap adv/stay", "random-split band", "verdict"))
         for level in range(base, base + 5):
             survivors = [(nonce, lead) for nonce, lead in found if lead >= level]
-            next_set = set(nonce for nonce, lead in found if lead >= level + 1)
+            next_set = {nonce for nonce, lead in found if lead >= level + 1}
             if len(survivors) < 100 or not next_set:
                 break
             mean_adv, mean_stay, adv_count, _stay_count = survival_gap(survivors, next_set)
             gaps = []
             positions = sorted(nonce for nonce, _ in survivors)
             for index, nonce in enumerate(positions):
-                left = positions[index] - positions[index - 1] if index > 0 else None
-                right = positions[index + 1] - positions[index] if index + 1 < len(positions) else None
+                left = nonce - positions[index - 1] if index > 0 else None
+                right = positions[index + 1] - nonce if index + 1 < len(positions) else None
                 candidates = [gap for gap in (left, right) if gap is not None]
                 gaps.append(min(candidates) if candidates else 0)
             band = split_band(gaps, adv_count, 400, 5000 + level)

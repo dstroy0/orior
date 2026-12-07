@@ -110,8 +110,7 @@ def pick(values, rank, total, displayed=DISPLAYED):
     for one in (live[:3] + live[-3:] if len(live) > 6 else live):
         if one not in take:
             take.append(one)
-    for one in null[:displayed - len(take)]:
-        take.append(one)
+    take.extend(null[:displayed - len(take)])
     return take[:displayed]
 
 

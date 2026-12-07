@@ -141,7 +141,7 @@ def main():
         for label in sorted(groups):
             series.append({"name": label, "xs": groups[label]["xs"], "ys": groups[label]["ys"]})
     else:
-        holding = dict((name, {"xs": [], "ys": []}) for name in y_names)
+        holding = {name: {"xs": [], "ys": []} for name in y_names}
         for row in rows:
             x = numeric(row.get(x_at))
             if x is None:

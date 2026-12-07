@@ -309,7 +309,8 @@ def _time():
         start = time.perf_counter()
         try:
             _, spent = device_multiply(left, right)
-        except SystemExit as trouble:
+        # device_multiply ends the run where no packer exists, and the bench reports that end and closes its table
+        except SystemExit as trouble:  # NOSONAR
             _say("    %14s  %s" % (format(digits, ","), trouble))
             break
         whole = time.perf_counter() - start

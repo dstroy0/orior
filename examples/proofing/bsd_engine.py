@@ -295,7 +295,8 @@ def agm(product, left, right, places, report=None):
     return left
 
 
-def real_root_of_cubic(product, A, B, places):
+# A and B are the coefficients of the curve y^2 = x^3 + Ax + B, named as the curve names them
+def real_root_of_cubic(product, A, B, places):  # NOSONAR
     """The real root of x^3 + Ax + B as a scaled integer, by Newton through the engine."""
     magnitude = max(abs(A) ** 3, abs(B) ** 2, 1)
     x = (1 << (magnitude.bit_length() // 6 + 2)) << places
@@ -315,7 +316,8 @@ def real_root_of_cubic(product, A, B, places):
     return x
 
 
-def real_period(product, A, B, places, report=None):
+# A and B are the coefficients of the curve y^2 = x^3 + Ax + B, named as the curve names them
+def real_period(product, A, B, places, report=None):  # NOSONAR
     """Omega for y^2 = x^3 + Ax + B, through the engine.
 
     Two branches, decided by the exact sign of the discriminant:

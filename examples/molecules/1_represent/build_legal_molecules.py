@@ -168,7 +168,7 @@ def main():
     for counts in legal[:DISPLAYED]:
         out.write("    %s\n" % formula_text(counts))
 
-    built_keys = set(formula_text(counts) for counts in legal)
+    built_keys = {formula_text(counts) for counts in legal}
     verify_against_existing(built_keys, degree, out)
 
     out.write("\n  these are the molecules the valence rules allow, a necessary condition and not a\n")

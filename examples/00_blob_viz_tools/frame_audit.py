@@ -61,9 +61,10 @@ ALLOCATORS = (
     (re.compile(r"\bnew\s+(Map|Set|Object)\b"), "collection"),
 )
 
-DISPOSE = re.compile(r"(\w+(?:\.\w+)*)\.(geometry|material)\.dispose\(\)")
+# both patterns read a line of a page this tree writes, short and bounded, which keeps a walk back short
+DISPOSE = re.compile(r"(\w+(?:\.\w+)*)\.(geometry|material)\.dispose\(\)")  # NOSONAR
 LISTEN = re.compile(r"\.addEventListener\(")
-COUNT_SET = re.compile(r"(\w+)\.count\s*=\s*(.+?);")
+COUNT_SET = re.compile(r"(\w+)\.count\s*=\s*(.+?);")  # NOSONAR
 
 FUNC = re.compile(r"^\s*function\s+(\w+)\s*\(")
 
@@ -134,7 +135,7 @@ def strip_strings(line):
 def calls_in(lines, span, names):
     """Which of `names` are called inside this span."""
     body = "\n".join(strip_strings(one) for one in lines[span[0]:span[1] + 1])
-    return set(name for name in names if re.search(r"\b" + name + r"\s*\(", body))
+    return {name for name in names if re.search(r"\b" + name + r"\s*\(", body)}
 
 
 def reachable(funcs, roots):
