@@ -530,7 +530,6 @@ includes/window/pointer.c	2
 includes/window/pointer.h	5
 includes/window/scrollbar.c	1
 includes/window/scrollbar.h	1
-includes/window/sides.h	1
 includes/window/tip.c	1
 includes/window/tip.h	2
 includes/window/wordmark.c	3

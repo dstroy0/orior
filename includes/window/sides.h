@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // sides.h: the side pane comes and goes as the page's panes do. It is with no wait while the pointer is on it or on the
 // side_menu beside it. It collapses GUI_SIDES_REST_MS after the pointer leaves both, and its width goes back to the
-// editor. Where the pointer is back on one of them at that moment, or a menu is open, the code looks at it again a rest
-// later.
+// editor. Where the pointer is back on one of them then, or a menu is open, the code looks at it again a rest later.
 //
 // A collapsed pane comes back where the pointer rests GUI_SIDES_EDGE_REST_MS on the view's left edge. The edge is
 // GUI_SIDES_EDGE pixels wide, and the pointer can be off it no longer than GUI_SIDES_EDGE_GRACE_MS at a time. A press on
