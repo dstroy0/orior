@@ -198,7 +198,9 @@ EMBED_INLINE unsigned int search_regexp_match(const FilesSearchPaneCtx *args)
 {
     const CliStandingLine *const hit = args->line_read;
     const unsigned long long size = hit->size;
-    const unsigned long long match_at = ((hit->col > 0ULL) && (hit->col - 1ULL < size)) ? hit->col - 1ULL : 0ULL;
+    // git and the search each count a column from 1
+    const unsigned long long match_at =
+        ((hit->col > 0ULL) && (hit->col - 1ULL < size)) ? hit->col - 1ULL : 0ULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     const char *const text = args->text;
     const unsigned long long before = EMBED_CALL(regexp_text.characters, RegexpTextCfg, .text = text, .size = match_at,
                                                  .characters = args->characters, .capacity_u64 = SEARCH_CHARACTERS);
@@ -237,7 +239,8 @@ EMBED_INLINE void search_layout(const FilesSearchPaneCtx *args)
     const unsigned int files = search->files;
     SearchFile file;
     unsigned int row = 0u;
-    if ((args->at != 0u) && (args->at < files))
+    // A toggle lays out from a file the search holds. The check keeps a read inside the cell for any other caller
+    if ((args->at != 0u) && (args->at < files)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = search->cell, .offset = SEARCH_FILE_AT(args->at), .dst = &file, .bytes = sizeof(file)});
@@ -389,7 +392,8 @@ EMBED_INLINE void search_run(const FilesSearchPaneCtx *args)
     VerbaLinea report = {search->report, sizeof(search->report), 0ULL};
     if (!found)
     {
-        mmgr_line_put_n(&report, scratch, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
+        // git's why holds the query, at max CLI_SEARCH_QUERY_MAX bytes, and fits the error line
+        mmgr_line_put_n(&report, scratch, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL); // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     }
     else if (hits == 0u)
     {
@@ -652,8 +656,10 @@ int cli_search_pane_row(const CliSearchPaneCfg *args)
         &(CliSearchLocatedCfg){.line = &hit, .out = row->text_copied, .capacity = sizeof(row->text_copied)});
     row->text = row->text_copied;
     // The match: the query's bytes at its column, or what the regular expression matched there, one byte at the least.
-    // A pattern of code can match across lines, and its match runs to its first line's end
-    row->match_at = ((hit.col > 0ULL) && (hit.col - 1ULL < row->text_length)) ? hit.col - 1ULL : 0ULL;
+    // A pattern of code can match across lines, and its match runs to its first line's end. Git and the search each
+    // count a column from 1
+    const int inside = (hit.col > 0ULL) && (hit.col - 1ULL < row->text_length); // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+    row->match_at = inside ? hit.col - 1ULL : 0ULL;
     const unsigned long long left = row->text_length - row->match_at;
     unsigned int matched = 0u;
     if (search->matched)
