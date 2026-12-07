@@ -268,41 +268,6 @@ long qasm_run(const QasmRunRequest *request, QasmOutcome *outcome)
 // ---------------------------------------------------------------------------------------------------------------
 // the tessera job
 
-static int qasm_job_daemon(char *path, size_t capacity)
-{
-    // $TESSERA_DAEMON names the daemon; otherwise it is the tessera_daemon beside this program
-    if (platform_environment("TESSERA_DAEMON", path, capacity) > 0ULL)
-    {
-        return 1;
-    }
-#if defined(_WIN32)
-    const char *const daemon = "tessera_daemon.exe";
-#else
-    const char *const daemon = "tessera_daemon";
-#endif
-    // the folder of this program: its path up to the last separator, of either kind
-    const size_t length = platform_module_path(path, capacity);
-    const char *const slash =
-        (length > 0u) ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '/') : NULL;
-    const char *const back =
-        (length > 0u) ? EMBED_CALL(cellul.chr_last, CatenaFinitaCfg, .src = path, .cap = length, .byte = '\\') : NULL;
-    const char *const last = (slash == NULL) ? back : (((back != NULL) && (back > slash)) ? back : slash);
-    if (last == NULL)
-    {
-        return 0;
-    }
-    // the separator comes at or after the start of the path
-    const size_t directory_length = (size_t)(last - path) + 1u;
-    const size_t daemon_length =
-        EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = daemon, .cap = PLATFORM_TEXT_TO_TERMINATOR);
-    if ((directory_length + daemon_length + 1u) > capacity)
-    {
-        return 0;
-    }
-    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = path + directory_length, .src = daemon, .bytes = daemon_length + 1u);
-    return 1;
-}
-
 long qasm_job_submit(const unsigned char *request, unsigned long long bytes, unsigned long long declared, QasmJob **job,
                      EngineError *error)
 {
@@ -316,12 +281,10 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
         return QASM_ERROR;
     }
     *job = NULL;
-    static char daemon[ENGINE_PATH_CAPACITY];
     PlatformDeviceIdentity properties;
     TesseraJobSubmit submit;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &submit, .bytes = sizeof(submit), .val = 0);
-    if (!QASM_CHECK(qasm_job_daemon(daemon, sizeof(daemon)), daemon, error, ENGINE_ERROR_RESOURCE) ||
-        !QASM_STATUS_CHECK(!platform_device_identity_read(&properties), &properties, error))
+    if (!QASM_STATUS_CHECK(!platform_device_identity_read(&properties), &properties, error))
     {
         return QASM_ERROR;
     }
@@ -339,11 +302,9 @@ long qasm_job_submit(const unsigned char *request, unsigned long long bytes, uns
     submit.declared = declared;
     submit.grace_microseconds = QASM_JOB_RUNNING_MICROSECONDS;
     submit.sweep_microseconds = QASM_JOB_SWEEP_MICROSECONDS;
-    submit.idle_microseconds = QASM_JOB_IDLE_MICROSECONDS;
     char override_value[PLATFORM_ENVIRONMENT_PATH_BYTES];
     submit.override_budget =
         (platform_environment("TESSERA_OVERRIDE", override_value, sizeof(override_value)) > 0ULL) ? 1u : 0u;
-    submit.daemon_path = daemon;
     submit.error = error;
     TesseraTicket ticket;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &ticket, .bytes = sizeof(ticket), .val = 0);
