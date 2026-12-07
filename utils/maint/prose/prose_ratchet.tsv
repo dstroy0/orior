@@ -1148,7 +1148,6 @@ utils/test/src/cu/types/file_defs/who/who_check.c	2
 utils/test/src/cu/types/integerfloats/double_fields/double_fields_test.cu	6
 utils/test/src/cu/types/integerfloats/edouble/edouble_record_test.cu	7
 utils/test/src/cu/types/integers/exact_divide_test.cu	2
-utils/test/src/cu/types/integers/exact_record_test.cu	4
 utils/test/src/cu/types/integers/exact_transform_test.cu	8
 utils/test/src/cu/types/integers/exact_transform_test.sh	1
 utils/test/src/cu/types/integers/test_arm_agreement.c	16

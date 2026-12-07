@@ -1,14 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// Proves exact_record, the exact integer's arithmetic as record programs: each program is built through the API, run
-// on the device and on the host over random lanes, and the two must agree word for word and equal the values the
-// test works out in limbs:
+// Proves exact_record, the exact integer's arithmetic as record programs. The test builds each program through the API.
+// It runs each program on the device and on the host over random lanes. The two must agree word for word. They must
+// also equal the values that the test works out in limbs:
 // - base^e of a register base below 2^8 and e below 16, by square and multiply over e's bits;
 // - 2^e and 3^e of a register e, by the nibble table, e below 2^8 and below 2^6, and 2^e by its bits, e below 2^8;
 // - the outward pair of a quotient, l / r less and more 1, for signed l and r;
-// - the two's complement wrap and narrow, a bit of a signed value, [v > w], [v == w], [v == v] and the larger of the
-//   two by select.
+// - the two's complement wrap and narrow, and a bit of a signed value;
+// - [v > w], [v == w], [v == v] and the larger of the two by select;
+// - v 2^s for a signed v below 2^23 in size and s below 2^8, against orior_exact_from_i64 and orior_exact_shift_left.
 // The test is one job on the device's tessera daemon.
+#include "../../../../../../includes/exact_types/integers/exact_integer.h"
 #include "../../../../../../includes/exact_types/integers/exact_record/exact_record.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "../../../../../../src/cu/engine/analysis/cycle/cycle.h"
@@ -190,8 +192,8 @@ static void record_unload(RecordLoaded *loaded)
     keymath_record_release(&loaded->key);
 }
 
-// runs the program over the atoms on the device and on the host, and reads every output of every lane from both;
-// 1 where both ran and agree word for word
+// runs the program over the atoms on the device and on the host. It reads each output of each lane from both. The
+// call gives 1 where both ran and agree word for word
 static int record_run(RecordResults *results, ExactRecordProgram *program, const unsigned int *outputs,
                       unsigned int output_count, const unsigned int *atoms, RecordValue *read, const char *name)
 {
@@ -433,6 +435,104 @@ static void record_compare_case(RecordResults *results)
     exact_record_close(&program);
 }
 
+// The exact integer `exact` as a record value into `value`. The call gives 0 where a limb above the record value is
+// not zero, and 1 where the record value holds all of it
+static int record_from_exact(const OriorExactInteger *exact, RecordValue *value)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = value, .bytes = sizeof(*value), .val = 0);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = value->limb, .src = exact->limb, .bytes = sizeof(value->limb));
+    value->sign = (int)exact->sign;
+    int held = 1;
+    for (unsigned int at = RECORD_TEST_VALUE_LIMBS; at < ORIOR_EXACT_LIMBS; at += 1u)
+    {
+        held = held && (exact->limb[at] == 0u);
+    }
+    return held;
+}
+
+// The value of v 2^s from orior_exact_from_i64 and orior_exact_shift_left into `value`. The call gives 1 where the
+// shift gives ORIOR_EXACT_OK and the record value holds the result
+static int record_exact_shifted(long long number, unsigned int bits, RecordValue *value)
+{
+    OriorExactInteger exact;
+    orior_exact_from_i64(number, &exact);
+    const int shifted = orior_exact_shift_left(&exact, bits) == ORIOR_EXACT_OK;
+    return shifted && record_from_exact(&exact, value);
+}
+
+// v 2^s: field 0 v, signed 24 bits, and field 1 s, 8 bits. The device and the host compute the product of v and 2^s by
+// the bits of s. The exact integer computes v 2^s by orior_exact_from_i64 and orior_exact_shift_left
+static void record_shift_case(RecordResults *results)
+{
+    static const unsigned int edge_value[6] = {0u, 1u, 0xFFFFFFu, 0x800000u, 0x7FFFFFu, 0x000400u};
+    static const unsigned int edge_bits[4] = {0u, 1u, 31u, 255u};
+    ExactRecordProgram program;
+    exact_record_open(&program);
+    const unsigned int value_field = exact_record_field(&program, 24u);
+    const unsigned int bits_field = exact_record_field(&program, 8u);
+    const unsigned int value = exact_record_read(&program, value_field, 0u);
+    const unsigned int bits = exact_record_read_unsigned(&program, bits_field, 0u);
+    const unsigned int outputs[1] = {exact_record_product(&program, value, exact_record_two_to(&program, bits, 8u))};
+    for (unsigned int lane = 0u; lane < RECORD_TEST_LANES; lane += 1u)
+    {
+        // each pair of an edge value and an edge shift first, then random pairs
+        const int edge = lane < 24u;
+        const unsigned int value_bits = edge ? edge_value[lane % 6u] : (record_random() & 0xFFFFFFu);
+        const unsigned int shift_bits = edge ? edge_bits[lane / 6u] : (record_random() & 0xFFu);
+        s_atoms[lane] = value_bits | (shift_bits << 24u);
+    }
+    const int same = record_run(results, &program, outputs, 1u, s_atoms, s_read, "v 2^s");
+    unsigned int matched = 0u;
+    for (unsigned int lane = 0u; (same != 0) && (lane < RECORD_TEST_LANES); lane += 1u)
+    {
+        // Explicit casts take the 24 bits of v as a signed value. The shift left takes out the high byte of the word.
+        // Then the shift right of the signed word gives the sign back to the 24 bits
+        const long long number = (long long)((int)(s_atoms[lane] << 8u) >> 8);
+        RecordValue want;
+        const int computed = record_exact_shifted(number, s_atoms[lane] >> 24u, &want);
+        matched += (unsigned int)(computed && record_same(&want, &s_read[lane]));
+    }
+    record_check(results, (same != 0) && (matched == RECORD_TEST_LANES),
+                 "v 2^s, signed v below 2^23 in size and s below 2^8, device = host = orior_exact_shift_left");
+    exact_record_close(&program);
+}
+
+// orior_exact_from_i64 at the ends of a 64-bit integer, and orior_exact_shift_left at the end of the width, on the
+// host. A shift past the width gives ORIOR_EXACT_WILL_NOT_FIT and does not change the value
+static void record_exact_ends_case(RecordResults *results)
+{
+    static const long long ends[6] = {0LL,          1LL, -1LL, 9223372036854775807LL, -9223372036854775807LL - 1LL,
+                                      -4294967296LL};
+    int matched = 1;
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        OriorExactInteger exact;
+        RecordValue want;
+        RecordValue given;
+        orior_exact_from_i64(ends[at], &exact);
+        record_small(&want, ends[at]);
+        matched = matched && record_from_exact(&exact, &given) && record_same(&want, &given);
+    }
+    record_check(results, matched, "orior_exact_from_i64 at 0, 1, -1, the most and the least of 64 bits = the limbs");
+    OriorExactInteger one;
+    OriorExactInteger top;
+    orior_exact_from_i64(1LL, &one);
+    orior_exact_from_i64(1LL, &top);
+    const int fits = orior_exact_shift_left(&top, ORIOR_EXACT_BITS - 1u) == ORIOR_EXACT_OK;
+    int only_top = (top.sign == 1) && (top.limb[ORIOR_EXACT_LIMBS - 1u] == 0x80000000u);
+    for (unsigned int at = 0u; at + 1u < ORIOR_EXACT_LIMBS; at += 1u)
+    {
+        only_top = only_top && (top.limb[at] == 0u);
+    }
+    OriorExactInteger past = one;
+    const int refused = orior_exact_shift_left(&past, ORIOR_EXACT_BITS) == ORIOR_EXACT_WILL_NOT_FIT;
+    OriorExactInteger zero;
+    orior_exact_zero(&zero);
+    const int zero_stays = (orior_exact_shift_left(&zero, ORIOR_EXACT_BITS) == ORIOR_EXACT_OK) && (zero.sign == 0);
+    record_check(results, fits && only_top && refused && orior_exact_equal(&past, &one) && zero_stays,
+                 "orior_exact_shift_left: 1 by the width less 1 is the top bit, by the width a refusal, 0 stays 0");
+}
+
 int program_main(int count, char **arguments)
 {
     RecordResults results;
@@ -459,7 +559,9 @@ int program_main(int count, char **arguments)
         record_power_of_case(&results, 0u, 8u, "2^e by its bits, e below 2^8, device = host = the limbs' power");
         record_bracket_case(&results);
         record_compare_case(&results);
+        record_shift_case(&results);
     }
+    record_exact_ends_case(&results);
     sim_job_release(&job);
     sim_flush(&job);
     record_check(&results, (admitted != 0) && (job.failures == 0ULL),
