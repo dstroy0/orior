@@ -147,8 +147,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_run_that_fits_its_room_opens_as_itself, "test_a_run_that_fits_its_room_opens_as_itself", 321);
   run_test(test_a_run_past_its_room_does_not_open, "test_a_run_past_its_room_does_not_open", 330);
   run_test(test_the_latest_run_that_holds_a_name_is_found, "test_the_latest_run_that_holds_a_name_is_found", 341);
-  run_test(test_a_latest_run_past_the_room_given_is_not_found, "test_a_latest_run_past_the_room_given_is_not_found", 353);
-  run_test(test_a_loop_missing_a_program_reports_it_and_starts_no_run, "test_a_loop_missing_a_program_reports_it_and_starts_no_run", 425);
+  run_test(test_a_latest_run_past_the_room_given_is_not_found, "test_a_latest_run_past_the_room_given_is_not_found", 367);
+  run_test(test_a_loop_missing_a_program_reports_it_and_starts_no_run, "test_a_loop_missing_a_program_reports_it_and_starts_no_run", 439);
 
   return UNITY_END();
 }

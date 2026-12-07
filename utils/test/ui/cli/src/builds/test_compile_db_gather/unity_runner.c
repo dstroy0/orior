@@ -92,7 +92,7 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
 #endif
   UnityBegin("utils/test/ui/cli/src/builds/test_compile_db_gather/test_compile_db_gather.c");
   run_test(test_a_databases_entries_note_each_compiler_that_fits_and_none_past_the_room, "test_a_databases_entries_note_each_compiler_that_fits_and_none_past_the_room", 65);
-  run_test(test_a_trees_own_database_notes_no_compiler_that_its_sift_cut, "test_a_trees_own_database_notes_no_compiler_that_its_sift_cut", 87);
+  run_test(test_a_trees_own_database_notes_no_compiler_that_its_sift_cut, "test_a_trees_own_database_notes_no_compiler_that_its_sift_cut", 90);
 
   return UNITY_END();
 }

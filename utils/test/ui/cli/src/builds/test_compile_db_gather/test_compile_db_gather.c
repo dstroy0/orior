@@ -66,7 +66,10 @@ void test_a_databases_entries_note_each_compiler_that_fits_and_none_past_the_roo
 {
     static CliGathering s_gather;
     unsigned int root = CLI_JSON_NONE;
-    const CliJson *const json = cli_unity_parsed(entries_written(), CLI_UNITY_LENGTH(s_json), &root);
+    // The case writes the text before it reads its length. A call's arguments come in no set order, and the MSVC
+    // target reads them from the last
+    const char *const text = entries_written();
+    const CliJson *const json = cli_unity_parsed(text, CLI_UNITY_LENGTH(s_json), &root);
     s_gather.json = *json;
     EMBED_CALL(cli_of_entries, CompileDbGatherCtx, .gather = &s_gather, .entries = root, .folder = "/tree/out",
                .database = &s_database);

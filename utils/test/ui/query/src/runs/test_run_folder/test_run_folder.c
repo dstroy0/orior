@@ -347,7 +347,21 @@ void test_the_latest_run_that_holds_a_name_is_found(void)
     TEST_ASSERT_TRUE(EMBED_CALL(query_loops_folder.latest_run, QueryLoopsFolderCfg, .folder = folder,
                                 .name = "questions.txt", .own = NULL, .writer = &s_run.writer, .crystal = NULL,
                                 .found = found, .capacity = sizeof(found)));
-    TEST_ASSERT_EQUAL_STRING(qry, found);
+    // The run's path is the folder, `/` and the run's file. The writer's path names the same file as the system made it
+    // full, which on Windows has its separators as `\`
+    const unsigned long long length = CLI_UNITY_LENGTH(qry);
+    unsigned long long name = length;
+    while ((name > 0u) && (qry[name - 1u] != '/') && (qry[name - 1u] != '\\'))
+    {
+        name -= 1u;
+    }
+    char expected[QUERY_PATH_MAX_LEN];
+    VerbaLinea line = {expected, sizeof(expected), 0ULL};
+    mmgr_line_put(&line, folder);
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, qry + name);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    TEST_ASSERT_EQUAL_STRING(expected, found);
 }
 
 void test_a_latest_run_past_the_room_given_is_not_found(void)

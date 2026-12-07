@@ -68,6 +68,10 @@ void test_each_tree_has_a_host_of_its_own_at_a_socket_that_the_blake3_of_its_pat
 
 void test_a_host_holds_a_tree_that_fits_holds_none_for_an_empty_one_and_refuses_one_past_its_room(void)
 {
+#if defined(_WIN32)
+    // platform_local_listened of Windows listens on no socket, and so no host begins there
+    TEST_IGNORE_MESSAGE("a host on Windows has no local socket to listen on");
+#endif
     char path[CLI_PATH_MAX_LEN];
     char why[256];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};

@@ -139,23 +139,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/programs/test_executables_cmake/test_executables_cmake.c");
-  run_test(test_the_last_index_file_by_name_is_kept, "test_the_last_index_file_by_name_is_kept", 173);
-  run_test(test_an_index_file_whose_name_passes_the_room_of_a_name_is_passed_over, "test_an_index_file_whose_name_passes_the_room_of_a_name_is_passed_over", 184);
-  run_test(test_a_targets_file_is_the_first_artifact_that_is_no_debug_database_or_import_library, "test_a_targets_file_is_the_first_artifact_that_is_no_debug_database_or_import_library", 205);
-  run_test(test_a_configuration_not_in_the_model_takes_the_first_and_a_full_path_stays, "test_a_configuration_not_in_the_model_takes_the_first_and_a_full_path_stays", 212);
-  run_test(test_a_short_artifact_is_the_targets_file, "test_a_short_artifact_is_the_targets_file", 219);
-  run_test(test_a_target_the_model_does_not_name_is_refused, "test_a_target_the_model_does_not_name_is_refused", 226);
-  run_test(test_a_target_with_no_file_but_libraries_or_none_is_refused, "test_a_target_with_no_file_but_libraries_or_none_is_refused", 233);
-  run_test(test_a_target_file_that_is_not_there_cannot_be_read, "test_a_target_file_that_is_not_there_cannot_be_read", 243);
-  run_test(test_a_build_with_no_reply_folder_cannot_be_read, "test_a_build_with_no_reply_folder_cannot_be_read", 250);
-  run_test(test_a_reply_folder_with_no_index_is_no_reply, "test_a_reply_folder_with_no_index_is_no_reply", 256);
-  run_test(test_an_index_that_cannot_be_read_says_so, "test_an_index_that_cannot_be_read_says_so", 263);
-  run_test(test_an_index_with_no_code_model_says_so, "test_an_index_with_no_code_model_says_so", 271);
-  run_test(test_a_code_model_that_cannot_be_read_says_so, "test_a_code_model_that_cannot_be_read_says_so", 278);
-  run_test(test_a_code_model_with_no_configuration_says_so, "test_a_code_model_with_no_configuration_says_so", 285);
-  run_test(test_a_meson_executable_is_its_targets_first_file, "test_a_meson_executable_is_its_targets_first_file", 305);
-  run_test(test_a_meson_executable_with_no_file_or_none_named_is_refused, "test_a_meson_executable_with_no_file_or_none_named_is_refused", 314);
-  run_test(test_meson_that_does_not_run_says_why, "test_meson_that_does_not_run_says_why", 325);
+  run_test(test_the_last_index_file_by_name_is_kept, "test_the_last_index_file_by_name_is_kept", 174);
+  run_test(test_an_index_file_whose_name_passes_the_room_of_a_name_is_passed_over, "test_an_index_file_whose_name_passes_the_room_of_a_name_is_passed_over", 185);
+  run_test(test_a_targets_file_is_the_first_artifact_that_is_no_debug_database_or_import_library, "test_a_targets_file_is_the_first_artifact_that_is_no_debug_database_or_import_library", 206);
+  run_test(test_a_configuration_not_in_the_model_takes_the_first_and_a_full_path_stays, "test_a_configuration_not_in_the_model_takes_the_first_and_a_full_path_stays", 213);
+  run_test(test_a_short_artifact_is_the_targets_file, "test_a_short_artifact_is_the_targets_file", 220);
+  run_test(test_a_target_the_model_does_not_name_is_refused, "test_a_target_the_model_does_not_name_is_refused", 227);
+  run_test(test_a_target_with_no_file_but_libraries_or_none_is_refused, "test_a_target_with_no_file_but_libraries_or_none_is_refused", 234);
+  run_test(test_a_target_file_that_is_not_there_cannot_be_read, "test_a_target_file_that_is_not_there_cannot_be_read", 244);
+  run_test(test_a_build_with_no_reply_folder_cannot_be_read, "test_a_build_with_no_reply_folder_cannot_be_read", 251);
+  run_test(test_a_reply_folder_with_no_index_is_no_reply, "test_a_reply_folder_with_no_index_is_no_reply", 257);
+  run_test(test_an_index_that_cannot_be_read_says_so, "test_an_index_that_cannot_be_read_says_so", 264);
+  run_test(test_an_index_with_no_code_model_says_so, "test_an_index_with_no_code_model_says_so", 272);
+  run_test(test_a_code_model_that_cannot_be_read_says_so, "test_a_code_model_that_cannot_be_read_says_so", 279);
+  run_test(test_a_code_model_with_no_configuration_says_so, "test_a_code_model_with_no_configuration_says_so", 286);
+  run_test(test_a_meson_executable_is_its_targets_first_file, "test_a_meson_executable_is_its_targets_first_file", 306);
+  run_test(test_a_meson_executable_with_no_file_or_none_named_is_refused, "test_a_meson_executable_with_no_file_or_none_named_is_refused", 315);
+  run_test(test_meson_that_does_not_run_says_why, "test_meson_that_does_not_run_says_why", 326);
 
   return UNITY_END();
 }

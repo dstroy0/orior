@@ -277,11 +277,37 @@ static unsigned int cross_set(const char *target)
 
 void test_a_rust_target_past_a_names_room_sets_no_variable_and_one_that_fits_does(void)
 {
+    // A Linux target of glibc sets one variable, the C compiler that zig gives, where zig is on the PATH. The search
+    // checks that a file of the program's name is there and runs none. A file of zig's name thus stands in, at the head
+    // of the PATH, on a machine with zig or none
+    static char s_kept[QUERY_ENVIRONMENT_MAX_LEN];
+    const int had_path = EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "PATH",
+                                    .value_out = s_kept, .capacity = sizeof(s_kept));
+    char folder[CLI_PATH_MAX_LEN];
+    cli_unity_folder("executables_jobs_zig", folder);
+    char program[CLI_NAME_MAX_LEN];
+    VerbaLinea named = {program, sizeof(program), 0ULL};
+    mmgr_line_put(&named, "zig");
+    mmgr_line_put(&named, g_cli_system_facts.program_end);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&named));
+    cli_unity_file(folder, program, "");
+    static char s_path[QUERY_ENVIRONMENT_MAX_LEN + CLI_PATH_MAX_LEN];
+    VerbaLinea path = {s_path, sizeof(s_path), 0ULL};
+    mmgr_line_put(&path, folder);
+    mmgr_line_ch(&path, g_platform_list_separator);
+    mmgr_line_put(&path, had_path ? s_kept : "");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&path));
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH", .value = s_path);
     static char s_target[CLI_NAME_MAX_LEN + 1u];
     memor.set(&(MemoriaCfg){.dst = s_target, .val = 't', .bytes = CLI_NAME_MAX_LEN});
     (void)memor.cpy(&(MemoriaCfg){.dst = s_target, .src = "aarch64-unknown-linux-gnu", .bytes = 25u});
-    TEST_ASSERT_EQUAL_UINT(0u, cross_set(s_target));
+    const unsigned int past = cross_set(s_target);
     s_target[CLI_NAME_MAX_LEN - 1u] = '\0';
-    TEST_ASSERT_GREATER_THAN_UINT(0u, cross_set(s_target));
-    TEST_ASSERT_GREATER_THAN_UINT(0u, cross_set("aarch64-unknown-linux-gnu"));
+    const unsigned int fits = cross_set(s_target);
+    const unsigned int plain = cross_set("aarch64-unknown-linux-gnu");
+    (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "PATH",
+                     .value = had_path ? s_kept : "");
+    TEST_ASSERT_EQUAL_UINT(0u, past);
+    TEST_ASSERT_EQUAL_UINT(1u, fits);
+    TEST_ASSERT_EQUAL_UINT(1u, plain);
 }

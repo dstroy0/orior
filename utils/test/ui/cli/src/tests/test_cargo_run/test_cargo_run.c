@@ -430,7 +430,13 @@ void test_a_drive_with_no_separator_reads_as_of_the_workspace_and_a_line_of_0_as
     s_lines[0] = "test at_top ... FAILED\n";
     scratch_written("cargo-0.out", "---- at_top stdout ----\nthread 'at_top' panicked at C:x.rs:0:1:\nboom\n");
     TEST_ASSERT_TRUE(started(s_supplied, 1u));
+    // The path is not whole, and it joins onto the workspace. On Windows the join keeps a path with a top as the path
+    // it names, and a drive is a top (cli_full). Elsewhere `C:` is a part of the name
+#if defined(_WIN32)
+    CLI_TEST_ASSERT_CONTAINS("\"message\":\"boom\",\"file\":\"C:x.rs\",\"line\":0", s_events);
+#else
     CLI_TEST_ASSERT_CONTAINS("\"message\":\"boom\",\"file\":\"crate/C:x.rs\",\"line\":0", s_events);
+#endif
 }
 
 void test_a_target_that_ran_no_test_fails_each_test_with_its_builds_first_error(void)
