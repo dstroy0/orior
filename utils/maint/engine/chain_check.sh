@@ -32,6 +32,8 @@
 #     in the register pass are apart, the shift up's (3, 4) among them.
 #   - `standing_check` holds one form located for the encodings that answer as it does. A turn outside its operands is
 #     its own. A bit of an operand, the key or the scheduler's word is another's. The set folded keeps the oldest.
+#   - `machine_kept_check` holds the machine file that a pass leaves to the one that it found. The gate's file takes
+#     its place, and no final run of the vendor's writer arranges it again.
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
 #     the archive's LZ4 blocks unpacked with one window, and the latencies gathered from the copies.
 #   - `tables_read_check` holds the vendor's instruction set read: the classes, their opcodes and fields, the fields
@@ -115,6 +117,8 @@ cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINU
     "$TOP/src/cu/transpiler/lstar/protocol/khw_learn/turning.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/standing_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/standing_check.c" \
     "$TOP/src/cu/transpiler/lstar/protocol/khw_learn/standing.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
+cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/machine_kept_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/machine_kept_check.c" \
+    "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/tables_funnel_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_funnel_check.c" \
     "$TOP/src/cu/transpiler/vendor_bin_layouts/nvidia/tables/funnel.c" "$TOP/includes/parsers/line_read.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/tables_read_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_read_check.c" \
@@ -214,6 +218,7 @@ fi
 "$OUT/frame_relation_check" || exit 1
 "$OUT/turning_check" || exit 1
 "$OUT/standing_check" || exit 1
+"$OUT/machine_kept_check" || exit 1
 "$OUT/tables_funnel_check" || exit 1
 "$OUT/tables_read_check" || exit 1
 "$OUT/constant_check" || exit 1

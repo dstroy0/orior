@@ -58,7 +58,8 @@
 // each pass writes grow on the movable tier
 const unsigned long long g_program_pool_bytes = 1ULL << 31u;
 
-int program_main(int count, char **word)
+// the passes of the program, which program_main runs. The result is the exit code of the program
+static int khw_learn_run(int count, char **word)
 {
     int split = 0;
     while ((split < count) && (!EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = word[split],
@@ -162,7 +163,9 @@ int program_main(int count, char **word)
         return 1;
     }
     // the file of the gate, written before the queries. The writer of the vendor sets out the places of the kernel, and
-    // the carrier reads the questions of every round against them
+    // the carrier reads the questions of every round against them. The machine file that the pass finds is kept first.
+    // A pass that finds none writes the first one
+    (void)khw_machine_kept(s_path);
     if (!khw_vendor_run("gate", KHW_FORMS_NAME))
     {
         return 1;
@@ -674,4 +677,23 @@ int program_main(int count, char **word)
         platform_line_out_ended();
     }
     return 0;
+}
+
+// The passes run, then the machine file settled. A discover, a turns and an enumeration have no final run of the
+// writer of the vendor. Such a pass leaves the file of the gate at the machine file. The program then files the
+// machine file again as the pass found it. Thus no pass leaves the places of the kernel as the machine file
+int program_main(int count, char **word)
+{
+    const int ended = khw_learn_run(count, word);
+    if (!khw_machine_settled(s_path))
+    {
+        VerbaLinea *const output_line = platform_line_out();
+        mmgr_line_put(output_line, "  khw_write: ");
+        mmgr_line_put(output_line, s_path);
+        mmgr_line_put(output_line, " could not be filed again as the pass found it");
+        mmgr_line_ch(output_line, '\n');
+        platform_line_out_ended();
+        return 1;
+    }
+    return ended;
 }

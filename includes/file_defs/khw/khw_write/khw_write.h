@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// khw_write.h: the .khw written: the bounds of a form, how far it has been queried, its places and the
-// types of its operands, the names the forms are passed under, what the part answered of one form, and
-// the forms read and written for the vendor's writer to arrange
+// khw_write.h: the .khw written. It holds the bounds of a form, its phase of query, its places and the types of its
+// operands. It holds the names that the writer passes the forms under, and what the part answered of one form. It also
+// holds the forms that the vendor's writer reads and arranges, and the machine file that a pass keeps
 #ifndef KHW_WRITE_H
 #define KHW_WRITE_H
 
@@ -118,6 +118,19 @@ int khw_answers_written(void);
 int khw_forms_work_written(void);
 int khw_vendor_run(const char *mode, const char *answers);
 unsigned int khw_forms_read(const char *name);
+
+// The machine file at `path` as the pass finds it, kept before the file of the gate takes its place. The result is 1,
+// or 0 where neither the run nor the disk holds it
+int khw_machine_kept(const char *path);
+
+// What a clean run of the writer of the vendor in `mode` left at the machine file. The final mode arranges the forms
+// that the part answered for. The gate mode and the costs mode put the places of the kernel there
+void khw_machine_arranged(const char *mode);
+
+// The machine file at `path` filed again as the pass found it. The call does this where the last run of the writer of
+// the vendor put the places of the kernel there. A pass that found no machine file files nothing. The result is 1, or
+// 0 where the bytes did not go in
+int khw_machine_settled(const char *path);
 const char *khw_relation_named(const KhwAnswered *answered, int with_reading, char *written, size_t room);
 int khw_runs_read(KhwAnswered *answered, const char *text);
 int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigned long long low,

@@ -62,11 +62,17 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
 
 // The writer of the vendor, run through the interface in `mode` (vendor_writer_run.h). It gets the part, the file to
 // write, the container layout, the table of the vendor and the answers file.
-// Its output goes to the run as KHW_MACHINE_NAME. The result is 1 where it ended clean
+// Its output goes to the run as KHW_MACHINE_NAME. A clean run records what the mode left at the machine file
+// (khw_machine_arranged). The result is 1 where it ended clean
 int khw_vendor_run(const char *mode, const char *answers)
 {
     const char *const command[] = {s_machine_writer, s_part, s_path, s_layout, s_mnemonics, answers, mode, NULL};
-    return vendor_writer_run(command, KHW_MACHINE_NAME, "khw_write", mode);
+    const int clean = vendor_writer_run(command, KHW_MACHINE_NAME, "khw_write", mode);
+    if (clean)
+    {
+        khw_machine_arranged(mode);
+    }
+    return clean;
 }
 
 // The forms read from the latest blob of `name` in the run into s_named. It is one of two:

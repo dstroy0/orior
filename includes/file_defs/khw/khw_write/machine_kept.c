@@ -1,0 +1,56 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// machine_kept.c: the machine file as a pass finds it, kept before the file of the gate takes its place. Where no final
+// run arranged it, the pass files it again as the pass ends
+#include "../../../platform/platform.h"
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "khw_write.h"
+
+// The bytes of the machine file as the pass found it. They stay where the run holds them, or in a cell that lives as
+// long as the process (qry_member_file_blob). Thus the pass takes no cell for them
+static const unsigned char *s_machine_kept = NULL;
+static unsigned long long s_machine_kept_size = 0ULL;
+
+// 1 where the last clean run of the writer of the vendor arranged the forms at the machine file. 0 where it put the
+// places of the kernel there
+static int s_machine_arranged = 0;
+
+int khw_machine_kept(const char *path)
+{
+    s_machine_kept = NULL;
+    s_machine_kept_size = 0ULL;
+    s_machine_arranged = 0;
+    if ((path == NULL) || !qry_member_file_blob(path, &s_machine_kept, &s_machine_kept_size))
+    {
+        s_machine_kept = NULL;
+        s_machine_kept_size = 0ULL;
+        return 0;
+    }
+    return 1;
+}
+
+// A mode that writes no machine file, as the kernel mode does, changes nothing
+void khw_machine_arranged(const char *mode)
+{
+    if (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "final",
+                   .ci = EMBED_FALSE))
+    {
+        s_machine_arranged = 1;
+    }
+    else if ((EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "gate",
+                         .ci = EMBED_FALSE)) ||
+             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = mode, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "costs",
+                         .ci = EMBED_FALSE)))
+    {
+        s_machine_arranged = 0;
+    }
+}
+
+int khw_machine_settled(const char *path)
+{
+    if ((s_machine_kept == NULL) || (path == NULL) || (s_machine_arranged != 0))
+    {
+        return 1;
+    }
+    return qry_member_written(path, s_machine_kept, s_machine_kept_size) != 0ULL;
+}
