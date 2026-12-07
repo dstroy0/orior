@@ -55,15 +55,20 @@ src:wiki-lightness}:
 \[
 J_{\mathrm{HK}} \;=\; J + (100 - J)\,\frac{C}{300}\,\left|\sin\!\left(\tfrac{h}{2} - 45^\circ\right)\right|.
 \]
-The gain depends on the hue through the sine term. The transform holds that term as a weight
-\(w(h)\), in a table of 64 entries over the hue turn. Each entry is the largest value of the term in
-its sixty-fourth of the turn. Thus the table never counts a hue low, and each entry is at most one
-unit.
+The gain depends on the hue through the hue factor \(|\sin(h/2 - 45^\circ)|\). The transform
+uses a weight \(w(h)\) of one unit at each hue. A unit bounds the hue factor of each color, and no
+smaller constant does: at \(h = 270^\circ\) the factor is one.
 
-The factor \((100 - J)/300\) gives one unit of depth for one unit of OKLab chroma at a depth of
-0.379. Each rung in use has a larger depth than that: the light ink is at 0.384 or more, and the
-dimmest dark rung at 0.50 or more. Thus a weight of one unit for each unit of chroma is an upper
-bound of the gain at each rung.
+A weight that changes with the hue needs a map from the OKLab hue of a rung to the hue of the
+term. That map is not a function of the hue alone. Over the sRGB gamut, the CIELAB hue of a color
+differs by up to 31\textdegree{} from the CIELAB hue of the same OKLab hue at \(L = 0.5\) and
+\(C = 0.08\). A table of 64 entries over that one slice falls below the factor for 16\% of the
+in-gamut colors. The unit weight needs no map.
+
+The rest of the term is the gain \((100 - J)\,C/300\). The transform counts it as one unit of depth
+for each unit of OKLab chroma. With CIELAB \(L^*\), \(C^*\) and \(h\) in place of \(J\), \(C\) and
+\(h\), a scan of 85{,}282 in-gamut colors at a depth of 0.384 or more gives a largest gain of 0.838
+of that count.
 
 The effective luminance of a rung is its depth plus its weighted radius:
 \[
@@ -88,7 +93,7 @@ Each scheme sets the ends of the helix and the ceiling from its ground:
  & Light scheme & Dark scheme \\
 \midrule
 Strongest token & 9:1 at most & 14:1 at most \\
-Dimmest token & the inverse of its dark source & 3:1 at least \\
+Dimmest token & 3:1 at least & 3:1 at least \\
 Ceiling & 3:1, the comfort threshold & 14:1, the glare cap \\
 Order of rungs & strongest first & dimmest first \\
 \bottomrule

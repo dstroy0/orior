@@ -4,13 +4,14 @@
 \section{The Lean 4 model}
 
 The model is in \texttt{theory/luminance\_ceiling}, a Lean 4 project~\cite{src:demoura2021}. It
-uses the natural numbers and no library past the core of Lean. Each value is a whole number of
-units of \(2^{-16}\), as in the C source of the editor. Thus the model and the code do the same
-integer arithmetic, and no step of the proof uses a real number.
+uses whole numbers and no library past the core of Lean. Each value of the helix is a whole number
+of units of \(2^{-16}\), as in the C source of the editor. No step of a proof uses a real number.
 
-The model has two modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
-\texttt{Inversion} states the contrast-kept relation, the effect of a preset and the witnesses. No
-proof uses \texttt{sorry}.
+The model has five modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
+\texttt{Inversion} states the contrast-kept relation, the effect of a preset and the witnesses.
+\texttt{Weight} proves the bound of the hue weight. \texttt{Gamut} proves the validity of the gamut
+reach. \texttt{Refinement} proves that the integer functions of the C source give the values of the
+model. No proof uses \texttt{sorry}.
 
 \section{Theorems}
 
@@ -32,6 +33,13 @@ Theorem & Statement \\
 \texttt{kept\_reverses} & The relation reverses the luminance order. \\
 \texttt{ladder\_inverse} & The two ladders are inverse. \\
 \texttt{effective\_ceiling\_monotone} & A lower ceiling never adds brightness. \\
+\texttt{unit\_bounds} & A unit bounds the hue factor of each color. \\
+\texttt{below\_unit\_fails} & No smaller constant bounds it. \\
+\texttt{gray\_inGamut} & Each gray from black to white is in sRGB. \\
+\texttt{reach\_valid} & The reach is in sRGB, and one step past it is not. \\
+\texttt{rise\_refines} & The C rise equals the model rise. \\
+\texttt{hue\_refines} & The C hue equals the model hue. \\
+\texttt{place\_ceiling} & The C helix meets the hypotheses of the ladder. \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -52,15 +60,59 @@ the cap. The strongest dark rung is at the cap. Its room under the ceiling is ze
 a gray. A witness states this property too. The editor shows the dark operators as a soft white for
 this reason.
 
+\section{The bound of the hue weight}
+
+The half-angle formula gives \(\sin^2(h/2 - 45^\circ) = (1 - \sin h)/2\). A color with the opponent
+axes \(a\) and \(b\) and the chroma \(c\) has \(\sin h = b/c\). Thus the square of the hue factor is
+\((c - b)/(2c)\), and the bound of a weight \(w\) becomes an inequality on whole numbers:
+\[
+U^2\,(c - b) \;\le\; 2\,c\,w^2 .
+\]
+Theorem \texttt{unit\_bounds} proves this inequality for \(w = U\) from \(a^2 + b^2 = c^2\) and
+\(c \ge 0\) alone. Thus it holds in each space of opponent axes, and it needs no map between hue
+spaces. Theorem \texttt{below\_unit\_fails} proves that each constant below a unit fails at
+\(b = -c\).
+
+\section{The gamut boundary}
+
+The model states the map from OKLab to linear sRGB with the matrices of
+Ottosson~\cite{src:ottosson2020}. Each coefficient has ten decimal places, and thus \(10^{10}\) times
+it is a whole number. The map and the in-gamut test are exact on whole numbers at a common scale.
+Each row of the second matrix adds to one, and thus each gray from black to white is in sRGB
+(\texttt{gray\_inGamut}).
+
+The C code halves the chroma interval \([0, 0.5]\) twenty times. Each midpoint is a multiple of
+\(2^{-21}\) below 0.5, and a single-precision float holds each such value with no error. Thus the
+midpoints of the float search are those of an integer search over \(2^{20}\) steps. The model proves
+two facts about that search. The result is a step that the test accepts, since the search starts at
+a gray. The next step is the top of the interval, or the test rejects it. Theorem
+\texttt{reach\_valid} combines these facts with \texttt{gray\_inGamut}. On each ray from a gray, the
+reach is in sRGB, and one step of \(2^{-21}\) past it is out of sRGB or at the cap.
+
+\section{The C implementation}
+
+Module \texttt{Refinement} states each integer function of the helix as C computes it. An
+\texttt{unsigned int} is a whole number modulo \(2^{32}\), and an \texttt{unsigned long long} one
+modulo \(2^{64}\). Each sum, product and cast is a step with its wrap. The theorems prove that no
+step wraps within the bounds that the C code keeps. Thus \texttt{palette\_helix\_rise},
+\texttt{palette\_helix\_depth} and \texttt{palette\_helix\_hue} give the values of the model.
+
+The C code builds the helix from the depth of the ink, the depth of the dimmest color and the count
+of rungs. It grows the span to one unit for each step, and it moves the ink down where the last
+rung would pass a depth of one. Theorems \texttt{place\_span}, \texttt{place\_unit} and
+\texttt{place\_ceiling} prove that this helix meets the hypotheses of \texttt{depth\_strict}. The
+dimmest color of each scheme has a contrast of 3:1 or more with the ground. Thus the dimmest depth
+is under the ceiling, as \texttt{place\_ceiling} needs.
+
 \section{What the model does not prove}
 
-The model proves the ceiling for each weight function. It does not prove that the table of 64
-weights is an upper bound of the CIECAM97C term. A numeric script computes each entry as the
-largest value of the term over its part of the turn. The depth bound of 0.379 in
-Chapter~\ref{chap:helix} is also numeric.
+The model does not state the error of single-precision arithmetic. The in-gamut test of the C code
+accepts a channel past the edge by \(10^{-5}\) of the largest channel. The room, the shell and the
+final color are float values with no proof.
 
-The model does not state the sRGB gamut. The code finds the reach by a binary search in single
-precision. A check in the test suite measures that search against a reference in double precision.
+Chapter~\ref{chap:helix} gives the gain of the Helmholtz--Kohlrausch term in units of depth as a
+measurement. The search finds a step where the ray leaves the gamut, but the proof does not make it
+the first such step. The scan in the next section finds no ray that leaves the gamut twice.
 
 \section{The gamut reach check}
 

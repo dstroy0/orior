@@ -15,8 +15,8 @@ the most first. Each distinct color is one rung. Rung `i` of `count` gets three 
   fills the room below `ceiling`.
 
 A saturated color looks lighter than a gray of its luminance. `weight` gives the lightness that a unit of chroma adds
-at a hue, in units of 2^-16. The effective luminance of a rung is its depth and its radius times its weight. The
-ceiling is the comfort threshold of the scheme.
+at a hue, in units of 2^-16. `palette.c` gives a unit at every hue. The effective luminance of a rung is its depth and
+its radius times its weight. The ceiling is the comfort threshold of the scheme.
 
 In the light scheme the strongest color is the darkest, and it is the first rung. The ceiling is the lightest that a
 rung of text looks: a contrast of 3 with the light ground. In the dark scheme the strongest color is the lightest. The
@@ -39,7 +39,7 @@ The theorems:
 - `hue_step`. Each rung turns from the rung before it by the golden step. The angle and the depth thus go up together.
 - `part_floor` and `part_within`. A color's part is `floor` at the least and a unit at the most.
 - `radius_held`. A rung's radius is at most the chroma that sRGB holds there. Thus each rung is a color of sRGB.
-- `weight_within`. The weight of `palette.c` is a unit at the most at every hue.
+- `weight_within`. The weight of `palette.c` is a unit at every hue, and thus a unit at the most.
 - `luminance_ceiling`. The effective luminance of every rung is at most `ceiling`. This holds for every helix, every
   reach, share and part, and every weight. Thus no terms of a scheme put a rung over the comfort threshold.
 - `dark_within` and `dark_turn`. Each dark rung is a rung of the helix, and reading twice gives the rung back.
@@ -343,26 +343,11 @@ theorem dark_luminance_ceiling (h : Helix) (rung reach share part : Nat) (weight
         (hue h (dark h rung)) ≤ h.ceiling :=
   luminance_ceiling h (dark h rung) reach share part weight
 
-/-- The weight of `palette.c` at 64 hues, in units of 2^-16. Entry `i` is the largest of CIECAM97C's hue term
-`|sin(h / 2 - 45°)|` over the sixty-fourth `i` of the OKLab turn, with `h` the CIELAB hue there. -/
-def weights : List Nat :=
-  [46435, 43458, 41217, 37721, 34757, 31276, 28445, 25095, 22379, 19423, 16486, 13971, 10881, 8455, 6308, 3735,
-   2051, 4876, 7241, 10540, 13570, 16808, 19817, 23386, 26584, 29756, 32865, 35697, 38580, 41045, 43694, 46258,
-   48725, 50651, 53459, 55745, 57483, 59556, 61105, 62459, 63846, 64660, 65136, 65455, 65536, 65536, 65462, 65267,
-   65031, 64640, 64178, 63716, 63073, 62521, 61805, 61016, 60247, 59057, 58012, 56635, 54787, 53209, 51330, 49007]
-
-/-- The weight at the hue `hue`: the weight of the sixty-fourth of the turn that holds it. -/
-def weight (hue : Nat) : Nat := weights.getD (hue % turn * 64 / turn) 0
-
-/-- Each of the 64 weights is a unit at the most. -/
-theorem weights_within : ∀ at_, at_ < 64 → weights.getD at_ 0 ≤ unit := by decide
+/-- The weight of `palette.c` at every hue: a unit. `LuminanceCeiling.Weight` proves that a unit is at the least the
+hue factor of CIECAM97C at every hue, and that no smaller constant is. -/
+def weight (_hue : Nat) : Nat := unit
 
 /-- The weight of `palette.c` is a unit at the most at every hue. -/
-theorem weight_within (hue : Nat) : weight hue ≤ unit := by
-  unfold weight
-  apply weights_within
-  have := Nat.mod_lt hue (show 0 < turn by decide)
-  unfold turn at *
-  omega
+theorem weight_within (hue : Nat) : weight hue ≤ unit := Nat.le_refl unit
 
 end LuminanceCeiling.Helix

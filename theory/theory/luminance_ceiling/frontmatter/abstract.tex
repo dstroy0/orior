@@ -13,8 +13,8 @@ its relative luminance. The golden angle sets its hue angle, and the sRGB gamut 
 chroma.
 
 \textbf{The bound.} The transform holds each color under a luminance ceiling. The ceiling counts
-the Helmholtz--Kohlrausch effect, the added brightness of a saturated color, through a hue weight
-from CIECAM97C. In the dark scheme the ceiling is a glare cap of 14:1. In the light scheme it keeps
+the Helmholtz--Kohlrausch effect, the added brightness of a saturated color. Its weight is the
+least constant upper bound of the CIECAM97C hue factor. In the dark scheme the ceiling is a glare cap of 14:1. In the light scheme it keeps
 each token at 3:1 or more against the background. A preset moves the ceiling, and the transform
 makes the spread again.
 
@@ -23,7 +23,8 @@ contrast maps each dark color to one light color with the same contrast against 
 background. The map reverses the luminance order and keeps the contrast order.
 
 \textbf{Proofs and measurements.} Lean 4 proves the ceiling, the inverse, the order of
-the rungs and the monotone effect of a preset. Witness theorems show that each hypothesis holds for
-the colors that the editor uses. A numeric check measures the gamut boundary lookup against a
-reference in double precision. The last chapter proposes a link to an ambient light sensor. It
-states hypotheses for a user study, and no part of that chapter has a measurement.
+the rungs and the monotone effect of a preset. It proves the bound of the hue weight and the
+validity of the gamut boundary search. It also proves that the integer functions of the C source
+give the values of the model. Witness theorems show that each hypothesis holds for the colors that
+the editor uses. The gain of the hue term and the float error are measurements. The last chapter
+proposes a link to an ambient light sensor, and states hypotheses for a user study.

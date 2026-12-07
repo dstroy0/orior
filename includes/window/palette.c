@@ -516,11 +516,9 @@ static unsigned int palette_encoded(float light)
 #define PALETTE_FLOOR 0.35f
 // A rung has a contrast of PALETTE_COMFORT with the ground at the least. In the light scheme this is the comfort
 // threshold of the effective luminance. In the dark scheme it is the floor of the dimmest rung. The glare cap of the
-// dark scheme is the comfort threshold there: no rung looks to have a contrast past PALETTE_GLARE with the ground. The
-// table of hue weights has PALETTE_WEIGHTS entries round the turn
+// dark scheme is the comfort threshold there: no rung looks to have a contrast past PALETTE_GLARE with the ground
 #define PALETTE_COMFORT 3.0f
 #define PALETTE_GLARE 14.0f
-#define PALETTE_WEIGHTS 64u
 
 // One color in OKLab: its lightness, then its two axes of hue and chroma
 typedef struct
@@ -689,27 +687,6 @@ static unsigned int palette_helix_depth(const PaletteHelix *helix, unsigned int 
     return (rise < helix->ceiling) ? rise : helix->ceiling;
 }
 
-// The weight of 64 hues in units of 2^-16, as `weights` of the Lean model gives them. Entry `i` is the largest of
-// CIECAM97C's hue term `|sin(h / 2 - 45 deg)|` over the sixty-fourth `i` of the OKLab turn. `h` is the CIELAB hue
-// there. The term times `(100 - J) / 300` is the lightness that a unit of chroma adds.
-//
-// That gain is a unit of depth for a unit of OKLab chroma at a depth of 0.379. Each rung of a helix is deeper than
-// that, and thus the weight never counts low. The light ink is at 0.384 at the least, and the dimmest dark rung at 0.50
-static const unsigned int s_palette_weight[PALETTE_WEIGHTS] = {
-    46435u, 43458u, 41217u, 37721u, 34757u, 31276u, 28445u, 25095u, 22379u, 19423u, 16486u, 13971u, 10881u,
-    8455u,  6308u,  3735u,  2051u,  4876u,  7241u,  10540u, 13570u, 16808u, 19817u, 23386u, 26584u, 29756u,
-    32865u, 35697u, 38580u, 41045u, 43694u, 46258u, 48725u, 50651u, 53459u, 55745u, 57483u, 59556u, 61105u,
-    62459u, 63846u, 64660u, 65136u, 65455u, 65536u, 65536u, 65462u, 65267u, 65031u, 64640u, 64178u, 63716u,
-    63073u, 62521u, 61805u, 61016u, 60247u, 59057u, 58012u, 56635u, 54787u, 53209u, 51330u, 49007u,
-};
-
-// the weight of the hue `hue` in units of a turn: the weight of the sixty-fourth of the turn that holds it
-static unsigned int palette_weight(unsigned int hue)
-{
-    // the product is under 2^23, and the quotient is under PALETTE_WEIGHTS
-    return s_palette_weight[((hue % PALETTE_TURN) * PALETTE_WEIGHTS) / PALETTE_TURN];
-}
-
 // the hue of rung `rung`, in units of a turn of PALETTE_TURN
 static unsigned int palette_helix_hue(const PaletteHelix *helix, unsigned int rung)
 {
@@ -825,15 +802,17 @@ typedef struct
 } PaletteHelixEnds;
 
 // The ends of the helix of the light scheme. The strongest color keeps its contrast with the ground up to
-// PALETTE_INK_CONTRAST, and the dimmest color keeps its own. The ceiling is the comfort threshold, a contrast of
-// PALETTE_COMFORT with the light ground. The first rung of the Lean helix is the strongest
+// PALETTE_INK_CONTRAST. The dimmest color keeps its own, and a contrast of PALETTE_COMFORT at the least. The ceiling is
+// the comfort threshold, a contrast of PALETTE_COMFORT with the light ground. Thus the dimmest rung is under the
+// ceiling, as the theorem place_ceiling asks. The first rung of the Lean helix is the strongest
 static PaletteHelixEnds palette_helix_light(float strongest, float dimmest)
 {
     const float ground_dark = palette_color_luminance(s_dark.background_fill) + 0.05f;
     const float held = (ground_dark * PALETTE_INK_CONTRAST) - 0.05f;
+    const float comfort = (ground_dark * PALETTE_COMFORT) - 0.05f;
     const PaletteHelixEnds ends = {palette_luminance_kept((strongest < held) ? strongest : held),
-                                   palette_luminance_kept(dimmest),
-                                   palette_luminance_kept((ground_dark * PALETTE_COMFORT) - 0.05f), 0};
+                                   palette_luminance_kept((dimmest > comfort) ? dimmest : comfort),
+                                   palette_luminance_kept(comfort), 0};
     return ends;
 }
 
@@ -916,9 +895,11 @@ static void palette_helix_place(const GuiColor *dark, GuiColor *placed_color, un
         const float share = PALETTE_SHARE * (PALETTE_FLOOR + ((1.0f - PALETTE_FLOOR) * own));
         const unsigned int depth = palette_helix_depth(&helix, rung[at]);
         const unsigned int hue = palette_helix_hue(&helix, rung[at]);
-        const unsigned int weight = palette_weight(hue);
-        // the room of the theorem luminance_ceiling: the chroma whose weighed lightness fills the depth to the ceiling
-        const float room = (weight > 0u) ? ((float)(ceiling - depth) / (float)weight) : PALETTE_REACH;
+        // The room of the theorem luminance_ceiling: the chroma whose weighed lightness fills the depth to the ceiling.
+        // The weight is a unit at each hue, and the theorem unit_bounds proves that a unit bounds the hue factor of
+        // CIECAM97C. The gain of that term is at most 0.838 of a unit of depth for each unit of OKLab chroma. That
+        // value is a measurement over the gamut at the depths of the rungs, and not a proof
+        const float room = (float)(ceiling - depth) / (float)PALETTE_UNIT;
         float linear[3];
         palette_shell_linear((float)depth / (float)PALETTE_UNIT, ((float)hue / (float)PALETTE_TURN) * PALETTE_TAU,
                              share, room, linear);
