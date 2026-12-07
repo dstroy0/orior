@@ -62,7 +62,8 @@ int query_learn_step_read(const QueryLearnWordsCtx *args)
         if (args->count >= 2u)
         {
             char *end = NULL;
-            const unsigned long rounds = (unsigned long)EMBED_CALL(
+            // the count read whole: an unsigned long is 32 bits on Windows, and it would cut a count past them
+            const unsigned long long rounds = (unsigned long long)EMBED_CALL(
                 cellul.to_ulong_in, TransfiguroCfg, .src = args->words[1], .end = (const char **)(&end), .base = 10);
             if ((end == args->words[1]) || (*end != '\0') || (rounds > 0xffffffffULL))
             {
