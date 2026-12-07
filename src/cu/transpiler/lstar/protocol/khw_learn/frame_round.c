@@ -157,33 +157,65 @@ static void khw_variant_added(KhwVariant *variants, unsigned int *count, unsigne
     *count += 1u;
 }
 
-// The variants of `variants` from `first` to `last`, read from the carried round at their places in `pooled_at`. The
-// first variant of a place to answer a frame relation stays as a form of the working set, and its place goes into
-// `retained_place`. Where `discover` is not 0, it is a discovered form. Else the call queries its fields. The return is
-// the count kept
-static unsigned int khw_frame_variants_read(unsigned int first, unsigned int last, int discover,
-                                            const KhwVariant *variants, const unsigned int *pooled_at,
-                                            unsigned int *retained_place)
+// the max questions of a frame round. Each takes the rows of FRAME_CASES cases
+#define KHW_FRAME_ROUND_QUESTIONS (KHW_ROUND_ROWS / FRAME_CASES)
+
+// one variant that answered a frame relation in the carried round: the form that it answered, and its place in the
+// variants
+typedef struct
+{
+    KhwAnswered form;
+    unsigned int variant;
+} KhwFrameRead;
+
+// The variants of `variants` from `first` to `last`, read from the carried round at their places in `pooled_at`, into
+// `read`. Each variant that answers a frame relation goes into `read`, in its order. The call does not read a variant
+// of the place `retained_place`, or one that the round did not take. It does not read a variant that the working set
+// holds already. It reads the other variants of the place, each an encoding of its own. The return is the count read
+static unsigned int khw_frame_variants_read(unsigned int first, unsigned int last, const KhwVariant *variants,
+                                            const unsigned int *pooled_at, unsigned int retained_place,
+                                            KhwFrameRead *read)
+{
+    unsigned int count = 0u;
+    for (unsigned int at = first; (at < last) && (count < KHW_FRAME_ROUND_QUESTIONS); at += 1u)
+    {
+        if ((variants[at].place == retained_place) || (pooled_at[at] >= SCHEDULER_ROUND_MAX) ||
+            khw_named_already(variants[at].low, variants[at].high))
+        {
+            continue;
+        }
+        KhwFrameRead *const entry = &read[count];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &entry->form, .bytes = sizeof(entry->form), .val = 0);
+        entry->form.low = variants[at].low;
+        entry->form.high = variants[at].high;
+        if (!khw_frame_of(&s_pool[pooled_at[at]], &entry->form))
+        {
+            continue;
+        }
+        entry->variant = at;
+        count += 1u;
+    }
+    return count;
+}
+
+// The variants of `read`, `count` of them, that the round answered, in their order. The first of a place to enter
+// stays as a form of the working set, and its place goes into `retained_place`. Where `discover` is not 0, it is a
+// discovered form. Else the call queries its fields. Their rounds take the rows of the round, and the call reads the
+// round whole first. The return is the count kept
+static unsigned int khw_frame_variants_named(const KhwFrameRead *read, unsigned int count, int discover,
+                                             const KhwVariant *variants, unsigned int *retained_place)
 {
     unsigned int retained = 0u;
-    for (unsigned int at = first; (at < last) && (s_names < KHW_FORMS); at += 1u)
+    for (unsigned int each = 0u; (each < count) && (s_names < KHW_FORMS); each += 1u)
     {
-        if ((variants[at].place == *retained_place) || (pooled_at[at] >= SCHEDULER_ROUND_MAX))
+        const unsigned int at = read[each].variant;
+        if ((variants[at].place == *retained_place) || khw_named_already(variants[at].low, variants[at].high))
         {
             continue;
         }
-        // the call reads no further a variant that the working set already holds. It reads the other variants of the
-        // place, each an encoding of its own. The first of them to answer a relation is the form of the place
-        if (khw_named_already(variants[at].low, variants[at].high))
-        {
-            continue;
-        }
-        KhwAnswered form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
-        form.low = variants[at].low;
-        form.high = variants[at].high;
+        KhwAnswered form = read[each].form;
         // a variant the set's form answers for already, a turn of it, is that form, and enters nowhere
-        if (!khw_frame_of(&s_pool[pooled_at[at]], &form) || khw_form_was_for(s_named, s_names, &form))
+        if (khw_form_was_for(s_named, s_names, &form))
         {
             continue;
         }
@@ -245,6 +277,7 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover)
 {
     static KhwVariant s_variants[2u * KHW_PLACES * KHW_VARIANTS_A_PLACE];
     static unsigned int s_pooled_at[2u * KHW_PLACES * KHW_VARIANTS_A_PLACE];
+    static KhwFrameRead s_read[KHW_FRAME_ROUND_QUESTIONS];
     unsigned int variants = 0u;
     KhwFrameFields fields;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &fields, .bytes = sizeof(fields), .val = 0);
@@ -304,8 +337,10 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover)
         {
             khw_frame_nothing_read(&s_pool[nothing_at]);
         }
-        retained += khw_frame_variants_read(first, last, discover, s_variants, s_pooled_at, &retained_place);
+        // the round read whole, then emptied before the fields of its forms take rows of their own
+        const unsigned int read = khw_frame_variants_read(first, last, s_variants, s_pooled_at, retained_place, s_read);
         khw_round_emptied();
+        retained += khw_frame_variants_named(s_read, read, discover, s_variants, &retained_place);
         first = last;
     } while (first < variants);
     return retained;

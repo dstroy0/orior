@@ -37,6 +37,8 @@
 #   - `relation_check` holds the relation of a form, from the plain read and the guarded read. A predicate relation
 #     that the guarded read answers replaces a copy of the second word that the plain read answers. The predicate runs
 #     of a form in the part's .khw give the bits where the guarded read writes P0 and PT.
+#   - `frame_round_check` holds the frame round of a pass that does not discover, in a run of its own. The check's
+#     carrier answers a lane place and a block place, and the round keeps both as forms.
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
 #     the archive's LZ4 blocks unpacked with one window, and the latencies gathered from the copies.
 #   - `tables_read_check` holds the vendor's instruction set read: the classes, their opcodes and fields, the fields
@@ -126,6 +128,15 @@ for source in "$TOP"/src/cu/transpiler/lstar/protocol/khw_learn/*.c; do
     [ "$(basename "$source")" = khw_learn.c ] || TEACHER+=("$source")
 done
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/relation_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/relation_check.c" \
+    -I "$TOP/src/cu/transpiler/lstar/protocol/teacher" -I "$TOP/src/cu/transpiler/lstar/protocol/query" \
+    -I "$TOP/src/cu/transpiler/lstar/protocol/gate" -I "$TOP/src/cu/transpiler/lstar/protocol/order" \
+    "${TEACHER[@]}" "$TOP"/includes/file_defs/khw/khw_write/*.c "$TOP/includes/file_defs/vendor_writer_run.c" \
+    "$TOP"/src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c "$TOP"/src/cu/transpiler/lstar/protocol/overseer/*.c \
+    "$TOP/src/cu/transpiler/lstar/protocol/query/answer_read.c" "$TOP/src/cu/transpiler/lstar/protocol/gate/survivors.c" \
+    "$TOP/src/cu/transpiler/lstar/protocol/order/scheduler.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" \
+    "$TOP/src/cu/transpiler/lstar/interface/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" \
+    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
+cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/frame_round_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/frame_round_check.c" \
     -I "$TOP/src/cu/transpiler/lstar/protocol/teacher" -I "$TOP/src/cu/transpiler/lstar/protocol/query" \
     -I "$TOP/src/cu/transpiler/lstar/protocol/gate" -I "$TOP/src/cu/transpiler/lstar/protocol/order" \
     "${TEACHER[@]}" "$TOP"/includes/file_defs/khw/khw_write/*.c "$TOP/includes/file_defs/vendor_writer_run.c" \
@@ -282,6 +293,17 @@ bash "$TOP/utils/test/src/cu/types/file_defs/kdecode_check.sh" "$newest_run" || 
     [ -f "$SCHEDULER_CARRIER.exe" ] && SCHEDULER_CARRIER="$SCHEDULER_CARRIER.exe"
     command -v cygpath > /dev/null && SCHEDULER_CARRIER="$(cygpath -m "$SCHEDULER_CARRIER")"
     "$OUT/scheduler_check" "$OUT/scheduler_check.dry" "$SCHEDULER_CARRIER"
+) || exit 1
+# the frame round's check in a run of its own, on the check's carrier that answers the frame, ended with the subshell
+(
+    source "$TOP/src/cu/transpiler/lstar/protocol/qry_run.sh"
+    qry_writer_built "$OUT"
+    unset QRY
+    run_started "$OUT/frame_round_runs"
+    FRAME_CARRIER="$OUT/overseer_carrier"
+    [ -f "$FRAME_CARRIER.exe" ] && FRAME_CARRIER="$FRAME_CARRIER.exe"
+    command -v cygpath > /dev/null && FRAME_CARRIER="$(cygpath -m "$FRAME_CARRIER")"
+    "$OUT/frame_round_check" "$FRAME_CARRIER"
 ) || exit 1
 # the overseer's check in a run of its own, whose writer takes the round the teacher passes critical, ended with the
 # subshell

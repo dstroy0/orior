@@ -1111,7 +1111,6 @@ utils/test/src/cu/transpiler/lstar/protocol/chain_check.c	8
 utils/test/src/cu/transpiler/lstar/protocol/frame_check.c	14
 utils/test/src/cu/transpiler/lstar/protocol/hadamard_order_check.c	11
 utils/test/src/cu/transpiler/lstar/protocol/host_entry_check.c	6
-utils/test/src/cu/transpiler/lstar/protocol/overseer_carrier.c	18
 utils/test/src/cu/transpiler/lstar/protocol/overseer_check.c	34
 utils/test/src/cu/transpiler/lstar/protocol/query_descent.h	23
 utils/test/src/cu/transpiler/lstar/protocol/query_interface_check.c	7
