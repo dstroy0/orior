@@ -2,13 +2,16 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/platform/platform.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/query/src/tools/tools_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_every_role_has_a_readable_name(void);
+extern void test_a_file_without_the_systems_ending_is_not_the_program(void);
 extern void test_a_cl_past_the_room_given_is_not_found(void);
 
 
@@ -81,6 +84,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_every_role_has_a_readable_name");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_without_the_systems_ending_is_not_the_program");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_cl_past_the_room_given_is_not_found");
       UNITY_PRINT_EOL();
       return 0;
@@ -89,8 +94,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/tools/test_query_programs/test_query_programs.c");
-  run_test(test_every_role_has_a_readable_name, "test_every_role_has_a_readable_name", 28);
-  run_test(test_a_cl_past_the_room_given_is_not_found, "test_a_cl_past_the_room_given_is_not_found", 42);
+  run_test(test_every_role_has_a_readable_name, "test_every_role_has_a_readable_name", 27);
+  run_test(test_a_file_without_the_systems_ending_is_not_the_program, "test_a_file_without_the_systems_ending_is_not_the_program", 44);
+  run_test(test_a_cl_past_the_room_given_is_not_found, "test_a_cl_past_the_room_given_is_not_found", 75);
 
   return UNITY_END();
 }

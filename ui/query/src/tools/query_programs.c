@@ -43,25 +43,15 @@ typedef struct
     QueryClWalk *walk;
     unsigned int depth;
 } ProgramsCtx;
-// `name` as a program in `folder`, as named or with the ending a program's name takes on this system, where it is
-// there, written into `path`: 1, or 0
+// `name` as a program in `folder`, with the ending that a program's name takes on this system, where it is there,
+// written into `path`: 1, or 0.
+//
+// Where the system gives a program an ending, a file without the ending is not a program. Docker for Windows puts a
+// shell script `docker` beside `docker.exe`, and Windows cannot start the script
 EMBED_INLINE int query_in_folder(const ProgramsCtx *args)
 {
     char *path = args->path;
     VerbaLinea line = {path, args->capacity, 0ULL};
-    mmgr_line_put_n(&line, args->folder, args->folder_length);
-    mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
-    mmgr_line_put(&line, args->name);
-    if ((mmgr_line_finish(&line) != 0ULL) &&
-        EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path))
-    {
-        return 1;
-    }
-    if (g_cli_system_facts.program_end[0] == '\0')
-    {
-        return 0;
-    }
-    line.at = 0ULL;
     mmgr_line_put_n(&line, args->folder, args->folder_length);
     mmgr_line_ch(&line, QUERY_FOLDER_SEPARATOR);
     mmgr_line_put(&line, args->name);

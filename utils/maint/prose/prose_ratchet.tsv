@@ -1527,7 +1527,6 @@ utils/test/ui/query/src/runs/test_run_folder/test_run_folder.c	8
 utils/test/ui/query/src/runs/test_writer/test_writer.c	9
 utils/test/ui/query/src/test_commands_list/test_commands_list.c	10
 utils/test/ui/query/src/test_query_commands/test_query_commands.c	10
-utils/test/ui/query/src/tools/test_query_programs/test_query_programs.c	7
 utils/test/ui/query/src/tools/test_tools/test_tools.c	6
 utils/test/window_cpu.ps1	1
 utils/test/window_host_probe.sh	3
