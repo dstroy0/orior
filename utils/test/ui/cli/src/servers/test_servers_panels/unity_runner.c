@@ -6,11 +6,17 @@
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/editor/view.h"
+#include "ui/cli/src/servers/servers_panels_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_the_definition_is_the_declaration_the_hover_shows_first(void);
+extern void test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes(void);
+extern void test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further(void);
+extern void test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not(void);
+extern void test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes(void);
+extern void test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii(void);
 
 
 /*=======Mock Management=====*/
@@ -82,13 +88,28 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_definition_is_the_declaration_the_hover_shows_first");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_panels/test_servers_panels.c");
-  run_test(test_the_definition_is_the_declaration_the_hover_shows_first, "test_the_definition_is_the_declaration_the_hover_shows_first", 78);
+  run_test(test_the_definition_is_the_declaration_the_hover_shows_first, "test_the_definition_is_the_declaration_the_hover_shows_first", 79);
+  run_test(test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes, "test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes", 115);
+  run_test(test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further, "test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further", 152);
+  run_test(test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not, "test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not", 201);
+  run_test(test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes, "test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes", 271);
+  run_test(test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii, "test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii", 314);
 
   return UNITY_END();
 }

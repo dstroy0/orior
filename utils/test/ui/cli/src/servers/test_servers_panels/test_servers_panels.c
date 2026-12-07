@@ -14,6 +14,7 @@
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/editor/view.h"
+#include "ui/cli/src/servers/servers_panels_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
 static const char s_shape_text[] = "#ifndef SHAPE_H\n#define SHAPE_H\nint area(int side);\n#define SIDES 4\n#endif\n";
@@ -97,4 +98,225 @@ void test_the_definition_is_the_declaration_the_hover_shows_first(void)
                                                                                 .path_out = path,
                                                                                 .line_out = &line,
                                                                                 .col_out = &col}));
+}
+
+// ---- the snippet's text, the list's scroll, its items and their rank ----
+
+// the text that the snippet `snippet` inserts
+static const char *snippet_text(const char *snippet)
+{
+    static char s_inserted[256];
+    VerbaLinea out = {s_inserted, sizeof(s_inserted), 0ULL};
+    panels_snippet_write(&(PanelsCtx){.text = snippet, .length = CLI_UNITY_LENGTH(snippet), .out = &out});
+    (void)mmgr_line_finish(&out);
+    return s_inserted;
+}
+
+void test_a_snippet_inserts_its_placeholders_and_first_choices_and_its_escaped_bytes(void)
+{
+    TEST_ASSERT_EQUAL_STRING("plain", snippet_text("plain"));
+    TEST_ASSERT_EQUAL_STRING("a$b", snippet_text("a\\$b"));
+    TEST_ASSERT_EQUAL_STRING("end\\", snippet_text("end\\"));
+    // a bare stop gives nothing, at the end too
+    TEST_ASSERT_EQUAL_STRING("xy", snippet_text("x$1y"));
+    TEST_ASSERT_EQUAL_STRING("x", snippet_text("x$"));
+    TEST_ASSERT_EQUAL_STRING("z", snippet_text("${1}z"));
+    TEST_ASSERT_EQUAL_STRING("", snippet_text("${x}"));
+    // a placeholder gives its text, the stops inside it theirs, and its escaped bytes themselves
+    TEST_ASSERT_EQUAL_STRING("phz", snippet_text("${1:ph}z"));
+    TEST_ASSERT_EQUAL_STRING("abcd", snippet_text("${1:a${2:b}c}d"));
+    TEST_ASSERT_EQUAL_STRING("a}bc", snippet_text("${1:a\\}b}c"));
+    TEST_ASSERT_EQUAL_STRING("a$bc", snippet_text("${1:a$b}c"));
+    // a placeholder the text ends inside gives what it has
+    TEST_ASSERT_EQUAL_STRING("ab", snippet_text("${1:ab"));
+    TEST_ASSERT_EQUAL_STRING("a\\", snippet_text("${1:a\\"));
+    TEST_ASSERT_EQUAL_STRING("a$", snippet_text("${1:a$"));
+    TEST_ASSERT_EQUAL_STRING("a", snippet_text("${1:a${"));
+    TEST_ASSERT_EQUAL_STRING("a", snippet_text("${1:a${2:"));
+    // choices give the first, where the text ends inside them too
+    TEST_ASSERT_EQUAL_STRING("onex", snippet_text("${1|one,two|}x"));
+    TEST_ASSERT_EQUAL_STRING("one", snippet_text("${1|one"));
+}
+
+// the first row displayed for the row chosen `chosen` of `count`, the first row `first` before
+static unsigned int scrolled(unsigned int chosen, unsigned int first, unsigned int count)
+{
+    PanelsListHead head = {0};
+    head.chosen = chosen;
+    head.first = first;
+    head.count = count;
+    panels_completion_scrolled(&(PanelsCtx){.head = &head});
+    return head.first;
+}
+
+void test_the_list_scrolls_as_far_as_the_row_chosen_needs_and_no_further(void)
+{
+    TEST_ASSERT_EQUAL_UINT(2u, scrolled(2u, 5u, 30u));
+    TEST_ASSERT_EQUAL_UINT(6u, scrolled(15u, 0u, 30u));
+    TEST_ASSERT_EQUAL_UINT(4u, scrolled(5u, 4u, 30u));
+    TEST_ASSERT_EQUAL_UINT(20u, scrolled(29u, 0u, 30u));
+    // a list of no more rows than it displays shows its first
+    TEST_ASSERT_EQUAL_UINT(0u, scrolled(3u, 3u, 8u));
+}
+
+// the list's cell, its head kept apart as the panels keep it
+static const CarcerMovableEntry *s_list;
+static PanelsListHead s_head;
+
+static void list_begun(void)
+{
+    if (s_list == NULL)
+    {
+        s_list = g_platform_guard->movable_buf_alloc(sizeof(PanelsCompletion), g_cli_servers_owner);
+        TEST_ASSERT_NOT_NULL(s_list);
+    }
+    memor.set(&(MemoriaCfg){.dst = &s_head, .val = 0, .bytes = sizeof(s_head)});
+}
+
+// an item of `label` put on the list, its type, detail and insert short
+static int item_put(const char *label)
+{
+    return panels_item_put(&(PanelsCtx){.list = s_list,
+                                        .head = &s_head,
+                                        .text = label,
+                                        .length = CLI_UNITY_LENGTH(label),
+                                        .type = "fn",
+                                        .detail = "d",
+                                        .insert = "alpha()",
+                                        .insert_length = 7u});
+}
+
+// the item at `at` read out of the list's cell
+static PanelsItem item_at(unsigned int at)
+{
+    PanelsItem item;
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_list,
+                            .offset = offsetof(PanelsCompletion, item) + ((unsigned long long)at * sizeof(item)),
+                            .dst = &item,
+                            .bytes = sizeof(item)});
+    return item;
+}
+
+void test_an_item_goes_on_the_list_where_its_texts_have_room_and_leaves_the_text_as_it_was_where_not(void)
+{
+    list_begun();
+    TEST_ASSERT_TRUE(item_put("Alpha"));
+    TEST_ASSERT_EQUAL_UINT(1u, s_head.items);
+    TEST_ASSERT_EQUAL_UINT(5u, item_at(0u).label_length);
+    TEST_ASSERT_EQUAL_UINT(7u, item_at(0u).insert_length);
+    // the put cuts a label past its max to it, and an insert of no bytes puts its end only
+    static char s_long[CLI_PANELS_LABEL_MAX + 8u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'L', .bytes = sizeof(s_long) - 1u});
+    TEST_ASSERT_TRUE(panels_item_put(&(PanelsCtx){.list = s_list,
+                                                  .head = &s_head,
+                                                  .text = s_long,
+                                                  .length = sizeof(s_long) - 1u,
+                                                  .type = "",
+                                                  .detail = "",
+                                                  .insert = "",
+                                                  .insert_length = 0u}));
+    TEST_ASSERT_EQUAL_UINT(CLI_PANELS_LABEL_MAX - 1u, item_at(1u).label_length);
+    TEST_ASSERT_EQUAL_UINT(0u, item_at(1u).insert_length);
+    // an item with no label goes on with none
+    TEST_ASSERT_TRUE(item_put(""));
+    TEST_ASSERT_EQUAL_UINT(0u, item_at(2u).label_length);
+    // Each of the five texts that finds no room fails the put, and the text stays as it was. The label takes 6
+    // bytes, its lowered label 6, the type 3, the detail 2 and the insert 8
+    static const unsigned long long s_room[5] = {5ULL, 11ULL, 14ULL, 16ULL, 24ULL};
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        const unsigned int items = s_head.items;
+        s_head.text_used = CLI_PANELS_TEXT_MAX - s_room[at];
+        TEST_ASSERT_FALSE(item_put("Alpha"));
+        TEST_ASSERT_EQUAL_UINT64(CLI_PANELS_TEXT_MAX - s_room[at], s_head.text_used);
+        TEST_ASSERT_EQUAL_UINT(items, s_head.items);
+    }
+    s_head.text_used = CLI_PANELS_TEXT_MAX - 25ULL;
+    TEST_ASSERT_TRUE(item_put("Alpha"));
+    // a full list takes no item
+    s_head.items = CLI_PANELS_ITEMS_MAX;
+    TEST_ASSERT_FALSE(item_put("Alpha"));
+}
+
+// the list's items ranked for `prefix`, the head written back into the cell first and read back after
+static void ranked_for(const char *prefix)
+{
+    VerbaLinea typed = {s_head.prefix, sizeof(s_head.prefix), 0ULL};
+    mmgr_line_put(&typed, prefix);
+    s_head.prefix_length = mmgr_line_finish(&typed);
+    VerbaLinea lowered = {s_head.lowered, sizeof(s_head.lowered), 0ULL};
+    mmgr_line_put(&lowered, prefix);
+    (void)mmgr_line_finish(&lowered);
+    EMBED_CALL(cli_text_size_from.lower, CliTextSizeFromCfg, .size = s_head.prefix_length, .text_out = s_head.lowered);
+    (void)g_platform_guard->movable_buf_write(
+        &(CarcerMovableCfg){.cell = s_list, .src = &s_head, .bytes = sizeof(s_head)});
+    panels_completion_rank(&(PanelsCtx){.list = s_list});
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_list, .dst = &s_head, .bytes = sizeof(s_head)});
+}
+
+// the item ranked `at`
+static unsigned int ranked_at(unsigned int at)
+{
+    unsigned int item = 0u;
+    (void)g_platform_guard->movable_buf_read(
+        &(CarcerMovableCfg){.cell = s_list,
+                            .offset = offsetof(PanelsCompletion, ranked) + ((unsigned long long)at * sizeof(item)),
+                            .dst = &item,
+                            .bytes = sizeof(item)});
+    return item;
+}
+
+void test_the_items_rank_by_how_their_labels_hold_the_prefix_then_by_length_then_by_bytes(void)
+{
+    list_begun();
+    // 0 "pre_c" and 1 "pre_a" start with it, 2 "PRE_b" starts with it in any case, 3 "xpre" holds it, 4 "pxrxe" holds
+    // its characters in order. 5 "zz" is shorter than it, 6 "abc" holds none of it, 7 "pre_aa" is longer and 8 "pre_a"
+    // is 1 again
+    static const char *const s_labels[9] = {"pre_c", "pre_a", "PRE_b", "xpre", "pxrxe", "zz", "abc", "pre_aa", "pre_a"};
+    for (unsigned int at = 0u; at < 9u; at += 1u)
+    {
+        TEST_ASSERT_TRUE(item_put(s_labels[at]));
+    }
+    ranked_for("pre");
+    TEST_ASSERT_EQUAL_UINT(7u, s_head.count);
+    TEST_ASSERT_EQUAL_UINT(5u, item_at(0u).score);
+    TEST_ASSERT_EQUAL_UINT(4u, item_at(2u).score);
+    TEST_ASSERT_EQUAL_UINT(3u, item_at(3u).score);
+    TEST_ASSERT_EQUAL_UINT(2u, item_at(4u).score);
+    TEST_ASSERT_EQUAL_UINT(0u, item_at(5u).score);
+    TEST_ASSERT_EQUAL_UINT(0u, item_at(6u).score);
+    TEST_ASSERT_TRUE((ranked_at(0u) == 1u) || (ranked_at(0u) == 8u));
+    TEST_ASSERT_EQUAL_UINT(0u, ranked_at(2u));
+    TEST_ASSERT_EQUAL_UINT(7u, ranked_at(3u));
+    TEST_ASSERT_EQUAL_UINT(2u, ranked_at(4u));
+    TEST_ASSERT_EQUAL_UINT(3u, ranked_at(5u));
+    TEST_ASSERT_EQUAL_UINT(4u, ranked_at(6u));
+    // the row chosen stays on its item as the rank changes, and no prefix ranks every item
+    s_head.chosen = 4u;
+    ranked_for("");
+    TEST_ASSERT_EQUAL_UINT(9u, s_head.count);
+    TEST_ASSERT_EQUAL_UINT(2u, ranked_at(s_head.chosen));
+    // a prefix that no item answers ranks none, and the row chosen goes to the first
+    ranked_for("qqq");
+    TEST_ASSERT_EQUAL_UINT(0u, s_head.count);
+    TEST_ASSERT_EQUAL_UINT(0u, s_head.chosen);
+}
+
+// whether the byte `byte` is a byte of a word
+static int word_byte(char byte)
+{
+    const char text[2] = {byte, '\0'};
+    return panels_word_byte(&(PanelsCtx){.text = text});
+}
+
+void test_a_word_holds_letters_digits_underscores_dollars_and_bytes_past_ascii(void)
+{
+    TEST_ASSERT_TRUE(word_byte('a'));
+    TEST_ASSERT_TRUE(word_byte('5'));
+    TEST_ASSERT_TRUE(word_byte('_'));
+    TEST_ASSERT_TRUE(word_byte('$'));
+    TEST_ASSERT_TRUE(word_byte((char)0x80));
+    TEST_ASSERT_FALSE(word_byte('-'));
 }
