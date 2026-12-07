@@ -17,6 +17,8 @@
 #include <sddl.h>
 #pragma comment(lib, "advapi32.lib")
 
+#include "platform_windows.h"
+
 // the service's name and the name that the manager shows, and the account that it runs as
 #define WINDOWS_TESSERA_SHOWN cli_message("tessera-service.display-name")
 #define WINDOWS_TESSERA_ACCOUNT "NT AUTHORITY\\LocalService"
@@ -26,6 +28,21 @@
 // how long a wait for the service manager sleeps between looks, and how many looks between the lines that say it waits
 #define WINDOWS_TESSERA_LOOK_MS 1000u
 #define WINDOWS_TESSERA_LOOKS_SAID 10u
+
+// The paths and the texts that the folders, the copy and the service manager take, as UTF-16 (platform_windows.h). The
+// paths and the messages are UTF-8, and a message can be of any language
+typedef struct
+{
+    wchar_t programs[PLATFORM_WIDE_PATH];
+    wchar_t state[PLATFORM_WIDE_PATH];
+    wchar_t built[PLATFORM_WIDE_PATH];
+    wchar_t daemon[PLATFORM_WIDE_PATH];
+    wchar_t name[PLATFORM_WIDE_PATH];
+    wchar_t shown[PLATFORM_WIDE_PATH];
+    wchar_t command[PLATFORM_WIDE_PATH];
+    wchar_t account[PLATFORM_WIDE_PATH];
+    wchar_t described[PLATFORM_WIDE_PATH];
+} WindowsTesseraWide;
 
 // the folders and the program of the service: under %ProgramFiles% and %ProgramData%
 typedef struct
@@ -159,6 +176,15 @@ static int windows_tessera_placed(const CliTesseraServiceCfg *args, SC_HANDLE ma
                                          .count = 1u});
         return 0;
     }
+    WindowsTesseraWide wide;
+    if (!platform_wide(places.programs, wide.programs, PLATFORM_WIDE_PATH) ||
+        !platform_wide(places.state, wide.state, PLATFORM_WIDE_PATH) ||
+        !platform_wide(built, wide.built, PLATFORM_WIDE_PATH) ||
+        !platform_wide(places.daemon, wide.daemon, PLATFORM_WIDE_PATH))
+    {
+        windows_tessera_failed(args, "tessera-service.folder-failed");
+        return 0;
+    }
     SECURITY_ATTRIBUTES security = {sizeof(SECURITY_ATTRIBUTES), NULL, FALSE};
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorA(WINDOWS_TESSERA_STATE_SECURITY, SDDL_REVISION_1,
                                                               &security.lpSecurityDescriptor, NULL))
@@ -166,15 +192,15 @@ static int windows_tessera_placed(const CliTesseraServiceCfg *args, SC_HANDLE ma
         windows_tessera_failed(args, "tessera-service.folder-security-failed");
         return 0;
     }
-    const int folders = (CreateDirectoryA(places.programs, NULL) || (GetLastError() == ERROR_ALREADY_EXISTS)) &&
-                        (CreateDirectoryA(places.state, &security) || (GetLastError() == ERROR_ALREADY_EXISTS));
+    const int folders = (CreateDirectoryW(wide.programs, NULL) || (GetLastError() == ERROR_ALREADY_EXISTS)) &&
+                        (CreateDirectoryW(wide.state, &security) || (GetLastError() == ERROR_ALREADY_EXISTS));
     LocalFree(security.lpSecurityDescriptor);
     if (!folders)
     {
         windows_tessera_failed(args, "tessera-service.folder-failed");
         return 0;
     }
-    if (!CopyFileA(built, places.daemon, FALSE))
+    if (!CopyFileW(wide.built, wide.daemon, FALSE))
     {
         windows_tessera_failed(args, "tessera-service.copy-failed");
         return 0;
@@ -187,27 +213,33 @@ static int windows_tessera_placed(const CliTesseraServiceCfg *args, SC_HANDLE ma
     mmgr_line_put(&line, "\" --service --idle never --state \"");
     mmgr_line_put(&line, places.state);
     mmgr_line_ch(&line, '"');
-    if (mmgr_line_finish(&line) == 0ULL)
+    if ((mmgr_line_finish(&line) == 0ULL) || !platform_wide(command, wide.command, PLATFORM_WIDE_PATH))
     {
         mmgr_line_put(args->err_msg, cli_message("tessera-service.command-too-long"));
         return 0;
     }
-    const SC_HANDLE service =
-        made ? CreateServiceA(manager, CLI_TESSERA_SERVICE_NAME, WINDOWS_TESSERA_SHOWN, SERVICE_ALL_ACCESS,
-                              SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL, command, NULL, NULL,
-                              NULL, WINDOWS_TESSERA_ACCOUNT, NULL)
-             : windows_tessera_opened(manager, SERVICE_ALL_ACCESS);
+    if (!platform_wide(CLI_TESSERA_SERVICE_NAME, wide.name, PLATFORM_WIDE_PATH) ||
+        !platform_wide(WINDOWS_TESSERA_SHOWN, wide.shown, PLATFORM_WIDE_PATH) ||
+        !platform_wide(WINDOWS_TESSERA_ACCOUNT, wide.account, PLATFORM_WIDE_PATH) ||
+        !platform_wide(cli_message("tessera-service.description"), wide.described, PLATFORM_WIDE_PATH))
+    {
+        windows_tessera_failed(args, made ? "tessera-service.create-failed" : "tessera-service.configure-failed");
+        return 0;
+    }
+    const SC_HANDLE service = made ? CreateServiceW(manager, wide.name, wide.shown, SERVICE_ALL_ACCESS,
+                                                    SERVICE_WIN32_OWN_PROCESS, SERVICE_AUTO_START, SERVICE_ERROR_NORMAL,
+                                                    wide.command, NULL, NULL, NULL, wide.account, NULL)
+                                   : windows_tessera_opened(manager, SERVICE_ALL_ACCESS);
     if (service == NULL)
     {
         windows_tessera_failed(args, made ? "tessera-service.create-failed" : "tessera-service.open-failed");
         return 0;
     }
-    // the call reads the description and writes nothing to it. For that reason, the cast that drops its const is safe
-    SERVICE_DESCRIPTIONA described = {(LPSTR)cli_message("tessera-service.description")};
+    SERVICE_DESCRIPTIONW described = {wide.described};
     const int changed =
-        (made || ChangeServiceConfigA(service, SERVICE_NO_CHANGE, SERVICE_AUTO_START, SERVICE_NO_CHANGE, command, NULL,
-                                      NULL, NULL, WINDOWS_TESSERA_ACCOUNT, NULL, WINDOWS_TESSERA_SHOWN)) &&
-        ChangeServiceConfig2A(service, SERVICE_CONFIG_DESCRIPTION, &described);
+        (made || ChangeServiceConfigW(service, SERVICE_NO_CHANGE, SERVICE_AUTO_START, SERVICE_NO_CHANGE, wide.command,
+                                      NULL, NULL, NULL, wide.account, NULL, wide.shown)) &&
+        ChangeServiceConfig2W(service, SERVICE_CONFIG_DESCRIPTION, &described);
     if (!changed)
     {
         windows_tessera_failed(args, "tessera-service.configure-failed");

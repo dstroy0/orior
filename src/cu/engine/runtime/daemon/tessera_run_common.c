@@ -11,7 +11,6 @@
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 
-
 unsigned long long run_now(void)
 {
     return platform_clock_ns() / RUN_THOUSAND;
@@ -81,8 +80,9 @@ int run_arguments(int count, char **arguments, RunRequest *request)
 size_t run_own_path(char *path, size_t capacity)
 {
 #if defined(_WIN32)
-    // the capacity is a buffer size this file allocates, which a DWORD counts on every Windows target
-    const size_t length = (size_t)GetModuleFileNameA(NULL, path, (DWORD)capacity);
+    // The image that holds the platform's code is this program, which links the platform in. The platform reads its
+    // path as UTF-16 and gives it as UTF-8, as each path of the engine is
+    const size_t length = platform_module_path(path, capacity);
 #else
     const kernel_ssize read = kernel_readlink("/proc/self/exe", path, capacity - 1u);
     // a failed read is -1, which the call records as no length at all

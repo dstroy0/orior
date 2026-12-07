@@ -10,6 +10,9 @@
 #include "memoria_operor/memoria_operor.h"
 
 #if (defined(_WIN32))
+// windows.h came first, through tessera_run_internal.h
+#include "platform_windows.h"
+
 _Alignas(8) static const char s_run_unjoined[] =
     "  tessera_run: the command could not join a job object of its own; it runs on the processors given, unmeasured\n";
 
@@ -107,7 +110,9 @@ int run_wsl_program(char *mounted, size_t capacity)
         return 0;
     }
     path[length - 4u] = '\0';
-    return (GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES) && run_mounted_path(path, mounted, capacity);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide(path, wide, PLATFORM_WIDE_PATH) && (GetFileAttributesW(wide) != INVALID_FILE_ATTRIBUTES) &&
+           run_mounted_path(path, mounted, capacity);
 }
 
 int run_processors_named(unsigned long long processors)
@@ -124,8 +129,11 @@ int run_processors_named(unsigned long long processors)
 // its child finds that it lives, from Windows or from inside WSL
 int run_record_make(RunChannel *channel, const char *path)
 {
+    wchar_t wide[PLATFORM_WIDE_PATH];
     channel->record =
-        CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+            ? CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
+            : INVALID_HANDLE_VALUE;
     return channel->record != INVALID_HANDLE_VALUE;
 }
 
@@ -145,7 +153,12 @@ void run_record_close(RunChannel *channel)
 // 1 while the parent lives: its record errors on an open for writing until its handles close with it
 int run_parent_alive(const char *parent)
 {
-    const HANDLE opened = CreateFileA(parent, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    if (!platform_wide(parent, wide, PLATFORM_WIDE_PATH))
+    {
+        return 0;
+    }
+    const HANDLE opened = CreateFileW(wide, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING,
                                       FILE_ATTRIBUTE_NORMAL, NULL);
     if (opened == INVALID_HANDLE_VALUE)
     {
