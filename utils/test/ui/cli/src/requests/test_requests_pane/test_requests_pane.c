@@ -322,3 +322,93 @@ void test_a_send_runs_on_its_worker_send_reading_sending_until_its_answers_come(
                          row_at(0u)->text, row_at(0u)->text_length);
     TEST_ASSERT_FALSE(EMBED_CALL(cli_requests_pane.step, CliRequestsPaneCfg, .root = s_root, .displayed = 0));
 }
+
+// ---- answers of every kind ----
+
+// The answer stored at `at` as answer_stored stores it, with `size` bytes of `body`, binary and cut where asked. It
+// has a redirect where `redirected`, and failed with `failed` where that is not NULL. The sent request has a header
+// and a body
+static void answer_kind_stored(unsigned long long at, const char *body, unsigned long long size, int binary, int cut,
+                               int redirected, const char *failed)
+{
+    memor.cpy(&(MemoriaCfg){.dst = s_sent.header_name[0], .src = "Accept", .bytes = 7ULL});
+    memor.cpy(&(MemoriaCfg){.dst = s_sent.header_value[0], .src = "*/*", .bytes = 4ULL});
+    s_sent.headers = 1u;
+    s_sent.body = "x=1";
+    s_sent.body_size = 3ULL;
+    memor.set(&(MemoriaCfg){.dst = &s_answer, .val = 0, .bytes = sizeof(s_answer)});
+    VerbaLinea head = {s_answer.head, sizeof(s_answer.head), 0ULL};
+    const char *const texts[4] = {"HTTP/1.1", "Error", "Content-Type", "application/octet-stream"};
+    CliRequestsText placed[4];
+    for (unsigned int one = 0u; one < 4u; one += 1u)
+    {
+        placed[one] = (CliRequestsText){head.at, CLI_UNITY_LENGTH(texts[one])};
+        mmgr_line_put(&head, texts[one]);
+        mmgr_line_ch(&head, '\0');
+    }
+    s_answer.at = at;
+    s_answer.status = 500u;
+    s_answer.version = placed[0];
+    s_answer.reason = placed[1];
+    s_answer.header_name[0] = placed[2];
+    s_answer.header_value[0] = placed[3];
+    s_answer.headers = 1u;
+    s_answer.head_used = head.at;
+    s_answer.body = (const unsigned char *)body;
+    s_answer.size = size;
+    s_answer.binary = binary;
+    s_answer.cut = cut;
+    if (redirected)
+    {
+        s_answer.redirect_status[0] = 301u;
+        memor.cpy(&(MemoriaCfg){.dst = s_answer.redirect_url[0], .src = "http://h/moved", .bytes = 15ULL});
+        s_answer.redirects = 1u;
+    }
+    if (failed != NULL)
+    {
+        s_answer.has_failed = 1;
+        (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_answer.failed, .src = failed, .cap = sizeof(s_answer.failed)});
+    }
+    char why[1024];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_requests_err_msg_internal.history_save, CliRequestsErrMsgCtx, .root = s_root,
+                                .path = "calls.http", .key_text = "make", .key_size = 4ULL, .answer = &s_answer,
+                                .sent = &s_sent, .err_msg = &err_msg));
+}
+
+// the rows positioned with the answer `answer`, counted from the newest, displayed and every group open
+static unsigned int answer_displayed(unsigned int answer)
+{
+    (void)followed(0ULL, 1);
+    const unsigned int first = row_of(CLI_REQUESTS_ROW_ANSWER, 0u);
+    EMBED_CALL(cli_requests_pane.show, CliRequestsPaneCfg, .at = first + 1u + answer);
+    for (unsigned int group = row_of(CLI_REQUESTS_ROW_GROUP, 0u);
+         group < EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u);
+         group = row_of(CLI_REQUESTS_ROW_GROUP, group + 1u))
+    {
+        if (!row_at(group)->open)
+        {
+            EMBED_CALL(cli_requests_pane.toggle, CliRequestsPaneCfg, .at = group);
+        }
+    }
+    return EMBED_CALL(cli_requests_pane.rows, CliRequestsPaneCfg, .at = 0u);
+}
+
+void test_a_binary_answer_a_cut_body_a_redirect_and_the_sent_request_each_show_their_rows(void)
+{
+    static const char s_binary[4] = {0x00, 0x01, 0x02, 0x03};
+    answer_kind_stored(3000ULL, s_binary, 4ULL, 1, 0, 1, NULL);
+    static char s_long[(1u << 20u) + 4096u];
+    for (unsigned int at = 0u; at < sizeof(s_long); at += 1u)
+    {
+        s_long[at] = ((at % 64u) == 63u) ? '\n' : 'b';
+    }
+    answer_kind_stored(4000ULL, s_long, sizeof(s_long), 0, 1, 0, NULL);
+    answer_kind_stored(5000ULL, "", 0ULL, 0, 0, 0, "the host is not there");
+    for (unsigned int answer = 0u; answer < 3u; answer += 1u)
+    {
+        const unsigned int rows = answer_displayed(answer);
+        TEST_ASSERT_GREATER_THAN_UINT(0u, rows);
+        TEST_ASSERT_LESS_THAN_UINT(rows, row_of(CLI_REQUESTS_ROW_SENT, 0u));
+    }
+}
