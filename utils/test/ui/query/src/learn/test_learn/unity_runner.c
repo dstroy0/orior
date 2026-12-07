@@ -2,7 +2,9 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/learn_internal.h"
+#include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -22,6 +24,16 @@ extern void test_a_seed_with_no_listing_is_refused(void);
 extern void test_rounds_that_are_not_a_number_are_refused(void);
 extern void test_an_unknown_step_is_refused(void);
 extern void test_no_words_are_refused(void);
+extern void test_each_pass_is_read_and_a_pass_with_other_words_is_refused(void);
+extern void test_rounds_past_a_number_or_past_its_room_are_refused(void);
+extern void test_a_runs_lines_are_those_that_are_not_blank(void);
+extern void test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer(void);
+extern void test_the_teachers_words_name_the_part_its_files_and_the_writer(void);
+extern void test_the_gates_verdicts_are_counted_and_printed_in_their_order(void);
+extern void test_a_verdict_past_its_room_is_cut_at_127_bytes(void);
+extern void test_no_dry_listing_prints_nothing(void);
+extern void test_verdicts_past_the_lists_room_are_not_counted(void);
+extern void test_the_bar0_driver_runs_where_the_controller_says_running(void);
 
 
 /*=======Mock Management=====*/
@@ -121,27 +133,57 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_no_words_are_refused");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_pass_is_read_and_a_pass_with_other_words_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_rounds_past_a_number_or_past_its_room_are_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_runs_lines_are_those_that_are_not_blank");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_teachers_words_name_the_part_its_files_and_the_writer");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_gates_verdicts_are_counted_and_printed_in_their_order");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_verdict_past_its_room_is_cut_at_127_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_dry_listing_prints_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_verdicts_past_the_lists_room_are_not_counted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_bar0_driver_runs_where_the_controller_says_running");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_learn/test_learn.c");
-  run_test(test_a_pass_is_read, "test_a_pass_is_read", 46);
-  run_test(test_a_pass_with_its_base_is_read, "test_a_pass_with_its_base_is_read", 54);
-  run_test(test_the_costs_pass_is_read, "test_the_costs_pass_is_read", 61);
-  run_test(test_a_seeded_discover_is_read, "test_a_seeded_discover_is_read", 69);
-  run_test(test_rounds_through_the_airlock_are_read, "test_rounds_through_the_airlock_are_read", 77);
-  run_test(test_dry_with_no_count_is_one_round, "test_dry_with_no_count_is_one_round", 85);
-  run_test(test_dry_reads_its_count_of_rounds, "test_dry_reads_its_count_of_rounds", 92);
-  run_test(test_the_clock_with_no_span_uses_its_default, "test_the_clock_with_no_span_uses_its_default", 99);
-  run_test(test_the_clock_reads_a_input_span, "test_the_clock_reads_a_input_span", 107);
-  run_test(test_one_positions_questions_are_read, "test_one_positions_questions_are_read", 115);
-  run_test(test_an_enumerate_with_no_position_is_refused, "test_an_enumerate_with_no_position_is_refused", 123);
-  run_test(test_a_seed_with_no_listing_is_refused, "test_a_seed_with_no_listing_is_refused", 129);
-  run_test(test_rounds_that_are_not_a_number_are_refused, "test_rounds_that_are_not_a_number_are_refused", 135);
-  run_test(test_an_unknown_step_is_refused, "test_an_unknown_step_is_refused", 141);
-  run_test(test_no_words_are_refused, "test_no_words_are_refused", 147);
+  run_test(test_a_pass_is_read, "test_a_pass_is_read", 52);
+  run_test(test_a_pass_with_its_base_is_read, "test_a_pass_with_its_base_is_read", 60);
+  run_test(test_the_costs_pass_is_read, "test_the_costs_pass_is_read", 67);
+  run_test(test_a_seeded_discover_is_read, "test_a_seeded_discover_is_read", 75);
+  run_test(test_rounds_through_the_airlock_are_read, "test_rounds_through_the_airlock_are_read", 83);
+  run_test(test_dry_with_no_count_is_one_round, "test_dry_with_no_count_is_one_round", 91);
+  run_test(test_dry_reads_its_count_of_rounds, "test_dry_reads_its_count_of_rounds", 98);
+  run_test(test_the_clock_with_no_span_uses_its_default, "test_the_clock_with_no_span_uses_its_default", 105);
+  run_test(test_the_clock_reads_a_input_span, "test_the_clock_reads_a_input_span", 113);
+  run_test(test_one_positions_questions_are_read, "test_one_positions_questions_are_read", 121);
+  run_test(test_an_enumerate_with_no_position_is_refused, "test_an_enumerate_with_no_position_is_refused", 129);
+  run_test(test_a_seed_with_no_listing_is_refused, "test_a_seed_with_no_listing_is_refused", 135);
+  run_test(test_rounds_that_are_not_a_number_are_refused, "test_rounds_that_are_not_a_number_are_refused", 141);
+  run_test(test_an_unknown_step_is_refused, "test_an_unknown_step_is_refused", 147);
+  run_test(test_no_words_are_refused, "test_no_words_are_refused", 153);
+  run_test(test_each_pass_is_read_and_a_pass_with_other_words_is_refused, "test_each_pass_is_read_and_a_pass_with_other_words_is_refused", 158);
+  run_test(test_rounds_past_a_number_or_past_its_room_are_refused, "test_rounds_past_a_number_or_past_its_room_are_refused", 172);
+  run_test(test_a_runs_lines_are_those_that_are_not_blank, "test_a_runs_lines_are_those_that_are_not_blank", 355);
+  run_test(test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer, "test_a_pass_carries_its_forms_and_its_faults_and_with_its_lessons_the_overseer", 375);
+  run_test(test_the_teachers_words_name_the_part_its_files_and_the_writer, "test_the_teachers_words_name_the_part_its_files_and_the_writer", 397);
+  run_test(test_the_gates_verdicts_are_counted_and_printed_in_their_order, "test_the_gates_verdicts_are_counted_and_printed_in_their_order", 419);
+  run_test(test_a_verdict_past_its_room_is_cut_at_127_bytes, "test_a_verdict_past_its_room_is_cut_at_127_bytes", 435);
+  run_test(test_no_dry_listing_prints_nothing, "test_no_dry_listing_prints_nothing", 451);
+  run_test(test_verdicts_past_the_lists_room_are_not_counted, "test_verdicts_past_the_lists_room_are_not_counted", 458);
+  run_test(test_the_bar0_driver_runs_where_the_controller_says_running, "test_the_bar0_driver_runs_where_the_controller_says_running", 480);
 
   return UNITY_END();
 }

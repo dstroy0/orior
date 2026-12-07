@@ -246,7 +246,8 @@ void query_verdicts_print(const QueryLearnRunCtx *args)
         mmgr_line_decimal_columns(&line, s_counts[place], 7u);
         mmgr_line_ch(&line, ' ');
         mmgr_line_put(&line, s_verdicts[place]);
-        if (mmgr_line_finish(&line) != 0ULL)
+        // the line always fits: the count's seven columns, a space and a verdict of 127 bytes at most
+        if (mmgr_line_finish(&line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = text);
         }
