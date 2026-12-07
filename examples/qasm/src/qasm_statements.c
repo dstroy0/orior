@@ -215,31 +215,28 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
     }
     unsigned int angle_count = 0u;
     int ok = 1;
-    if (qasm_accept(parser, "("))
+    if (qasm_accept(parser, "(") && !qasm_accept(parser, ")"))
     {
-        if (!qasm_accept(parser, ")"))
+        do
         {
-            do
+            if (angle_count == QASM_GATE_PARAMS_MAX)
             {
-                if (angle_count == QASM_GATE_PARAMS_MAX)
                 {
-                    {
-                        char formed[QASM_REASON_CAPACITY];
-                        VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
-                        mmgr_line_put(&formed_line, "a gate takes at max ");
-                        mmgr_line_decimal(&formed_line, QASM_GATE_PARAMS_MAX, 1u);
-                        mmgr_line_put(&formed_line, " parameters");
-                        (void)mmgr_line_finish(&formed_line);
-                        qasm_error(parser, qasm_peek(parser), formed);
-                    }
-                    ok = 0;
-                    break;
+                    char formed[QASM_REASON_CAPACITY];
+                    VerbaLinea formed_line = mmgr_line_over(formed, sizeof(formed));
+                    mmgr_line_put(&formed_line, "a gate takes at max ");
+                    mmgr_line_decimal(&formed_line, QASM_GATE_PARAMS_MAX, 1u);
+                    mmgr_line_put(&formed_line, " parameters");
+                    (void)mmgr_line_finish(&formed_line);
+                    qasm_error(parser, qasm_peek(parser), formed);
                 }
-                ok = qasm_expression(parser, scope, &angles[angle_count]);
-                angle_count += 1u;
-            } while (ok && qasm_accept(parser, ","));
-            ok = ok && qasm_expect(parser, ")");
-        }
+                ok = 0;
+                break;
+            }
+            ok = qasm_expression(parser, scope, &angles[angle_count]);
+            angle_count += 1u;
+        } while (ok && qasm_accept(parser, ","));
+        ok = ok && qasm_expect(parser, ")");
     }
     unsigned int qubits[QASM_GATE_ARGS_MAX];
     unsigned int qubit_count = 0u;
@@ -253,7 +250,7 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
             if (!qasm_expect_ident(parser, NULL, &at))
             {
                 ok = 0;
-                break;
+                continue;
             }
             unsigned int found = QASM_GATE_ARGS_MAX;
             for (unsigned int arg = 0u; arg < scope->definition->args; arg += 1u)
@@ -267,11 +264,11 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
             {
                 qasm_error(parser, argument, "not an argument of this gate");
                 ok = 0;
-                break;
+                continue;
             }
             qubits[qubit_count] = scope->qubits[found];
             qubit_count += 1u;
-        } while (qasm_accept(parser, ","));
+        } while (ok && qasm_accept(parser, ","));
         ok =
             ok && qasm_expect(parser, ";") && qasm_apply(parser, name, token, angles, angle_count, qubits, qubit_count);
         platform_cell_released(angles, platform_place_g_program_owner);
@@ -297,13 +294,13 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
                     qasm_error(parser, qasm_peek(parser), formed);
                 }
                 ok = 0;
-                break;
+                continue;
             }
             const QasmToken *const at = qasm_peek(parser);
             if (!qasm_argument(parser, parser->qregs, parser->qreg_count, &arguments[argument_count]))
             {
                 ok = 0;
-                break;
+                continue;
             }
             if (arguments[argument_count].index < 0)
             {
@@ -311,12 +308,12 @@ int qasm_application(QasmParser *parser, const QasmScope *scope)
                 {
                     qasm_error(parser, at, "registers of different sizes are applied together");
                     ok = 0;
-                    break;
+                    continue;
                 }
                 broadcast = arguments[argument_count].reg->size;
             }
             argument_count += 1u;
-        } while (qasm_accept(parser, ","));
+        } while (ok && qasm_accept(parser, ","));
         ok = ok && qasm_expect(parser, ";");
     }
     const unsigned int times = (broadcast != 0u) ? broadcast : 1u;

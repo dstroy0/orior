@@ -95,7 +95,7 @@ long qasm_matrix_multiply(const QasmMatrix *left, const QasmMatrix *right, QasmM
 }
 
 // accumulated += scalar matrix, entry by entry; a zero scalar adds nothing
-static long qasm_matrix_scaled_add(QasmMatrix *accumulated, const void *scalar, const QasmMatrix *matrix,
+static long qasm_matrix_scaled_add(const QasmMatrix *accumulated, const void *scalar, const QasmMatrix *matrix,
                                    EngineError *error)
 {
     const QasmField *const field = matrix->field;
@@ -133,7 +133,8 @@ long qasm_matrix_conjugate_transpose(const QasmMatrix *matrix, QasmMatrix *dagge
     return status;
 }
 
-static void qasm_matrix_swap_rows(QasmMatrix *matrix, unsigned int first, unsigned int second, unsigned char *swap_row)
+static void qasm_matrix_swap_rows(const QasmMatrix *matrix, unsigned int first, unsigned int second,
+                                  unsigned char *swap_row)
 {
     // the columns widen to size_t exactly
     const size_t row_bytes = (size_t)matrix->columns * matrix->field->element_bytes;
@@ -145,7 +146,7 @@ static void qasm_matrix_swap_rows(QasmMatrix *matrix, unsigned int first, unsign
 }
 
 // Row `pivot` scaled to a leading one at `column`, and that column cleared from every other row.
-static long qasm_matrix_eliminate(QasmMatrix *rows, unsigned int pivot, unsigned int column, EngineError *error)
+static long qasm_matrix_eliminate(const QasmMatrix *rows, unsigned int pivot, unsigned int column, EngineError *error)
 {
     const QasmField *const field = rows->field;
     QasmElement inverse;

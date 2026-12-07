@@ -21,12 +21,9 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
             return 0;
         }
         // the remainder retains b's sign; a negative one is lifted by one whole turn
-        if (remainder.sign < 0)
+        if ((remainder.sign < 0) && !qasm_exact_ok(parser, orior_exact_add(&remainder, &twice_den, &remainder)))
         {
-            if (!qasm_exact_ok(parser, orior_exact_add(&remainder, &twice_den, &remainder)))
-            {
-                return 0;
-            }
+            return 0;
         }
         b.num = remainder;
         if (!qasm_fraction_reduce(parser, &b))
@@ -62,21 +59,15 @@ int qasm_cos_sin(QasmParser *parser, const QasmAngle *angle, OriorExactInteger *
     error += 2ULL * (turns_count + 1ULL);
     x = remainder;
     // remainder is in (-2pi, 2pi) with x's sign: one more turn brings it to [-pi, pi]
-    if (orior_exact_compare(&x, &parser->pi_fixed) > 0)
+    if ((orior_exact_compare(&x, &parser->pi_fixed) > 0) && !qasm_exact_ok(parser, orior_exact_subtract(&x, &turn, &x)))
     {
-        if (!qasm_exact_ok(parser, orior_exact_subtract(&x, &turn, &x)))
-        {
-            return 0;
-        }
+        return 0;
     }
     OriorExactInteger negative_pi = parser->pi_fixed;
     negative_pi.sign = -1;
-    if (orior_exact_compare(&x, &negative_pi) < 0)
+    if ((orior_exact_compare(&x, &negative_pi) < 0) && !qasm_exact_ok(parser, orior_exact_add(&x, &turn, &x)))
     {
-        if (!qasm_exact_ok(parser, orior_exact_add(&x, &turn, &x)))
-        {
-            return 0;
-        }
+        return 0;
     }
     error += 2ULL;
     // a quarter turn h = P / 2, within one unit and a half; x = k h + r with |r| <= pi/4 and k in -2..2

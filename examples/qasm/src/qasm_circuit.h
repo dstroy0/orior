@@ -176,32 +176,32 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
     }
 
     // lane i's records: which amplitude each state member reads, and which gate record
-    QASM_BOTH void qasm_lane_index(const QasmGate *gate, unsigned long long lane, unsigned int *index)
+    QASM_BOTH void qasm_lane_index(const QasmGate *gate, unsigned long long state_index, unsigned int *index)
     {
         const unsigned long long target = 1ULL << gate->target;
-        const unsigned int on = ((lane & gate->controls) == gate->controls) ? 1u : 0u;
-        const unsigned int bit = ((lane & target) != 0ULL) ? 1u : 0u;
+        const unsigned int on = ((state_index & gate->controls) == gate->controls) ? 1u : 0u;
+        const unsigned int bit = ((state_index & target) != 0ULL) ? 1u : 0u;
         if (gate->type == QASM_GATE_PAIR)
         {
-            index[0] = (unsigned int)(lane & ~target);
-            index[1] = (unsigned int)(lane | target);
+            index[0] = (unsigned int)(state_index & ~target);
+            index[1] = (unsigned int)(state_index | target);
             // rows 0 and 1 are the gate's, rows 2 and 3 the identity's
             index[2] = (on != 0u) ? bit : (2u + bit);
             return;
         }
         if (gate->type == QASM_GATE_DIAGONAL)
         {
-            const unsigned int second = (unsigned int)((lane >> gate->second) & 1ULL);
-            index[0] = (unsigned int)lane;
+            const unsigned int second = (unsigned int)((state_index >> gate->second) & 1ULL);
+            index[0] = (unsigned int)state_index;
             // entries 0 and 1 are the gate's, entry 2 is 1
             index[1] = (on == 0u) ? 2u : ((gate->pattern == QASM_DIAGONAL_PARITY) ? (bit ^ second) : bit);
             return;
         }
-        unsigned long long source = lane;
+        unsigned long long source = state_index;
         unsigned int phase = 0u;
         if ((on != 0u) && ((gate->pattern == QASM_PERMUTE_FLIP) || (gate->pattern == QASM_PERMUTE_Y)))
         {
-            source = lane ^ target;
+            source = state_index ^ target;
             // Y|0> = i|1> and Y|1> = -i|0>: the new amplitude at a 1 is i times the old at 0, at a 0 it is -i times
             phase = (gate->pattern == QASM_PERMUTE_Y) ? ((bit != 0u) ? 1u : 3u) : 0u;
         }
@@ -212,8 +212,8 @@ _Static_assert((QASM_FRACTION_BITS >= 32u) && (QASM_FRACTION_BITS <= 63u), "QASM
         if ((on != 0u) && (gate->pattern == QASM_PERMUTE_SWAP))
         {
             const unsigned long long other = 1ULL << gate->second;
-            const unsigned int other_bit = ((lane & other) != 0ULL) ? 1u : 0u;
-            source = (bit != other_bit) ? (lane ^ target ^ other) : lane;
+            const unsigned int other_bit = ((state_index & other) != 0ULL) ? 1u : 0u;
+            source = (bit != other_bit) ? (state_index ^ target ^ other) : state_index;
         }
         index[0] = (unsigned int)source;
         index[1] = phase;

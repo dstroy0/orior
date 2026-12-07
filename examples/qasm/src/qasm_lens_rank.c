@@ -114,7 +114,10 @@ static unsigned int qasm_lens_curvature_vanish(const QasmLensState *table, unsig
 
 static int qasm_lens_state_order(const void *left, const void *right)
 {
-    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = sizeof(QasmLensState));
+    const embed_iword order =
+        EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = sizeof(QasmLensState));
+    // the sign of the order, which an int holds whatever the width of the difference
+    return (order > 0) - (order < 0);
 }
 
 static unsigned long long qasm_lens_fiber_count(QasmLensState *table, unsigned int size)

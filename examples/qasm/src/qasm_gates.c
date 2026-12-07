@@ -57,7 +57,8 @@ static int qasm_entry(QasmParser *parser, const OriorExactInteger *radius, const
     return qasm_fixed_round(parser, &x, re) && qasm_fixed_round(parser, &y, im);
 }
 
-// e^{i gamma} U3(theta, phi, lambda): [[c, -e^{i lambda} s], [e^{i phi} s, e^{i (phi + lambda)} c]] times e^{i gamma}
+// the gate U3 of theta, phi and lambda, times e^(i gamma). Its first row is c and -e^(i lambda) s, and its second
+// row is e^(i phi) s and e^(i (phi + lambda)) c
 static int qasm_u3_entries(QasmParser *parser, const QasmAngle *theta, const QasmAngle *phi, const QasmAngle *lambda,
                            const QasmAngle *gamma, QasmGate *gate)
 {
@@ -84,7 +85,7 @@ static int qasm_u3_entries(QasmParser *parser, const QasmAngle *theta, const Qas
            qasm_entry(parser, &c, &gamma_phi_lambda, 0, &gate->entries[6], &gate->entries[7], &slack);
 }
 
-// diag(e^{i zero}, e^{i one})
+// the diagonal of e^(i zero) and e^(i one)
 static int qasm_diagonal_entries(QasmParser *parser, const QasmAngle *zero, const QasmAngle *one, QasmGate *gate)
 {
     unsigned long long slack = 0ULL;
@@ -366,7 +367,7 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "crx",
                     .ci = EMBED_FALSE)))
     {
-        // RX(theta) = U3(theta, -pi/2, pi/2)
+        // RX of theta is U3 of theta, -pi/2 and pi/2
         const unsigned int controlled =
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "crx",
                         .ci = EMBED_FALSE));
@@ -378,7 +379,7 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cry",
                     .ci = EMBED_FALSE)))
     {
-        // RY(theta) = U3(theta, 0, 0)
+        // RY of theta is U3 of theta, 0 and 0
         const unsigned int controlled =
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "cry",
                         .ci = EMBED_FALSE));
@@ -390,7 +391,7 @@ int qasm_lower_gate(QasmParser *parser, const char *name, const QasmAngle *angle
         (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "crz",
                     .ci = EMBED_FALSE)))
     {
-        // RZ(theta) = diag(e^{-i theta/2}, e^{i theta/2})
+        // RZ of theta is the diagonal of e^(-i theta/2) and e^(i theta/2)
         const unsigned int controlled =
             (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "crz",
                         .ci = EMBED_FALSE));

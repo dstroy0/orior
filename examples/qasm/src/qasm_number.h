@@ -100,7 +100,8 @@ extern "C"
 
     long qasm_number_multiply(const QasmNumber *left, const QasmNumber *right, QasmNumber *product, EngineError *error);
 
-    // 1/x = conj(x) / |x|^2, with 1/(r0 + r1 sqrt2) = (r0 - r1 sqrt2)/(r0^2 - 2 r1^2); zero errors
+    // the inverse of x is its conjugate over |x|^2. The inverse of r0 + r1 sqrt2 is r0 - r1 sqrt2 over r0^2 - 2 r1^2,
+    // and zero errors
     long qasm_number_invert(const QasmNumber *value, QasmNumber *inverse, EngineError *error);
 
     // x/sqrt2: (a + b sqrt2)/sqrt2 = b + (a/2) sqrt2 on each part, the step H takes
