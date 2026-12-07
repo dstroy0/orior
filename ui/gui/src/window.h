@@ -357,6 +357,9 @@ typedef struct GuiWindow
     // during an edit. Each is the View menu's switch and its setting
     int scroll_smooth;
     int autohide_wanted;
+    // whether the side_menu stays away until the pointer rests at the window's left edge. It is the View menu's
+    // switch and its setting
+    int strip_edge;
     // whether the keys go to the editor, a pane or a terminal's screen as the pointer moves onto it. It is the View
     // menu's switch and its setting
     int focus_follows;

@@ -1300,15 +1300,18 @@ void window_autohide_layout(const GuiWindowCtx *args)
                .time_ms = cli_clock_milliseconds());
 }
 
-// the claim made, as the editor takes the keys, or let go, as they leave it; never made while the switch is off
+// The claim made, as the editor takes the keys, or let go, as they leave it. It is never made while the switch is off.
+// The strip's switch makes a claim of the strip alone at all other times
 void window_autohide(const GuiWindowCtx *args)
 {
-    int on = args->on && args->window->autohide_wanted;
-    if (on == args->window->claim.autohidden)
+    const int whole = args->on && args->window->autohide_wanted;
+    const int on = whole || args->window->strip_edge;
+    const int left_alone = !whole && args->window->strip_edge;
+    if ((on == args->window->claim.autohidden) && (left_alone == args->window->claim.left_alone))
     {
         return;
     }
-    EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &args->window->claim, .on = on,
+    EMBED_CALL(gui_autohide_on.set, GuiAutohideOnCfg, .claim = &args->window->claim, .on = on, .left_alone = left_alone,
                .now_ms = cli_clock_milliseconds());
     args->window->autohide_moving = 1;
     window_autohide_layout(args);

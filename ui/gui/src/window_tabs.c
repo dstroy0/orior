@@ -919,6 +919,10 @@ int window_item_checked(const CliItem *item)
     {
         return (g_window != NULL) && !g_window->frame.toolbar_hidden;
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_STRIP_EDGE_KEY))
+    {
+        return (g_window != NULL) && g_window->strip_edge;
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "smooth-scroll"))
     {
         return (g_window != NULL) && g_window->scroll_smooth;

@@ -107,6 +107,8 @@
 #define GUI_WINDOW_PAIRS_KEY "bracket-pairs"
 // the View menu's switch of the bar's tools, as a setting
 #define GUI_WINDOW_TOOLBAR_KEY "toolbar"
+// the View menu's switch of the side_menu kept away until its edge, as a setting
+#define GUI_WINDOW_STRIP_EDGE_KEY "strip-edge"
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
 // the File menu's rest before auto save writes, in seconds, as a setting

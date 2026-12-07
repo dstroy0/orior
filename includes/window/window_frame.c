@@ -333,6 +333,7 @@ static void frame_rest_positioned(GuiFrame *frame)
 {
     GuiFrame rest = *frame;
     rest.claim.claim = 0;
+    rest.claim.claim_left = 0;
     EMBED_CALL(frame_layout, FrameCtx, .frame = &rest, .rest = 1);
     frame->top_menu_rest = rest.top_menu;
     frame->controls_rest = rest.controls;
@@ -346,6 +347,8 @@ static void frame_layout(const FrameCtx *args)
     const int scale = args->frame->scale;
     const GuiAutohideNumbers *const claim = &args->frame->claim;
     const int c = claim->claim;
+    // the side_menu's column has a claim of its own, and the whole claim takes the column too
+    const int c_left = (claim->claim_left > c) ? claim->claim_left : c;
     // the window's sides are far inside what an int represents
     const int pixel_width = (int)args->frame->width;
     const int pixel_height = (int)args->frame->height;
@@ -357,6 +360,7 @@ static void frame_layout(const FrameCtx *args)
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SIDE_MENU_WIDTH, .scale = scale);
     const int gap = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_FRAME_GAP, .scale = scale);
     const int gap_autohide = EMBED_CALL(frame_share, FrameCtx, .share = c, .pixels = gap);
+    const int gap_left = EMBED_CALL(frame_share, FrameCtx, .share = c_left, .pixels = gap);
     // the bar. Its top margin runs from none to the height of the bar above the window. As the claim reveals the head,
     // the margin is the gap below it. Its sides are in by the gap at the right, and by the corner of the wordmark and
     // two gaps at the left
@@ -410,19 +414,19 @@ static void frame_layout(const FrameCtx *args)
         EMBED_CALL(frame_share, FrameCtx, .share = c,
                    .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_top,
                                         .pixels = top_menu_height + gap));
-    const int side_menu_x = gap_autohide - EMBED_CALL(frame_share, FrameCtx, .share = c,
-                                                      .pixels = EMBED_CALL(frame_share, FrameCtx,
-                                                                           .share = GUI_FIXED_ONE - claim->reveal_left,
-                                                                           .pixels = side_menu_width + gap));
+    const int side_menu_x =
+        gap_left - EMBED_CALL(frame_share, FrameCtx, .share = c_left,
+                              .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_left,
+                                                   .pixels = side_menu_width + gap));
     const int side_menu_x_lag =
-        gap_autohide - EMBED_CALL(frame_share, FrameCtx, .share = c,
-                                  .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_left,
-                                                       .pixels = side_menu_width + gap));
+        gap_left - EMBED_CALL(frame_share, FrameCtx, .share = c_left,
+                              .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_left,
+                                                   .pixels = side_menu_width + gap));
     args->frame->side_menu =
         (GuiRect){side_menu_x, side_menu_y, side_menu_width, frame_bottom - gap_autohide - side_menu_y};
     const int work_x =
-        side_menu_width + (2 * gap_autohide) -
-        EMBED_CALL(frame_share, FrameCtx, .share = c,
+        side_menu_width + (2 * gap_left) -
+        EMBED_CALL(frame_share, FrameCtx, .share = c_left,
                    .pixels = EMBED_CALL(frame_share, FrameCtx, .share = GUI_FIXED_ONE - claim->inset_left,
                                         .pixels = side_menu_width + gap));
     args->frame->gap = (GuiRect){pixel_width - gap, frame_top, gap, frame_bottom - frame_top};
@@ -598,15 +602,16 @@ static void frame_layout(const FrameCtx *args)
         EMBED_CALL(frame_part, FrameCtx, .share = c,
                    .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_top,
                                         .pixels = (top_menu_height + gap) * GUI_FIXED_ONE));
+    const int gap_left_part = EMBED_CALL(frame_part, FrameCtx, .share = c_left, .pixels = gap * GUI_FIXED_ONE);
     const int side_menu_left =
-        gap_autohidden -
-        EMBED_CALL(frame_part, FrameCtx, .share = c,
+        gap_left_part -
+        EMBED_CALL(frame_part, FrameCtx, .share = c_left,
                    .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->reveal_left,
                                         .pixels = (side_menu_width + gap) * GUI_FIXED_ONE));
     const int side_menu_left_lag =
-        gap_autohidden - EMBED_CALL(frame_part, FrameCtx, .share = c,
-                                    .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_left,
-                                                         .pixels = (side_menu_width + gap) * GUI_FIXED_ONE));
+        gap_left_part - EMBED_CALL(frame_part, FrameCtx, .share = c_left,
+                                   .pixels = EMBED_CALL(frame_part, FrameCtx, .share = GUI_FIXED_ONE - claim->lag_left,
+                                                        .pixels = (side_menu_width + gap) * GUI_FIXED_ONE));
     int from_edge = 0;
     int to_edge = 0;
     const int head_first =

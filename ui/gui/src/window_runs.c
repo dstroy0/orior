@@ -37,7 +37,7 @@ int window_view_is(const GuiWindowCtx *args)
     static const char *const s_view_switches[] = {
         "sticky-scroll", "smooth-scroll", "flick-scroll",  "past-ends",       "whitespace",    "auto-collapse",
         "margin-line",   "focus-follows", "profile-view",  "containers-view", "database-view", "comms-view",
-        "pane-open",     "pane-show",     "bracket-pairs", "toolbar",         "float"};
+        "pane-open",     "pane-show",     "bracket-pairs", "toolbar",         "float",         "strip-edge"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -98,6 +98,16 @@ int window_view_run(const GuiWindowCtx *args)
         EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
         window->pending = 1;
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_STRIP_EDGE_KEY))
+    {
+        // the strip goes away at once, and a rest at the left edge brings it back
+        window->strip_edge = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                        .on = window->strip_edge);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STRIP_EDGE_KEY,
+                   .value = window->strip_edge ? "true" : "false");
+        EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "past-ends"))

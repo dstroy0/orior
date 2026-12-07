@@ -95,12 +95,17 @@ typedef struct
 //
 // It holds the grown share of each slat and its last read reveal. It holds the point of each edge that its slat
 // pulls from, -1 where there is none. It holds whether the user asks for less motion. It holds how many times the
-// claim sent a slide to a new place, which tells when the stages from them are out of date
+// claim sent a slide to a new place, which tells when the stages from them are out of date.
+//
+// A claim of the strip alone takes only the side_menu's column. Only a rest at the left edge brings a part, the strip.
+// Its own slide runs while any claim holds, and the other slide only while the whole claim holds
 typedef struct
 {
     int still;
     unsigned int sent;
     int autohidden;
+    int left_alone;
+    GuiSlide claim_left;
     unsigned int displayed;
     unsigned int waiting;
     unsigned long long pending_show_deadline_ms;
@@ -164,7 +169,8 @@ void gui_autohide_init(const GuiAutohideStillCfg *args);
 // less motion, on or off. With less motion on, each slide is at its end, and a slide that runs ends there. A part that
 // waits for the shown part to go then comes as soon as a caller asks for it
 void gui_autohide_still(const GuiAutohideStillCfg *args);
-// the claim made or let go: let go, every part goes back
+// The claim made or let go: let go, every part goes back. A claim of the strip alone takes back a part of another
+// edge that shows
 void gui_autohide_set(const GuiAutohideOnCfg *args);
 // the edge whose band holds the pointer at x, y, for a window `width` by `height` at `scale`. Its controls are
 // `controls_width` wide. The edge is the corner of the controls, the head, the foot, the left, the right, or none
@@ -242,11 +248,13 @@ struct GuiAutohideStateCfg
     int menu_open;
 };
 
+// the claim made or let go, and with `left_alone` a claim of the strip alone
 struct GuiAutohideOnCfg
 {
     unsigned long long now_ms;
     GuiAutohide *claim;
     int on;
+    int left_alone;
 };
 
 struct GuiAutohideCfg

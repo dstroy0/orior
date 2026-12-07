@@ -108,6 +108,7 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 
 // The numbers of the claim, each 0 to GUI_FIXED_ONE, as the claim of the page runs them:
 //   - the claim, GUI_FIXED_ONE while the work takes the inset of the parts of the edges.
+//   - the claim of the side_menu's column, GUI_FIXED_ONE while the work takes the side_menu's inset.
 //   - the reveal of each edge, 1 while its part is back.
 //   - the way down of the controls from the place of the bar, while the bar is away.
 //   - the inset of each edge, 1 after the work gives the part its inset.
@@ -118,6 +119,7 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 typedef struct
 {
     int claim;
+    int claim_left;
     int reveal_top;
     int reveal_bottom;
     int reveal_left;

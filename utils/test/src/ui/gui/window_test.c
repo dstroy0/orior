@@ -2501,6 +2501,45 @@ static void sticky_notch_checked(void)
               "a press on the sticky row puts its line at the view's top");
 }
 
+// View, Hide Tool Strip Until Its Edge. The switch takes the side_menu away with no edit under way, and the bar and the
+// status bar stay. A rest in the head's band brings nothing. A rest in the left band brings the strip, and it goes
+// again after the pointer leaves it. The switch off gives the column back
+static void strip_edge_checked(void)
+{
+    const int collapse_before = s_window.autohide_wanted;
+    (void)asked("auto-collapse", "off");
+    cli_check(asked("strip-edge", "on") && s_window.strip_edge && s_window.claim.autohidden &&
+                  s_window.claim.left_alone && view_checked_on("Hide Tool Strip Until Its Edge"),
+              "strip-edge on makes a claim of the strip alone and shows checked");
+    stepped_for(GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    const GuiFrame *const frame = &s_window.frame;
+    cli_check((frame->side_menu.x + frame->side_menu.width <= 0) && (frame->work.x < frame->side_menu.width) &&
+                  (frame->top_menu.y == 0) && (frame->status.y + frame->status.height == (int)frame->height),
+              "the strip goes off the window, the work takes its column, and the bar and the status bar stay");
+    moved((int)frame->width / 2, 2);
+    stepped_for(GUI_AUTOHIDE_SHOW_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    cli_check((s_window.claim.displayed == GUI_AUTOHIDE_NONE) && (frame->top_menu.y == 0),
+              "a rest in the head's band brings nothing");
+    moved(2, 400);
+    stepped_for(GUI_AUTOHIDE_SHOW_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    cli_check((s_window.claim.displayed == GUI_AUTOHIDE_LEFT) && (frame->side_menu.x >= 0) &&
+                  (frame->work.x >= frame->side_menu.x + frame->side_menu.width),
+              "a rest in the left band brings the strip, and the work gives it room");
+    moved((int)frame->width / 2, (int)frame->height / 2);
+    stepped_for(GUI_AUTOHIDE_HIDE_DELAY_MS + GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    cli_check((s_window.claim.displayed == GUI_AUTOHIDE_NONE) && (frame->side_menu.x + frame->side_menu.width <= 0),
+              "the strip goes again after the pointer leaves it");
+    cli_check(asked("strip-edge", "off") && !s_window.strip_edge && !s_window.claim.autohidden &&
+                  !view_checked_on("Hide Tool Strip Until Its Edge"),
+              "strip-edge off lets the claim go");
+    stepped_for(GUI_AUTOHIDE_ANIMATION_MS + 100ULL);
+    cli_check(frame->side_menu.x == 0, "and the strip is back in its column");
+    if (collapse_before)
+    {
+        (void)asked("auto-collapse", "on");
+    }
+}
+
 // The View menu's switches and tool views through the interface. The check turns whitespace marks, the eased scroll,
 // the sticky rows and the claim off and on. Each switch saves its value under its key and shows checked in the menu. A
 // tool view opens and closes the side_menu's tool.
@@ -3842,6 +3881,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"themes", themes_checked},
                                        {"sticky_notch", sticky_notch_checked},
                                        {"view", view_checked},
+                                       {"strip_edge", strip_edge_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
                                        {"commands_run", commands_run_checked},

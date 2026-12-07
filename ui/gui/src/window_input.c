@@ -885,7 +885,7 @@ static void window_press(const GuiInputHandlerCfg *args)
     // The press then goes to the bar's title under it, and not to the editor under the band. The bar displayed is lower
     // than the band, and the window reads the press at the middle of the titles' row
     GuiInput aimed;
-    if (window->claim.autohidden && (window->claim.displayed != GUI_AUTOHIDE_TOP) &&
+    if (window->claim.autohidden && !window->claim.left_alone && (window->claim.displayed != GUI_AUTOHIDE_TOP) &&
         (EMBED_CALL(gui_autohide_width.zone, GuiAutohideWidthCfg, .width = window->frame.width,
                     .height = window->frame.height, .scale = window->frame.scale,
                     .controls_width = window->frame.controls.width, .x = input->x, .y = input->y,

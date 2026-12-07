@@ -355,6 +355,8 @@ static void window_start_called(const GuiWindowCfg *args)
     EMBED_CALL(window_file_started, GuiWindowCtx, .window = window);
     EMBED_CALL(window_view_take, GuiWindowCtx, .window = window, .edited = 1);
     EMBED_CALL(window_panels_take, GuiWindowCtx, .window = window);
+    // the strip's switch, read with the settings, makes its claim
+    EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
     // the pane in sight collapses a rest after the window begins, where the pointer never comes to it
     EMBED_CALL(gui_sides.settle, GuiSidesCfg, .sides = &window->sides, .time_ms = cli_clock_milliseconds());
     if (window->wordmark.exists && !window->wordmark.tree_read)

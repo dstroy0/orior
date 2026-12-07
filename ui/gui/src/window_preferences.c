@@ -1354,6 +1354,11 @@ void window_setting_apply(const GuiWindowCtx *args)
     {
         window->autohide_wanted = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_STRIP_EDGE_KEY))
+    {
+        // the window makes the strip's claim as it begins
+        window->strip_edge = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_AUTOSAVE_KEY))
     {
         window->autosave = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
@@ -1410,6 +1415,7 @@ void window_settings_read(const GuiWindowCtx *args)
     window->lattice_frozen = 0;
     window->scroll_smooth = 1;
     window->autohide_wanted = 1;
+    window->strip_edge = 0;
     window->editor.whitespace = 0;
     window->autosave = 0;
     window->autosave_ms = GUI_WINDOW_AUTOSAVE_DEFAULT_MS;
