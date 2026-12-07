@@ -64,6 +64,15 @@ static int environment_read_given(const QueryNameValueCtx *args)
     return query_name_value_internal.environment_read(args);
 }
 
+// A case that runs a version command, or finds a tool by ORIOR_SH, needs /bin/sh, a POSIX shell. Windows has none,
+// and the case ignores itself there
+static void shell_needed(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the case runs /bin/sh, which Windows lacks");
+#endif
+}
+
 // the tree's own Python, NULL for none, where the case gives the tree's environment
 static int s_tree_own;
 static const char *s_tree_python;
@@ -331,6 +340,18 @@ static char s_versions[1024];
 // the folders of the case: the PATH's three, the chosen one and the tree's
 static char s_folder[CLI_PATH_MAX_LEN];
 
+// A program file of `name` in `folder`, with the ending a program's name takes on this system. The search finds a
+// program by its name and that ending
+static void program_written(const char *folder, const char *name)
+{
+    char file[CLI_NAME_MAX_LEN];
+    VerbaLinea line = {file, sizeof(file), 0ULL};
+    mmgr_line_put(&line, name);
+    mmgr_line_put(&line, g_cli_system_facts.program_end);
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    cli_unity_file(folder, file, "");
+}
+
 // each case of the case's own manifest: every stand-in takes its part
 static void own(const char *manifest)
 {
@@ -348,9 +369,9 @@ static void own(const char *manifest)
     cli_unity_folder("toolchains_find/bare", bare);
     cli_unity_folder("toolchains_find/good", good);
     cli_unity_folder("toolchains_find/good/inner", inner);
-    cli_unity_file(skipped, "pathy", "");
-    cli_unity_file(bare, "pathy", "");
-    cli_unity_file(good, "pathy", "");
+    program_written(skipped, "pathy");
+    program_written(bare, "pathy");
+    program_written(good, "pathy");
     // first a folder whose path with what pathy contains passes a path's room
     memor.set(&(MemoriaCfg){.dst = s_path[0], .val = 'l', .bytes = CLI_PATH_MAX_LEN - 2u});
     s_path[0][0] = '/';
@@ -360,7 +381,7 @@ static void own(const char *manifest)
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_path[3], .src = good, .cap = CLI_PATH_MAX_LEN});
     s_path_count = 4u;
     cli_unity_folder("toolchains_find/chosen", s_folder);
-    cli_unity_file(s_folder, "fake", "");
+    program_written(s_folder, "fake");
 }
 
 // the tool `id` of the manifest `text` found: its state, with the found tool into `found`
@@ -406,8 +427,13 @@ void test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_
     s_cache = CACHE_NONE;
     // pathy in the PATH: past the folder that notIn names and the one that lacks inner
     TEST_ASSERT_EQUAL_STRING("path", found_of(s_tools, "pathy", &found));
-    TEST_ASSERT_TRUE(cellul.has(&(CatenaFinitaCfg){
-        .src = found.program, .cap = CLI_PATH_MAX_LEN, .other = "/good/pathy", .other_cap = CLI_PATH_MAX_LEN}));
+    // the folder good, then a separator of this system, then pathy
+    const char *const named = cellul.find(&(CatenaFinitaCfg){
+        .src = found.program, .cap = CLI_PATH_MAX_LEN, .other = "good", .other_cap = CLI_PATH_MAX_LEN});
+    TEST_ASSERT_NOT_NULL(named);
+    TEST_ASSERT_NOT_NULL(cellul.chr(
+        &(CatenaFinitaCfg){.src = g_cli_system_facts.path_separators, .cap = CLI_POOL_BYTES, .byte = named[4]}));
+    TEST_ASSERT_EQUAL_INT(0, memor.cmp(&(MemoriaCfg){.src = named + 5, .other = "pathy", .bytes = 5u}));
     // a chosen folder that holds the program, and one that does not
     s_chosen = s_folder;
     TEST_ASSERT_EQUAL_STRING("missing", found_of(s_tools, "bare", &found));
@@ -419,6 +445,7 @@ void test_a_tool_is_found_by_its_variable_its_trees_python_its_chosen_folder_or_
 
 void test_the_check_writes_each_tool_with_its_marks_and_the_version_of_each_tool_found(void)
 {
+    shell_needed();
     own(s_tools);
     s_added = 1;
     s_chosen = s_folder;
@@ -500,6 +527,7 @@ static void versions_own(void)
 
 void test_a_version_is_the_first_line_with_a_dotted_number_else_the_first_line_cut_to_120_characters(void)
 {
+    shell_needed();
     versions_own();
     TEST_ASSERT_TRUE(version_of("dotted"));
     TEST_ASSERT_EQUAL_STRING("version 1.2.3", s_why);
@@ -517,6 +545,7 @@ void test_a_version_is_the_first_line_with_a_dotted_number_else_the_first_line_c
 
 void test_a_version_that_cannot_be_asked_says_why(void)
 {
+    shell_needed();
     // each of these tools has no name in the manifest, and its id names it in why
     versions_own();
     static const char *const s_failing[4] = {"empty", "unasked", "lost", "absent"};
@@ -538,6 +567,7 @@ void test_a_version_that_cannot_be_asked_says_why(void)
 
 void test_a_tools_folder_and_a_program_beside_it_are_where_the_search_found_it(void)
 {
+    shell_needed();
     own(s_tools);
     char folder[CLI_PATH_MAX_LEN];
     TEST_ASSERT_TRUE(cli_toolchains_found_folder(&(CliToolchainsIdFolderCfg){.id = "fake", .folder = folder}));
