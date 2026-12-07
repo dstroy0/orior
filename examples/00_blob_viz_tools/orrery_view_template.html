@@ -483,7 +483,7 @@
     // A guard, because the failure above leaves nothing on screen to read. NaN survives every
     // arithmetic here and still paints, and what it paints is a clean
     // black ball that looks like an answer. Saying so once is cheaper than finding it twice.
-    if (!(low === low) || !(high === high)) {
+    if (Number.isNaN(low) || Number.isNaN(high)) {
       if (!paint.warned) {
         console.error("boundary field is not a number: a body is missing something the page reads");
         paint.warned = true;

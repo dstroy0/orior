@@ -324,7 +324,7 @@ function render() {
 
 function knob(id, key, label) {
   const el = document.getElementById(id), out = document.getElementById(label);
-  el.addEventListener("input", () => { state[key] = +el.value; if (out) out.textContent = el.value; render(); });
+  el.addEventListener("input", () => { state[key] = +el.value; if (out) { out.textContent = el.value; } render(); });
 }
 knob("peak", "peak", "vPeak");
 knob("gain", "gain", "vGain");

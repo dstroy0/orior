@@ -224,7 +224,7 @@ function init(){
   spin.addEventListener('click', ()=>{ spinning=!spinning; spin.setAttribute('aria-pressed', spinning); });
   let dragging=false, lx=0, ly=0;
   cv.addEventListener('pointerdown', e=>{ dragging=true; spinning=false; document.getElementById('spin').setAttribute('aria-pressed', false); lx=e.clientX; ly=e.clientY; cv.setPointerCapture(e.pointerId); });
-  cv.addEventListener('pointermove', e=>{ if(!dragging) return; yaw += (e.clientX-lx)*0.01; pitch += (e.clientY-ly)*0.01; pitch=Math.max(-1.5,Math.min(1.5,pitch)); lx=e.clientX; ly=e.clientY; });
+  cv.addEventListener('pointermove', e=>{ if(!dragging){ return; } yaw += (e.clientX-lx)*0.01; pitch += (e.clientY-ly)*0.01; pitch=Math.max(-1.5,Math.min(1.5,pitch)); lx=e.clientX; ly=e.clientY; });
   cv.addEventListener('pointerup', ()=>{ dragging=false; });
   cv.addEventListener('wheel', e=>{ e.preventDefault(); zoom *= e.deltaY<0?1.08:0.93; zoom=Math.max(0.2,Math.min(6,zoom)); }, {passive:false});
   window.addEventListener('resize', fit);

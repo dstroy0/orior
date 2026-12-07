@@ -719,8 +719,20 @@ EV.bindKeys = (app) => {
     const key = event.key;
     const header = app.object.header;
     const actions = {
-      ArrowRight: () => (event.shiftKey ? (view.ghosts = Math.min(8, view.ghosts + 1)) : EV.stepFrames(app, view.step)),
-      ArrowLeft: () => (event.shiftKey ? (view.ghosts = Math.max(0, view.ghosts - 1)) : EV.stepFrames(app, -view.step)),
+      ArrowRight: () => {
+        if (event.shiftKey) {
+          view.ghosts = Math.min(8, view.ghosts + 1);
+        } else {
+          EV.stepFrames(app, view.step);
+        }
+      },
+      ArrowLeft: () => {
+        if (event.shiftKey) {
+          view.ghosts = Math.max(0, view.ghosts - 1);
+        } else {
+          EV.stepFrames(app, -view.step);
+        }
+      },
       Home: () => EV.goTo(app, 0),
       End: () => EV.goTo(app, header.frames - 1),
       " ": () => {

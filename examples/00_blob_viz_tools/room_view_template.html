@@ -2692,7 +2692,7 @@
 
         var ballistic = fate >= FATE_OFF;
         var tint = ballistic ? BALLISTIC_TINT : OFF_TINT;
-        var lit = ballistic ? 0.95 : 0.5;
+        lit = ballistic ? 0.95 : 0.5;
 
         // The run to the scatterer is always a line. That stretch is the beam as it arrives, and not
         // an axis of the object.
@@ -3623,7 +3623,7 @@
     // surface and a nebula on the outer one. Both are correct readings of it.
     for (var s2 = 0; s2 < shells.length; s2++) {
       var litGeometry = new THREE.BufferGeometry();
-      var at = new Float32Array(points * 3);
+      at = new Float32Array(points * 3);
       var tone = new Float32Array(points * 3);
       litGeometry.setAttribute("position", new THREE.BufferAttribute(at, 3));
       litGeometry.setAttribute("color", new THREE.BufferAttribute(tone, 3));
@@ -3979,7 +3979,7 @@
       // its inputs moves. The code computes it again only when the key says that the answer changed.
       one.lean = sized(one.lean, points);
       if (fresh) {
-        var sum = 0;
+        sum = 0;
         for (var p2 = 0; p2 < points; p2++) {
           var here = 0;
           var base2 = p2 * width;
@@ -4028,7 +4028,7 @@
             // hottest reaches deep. The floor sits well inside the innermost boundary. A true funnel can
             // then converge toward a point, and does not stop at a surface.
             // A funnel that reaches the floor and holds is a one-dimensional superobject.
-            var along = (Math.max(-1, Math.min(1, one.averaged[v])) + 1) * 0.5;
+            along = (Math.max(-1, Math.min(1, one.averaged[v])) + 1) * 0.5;
             along = along * along;
             rHere = one.reach - along * (one.reach - bandOuter(0) * 0.12);
           }
@@ -4066,7 +4066,7 @@
     return Math.floor(part * BANDS);
   }
 
-  var warmth = new THREE.Color();
+  warmth = new THREE.Color();
 
   // Asked for now, done once on the next frame.
   //
@@ -5444,7 +5444,7 @@
     });
   }
   var allBoxes = document.querySelectorAll(".box");
-  for (var q = 0; q < allBoxes.length; q++) {
+  for (q = 0; q < allBoxes.length; q++) {
     movable(allBoxes[q]);
   }
 
@@ -6108,7 +6108,8 @@
   function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
     return (
       orientOf(ax, ay, bx, by, cx, cy) * orientOf(ax, ay, bx, by, dx, dy) < 0 &&
-      orientOf(cx, cy, dx, dy, ax, ay) * orientOf(cx, cy, dx, dy, bx, by) < 0
+      // the ends of the first segment, each against the second, as the test of a crossing reads them
+      orientOf(cx, cy, dx, dy, ax, ay) * orientOf(cx, cy, dx, dy, bx, by) < 0 // NOSONAR
     );
   }
 
