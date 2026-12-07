@@ -17,6 +17,8 @@
 #include <shellapi.h>
 #include <tlhelp32.h>
 
+#include "platform_windows.h"
+
 // the job that this process heads, open as long as the process lives. When the process ends, the job closes, and that
 // ends every member. It is NULL where the process made no job
 static HANDLE s_job;
@@ -113,11 +115,14 @@ void cli_container_members_end(void)
     }
 }
 
+// the program's own path, which the system gives as UTF-16, written as UTF-8 (platform_windows.h)
 int cli_program_own(const CliPathCapacityCtx *args)
 {
-    // a capacity is far below what a DWORD counts
-    const DWORD length = GetModuleFileNameA(NULL, args->path_out, (DWORD)args->capacity_bytes);
-    return (length != 0u) && (length < args->capacity_bytes);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const DWORD length = GetModuleFileNameW(NULL, wide, PLATFORM_WIDE_PATH);
+    // Explicit cast takes the capacity, far below 2^32, as the count of the conversion
+    return (length != 0u) && (length < PLATFORM_WIDE_PATH) &&
+           platform_narrow(wide, args->path_out, (unsigned int)args->capacity_bytes);
 }
 
 int cli_errors_terminal(void)
@@ -147,11 +152,14 @@ unsigned long long cli_standard_input(void)
     return windows_standard_handle(STD_INPUT_HANDLE);
 }
 
+// the machine's name, which the system gives as UTF-16, put after `out` as UTF-8 (platform_windows.h)
 int cli_machine_name(VerbaLinea *out)
 {
-    char own[MAX_COMPUTERNAME_LENGTH + 1u];
-    DWORD size = (DWORD)sizeof(own);
-    if (!GetComputerNameA(own, &size) || (size == 0u))
+    wchar_t wide[MAX_COMPUTERNAME_LENGTH + 1u];
+    // each UTF-16 unit is at max three bytes of UTF-8
+    char own[(3u * MAX_COMPUTERNAME_LENGTH) + 1u];
+    DWORD size = MAX_COMPUTERNAME_LENGTH + 1u;
+    if (!GetComputerNameW(wide, &size) || (size == 0u) || !platform_narrow(wide, own, sizeof(own)))
     {
         return 0;
     }
@@ -200,11 +208,14 @@ void cli_console_let_go(void)
     }
 }
 
+// the process's folder, which the system gives as UTF-16, written as UTF-8 (platform_windows.h)
 int cli_folder_current(const CliPathCapacityCtx *args)
 {
-    // a capacity is far below what a DWORD counts
-    const DWORD length = GetCurrentDirectoryA((DWORD)args->capacity_bytes, args->path_out);
-    return (length != 0u) && (length < args->capacity_bytes);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const DWORD length = GetCurrentDirectoryW(PLATFORM_WIDE_PATH, wide);
+    // Explicit cast takes the capacity, far below 2^32, as the count of the conversion
+    return (length != 0u) && (length < PLATFORM_WIDE_PATH) &&
+           platform_narrow(wide, args->path_out, (unsigned int)args->capacity_bytes);
 }
 
 int cli_file_runnable(const CliPathFileCtx *args)
@@ -220,7 +231,12 @@ int cli_file_runs(const CliPathFileCtx *args)
 
 int cli_is_link(const CliPathFileCtx *args)
 {
-    const DWORD attributes = GetFileAttributesA(args->path);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
+    {
+        return 0;
+    }
+    const DWORD attributes = GetFileAttributesW(wide);
     return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0u);
 }
 
