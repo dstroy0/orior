@@ -128,7 +128,8 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
     {
         words[at + 1u] = args->request[at];
     }
-    words[((count < 14u) ? count : 14u) + 1u] = NULL;
+    // Pipenv takes one word and Nix two, each fewer than the 14 that the words hold
+    words[((count < 14u) ? count : 14u) + 1u] = NULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     EMBED_CALL(cli_toolchains_count_path.run_path, CliToolchainsCountPathCfg, .path = s_work_state->path,
                .size = sizeof(s_work_state->path));
     const PlatformSetting settings[2] = {{"PATH", s_work_state->path}, {"PIPENV_IGNORE_VIRTUALENVS", "1"}};
@@ -152,10 +153,9 @@ static int cli_tool_output_read(const EnvsResolveCtx *args)
         unsigned long long start = end;
         start = EMBED_CALL(cli_text_at_size_classes.back_any, CliTextAtSizeClassesCfg, .text = run_result->err,
                            .at = start, .set = "\n");
-        unsigned long long first = 0ULL;
-        first = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = run_result->err,
-                           .at = first, .size = end, .set = CLI_TEXT_WHITE);
-        start = (start > first) ? start : first;
+        // the last line's spaces before its text trimmed, as the spaces after it are
+        start = EMBED_CALL(cli_text_at_size_classes.end_any, CliTextAtSizeClassesCfg, .text = run_result->err,
+                           .at = start, .size = end, .set = CLI_TEXT_WHITE);
         mmgr_line_put(err_msg, name);
         mmgr_line_put(err_msg, ": ");
         if (end > start)
