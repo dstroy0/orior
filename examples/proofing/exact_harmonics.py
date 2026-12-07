@@ -109,7 +109,6 @@ def binary_root(value, places):
     beyond the exact halving the iteration needs."""
     if value <= 0:
         return 0
-    scale = 1 << places
     guess = 1 << ((value.bit_length() + places) // 2)
     for _ in range(200):
         if guess == 0:

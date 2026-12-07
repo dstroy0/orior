@@ -589,7 +589,7 @@ def _oblique():
     """The interleaved oblique jellyfish, against the co-aligned ladder and three nulls."""
     points = beam_rows.source_points()
     harmonics = beam_rows.harmonic_rows()
-    spacing, _widest = limits()
+    _spacing, _widest = limits()
     truth = _binary_truth()
 
     print("")

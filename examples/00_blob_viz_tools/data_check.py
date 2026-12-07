@@ -332,7 +332,7 @@ def _check():
     lines.append("  a property past the data reads as satisfied: %s" % ("yes" if ok else "NO"))
     if not ok:
         failed += 1
-    ok, depth, near = walk(sample, ("clock", "hold"))
+    ok, depth, _near = walk(sample, ("clock", "hold"))
     lines.append("  a key absent inside a carried mapping is caught: %s at depth %d"
                  % ("yes" if not ok else "NO", depth))
     if ok or depth != 1:

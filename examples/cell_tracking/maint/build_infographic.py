@@ -117,7 +117,7 @@ def main():
     parser.add_argument("--out", default=os.path.join(os.path.dirname(os.path.dirname(ROOT)), "build", "view", "infographic.svg"))
     options = parser.parse_args()
 
-    totals, frames, samples, wall, pooled = read_stages(options.stages)
+    totals, frames, samples, _wall, pooled = read_stages(options.stages)
     _, _, linux_samples, linux_wall, linux_pooled = read_stages(options.linux)
     objects, aberrant = read_objects(options.objects)
     whole = sum(totals.values())

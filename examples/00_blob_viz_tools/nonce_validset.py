@@ -228,7 +228,7 @@ def main(argv):
     if "--scan" in argv:
         scan_bits = int(argv[argv.index("--scan") + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2
@@ -253,7 +253,7 @@ def main(argv):
             next_set = set(nonce for nonce, lead in found if lead >= level + 1)
             if len(survivors) < 100 or not next_set:
                 break
-            mean_adv, mean_stay, adv_count, stay_count = survival_gap(survivors, next_set)
+            mean_adv, mean_stay, adv_count, _stay_count = survival_gap(survivors, next_set)
             gaps = []
             positions = sorted(nonce for nonce, _ in survivors)
             for index, nonce in enumerate(positions):
@@ -280,7 +280,7 @@ def main(argv):
         print("  too few valid nonces to read the set; raise --leading is lower or --scan higher")
         return 0
 
-    mean, cov = gap_stats(nonces)
+    _mean, cov = gap_stats(nonces)
     dispersion = bin_dispersion(nonces, scan, 64)
     cband = cov_band(len(nonces), scan, 300, 4242)
     dband = dispersion_band(len(nonces), scan, 64, 300, 4243)

@@ -238,7 +238,7 @@ def assess_additive(stack, scene, frame):
     top of the null band and never a threshold set here.
     """
     view = byte_view(stack)
-    found, live, dead = recover_period(view, frame)
+    found, live, _dead = recover_period(view, frame)
     band = null_band(view, frame, DRAWS)
     boundary = band[-1] if band else None
     present = (live is not None) and (boundary is not None) and (compare(live, boundary) > 0)

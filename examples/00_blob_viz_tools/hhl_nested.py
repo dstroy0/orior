@@ -232,7 +232,6 @@ def _crossover():
             print("  %6d %8d %10.1f %16s %26s" % (dimensions, sparsity, kappa, "none under 2^60", ""))
             continue
 
-        bytes_each = 4 * 8 + (crossing - 1) / 8.0      # four float64 terms plus the chain's edges
         note = "%.2f MB of qubits" % (crossing * 32.0 / 1048576.0)
         print("  %6d %8d %10.1f %16.3e %26s" % (dimensions, sparsity, kappa, crossing, note))
 
@@ -385,7 +384,7 @@ def _arrange(size=256):
 
     generator = numpy.random.default_rng(20260912)
     randoms = []
-    for seed in range(40):
+    for _seed in range(40):
         randoms.append(sorted(generator.choice(size, size=spikes, replace=False).tolist()))
 
     print("  %-18s %14s %14s %16s" % ("arrangement", "bound", "measured", "crossover N"))

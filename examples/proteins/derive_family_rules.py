@@ -151,7 +151,7 @@ def positive_control(out):
                 v[a * side + b] += 1
             X.append(hellinger(v)); truth.append(ti)
     X = numpy.array(X); truth = numpy.array(truth)
-    kstar, lab, _ = gap_kstar(X, CONTROL_K + 4, None)
+    kstar, _lab, _ = gap_kstar(X, CONTROL_K + 4, None)
     _, lab_at_true, _ = kmeans(X, CONTROL_K, 42)
     purity = sum(numpy.bincount(truth[lab_at_true == j]).max()
                  for j in range(CONTROL_K) if (lab_at_true == j).any()) / len(X)
@@ -216,7 +216,6 @@ def main():
     vecs = [signature(t, GRID_DEGREES) for t in texts]
     usable = [v for v in vecs if v.sum() >= 20]
     X = numpy.array([hellinger(v) for v in usable])
-    counts = numpy.array([v.sum() for v in usable])
     marg = numpy.sum(usable, axis=0); marg = marg / marg.sum()
     out.write("\n  gap statistic over the corpus:\n")
     kstar, lab, _ = gap_kstar(X, KMAX, out)

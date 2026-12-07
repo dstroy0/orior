@@ -119,7 +119,7 @@ def report_positive_control(out):
     limit = information_range(MODULI, INFORMATION)
     value = 12_345_678 % limit
     residues = encode(value, MODULI)
-    status, recovered, position = detect_and_correct(residues, MODULI, INFORMATION)
+    status, recovered, _position = detect_and_correct(residues, MODULI, INFORMATION)
     out.write("  moduli %s, information %d, redundant %d\n" % (MODULI, INFORMATION, REDUNDANT))
     out.write("  value %d, residues %s\n" % (value, residues))
     out.write("  status %s, recovered %d, matches original: %s\n\n"

@@ -139,9 +139,9 @@ def _sources():
         if kernel:
             extra = random_centers(max(0, kernel // 2 + 8), seed=1)
             centers = numpy.vstack([centers, extra])
-            used, reached = arms_to_closure(points, harmonics, centers, 0.9)
+            used, _reached = arms_to_closure(points, harmonics, centers, 0.9)
         else:
-            used, reached = 0, rank
+            used = 0
 
         print("  %8d %10d %10d %10d %14s"
               % (count, rank, count, kernel, used if used is not None else "not closed"))

@@ -31,10 +31,10 @@ evidence/sims/r/departure.R	23
 evidence/sims/r/hypotheses/ladder_analysis.R	5
 evidence/sims/r/hypotheses/language_variance.R	7
 evidence/sims/r/hypotheses/ratio_normality.R	5
-examples/00_blob_viz_tools/aimed_arms.py	22
+examples/00_blob_viz_tools/aimed_arms.py	21
 examples/00_blob_viz_tools/arm_rank.py	24
 examples/00_blob_viz_tools/beam_illuminate.py	32
-examples/00_blob_viz_tools/beam_rows.py	29
+examples/00_blob_viz_tools/beam_rows.py	28
 examples/00_blob_viz_tools/bend_view_template.html	11
 examples/00_blob_viz_tools/blind_view_template.html	2
 examples/00_blob_viz_tools/bloch_cost.py	15
@@ -71,7 +71,7 @@ examples/00_blob_viz_tools/funnel_coherence.py	10
 examples/00_blob_viz_tools/gpu_pack.py	20
 examples/00_blob_viz_tools/graph_machine.py	22
 examples/00_blob_viz_tools/grid_error.py	38
-examples/00_blob_viz_tools/hhl_nested.py	35
+examples/00_blob_viz_tools/hhl_nested.py	34
 examples/00_blob_viz_tools/inert_report.py	14
 examples/00_blob_viz_tools/layering.py	20
 examples/00_blob_viz_tools/magic_conserves.py	19
@@ -90,7 +90,7 @@ examples/00_blob_viz_tools/nonce_support.py	25
 examples/00_blob_viz_tools/nonce_validset.py	11
 examples/00_blob_viz_tools/nonce_web.py	11
 examples/00_blob_viz_tools/normalized_harmonics.py	50
-examples/00_blob_viz_tools/null_first.py	23
+examples/00_blob_viz_tools/null_first.py	22
 examples/00_blob_viz_tools/null_harness.py	43
 examples/00_blob_viz_tools/o2_boundary.py	16
 examples/00_blob_viz_tools/o2_nonce.py	33
@@ -100,7 +100,7 @@ examples/00_blob_viz_tools/orrery_view_template.html	52
 examples/00_blob_viz_tools/pack_shapes.cu	44
 examples/00_blob_viz_tools/pairs_view_template.html	11
 examples/00_blob_viz_tools/parity_check.py	16
-examples/00_blob_viz_tools/perturb_inertia.py	16
+examples/00_blob_viz_tools/perturb_inertia.py	15
 examples/00_blob_viz_tools/product_machine.py	15
 examples/00_blob_viz_tools/quantum_recursion.py	19
 examples/00_blob_viz_tools/quotient_coherence.py	25
@@ -121,7 +121,7 @@ examples/00_blob_viz_tools/toolbox/shapes/field.js	2
 examples/00_blob_viz_tools/toolbox/shapes/mesh.js	4
 examples/00_blob_viz_tools/toolbox/shapes/surface.js	14
 examples/00_blob_viz_tools/toolbox/ui/bar.js	7
-examples/00_blob_viz_tools/topology_match.py	30
+examples/00_blob_viz_tools/topology_match.py	29
 examples/00_blob_viz_tools/torus_count.py	25
 examples/00_blob_viz_tools/track_room_template.html	13
 examples/00_blob_viz_tools/unmodeled.py	48
@@ -131,7 +131,7 @@ examples/00_blob_viz_tools/view/scope_view.html	5
 examples/00_blob_viz_tools/view/shapes_view.html	24
 examples/00_blob_viz_tools/view/survey_view.html	1
 examples/00_blob_viz_tools/view/track_room.html	13
-examples/00_blob_viz_tools/wire_compute.py	46
+examples/00_blob_viz_tools/wire_compute.py	45
 examples/0_experimental/bloom_is_the_sift_theorem.py	8
 examples/0_experimental/collaborative_filter.py	13
 examples/0_experimental/exact_check_ladder.py	12
@@ -185,7 +185,7 @@ examples/any_corpus/5_sift/survivor_regimes.py	19
 examples/art/1_represent/picture_true_size.py	7
 examples/art/2_partition/morton_squash.py	9
 examples/art/4_measure/a_picture_returns_its_width.py	7
-examples/art/4_measure/classify_reject_recover.py	20
+examples/art/4_measure/classify_reject_recover.py	19
 examples/art/4_measure/fixed_pattern_removed_to_the_bit.py	24
 examples/art/4_measure/noise_across_formats_and_qualities.py	39
 examples/art/4_measure/picture_width_agreement.py	9
@@ -361,16 +361,16 @@ examples/proofing/bbp_sweep.py	26
 examples/proofing/device_engine.py	21
 examples/proofing/digit_engine.py	36
 examples/proofing/digit_reach.py	26
-examples/proofing/exact_harmonics.py	14
-examples/proofing/four_step.py	17
+examples/proofing/exact_harmonics.py	13
+examples/proofing/four_step.py	16
 examples/proofing/gpu_multiply.py	38
 examples/proofing/host_bench.py	15
 examples/proofing/precision_floor.py	36
 examples/proofing/precision_plot.py	25
-examples/proofing/proth_reach.py	12
+examples/proofing/proth_reach.py	9
 examples/proofing/relation_search.py	31
 examples/proofing/state_deflection.py	29
-examples/proofing/twiddle_placement.py	37
+examples/proofing/twiddle_placement.py	35
 examples/proteins/1_represent/protein_bonds.py	17
 examples/proteins/1_represent/protein_chain.py	18
 examples/proteins/1_represent/rebuild_from_the_table.py	15

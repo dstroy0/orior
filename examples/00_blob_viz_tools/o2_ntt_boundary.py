@@ -310,7 +310,7 @@ def _check():
     if not (solid > 10 * flat):
         failed += 1
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The hash controls cannot run")
         say("")
@@ -354,7 +354,7 @@ def main(argv):
             return 2
         window = int(argv[at + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

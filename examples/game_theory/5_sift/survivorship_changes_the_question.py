@@ -63,7 +63,7 @@ def spread(title, game, state, plies, namer=str, note=""):
     for conditioning in rules.CONDITIONINGS:
         budget = rules.Budget(plies=plies, nodes=4000000)
         distribution = rules.outcome_distribution(game, state, budget, conditioning)
-        chosen, table = rules.best_moves(
+        chosen, _table = rules.best_moves(
             game, state, rules.Budget(plies=plies, nodes=4000000), conditioning
         )
         readings[conditioning.name] = distribution

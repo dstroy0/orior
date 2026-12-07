@@ -172,7 +172,7 @@ def main(argv):
 
     width = 288
     draws = 20
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

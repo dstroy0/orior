@@ -105,7 +105,6 @@ def eta_product_coefficients(limit, level, power, expect_bits, report=None):
     `expect_bits` is the caller's own bound on the widest coefficient, from Hasse or from the combinatorics. The code
     declares it to the domain, and checks it against the result.
     """
-    modulus = gpu_domain.PRIME0 * gpu_domain.PRIME1 * gpu_domain.PRIME2
 
     base = pentagonal(limit)
     lifted = stretched(base, level, limit)

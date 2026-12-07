@@ -116,7 +116,7 @@ def proth_prime(value, tries=1000):
     1 proves compositeness outright, by Fermat. Both directions are certificates. The only inconclusive outcome is a run
     out of candidates. The function reports that as inconclusive, and does not round it to either verdict.
     """
-    odd, power, reachable = proth_form(value)
+    odd, _power, reachable = proth_form(value)
     if odd is None:
         return "not of the form", None
     if not reachable:
@@ -222,7 +222,7 @@ def search(bits, order, want=3):
             if value.bit_length() >= bits:
                 verdict, witness = proth_prime(value)
                 if verdict == "prime":
-                    root, why = twiddle_of(value, 1 << order)
+                    root, _why = twiddle_of(value, 1 << order)
                     if root is not None:
                         found.append((value, multiplier, power, witness, root))
             multiplier += 2

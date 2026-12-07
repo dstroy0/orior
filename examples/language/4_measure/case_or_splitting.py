@@ -80,7 +80,7 @@ def keyed_null(sentences, rng):
     pool = {}
     for sentence in sentences:
         for place, entry in enumerate(sentence):
-            folded, written, reading = entry
+            folded, written, _reading = entry
             pool.setdefault(folded, []).append(folded if place == 0 else written)
     for folded in pool:
         rng.shuffle(pool[folded])

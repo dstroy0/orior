@@ -205,7 +205,7 @@ def main(argv):
     if "--sample" in argv:
         sample = int(argv[argv.index("--sample") + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

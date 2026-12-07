@@ -87,7 +87,7 @@ def main():
 
         out.write("  the estimator's own error, over what pure undersampling predicts\n    ")
         for order in range(1, ORDERS + 1):
-            error, ratio = undersampling_error(coded, RANKS, order, SEED)
+            _error, ratio = undersampling_error(coded, RANKS, order, SEED)
             out.write("%s  " % ("%.3f" % ratio if ratio is not None else "none"))
         out.write("\n  a value near one is undersampling alone; leaving it means the reading is\n")
         out.write("  outside its range from that order on\n")

@@ -99,7 +99,7 @@ def features_of(state, angles):
     out.append(float(power[1] / total))            # the dipole share
     out.append(float(power[2] / total))            # the quadrupole share
     out.append(float(sum(power[5:]) / total))      # the fine structure share
-    real, imaginary = table.get((1, 0), (0.0, 0.0))
+    real, _imaginary = table.get((1, 0), (0.0, 0.0))
     out.append(float(real))                        # the zonal dipole, signed
     return out
 

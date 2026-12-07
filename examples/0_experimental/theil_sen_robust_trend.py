@@ -100,10 +100,10 @@ def main():
     out.write("  declared inputs: n=30, true slope 3, intercept 7\n\n")
 
     true_slope, true_intercept = 3, 7
-    xs, ys, clean = build(30, true_slope, true_intercept, outliers=6, seed=0x7E15)
+    xs, ys, _clean = build(30, true_slope, true_intercept, outliers=6, seed=0x7E15)
 
-    ts_slope, ts_intercept = theil_sen(xs, ys)
-    ls_slope, ls_intercept = least_squares(xs, ys)
+    ts_slope, _ts_intercept = theil_sen(xs, ys)
+    ls_slope, _ls_intercept = least_squares(xs, ys)
     out.write("  positive control: 30 points, 6 outliers\n")
     out.write("    Theil-Sen slope %s (true %d): exact: %s\n"
               % (ts_slope, true_slope, ts_slope == true_slope))
@@ -113,8 +113,8 @@ def main():
 
     # no noise: both routes recover exactly and agree
     xc, yc, _ = build(30, true_slope, true_intercept, outliers=0, seed=0)
-    cs, ci = theil_sen(xc, yc)
-    ls2, li2 = least_squares(xc, yc)
+    cs, _ci = theil_sen(xc, yc)
+    ls2, _li2 = least_squares(xc, yc)
     out.write("  no noise: Theil-Sen %s and least-squares %s both equal the true slope: %s\n\n"
               % (cs, ls2, cs == true_slope and ls2 == true_slope))
 

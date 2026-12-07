@@ -145,7 +145,7 @@ def _check():
     say("  the control arm, run before the measurement it licenses")
     weight = len(octant_lex.live_of(frames[0]))
     control = unstructured_differences(200, weight)
-    control_mean, control_still, control_low, control_high = measure(control, rows)
+    control_mean, _control_still, _control_low, _control_high = measure(control, rows)
     # A difference between two states of EQUAL weight sums to zero, and the all-ones direction lies
     # inside the row space, since the eight indicators add to it. So one visible dimension is spent
     # on a constraint the difference already satisfies. The denominator loses a dimension for the

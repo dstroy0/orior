@@ -144,7 +144,7 @@ def reduction(noisy, cleaned, target):
 def detect_fixed_pattern(stack, frame):
     """Whether a coherent component is at the frame period above the drawn null band."""
     view = byte_view(stack)
-    period, live, dead = recover_period(view, frame)
+    period, live, _dead = recover_period(view, frame)
     band = null_band(view, frame, DRAWS)
     top = band[-1] if band else None
     present = (period == frame) and (live is not None) and (top is not None) and (compare(live, top) > 0)
@@ -188,7 +188,7 @@ def report_control(out, label, mode, stack, frame, truth):
         if not present:
             out.write("  %-26s declined: no fixed pattern above the null; uncertainty is not zero.\n\n" % "")
             return
-        cleaned, pattern, uncertain = reject_fixed_pattern(stack, frame)
+        cleaned, _pattern, uncertain = reject_fixed_pattern(stack, frame)
         exact = all(cleaned[n] == whole(truth[n]) for n in range(len(truth)))
         nrr = reduction(stack, cleaned, truth)
         out.write("  %-26s reject per-pixel mean -> subject == truth bit-exact: %s, NRR %.4f%%\n"

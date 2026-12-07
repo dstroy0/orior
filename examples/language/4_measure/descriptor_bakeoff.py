@@ -169,7 +169,7 @@ def main():
             if len(described) < 8:
                 out.write("    %-36s %-9d %s\n" % (label, count, "cannot be measured here"))
                 continue
-            right, scored, groups = score(described, lambda row: row[0])
+            right, scored, _groups = score(described, lambda row: row[0])
             if not scored:
                 continue
             share = 100.0 * right / scored

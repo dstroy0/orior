@@ -171,7 +171,7 @@ def _check():
 
     # THE FEATURES ARE READABLE ON REAL STATES. Build a few and confirm both features take more than
     # one value, or the mutual information is zero for a trivial reason.
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The state controls cannot run")
         say("")
@@ -210,7 +210,7 @@ def main(argv):
     if "--nonces" in argv:
         count = int(argv[argv.index("--nonces") + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

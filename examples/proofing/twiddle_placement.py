@@ -268,7 +268,6 @@ def _check():
     lines.append("  THE SUM IS ZERO AT EVERY POWER THE LENGTH DOES NOT DIVIDE")
     for power in (1, 2, 3, 5, 17):
         got = power_sum(table, MODULUS, power)
-        wanted = 0 if length % power or power < length else None
         ok = got == 0
         lines.append("    power %-3d sum %-12d %s" % (power, got, "zero" if ok else "NOT ZERO"))
         if not ok:

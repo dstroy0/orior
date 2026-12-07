@@ -159,7 +159,7 @@ def _check():
     def say(text):
         lines.append(text)
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The support controls cannot run")
         say("")
@@ -226,7 +226,7 @@ def main(argv):
         at = argv.index("--excitations")
         count = int(argv[at + 1])
 
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

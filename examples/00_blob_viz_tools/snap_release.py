@@ -600,7 +600,7 @@ def _relax(qubits=10):
                   % (name, len(driven) - 1, "-", "-", "too few steps to fit", "-"))
             continue
 
-        d_rate, d_half, _ = driven_fit
+        d_rate, _d_half, _ = driven_fit
         rates = [one[0] for one in random_fits]
         r_rate = sum(rates) / len(rates)
         low, high = min(rates), max(rates)

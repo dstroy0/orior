@@ -120,7 +120,7 @@ def build(top=8, count=256, into=None):
     angles = boundary_read.as_angles(places)
     matrix = reading_rank.reading_matrix(top, places)
 
-    left, values, right = numpy.linalg.svd(matrix, full_matrices=True)
+    _left, values, right = numpy.linalg.svd(matrix, full_matrices=True)
     floor = values[0] * len(values) * numpy.finfo(float).eps
     rank = int((values > floor).sum())
 

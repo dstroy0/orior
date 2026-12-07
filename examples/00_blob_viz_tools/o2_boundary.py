@@ -66,7 +66,7 @@ def second_message_words(first_digest):
 def second_rounds(block, nonce, midstate):
     """Every round of the second SHA block for one nonce, each the running state plus the start."""
     header = build_bend_view.header_bytes(block, nonce)
-    first_words, second_block = build_bend_view.header_words(header)
+    _first_words, second_block = build_bend_view.header_words(header)
     first_digest = build_bend_view.round_outputs(second_block, midstate)[ROUNDS - 1]
     message = second_message_words(first_digest)
     return build_bend_view.round_outputs(message, build_sha_sphere_view.H0)
@@ -178,7 +178,7 @@ def _check():
         failed += 1
 
     # The second SHA block, stepped round by round, must end on the real double hash of the header.
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         say("  no chain corpus found. The hash controls cannot run")
         say("")
@@ -222,7 +222,7 @@ def main(argv):
 
     top = o2_nonce_option(argv, "--degrees", 8)
     window = o2_nonce_option(argv, "--bits", 8)
-    blocks, read, refused = build_bend_view.load_chain()
+    blocks, _read, _refused = build_bend_view.load_chain()
     if not blocks:
         sys.stderr.write("no chain corpus found under utils/maint/chain\n")
         return 2

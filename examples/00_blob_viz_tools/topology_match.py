@@ -430,7 +430,7 @@ def _check():
     single = sphere_field.coefficients([(1.0, 0.92, source_direction[0], source_direction[1])], top, 0.0)
     flat = [value for row in single for value in row]
     values = grid.values(flat)
-    peaks, pits = grid.critical(values)
+    peaks, _pits = grid.critical(values)
     tallest = max(peaks, key=lambda index: values[index]) if peaks else None
     want = (math.sin(source_direction[0]) * math.cos(source_direction[1]),
             math.sin(source_direction[0]) * math.sin(source_direction[1]),

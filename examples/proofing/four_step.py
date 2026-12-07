@@ -77,7 +77,6 @@ def direct(values, prime, root):
     out = []
     for k in range(n):
         total = 0
-        step = (k) % n
         for j in range(n):
             total += values[j] * powers[(j * k) % n]
         out.append(total % prime)

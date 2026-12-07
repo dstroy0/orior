@@ -83,7 +83,6 @@ def perturb_response(machine, qubit):
     """
     before = snap_release.total_entanglement(machine)
 
-    row = machine.edges[qubit].copy()
     for other in range(machine.qubits):
         if other == qubit:
             continue
@@ -127,7 +126,7 @@ def _report(qubits=QUBITS):
         if int(machine.edges.sum()) == 0:
             print("  %-10s %8s" % (shape, "no edges"))
             continue
-        tensor, responses = inertia_tensor(machine, places)
+        tensor, _responses = inertia_tensor(machine, places)
         moments = numpy.linalg.eigvalsh(tensor)
         spread = (moments[2] / moments[0]) if moments[0] > 1e-12 else float("inf")
         print("  %-10s %8d %11.4f %11.4f %11.4f %12s %11.4f"

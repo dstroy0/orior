@@ -158,9 +158,6 @@ def main(argv):
     degree = degrees_of_element()
     out.write("\n  BUILDING. Degrees read from the ledger: %s\n"
               % "  ".join("%s=%d" % (symbol, degree[symbol]) for symbol in BUILD_ELEMENTS))
-    span = 1
-    for symbol in BUILD_ELEMENTS:
-        span *= BOUND[symbol] + 1
     legal = build(degree)
 
     out.write("\n  over carbon 0..%d, hydrogen 0..%d, nitrogen 0..%d, oxygen 0..%d\n"
