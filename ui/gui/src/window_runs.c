@@ -158,8 +158,10 @@ int window_view_run(const GuiWindowCtx *args)
             // the floated tool is among the tools
             named = (unsigned int)window->floated_tool;
         }
+        // a tool floats with its pane, or the terminal with its tabs and screens
         if ((named == g_gui_tools_count) || g_gui_tools[named].menu ||
-            (EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[named].name) == NULL))
+            ((EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[named].name) == NULL) &&
+             !EMBED_CALL(window_is, GuiWindowCtx, .name = g_gui_tools[named].name, .key = "terminal")))
         {
             cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
             return 1;

@@ -1699,7 +1699,9 @@ static void bar_tools_checked(void)
 
 // View, Open Tool Window in a Window. The tool's pane goes into a window of its own, and the system sizes that window.
 // The window draws the pane into its own raster. The check reads what a pixel of it is on. A press on its close mark
-// puts the tool back in the side. The word jobs floats the Runs tool, and the terminal has no pane to float
+// puts the tool back in the side.
+//
+// The word jobs floats the Runs tool. The terminal floats with its tabs and screens, and a closed panel ends its float
 static void floated_window_checked(void)
 {
     const int side_before = s_window.side_menu.displayed;
@@ -1755,8 +1757,34 @@ static void floated_window_checked(void)
               "float jobs floats the Runs tool");
     cli_check(asked("float", "jobs") && (s_window.floated_tool == GUI_SIDE_MENU_NONE),
               "and float jobs again puts it back");
-    cli_check(asked("float", "terminal") && (s_window.floated_tool == GUI_SIDE_MENU_NONE),
-              "float terminal floats nothing, as the terminal has no pane");
+    const int panel_before = s_window.terminal.panel.open;
+    cli_check(asked("float", "terminal") && (s_window.floated_tool >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = g_gui_tools[s_window.floated_tool].name, .other = "terminal", .cap = 32ULL}) &&
+                  s_window.terminal.panel.open,
+              "float terminal floats the terminal, and its panel is open for the floated window");
+    EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
+               .system_scale = GUI_SCALE_ONE);
+    const GuiRect views = s_window.floated_frame.terminal_views;
+    cli_check((views.y > s_window.floated_frame.terminal.y) && (views.height > 0) && (views.width == 380),
+              "the floated terminal's screens are under its title row and its tabs");
+    EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
+    unsigned int screen = 0u;
+    for (int row = views.y; row < (views.y + views.height); row += 7)
+    {
+        screen |= s_window.floated_raster.pixels[((unsigned int)row * s_window.floated_raster.width) + 190u];
+    }
+    cli_check(!s_window.floated_pending && (screen != 0u), "the floated terminal draws into its raster");
+    cli_check(asked("float", "terminal") && (s_window.floated_tool == GUI_SIDE_MENU_NONE) &&
+                  s_window.terminal.panel.open,
+              "and float terminal again puts it back in the main window's panel");
+    cli_check(asked("float", "terminal") && asked("toggle", NULL) && !s_window.terminal.panel.open &&
+                  (s_window.floated_tool == GUI_SIDE_MENU_NONE),
+              "a closed panel ends the terminal's float");
+    if (panel_before)
+    {
+        (void)asked("toggle", NULL);
+    }
     // the side and the panel as the check found them
     const char *const side_words[2] = {(side_before >= 0) ? g_gui_tools[side_before].name : "explorer",
                                        (side_before >= 0) ? "on" : "off"};

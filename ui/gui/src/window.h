@@ -303,10 +303,13 @@ typedef struct GuiWindow
     int dialog_held;
     GuiDialogChange dialog_answer;
     // The floated tool's system window (window_floated.c): the tool in it, GUI_SIDE_MENU_NONE for none. Its pane state
-    // is the tool's own in `panes`. Then its raster and the pixels that the raster has room for, and its pointer. Then
-    // its client's size, the scale that the system draws it at, and whether it has the focus. Last, whether it owes a
-    // frame
+    // is the tool's own in `panes`. Then the frame that its pane or the terminal draws in, and the terminal's screen
+    // that a drag began in, one past it, 0 for none. Then its raster and the pixels that the raster has room for, and
+    // its pointer. Then its client's size, the scale that the system draws it at, and whether it has the focus. Last,
+    // whether it owes a frame
     int floated_tool;
+    GuiFrame floated_frame;
+    unsigned int floated_dragged;
     GuiRaster floated_raster;
     unsigned long long floated_capacity;
     GuiPointer floated_pointer;

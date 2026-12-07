@@ -218,6 +218,8 @@ const GuiPane *window_foot_pane_read(const GuiWindowCtx *args);
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
 const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
 void window_floated_set(const GuiWindowCtx *args);
+int window_floated_terminal(const GuiWindowCtx *args);
+void window_floated_layout(const GuiWindowCtx *args);
 void window_definitions_follow(const GuiWindowCtx *args);
 void window_definitions_toggle(const GuiWindowCtx *args);
 int window_table_displayed(const GuiWindowCtx *args);

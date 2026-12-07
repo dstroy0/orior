@@ -535,12 +535,16 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     int sized = 0;
+    // the floated terminal's screens are in its own window's frame
+    const GuiFrame *const frame = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window)
+                                      ? &window->floated_frame
+                                      : &window->frame;
     for (unsigned int view = 0u; view < 2u; view += 1u)
     {
         unsigned int columns = 0u;
         unsigned int rows = 0u;
         const int displayed =
-            EMBED_CALL(gui_terminal.size, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = &window->frame,
+            EMBED_CALL(gui_terminal.size, GuiTerminalCfg, .terminal_read = &window->terminal, .frame = frame,
                        .glyphs = &window->glyphs, .view = view, .columns = &columns, .rows = &rows);
         if (displayed && ((columns != window->terminal_columns[view]) || (rows != window->terminal_rows[view])))
         {
@@ -1381,8 +1385,14 @@ void window_terminal(const GuiWindowCtx *args)
     EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = args->window);
     const CliTerminalPanel *const panel = &args->window->terminal.panel;
     const int foot = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window) != NULL;
+    // The floated terminal is in its own window, and the main window has no panel for it. A closed panel ends the float
+    const int floated = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = args->window);
+    if (floated && !panel->open)
+    {
+        args->window->floated_tool = GUI_SIDE_MENU_NONE;
+    }
     // a panel's height in the page's pixels is far inside what an int represents
-    const int height = (panel->open || foot) ? (int)panel->height : 0;
+    const int height = ((panel->open && !floated) || foot) ? (int)panel->height : 0;
     args->window->side_menu.terminal_open = panel->open;
     for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
     {
