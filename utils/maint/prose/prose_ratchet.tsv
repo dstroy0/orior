@@ -1,5 +1,5 @@
 # Prose findings per file, the max each file may carry. docs_check --ratchet reads it.
-# A count may fall and never rise: a commit that raises one is stopped, and a commit that
+# A count may fall and never rise. The hook stops a commit that raises one, and a commit that
 # lowers one writes the lower number here. Regenerate by hand with --ratchet-write only when a
 # file moves, since a moved file starts again at zero under its new name.
 .clangd	2
@@ -930,7 +930,6 @@ utils/maint/prose/plan_fixes.py	13
 utils/maint/prose/prose_distance.py	23
 utils/maint/prose/prose_era.py	19
 utils/maint/prose/prose_fixes.tsv	3
-utils/maint/prose/prose_ratchet.tsv	1
 utils/maint/prose/session_prose.py	11
 utils/maint/prose/show_findings.py	9
 utils/maint/prose/ste_check.py	9

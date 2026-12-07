@@ -22,7 +22,7 @@ DEFAULT_RATCHET = os.path.join(
 
 RATCHET_HEADER = (
     "# Prose findings per file, the max each file may carry. docs_check --ratchet reads it.\n"
-    "# A count may fall and never rise: a commit that raises one is stopped, and a commit that\n"
+    "# A count may fall and never rise. The hook stops a commit that raises one, and a commit that\n"
     "# lowers one writes the lower number here. Regenerate by hand with --ratchet-write only when a\n"
     "# file moves, since a moved file starts again at zero under its new name.\n"
 )
