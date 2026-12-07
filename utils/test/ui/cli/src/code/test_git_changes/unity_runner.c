@@ -3,7 +3,12 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/code/git.h"
+#include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/editor/document.h"
+#include "ui/cli/src/editor/files.h"
+#include "ui/cli/src/editor/view.h"
+#include "ui/cli/src/text/typed.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -20,6 +25,14 @@ extern void test_a_stale_list_wakes_the_window_and_the_step_reads_it_again(void)
 extern void test_a_branch_that_follows_no_remote_neither_pulls_nor_pushes(void);
 extern void test_a_roll_back_arms_first_and_then_rolls_back_the_files_taken(void);
 extern void test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none(void);
+extern void test_an_open_part_stays_open_through_a_read_and_closes_where_its_file_goes(void);
+extern void test_every_line_of_a_part_out_leaves_its_file_out_and_one_in_takes_it_again(void);
+extern void test_a_file_open_in_a_view_shows_the_views_text(void);
+extern void test_a_roll_back_that_git_refuses_says_why_for_each_file(void);
+extern void test_a_commit_or_a_pull_with_no_cell_does_nothing(void);
+extern void test_a_file_with_no_text_or_a_head_past_its_room_opens_nothing(void);
+extern void test_parts_past_their_max_open_no_more(void);
+extern void test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls(void);
 
 
 /*=======Mock Management=====*/
@@ -113,24 +126,48 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_open_part_stays_open_through_a_read_and_closes_where_its_file_goes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_every_line_of_a_part_out_leaves_its_file_out_and_one_in_takes_it_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_open_in_a_view_shows_the_views_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_roll_back_that_git_refuses_says_why_for_each_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_commit_or_a_pull_with_no_cell_does_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_with_no_text_or_a_head_past_its_room_opens_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_parts_past_their_max_open_no_more");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/code/test_git_changes/test_git_changes.c");
-  run_test(test_the_list_has_each_changed_file_and_none_with_no_tree, "test_the_list_has_each_changed_file_and_none_with_no_tree", 141);
-  run_test(test_a_file_left_out_stays_out_through_the_next_read_and_all_come_back, "test_a_file_left_out_stays_out_through_the_next_read_and_all_come_back", 158);
-  run_test(test_a_files_changes_open_under_its_row_and_close_again, "test_a_files_changes_open_under_its_row_and_close_again", 175);
-  run_test(test_a_line_left_out_takes_its_file_in_part_and_its_file_toggled_takes_it_whole, "test_a_line_left_out_takes_its_file_in_part_and_its_file_toggled_takes_it_whole", 196);
-  run_test(test_the_message_types_and_erases, "test_the_message_types_and_erases", 221);
-  run_test(test_a_commit_with_no_message_or_no_file_says_why, "test_a_commit_with_no_message_or_no_file_says_why", 231);
-  run_test(test_a_commit_takes_every_file_taken_and_leaves_the_rest, "test_a_commit_takes_every_file_taken_and_leaves_the_rest", 245);
-  run_test(test_a_commit_in_part_takes_the_lines_taken_and_leaves_the_rest_changed, "test_a_commit_in_part_takes_the_lines_taken_and_leaves_the_rest_changed", 255);
-  run_test(test_a_stale_list_wakes_the_window_and_the_step_reads_it_again, "test_a_stale_list_wakes_the_window_and_the_step_reads_it_again", 275);
-  run_test(test_a_branch_that_follows_no_remote_neither_pulls_nor_pushes, "test_a_branch_that_follows_no_remote_neither_pulls_nor_pushes", 291);
-  run_test(test_a_roll_back_arms_first_and_then_rolls_back_the_files_taken, "test_a_roll_back_arms_first_and_then_rolls_back_the_files_taken", 305);
-  run_test(test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none, "test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none", 321);
+  run_test(test_the_list_has_each_changed_file_and_none_with_no_tree, "test_the_list_has_each_changed_file_and_none_with_no_tree", 199);
+  run_test(test_a_file_left_out_stays_out_through_the_next_read_and_all_come_back, "test_a_file_left_out_stays_out_through_the_next_read_and_all_come_back", 216);
+  run_test(test_a_files_changes_open_under_its_row_and_close_again, "test_a_files_changes_open_under_its_row_and_close_again", 233);
+  run_test(test_a_line_left_out_takes_its_file_in_part_and_its_file_toggled_takes_it_whole, "test_a_line_left_out_takes_its_file_in_part_and_its_file_toggled_takes_it_whole", 254);
+  run_test(test_the_message_types_and_erases, "test_the_message_types_and_erases", 279);
+  run_test(test_a_commit_with_no_message_or_no_file_says_why, "test_a_commit_with_no_message_or_no_file_says_why", 289);
+  run_test(test_a_commit_takes_every_file_taken_and_leaves_the_rest, "test_a_commit_takes_every_file_taken_and_leaves_the_rest", 303);
+  run_test(test_a_commit_in_part_takes_the_lines_taken_and_leaves_the_rest_changed, "test_a_commit_in_part_takes_the_lines_taken_and_leaves_the_rest_changed", 313);
+  run_test(test_a_stale_list_wakes_the_window_and_the_step_reads_it_again, "test_a_stale_list_wakes_the_window_and_the_step_reads_it_again", 333);
+  run_test(test_a_branch_that_follows_no_remote_neither_pulls_nor_pushes, "test_a_branch_that_follows_no_remote_neither_pulls_nor_pushes", 349);
+  run_test(test_a_roll_back_arms_first_and_then_rolls_back_the_files_taken, "test_a_roll_back_arms_first_and_then_rolls_back_the_files_taken", 363);
+  run_test(test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none, "test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none", 379);
+  run_test(test_an_open_part_stays_open_through_a_read_and_closes_where_its_file_goes, "test_an_open_part_stays_open_through_a_read_and_closes_where_its_file_goes", 400);
+  run_test(test_every_line_of_a_part_out_leaves_its_file_out_and_one_in_takes_it_again, "test_every_line_of_a_part_out_leaves_its_file_out_and_one_in_takes_it_again", 417);
+  run_test(test_a_file_open_in_a_view_shows_the_views_text, "test_a_file_open_in_a_view_shows_the_views_text", 437);
+  run_test(test_a_roll_back_that_git_refuses_says_why_for_each_file, "test_a_roll_back_that_git_refuses_says_why_for_each_file", 460);
+  run_test(test_a_commit_or_a_pull_with_no_cell_does_nothing, "test_a_commit_or_a_pull_with_no_cell_does_nothing", 479);
+  run_test(test_a_file_with_no_text_or_a_head_past_its_room_opens_nothing, "test_a_file_with_no_text_or_a_head_past_its_room_opens_nothing", 492);
+  run_test(test_parts_past_their_max_open_no_more, "test_parts_past_their_max_open_no_more", 516);
+  run_test(test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls, "test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls", 555);
 
   return UNITY_END();
 }

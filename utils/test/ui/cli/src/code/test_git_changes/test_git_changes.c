@@ -6,9 +6,58 @@
 //
 // Each case makes its own repository in a folder of the case, with a first commit and changes after it. git
 // runs there alone. The case checks that the folder holds its own repository before it sets its config or commits
+//
+// The source compiles here too, under a stand-in of the pool's guard that refuses the temporary or movable cell a case
+// names
 #include "ui/cli/src/code/git.h"
+#include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/editor/document.h"
+#include "ui/cli/src/editor/files.h"
+#include "ui/cli/src/editor/view.h"
+#include "ui/cli/src/text/typed.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the temporary and the movable cell at the counts that the pool refuses, none where 0
+static unsigned int s_temporary_refused;
+static unsigned int s_temporary_taken;
+// where 1, the pool refuses every temporary cell
+static int s_temporary_all;
+static unsigned int s_movable_refused;
+static unsigned int s_movable_taken;
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *s_test_guard = &s_guard;
+
+static void *temporary_given(size_t size, const CellOwner *owner)
+{
+    s_temporary_taken += 1u;
+    return ((s_temporary_taken == s_temporary_refused) || s_temporary_all)
+               ? NULL
+               : g_platform_guard->temporary_buf_alloc(size, owner);
+}
+
+static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
+{
+    s_movable_taken += 1u;
+    return (s_movable_taken == s_movable_refused) ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+}
+
+#define g_platform_guard s_test_guard
+#include "ui/cli/src/code/git_changes.c"
+#undef g_platform_guard
+
+// the next temporary or movable cell that the source takes, `count` on from now: refused
+static void temporary_refused(unsigned int count)
+{
+    s_temporary_taken = 0u;
+    s_temporary_refused = count;
+}
+
+static void movable_refused(unsigned int count)
+{
+    s_movable_taken = 0u;
+    s_movable_refused = count;
+}
 
 static char s_repo[CLI_PATH_MAX_LEN];
 static unsigned int s_woken_count;
@@ -125,6 +174,12 @@ static void message_typed(const char *text)
 void setUp(void)
 {
     cli_unity_begun();
+    s_guard = *g_platform_guard;
+    s_guard.temporary_buf_alloc = temporary_given;
+    s_guard.movable_buf_alloc = movable_given;
+    s_temporary_refused = 0u;
+    s_temporary_all = 0;
+    s_movable_refused = 0u;
     s_woken_count = 0u;
     repo_made();
     read_again();
@@ -132,6 +187,9 @@ void setUp(void)
 
 void tearDown(void)
 {
+    s_temporary_refused = 0u;
+    s_temporary_all = 0;
+    s_movable_refused = 0u;
     // the list and its parts let go
     EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
 }
@@ -323,4 +381,199 @@ void test_a_files_menu_opens_with_its_rows_and_a_row_past_the_list_has_none(void
     TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.menu, CliGitChangesCfg, .at = file_row("a.txt")));
     TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.menu, CliGitChangesCfg, .at = file_row("gone.txt")));
     TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.menu, CliGitChangesCfg, .at = 99u));
+}
+
+// ---- parts across reads ----
+
+// the rows under the file `name`, its changes and their lines
+static unsigned int rows_under(const char *name)
+{
+    const unsigned int file = file_row(name);
+    unsigned int under = 0u;
+    while ((row_at(file + under + 1u) != NULL) && (row_at(file + under + 1u)->type != CLI_CHANGES_ROW_FILE))
+    {
+        under += 1u;
+    }
+    return under;
+}
+
+void test_an_open_part_stays_open_through_a_read_and_closes_where_its_file_goes(void)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("a.txt")));
+    const unsigned int under = rows_under("a.txt");
+    TEST_ASSERT_GREATER_THAN_UINT(0u, under);
+    read_again();
+    TEST_ASSERT_EQUAL_UINT(under, rows_under("a.txt"));
+    // the file changes on disk: the part keeps the store's text, and stays open
+    cli_unity_file(s_repo, "a.txt", "zero\none\nTWO\nthree\nfour\n");
+    read_again();
+    TEST_ASSERT_EQUAL_UINT(under, rows_under("a.txt"));
+    // the file as committed: no longer in the list, its part goes
+    cli_unity_file(s_repo, "a.txt", "one\ntwo\nthree\n");
+    read_again();
+    TEST_ASSERT_EQUAL_UINT(2u, files_now());
+}
+
+void test_every_line_of_a_part_out_leaves_its_file_out_and_one_in_takes_it_again(void)
+{
+    const unsigned int a = file_row("a.txt");
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a));
+    const unsigned int under = rows_under("a.txt");
+    for (unsigned int at = 1u; at <= under; at += 1u)
+    {
+        if (row_at(a + at)->type == CLI_CHANGES_ROW_LINE)
+        {
+            EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = a + at);
+        }
+    }
+    TEST_ASSERT_FALSE(row_at(a)->taken);
+    TEST_ASSERT_FALSE(row_at(a)->part);
+    EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = a + 2u);
+    TEST_ASSERT_TRUE(row_at(a)->taken);
+    // the file comes back whole: its lines were all in once it went out
+    TEST_ASSERT_FALSE(row_at(a)->part);
+}
+
+void test_a_file_open_in_a_view_shows_the_views_text(void)
+{
+    static const char s_key[] = "check:changes-a";
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "a.txt", .joined = path);
+    CliShape shape;
+    static const char s_text[] = "one\nTWO\nthree\nfour\nfive\n";
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_document_text.store, CliDocumentTextCfg, .key = s_key, .text = s_text,
+                                .size = sizeof(s_text) - 1u, .shape = &shape));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_view_table.open, CliViewCfg, .key = s_key, .path = path));
+    const unsigned int a = file_row("a.txt");
+    const int opened = EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = a);
+    const unsigned int under = rows_under("a.txt");
+    EMBED_CALL(cli_changes.read, CliGitChangesCfg, .root = NULL);
+    EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
+    EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    TEST_ASSERT_TRUE(opened);
+    // the view's text puts in two lines past the file's one
+    TEST_ASSERT_GREATER_THAN_UINT(4u, under);
+}
+
+// ---- refusals ----
+
+void test_a_roll_back_that_git_refuses_says_why_for_each_file(void)
+{
+    // git refuses to write while another process takes its index
+    char lock[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = ".git/index.lock", .joined = lock);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = lock,
+                                .bytes = "", .size = 0ULL));
+    EMBED_CALL(cli_changes.toggle, CliGitChangesCfg, .at = file_row("new.txt"));
+    (void)EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 1000ULL);
+    const int rolled = EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 1100ULL);
+    const char *const why = refused();
+    (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = lock);
+    TEST_ASSERT_TRUE(rolled);
+    TEST_ASSERT_NOT_NULL(cellul.chr(&(CatenaFinitaCfg){.src = why, .cap = CLI_CHANGES_REFUSAL_MAX, .byte = '\n'}));
+    // with no file taken, nothing rolls back
+    EMBED_CALL(cli_changes.take_all, CliGitChangesCfg, .root = s_repo, .on = 0);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.rollback, CliGitChangesCfg, .root = s_repo, .now_ms = 1200ULL));
+}
+
+void test_a_commit_or_a_pull_with_no_cell_does_nothing(void)
+{
+    message_typed("no cell");
+    s_temporary_all = 1;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo));
+    s_temporary_all = 1;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = s_repo));
+    s_temporary_all = 0;
+    // the part's cell refused as it opens
+    movable_refused(1u);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("a.txt")));
+}
+
+void test_a_file_with_no_text_or_a_head_past_its_room_opens_nothing(void)
+{
+    // a file of bytes that are not text
+    char bin[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = s_repo, .relative = "bin.dat", .joined = bin);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = bin,
+                                .bytes = "a\0b\0", .size = 4ULL));
+    // a file whose last commit is past the room of a head
+    static char s_large[CHANGES_TEXT_MAX + 64u];
+    memor.set(&(MemoriaCfg){.dst = s_large, .val = 'l', .bytes = sizeof(s_large) - 1u});
+    for (unsigned int at = 63u; at < sizeof(s_large) - 1u; at += 64u)
+    {
+        s_large[at] = '\n';
+    }
+    cli_unity_file(s_repo, "large.txt", s_large);
+    git_run("add", "large.txt", NULL, NULL);
+    git_run("commit", "-q", "-m", "large");
+    s_large[0] = 'L';
+    cli_unity_file(s_repo, "large.txt", s_large);
+    read_again();
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("bin.dat")));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row("large.txt")));
+}
+
+void test_parts_past_their_max_open_no_more(void)
+{
+    char name[16];
+    for (unsigned int at = 0u; at <= CHANGES_PARTS_MAX; at += 1u)
+    {
+        VerbaLinea line = {name, sizeof(name), 0ULL};
+        mmgr_line_put(&line, "p");
+        mmgr_line_decimal(&line, at, 2u);
+        mmgr_line_put(&line, ".txt");
+        (void)mmgr_line_finish(&line);
+        cli_unity_file(s_repo, name, "one\n");
+    }
+    git_run("add", "-A", NULL, NULL);
+    git_run("commit", "-q", "-m", "parts");
+    for (unsigned int at = 0u; at <= CHANGES_PARTS_MAX; at += 1u)
+    {
+        VerbaLinea line = {name, sizeof(name), 0ULL};
+        mmgr_line_put(&line, "p");
+        mmgr_line_decimal(&line, at, 2u);
+        mmgr_line_put(&line, ".txt");
+        (void)mmgr_line_finish(&line);
+        cli_unity_file(s_repo, name, "two\n");
+    }
+    read_again();
+    unsigned int opened = 0u;
+    for (unsigned int at = 0u; at <= CHANGES_PARTS_MAX; at += 1u)
+    {
+        VerbaLinea line = {name, sizeof(name), 0ULL};
+        mmgr_line_put(&line, "p");
+        mmgr_line_decimal(&line, at, 2u);
+        mmgr_line_put(&line, ".txt");
+        (void)mmgr_line_finish(&line);
+        opened += EMBED_CALL(cli_changes.open, CliGitChangesCfg, .root = s_repo, .at = file_row(name)) ? 1u : 0u;
+    }
+    TEST_ASSERT_EQUAL_UINT(CHANGES_PARTS_MAX, opened);
+}
+
+// ---- a remote followed ----
+
+void test_a_branch_that_follows_a_remote_counts_its_commits_and_pushes_and_pulls(void)
+{
+    char remote[CLI_PATH_MAX_LEN];
+    cli_unity_folder("changes_remote", remote);
+    const char *const bare[4] = {"init", "-q", "--bare", remote};
+    cli_unity_git(remote, bare, 4u);
+    git_run("remote", "add", "origin", remote);
+    const char *const push[5] = {"push", "-q", "-u", "origin", "main"};
+    cli_unity_git(s_repo, push, 5u);
+    read_again();
+    unsigned int ahead = 9u;
+    unsigned int behind = 9u;
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind));
+    TEST_ASSERT_EQUAL_UINT(0u, ahead);
+    message_typed("ahead");
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.commit, CliGitChangesCfg, .root = s_repo), refused());
+    read_again();
+    (void)EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind);
+    TEST_ASSERT_EQUAL_UINT(1u, ahead);
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.push, CliGitChangesCfg, .root = s_repo), refused());
+    (void)EMBED_CALL(cli_changes.sync, CliGitChangesCfg, .root = s_repo, .ahead = &ahead, .behind = &behind);
+    TEST_ASSERT_EQUAL_UINT(0u, ahead);
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_changes.pull, CliGitChangesCfg, .root = s_repo), refused());
 }
