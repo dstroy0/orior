@@ -704,8 +704,9 @@ void platform_process_exited(int code)
 
 void *platform_library_opened(const char *name)
 {
-    // the call keeps a module handle as a plain pointer, as the other systems keep theirs
-    return (void *)LoadLibraryA(name);
+    // the call keeps a module handle as a plain pointer, as the other systems keep theirs. The name goes as UTF-16
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide(name, wide, PLATFORM_WIDE_PATH) ? (void *)LoadLibraryW(wide) : NULL;
 }
 
 void *platform_library_symbol(void *library, const char *name)
@@ -755,9 +756,23 @@ size_t platform_module_path(char *path, size_t room)
     {
         return 0u;
     }
-    // Explicit casts take the room, below 2^31, as the count of the system, and its answer back as a size
-    const DWORD length = GetModuleFileNameA(module, path, (DWORD)room);
-    return ((length != 0u) && ((size_t)length < room)) ? (size_t)length : 0u;
+    // The path comes as UTF-16 and goes to the caller as UTF-8. The conversion can write a part of the text before it
+    // finds no room. The call thus converts into its own buffer, and puts in the room only a whole path that fits
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    // each UTF-16 unit is at max three bytes of UTF-8
+    char narrow[3u * PLATFORM_WIDE_PATH];
+    const DWORD length = GetModuleFileNameW(module, wide, PLATFORM_WIDE_PATH);
+    if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(wide, narrow, 3u * PLATFORM_WIDE_PATH))
+    {
+        return 0u;
+    }
+    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = narrow, .cap = sizeof(narrow)});
+    if (size >= room)
+    {
+        return 0u;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = path, .src = narrow, .bytes = size + 1u});
+    return size;
 }
 
 long platform_program_run(const char *const *arguments, const char *log)
@@ -770,9 +785,20 @@ long platform_program_run(const char *const *arguments, const char *log)
 static HANDLE platform_run_file(const char *path, int append)
 {
     SECURITY_ATTRIBUTES inherited = {sizeof(SECURITY_ATTRIBUTES), NULL, TRUE};
-    return CreateFileA(path, (append != 0) ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, &inherited,
-                       (append != 0) ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide(path, wide, PLATFORM_WIDE_PATH)
+               ? CreateFileW(wide, (append != 0) ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, &inherited,
+                             (append != 0) ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
+               : INVALID_HANDLE_VALUE;
 }
+
+// The work of one run: its command line and its folder as UTF-16. Each run takes a cell of its own, as a start does
+// (platform_windows_programs.c), and so two runs on two threads share nothing
+typedef struct
+{
+    wchar_t line[PLATFORM_COMMAND_LINE_BYTES];
+    wchar_t folder[PLATFORM_WIDE_PATH];
+} PlatformRunCell;
 
 long platform_program_run_in(const char *const *arguments, const char *folder, const char *output, const char *errors,
                              int append)
@@ -796,6 +822,18 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     {
         return -1L;
     }
+    // the line and the folder go as UTF-16 (platform_windows.h)
+    PlatformRunCell *const cell = (PlatformRunCell *)platform_cell_taken(
+        sizeof(PlatformRunCell), (unsigned int)platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY);
+    if ((cell == NULL) || !platform_wide(line, cell->line, PLATFORM_COMMAND_LINE_BYTES) ||
+        ((folder != NULL) && !platform_wide(folder, cell->folder, PLATFORM_WIDE_PATH)))
+    {
+        if (cell != NULL)
+        {
+            platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
+        }
+        return -1L;
+    }
     const HANDLE out_file = platform_run_file(output, append);
     const HANDLE error_file = (errors != NULL) ? platform_run_file(errors, append) : out_file;
     if ((out_file == INVALID_HANDLE_VALUE) || (error_file == INVALID_HANDLE_VALUE))
@@ -808,17 +846,18 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
         {
             (void)CloseHandle(error_file);
         }
+        platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
         return -1L;
     }
-    STARTUPINFOA startup = {sizeof(STARTUPINFOA)};
+    STARTUPINFOW startup = {sizeof(STARTUPINFOW)};
     startup.dwFlags = STARTF_USESTDHANDLES;
     startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
     startup.hStdOutput = out_file;
     startup.hStdError = error_file;
     PROCESS_INFORMATION process = {NULL, NULL, 0u, 0u};
     DWORD status = 1u;
-    const BOOL started =
-        CreateProcessA(NULL, line, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, folder, &startup, &process);
+    const BOOL started = CreateProcessW(NULL, cell->line, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL,
+                                        (folder != NULL) ? cell->folder : NULL, &startup, &process);
     if (started)
     {
         (void)WaitForSingleObject(process.hProcess, INFINITE);
@@ -831,6 +870,7 @@ long platform_program_run_in(const char *const *arguments, const char *folder, c
     {
         (void)CloseHandle(error_file);
     }
+    platform_cell_released(cell, (unsigned int)platform_place_g_program_owner);
     // an exit code of the system is a DWORD, and a long holds every code that a program returns
     return started ? (long)status : -1L;
 }
