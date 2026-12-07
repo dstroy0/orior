@@ -547,33 +547,33 @@ embed_u32 set_bit_count(embed_u32 value)
 /**
  * @brief How many distinct versions the mask can express: 2 to the count of one bits.
  *
- * @param[in] mask The negotiated `version-rolling` mask.
- * @return         The count of distinct rolled versions, as a sixty-four bit value a full
- *                 sixteen-bit mask does not overflow the shift.
+ * @param[in] rolling_mask The negotiated `version-rolling` mask.
+ * @return                 The count of distinct rolled versions, as a sixty-four bit value a full
+ *                         sixteen-bit mask does not overflow the shift.
  */
-embed_u64 version_space(embed_u32 mask)
+embed_u64 version_space(embed_u32 rolling_mask)
 {
-    return 1ULL << set_bit_count(mask);
+    return 1ULL << set_bit_count(rolling_mask);
 }
 
 /**
  * @brief Deposits the low bits of an index into the set-bit positions of the mask, low to high.
  *
- * @param[in] index Which rolled version to build, below version_space(mask).
- * @param[in] mask  The negotiated `version-rolling` mask.
- * @return          The mask bits set as `index` selects them, other bits zero.
+ * @param[in] index        Which rolled version to build, below version_space(rolling_mask).
+ * @param[in] rolling_mask The negotiated `version-rolling` mask.
+ * @return                 The mask bits set as `index` selects them, other bits zero.
  * @note This is the portable form of a bit deposit. The first one bit of the mask carries index
  *       bit zero, the second carries index bit one, and so on. Thus consecutive indices walk
  *       distinct versions, and do not skip or repeat one.
  */
-embed_u32 deposit_into_mask(embed_u64 index, embed_u32 mask)
+embed_u32 deposit_into_mask(embed_u64 index, embed_u32 rolling_mask)
 {
     embed_u32 result = 0u;
     embed_u32 source_bit = 1u;
     for (embed_u32 position = 0u; position < 32u; position += 1u)
     {
         const embed_u32 mask_bit = 1u << position;
-        if ((mask & mask_bit) != 0u)
+        if ((rolling_mask & mask_bit) != 0u)
         {
             if ((index & (embed_u64)source_bit) != 0u)
             {
@@ -589,32 +589,32 @@ embed_u32 deposit_into_mask(embed_u64 index, embed_u32 mask)
  * @brief The header version for a given roll index: the job version with the masked bits replaced.
  *
  * @param[in] base_version The version the pool sent in the job.
- * @param[in] mask         The negotiated `version-rolling` mask, zero to disable.
- * @param[in] index        Which rolled version, below version_space(mask).
+ * @param[in] rolling_mask The negotiated `version-rolling` mask, zero to disable.
+ * @param[in] index        Which rolled version, below version_space(rolling_mask).
  * @return                 The version to write into the header.
  */
-embed_u32 version_from_index(embed_u32 base_version, embed_u32 mask, embed_u64 index)
+embed_u32 version_from_index(embed_u32 base_version, embed_u32 rolling_mask, embed_u64 index)
 {
-    return (base_version & ~mask) | deposit_into_mask(index, mask);
+    return (base_version & ~rolling_mask) | deposit_into_mask(index, rolling_mask);
 }
 
 /**
  * @brief Gathers the masked bits of a version back into the roll index, the inverse of the deposit.
  *
- * @param[in] value The version whose masked bits to read.
- * @param[in] mask  The negotiated `version-rolling` mask.
- * @return          The index that deposit_into_mask would turn back into those bits.
+ * @param[in] value        The version whose masked bits to read.
+ * @param[in] rolling_mask The negotiated `version-rolling` mask.
+ * @return                 The index that deposit_into_mask would turn back into those bits.
  * @note Only the self-check needs the inverse. Where deposit then gather is the identity, the roll
  *       walks distinct versions. Thus the check runs the real function against its inverse.
  */
-embed_u64 gather_from_mask(embed_u32 value, embed_u32 mask)
+embed_u64 gather_from_mask(embed_u32 value, embed_u32 rolling_mask)
 {
     embed_u64 result = 0u;
     embed_u32 source_bit = 1u;
     for (embed_u32 position = 0u; position < 32u; position += 1u)
     {
         const embed_u32 mask_bit = 1u << position;
-        if ((mask & mask_bit) != 0u)
+        if ((rolling_mask & mask_bit) != 0u)
         {
             if ((value & mask_bit) != 0u)
             {
@@ -637,14 +637,14 @@ embed_u64 gather_from_mask(embed_u32 value, embed_u32 mask)
 int run_version_rolling_checks()
 {
     int failed = 0;
-    const embed_u32 mask = VERSION_ROLLING_REQUEST_MASK;
+    const embed_u32 rolling_mask = VERSION_ROLLING_REQUEST_MASK;
     const embed_u32 base = 0x20000000u;
 
-    if (set_bit_count(mask) != 16u)
+    if (set_bit_count(rolling_mask) != 16u)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  [FAIL] the BIP320 request mask does not carry sixteen bits");
+            mmgr_line_put(output_line, "  [FAIL] the BIP320 request rolling_mask does not carry sixteen bits");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -654,17 +654,17 @@ int run_version_rolling_checks()
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  [FAIL] a zero mask does not collapse to one version");
+            mmgr_line_put(output_line, "  [FAIL] a zero rolling_mask does not collapse to one version");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
         failed += 1;
     }
-    if (version_space(mask) != 65536ULL)
+    if (version_space(rolling_mask) != 65536ULL)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  [FAIL] the sixteen-bit mask does not span 65536 versions");
+            mmgr_line_put(output_line, "  [FAIL] the sixteen-bit rolling_mask does not span 65536 versions");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -674,13 +674,13 @@ int run_version_rolling_checks()
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  [FAIL] with no mask the version is not the job version");
+            mmgr_line_put(output_line, "  [FAIL] with no rolling_mask the version is not the job version");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
         failed += 1;
     }
-    if (version_from_index(base, mask, 1u) != (base | 0x00002000u))
+    if (version_from_index(base, rolling_mask, 1u) != (base | 0x00002000u))
     {
         {
             VerbaLinea *const output_line = platform_line_out();
@@ -690,11 +690,11 @@ int run_version_rolling_checks()
         }
         failed += 1;
     }
-    if (deposit_into_mask(version_space(mask) - 1ULL, mask) != mask)
+    if (deposit_into_mask(version_space(rolling_mask) - 1ULL, rolling_mask) != rolling_mask)
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  [FAIL] the last index does not fill the whole mask");
+            mmgr_line_put(output_line, "  [FAIL] the last index does not fill the whole rolling_mask");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -707,14 +707,14 @@ int run_version_rolling_checks()
     const embed_u32 dirty_base = 0x2000e000u;
     bool bits_ok = true;
     bool bijective = true;
-    for (embed_u64 index = 0u; index < version_space(mask); index += 1u)
+    for (embed_u64 index = 0u; index < version_space(rolling_mask); index += 1u)
     {
-        const embed_u32 rolled = version_from_index(dirty_base, mask, index);
-        if (((rolled ^ dirty_base) & ~mask) != 0u)
+        const embed_u32 rolled = version_from_index(dirty_base, rolling_mask, index);
+        if (((rolled ^ dirty_base) & ~rolling_mask) != 0u)
         {
             bits_ok = false;
         }
-        if (gather_from_mask(rolled, mask) != index)
+        if (gather_from_mask(rolled, rolling_mask) != index)
         {
             bijective = false;
         }
@@ -723,7 +723,7 @@ int run_version_rolling_checks()
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  [FAIL] a rolled version changed a bit outside the granted mask");
+            mmgr_line_put(output_line, "  [FAIL] a rolled version changed a bit outside the granted rolling_mask");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -733,7 +733,7 @@ int run_version_rolling_checks()
     {
         {
             VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  [FAIL] the roll repeats or skips a version over the mask space");
+            mmgr_line_put(output_line, "  [FAIL] the roll repeats or skips a version over the rolling_mask space");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
@@ -745,7 +745,7 @@ int run_version_rolling_checks()
         mmgr_line_put(output_line, "  version-rolling self-check: ");
         mmgr_line_put(output_line, failed == 0 ? "every check held" : "CHECKS FAILED");
         mmgr_line_put(output_line, " (");
-        mmgr_line_decimal(output_line, (unsigned long long)version_space(mask), 1u);
+        mmgr_line_decimal(output_line, (unsigned long long)version_space(rolling_mask), 1u);
         mmgr_line_put(output_line, " versions per extranonce2)");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
@@ -1792,7 +1792,7 @@ int program_main(int argument_count, char **arguments)
     {
         {
             VerbaLinea line = mmgr_line_over(payload, sizeof(payload));
-            mmgr_line_put(&line, "{\"id\":2,\"method\":\"mining.authorize\",\"params\":[\"");
+            mmgr_line_put(&line, R"({"id":2,"method":"mining.authorize","params":[")");
             mmgr_line_put(&line, stratum_identity());
             mmgr_line_put(&line, "\",\"x\"]}\r\n");
             (void)mmgr_line_finish(&line);
@@ -1807,7 +1807,7 @@ int program_main(int argument_count, char **arguments)
             char request[192];
             {
                 VerbaLinea buffer_line = mmgr_line_over(request, sizeof(request));
-                mmgr_line_put(&buffer_line, "{\"id\":3,\"method\":\"mining.suggest_difficulty\",\"params\":[");
+                mmgr_line_put(&buffer_line, R"({"id":3,"method":"mining.suggest_difficulty","params":[)");
                 mmgr_line_fixed(&buffer_line, (double)(suggested_difficulty), 4u, 0u, EMBED_FALSE);
                 mmgr_line_put(&buffer_line, "]}\r\n");
                 (void)mmgr_line_finish(&buffer_line);
@@ -1893,7 +1893,9 @@ int program_main(int argument_count, char **arguments)
     lifetime.runs += 1u;
     save_totals(lifetime);
 
-    while (true)
+    // the receive ends where the pool closes the connection or the receive fails
+    bool connected = true;
+    while (connected)
     {
         const int received = recv(connection, buffer, (int)sizeof(buffer) - 1, 0);
         if (received > 0)
@@ -2006,24 +2008,24 @@ int program_main(int argument_count, char **arguments)
                     // mining.configure reply: the `version-rolling` mask that the pool granted, if any.
                     const unsigned int enabled = json_member(document, outcome, "version-rolling");
                     const unsigned int granted = json_member(document, outcome, "version-rolling.mask");
-                    embed_u32 mask = 0u;
+                    embed_u32 granted_mask = 0u;
                     if ((json_type(document, enabled) == JsonType::Boolean) && document->node[enabled].boolean &&
                         json_is_string(document, granted))
                     {
-                        mask = word_from_hex(json_text(document, granted)) & VERSION_ROLLING_REQUEST_MASK;
+                        granted_mask = word_from_hex(json_text(document, granted)) & VERSION_ROLLING_REQUEST_MASK;
                     }
                     {
                         MinerWork *const next = work_next();
-                        next->version_mask = mask;
+                        next->version_mask = granted_mask;
                         work_published();
                     }
-                    if (mask != 0u)
+                    if (granted_mask != 0u)
                     {
                         VerbaLinea *const output_line = platform_line_out();
-                        mmgr_line_put(output_line, "[CONFIGURE] version-rolling on, mask ");
-                        mmgr_line_hex(output_line, mask, 8u);
+                        mmgr_line_put(output_line, "[CONFIGURE] version-rolling on, granted_mask ");
+                        mmgr_line_hex(output_line, granted_mask, 8u);
                         mmgr_line_put(output_line, ", ");
-                        mmgr_line_decimal(output_line, (unsigned long long)version_space(mask), 1u);
+                        mmgr_line_decimal(output_line, (unsigned long long)version_space(granted_mask), 1u);
                         mmgr_line_put(output_line, " versions per extranonce2");
                         mmgr_line_ch(output_line, '\n');
                         platform_line_out_ended();
@@ -2125,7 +2127,8 @@ int program_main(int argument_count, char **arguments)
                 mmgr_line_ch(output_line, '\n');
                 platform_line_out_ended();
             }
-            break;
+            connected = false;
+            continue;
         }
         else
         {
@@ -2140,7 +2143,8 @@ int program_main(int argument_count, char **arguments)
                     mmgr_line_ch(output_line, '\n');
                     platform_line_out_ended();
                 }
-                break;
+                connected = false;
+                continue;
             }
         }
 
@@ -2156,7 +2160,7 @@ int program_main(int argument_count, char **arguments)
                 VerbaLinea line = mmgr_line_over(payload, sizeof(payload));
                 mmgr_line_put(&line, "{\"id\":");
                 mmgr_line_decimal(&line, next_submit_id, 1u);
-                mmgr_line_put(&line, ",\"method\":\"mining.submit\",\"params\":[\"");
+                mmgr_line_put(&line, R"(,"method":"mining.submit","params":[")");
                 mmgr_line_put(&line, stratum_identity());
                 mmgr_line_put(&line, "\",\"");
                 mmgr_line_put(&line, share.job_id);
