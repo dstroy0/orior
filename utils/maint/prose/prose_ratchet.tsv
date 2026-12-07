@@ -1480,7 +1480,6 @@ utils/test/ui/cli/src/print/test_ipp/test_ipp.c	1
 utils/test/ui/cli/src/print/test_ipp_jobs/test_ipp_jobs.c	1
 utils/test/ui/cli/src/print/test_page/test_page.c	2
 utils/test/ui/cli/src/programs/test_sea/test_sea.c	3
-utils/test/ui/cli/src/programs/test_sea_build/test_sea_build.c	3
 utils/test/ui/cli/src/requests/test_requests_curl/test_requests_curl.c	4
 utils/test/ui/cli/src/requests/test_requests_curl_line/test_requests_curl_line.c	4
 utils/test/ui/cli/src/requests/test_requests_fill/test_requests_fill.c	3

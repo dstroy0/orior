@@ -123,10 +123,13 @@ EMBED_INLINE int cli_node_run(const SeaBuildCtx *args)
     EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     if (code != 0LL)
     {
+        // the build runs node with two words each time. Thus a request is always there
         cli_message_put(&(CliMessageCfg){.id = "sea-build.node-ended-exit-code",
                                          .out = err_msg,
                                          .names = (const char *const[]){"request"},
-                                         .values = (const char *const[]){(count != 0u) ? args->request[0] : ""},
+                                         .values = (const char *const[]){(count != 0u) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                                                                             ? args->request[0]
+                                                                             : ""},
                                          .count = 1u});
         if (code < 0LL)
         {
