@@ -153,7 +153,7 @@ extern "C"
 
     // `expert`'s account `text`, passed to the conference of the question `identity` in the run `run`: 1, or 0 where
     // the pass fails
-    int overseer_account(QryShared *run, const char *identity, const char *expert, const char *text);
+    int overseer_account(const QryShared *run, const char *identity, const char *expert, const char *text);
 
     // The conference of the question `identity`, convened. It reads every account passed to it, with the panic call's
     // where a panic is on the line. It puts the verdict by consensus into `ruling`, and passes it to the conference as
@@ -179,11 +179,11 @@ extern "C"
     int overseer_blocks(const char *located, const char *carrier, char *why, size_t room);
 
     // the lessons a run carried in, the latest blob OVERSEER_LESSONS of `run`, read: their count
-    unsigned int overseer_lessons_read(QryShared *run);
+    unsigned int overseer_lessons_read(const QryShared *run);
 
     // every stored lesson, passed to `run` whole as OVERSEER_LESSONS. Returns 1 where the pass succeeds or no lesson
     // exists, and 0 where the pass fails
-    int overseer_lessons_passed(QryShared *run);
+    int overseer_lessons_passed(const QryShared *run);
 
     // a stand-in as written with its lines joined by a space, into `joined`, which has room for
     // OVERSEER_STANDING_MAX_LEN

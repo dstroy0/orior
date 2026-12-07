@@ -113,19 +113,23 @@ TESSERA_CORE void tessera_core_heap_pop(TesseraLedger *ledger)
     ledger->heap_count -= 1ULL;
     const TesseraDeadline last = ledger->heap[ledger->heap_count];
     unsigned long long at = 0ULL;
-    for (;;)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going)
     {
         const unsigned long long left = (2ULL * at) + 1ULL;
         if (left >= ledger->heap_count)
         {
-            break;
+            going = 0;
+            continue;
         }
         const unsigned long long right = left + 1ULL;
         const unsigned long long least =
             ((right < ledger->heap_count) && (ledger->heap[right].when < ledger->heap[left].when)) ? right : left;
         if (last.when <= ledger->heap[least].when)
         {
-            break;
+            going = 0;
+            continue;
         }
         ledger->heap[at] = ledger->heap[least];
         at = least;
@@ -298,7 +302,7 @@ TESSERA_CORE int tessera_core_submit(TesseraLedger *ledger, const TesseraJobRequ
     return 1;
 }
 
-TESSERA_CORE int tessera_core_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
+TESSERA_CORE int tessera_core_override(const TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
 {
     TesseraJob *const job = tessera_core_find(ledger, identity);
     if ((job == NULL) || (job->state != TESSERA_JOB_OVER_BUDGET) || (now > job->grace_until))
@@ -310,7 +314,7 @@ TESSERA_CORE int tessera_core_override(TesseraLedger *ledger, unsigned long long
     return 1;
 }
 
-TESSERA_CORE int tessera_core_measure(TesseraLedger *ledger, unsigned long long identity, unsigned long long used,
+TESSERA_CORE int tessera_core_measure(const TesseraLedger *ledger, unsigned long long identity, unsigned long long used,
                                       TesseraEvent *event)
 {
     *event = tessera_core_event(TESSERA_EVENT_NONE, 0ULL, 0ULL, 0ULL);

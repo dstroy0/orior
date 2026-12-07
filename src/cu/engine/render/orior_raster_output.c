@@ -237,13 +237,10 @@ int orior_volume_render(embed_u8 *voxels, const OriorVolumeConfig *config, const
 {
     // DEVICE FIRST WHERE THERE IS ONE, exactly as orior_raster_render does for a sheet. Both arms
     // produce the same bytes. This is a performance choice and never a correctness one.
-    if (orior_volume_device_available() != 0)
+    if ((orior_volume_device_available() != 0) &&
+        (orior_volume_device(voxels, config, corpus, corpus_len, needle, needle_len, probes, probe_count, census) != 0))
     {
-        if (orior_volume_device(voxels, config, corpus, corpus_len, needle, needle_len, probes, probe_count, census) !=
-            0)
-        {
-            return 1;
-        }
+        return 1;
     }
     return orior_volume_render_host(voxels, config, corpus, corpus_len, needle, needle_len, probes, probe_count,
                                     census);
@@ -314,8 +311,10 @@ int orior_raster_device_available(void)
     return 0;
 }
 
-int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, size_t corpus_len,
-                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count)
+// the host's stand-in for the device's render, which writes the pixels through this same signature
+int orior_raster_device(embed_u8 *pixels, const OriorRasterConfig *config, const embed_u8 *corpus, // NOSONAR
+                        size_t corpus_len, const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes,
+                        size_t probe_count)
 {
     (void)pixels;
     (void)config;
@@ -333,9 +332,10 @@ int orior_volume_device_available(void)
     return 0;
 }
 
-int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus, size_t corpus_len,
-                        const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes, size_t probe_count,
-                        const void *census)
+// the host's stand-in for the device's render, which writes the voxels through this same signature
+int orior_volume_device(embed_u8 *voxels, const OriorVolumeConfig *config, const embed_u8 *corpus, // NOSONAR
+                        size_t corpus_len, const embed_u8 *needle, size_t needle_len, const OriorRasterProbe *probes,
+                        size_t probe_count, const void *census)
 {
     (void)voxels;
     (void)config;

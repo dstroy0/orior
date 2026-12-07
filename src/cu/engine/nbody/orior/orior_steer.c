@@ -67,18 +67,22 @@ void orior_steer_probe_order(size_t *offsets, size_t count, const OriorFieldCens
         const embed_u64 moving = orior_steer_magnitude(census, needle[moving_offset]);
 
         size_t at = placed;
-        while (at > 0u)
+        // The loop ends on its condition, and each early end clears its flag.
+        int going = 1;
+        while (going && (at > 0u))
         {
             const size_t settled_offset = offsets[at - 1u];
             const embed_u64 settled =
                 (settled_offset < needle_len) ? orior_steer_magnitude(census, needle[settled_offset]) : 0u;
             if (settled > moving)
             {
-                break;
+                going = 0;
+                continue;
             }
             if (settled == moving)
             {
-                break;
+                going = 0;
+                continue;
             }
             offsets[at] = offsets[at - 1u];
             at -= 1u;

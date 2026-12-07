@@ -29,7 +29,7 @@ void overseer_conference_named(const char *identity, char *name)
     }
 }
 
-int overseer_account(QryShared *run, const char *identity, const char *expert, const char *text)
+int overseer_account(const QryShared *run, const char *identity, const char *expert, const char *text)
 {
     char name[OVERSEER_NAME_MAX_LEN];
     char account[OVERSEER_ACCOUNT_MAX_LEN];
@@ -216,7 +216,7 @@ static void overseer_clause_read(OverseerTally *tally, const char *expert, const
 // with a `located` clause that takes the rest of the line. The account goes as a row of the table of accounts of the
 // run. The row holds the conference, the number of the identity of the question, `conference`. Then the text of the
 // expert, that of the account, and the cause that it reads, 0 where it reads none
-static void overseer_account_read(OverseerTally *tally, const char *line, const char *end, QryShared *run,
+static void overseer_account_read(OverseerTally *tally, const char *line, const char *end,
                                   unsigned long long conference)
 {
     const char *const colon =
@@ -308,7 +308,7 @@ void overseer_accounts_read(OverseerTally *tally, const unsigned char *bytes, un
         }
         if (!seen_before && (length != 0u))
         {
-            overseer_account_read(tally, (const char *)line, (const char *)end, run, conference);
+            overseer_account_read(tally, (const char *)line, (const char *)end, conference);
         }
     }
 }

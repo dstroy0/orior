@@ -191,7 +191,7 @@ unsigned long long cubin_run_host_now(void);
 // (cubin_run_clock.c)
 int cubin_run_clock_open(const char *machine_path);
 // the clock's word read into `word`: 1, or 0 where no clock is open
-int cubin_run_clock_read(unsigned int *word);
+int cubin_run_clock_read(unsigned const int *word);
 // the clock's offset into the aperture, 0 where none is open
 unsigned int cubin_run_clock_offset(void);
 void cubin_run_clock_close(void);
@@ -218,8 +218,7 @@ int cubin_run_job_admitted(const unsigned char *container, unsigned long long co
 void cubin_run_job_released(void);
 
 CubinRunStatus cubin_run_launch(const char *kernel, unsigned long long container_size, const CubinRunShape *shape,
-                                unsigned int launches,
-                                unsigned long long *nanoseconds);
+                                unsigned int launches, unsigned long long *nanoseconds);
 void cubin_run_container_out(const char *answers_path, const unsigned char *container, unsigned long long size);
 void cubin_run_dry_written(unsigned long long code_size, unsigned int registers, unsigned int launches,
                            const CubinRunShape *shape, unsigned int verdict, unsigned long long at);

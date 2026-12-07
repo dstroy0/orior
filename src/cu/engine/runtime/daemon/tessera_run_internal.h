@@ -116,7 +116,7 @@ int run_processors_named(unsigned long long processors);
 
 int run_start(PlatformProgram *child, char *const *words, int count, unsigned long long mask, RunChannel *channel);
 
-int run_ended(PlatformProgram *child, unsigned long long microseconds);
+int run_ended(const PlatformProgram *child, unsigned long long microseconds);
 
 int run_finish(PlatformProgram *child);
 

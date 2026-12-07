@@ -206,7 +206,7 @@ int sass_cubin_answer(SassProbe *probe, const char *path, char *answered, size_t
 
 // the cubin at `path` run as sass_cubin_answer runs one, where NVIDIA's toolchain made it. Our assembler wrote none of
 // it, and the function does not check it against cubin_safe
-int sass_cubin_answer_toolchain(SassProbe *probe, const char *path, char *answered, size_t room);
+int sass_cubin_answer_toolchain(const SassProbe *probe, const char *path, char *answered, size_t room);
 
 // 1 where the cubin at `path` reads and satisfies cubin_safe against the machine of the probe. 0 otherwise, with the
 // rule it broke printed. Nothing that our assembler wrote goes to the part unread
@@ -234,9 +234,9 @@ unsigned int sass_cubin_loops(SassProbe *probe, const SassMachine *machine, unsi
 // the output of the last process sass_run ran
 const char *sass_output(void);
 
-// a listing read from a disassembler's output. Each line that holds an address, "/*0000*/", is an instruction. A line (NOSONAR: the marks quote the listing)
-// that holds only "/* 0x... */" after one is the high word of its encoding. 0 where the listing is longer than it (NOSONAR: the marks quote the listing)
-// allows
+// a listing read from a disassembler's output. Each line that holds an address, "/*0000*/", is an instruction. A line
+// (NOSONAR: the marks quote the listing) that holds only "/* 0x... */" after one is the high word of its encoding. 0
+// where the listing is longer than it (NOSONAR: the marks quote the listing) allows
 int sass_listing_read(const char *output, SassListing *listing);
 
 void sass_parts_read(const char *text, SassParts *parts);

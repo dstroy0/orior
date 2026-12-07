@@ -48,8 +48,8 @@ static embed_u16 daemon_ticket_epoch(void)
 static embed_word daemon_slot_stamp(const EmbedTicketRing *ring, embed_u32 ticket)
 {
     return EMBED_CALL(embed_atomic_word_table.load, EmbedAtomicWordLoadCfg,
-                      .word = &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_word)ticket)
-                                   ->stamp);
+                      .word =
+                          &EMBED_CALL(embed_ticket_ring_slot, EmbedTicketRingSlotCfg, ring, (embed_word)ticket)->stamp);
 }
 
 // Whether the place of the ticket `ticket` carries that ticket, with its push landed and no pop yet. Its stamp, with
@@ -63,7 +63,8 @@ static int daemon_ticket_pushed(const EmbedTicketRing *ring, embed_u32 ticket, e
 }
 
 // Whether the place of the ticket `ticket` is ready for its grant. That is a zero word on the first lap of the ring,
-// else the released word of the ticket one lap before. Each live ticket then lies within one lap, as the proofs of the ring need
+// else the released word of the ticket one lap before. Each live ticket then lies within one lap, as the proofs of the
+// ring need
 static int daemon_ticket_room(const EmbedTicketRing *ring, embed_u32 ticket)
 {
     const embed_word current = daemon_slot_stamp(ring, ticket);
@@ -109,8 +110,7 @@ static void daemon_wake_waited(embed_atomic_word_value seen, embed_word nanoseco
 // while the place of the ticket holds the ticket of one lap before
 static embed_u32 daemon_message_sent(TesseraMessage *message)
 {
-    const embed_u32 ticket =
-        EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_message_ticket, 1u);
+    const embed_u32 ticket = EMBED_CALL(embed_atomic_u32_fetch_add, EmbedAtomicU32FetchAddCfg, &s_message_ticket, 1u);
     for (;;)
     {
         const embed_atomic_word_value seen = daemon_wake_read();
@@ -132,7 +132,7 @@ static embed_u32 daemon_message_sent(TesseraMessage *message)
     return ticket;
 }
 
-static int daemon_write(TesseraPeer *peer, const TesseraFrame *frame)
+static int daemon_write(const TesseraPeer *peer, const TesseraFrame *frame)
 {
     unsigned char bytes[TESSERA_FRAME_BYTES];
     if (!tessera_frame_pack(frame, bytes))
@@ -176,7 +176,7 @@ static int daemon_write(TesseraPeer *peer, const TesseraFrame *frame)
 }
 
 // the thread of `peer` woken, which then writes the frames on its ring
-static void daemon_peer_wake(TesseraPeer *peer)
+static void daemon_peer_wake(const TesseraPeer *peer)
 {
 #if defined(_WIN32)
     SetEvent(peer->wake);
@@ -325,8 +325,8 @@ static int daemon_message_received(embed_u32 ticket)
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&stamp;
     void *popped = NULL;
     embed_word found = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_message_turnstiles, address,
-                     &s_messages, stamp, &popped, &found);
+    (void)EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_message_turnstiles, address, &s_messages,
+                     stamp, &popped, &found);
     // Explicit cast reads the job of the place as the message that its sender pushed
     TesseraMessage *const message = (TesseraMessage *)popped;
     if (message != NULL)

@@ -35,7 +35,7 @@ static char s_sass_texts[SASS_ENCODINGS][SASS_TEXT];
 
 // `name`.cubin in the folder, listed with its encodings into `listing`, with the listing written to `name`.sass. Then
 // the whole ELF, read by `cuobjdump -elf` into `name`.elf. The return is 1, or 0 with the reason printed
-int sass_list(SassProbe *probe, const char *name, SassListing *listing)
+int sass_list(const SassProbe *probe, const char *name, SassListing *listing)
 {
     char cubin[1024];
     char output[1024];
@@ -325,7 +325,7 @@ static void sass_bit_read(const SassParts *base, const char *base_text, const ch
 // the 128 bits of the operation, turned over one at a time and decoded. The call prints each run of bits of one
 // category, and writes the reading of each bit to `opcode_<key>.bits` in the folder. The return is 1, or 0 where the
 // disassembler failed
-int sass_fields(SassProbe *probe, const SassOperation *operation)
+int sass_fields(const SassProbe *probe, const SassOperation *operation)
 {
     unsigned long long low[SASS_ENCODINGS];
     unsigned long long high[SASS_ENCODINGS];

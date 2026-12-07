@@ -102,7 +102,8 @@ TesseraConnect tessera_connect(TesseraClient *client, const char *endpoint)
     const int failure = kernel_error_last();
     kernel_close(client->socket_descriptor);
     client->socket_descriptor = -1;
-    return ((failure == KERNEL_ENOENT) || (failure == KERNEL_ECONNREFUSED)) ? TESSERA_CONNECT_ABSENT : TESSERA_CONNECT_FAILED;
+    return ((failure == KERNEL_ENOENT) || (failure == KERNEL_ECONNREFUSED)) ? TESSERA_CONNECT_ABSENT
+                                                                            : TESSERA_CONNECT_FAILED;
 #endif
 }
 
@@ -192,7 +193,7 @@ int tessera_daemon_trusted(const TesseraClient *client, const char *endpoint)
 #endif
 }
 
-int tessera_send(TesseraClient *client, const TesseraFrame *frame)
+int tessera_send(const TesseraClient *client, const TesseraFrame *frame)
 {
     unsigned char bytes[TESSERA_FRAME_BYTES];
     if (!tessera_frame_pack(frame, bytes))
@@ -222,7 +223,7 @@ int tessera_send(TesseraClient *client, const TesseraFrame *frame)
     return ok;
 }
 
-int tessera_receive(TesseraClient *client, TesseraFrame *frame)
+int tessera_receive(const TesseraClient *client, TesseraFrame *frame)
 {
     unsigned char bytes[TESSERA_FRAME_BYTES];
     unsigned int got = 0u;
@@ -256,7 +257,7 @@ unsigned long long tessera_client_now(void)
     return platform_clock_ns() / 1000ULL;
 }
 
-int tessera_readable(TesseraClient *client, unsigned long long deadline)
+int tessera_readable(const TesseraClient *client, unsigned long long deadline)
 {
     if (deadline == 0ULL)
     {

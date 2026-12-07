@@ -279,12 +279,10 @@ int orior_raster_render(embed_u8 *pixels, const OriorRasterConfig *config, const
     /* DEVICE FIRST WHERE THERE IS ONE. Both arms make the same bytes. This is a performance choice
      * and never a correctness one. A machine that carries a device must use it, with no request from
      * the caller. */
-    if (orior_raster_device_available() != 0)
+    if ((orior_raster_device_available() != 0) &&
+        (orior_raster_device(pixels, config, corpus, corpus_len, needle, needle_len, probes, probe_count) != 0))
     {
-        if (orior_raster_device(pixels, config, corpus, corpus_len, needle, needle_len, probes, probe_count) != 0)
-        {
-            return 1;
-        }
+        return 1;
     }
     return orior_raster_host(pixels, config, corpus, corpus_len, needle, needle_len, probes, probe_count);
 }

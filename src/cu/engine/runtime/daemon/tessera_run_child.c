@@ -650,7 +650,7 @@ int run_start(PlatformProgram *child, char *const *words, int count, unsigned lo
 
 // 1 once the command ended, within `microseconds` at most. It stays unreaped, and the last reading of its tree still
 // counts its own ticks
-int run_ended(PlatformProgram *child, unsigned long long microseconds)
+int run_ended(const PlatformProgram *child, unsigned long long microseconds)
 {
     return platform_program_ended_within(child, microseconds);
 }

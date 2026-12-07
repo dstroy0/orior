@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // nvidia_read.c: the vendor's instruction set read: each CLASS with its opcode, its fields by name and its
 // constant-bank operand
-#include "read.h"
 #include "../../../../../../includes/platform/platform.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "embed_types.h"
 #include "memoria_operor/memoria_operor.h"
+#include "read.h"
 
 #include "../../../../../../includes/parsers/line_read.h"
 
@@ -109,21 +109,25 @@ static int tables_field_line(const char *line, TablesField *field)
         return 0;
     }
     at = end + 1;
-    for (;;)
+    // The loop ends on its condition, and each early end clears its flag.
+    int going = 1;
+    while (going)
     {
         const char *high_end = NULL;
         const unsigned long high =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = at, .end = &high_end, .base = 10);
         if ((high_end == at) || (*high_end != '_'))
         {
-            break;
+            going = 0;
+            continue;
         }
         const char *low_end = NULL;
         const unsigned long low =
             EMBED_CALL(cellul.to_ulong_in, TransfiguroCfg, .src = high_end + 1, .end = &low_end, .base = 10);
         if ((low_end == high_end + 1) || (*low_end != '_') || (low > high) || (high > 127UL))
         {
-            break;
+            going = 0;
+            continue;
         }
         if (field->runs < TABLES_FIELD_RUNS)
         {

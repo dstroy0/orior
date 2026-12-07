@@ -229,12 +229,10 @@ unsigned int tables_funnelled(const unsigned char *bytes, size_t size, TablesTex
             buffer = record.from;
             found += 1u;
         }
-        if (buffer_found && copy && (record.from == buffer))
+        if ((buffer_found && copy && (record.from == buffer)) &&
+            (!tables_text_added(latencies, record.bytes, record.size)))
         {
-            if (!tables_text_added(latencies, record.bytes, record.size))
-            {
-                return found;
-            }
+            return found;
         }
     }
     return found;

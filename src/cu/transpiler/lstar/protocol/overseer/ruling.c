@@ -391,7 +391,7 @@ int overseer_blocks(const char *located, const char *carrier, char *why, size_t 
     return 0;
 }
 
-unsigned int overseer_lessons_read(QryShared *run)
+unsigned int overseer_lessons_read(const QryShared *run)
 {
     const unsigned char *bytes = NULL;
     unsigned long long size = 0ULL;
@@ -427,7 +427,7 @@ unsigned int overseer_lessons_read(QryShared *run)
     return read;
 }
 
-int overseer_lessons_passed(QryShared *run)
+int overseer_lessons_passed(const QryShared *run)
 {
     if (run == NULL)
     {

@@ -114,7 +114,9 @@ static void scheduler_follow(unsigned int count)
         }
         SchedulerOperation *const operation = &s_operation[writer->operation];
         unsigned int cycles = 0u;
-        for (unsigned int next = at + 1u; (next < count) && (next <= at + SCHEDULER_REACH); next += 1u)
+        // The loop ends on its condition, and each early end clears its flag.
+        int going = 1;
+        for (unsigned int next = at + 1u; going && ((next < count) && (next <= at + SCHEDULER_REACH)); next += 1u)
         {
             cycles += s_section[next - 1u].stall;
             const SchedulerInstruction *const reader = &s_section[next];
@@ -142,11 +144,13 @@ static void scheduler_follow(unsigned int count)
                     operation->timed_reads += 1ULL;
                     operation->soonest_read = (cycles < operation->soonest_read) ? cycles : operation->soonest_read;
                 }
-                break;
+                going = 0;
+                continue;
             }
             if (reader->control || (reader->writes == writer->writes))
             {
-                break;
+                going = 0;
+                continue;
             }
         }
     }
