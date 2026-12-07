@@ -323,9 +323,9 @@ int query_stick_slice(const QueryPairsContextErrMsgCtx *args)
                                 .context = context, .run = &s_run, .identity = args->identity,
                                 .words_characters = sliced, .count = 6u, .code = &code, .err_msg = err_msg);
     stopped = whole && (code != 0LL);
-    whole = whole && !stopped &&
-            EMBED_CALL(query_pairs_context_internal.host_answer, QueryPairsContextCtx, .context = context,
-                       .run = &s_run, .out = work, .err_msg = err_msg);
+    // a step that stopped skips every step after it, and the run stays whole so that the mode ends with exit 1
+    whole = whole && (stopped || EMBED_CALL(query_pairs_context_internal.host_answer, QueryPairsContextCtx,
+                                            .context = context, .run = &s_run, .out = work, .err_msg = err_msg));
     static QueryWords s_read;
     memor.set(&(MemoriaCfg){.dst = &s_read, .val = 0, .bytes = sizeof(s_read)});
     EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_read,
@@ -344,16 +344,16 @@ int query_stick_slice(const QueryPairsContextErrMsgCtx *args)
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_read,
                    .word_text = args->mode->words[at]);
     }
-    whole = whole && !stopped &&
-            EMBED_CALL(query_pairs_context_err_msg_run_internal.identity_run, QueryPairsContextErrMsgRunCtx,
-                       .context = context, .run = &s_run, .identity = args->identity,
-                       .words_characters = s_read.word_text, .count = s_read.count, .code = &code, .err_msg = err_msg);
+    whole = whole && (stopped || EMBED_CALL(query_pairs_context_err_msg_run_internal.identity_run,
+                                            QueryPairsContextErrMsgRunCtx, .context = context, .run = &s_run,
+                                            .identity = args->identity, .words_characters = s_read.word_text,
+                                            .count = s_read.count, .code = &code, .err_msg = err_msg));
     stopped = stopped || (whole && (code != 0LL));
     const char *const permuted[4] = {"permute", sass, tsv, work};
-    whole = whole && !stopped &&
-            EMBED_CALL(query_pairs_context_err_msg_run_internal.identity_run, QueryPairsContextErrMsgRunCtx,
-                       .context = context, .run = &s_run, .identity = args->identity, .words_characters = permuted,
-                       .count = 4u, .code = &code, .err_msg = err_msg);
+    whole = whole &&
+            (stopped || EMBED_CALL(query_pairs_context_err_msg_run_internal.identity_run, QueryPairsContextErrMsgRunCtx,
+                                   .context = context, .run = &s_run, .identity = args->identity,
+                                   .words_characters = permuted, .count = 4u, .code = &code, .err_msg = err_msg));
     stopped = stopped || (whole && (code != 0LL));
     int read_back = 0;
     EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = engine, .each = query_dis_find,
@@ -389,11 +389,10 @@ int query_stick_slice(const QueryPairsContextErrMsgCtx *args)
                            .word_text = s_read.word_text[at]);
             }
         }
-        whole = whole && !stopped &&
-                EMBED_CALL(query_pairs_context_err_msg_run_internal.identity_run, QueryPairsContextErrMsgRunCtx,
-                           .context = context, .run = &s_run, .identity = args->identity,
-                           .words_characters = s_broken.word_text, .count = s_broken.count, .code = &code,
-                           .err_msg = err_msg);
+        whole = whole && (stopped || EMBED_CALL(query_pairs_context_err_msg_run_internal.identity_run,
+                                                QueryPairsContextErrMsgRunCtx, .context = context, .run = &s_run,
+                                                .identity = args->identity, .words_characters = s_broken.word_text,
+                                                .count = s_broken.count, .code = &code, .err_msg = err_msg));
     }
     else if (whole && !stopped)
     {

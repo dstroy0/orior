@@ -3,8 +3,11 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "includes/file_defs/kernel_blob/kernel_blob.h"
+#include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/pairs_internal.h"
+#include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -19,6 +22,23 @@ extern void test_the_register_frame_and_fixed_modes_have_no_targets(void);
 extern void test_the_kernels_words(void);
 extern void test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs(void);
 extern void test_the_kernel_is_not_transferred_before_the_register_mode(void);
+extern void test_a_judged_mode_runs_the_identity_over_its_folders_and_the_carriers_words(void);
+extern void test_a_judged_mode_in_a_tree_with_no_crystal_carries_none(void);
+extern void test_the_frame_and_the_fixed_take_the_kernel_and_need_no_host_answers(void);
+extern void test_a_kernel_the_writer_does_not_pass_stops_the_mode(void);
+extern void test_a_judged_mode_stops_where_its_folder_or_run_is_not_made(void);
+extern void test_a_judged_mode_stops_where_a_step_of_its_reading_fails(void);
+extern void test_a_cost_and_the_writings_place_the_forms_and_hand_them_to_the_identity(void);
+extern void test_forms_the_writer_does_not_place_stop_the_mode(void);
+extern void test_an_identity_that_does_not_end_clean_ends_the_run_with_one(void);
+extern void test_a_pairs_log_goes_through_the_decoder_into_the_bridge(void);
+extern void test_the_stick_is_sliced_answered_read_and_permuted(void);
+extern void test_the_sticks_read_takes_the_sass_ruleset_or_the_given_ones(void);
+extern void test_a_step_of_the_stick_that_does_not_end_clean_ends_it_with_one(void);
+extern void test_a_step_of_the_stick_that_fails_stops_it(void);
+extern void test_an_engine_with_no_read_back_listing_is_not_known_or_broken(void);
+extern void test_an_engines_read_back_listing_is_known_then_broken_over_the_read_rulesets(void);
+extern void test_a_known_listing_that_fails_or_does_not_end_clean_breaks_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -108,22 +128,73 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_kernel_is_not_transferred_before_the_register_mode");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_judged_mode_runs_the_identity_over_its_folders_and_the_carriers_words");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_judged_mode_in_a_tree_with_no_crystal_carries_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_frame_and_the_fixed_take_the_kernel_and_need_no_host_answers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_kernel_the_writer_does_not_pass_stops_the_mode");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_judged_mode_stops_where_its_folder_or_run_is_not_made");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_judged_mode_stops_where_a_step_of_its_reading_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cost_and_the_writings_place_the_forms_and_hand_them_to_the_identity");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_forms_the_writer_does_not_place_stop_the_mode");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_identity_that_does_not_end_clean_ends_the_run_with_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pairs_log_goes_through_the_decoder_into_the_bridge");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_stick_is_sliced_answered_read_and_permuted");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_sticks_read_takes_the_sass_ruleset_or_the_given_ones");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_step_of_the_stick_that_does_not_end_clean_ends_it_with_one");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_step_of_the_stick_that_fails_stops_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_engine_with_no_read_back_listing_is_not_known_or_broken");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_engines_read_back_listing_is_known_then_broken_over_the_read_rulesets");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_known_listing_that_fails_or_does_not_end_clean_breaks_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_pairs_judged/test_pairs_judged.c");
-  run_test(test_the_queues_target_is_the_stick, "test_the_queues_target_is_the_stick", 63);
-  run_test(test_the_pairs_targets_are_the_bridge_and_the_machine_file, "test_the_pairs_targets_are_the_bridge_and_the_machine_file", 68);
-  run_test(test_targets_use_forward_slashes_on_every_platform, "test_targets_use_forward_slashes_on_every_platform", 73);
-  run_test(test_the_stalls_target_is_the_machine_file, "test_the_stalls_target_is_the_machine_file", 79);
-  run_test(test_the_costs_targets, "test_the_costs_targets", 84);
-  run_test(test_the_curves_targets_are_its_own_words, "test_the_curves_targets_are_its_own_words", 89);
-  run_test(test_the_register_frame_and_fixed_modes_have_no_targets, "test_the_register_frame_and_fixed_modes_have_no_targets", 95);
-  run_test(test_the_kernels_words, "test_the_kernels_words", 102);
-  run_test(test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs, "test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs", 119);
-  run_test(test_the_kernel_is_not_transferred_before_the_register_mode, "test_the_kernel_is_not_transferred_before_the_register_mode", 126);
+  run_test(test_the_queues_target_is_the_stick, "test_the_queues_target_is_the_stick", 69);
+  run_test(test_the_pairs_targets_are_the_bridge_and_the_machine_file, "test_the_pairs_targets_are_the_bridge_and_the_machine_file", 74);
+  run_test(test_targets_use_forward_slashes_on_every_platform, "test_targets_use_forward_slashes_on_every_platform", 79);
+  run_test(test_the_stalls_target_is_the_machine_file, "test_the_stalls_target_is_the_machine_file", 85);
+  run_test(test_the_costs_targets, "test_the_costs_targets", 90);
+  run_test(test_the_curves_targets_are_its_own_words, "test_the_curves_targets_are_its_own_words", 97);
+  run_test(test_the_register_frame_and_fixed_modes_have_no_targets, "test_the_register_frame_and_fixed_modes_have_no_targets", 103);
+  run_test(test_the_kernels_words, "test_the_kernels_words", 110);
+  run_test(test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs, "test_the_kernel_is_transferred_before_the_frame_the_fixed_and_the_pairs", 127);
+  run_test(test_the_kernel_is_not_transferred_before_the_register_mode, "test_the_kernel_is_not_transferred_before_the_register_mode", 135);
+  run_test(test_a_judged_mode_runs_the_identity_over_its_folders_and_the_carriers_words, "test_a_judged_mode_runs_the_identity_over_its_folders_and_the_carriers_words", 429);
+  run_test(test_a_judged_mode_in_a_tree_with_no_crystal_carries_none, "test_a_judged_mode_in_a_tree_with_no_crystal_carries_none", 440);
+  run_test(test_the_frame_and_the_fixed_take_the_kernel_and_need_no_host_answers, "test_the_frame_and_the_fixed_take_the_kernel_and_need_no_host_answers", 447);
+  run_test(test_a_kernel_the_writer_does_not_pass_stops_the_mode, "test_a_kernel_the_writer_does_not_pass_stops_the_mode", 461);
+  run_test(test_a_judged_mode_stops_where_its_folder_or_run_is_not_made, "test_a_judged_mode_stops_where_its_folder_or_run_is_not_made", 479);
+  run_test(test_a_judged_mode_stops_where_a_step_of_its_reading_fails, "test_a_judged_mode_stops_where_a_step_of_its_reading_fails", 492);
+  run_test(test_a_cost_and_the_writings_place_the_forms_and_hand_them_to_the_identity, "test_a_cost_and_the_writings_place_the_forms_and_hand_them_to_the_identity", 510);
+  run_test(test_forms_the_writer_does_not_place_stop_the_mode, "test_forms_the_writer_does_not_place_stop_the_mode", 534);
+  run_test(test_an_identity_that_does_not_end_clean_ends_the_run_with_one, "test_an_identity_that_does_not_end_clean_ends_the_run_with_one", 551);
+  run_test(test_a_pairs_log_goes_through_the_decoder_into_the_bridge, "test_a_pairs_log_goes_through_the_decoder_into_the_bridge", 564);
+  run_test(test_the_stick_is_sliced_answered_read_and_permuted, "test_the_stick_is_sliced_answered_read_and_permuted", 590);
+  run_test(test_the_sticks_read_takes_the_sass_ruleset_or_the_given_ones, "test_the_sticks_read_takes_the_sass_ruleset_or_the_given_ones", 609);
+  run_test(test_a_step_of_the_stick_that_does_not_end_clean_ends_it_with_one, "test_a_step_of_the_stick_that_does_not_end_clean_ends_it_with_one", 640);
+  run_test(test_a_step_of_the_stick_that_fails_stops_it, "test_a_step_of_the_stick_that_fails_stops_it", 659);
+  run_test(test_an_engine_with_no_read_back_listing_is_not_known_or_broken, "test_an_engine_with_no_read_back_listing_is_not_known_or_broken", 679);
+  run_test(test_an_engines_read_back_listing_is_known_then_broken_over_the_read_rulesets, "test_an_engines_read_back_listing_is_known_then_broken_over_the_read_rulesets", 686);
+  run_test(test_a_known_listing_that_fails_or_does_not_end_clean_breaks_nothing, "test_a_known_listing_that_fails_or_does_not_end_clean_breaks_nothing", 710);
 
   return UNITY_END();
 }
