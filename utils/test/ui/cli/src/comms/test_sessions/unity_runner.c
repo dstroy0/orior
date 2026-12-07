@@ -2,6 +2,7 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/comms/sessions.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -20,6 +21,28 @@ extern void test_a_second_command_while_one_gathers_is_refused(void);
 extern void test_the_tree_is_served_on_the_loopback(void);
 extern void test_the_far_end_clones_the_served_tree_and_pulls_each_state(void);
 extern void test_a_relay_that_ended_gives_no_answer(void);
+extern void test_each_join_or_leave_that_cannot_go_says_why(void);
+extern void test_an_answer_that_waits_holds_back_each_other_ask(void);
+extern void test_a_refusal_is_the_answer_that_the_step_gives(void);
+extern void test_this_machine_holds_so_many_sessions_and_no_more(void);
+extern void test_each_far_ends_answer_reads_as_done_refused_or_none(void);
+extern void test_the_relay_answers_each_request_until_its_input_ends(void);
+extern void test_a_relay_whose_cells_the_pool_refuses(void);
+extern void test_a_relay_clones_the_served_tree_then_pulls_its_states(void);
+extern void test_a_window_serves_one_tree_at_a_time_and_names_a_containers_host(void);
+extern void test_a_join_or_a_send_whose_cells_the_pool_refuses(void);
+extern void test_a_request_to_this_machine_waits_for_the_job_before_it(void);
+extern void test_a_session_left_moves_the_ones_after_it_down(void);
+extern void test_a_session_that_takes_the_tree_with_it_serves_it(void);
+extern void test_a_command_that_acts_in_a_window_is_refused_by_the_relay(void);
+extern void test_a_server_that_cannot_start_or_ended_says_why_or_starts_again(void);
+extern void test_a_server_that_never_serves_is_ended_after_its_wait(void);
+extern void test_a_tree_named_from_its_path(void);
+extern void test_a_text_on_a_reply_is_trimmed_and_cut_to_its_room(void);
+extern void test_the_relay_reads_each_shape_of_request(void);
+extern void test_the_runs_of_git_that_fail_say_why(void);
+extern void test_a_session_that_takes_the_tree_says_why_it_cannot(void);
+extern void test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -115,25 +138,91 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_relay_that_ended_gives_no_answer");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_join_or_leave_that_cannot_go_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_answer_that_waits_holds_back_each_other_ask");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_refusal_is_the_answer_that_the_step_gives");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_this_machine_holds_so_many_sessions_and_no_more");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_far_ends_answer_reads_as_done_refused_or_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_relay_answers_each_request_until_its_input_ends");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_relay_whose_cells_the_pool_refuses");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_relay_clones_the_served_tree_then_pulls_its_states");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_window_serves_one_tree_at_a_time_and_names_a_containers_host");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_join_or_a_send_whose_cells_the_pool_refuses");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_request_to_this_machine_waits_for_the_job_before_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_left_moves_the_ones_after_it_down");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_that_takes_the_tree_with_it_serves_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_command_that_acts_in_a_window_is_refused_by_the_relay");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_server_that_cannot_start_or_ended_says_why_or_starts_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_server_that_never_serves_is_ended_after_its_wait");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_named_from_its_path");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_on_a_reply_is_trimmed_and_cut_to_its_room");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_relay_reads_each_shape_of_request");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_runs_of_git_that_fail_say_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_session_that_takes_the_tree_says_why_it_cannot");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/comms/test_sessions/test_sessions.c");
-  run_test(test_no_session_lists_as_none, "test_no_session_lists_as_none", 159);
-  run_test(test_a_send_with_no_session_is_refused, "test_a_send_with_no_session_is_refused", 165);
-  run_test(test_leaving_a_host_with_no_session_is_refused, "test_leaving_a_host_with_no_session_is_refused", 171);
-  run_test(test_a_far_end_with_no_window_runs_the_command_as_impero, "test_a_far_end_with_no_window_runs_the_command_as_impero", 177);
-  run_test(test_a_command_the_far_end_cannot_run_is_refused_with_its_errors, "test_a_command_the_far_end_cannot_run_is_refused_with_its_errors", 188);
-  run_test(test_every_host_answers_on_a_line_of_its_own, "test_every_host_answers_on_a_line_of_its_own", 202);
-  run_test(test_a_host_left_answers_no_more, "test_a_host_left_answers_no_more", 217);
-  run_test(test_a_session_on_this_machine_runs_the_command_in_this_process, "test_a_session_on_this_machine_runs_the_command_in_this_process", 235);
-  run_test(test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors, "test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors", 249);
-  run_test(test_a_second_command_while_one_gathers_is_refused, "test_a_second_command_while_one_gathers_is_refused", 263);
-  run_test(test_the_tree_is_served_on_the_loopback, "test_the_tree_is_served_on_the_loopback", 274);
-  run_test(test_the_far_end_clones_the_served_tree_and_pulls_each_state, "test_the_far_end_clones_the_served_tree_and_pulls_each_state", 303);
-  run_test(test_a_relay_that_ended_gives_no_answer, "test_a_relay_that_ended_gives_no_answer", 347);
+  run_test(test_no_session_lists_as_none, "test_no_session_lists_as_none", 394);
+  run_test(test_a_send_with_no_session_is_refused, "test_a_send_with_no_session_is_refused", 400);
+  run_test(test_leaving_a_host_with_no_session_is_refused, "test_leaving_a_host_with_no_session_is_refused", 406);
+  run_test(test_a_far_end_with_no_window_runs_the_command_as_impero, "test_a_far_end_with_no_window_runs_the_command_as_impero", 412);
+  run_test(test_a_command_the_far_end_cannot_run_is_refused_with_its_errors, "test_a_command_the_far_end_cannot_run_is_refused_with_its_errors", 423);
+  run_test(test_every_host_answers_on_a_line_of_its_own, "test_every_host_answers_on_a_line_of_its_own", 437);
+  run_test(test_a_host_left_answers_no_more, "test_a_host_left_answers_no_more", 452);
+  run_test(test_a_session_on_this_machine_runs_the_command_in_this_process, "test_a_session_on_this_machine_runs_the_command_in_this_process", 470);
+  run_test(test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors, "test_a_command_a_session_on_this_machine_cannot_run_is_refused_with_its_errors", 484);
+  run_test(test_a_second_command_while_one_gathers_is_refused, "test_a_second_command_while_one_gathers_is_refused", 498);
+  run_test(test_the_tree_is_served_on_the_loopback, "test_the_tree_is_served_on_the_loopback", 509);
+  run_test(test_the_far_end_clones_the_served_tree_and_pulls_each_state, "test_the_far_end_clones_the_served_tree_and_pulls_each_state", 538);
+  run_test(test_a_relay_that_ended_gives_no_answer, "test_a_relay_that_ended_gives_no_answer", 582);
+  run_test(test_each_join_or_leave_that_cannot_go_says_why, "test_each_join_or_leave_that_cannot_go_says_why", 621);
+  run_test(test_an_answer_that_waits_holds_back_each_other_ask, "test_an_answer_that_waits_holds_back_each_other_ask", 668);
+  run_test(test_a_refusal_is_the_answer_that_the_step_gives, "test_a_refusal_is_the_answer_that_the_step_gives", 713);
+  run_test(test_this_machine_holds_so_many_sessions_and_no_more, "test_this_machine_holds_so_many_sessions_and_no_more", 725);
+  run_test(test_each_far_ends_answer_reads_as_done_refused_or_none, "test_each_far_ends_answer_reads_as_done_refused_or_none", 773);
+  run_test(test_the_relay_answers_each_request_until_its_input_ends, "test_the_relay_answers_each_request_until_its_input_ends", 835);
+  run_test(test_a_relay_whose_cells_the_pool_refuses, "test_a_relay_whose_cells_the_pool_refuses", 863);
+  run_test(test_a_relay_clones_the_served_tree_then_pulls_its_states, "test_a_relay_clones_the_served_tree_then_pulls_its_states", 877);
+  run_test(test_a_window_serves_one_tree_at_a_time_and_names_a_containers_host, "test_a_window_serves_one_tree_at_a_time_and_names_a_containers_host", 915);
+  run_test(test_a_join_or_a_send_whose_cells_the_pool_refuses, "test_a_join_or_a_send_whose_cells_the_pool_refuses", 937);
+  run_test(test_a_request_to_this_machine_waits_for_the_job_before_it, "test_a_request_to_this_machine_waits_for_the_job_before_it", 973);
+  run_test(test_a_session_left_moves_the_ones_after_it_down, "test_a_session_left_moves_the_ones_after_it_down", 996);
+  run_test(test_a_session_that_takes_the_tree_with_it_serves_it, "test_a_session_that_takes_the_tree_with_it_serves_it", 1022);
+  run_test(test_a_command_that_acts_in_a_window_is_refused_by_the_relay, "test_a_command_that_acts_in_a_window_is_refused_by_the_relay", 1059);
+  run_test(test_a_server_that_cannot_start_or_ended_says_why_or_starts_again, "test_a_server_that_cannot_start_or_ended_says_why_or_starts_again", 1077);
+  run_test(test_a_server_that_never_serves_is_ended_after_its_wait, "test_a_server_that_never_serves_is_ended_after_its_wait", 1112);
+  run_test(test_a_tree_named_from_its_path, "test_a_tree_named_from_its_path", 1125);
+  run_test(test_a_text_on_a_reply_is_trimmed_and_cut_to_its_room, "test_a_text_on_a_reply_is_trimmed_and_cut_to_its_room", 1141);
+  run_test(test_the_relay_reads_each_shape_of_request, "test_the_relay_reads_each_shape_of_request", 1160);
+  run_test(test_the_runs_of_git_that_fail_say_why, "test_the_runs_of_git_that_fail_say_why", 1193);
+  run_test(test_a_session_that_takes_the_tree_says_why_it_cannot, "test_a_session_that_takes_the_tree_says_why_it_cannot", 1227);
+  run_test(test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing, "test_a_job_of_this_machine_whose_cell_the_pool_refuses_answers_nothing", 1270);
 
   return UNITY_END();
 }

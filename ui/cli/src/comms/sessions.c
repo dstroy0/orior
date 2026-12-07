@@ -431,10 +431,14 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
             return 0;
         }
     }
-    if (git && (address.folder[0] == '\0'))
+    // An address read whole has a folder of one byte at least, as each of its fields has (link_address.c). The check
+    // of a folder holds against an address that comes by another way
+    if (git && (address.folder[0] == '\0')) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
+        // GCOVR_EXCL_START
         mmgr_line_put(args->err_msg, cli_message("sessions.address-no-folder-project"));
         return 0;
+        // GCOVR_EXCL_STOP
     }
     if (git && (args->root == NULL))
     {
@@ -446,7 +450,8 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
     char line[CLI_PATH_MAX_LEN * 3u + 32u];
     VerbaLinea relay = {line, sizeof(line), 0ULL};
     mmgr_line_put(&relay, "imp sessions relay");
-    if (address.folder[0] != '\0')
+    // an address read whole has a folder, as above
+    if (address.folder[0] != '\0') // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         mmgr_line_ch(&relay, ' ');
         EMBED_CALL(cli_link_text_size.quote, CliLinkTextSizeCfg, .text = address.folder,
@@ -510,7 +515,8 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
             ready = EMBED_CALL(relay_tree_ready, SessionsOpCtx, .root = local->root, .address = served + 7,
                                .err_msg = args->err_msg);
         }
-        else if (address.folder[0] != '\0')
+        // an address read whole has a folder, as above
+        else if (address.folder[0] != '\0') // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             ready = EMBED_CALL(cli_command_line_named.tree, CliCommandLineNamedCfg, .named = address.folder,
                                .root = local->root, .err_msg = args->err_msg);
@@ -528,10 +534,14 @@ static int cli_sessions_join_with(const CliSessionsCfg *args, CliSessionsJoinCel
         EMBED_CALL(cli_link_address_table.runs, CliLinkAddressCfg, .address = &address, .line = line, .terminal = 0,
                    .words = &cell->words, .forward = forward_read);
     }
-    if (cell->words.full)
+    // A link has a few words. The far end's line bounds their bytes far below the room of a word list
+    // (CLI_WORDS_MAX words, CLI_WORDS_TEXT bytes). The check holds against a link of more words
+    if (cell->words.full) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
+        // GCOVR_EXCL_START
         mmgr_line_put(args->err_msg, cli_message("sessions.link-s-words-do"));
         return 0;
+        // GCOVR_EXCL_STOP
     }
     return EMBED_CALL(cli_sessions.join_words, CliSessionsCfg, .address = args->address, .words = cell->words.word_text,
                       .err_msg = args->err_msg);
@@ -1007,10 +1017,14 @@ void cli_sessions_close(void)
 EMBED_INLINE int sessions_run(const SessionsOpCtx *args)
 {
     CliRunResult *const run_result = cli_run_result_alloc();
-    if (run_result == NULL)
+    // A result that the pool refuses is a result of its own, whose run says that it did not start (ran.c), and never
+    // NULL. The check holds against an allocation that gives NULL
+    if (run_result == NULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
+        // GCOVR_EXCL_START
         mmgr_line_put(args->err_msg, cli_message("sessions.not-enough-memory-output"));
         return 0;
+        // GCOVR_EXCL_STOP
     }
     const int ran = EMBED_CALL(cli_words_internal.run, CliWordsCtx, .words = args->words, .folder = args->root,
                                .settings = NULL, .count = 0u, .run_result = run_result, .err_msg = args->err_msg);
@@ -1335,8 +1349,10 @@ static void sessions_local_job(void *context)
     {
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = local->request, .offset = 0ULL, .dst = body, .bytes = local->size});
-        EMBED_CALL(relay_answered, SessionsOpCtx, .root = (local->root[0] != '\0') ? local->root : NULL,
-                   .bytes_read = body, .size = local->size, .bytes = local->answer, .size_out = &local->answer_size);
+        // a session on this machine joins only once the code finds its folder's tree, and so its root is never empty
+        EMBED_CALL(relay_answered, SessionsOpCtx, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                   .root = (local->root[0] != '\0') ? local->root : NULL, .bytes_read = body, .size = local->size,
+                   .bytes = local->answer, .size_out = &local->answer_size);
         g_platform_guard->buf_release(body, g_cli_comms_owner);
     }
     EMBED_ATOMIC_STORE(&local->answered, 1u);
