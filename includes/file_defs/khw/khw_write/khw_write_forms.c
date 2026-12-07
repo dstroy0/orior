@@ -24,14 +24,13 @@ static inline int forms_text_order(const char *left, const char *right, size_t c
     return (int)(unsigned char)left[differs] - (int)(unsigned char)right[differs];
 }
 
-// the opening of a form line at `text`, `<operation> <types> 0x<low> 0x<high>`, into its parts, each into its room: 1,
-// or 0 where `text` does not open so
-static int khw_form_line_read(const char *text, char *operation, size_t operation_room, char *types, size_t types_room,
+// the opening of a form line at `*at`, `<operation> <types> 0x<low> 0x<high>`, into its parts, each into its room.
+// `*at` moves past it. The result is 1, or 0 where the text does not open so
+static int khw_form_line_read(const char **at, char *operation, size_t operation_room, char *types, size_t types_room,
                               unsigned long long *low, unsigned long long *high)
 {
-    const char *at = text;
-    return line_word(&at, operation, operation_room) && line_word(&at, types, types_room) && line_number(&at, 1, low) &&
-           line_number(&at, 1, high);
+    return line_word(at, operation, operation_room) && line_word(at, types, types_room) && line_number(at, 1, low) &&
+           line_number(at, 1, high);
 }
 
 // 1 where the text of the machine file, `size` bytes at `bytes`, names the encoding `low` and `high` as one of its
@@ -48,14 +47,142 @@ int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigne
         char types[256];
         unsigned long long listed_low = 0ULL;
         unsigned long long listed_high = 0ULL;
+        const char *opening = line + 5;
         if ((EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                         .other = "form ", .ci = EMBED_FALSE)) &&
-            khw_form_line_read(line + 5, operation, sizeof(operation), types, sizeof(types), &listed_low,
+            khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
                                &listed_high) &&
             (listed_low == low) && (listed_high == high))
         {
             return 1;
         }
+    }
+    return 0;
+}
+
+// 1 where the printed operand at place `operand` of the types `<type><mark>,...` at `types` is a predicate
+static int forms_operand_predicate(const char *types, unsigned int operand)
+{
+    const char *at = types;
+    for (unsigned int place = 0u; (place < operand) && (*at != '\0'); place += 1u)
+    {
+        at += EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ",");
+        at += (*at == ',') ? 1 : 0;
+    }
+    return (*at != '\0') && EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                                       .other = "predicate", .ci = EMBED_FALSE);
+}
+
+// The runs `<operand>:<first>-<last>:<place>;...` at `text`, each into `operand`, `first`, `last` and `place`. Each
+// has room for KHW_RUNS. The place - is KHW_PLACE_NONE. The return is the count, or 0 where a run does not read
+static unsigned int forms_runs_read(const char *text, unsigned int *operand, unsigned int *first, unsigned int *last,
+                                    unsigned int *place)
+{
+    unsigned int runs = 0u;
+    const char *at = text;
+    while (*at != '\0')
+    {
+        const char *walk = at;
+        int whole = (runs < KHW_RUNS) && line_unsigned(&walk, &operand[runs]) && (*walk == ':');
+        walk += whole ? 1 : 0;
+        whole = whole && line_unsigned(&walk, &first[runs]) && (*walk == '-');
+        walk += whole ? 1 : 0;
+        whole = whole && line_unsigned(&walk, &last[runs]) && (*walk == ':');
+        walk += whole ? 1 : 0;
+        place[runs] = KHW_PLACE_NONE;
+        whole = whole && ((*walk == '-') || line_unsigned(&walk, &place[runs]));
+        if (!whole)
+        {
+            return 0;
+        }
+        runs += 1u;
+        const size_t length =
+            EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
+        at += length + ((at[length] == ';') ? 1u : 0u);
+    }
+    return runs;
+}
+
+// The bits `first` to `last` of the instruction, `low` and then `high`, take the same bits of `from_low` and
+// `from_high`. Each bit is a step of the copy, because a run can go from the low word into the high word
+static void forms_bits_taken(unsigned long long *low, unsigned long long *high, unsigned long long from_low,
+                             unsigned long long from_high, unsigned int first, unsigned int last)
+{
+    for (unsigned int bit = first; (bit <= last) && (bit < 128u); bit += 1u)
+    {
+        unsigned long long *const word = (bit < 64u) ? low : high;
+        const unsigned long long from = (bit < 64u) ? from_low : from_high;
+        const unsigned long long mask = 1ULL << (bit & 63u);
+        *word = (*word & ~mask) | (from & mask);
+    }
+}
+
+// The seed `low` and `high` of a guarded read, with the predicates of a form of the machine file. That is the first
+// form with the operation key of the seed. The machine file is `size` bytes at `bytes`. The key is the first `key_bits`
+// bits of the instruction, fewer than 64.
+//
+// The form writes a predicate at the place of the answer. That place is the last place of its runs. The form also
+// combines a predicate that has no place.
+//
+// P0 goes into each predicate run at the place of the answer. The bits of the form go into each predicate run that has
+// no place. Each other bit stays as the seed has it, because a run of no predicate can turn the comparison. The result
+// is 1, or 0 where no form has the key, and the seed stays as it was
+int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, unsigned int key_bits,
+                          unsigned long long *low, unsigned long long *high)
+{
+    const unsigned long long key = (1ULL << key_bits) - 1ULL;
+    unsigned long long at = 0ULL;
+    char line[512];
+    while (line_read(bytes, size, &at, line, sizeof(line)))
+    {
+        char operation[64];
+        char types[256];
+        char runs[KHW_RUNS * 16u];
+        unsigned long long listed_low = 0ULL;
+        unsigned long long listed_high = 0ULL;
+        const char *opening = line + 5;
+        if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                        .other = "form ", .ci = EMBED_FALSE) ||
+            !khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
+                                &listed_high) ||
+            (((listed_low ^ *low) & key) != 0ULL) || !line_word(&opening, runs, sizeof(runs)))
+        {
+            continue;
+        }
+        unsigned int operand[KHW_RUNS];
+        unsigned int first[KHW_RUNS];
+        unsigned int last[KHW_RUNS];
+        unsigned int place[KHW_RUNS];
+        const unsigned int count = forms_runs_read(runs, operand, first, last, place);
+        unsigned int answer = 0u;
+        for (unsigned int run = 0u; run < count; run += 1u)
+        {
+            answer = ((place[run] != KHW_PLACE_NONE) && (place[run] > answer)) ? place[run] : answer;
+        }
+        int written = 0;
+        int combined = 0;
+        for (unsigned int run = 0u; run < count; run += 1u)
+        {
+            const int predicate = forms_operand_predicate(types, operand[run]);
+            written = written || (predicate && (place[run] == answer));
+            combined = combined || (predicate && (place[run] == KHW_PLACE_NONE));
+        }
+        if (!written || !combined)
+        {
+            continue;
+        }
+        for (unsigned int run = 0u; run < count; run += 1u)
+        {
+            if (forms_operand_predicate(types, operand[run]) && (place[run] == answer))
+            {
+                forms_bits_taken(low, high, 0ULL, 0ULL, first[run], last[run]);
+            }
+            else if (forms_operand_predicate(types, operand[run]) && (place[run] == KHW_PLACE_NONE))
+            {
+                forms_bits_taken(low, high, listed_low, listed_high, first[run], last[run]);
+            }
+        }
+        return 1;
     }
     return 0;
 }

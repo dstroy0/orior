@@ -117,7 +117,8 @@ int khw_relation_of(const RunQuestion *question, KhwAnswered *form, int guarded)
 // that the kernel stores, as a form that writes a predicate does
 int khw_second_word_located(const RunQuestion *question);
 // The relation of `form`, from the plain read and the guarded read. A predicate relation that the guarded read answers
-// replaces what the plain read answered, and the encoding of `form` stays. The return is 1 where one read answered
+// replaces what the plain read answered, with the encoding that the guarded read put. The return is 1 where one read
+// answered
 int khw_relation_settled(KhwAnswered *form, int plain_answered, const KhwAnswered *guarded, int guarded_answered);
 int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form);
 int khw_first_round(KhwAnswered *kernel, unsigned int *place, unsigned long long *nanoseconds);

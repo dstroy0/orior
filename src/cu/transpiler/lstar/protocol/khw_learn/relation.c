@@ -148,18 +148,15 @@ int khw_second_word_located(const RunQuestion *question)
 
 // A plain read that answers the second word on every case reads a copy of the second word. A form that writes a
 // predicate and no register answers the same. Thus the guarded read decides, and the copy stays only where it answers
-// none
+// none. The guarded read puts the seed with P0 in the predicate that it writes (khw_predicates_kept). Thus the form
+// keeps the encoding that the guarded read put
 int khw_relation_settled(KhwAnswered *form, int plain_answered, const KhwAnswered *guarded, int guarded_answered)
 {
     if (!guarded_answered)
     {
         return plain_answered;
     }
-    const unsigned long long low = form->low;
-    const unsigned long long high = form->high;
     *form = *guarded;
-    form->low = low;
-    form->high = high;
     return 1;
 }
 
@@ -176,8 +173,9 @@ int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAns
     if (khw_second_word_located(&s_question))
     {
         KhwAnswered guarded = *form;
+        (void)khw_predicates_kept(KHW_TURN_FIRST, &guarded.low, &guarded.high);
         khw_store_guarded(1);
-        khw_code_put(s_code, s_probe_place, low, high);
+        khw_code_put(s_code, s_probe_place, guarded.low, guarded.high);
         const int guarded_answered = khw_relation_read(&guarded);
         khw_store_guarded(0);
         answered = khw_relation_settled(form, answered, &guarded, guarded_answered);

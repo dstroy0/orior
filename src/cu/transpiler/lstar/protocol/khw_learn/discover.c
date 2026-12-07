@@ -173,13 +173,19 @@ static void khw_seed_added(unsigned long long *seed_low, unsigned long long *see
 // the register relations. A candidate can leave the second word as it was on every case, as a form that writes a
 // predicate does. A copy of the second word answers the same. Such a candidate goes again in a round of its own, where
 // P0 guards the store and the call reads it against the predicate relations. Then khw_relation_settled keeps one of
-// the two reads. The return is the count related
+// the two reads. The return is the count related.
+//
+// In that round, the candidate writes P0 and combines PT. Its form in the machine file gives the bits of the two
+// predicates (khw_predicates_kept)
 static unsigned int khw_round_related(const unsigned long long *lows, const unsigned long long *highs, const int *frame,
                                       unsigned int count, KhwAnswered *related)
 {
     static unsigned int s_again[SCHEDULER_ROUND_MAX];
     // the place in `related` of the plain read of each candidate that goes again, or `count` where it read none
     static unsigned int s_again_related[SCHEDULER_ROUND_MAX];
+    // the encoding of each candidate that goes again, with the predicates of its form in the machine file
+    static unsigned long long s_again_low[SCHEDULER_ROUND_MAX];
+    static unsigned long long s_again_high[SCHEDULER_ROUND_MAX];
     unsigned int found = 0u;
     unsigned int again = 0u;
     unsigned int again_none = 0u;
@@ -200,6 +206,9 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
         {
             s_again[again] = at;
             s_again_related[again] = answered ? (found - 1u) : count;
+            s_again_low[again] = lows[at];
+            s_again_high[again] = highs[at];
+            (void)khw_predicates_kept(KHW_TURN_FIRST, &s_again_low[again], &s_again_high[again]);
             again += 1u;
             again_none += answered ? 0u : 1u;
         }
@@ -225,7 +234,7 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     khw_store_guarded(1);
     for (unsigned int at = 0u; at < again; at += 1u)
     {
-        khw_pooled(s_probe_place, lows[s_again[at]], highs[s_again[at]], s_union_word, s_union_cases);
+        khw_pooled(s_probe_place, s_again_low[at], s_again_high[at], s_union_word, s_union_cases);
     }
     khw_store_guarded(0);
     khw_round_carried();
@@ -234,8 +243,8 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     {
         KhwAnswered guarded;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &guarded, .bytes = sizeof(guarded), .val = 0);
-        guarded.low = lows[s_again[at]];
-        guarded.high = highs[s_again[at]];
+        guarded.low = s_again_low[at];
+        guarded.high = s_again_high[at];
         const int guarded_answered = khw_relation_of(&s_pool[at], &guarded, 1);
         predicates += guarded_answered ? 1u : 0u;
         // the call settles a candidate whose plain read answered in its own place. One that read none takes a new place

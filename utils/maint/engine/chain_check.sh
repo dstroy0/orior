@@ -35,7 +35,8 @@
 #   - `machine_kept_check` holds the machine file that a pass leaves to the one that it found. The gate's file takes
 #     its place, and no final run of the vendor's writer arranges it again.
 #   - `relation_check` holds the relation of a form, from the plain read and the guarded read. A predicate relation
-#     that the guarded read answers replaces a copy of the second word that the plain read answers.
+#     that the guarded read answers replaces a copy of the second word that the plain read answers. The predicate runs
+#     of a form in the part's .khw give the bits where the guarded read writes P0 and PT.
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
 #     the archive's LZ4 blocks unpacked with one window, and the latencies gathered from the copies.
 #   - `tables_read_check` holds the vendor's instruction set read: the classes, their opcodes and fields, the fields
@@ -235,7 +236,7 @@ fi
 "$OUT/turning_check" || exit 1
 "$OUT/standing_check" || exit 1
 "$OUT/machine_kept_check" || exit 1
-"$OUT/relation_check" || exit 1
+"$OUT/relation_check" "$TOP/src/cu/transpiler/lstar/protocol/table/sm_86.khw" || exit 1
 "$OUT/tables_funnel_check" || exit 1
 "$OUT/tables_read_check" || exit 1
 "$OUT/constant_check" || exit 1

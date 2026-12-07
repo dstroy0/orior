@@ -8,13 +8,22 @@
 //   located    the second word on every case reads as a copy of the second word. A form that writes a predicate and
 //              no register answers the same.
 //
-//   predicate  a predicate relation that the guarded read answers replaces the copy of the plain read.
+//   predicate  a predicate relation that the guarded read answers replaces the copy of the plain read. The encoding
+//              that the guarded read put replaces the encoding of the plain read.
 //
 //   copy       where the guarded read answers none, the copy of the plain read stays.
 //
 //   none       where neither read answers, the form has no relation.
 //
-//     relation_check
+//   listed     khw_predicates_listed changes a seed by the predicate runs of a form of the machine file. That form has
+//              the operation key of the seed. P0 goes into the predicate run at the place of the answer. The bits of
+//              the form go into each predicate run that has no place. A bit of no printed operand stays as the seed
+//              has it. A seed of a key that no form has stays as it was.
+//
+//   kept       khw_predicates_kept does the same over the machine file that the pass keeps (khw_machine_kept). Before
+//              the pass keeps one, the call lists no form.
+//
+//     relation_check <the part's .khw>
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -65,8 +74,6 @@ static void form_cleared(KhwAnswered *form)
 
 int program_main(int argc, char **argv)
 {
-    (void)argc;
-    (void)argv;
     static RunQuestion s_plain;
     static RunQuestion s_guarded;
     KhwAnswered form;
@@ -90,13 +97,14 @@ int program_main(int argc, char **argv)
     const KhwCandidate less = {(unsigned int)LADDER_LESS, 0, 0};
     question_answered(&s_guarded, &less);
     form_cleared(&guarded);
+    guarded.high = 0x000fc80003f02270ULL;
     const int guarded_answered = khw_relation_of(&s_guarded, &guarded, 1);
     check_that(guarded_answered && (guarded.anchor == (unsigned int)LADDER_LESS),
                "predicate: the guarded read answers less");
     check_that(khw_relation_settled(&form, plain_answered, &guarded, guarded_answered) &&
                    (form.anchor == (unsigned int)LADDER_LESS) && (form.low == 0x000000070007720cULL) &&
-                   (form.high == 0x000fc80000702270ULL),
-               "predicate: the guarded predicate relation replaces the copy, and the encoding stays");
+                   (form.high == 0x000fc80003f02270ULL),
+               "predicate: the guarded predicate relation and the encoding that it read replace the copy");
 
     question_answered(&s_plain, NULL);
     form_cleared(&form);
@@ -111,6 +119,51 @@ int program_main(int argc, char **argv)
     form_cleared(&form);
     form_cleared(&guarded);
     check_that(!khw_relation_settled(&form, 0, &guarded, 0), "none: where neither read answers, no relation stays");
+
+    // The seeds of the guarded read. The forms of key 0x20c in the part's .khw write the predicate at bits 81 to 83, at
+    // the place of the answer. They combine a predicate at bits 87 to 89, with no place, and that is PT in the first
+    // form. Bit 90 is a run of no printed operand
+    static const unsigned long long s_seed_low[5] = {0x000000070007720cULL, 0x000000070007820cULL,
+                                                     0x000000070007720cULL, 0x000000070007720cULL,
+                                                     0x0000000700000fffULL};
+    static const unsigned long long s_seed_high[5] = {0x000fc80003f22270ULL, 0x000fc80003f22270ULL,
+                                                      0x000fc80000702270ULL, 0x000fda0006f22270ULL,
+                                                      0x000fc80003f22270ULL};
+    static const unsigned long long s_listed_high[5] = {0x000fc80003f02270ULL, 0x000fc80003f02270ULL,
+                                                        0x000fc80003f02270ULL, 0x000fda0007f02270ULL,
+                                                        0x000fc80003f22270ULL};
+    static const int s_listed[5] = {1, 1, 1, 1, 0};
+    static const char *const s_listed_what[5] = {
+        "listed: a seed that writes P1 and combines PT writes P0 and combines PT",
+        "listed: a seed with other bits of the key turned writes P0 and combines PT",
+        "listed: a seed that writes P0 and combines P0 writes P0 and combines PT",
+        "listed: a seed that combines !P5 combines !PT, and bit 90 stays",
+        "listed: a seed of a key that no form has stays as it was"};
+    check_that(argc >= 2, "listed: the part's .khw is named on the command line");
+    const unsigned char *machine = NULL;
+    unsigned long long machine_size = 0ULL;
+    if ((argc >= 2) && qry_member_file_blob(argv[1], &machine, &machine_size))
+    {
+        for (unsigned int seed = 0u; seed < 5u; seed += 1u)
+        {
+            unsigned long long low = s_seed_low[seed];
+            unsigned long long high = s_seed_high[seed];
+            check_that((khw_predicates_listed(machine, machine_size, KHW_TURN_FIRST, &low, &high) == s_listed[seed]) &&
+                           (low == s_seed_low[seed]) && (high == s_listed_high[seed]),
+                       s_listed_what[seed]);
+        }
+        unsigned long long low = s_seed_low[0];
+        unsigned long long high = s_seed_high[0];
+        check_that(!khw_predicates_kept(KHW_TURN_FIRST, &low, &high) && (high == s_seed_high[0]),
+                   "kept: before the pass keeps the machine file, the call lists no form");
+        check_that(khw_machine_kept(argv[1]) && khw_predicates_kept(KHW_TURN_FIRST, &low, &high) &&
+                       (low == s_seed_low[0]) && (high == s_listed_high[0]),
+                   "kept: the machine file that the pass keeps gives P0 and PT");
+    }
+    else
+    {
+        check_that(0, "listed: the part's .khw reads");
+    }
 
     {
         VerbaLinea *const output_line = platform_line_out();

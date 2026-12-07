@@ -29,6 +29,11 @@ int khw_machine_kept(const char *path)
     return 1;
 }
 
+int khw_predicates_kept(unsigned int key_bits, unsigned long long *low, unsigned long long *high)
+{
+    return (s_machine_kept != NULL) && khw_predicates_listed(s_machine_kept, s_machine_kept_size, key_bits, low, high);
+}
+
 // A mode that writes no machine file, as the kernel mode does, changes nothing
 void khw_machine_arranged(const char *mode)
 {

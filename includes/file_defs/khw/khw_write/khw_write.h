@@ -123,6 +123,11 @@ unsigned int khw_forms_read(const char *name);
 // or 0 where neither the run nor the disk holds it
 int khw_machine_kept(const char *path);
 
+// The probe of a guarded read, `low` and `high`, with the predicates of a form of the machine file that the pass keeps
+// (khw_predicates_listed). The operation key is the first `key_bits` bits of the instruction. The result is 1, or 0
+// where the pass keeps no machine file or no form has the key, and the probe stays as it was
+int khw_predicates_kept(unsigned int key_bits, unsigned long long *low, unsigned long long *high);
+
 // What a clean run of the writer of the vendor in `mode` left at the machine file. The final mode arranges the forms
 // that the part answered for. The gate mode and the costs mode put the places of the kernel there
 void khw_machine_arranged(const char *mode);
@@ -135,5 +140,7 @@ const char *khw_relation_named(const KhwAnswered *answered, int with_reading, ch
 int khw_runs_read(KhwAnswered *answered, const char *text);
 int khw_form_listed(const unsigned char *bytes, unsigned long long size, unsigned long long low,
                     unsigned long long high);
+int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, unsigned int key_bits,
+                          unsigned long long *low, unsigned long long *high);
 
 #endif
