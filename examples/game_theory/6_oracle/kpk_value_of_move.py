@@ -214,9 +214,10 @@ def distribution(table):
 
 
 # (layout, White's result with White to move, White's result with Black to move), from theory.
+# Each layout is the board's eight ranks, written out, and a name for a rank would hide the board.
 ORACLE = (
     ("opposition, pawn on the 5th", DRAW, WIN,
-     ("........", "....k...", "........", "....K...", "....P...", "........", "........", "........")),
+     ("........", "....k...", "........", "....K...", "....P...", "........", "........", "........")),  # NOSONAR
     ("king on the 6th in front", WIN, WIN,
      ("....k...", "........", "....K...", "....P...", "........", "........", "........", "........")),
     ("defender far away", WIN, WIN,

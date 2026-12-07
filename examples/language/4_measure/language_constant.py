@@ -25,6 +25,8 @@ import random
 import statistics
 import sys
 
+PAIR = "%.3f, %.3f"
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 # Walks up to the repository instead of counting directories to it. Counting is what broke
 # every path in this tree the last time anything moved.
@@ -107,11 +109,11 @@ def main():
             continue
         out.write("  %-11s %-6d %-16s %-16s %-16s %d\n"
                   % (language, len(rows),
-                     "%.3f, %.3f" % (statistics.fmean(r[2] for r in rows),
+                     PAIR % (statistics.fmean(r[2] for r in rows),
                                      statistics.pstdev(r[2] for r in rows)),
-                     "%.3f, %.3f" % (statistics.fmean(r[3] for r in rows),
+                     PAIR % (statistics.fmean(r[3] for r in rows),
                                      statistics.pstdev(r[3] for r in rows)),
-                     "%.3f, %.3f" % (statistics.fmean(r[4] for r in rows),
+                     PAIR % (statistics.fmean(r[4] for r in rows),
                                      statistics.pstdev(r[4] for r in rows)),
                      int(statistics.fmean(r[5] for r in rows))))
 

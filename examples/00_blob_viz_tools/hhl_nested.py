@@ -64,6 +64,8 @@ import sys
 
 import numpy
 
+READ_THE_TABLE = "  READ THE TABLE INSTEAD OF THIS SENTENCE."
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
@@ -202,7 +204,7 @@ def _report():
                   % (dimensions, size, sparsity, kappa, classical, quantum, winner))
         print("")
 
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     return 0
 
 
@@ -331,7 +333,7 @@ def _field():
                  ("%.3e" % crossing) if crossing else "none"))
 
     print("")
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     print("")
     print("  The bound is set by the SMALLEST field term, an uneven map is carried by its")
     print("  weakest qubit and not by its strongest. A spikeball pays for it: the spikes")
@@ -440,7 +442,7 @@ def _arrange(size=256):
         print("  same field strength placed differently. That is free, and the bound would have")
         print("  told you the arrangements were identical.")
     print("")
-    print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
+    print(READ_THE_TABLE)
     return 0
 
 

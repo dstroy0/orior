@@ -72,6 +72,10 @@ from reference.periodic import (mean_background, mean_background_incremental,  #
 from reference.exact_ratio import (whole, add, sub, mul, over, compare,  # noqa: E402
                                    to_float, reduced)
 
+LIVE_BAND = "%.2f / %.2f"
+QUALITY_ROW = "  %-22s %-12s %-16s %-11.4f%% %.3f / %.3f\n"
+OUTCOME_ROW = "  %-26s %-14s %-8s %s\n"
+
 
 def _external_datasets():
     """repos/external/datasets, resolved by walking up to the `repos` ancestor instead of by counting.
@@ -336,7 +340,7 @@ def main():
               % ("format", "depth", "round-trip", "NRR", "detector live / band top"))
 
     base = assess_additive(stack, scene, gray_frame)
-    out.write("  %-22s %-12s %-16s %-11.4f%% %.3f / %.3f\n"
+    out.write(QUALITY_ROW
               % ("in-memory (no file)", "8-bit", "n/a (exact)", to_float(base["removed"]) * 100.0,
                  to_float(base["live"]), to_float(base["boundary"])))
 
@@ -358,7 +362,7 @@ def main():
     jpeg = roundtrip(stack, gray_frame, FRAMES, 8, "L", "JPEG", 128, quality=92)
     identical = jpeg == stack
     jarm = assess_additive(jpeg, scene, gray_frame)
-    out.write("  %-22s %-12s %-16s %-11.4f%% %.3f / %.3f\n"
+    out.write(QUALITY_ROW
               % ("JPEG q92 (lossy)", "8-bit", "identical: %s" % identical,
                  to_float(jarm["removed"]) * 100.0,
                  to_float(jarm["live"]) if jarm["live"] is not None else float("nan"),
@@ -367,7 +371,7 @@ def main():
 
     # ---- B. NOISE QUALITIES. amplitude of the coherent pattern, then the incoherent types. ----
     out.write("  B. NOISE QUALITIES on 8-bit gray. exact removal is one type of noise only.\n")
-    out.write("  %-26s %-14s %-8s %s\n" % ("quality", "live / band", "seen?", "outcome"))
+    out.write(OUTCOME_ROW % ("quality", "live / band", "seen?", "outcome"))
 
     for amplitude in (4, 8, 16, 32, 64):
         arm = stacked(scene, fixed_pattern(gray_frame, amplitude, SEED), gray_frame)
@@ -375,9 +379,9 @@ def main():
         seen = got["present"]
         outcome = ("remove -> NRR %.2f%%" % (to_float(got["removed"]) * 100.0)) if seen \
             else "decline -> below band (would remove exactly if seen)"
-        out.write("  %-26s %-14s %-8s %s\n"
+        out.write(OUTCOME_ROW
                   % ("fixed pattern amp=%d" % amplitude,
-                     "%.2f / %.2f" % (to_float(got["live"]), to_float(got["boundary"])), seen, outcome))
+                     LIVE_BAND % (to_float(got["live"]), to_float(got["boundary"])), seen, outcome))
 
     gauss = per_frame_gaussian(scene, PATTERN, SEED)
     _quality_row(out, "per-frame gaussian s=%d" % PATTERN, gauss, scene, gray_frame)
@@ -388,9 +392,9 @@ def main():
 
     mix = per_frame_gaussian(stack, PATTERN // 2, SEED)
     mixarm = assess_additive(mix, scene, gray_frame)
-    out.write("  %-26s %-14s %-8s %s\n"
+    out.write(OUTCOME_ROW
               % ("pattern + gaussian (mix)",
-                 "%.2f / %.2f" % (to_float(mixarm["live"]), to_float(mixarm["boundary"])),
+                 LIVE_BAND % (to_float(mixarm["live"]), to_float(mixarm["boundary"])),
                  mixarm["present"], "remove coherent part -> NRR %.2f%% (measured, not 100)"
                  % (to_float(mixarm["removed"]) * 100.0)))
     out.write("\n")
@@ -429,7 +433,7 @@ def _format_row(out, fmt, depth, recovered, stack, scene, frame):
     """One FORMATS row: the round-trip's bit-identity and the NRR measured on what came back."""
     identical = recovered == stack
     arm = assess_additive(recovered, scene, frame)
-    out.write("  %-22s %-12s %-16s %-11.4f%% %.3f / %.3f\n"
+    out.write(QUALITY_ROW
               % (fmt, depth, "identical: %s" % identical, to_float(arm["removed"]) * 100.0,
                  to_float(arm["live"]) if arm["live"] is not None else float("nan"),
                  to_float(arm["boundary"]) if arm["boundary"] is not None else float("nan")))
@@ -441,8 +445,8 @@ def _quality_row(out, label, arm_stack, scene, frame):
     seen = got["present"]
     outcome = ("seen -> NRR %.2f%%" % (to_float(got["removed"]) * 100.0)) if seen \
         else "decline -> left intact, NRR %.2f%%" % (to_float(got["removed"]) * 100.0)
-    out.write("  %-26s %-14s %-8s %s\n"
-              % (label, "%.2f / %.2f" % (to_float(got["live"]), to_float(got["boundary"])), seen, outcome))
+    out.write(OUTCOME_ROW
+              % (label, LIVE_BAND % (to_float(got["live"]), to_float(got["boundary"])), seen, outcome))
 
 
 if __name__ == "__main__":

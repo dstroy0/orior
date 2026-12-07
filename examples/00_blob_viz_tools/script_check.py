@@ -30,6 +30,8 @@ import tempfile
 
 import generate_template
 
+TOOLBOX_LABEL = "toolbox/"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # Inline bodies only. A src attribute names a file this tool is not responsible for, and the CDN
@@ -157,11 +159,11 @@ def own_code(source):
     at = 0
     label = None
     for found in PIECE.finditer(source):
-        if label is None or not label.startswith("toolbox/"):
+        if label is None or not label.startswith(TOOLBOX_LABEL):
             retained.append(source[at:found.start()])
         label = found.group(1)
         at = found.end()
-    if label is None or not label.startswith("toolbox/"):
+    if label is None or not label.startswith(TOOLBOX_LABEL):
         retained.append(source[at:])
     return "".join(retained)
 
@@ -171,7 +173,7 @@ def page_tools(text):
     require, or found under their labels in a built page."""
     named = set()
     tools = generate_template.load_manifest()
-    by_file = {"toolbox/" + tool["file"]: name for name, tool in tools.items()}
+    by_file = {TOOLBOX_LABEL + tool["file"]: name for name, tool in tools.items()}
     for found in generate_template.DIRECTIVE.finditer(text):
         if found.group(1) == "TOOL" and found.group(2) in tools:
             named.update(generate_template.expand(found.group(2), tools, [], set()))

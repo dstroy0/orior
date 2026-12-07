@@ -42,6 +42,8 @@ sys.path.insert(0, HERE)
 
 import data_check
 
+REPORTS = "    reports %s"
+
 
 def inert_of(text):
     """The optional keys a page asks for and does not carry, as sorted dotted paths.
@@ -121,21 +123,21 @@ def _check():
 
     say("  a page carrying every key it reads")
     got = inert_of(whole)[0]
-    say("    reports %s" % (got if got else "nothing, which is right"))
+    say(REPORTS % (got if got else "nothing, which is right"))
     if got:
         say("  FAIL a complete page produced a receipt")
         failed += 1
 
     say("  a page whose guarded key is absent")
     got = inert_of(without)[0]
-    say("    reports %s" % got)
+    say(REPORTS % got)
     if got != ["clock"]:
         say("  FAIL the absent optional key was not named, or its child was named beside it")
         failed += 1
 
     say("  a page whose absent key is not guarded, and the gate owns that one")
     got = inert_of(unguarded)[0]
-    say("    reports %s" % (got if got else "nothing, and data_check fails it instead"))
+    say(REPORTS % (got if got else "nothing, and data_check fails it instead"))
     if got:
         say("  FAIL an unguarded absence was reported here as well as by the gate")
         failed += 1

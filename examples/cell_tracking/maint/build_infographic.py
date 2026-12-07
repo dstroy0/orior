@@ -4,6 +4,9 @@ import os
 import re
 import struct
 
+WRONG_LINK = "wrong link"
+NO_LINK = "no link made"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
@@ -193,14 +196,14 @@ def main():
     stack_left = 560
     stack_room = width - 80 - stack_left - 24
     cursor = stack_left
-    for label, color in (("correct link", GOOD), ("wrong link", BAD), ("no link made", PINK)):
+    for label, color in (("correct link", GOOD), (WRONG_LINK, BAD), (NO_LINK, PINK)):
         count = pooled.get(label, 0)
         length = (count * stack_room + edges - 1) // edges if count else 0
         parts.append('<rect x="%d" y="%d" width="%d" height="34" fill="%s"/>' % (cursor, y + 72, length, color))
         cursor += length
     parts.append(text(stack_left, y + 140, "wrong %s (%s), no link %s (%s), endpoint not detected %s" % (
-        grouped(pooled.get("wrong link", 0)), share(pooled.get("wrong link", 0), edges),
-        grouped(pooled.get("no link made", 0)), share(pooled.get("no link made", 0), edges),
+        grouped(pooled.get(WRONG_LINK, 0)), share(pooled.get(WRONG_LINK, 0), edges),
+        grouped(pooled.get(NO_LINK, 0)), share(pooled.get(NO_LINK, 0), edges),
         grouped(pooled.get("endpoint undetected", 0))), 15, DIM))
     parts.append(text(64, y + 196, "The same %s samples on the Linux build: %s, wall clock %s ms." % (
         linux_samples, "the same pooled score, edge rows byte for byte" if linux_pooled == pooled

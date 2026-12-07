@@ -35,6 +35,8 @@ import random
 import subprocess
 import sys
 
+UNDECIDED_ROW = "  %-10s %5d not decided here"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 PACKER = os.path.join(HERE, "pack_shapes.exe")
 
@@ -202,25 +204,25 @@ def _check():
         if wide:
             print("  %-10s %5d out of regime, gap past %.2f of the shape itself: %s" %
                   ("", dims, SPAN, ", ".join(one[0] for one in wide)))
-            print("  %-10s %5d not decided here" % ("", dims))
+            print(UNDECIDED_ROW % ("", dims))
             print("")
             continue
         if walled:
             print("  %-10s %5d hit the compiled-in ceiling. The count is the buffer: %s" %
                   ("", dims, ", ".join(one[0] for one in walled)))
-            print("  %-10s %5d not decided here" % ("", dims))
+            print(UNDECIDED_ROW % ("", dims))
             print("")
             continue
         if thin:
             print("  %-10s %5d too few retained for the spread to mean anything: %s" %
                   ("", dims, ", ".join(one[0] for one in thin)))
-            print("  %-10s %5d not decided here" % ("", dims))
+            print(UNDECIDED_ROW % ("", dims))
             print("")
             continue
         if loose:
             print("  %-10s %5d did not saturate. The count is a floor: %s" %
                   ("", dims, ", ".join(one[0] for one in loose)))
-            print("  %-10s %5d not decided here" % ("", dims))
+            print(UNDECIDED_ROW % ("", dims))
             print("")
             continue
 

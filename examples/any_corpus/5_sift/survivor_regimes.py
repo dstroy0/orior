@@ -61,6 +61,8 @@ import manifest  # noqa: E402,F401
 
 from sift.anchors import cell_rarest, jittered, positions_by_symbol, rarest, spread, survivors  # noqa: E402
 
+FROM_CORPUS = "from corpus"
+
 NEEDLE = 24
 ANCHORS = 3
 TRIALS = 200
@@ -131,12 +133,12 @@ def measure(seats, counts, places, alphabet, disagreements):
     """Every rule over every needle, both routes, as rows of (survivors, planted start, prediction)."""
     total = len(seats)
     table = {}
-    for source in ("from corpus", "independent"):
+    for source in (FROM_CORPUS, "independent"):
         rng = random.Random(SEED)
         drawn = []
         for _ in range(TRIALS):
             start = rng.randrange(0, total - NEEDLE)
-            if source == "from corpus":
+            if source == FROM_CORPUS:
                 drawn.append((start, bytes(seats[start:start + NEEDLE])))
             else:
                 drawn.append((None, bytes(rng.choice(alphabet) for _ in range(NEEDLE))))
@@ -170,7 +172,7 @@ def report(out, label, seats, controls):
     out.write("    %-12s %-12s %-10s %-13s %s\n"
               % ("rule", "needle", "survivors", "sizing error", "real occurrences dropped"))
     for rule in RULES:
-        for source in ("from corpus", "independent"):
+        for source in (FROM_CORPUS, "independent"):
             rows = table[(rule, source)]
             excess = [len(retained) - (1 if (start is not None and start in retained) else 0)
                       for retained, start, _ in rows]
@@ -181,7 +183,7 @@ def report(out, label, seats, controls):
                       % (rule, source, statistics.fmean(excess),
                          statistics.median(errors) if errors else float("nan"), dropped))
 
-    needed = {rule: needed_multiple(table[(rule, "from corpus")] + table[(rule, "independent")])
+    needed = {rule: needed_multiple(table[(rule, FROM_CORPUS)] + table[(rule, "independent")])
               for rule in RULES}
     out.write("  buffered: survivors are stored in ceil(h * predicted) entries before the next stage\n")
     out.write("    %-12s %s\n" % ("rule", "store multiple h needed to drop nothing"))
@@ -195,21 +197,21 @@ def report(out, label, seats, controls):
         multiple = float(2 ** exponent)
         cells = []
         for rule in RULES:
-            rows = table[(rule, "from corpus")] + table[(rule, "independent")]
+            rows = table[(rule, FROM_CORPUS)] + table[(rule, "independent")]
             cells.append("%-22s" % ("%d / %d" % (overflowed(rows, multiple),
-                                                  real_dropped(table[(rule, "from corpus")], multiple))))
+                                                  real_dropped(table[(rule, FROM_CORPUS)], multiple))))
         out.write("    2^%-8d " % exponent + "".join(cells) + "\n")
 
     # The same detector the table uses, at a store of zero entries, where every planted occurrence
     # has to fall past the end. A detector that miscounts rank or capacity reports fewer here.
     for rule in RULES:
-        rows = table[(rule, "from corpus")]
+        rows = table[(rule, FROM_CORPUS)]
         planted = sum(1 for retained, start, _ in rows if start in retained)
         if real_dropped(rows, 0.0) != planted:
             controls["zero_store_failed"] = True
 
     out.write("  verdict, rarest against spread\n")
-    for source in ("from corpus", "independent"):
+    for source in (FROM_CORPUS, "independent"):
         verified = {rule: statistics.fmean(len(retained) for retained, _, _ in table[(rule, source)])
                     for rule in ("rarest", "spread")}
         out.write("    discarded, %-11s %s, %.2f survivors to verify against %.2f\n"

@@ -49,11 +49,13 @@ import manifest  # noqa: E402,F401
 
 from measure.graph_realizable import connected_multigraph  # noqa: E402
 
+ODD_VALENCE = "odd valence sum"
+
 WIDE_SET = os.path.join(ROOT, "build", "pubchem", "formulae.csv")
 
 # The graph words the realizability test returns, in the words a molecule reads them as.
 REASON = {
-    "odd degree sum": "odd valence sum",
+    "odd degree sum": ODD_VALENCE,
     "a vertex over-connected": "an atom over-connected",
     "too few edges to connect": "too few bonds to connect",
     "single vertex": "single atom",
@@ -104,8 +106,8 @@ def legal(counts):
 # Real molecules, which must pass, and crafted illegal formulae, which must error. Cited: the real
 # ones are PubChem compounds; the illegal ones are named by what they break.
 LEGAL_CONTROL = ("H2O", "CH4", "NH3", "CO2", "C2H6O", "C6H6", "C8H10N4O2")
-ILLEGAL_CONTROL = (("CH5", "odd valence sum"), ("CH2", "an atom over-connected"),
-                   ("C", "single atom"), ("H3", "odd valence sum"))
+ILLEGAL_CONTROL = (("CH5", ODD_VALENCE), ("CH2", "an atom over-connected"),
+                   ("C", "single atom"), ("H3", ODD_VALENCE))
 
 
 def controls(out):

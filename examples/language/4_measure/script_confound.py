@@ -41,6 +41,8 @@ from measure.web import web  # noqa: E402
 from oracle.language.families import FAMILY  # noqa: E402
 from representation.text.corpus import CAP, LEAST  # noqa: E402
 
+IN_LATIN = " in latin"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 RANKS = 64
@@ -106,7 +108,7 @@ def main():
         if language in RECAST:
             turned = web(recast(text), RANKS)
             if turned is not None:
-                holding.setdefault(language + " in latin", []).append(turned)
+                holding.setdefault(language + IN_LATIN, []).append(turned)
 
     names = sorted(language for language in holding if len(holding[language]) >= 2)
     middles = {name: numpy.mean(numpy.stack(holding[name]), axis=0) for name in names}
@@ -115,21 +117,21 @@ def main():
     for name in names:
         marks = sorted((float(numpy.linalg.norm(middles[name] - middles[other])), other)
                        for other in names
-                       if other != name and other.replace(" in latin", "") != name.replace(
-                           " in latin", ""))
+                       if other != name and other.replace(IN_LATIN, "") != name.replace(
+                           IN_LATIN, ""))
         if not marks:
             continue
         distance, nearest = marks[0]
-        if name.replace(" in latin", "") in RECAST:
+        if name.replace(IN_LATIN, "") in RECAST:
             out.write("  %-22s %-20s %-11.5f %s\n"
                       % (name, nearest, distance,
-                         FAMILY.get(nearest.replace(" in latin", ""), "unknown")))
+                         FAMILY.get(nearest.replace(IN_LATIN, ""), "unknown")))
 
     out.write("\n  what the change of script was worth, in distance to a few fixed languages\n")
     out.write("  %-22s %-11s %-11s %-11s %s\n"
               % ("language", "to hebrew", "to german", "to italian", "to russian"))
     for name in names:
-        base = name.replace(" in latin", "")
+        base = name.replace(IN_LATIN, "")
         if base not in RECAST:
             continue
         row = []

@@ -41,6 +41,8 @@ import manifest  # noqa: E402,F401
 from measure.stays import noise_level  # noqa: E402
 from representation.bit_volume import spectrum_excess  # noqa: E402
 
+ROW = "  %-24s %s\n"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 SEED = 0x51F7
@@ -90,7 +92,7 @@ def dependence(values, rng):
 def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     out.write("  dependence on the numbering, up a ladder of block sizes\n")
-    out.write("  %-24s %s\n" % ("corpus", "  ".join("%9s" % ("block %d" % step) for step in STEPS)))
+    out.write(ROW % ("corpus", "  ".join("%9s" % ("block %d" % step) for step in STEPS)))
 
     collected = []
     for name in MEASURE:
@@ -117,15 +119,15 @@ def main():
             readings.append(dependence(seated, rng))
             grains.append(noise_level(coarse))
         collected.append((name[:-4], readings, grains))
-        out.write("  %-24s %s\n"
+        out.write(ROW
                   % (name[:-4],
                      "  ".join("%9s" % ("%.1f" % value if value is not None else "short")
                                for value in readings)))
 
     out.write("\n  high frequency level at each block size, against what uncorrelated noise would do\n")
-    out.write("  %-24s %s\n" % ("corpus", "  ".join("%9s" % ("block %d" % step) for step in STEPS)))
+    out.write(ROW % ("corpus", "  ".join("%9s" % ("block %d" % step) for step in STEPS)))
     for label, _, grains in collected:
-        out.write("  %-24s %s\n"
+        out.write(ROW
                   % (label, "  ".join("%9s" % ("%.2f" % value if value is not None else "short")
                                       for value in grains)))
         if grains[0] is not None:

@@ -42,6 +42,8 @@ from oracle.language.families import FAMILY  # noqa: E402
 from representation.text.corpus import CAP, LEAST, SKIP  # noqa: E402
 from representation.text.shared_alphabet import WIDTHS, as_codes  # noqa: E402
 
+OF_TOTAL = "%d of %d"
+
 CORPORA = os.path.join(ROOT, "build", "corpora")
 
 def main():
@@ -85,7 +87,7 @@ def main():
         correct, total, confused = leave_one_out(rows)
         out.write("  %-22s %-14s %.1f percent\n"
                   % ("%d bits, %d codes" % (width, 1 << width),
-                     "%d of %d" % (correct, total), 100.0 * correct / total))
+                     OF_TOTAL % (correct, total), 100.0 * correct / total))
         # Retained on its score, since taking whichever ran last reports a width nobody chose
         if (best is None) or (correct > best[0]):
             best = (correct, width, rows, confused)
@@ -99,7 +101,7 @@ def main():
     if len(rows) >= 8:
         correct, total, confused = leave_one_out(rows)
         out.write("  %-22s %-14s %.1f percent\n"
-                  % ("every width at once", "%d of %d" % (correct, total),
+                  % ("every width at once", OF_TOTAL % (correct, total),
                      100.0 * correct / total))
         if (best is None) or (correct > best[0]):
             best = (correct, 0, rows, confused)
@@ -134,7 +136,7 @@ def main():
     out.write("  %-16s %-14s %-11s %s\n" % ("shortlist", "retained", "share", "field cut to"))
     for depth in depths:
         out.write("  %-16s %-14s %-11.1f %.0f percent\n"
-                  % ("nearest %d" % depth, "%d of %d" % (retained[depth], len(rows)),
+                  % ("nearest %d" % depth, OF_TOTAL % (retained[depth], len(rows)),
                      100.0 * retained[depth] / len(rows), 100.0 * depth / len(languages)))
 
     holding = {}

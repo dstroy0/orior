@@ -30,6 +30,10 @@ import struct
 import out_path
 import generate_template
 
+INTEGRATE = "integrate.py"
+DISTANCE_LANDSCAPE = "distance_landscape.py"
+RADAR_RECEIVE = "radar_receive.py"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 TEMPLATE = os.path.join(HERE, "block_view_template.html")
@@ -60,9 +64,9 @@ CONSTANTS = [
     ("version", "chi-square of the window distribution", "17723",
      "14.8, and a null lands near 15 at any N", "tilted", "integrate.py, N=6980"),
     ("version", "bit 13 share against a flat counter", "0.4304, z = -11.63",
-     "0.5000 predicted by a swept counter", "tilted", "integrate.py"),
+     "0.5000 predicted by a swept counter", "tilted", INTEGRATE),
     ("version", "bit 28 share against a flat counter", "0.1943, z = -51.09",
-     "0.5000 predicted by a swept counter", "tilted", "integrate.py"),
+     "0.5000 predicted by a swept counter", "tilted", INTEGRATE),
     ("version", "top 20 values of 65536 possible", "26.7% of all blocks",
      "0.03% if the window were swept evenly", "tilted", "version_rake.py"),
     ("version", "base version outside the window", "0x20000000 at 98.6%",
@@ -82,13 +86,13 @@ CONSTANTS = [
     ("timestamp", "blocks recording a time before their parent", "2.98%",
      "0% if the network's clocks agreed", "tilted", "integrate.py, 208 of 6979"),
     ("timestamp", "deepest reversal", "395 seconds",
-     "NTP holds a machine within milliseconds", "tilted", "integrate.py"),
+     "NTP holds a machine within milliseconds", "tilted", INTEGRATE),
     ("timestamp", "low bits, loudest of eight", "z = 3.10",
      "3.35, the null's own largest over 8 cells", "level", "jitter.py"),
     ("timestamp", "residues mod ten", "chi-square 9.9 on 9 df",
      "a fair clock lands near 9", "level", "jitter.py"),
     ("timestamp", "interval spread over its mean", "0.9879",
-     "1.0000 exactly, for an exponential", "level", "integrate.py"),
+     "1.0000 exactly, for an exponential", "level", INTEGRATE),
     ("timestamp", "daily cycle, peak to trough", "27.5%",
      "chi-square 36.6 against a null 95th of 35.1", "marginal", "diurnal_fix.py, p = 0.036"),
     ("timestamp", "hour of the daily trough", "18:00 UTC",
@@ -108,11 +112,11 @@ CONSTANTS = [
     ("nonce", "hit rate, popcount 14 and under against 18 and over", "-1.00 sd",
      "0 hits against 1, over 2.4 million tries", "level", "deck_memory.py"),
     ("nonce", "distance-to-target autocorrelation, lags 1 to 1024", "all inside 0.0045",
-     "the null band at 200000 samples", "level", "distance_landscape.py"),
+     "the null band at 200000 samples", "level", DISTANCE_LANDSCAPE),
     ("nonce", "hill-climbing against random search, equal budget", "+3.81 sd WORSE",
-     "descent should win if the landscape had a slope", "level", "distance_landscape.py"),
+     "descent should win if the landscape had a slope", "level", DISTANCE_LANDSCAPE),
     ("nonce", "descent on leading zeros against random draw", "-0.490 bits",
-     "equal, if the landscape were flat", "level", "distance_landscape.py"),
+     "equal, if the landscape were flat", "level", DISTANCE_LANDSCAPE),
     ("nonce", "entropy-distance descent against random", "+1.95 sd worse",
      "a nonlinear metric, tested separately from Hamming", "level", "entropy_distance.py"),
     ("nonce", "spread across the 32-bit range, eight cells", "chi-square 12.2 on 7 df",
@@ -122,11 +126,11 @@ CONSTANTS = [
      "126 cube cells, every one near 128 of 256", "level", "higher_order.py"),
     ("compression", "residue matched filter, rounds 6 to 16", "19.16 integrated",
      "waveform named from the round function, no max-of-N penalty", "tilted",
-     "radar_receive.py"),
+     RADAR_RECEIVE),
     ("compression", "Sigma1 against Sigma0 through the same filter", "12.61 and 3.34",
-     "the mechanism predicts the asymmetry, T1 against T2", "tilted", "radar_receive.py"),
+     "the mechanism predicts the asymmetry, T1 against T2", "tilted", RADAR_RECEIVE),
     ("compression", "the same receiver past the collapse", "largest 2.30",
-     "null peak 2.45 over 20 maxima", "level", "radar_receive.py"),
+     "null peak 2.45 over 20 maxima", "level", RADAR_RECEIVE),
     ("compression", "rounds recoverable backward without the message", "7 of 8 words",
      "the eighth is h + W, one 32-bit sum per round", "tilted", "recover.py"),
 ]

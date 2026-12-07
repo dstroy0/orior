@@ -47,6 +47,8 @@ import settings
 import out_path
 import generate_template
 
+FREQUENCY_BIN = "frequency bin"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "voxel_view_template.html")
 
@@ -197,20 +199,20 @@ def main():
             {
                 "key": "level",
                 "label": "Level dB",
-                "axis": "frequency bin",
+                "axis": FREQUENCY_BIN,
                 "rows": level,
             },
             {
                 "key": "linear",
                 "label": "Linear",
-                "axis": "frequency bin",
+                "axis": FREQUENCY_BIN,
                 "rows": linear,
             },
-            {"key": "flux", "label": "Flux", "axis": "frequency bin", "rows": flux},
+            {"key": "flux", "label": "Flux", "axis": FREQUENCY_BIN, "rows": flux},
             {
                 "key": "slope",
                 "label": "Bin slope",
-                "axis": "frequency bin",
+                "axis": FREQUENCY_BIN,
                 "rows": slope,
             },
         ],

@@ -38,6 +38,8 @@ import manifest  # noqa: E402,F401
 
 from representation.particle import standard_model  # noqa: E402
 
+HADRON_ROW = "    %-8s %-12s %s\n"
+
 # The light quarks, the three that make the common hadrons, in charge order.
 LIGHT = ("u", "d", "s")
 
@@ -116,16 +118,16 @@ def main(argv):
     made_mesons = mesons(quarks)
 
     out.write("\n  BARYONS. Three quarks, color-neutral, charge the sum in thirds.\n\n")
-    out.write("    %-8s %-12s %s\n" % ("content", "charge", "known as"))
+    out.write(HADRON_ROW % ("content", "charge", "known as"))
     for symbols, charge in made_baryons:
-        out.write("    %-8s %-12s %s\n"
+        out.write(HADRON_ROW
                   % (" ".join(symbols), charge_text(charge), BARYON_NAMES.get(symbols, "")))
 
     out.write("\n  MESONS. A quark and an antiquark, charge the difference in thirds.\n\n")
-    out.write("    %-8s %-12s %s\n" % ("content", "charge", "known as"))
+    out.write(HADRON_ROW % ("content", "charge", "known as"))
     for quark, antiquark, charge in made_mesons:
         content = "%s %sbar" % (quark, antiquark)
-        out.write("    %-8s %-12s %s\n"
+        out.write(HADRON_ROW
                   % (content, charge_text(charge), MESON_NAMES.get((quark, antiquark), "")))
 
     charges = [charge for _, charge in made_baryons] + [charge for _, _, charge in made_mesons]

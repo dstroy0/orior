@@ -2,6 +2,8 @@ import argparse
 import collections
 import sys
 
+LEAF_SHARES_LESS = "leaf shares less"
+
 REASONS = [
     ("key leaf undetected", "the key's next node lies in no body: nothing to link to"),
     ("never met", "the key's object shares no voxel with this cell's object and none of its leaves landed"
@@ -13,7 +15,7 @@ REASONS = [
     ("nothing shared", "the cell and the key's leaf share no voxel at this pair's lag"),
     ("not mutual", "the key's leaf does not land back on this cell, so the pair was never a candidate"),
     ("landed elsewhere", "the cell shares max with the key's leaf, but its landing fell in another"),
-    ("leaf shares less", "the key's leaf shares fewer voxels with this cell than another leaf does"),
+    (LEAF_SHARES_LESS, "the key's leaf shares fewer voxels with this cell than another leaf does"),
     ("object outweighed", "this cell's own landing and its best share are both the key's leaf, so the object it"
                           " belongs to lost the weighing for the whole object"),
 ]
@@ -41,7 +43,7 @@ def reason_of(row):
     if (truth_shared == best_shared) and (chosen_leaf != truth_leaf):
         return "landed elsewhere"
     if truth_shared < best_shared:
-        return "leaf shares less"
+        return LEAF_SHARES_LESS
     return "object outweighed"
 
 
@@ -75,7 +77,7 @@ def main():
             continue
         print("    %-22s %3d   %s" % (name, counts[name], meaning))
     losses = [(int(row["best_shared"]), int(row["truth_shared"])) for row in failing
-              if reason_of(row) == "leaf shares less"]
+              if reason_of(row) == LEAF_SHARES_LESS]
     if losses:
         near = sum(1 for best, truth in losses if (truth * 2) >= best)
         print("    of the %d whose leaf shared less, %d shared at least half what the winner shared"

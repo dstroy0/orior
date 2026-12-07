@@ -63,6 +63,8 @@ import arm_draw
 import boundary_read
 import sphere_field
 
+FAILED_TAIL = "\n\n%d check(s) failed\n"
+
 TAU = 2.0 * math.pi
 
 # Sizes the shipped nulls run at. Small enough to run in a second, large enough that a floor
@@ -330,7 +332,7 @@ def _check():
     if failed:
         say("")
         say("  floors withheld, since the harness has not displayed it works")
-        sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
+        sys.stdout.write("\n".join(lines) + FAILED_TAIL % failed)
         return failed
 
     if quiet == 0.0:
@@ -349,7 +351,7 @@ def _check():
         failed += 1
         say("")
         say("  floors withheld, since the harness has not displayed it works")
-        sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
+        sys.stdout.write("\n".join(lines) + FAILED_TAIL % failed)
         return failed
     say("")
 
@@ -391,7 +393,7 @@ def _check():
         say("    a share moving by less than %.3e is a null permutation" % grain)
     say("    live_modes takes its floor as an argument. Hand it the spectrum figure above")
 
-    sys.stdout.write("\n".join(lines) + "\n\n%d check(s) failed\n" % failed)
+    sys.stdout.write("\n".join(lines) + FAILED_TAIL % failed)
     return failed
 
 

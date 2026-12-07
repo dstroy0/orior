@@ -44,6 +44,8 @@ import sys
 
 from positional_ambiguity import CORPORA, measure, read_sentences
 
+CASE_RETAINED = "case retained"
+
 
 def readings_per_word(sentences, from_place):
     """Readings per word over the whole lexicon, averaged from a given place in the sentence on."""
@@ -101,7 +103,7 @@ def main():
 
     out.write("  how wide the channel is, and what folding it costs over every word\n")
     out.write("  %-12s %-11s %-11s %-11s %s\n"
-              % ("language", "caps mid", "folded", "case retained", "drop"))
+              % ("language", "caps mid", "folded", CASE_RETAINED, "drop"))
     for language, width, all_folded, all_retained, mid_f, mid_k, spike_f, spike_k, profile in rows:
         out.write("  %-12s %-11.4f %-11.4f %-11.4f %.1f%%\n"
                   % (language, width, all_folded, all_retained,
@@ -111,7 +113,7 @@ def main():
     out.write("\n  the same, counting only words past the first, where nothing is\n")
     out.write("  capitalized for located at the start of a sentence\n")
     out.write("  %-12s %-11s %-11s %-11s %s\n"
-              % ("language", "folded", "case retained", "drop", "what it means"))
+              % ("language", "folded", CASE_RETAINED, "drop", "what it means"))
     for language, width, all_f, all_k, mid_folded, mid_retained, spike_f, spike_k, profile in rows:
         drop = 100.0 * (mid_folded - mid_retained) / mid_folded
         out.write("  %-12s %-11.4f %-11.4f %-11.1f %s\n"
@@ -119,7 +121,7 @@ def main():
                      "uses capitals grammatically" if drop >= 5.0 else "no channel to lose"))
 
     out.write("\n  the first place against the profile average, both ways\n")
-    out.write("  %-12s %-11s %-11s %s\n" % ("language", "folded", "case retained", "moves"))
+    out.write("  %-12s %-11s %-11s %s\n" % ("language", "folded", CASE_RETAINED, "moves"))
     for language, width, all_f, all_k, mid_f, mid_k, folded_spike, retained_spike, profile in rows:
         out.write("  %-12s %-11.4f %-11.4f %s\n"
                   % (language, folded_spike, retained_spike,

@@ -53,6 +53,8 @@ if HERE not in sys.path:
 
 import data_check
 
+ONE_TEMPLATE = "one_template.html"
+
 RECORD = os.path.join(HERE, "viewers.json")
 
 # The template a builder fills, and the page it writes. Read out of the builder instead of declared
@@ -237,16 +239,16 @@ def check():
 # A record and a tree that differ in one field each. Every branch of `differences` is exercised
 # against an answer known before it runs.
 KNOWN_WAS = {"viewers": [
-    {"builder": "build_a.py", "template": "one_template.html", "writes": "a.html",
+    {"builder": "build_a.py", "template": ONE_TEMPLATE, "writes": "a.html",
      "builder_digest": "aa", "template_digest": "tt", "requires": ["shell"], "optional": []},
-    {"builder": "build_gone.py", "template": "one_template.html", "writes": "g.html",
+    {"builder": "build_gone.py", "template": ONE_TEMPLATE, "writes": "g.html",
      "builder_digest": "gg", "template_digest": "tt", "requires": [], "optional": []},
 ]}
 
 KNOWN_NOW = {"viewers": [
-    {"builder": "build_a.py", "template": "one_template.html", "writes": "a.html",
+    {"builder": "build_a.py", "template": ONE_TEMPLATE, "writes": "a.html",
      "builder_digest": "aa", "template_digest": "TT", "requires": ["shell", "clock"], "optional": []},
-    {"builder": "build_new.py", "template": "one_template.html", "writes": "n.html",
+    {"builder": "build_new.py", "template": ONE_TEMPLATE, "writes": "n.html",
      "builder_digest": "nn", "template_digest": "TT", "requires": [], "optional": []},
 ]}
 

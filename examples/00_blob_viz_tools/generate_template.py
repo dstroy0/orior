@@ -64,6 +64,13 @@ import re
 import sys
 import tempfile
 
+SCRIPT_CLOSE = "</script>"
+UNIT_TEMPLATE = "unit_template.html"
+UNIT_JS = "unit.js"
+TOOLBOX_LABEL = "toolbox/"
+BOX_MANIFEST = "box/manifest.tsv"
+TURN_JS = "NS.turn = NS.base + 1;"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLBOX = os.path.join(HERE, "toolbox")
 
@@ -152,7 +159,7 @@ def pieces_of(template_text, parts_dir, tools, toolbox=TOOLBOX):
         elif what == "TOOL":
             for name in expand(value, tools, [], seen):
                 tool = tools[name]
-                label = "toolbox/" + tool["file"]
+                label = TOOLBOX_LABEL + tool["file"]
                 pieces.append((label, tool["type"], read(os.path.join(toolbox, tool["file"]))))
         else:
             path = os.path.join(parts_dir, value)
@@ -173,7 +180,7 @@ def fill(page, slot, text, why):
 def assemble(template, data=None, parts_dir=None, toolbox=TOOLBOX):
     """The page text a template builds to. Refuses a template it cannot build exactly."""
     text = read(template)
-    if len(SCRIPT_OPEN.findall(text)) > text.count("</script>"):
+    if len(SCRIPT_OPEN.findall(text)) > text.count(SCRIPT_CLOSE):
         raise Refused("the template leaves a script element open, and the published page would not run")
     tools = load_manifest(toolbox)
     namespace, pieces = pieces_of(text, parts_dir or os.path.dirname(os.path.abspath(template)), tools, toolbox)
@@ -244,7 +251,7 @@ def verify_text(page, toolbox=TOOLBOX):
     failed = 0
     for found in TOOL_LABEL.finditer(page):
         label = found.group(1)
-        path = os.path.join(toolbox, label[len("toolbox/"):])
+        path = os.path.join(toolbox, label[len(TOOLBOX_LABEL):])
         if not os.path.isfile(path):
             lines.append("  %s: NO SUCH TOOL in the toolbox" % label)
             failed += 1
@@ -287,10 +294,10 @@ def _scratch(files):
 
 MANIFEST_HEAD = "name\tfile\trequires\ttype\n"
 SAMPLE_TOOLBOX = {
-    "box/manifest.tsv": MANIFEST_HEAD + "base\tbase.js\t-\tjs\nturn\tturn.js\tbase\tjs\n"
+    BOX_MANIFEST: MANIFEST_HEAD + "base\tbase.js\t-\tjs\nturn\tturn.js\tbase\tjs\n"
                         "draw\tdraw.js\tbase,turn\tjs\ntheme\ttheme.css\t-\tcss\n",
     "box/base.js": "NS.base = 1;",
-    "box/turn.js": "NS.turn = NS.base + 1;",
+    "box/turn.js": TURN_JS,
     "box/draw.js": "NS.draw = NS.turn + 1;",
     "box/theme.css": ":root { --ink: #000000; }",
     "box/copyright.html": '<div id="copyright">line</div>\n',
@@ -313,7 +320,7 @@ def _check():
     def refused(files, data=None):
         root = _scratch(dict(SAMPLE_TOOLBOX, **files))
         try:
-            assemble(os.path.join(root, "unit_template.html"), data, toolbox=os.path.join(root, "box"))
+            assemble(os.path.join(root, UNIT_TEMPLATE), data, toolbox=os.path.join(root, "box"))
         except Refused as why:
             return str(why)
         return None
@@ -324,11 +331,11 @@ def _check():
     except Refused as why:
         expect("the real toolbox manifest loads: %s" % why, False)
 
-    root = _scratch(dict(SAMPLE_TOOLBOX, **{"unit_template.html": SAMPLE_TEMPLATE, "unit.js": "NS.unit = 4;"}))
+    root = _scratch(dict(SAMPLE_TOOLBOX, **{UNIT_TEMPLATE: SAMPLE_TEMPLATE, UNIT_JS: "NS.unit = 4;"}))
     box = os.path.join(root, "box")
-    page = assemble(os.path.join(root, "unit_template.html"), {"x": "</script>"}, toolbox=box)
-    order = [page.index(JS_LABEL % ("toolbox/" + name)) for name in ("base.js", "turn.js", "draw.js")]
-    expect("required tools come first, in order", order == sorted(order) and page.index("unit.js") > order[-1])
+    page = assemble(os.path.join(root, UNIT_TEMPLATE), {"x": SCRIPT_CLOSE}, toolbox=box)
+    order = [page.index(JS_LABEL % (TOOLBOX_LABEL + name)) for name in ("base.js", "turn.js", "draw.js")]
+    expect("required tools come first, in order", order == sorted(order) and page.index(UNIT_JS) > order[-1])
     expect("a tool two others require goes in once", page.count(JS_LABEL % "toolbox/base.js") == 1)
     expect("the script opens with the namespace", "<script>const NS = {};\n" in page)
     expect("directive lines leave nothing behind", "<!--" not in page and "\n\n<script>" not in page)
@@ -337,10 +344,10 @@ def _check():
            'var DATA = {"x":"<\\/script>"};' in page)
     found, got = verify_text(page, box)
     expect("a fresh page holds every tool byte for byte: %d finding(s)" % got, got == 0 and len(found) == 4)
-    moved = page.replace("NS.turn = NS.base + 1;", "NS.turn = NS.base + 2;")
+    moved = page.replace(TURN_JS, "NS.turn = NS.base + 2;")
     found, got = verify_text(moved, box)
     expect("a page with one character moved in a tool fails: %d finding(s)" % got, got == 1)
-    longer = page.replace("NS.turn = NS.base + 1;", "NS.turn = NS.base + 1; NS.extra = 0;")
+    longer = page.replace(TURN_JS, "NS.turn = NS.base + 1; NS.extra = 0;")
     found, got = verify_text(longer, box)
     expect("a page with text added after a tool fails: %d finding(s)" % got, got == 1)
     expect("each slot closes its pieces, ahead of the template's own code",
@@ -355,22 +362,22 @@ def _check():
     expect("a style tool with the template's own rules run on after it fails: %d finding(s)" % got, got == 1)
 
     cases = [
-        ("two data slots", {"unit_template.html": SAMPLE_TEMPLATE.replace("</script>", "/*DATA*/null</script>"),
-                            "unit.js": ""}, {}),
-        ("data with no slot", {"unit_template.html": SAMPLE_TEMPLATE.replace("/*DATA*/ null", "0"),
-                               "unit.js": ""}, {}),
-        ("a tool the manifest lacks", {"unit_template.html": SAMPLE_TEMPLATE.replace("TOOL turn", "TOOL spin"),
-                                       "unit.js": ""}, None),
-        ("a part missing beside the template", {"unit_template.html": SAMPLE_TEMPLATE}, None),
-        ("script pieces with no script slot", {"unit_template.html": SAMPLE_TEMPLATE.replace("/*SCRIPT*/", ""),
-                                               "unit.js": ""}, None),
-        ("a script element left open", {"unit_template.html": SAMPLE_TEMPLATE.replace("</script>\n", ""),
-                                        "unit.js": ""}, None),
-        ("a manifest that requires in a circle", {"unit_template.html": SAMPLE_TEMPLATE, "unit.js": "",
-                                                  "box/manifest.tsv": SAMPLE_TOOLBOX["box/manifest.tsv"].replace(
+        ("two data slots", {UNIT_TEMPLATE: SAMPLE_TEMPLATE.replace(SCRIPT_CLOSE, "/*DATA*/null</script>"),
+                            UNIT_JS: ""}, {}),
+        ("data with no slot", {UNIT_TEMPLATE: SAMPLE_TEMPLATE.replace("/*DATA*/ null", "0"),
+                               UNIT_JS: ""}, {}),
+        ("a tool the manifest lacks", {UNIT_TEMPLATE: SAMPLE_TEMPLATE.replace("TOOL turn", "TOOL spin"),
+                                       UNIT_JS: ""}, None),
+        ("a part missing beside the template", {UNIT_TEMPLATE: SAMPLE_TEMPLATE}, None),
+        ("script pieces with no script slot", {UNIT_TEMPLATE: SAMPLE_TEMPLATE.replace("/*SCRIPT*/", ""),
+                                               UNIT_JS: ""}, None),
+        ("a script element left open", {UNIT_TEMPLATE: SAMPLE_TEMPLATE.replace("</script>\n", ""),
+                                        UNIT_JS: ""}, None),
+        ("a manifest that requires in a circle", {UNIT_TEMPLATE: SAMPLE_TEMPLATE, UNIT_JS: "",
+                                                  BOX_MANIFEST: SAMPLE_TOOLBOX[BOX_MANIFEST].replace(
                                                       "base\tbase.js\t-", "base\tbase.js\tdraw")}, None),
-        ("a manifest row naming a missing file", {"unit_template.html": SAMPLE_TEMPLATE, "unit.js": "",
-                                                  "box/manifest.tsv": SAMPLE_TOOLBOX["box/manifest.tsv"] +
+        ("a manifest row naming a missing file", {UNIT_TEMPLATE: SAMPLE_TEMPLATE, UNIT_JS: "",
+                                                  BOX_MANIFEST: SAMPLE_TOOLBOX[BOX_MANIFEST] +
                                                   "ghost\tghost.js\t-\tjs\n"}, None),
     ]
     for label, files, data in cases:

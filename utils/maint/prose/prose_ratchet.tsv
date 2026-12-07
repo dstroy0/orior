@@ -293,7 +293,7 @@ examples/language/4_measure/head_tail_parts.py	6
 examples/language/4_measure/identity.py	3
 examples/language/4_measure/indic_common.py	10
 examples/language/4_measure/japanese_variation.py	6
-examples/language/4_measure/language_constant.py	4
+examples/language/4_measure/language_constant.py	3
 examples/language/4_measure/language_convergence.py	15
 examples/language/4_measure/language_identity.py	14
 examples/language/4_measure/malagasy_test.py	13

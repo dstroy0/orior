@@ -39,6 +39,10 @@ import random
 import statistics
 import sys
 
+HEAD_ROW = "  %-16s %-9s %-11s %-11s %s\n"
+SHARE_MARKING = "share marking"
+VALUE_ROW = "  %-16s %-9d %-11d %-11.3f %.3f\n"
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 # Walks up to the repository instead of counting directories to it. Counting is what broke
 # every path in this tree the last time anything moved.
@@ -112,19 +116,19 @@ def main():
     rng = random.Random(SEED)
 
     out.write("\n  by part of the world, one language drawn per family\n")
-    out.write("  %-16s %-9s %-11s %-11s %s\n"
-              % ("where", "languages", "families", "share marking", "spread"))
+    out.write(HEAD_ROW
+              % ("where", "languages", "families", SHARE_MARKING, "spread"))
     areas = {}
     for language in members:
         areas.setdefault(language["Macroarea"] or "unknown", []).append(language)
     for area in sorted(areas, key=lambda key: -len(areas[key])):
         share, spread, families = rate_by_family(areas[area], has, rng)
-        out.write("  %-16s %-9d %-11d %-11.3f %.3f\n"
+        out.write(VALUE_ROW
                   % (area, len(areas[area]), families, share, spread))
 
     out.write("\n  by distance from the equator, one language drawn per family\n")
-    out.write("  %-16s %-9s %-11s %-11s %s\n"
-              % ("degrees", "languages", "families", "share marking", "spread"))
+    out.write(HEAD_ROW
+              % ("degrees", "languages", "families", SHARE_MARKING, "spread"))
     for low, high in BANDS:
         band = []
         for language in members:
@@ -137,7 +141,7 @@ def main():
         if len(band) < 12:
             continue
         share, spread, families = rate_by_family(band, has, rng)
-        out.write("  %-16s %-9d %-11d %-11.3f %.3f\n"
+        out.write(VALUE_ROW
                   % ("%d to %d" % (low, high), len(band), families, share, spread))
 
     whole, spread, families = rate_by_family(members, has, rng)
@@ -157,14 +161,14 @@ def main():
             continue
         aspect_has[row["Language_ID"]] = row["Code_ID"] not in aspect_absent
     aspect_members = [languages[key] for key in aspect_has if key in languages]
-    out.write("  %-16s %-9s %-11s %-11s %s\n"
-              % ("where", "languages", "families", "share marking", "spread"))
+    out.write(HEAD_ROW
+              % ("where", "languages", "families", SHARE_MARKING, "spread"))
     aspect_areas = {}
     for language in aspect_members:
         aspect_areas.setdefault(language["Macroarea"] or "unknown", []).append(language)
     for area in sorted(aspect_areas, key=lambda key: -len(aspect_areas[key])):
         share, spread, families = rate_by_family(aspect_areas[area], aspect_has, rng)
-        out.write("  %-16s %-9d %-11d %-11.3f %.3f\n"
+        out.write(VALUE_ROW
                   % (area, len(aspect_areas[area]), families, share, spread))
 
     out.flush()

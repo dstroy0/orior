@@ -51,6 +51,8 @@ if HERE not in sys.path:
 import arm_rank
 import beam_rows
 
+NOT_CLOSED = "not closed"
+
 SOURCES = beam_rows.COUNT          # 256
 DEGREE = 8                         # 81 coefficients, a 175 dimensional kernel
 TARGET = SOURCES                   # closure means rank equal to the source count
@@ -144,7 +146,7 @@ def _sources():
             used = 0
 
         print("  %8d %10d %10d %10d %14s"
-              % (count, rank, count, kernel, used if used is not None else "not closed"))
+              % (count, rank, count, kernel, used if used is not None else NOT_CLOSED))
 
     print("")
     print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
@@ -177,7 +179,7 @@ def _report():
         outcomes[("aimed", radians)] = used
         print("  %-26s %10.2f %12s %14d"
               % ("aimed at the kernel", radians,
-                 used if used else "not closed", reached))
+                 used if used else NOT_CLOSED, reached))
 
     print("")
     for radians in (0.4, 0.6, 0.9, 1.2):
@@ -191,7 +193,7 @@ def _report():
         outcomes[("random", radians)] = best
         print("  %-26s %10.2f %12s %14s"
               % ("random, best of 3 seeds", radians,
-                 best if best else "not closed", last))
+                 best if best else NOT_CLOSED, last))
 
     print("")
     print("  READ THE TABLE INSTEAD OF THIS SENTENCE.")
@@ -204,7 +206,7 @@ def _report():
                   % (radians, aimed, scattered, scattered / float(aimed)))
         else:
             print("    radius %.2f: aimed %s, random %s"
-                  % (radians, aimed or "not closed", scattered or "not closed"))
+                  % (radians, aimed or NOT_CLOSED, scattered or NOT_CLOSED))
     print("")
     print("  The kernel is %d dimensional. %d arms is the floor a perfectly basis-matched"
           % (basis.shape[0], basis.shape[0]))
@@ -228,7 +230,7 @@ def _shape():
         hard, _ = arms_to_closure(points, harmonics, aimed, radians, smooth=False)
         soft, _ = arms_to_closure(points, harmonics, aimed, radians, smooth=True)
         print("  %10.2f %14s %14s"
-              % (radians, hard if hard else "not closed", soft if soft else "not closed"))
+              % (radians, hard if hard else NOT_CLOSED, soft if soft else NOT_CLOSED))
 
     print("")
     print("  READ THE TABLE INSTEAD OF THIS SENTENCE. A hard edge and a smooth weight are both legal")

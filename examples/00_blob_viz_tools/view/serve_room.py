@@ -16,6 +16,8 @@ DATA_FILE = re.compile(r"^/data/([A-Za-z0-9_]+\.(?:vbo|ibo|smp))$")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "cell_tracking", "maint"))
 import zarr_frames
 
+PLAIN_TEXT = "text/plain"
+
 
 def main():
     parser = argparse.ArgumentParser(description="Serve the room view, the engine view's objects and raw slices from the source on localhost.")
@@ -65,7 +67,7 @@ def main():
             if named:
                 path = os.path.join(data, named.group(1))
                 if not os.path.isfile(path):
-                    self.reply(404, b"no such file in the data folder", "text/plain")
+                    self.reply(404, b"no such file in the data folder", PLAIN_TEXT)
                     return
                 with open(path, "rb") as handle:
                     self.reply(200, handle.read(), "application/octet-stream")
@@ -80,23 +82,23 @@ def main():
                 time = int(query["t"][0])
                 slice_z = 0 if whole_frame else int(query["z"][0])
             except (KeyError, ValueError):
-                self.reply(400, b"sample and t are required, and z for a slice", "text/plain")
+                self.reply(400, b"sample and t are required, and z for a slice", PLAIN_TEXT)
                 return
             if not SAMPLE_NAME.match(sample):
-                self.reply(400, b"bad sample name", "text/plain")
+                self.reply(400, b"bad sample name", PLAIN_TEXT)
                 return
             if zarr_frames.sample_root(source, sample) is None:
-                self.reply(404, b"no such sample in the source", "text/plain")
+                self.reply(404, b"no such sample in the source", PLAIN_TEXT)
                 return
             try:
                 reader = readers.get(sample) or readers.setdefault(sample, zarr_frames.Frames(source, sample,
                                                                                                args.channel))
             except (OSError, ValueError) as error:
-                self.reply(415, str(error).encode("utf-8"), "text/plain")
+                self.reply(415, str(error).encode("utf-8"), PLAIN_TEXT)
                 return
             frames, depth, height, width = reader.shape
             if not (0 <= time < frames and 0 <= slice_z < depth):
-                self.reply(400, b"t or z outside the sample", "text/plain")
+                self.reply(400, b"t or z outside the sample", PLAIN_TEXT)
                 return
             plane = height * width
             whole = reader.frame_bytes(time)

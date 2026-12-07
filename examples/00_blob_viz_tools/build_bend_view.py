@@ -96,6 +96,8 @@ import settings  # noqa: E402
 import sphere_field  # noqa: E402
 import generate_template
 
+FLIPPED_BIT = "  flipped bit in %s"
+
 TEMPLATE = os.path.join(HERE, "bend_view_template.html")
 
 ROUNDS = 64
@@ -645,7 +647,7 @@ def chance_dips(curve, band, after):
 def _sweep(samples, top, draws, word=None, chain=None):
     result = measure(samples, top, draws, word, chain)
     band = result["band"]
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     print("  %d samples per seed, degrees 1 to %d, dimension %d"
           % (samples, top, (top + 1) * (top + 1) - 1))
     print("  band for rounds that remember nothing, fair bits through this basis, %d pairs:" % draws)
@@ -766,7 +768,7 @@ def _invariant(samples, top, draws, word=None, chain=None):
     result = measure(samples, top, draws, word, chain)
     band, rows = rotation_invariant(result, samples, top, draws)
     depth = carry_through(result["repeat"], result["band"], result["entry"] or 0)
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     print("  seed A against seed B, degree spectra divided by the fair spectrum, rotation removed")
     print("  null, drawn from %d pairs of fair rounds: correlation %.3f to %.3f, median %.3f"
           % (draws, band[0], band[2], band[1]))
@@ -850,7 +852,7 @@ def _fit(samples, top, draws, word=None, chain=None):
     result = measure(samples, top, draws, word, chain)
     band = result["band"]
     depth = carry_through(result["repeat"], band, result["entry"] or 0)
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     if depth is None:
         print("  no round's shape reproduces across seeds. There is no rise to fit")
         return 2
@@ -953,7 +955,7 @@ def _residue(samples, top, draws, word=None, chain=None):
                 for index in range(ROUNDS)]
 
     spread = 0.5 / math.sqrt(samples)
-    print("  flipped bit in %s" % result["source"])
+    print(FLIPPED_BIT % result["source"])
     print("  %d samples per set; sampling spread of one bit's flip rate %.6f" % (samples, spread))
 
     # The band for one round needs no more than the pool below gives, but the size of the pool depends on the break.

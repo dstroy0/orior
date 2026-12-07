@@ -40,6 +40,8 @@ import os
 import re
 import sys
 
+SHARED_DISPOSAL = "shared disposal"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 # The functions the animation loop calls directly. Everything reachable from these is on the path.
@@ -203,7 +205,7 @@ def audit(path):
         stem = found.group(1).split(".")[-1]
         for one in shared:
             if one.lower().find(stem.lower()) >= 0 or stem.lower().find(one.lower()) >= 0:
-                findings.append(("shared disposal", at + 1, stem, 0,
+                findings.append((SHARED_DISPOSAL, at + 1, stem, 0,
                                  "%s.%s is built once at the top level" % (stem, found.group(2)),
                                  line.strip()[:96]))
                 break
@@ -234,7 +236,7 @@ def report(path):
     for type, at, who, deep, why, text in findings:
         types.setdefault(type, []).append((at, why, text))
 
-    for type in ("shared disposal", "draw count", "allocation"):
+    for type in (SHARED_DISPOSAL, "draw count", "allocation"):
         rows = types.get(type, [])
         out.append("  %s: %d" % (type, len(rows)))
         for at, why, text in rows:
@@ -257,7 +259,7 @@ def _check():
     lines_out.append("  %d functions, %d on the frame path, %d shared resources" %
                      (total, onpath, len(shared)))
 
-    hard = [one for one in findings if one[0] == "shared disposal"]
+    hard = [one for one in findings if one[0] == SHARED_DISPOSAL]
     lines_out.append("  shared disposals: %d" % len(hard))
     if hard:
         for type, at, who, deep, why, text in hard:
