@@ -97,7 +97,7 @@ const char *sass_output(void)
     return s_sass_output;
 }
 
-// the length of the address comment "/*0a50*/" at `text`, 0 where there is none
+// the length of the address comment "/*0a50*/" at `text`, 0 where there is none (NOSONAR: the marks quote the listing)
 static size_t sass_address_length(const char *text)
 {
     if ((text[0] != '/') || (text[1] != '*'))
@@ -114,7 +114,7 @@ static size_t sass_address_length(const char *text)
     return ((digits >= 4u) && (text[2u + digits] == '*') && (text[3u + digits] == '/')) ? (4u + digits) : 0u;
 }
 
-// the encoding word in the comment "/* 0x0000000500057210 */" at or after `text` on its line; 0 and `found` 0 where
+// the encoding word in the comment "/* 0x0000000500057210 */" at or after `text` on its line; 0 and `found` 0 where (NOSONAR: the marks quote the listing)
 // there is none
 static unsigned long long sass_word_read(const char *text, const char *line_end, int *found)
 {

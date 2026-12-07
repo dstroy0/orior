@@ -29,10 +29,10 @@ int program_main(int count, char **arguments)
         }
         return RUN_FAILED;
     }
-    const unsigned long long mask = tessera_self_host_mask();
+    const unsigned long long affinity = tessera_self_host_mask();
     // a processor count is at max sixty-four, represented whole
-    const unsigned long long given = (unsigned long long)engine_word_population(mask);
-    if ((mask == 0ULL) || (request.processors > given))
+    const unsigned long long given = (unsigned long long)engine_word_population(affinity);
+    if ((affinity == 0ULL) || (request.processors > given))
     {
         {
             EngineNote engine_note;
@@ -49,7 +49,7 @@ int program_main(int count, char **arguments)
     const char *const label = (request.name != NULL) ? request.name : arguments[request.command];
     if (request.parent != NULL)
     {
-        return run_child(&request, arguments, count, mask, label);
+        return run_child(&request, arguments, count, affinity, label);
     }
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
@@ -118,7 +118,7 @@ int program_main(int count, char **arguments)
         mmgr_line_put(&engine_note.line, " of ");
         mmgr_line_decimal(&engine_note.line, given, 1u);
         mmgr_line_put(&engine_note.line, " processors reserved, on processors 0x");
-        mmgr_line_hex(&engine_note.line, mask, 1u);
+        mmgr_line_hex(&engine_note.line, affinity, 1u);
         mmgr_line_put(&engine_note.line, " at below normal priority");
         mmgr_line_ch(&engine_note.line, '\n');
         engine_note_written(&engine_note);
@@ -150,7 +150,7 @@ int program_main(int count, char **arguments)
         engine_note_written(&engine_note);
     }
     const unsigned long long started = run_now();
-    if (run_start(&child, words, started_count, mask, &channel))
+    if (run_start(&child, words, started_count, affinity, &channel))
     {
         run_wait(&child, &channel, client, &ticket, &error);
         code = run_finish(&child);

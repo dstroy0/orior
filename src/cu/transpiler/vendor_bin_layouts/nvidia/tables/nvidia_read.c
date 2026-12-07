@@ -612,18 +612,18 @@ static unsigned long long tables_bits_read(unsigned long long low, unsigned long
                                            unsigned int last)
 {
     const unsigned int width = last - first + 1u;
-    const unsigned long long mask = (width >= 64u) ? ~0ULL : ((1ULL << width) - 1ULL);
+    const unsigned long long width_mask = (width >= 64u) ? ~0ULL : ((1ULL << width) - 1ULL);
     if (last < 64u)
     {
-        return (low >> first) & mask;
+        return (low >> first) & width_mask;
     }
     if (first >= 64u)
     {
-        return (high >> (first - 64u)) & mask;
+        return (high >> (first - 64u)) & width_mask;
     }
     // a run across the words: the low word's part under the high word's
     const unsigned int low_width = 64u - first;
-    return ((low >> first) | (high << low_width)) & mask;
+    return ((low >> first) | (high << low_width)) & width_mask;
 }
 
 static void tables_bits_write(unsigned long long *low, unsigned long long *high, unsigned int first, unsigned int last,
@@ -663,8 +663,8 @@ void tables_field_write(const TablesField *field, unsigned long long *low, unsig
     {
         run -= 1u;
         const unsigned int width = field->run[run].last - field->run[run].first + 1u;
-        const unsigned long long mask = (width >= 64u) ? ~0ULL : ((1ULL << width) - 1ULL);
-        tables_bits_write(low, high, field->run[run].first, field->run[run].last, value & mask);
+        const unsigned long long width_mask = (width >= 64u) ? ~0ULL : ((1ULL << width) - 1ULL);
+        tables_bits_write(low, high, field->run[run].first, field->run[run].last, value & width_mask);
         value >>= width;
     }
 }

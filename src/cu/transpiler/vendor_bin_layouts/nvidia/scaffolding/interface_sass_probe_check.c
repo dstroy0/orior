@@ -61,7 +61,7 @@ unsigned int sass_text_read(const char *output, const char *kernel, char *text, 
             (EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = address, .cap = PLATFORM_TEXT_TO_TERMINATOR) > 8u) &&
             (address[6] == '*') && (address[7] == '/'))
         {
-            // an instruction: its text lies past the address, /*0000*/, and before the encoding printed after it
+            // an instruction: its text lies past the address, /*0000*/, and before the encoding printed after it (NOSONAR: the marks quote the listing)
             chosen = address + 8;
             const char *const encoding =
                 EMBED_CALL(cellul.find, CatenaFinitaCfg, .src = chosen, .cap = PLATFORM_TEXT_TO_TERMINATOR,

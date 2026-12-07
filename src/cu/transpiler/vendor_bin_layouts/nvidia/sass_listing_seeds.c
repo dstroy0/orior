@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // sass_listing_seeds.c: the instructions that a listing of the NVIDIA compiler writes, one of each operation. They are
 // the seeds whose relation a discover pass queries (khw_write --seeds). The listing prints the two 64-bit words of each
-// instruction as `/* 0x<low> */` and `/* 0x<high> */`. The first instruction seen of each operation key, bits 0 to 11
+// instruction as `/* 0x<low> */` and `/* 0x<high> */`. The first instruction seen of each operation key, bits 0 to 11 (NOSONAR)
 // of the low word, goes out as `<low> <high>` in hex, one a line. With `--modifiers`, an instruction is one of its
 // operation and of the bits of its high word from 72 to 104. Those are the bits below those of the scheduler and above
 // those of the fourth register.
@@ -107,7 +107,7 @@ int program_main(int count, char **word)
         }
         return 1;
     }
-    // each instruction's words come as a pair of `/* 0x<16 hex digits> */`, the low word first
+    // each instruction's words come as a pair of `/* 0x<16 hex digits> */`, the low word first (NOSONAR: the marks quote the listing)
     char line[4096];
     unsigned long long words[2] = {0ULL, 0ULL};
     unsigned int helds = 0u;

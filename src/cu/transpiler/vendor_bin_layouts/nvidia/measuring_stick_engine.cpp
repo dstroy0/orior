@@ -2094,13 +2094,13 @@ static unsigned int stick_free_taken(unsigned long long *bits, int even, unsigne
     for (unsigned int word = 0u; (word < words) && (word < STICK_FREE_WORDS); word += 1u)
     {
         const unsigned long long free_here = bits[word];
-        const unsigned long long mask = even ? (free_here & (free_here >> 1u) & 0x5555555555555555ULL) : free_here;
-        if (mask == 0ULL)
+        const unsigned long long placeable = even ? (free_here & (free_here >> 1u) & 0x5555555555555555ULL) : free_here;
+        if (placeable == 0ULL)
         {
             continue;
         }
         // a register's place in a word of 64 is below 64
-        const unsigned int bit = (unsigned int)EMBED_CALL(clz.trail, ClzCfg, .val = mask);
+        const unsigned int bit = (unsigned int)EMBED_CALL(clz.trail, ClzCfg, .val = placeable);
         bits[word] &= ~(1ULL << bit);
         if (even)
         {
@@ -2202,8 +2202,9 @@ static StickTokens s_tokens;
 // A kernel read and written. It holds the rulesets, the machine file that gates a form, and whether it folds. Then its
 // parameters, its text and the question it puts, both movable texts. Then the count of its forms and of the registers
 // it names, and the lines of those registers. Then its tables, each one cell of the temporary tier taken once at the
-// room the kernel's statements and tokens give it
-struct StickKernel
+// room the kernel's statements and tokens give it.
+// The kernel's reading is one record, and its methods walk it over the tables that they share.
+struct StickKernel // NOSONAR
 {
     const Ruleset *cu;
     const Ruleset *sass;
@@ -2291,7 +2292,7 @@ struct StickKernel
     }
 
     // `typed` stored by `name` in `named`, in place of what it had before
-    void named_put(StickNamed *named, unsigned int *count, const char *name, const StickTyped &typed)
+    void named_put(StickNamed *named, unsigned int *count, const char *name, const StickTyped &typed) const
     {
         StickNamed *const held = named_of(named, *count, name);
         if (held != NULL)
@@ -3137,7 +3138,7 @@ struct StickKernel
 
     // 1 where `bare` reads through form `name` of cu.krs as an expression, its parameters' spans into the
     // `room` texts at `spans`
-    int reads_as(const char *name, const char *bare, StickExpr *spans, unsigned int room)
+    int reads_as(const char *name, const char *bare, StickExpr *spans, unsigned int room) const
     {
         for (unsigned int at = 0u; at < s_pattern_count; at += 1u)
         {

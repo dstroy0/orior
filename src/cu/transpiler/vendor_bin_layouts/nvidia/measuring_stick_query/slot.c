@@ -309,8 +309,8 @@ int msq_distinct_made(MsqDistinct *set, size_t max)
 // the index of `item` in the set, added where it is not there
 size_t msq_distinct_index(MsqDistinct *set, const MsqBytes *item)
 {
-    const size_t mask = set->slot_count - 1u;
-    for (size_t probe = (size_t)msq_bytes_hash(item) & mask;; probe = (probe + 1u) & mask)
+    const size_t slot_mask = set->slot_count - 1u;
+    for (size_t probe = (size_t)msq_bytes_hash(item) & slot_mask;; probe = (probe + 1u) & slot_mask)
     {
         const size_t stored = set->slots[probe];
         if (stored == (size_t)-1)

@@ -114,6 +114,7 @@ unsigned int cubin_run_clock_offset(void)
 
 void cubin_run_clock_close(void)
 {
+    // the clock holds nothing to release on this platform; the call keeps the interface of each platform
 }
 
 #endif

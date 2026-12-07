@@ -135,6 +135,7 @@ static unsigned int khw_register_bits(const char *ksc)
         {
             for (bits = 0u; (bits < 64u) && ((s_row.value >> bits) != 0ULL); bits += 1u)
             {
+                // the count of bits is the loop's own, and the body has nothing to do
             }
         }
     }

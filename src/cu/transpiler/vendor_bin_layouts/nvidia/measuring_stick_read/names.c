@@ -180,7 +180,7 @@ size_t stick_form_guard(const char *text, size_t length)
 }
 
 // 1 with the operation of the instruction line `line` of a listing into `word`, 0 where the line holds none. The line
-// is `/*<hex>*/`, then the instruction up to its `;`. The code cuts the instruction's guard, and its first word is the
+// is `/*<hex>*/`, then the instruction up to its `;`. The code cuts the instruction's guard, and its first word is the (NOSONAR: the marks quote the listing)
 // operation
 int stick_operation_of(StickPiece line, StickPiece *word)
 {

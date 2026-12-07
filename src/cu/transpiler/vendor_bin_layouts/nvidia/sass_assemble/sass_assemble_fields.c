@@ -322,8 +322,8 @@ int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unpl
 // the scheduler's bits, every one of them above bit 63 and so in the high word alone
 static void sass_high_write(unsigned long long *high, unsigned int first, unsigned int bits, unsigned long long value)
 {
-    const unsigned long long mask = (1ULL << bits) - 1ULL;
-    *high = (*high & ~(mask << (first - 64u))) | ((value & mask) << (first - 64u));
+    const unsigned long long bits_mask = (1ULL << bits) - 1ULL;
+    *high = (*high & ~(bits_mask << (first - 64u))) | ((value & bits_mask) << (first - 64u));
 }
 
 // the bits of the scheduler, set so that every instruction waits for all the instructions before it. The bits set a

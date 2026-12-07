@@ -158,7 +158,7 @@ void msq_listing_free(MsqListing *listing)
 }
 
 // Every instruction of the listing `printed` of `length` bytes, in the order printed. It is a comment of four or more
-// hex digits that gives its offset, `/*<offset>*/`, then space, then its text to the first `;` on its line. Its text
+// hex digits that gives its offset, `/*<offset>*/`, then space, then its text to the first `;` on its line. Its text (NOSONAR: the marks quote the listing)
 // past a guard, `@P0 `, `@!UPT `, is its body. The listing stores one copy of the text, with the text of each
 // instruction ended in it where it ends. The return is 1, or 0 where the system gives no memory
 int msq_listing_read(const char *printed, size_t length, MsqListing *listing)

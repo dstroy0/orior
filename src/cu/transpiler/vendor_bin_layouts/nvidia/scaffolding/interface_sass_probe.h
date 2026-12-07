@@ -234,8 +234,8 @@ unsigned int sass_cubin_loops(SassProbe *probe, const SassMachine *machine, unsi
 // the output of the last process sass_run ran
 const char *sass_output(void);
 
-// a listing read from a disassembler's output. Each line that holds an address, "/*0000*/", is an instruction. A line
-// that holds only "/* 0x... */" after one is the high word of its encoding. 0 where the listing is longer than it
+// a listing read from a disassembler's output. Each line that holds an address, "/*0000*/", is an instruction. A line (NOSONAR: the marks quote the listing)
+// that holds only "/* 0x... */" after one is the high word of its encoding. 0 where the listing is longer than it (NOSONAR: the marks quote the listing)
 // allows
 int sass_listing_read(const char *output, SassListing *listing);
 

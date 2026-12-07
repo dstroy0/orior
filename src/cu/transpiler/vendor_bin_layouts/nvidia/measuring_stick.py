@@ -22,6 +22,15 @@
 #     python measuring_stick.py <stick .cu> <manifest> <Lstar.klq>
 import sys
 
+FLOAT_POINTER = "float *"
+INT_POINTER = "int *"
+DOUBLE_POINTER = "double *"
+CONST_WORD = "const "
+CONST_BETWEEN = " const "
+RESULT_SET = " r = "
+SINGLE_MATH = "single math"
+DOUBLE_MATH = "double math"
+
 # the types, each with its name in C, whether it is an integer, and whether it is floating
 TYPES = [
     ("bool", "bool"),
@@ -159,7 +168,7 @@ SINGLE_INTRINSICS = (
     + rounded("__fmul", F, [F, F]) + rounded("__frcp", F, [F]) + [("__frsqrt_rn", F, [F])]
     + rounded("__fsqrt", F, [F]) + rounded("__fsub", F, [F, F])
     + [("__log10f", F, [F]), ("__log2f", F, [F]), ("__logf", F, [F]), ("__powf", F, [F, F]),
-       ("__saturatef", F, [F]), ("__sincosf", "void", [F, "float *", "float *"]), ("__sinf", F, [F]),
+       ("__saturatef", F, [F]), ("__sincosf", "void", [F, FLOAT_POINTER, FLOAT_POINTER]), ("__sinf", F, [F]),
        ("__tanf", F, [F])]
 )
 
@@ -185,12 +194,12 @@ SINGLE_TWO = [
 ]
 SINGLE_THREE = ["fmaf", "norm3df", "rnorm3df"]
 SINGLE_OTHER = [
-    ("frexpf", F, [F, "int *"]), ("ilogbf", I, [F]), ("jnf", F, [I, F]), ("ldexpf", F, [F, I]),
+    ("frexpf", F, [F, INT_POINTER]), ("ilogbf", I, [F]), ("jnf", F, [I, F]), ("ldexpf", F, [F, I]),
     ("llrintf", LL, [F]), ("llroundf", LL, [F]), ("lrintf", "long", [F]), ("lroundf", "long", [F]),
-    ("modff", F, [F, "float *"]), ("norm4df", F, [F, F, F, F]), ("normf", F, [I, "const float *"]),
-    ("remquof", F, [F, F, "int *"]), ("rnorm4df", F, [F, F, F, F]), ("rnormf", F, [I, "const float *"]),
-    ("scalblnf", F, [F, "long"]), ("scalbnf", F, [F, I]), ("sincosf", "void", [F, "float *", "float *"]),
-    ("sincospif", "void", [F, "float *", "float *"]), ("ynf", F, [I, F]), ("isfinite", "bool", [F]),
+    ("modff", F, [F, FLOAT_POINTER]), ("norm4df", F, [F, F, F, F]), ("normf", F, [I, "const float *"]),
+    ("remquof", F, [F, F, INT_POINTER]), ("rnorm4df", F, [F, F, F, F]), ("rnormf", F, [I, "const float *"]),
+    ("scalblnf", F, [F, "long"]), ("scalbnf", F, [F, I]), ("sincosf", "void", [F, FLOAT_POINTER, FLOAT_POINTER]),
+    ("sincospif", "void", [F, FLOAT_POINTER, FLOAT_POINTER]), ("ynf", F, [I, F]), ("isfinite", "bool", [F]),
     ("isinf", "bool", [F]), ("isnan", "bool", [F]), ("signbit", "bool", [F]),
 ]
 
@@ -199,12 +208,12 @@ DOUBLE_ONE = [name[:-1] for name in SINGLE_ONE if name not in ("fdividef",)]
 DOUBLE_TWO = [name[:-1] for name in SINGLE_TWO if name not in ("fdividef",)]
 DOUBLE_THREE = ["fma", "norm3d", "rnorm3d"]
 DOUBLE_OTHER = [
-    ("frexp", D, [D, "int *"]), ("ilogb", I, [D]), ("jn", D, [I, D]), ("ldexp", D, [D, I]), ("llrint", LL, [D]),
-    ("llround", LL, [D]), ("lrint", "long", [D]), ("lround", "long", [D]), ("modf", D, [D, "double *"]),
-    ("norm4d", D, [D, D, D, D]), ("norm", D, [I, "const double *"]), ("remquo", D, [D, D, "int *"]),
+    ("frexp", D, [D, INT_POINTER]), ("ilogb", I, [D]), ("jn", D, [I, D]), ("ldexp", D, [D, I]), ("llrint", LL, [D]),
+    ("llround", LL, [D]), ("lrint", "long", [D]), ("lround", "long", [D]), ("modf", D, [D, DOUBLE_POINTER]),
+    ("norm4d", D, [D, D, D, D]), ("norm", D, [I, "const double *"]), ("remquo", D, [D, D, INT_POINTER]),
     ("rnorm4d", D, [D, D, D, D]), ("rnorm", D, [I, "const double *"]), ("scalbln", D, [D, "long"]),
-    ("scalbn", D, [D, I]), ("sincos", "void", [D, "double *", "double *"]),
-    ("sincospi", "void", [D, "double *", "double *"]), ("yn", D, [I, D]), ("isfinite", "bool", [D]),
+    ("scalbn", D, [D, I]), ("sincos", "void", [D, DOUBLE_POINTER, DOUBLE_POINTER]),
+    ("sincospi", "void", [D, DOUBLE_POINTER, DOUBLE_POINTER]), ("yn", D, [I, D]), ("isfinite", "bool", [D]),
     ("isinf", "bool", [D]), ("isnan", "bool", [D]), ("signbit", "bool", [D]),
 ]
 
@@ -294,11 +303,11 @@ class Stick:
         self.kernels.append((category, text, body))
 
     def operands(self, types):
-        return " ".join("const " + t + " " + OPERAND_NAMES[at] + " = " + read(t, at) + ";"
+        return " ".join(CONST_WORD + t + " " + OPERAND_NAMES[at] + " = " + read(t, at) + ";"
                         for at, t in enumerate(types))
 
     def expression(self, category, text, types, result, expression):
-        self.add(category, text, self.operands(types) + " const " + result + " r = " + expression + "; "
+        self.add(category, text, self.operands(types) + CONST_BETWEEN + result + RESULT_SET + expression + "; "
                  + written(result))
 
     def function(self, category, name, result, operands):
@@ -309,22 +318,22 @@ class Stick:
         out_type = None
         for at, operand in enumerate(operands):
             if operand.endswith("*"):
-                base = operand.replace("const ", "").replace("*", "").strip()
+                base = operand.replace(CONST_WORD, "").replace("*", "").strip()
                 local = "o" + str(at)
                 declared.append(base + " " + local + "[4] = {" + ", ".join([read(base, k) for k in range(4)]) + "};")
                 arguments.append(local)
                 out_type = out_type or (base, local)
             else:
-                declared.append("const " + operand + " " + OPERAND_NAMES[values] + " = " + read(operand, values) + ";")
+                declared.append(CONST_WORD + operand + " " + OPERAND_NAMES[values] + " = " + read(operand, values) + ";")
                 arguments.append(OPERAND_NAMES[values])
                 values += 1
         call = name + "(" + ", ".join(arguments) + ")"
         text = result + " " + call
         if result == "void":
             base, local = out_type
-            body = " ".join(declared) + " " + call + "; const " + base + " r = " + local + "[0]; " + written(base)
+            body = " ".join(declared) + " " + call + "; const " + base + RESULT_SET + local + "[0]; " + written(base)
         else:
-            body = " ".join(declared) + " const " + result + " r = " + call + "; " + written(result)
+            body = " ".join(declared) + CONST_BETWEEN + result + RESULT_SET + call + "; " + written(result)
         self.add(category, text, body)
 
 
@@ -338,16 +347,16 @@ def build():
         types = dict(BINARY)[operator[:-1]]
         for t in types:
             stick.add("compound", t + " a " + operator + " b",
-                      stick.operands([t, t]).replace("const " + t + " a", t + " a", 1) + " a " + operator
+                      stick.operands([t, t]).replace(CONST_WORD + t + " a", t + " a", 1) + " a " + operator
                       + " b; const " + t + " r = a; " + written(t))
     for expression, types in UNARY:
         for t in types:
             mutable = expression.startswith(("++", "--")) or expression.endswith(("++", "--"))
             operands = stick.operands([t])
             if mutable:
-                operands = operands.replace("const " + t + " a", t + " a", 1)
+                operands = operands.replace(CONST_WORD + t + " a", t + " a", 1)
             result = "bool" if expression == "!a" else t
-            stick.add("unary", t + " " + expression, operands + " const " + result + " r = " + expression + "; "
+            stick.add("unary", t + " " + expression, operands + CONST_BETWEEN + result + RESULT_SET + expression + "; "
                       + written(result))
     for source, _ in TYPES:
         for target, _ in TYPES:
@@ -357,7 +366,7 @@ def build():
     for t, _ in TYPES:
         stick.add("conditional", "c ? a : b over " + t,
                   stick.operands([t, t, "bool"]).replace("const bool c", "const bool c", 1)
-                  + " const " + t + " r = c ? a : b; " + written(t))
+                  + CONST_BETWEEN + t + " r = c ? a : b; " + written(t))
     for text in STATEMENTS:
         stick.add("statement", text, stick.operands([I, I]) + " " + text + " " + written(I))
     for text in MEMORY:
@@ -370,12 +379,12 @@ def build():
                             ("single intrinsic", SINGLE_INTRINSICS), ("double intrinsic", DOUBLE_INTRINSICS)):
         for name, result, operands in table:
             stick.function(category, name, result, operands)
-    for names, count, t, category in ((SINGLE_ONE, 1, F, "single math"), (SINGLE_TWO, 2, F, "single math"),
-                                      (SINGLE_THREE, 3, F, "single math"), (DOUBLE_ONE, 1, D, "double math"),
-                                      (DOUBLE_TWO, 2, D, "double math"), (DOUBLE_THREE, 3, D, "double math")):
+    for names, count, t, category in ((SINGLE_ONE, 1, F, SINGLE_MATH), (SINGLE_TWO, 2, F, SINGLE_MATH),
+                                      (SINGLE_THREE, 3, F, SINGLE_MATH), (DOUBLE_ONE, 1, D, DOUBLE_MATH),
+                                      (DOUBLE_TWO, 2, D, DOUBLE_MATH), (DOUBLE_THREE, 3, D, DOUBLE_MATH)):
         for name in names:
             stick.function(category, name, t, [t] * count)
-    for category, table in (("single math", SINGLE_OTHER), ("double math", DOUBLE_OTHER)):
+    for category, table in ((SINGLE_MATH, SINGLE_OTHER), (DOUBLE_MATH, DOUBLE_OTHER)):
         for name, result, operands in table:
             stick.function(category, name, result, operands)
     for name, t in ATOMICS:
@@ -384,13 +393,13 @@ def build():
             call = name + "(&" + place + "[thread], a, b)"
         else:
             call = name + "(&" + place + "[thread], a)"
-        stick.add("atomic", t + " " + name, stick.operands([t, t]) + " const " + t + " r = " + call + "; "
+        stick.add("atomic", t + " " + name, stick.operands([t, t]) + CONST_BETWEEN + t + RESULT_SET + call + "; "
                   + written(t).replace("out[thread] =", "out[thread + count] ="))
     for text in WARP:
-        result = text.split(" r = ")[0].split(";")[-1].strip()
+        result = text.split(RESULT_SET)[0].split(";")[-1].strip()
         stick.add("warp", text, stick.operands([I, I]) + " " + text + " " + written(result))
     for text in SYNC:
-        result = text.split(" r = ")[0].split(";")[-1].strip()
+        result = text.split(RESULT_SET)[0].split(";")[-1].strip()
         stick.add("sync", text, stick.operands([I, I]) + " " + text + " " + written(result))
     for t in TESTED:
         for operator in TEST_OPERATORS:

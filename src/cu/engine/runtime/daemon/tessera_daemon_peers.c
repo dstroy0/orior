@@ -562,6 +562,7 @@ static void daemon_peer(void *argument)
             char drained[TESSERA_FRAME_BYTES];
             while (kernel_read(peer->wake[0], drained, sizeof(drained)) > 0)
             {
+                // each read drops the wakes that wait, and the loop ends at the first read that finds none
             }
             open = daemon_peer_written(peer);
         }

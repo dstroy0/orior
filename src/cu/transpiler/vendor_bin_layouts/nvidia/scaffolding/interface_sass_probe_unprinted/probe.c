@@ -57,8 +57,8 @@ static void unprinted_bits_write(unsigned long long *low, unsigned long long *hi
     {
         const unsigned int at = first + bit;
         unsigned long long *const word = (at < 64u) ? low : high;
-        const unsigned long long mask = 1ULL << (at % 64u);
-        *word = ((value >> bit) & 1ULL) ? (*word | mask) : (*word & ~mask);
+        const unsigned long long bit_place = 1ULL << (at % 64u);
+        *word = ((value >> bit) & 1ULL) ? (*word | bit_place) : (*word & ~bit_place);
     }
 }
 

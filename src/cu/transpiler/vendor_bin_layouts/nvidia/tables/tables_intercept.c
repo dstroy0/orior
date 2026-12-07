@@ -42,7 +42,8 @@ static void *(*s_malloc)(size_t);
 static void *(*s_calloc)(size_t, size_t);
 static void *(*s_realloc)(void *, size_t);
 static void (*s_free)(void *);
-static void *(*s_memcpy)(void *restrict, const void *restrict, size_t);
+// the stand-in for memcpy keeps the prototype of the C library, restrict and all
+static void *(*s_memcpy)(void *restrict, const void *restrict, size_t); // NOSONAR
 
 // 1 while the file writes a record. A copy that the write makes is no copy of the program
 static int s_recording;
@@ -103,7 +104,7 @@ static void tables_record(const void *at, const void *from, size_t size)
     s_recording = 0;
 }
 
-void *memcpy(void *restrict dest, const void *restrict src, size_t num)
+void *memcpy(void *restrict dest, const void *restrict src, size_t num) // NOSONAR
 {
     tables_found();
     // before dlsym finds the copy of the C library, MMgr's copy moves the bytes

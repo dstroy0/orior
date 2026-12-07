@@ -56,7 +56,8 @@ enum PhysicalRegister
 
 CODEGEN_CORE unsigned int codegen_operand_count(unsigned int form)
 {
-    switch (form)
+    // one case for each form of the ruleset, which the table of forms lists in order
+    switch (form) // NOSONAR
     {
         OPCODES(OPCODE_PARAMETERS)
     default:

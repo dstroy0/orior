@@ -188,7 +188,7 @@ static unsigned int tessera_self_cores(unsigned long long cores[TESSERA_SELF_COR
         const int read = platform_file_text_read(line, sizeof(line), siblings) != NULL;
         platform_file_close(siblings);
         // the mask is hex words split by commas, the highest processors first. A shift drops those past sixty-four
-        unsigned long long mask = 0ULL;
+        unsigned long long affinity = 0ULL;
         for (const char *digit = line; read && (*digit != '\0'); digit += 1)
         {
             const int decimal = (*digit >= '0') && (*digit <= '9');
@@ -196,18 +196,18 @@ static unsigned int tessera_self_cores(unsigned long long cores[TESSERA_SELF_COR
             if (decimal || lower)
             {
                 // a hexadecimal digit's value is below sixteen
-                mask = (mask << 4u) |
+                affinity = (affinity << 4u) |
                        (decimal ? (unsigned long long)(*digit - '0') : (unsigned long long)(*digit - 'a' + 10));
             }
         }
-        int known = mask == 0ULL;
+        int known = affinity == 0ULL;
         for (unsigned int at = 0u; !known && (at < count); at += 1u)
         {
-            known = cores[at] == mask;
+            known = cores[at] == affinity;
         }
         if (!known)
         {
-            cores[count] = mask;
+            cores[count] = affinity;
             count += 1u;
         }
     }
@@ -237,10 +237,10 @@ unsigned long long tessera_self_host_mask(void)
     }
     // one core at least is always left to the jobs
     reserved = (reserved < count) ? reserved : (count - 1u);
-    unsigned long long mask = 0ULL;
+    unsigned long long affinity = 0ULL;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
-        mask |= cores[at];
+        affinity |= cores[at];
     }
     // the reserved cores are the last ones, by their lowest logical processor
     for (unsigned long long taken = 0ULL; taken < reserved; taken += 1ULL)
@@ -256,8 +256,8 @@ unsigned long long tessera_self_host_mask(void)
                 last_lowest = lowest;
             }
         }
-        mask &= ~cores[last];
+        affinity &= ~cores[last];
         cores[last] = 0ULL;
     }
-    return mask;
+    return affinity;
 }
