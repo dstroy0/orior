@@ -10,32 +10,22 @@
     --panel: #12141a;
     --edge: #262b34;
     --hot: #ff8a45;
-  }
-  :root[data-theme="light"] {
-    --ink: #14161b;
-    --dim: #5b626e;
-    --faint: #949cab;
-    --ground: #e9ebef;
-    --panel: #f7f8fa;
-    --edge: #ccd1d9;
-    --hot: #cf5418;
-  }
-  /* Tracking, as three values.
-   Uppercase needs more space, because its designer drew capitals to sit apart. At the spacing of
-   lowercase they jam together. Small uppercase needs more again, because the same optical gap is a
-   larger fraction of a smaller character. All else takes the own tracking of the face. More tracking
-   there is a decoration that costs legibility at these sizes. */
-  :root {
+
+    /* Tracking, as three values.
+     Uppercase needs more space, because its designer drew capitals to sit apart. At the spacing of
+     lowercase they jam together. Small uppercase needs more again, because the same optical gap is a
+     larger fraction of a smaller character. All else takes the own tracking of the face. More tracking
+     there is a decoration that costs legibility at these sizes. */
+
     --track-caps: 0.09em; /* uppercase eyebrows and tags */
     --track-small: 0.06em; /* uppercase below 10px */
     --track-text: 0; /* sentence case, any size */
-  }
-  /* The control row, as a contract, and the panel width derived from it.
-   A row is a label, a slider and a value. A panel narrower than those three, plus the gaps
-   between them and the padding round them, cannot hold one. A literal width hides that: nothing
-   warns, and the row shrinks.
-   With the width derived here, a label that grows widens the panel, and the slider keeps its size. */
-  :root {
+
+    /* The control row, as a contract, and the panel width derived from it.
+     A row is a label, a slider and a value. A panel narrower than those three, plus the gaps
+     between them and the padding round them, cannot hold one. A literal width hides that: nothing
+     warns, and the row shrinks.
+     With the width derived here, a label that grows widens the panel, and the slider keeps its size. */
     /* The widest label, "shell shape", with room. */
     --label-w: 78px;
     /* The shortest travel at which a slider still reads. */
@@ -51,6 +41,15 @@
     );
     --side-w: 246px; /* the reading panels, which hold tables and not rows */
     --box-sheer: 0.9; /* every panel's opacity, driven by one control */
+  }
+  :root[data-theme="light"] {
+    --ink: #14161b;
+    --dim: #5b626e;
+    --faint: #949cab;
+    --ground: #e9ebef;
+    --panel: #f7f8fa;
+    --edge: #ccd1d9;
+    --hot: #cf5418;
   }
   * {
     box-sizing: border-box;
@@ -238,7 +237,8 @@
     align-items: center;
     gap: 8px;
   }
-  .count b {
+  .count b,
+  .count output {
     min-width: 14px;
     text-align: center;
     font-variant-numeric: tabular-nums;
@@ -745,7 +745,7 @@
   <span id="transportOf"></span>
 </div>
 <div id="rate"></div>
-<svg id="leads" width="100%" height="100%"></svg>
+<svg id="leads" width="100%" height="100%" aria-hidden="true"></svg>
 <div id="tags"></div>
 
 <div
@@ -835,12 +835,12 @@
   >
   <label class="check"><input type="checkbox" id="arms" /> engine arms</label>
   <div class="row">
-    <label>how many arms</label>
+    <label for="armCount">how many arms</label>
     <span class="count">
       <button type="button" id="armsFewer" title="one fewer arm">
         &minus;
       </button>
-      <b id="armCount">8</b>
+      <output id="armCount">8</output>
       <button type="button" id="armsMore" title="one more arm">+</button>
     </span>
   </div>
@@ -877,8 +877,8 @@
       <span class="val" id="seedOut"></span>
     </div>
     <div class="row">
-      <label>digest</label>
-      <span class="val" id="digestOut">&ndash;</span>
+      <label for="digestOut">digest</label>
+      <output class="val" id="digestOut">&ndash;</output>
     </div>
     <div class="row">
       <label for="clock">clock</label>
@@ -891,10 +891,9 @@
       <span class="val" id="tickRateOut">held</span>
     </div>
     <div class="row">
-      <label>doing</label>
-      <span class="val" id="clockOp" style="flex: 1; text-align: left"
-        >&ndash;</span
-      >
+      <label for="clockOp">doing</label>
+      <output class="val" id="clockOp" style="flex: 1; text-align: left"
+        >&ndash;</output>
     </div>
     <div class="row">
       <label for="hold">depth</label>
@@ -944,10 +943,10 @@
 
   <h5>The sources</h5>
   <div class="row">
-    <label>how many</label>
+    <label for="sourceCount">how many</label>
     <span class="count">
       <button type="button" id="fewer" title="one fewer source">&minus;</button>
-      <b id="sourceCount">2</b>
+      <output id="sourceCount">2</output>
       <button type="button" id="more" title="one more source">+</button>
     </span>
   </div>

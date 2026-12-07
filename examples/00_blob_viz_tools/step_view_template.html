@@ -100,7 +100,8 @@
     border-radius: 3px;
     padding: 12px 15px;
   }
-  .scrub label {
+  .scrub label,
+  .scrub .tag {
     font-family: "IBM Plex Mono", monospace;
     font-size: 10px;
     letter-spacing: 0.12em;
@@ -172,6 +173,7 @@
     display: inline-block;
     width: 11px;
     text-align: center;
+    cursor: pointer;
   }
   .z {
     color: var(--off);
@@ -196,6 +198,10 @@
   }
 
   .pills {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
     display: flex;
     gap: 3px;
     flex-wrap: wrap;
@@ -222,9 +228,6 @@
     outline-offset: 1px;
   }
 
-  .b {
-    cursor: pointer;
-  }
   .b:hover {
     outline: 1px solid var(--signal);
   }
@@ -295,10 +298,10 @@
   </header>
 
   <div class="scrub">
-    <label>View</label>
-    <div class="pills" id="modes"></div>
-    <label style="margin-left: 8px">Show</label>
-    <div class="pills" id="picks"></div>
+    <span class="tag" id="modesTag">View</span>
+    <fieldset class="pills" id="modes" aria-labelledby="modesTag"></fieldset>
+    <span class="tag" id="picksTag" style="margin-left: 8px">Show</span>
+    <fieldset class="pills" id="picks" aria-labelledby="picksTag"></fieldset>
   </div>
 
   <div class="scrub">

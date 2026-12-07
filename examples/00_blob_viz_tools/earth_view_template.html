@@ -67,6 +67,7 @@
   input[type="range"] { width: 100%; accent-color: var(--day); height: 20px; }
   .levers { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 11px; }
   .seg { display: flex; border: 1px solid var(--edge); }
+  fieldset.seg { margin: 0; padding: 0; min-width: 0; }
   .seg button { flex: 1; background: transparent; border: 0; border-right: 1px solid var(--edge);
                 color: var(--dim); font-family: var(--mono); font-size: 11px; padding: 5px 2px;
                 cursor: pointer; }
@@ -122,16 +123,16 @@
         <input aria-labelledby="lever-gain" type="range" id="gain" min="1" max="14" value="6" step="1">
       </div>
       <div class="lever"><span>Reference longitudes</span>
-        <div class="seg" role="group" id="segRegions">
+        <fieldset class="seg" id="segRegions">
           <button data-v="1" aria-pressed="true">show</button>
           <button data-v="0" aria-pressed="false">hide</button>
-        </div>
+        </fieldset>
       </div>
       <div class="lever"><span>Reading</span>
-        <div class="seg" role="group" id="segRead">
+        <fieldset class="seg" id="segRead">
           <button data-v="count" aria-pressed="true">count</button>
           <button data-v="interval" aria-pressed="false">interval</button>
-        </div>
+        </fieldset>
       </div>
     </div>
   </div>
