@@ -1236,7 +1236,7 @@ static int calls_panel_part(const CliJson *json, unsigned int item, const char *
 }
 
 // One row of panels.show read out of the item `item` of `json` into `row`: 1, or 0 with the refusal in `refused`. Its
-// type is heading or item, and an item where it is absent
+// type is heading, item or field, and an item where it is absent
 static int calls_panel_row(const CliJson *json, unsigned int item, CliScriptsPanelRow *row,
                            ScriptsPanelRefused *refused)
 {
@@ -1248,14 +1248,16 @@ static int calls_panel_row(const CliJson *json, unsigned int item, CliScriptsPan
         return 0;
     }
     const int heading = cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "heading", .cap = sizeof(type)});
-    if (!heading && (type[0] != '\0') &&
+    const int field = cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "field", .cap = sizeof(type)});
+    if (!heading && !field && (type[0] != '\0') &&
         !cellul.eq(&(CatenaFinitaCfg){.src = type, .other = "item", .cap = sizeof(type)}))
     {
         refused->id = "scripts-calls.row-type-unknown";
         return 0;
     }
-    row->type = heading ? CLI_SCRIPTS_ROW_HEADING : CLI_SCRIPTS_ROW_ITEM;
+    row->type = heading ? CLI_SCRIPTS_ROW_HEADING : (field ? CLI_SCRIPTS_ROW_FIELD : CLI_SCRIPTS_ROW_ITEM);
     row->failed = calls_panel_true(json, item, "failed");
+    row->secret = calls_panel_true(json, item, "secret");
     return calls_panel_line(json, item, "name", row->name, sizeof(row->name), refused) &&
            calls_panel_line(json, item, "status", row->status, sizeof(row->status), refused) &&
            calls_panel_line(json, item, "detail", row->detail, sizeof(row->detail), refused) &&
@@ -1309,8 +1311,9 @@ static void calls_window_woken(void)
 
 // panels.show(panel, {title, tabs, actions, rows}): the plugin's panel `panel` shown in the Plugins tool, null after.
 // The tabs and the actions are {label, command, value}, and the head lights a tab with chosen true. A row is {type,
-// name, status, detail, failed, command, value}, its type heading or item. A press sends the command and the value to
-// the handler of commands.on. The show takes the whole place of the panel's last show
+// name, status, detail, failed, secret, command, value}, its type heading, item or field. A field's name is its key,
+// its status its label and its detail its text, which the reader types. A press sends the command, the value and the
+// panel's fields to the handler of commands.on. The show takes the whole place of the panel's last show
 static void calls_panels_show(const ScriptsCallsCtx *args)
 {
     char panel[CLI_NAME_MAX_LEN];

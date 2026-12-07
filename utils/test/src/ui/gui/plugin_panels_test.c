@@ -5,8 +5,9 @@
 // head of three rows and its rows.
 //
 // The failed item draws its dot in the error's color, and the other in signal. The head's choices put a panel on
-// display, and a hit on the tabs' row or the actions' row finds its part. A press on a row of no command sends nothing,
-// and the panels' end leaves none
+// display, and a hit on the tabs' row or the actions' row finds its part. A press on a row of no command sends nothing.
+// A press on a field gives the pane the keys, text typed goes into the field, and Escape lets the keys go. The panels'
+// end leaves none
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/scripts/scripts.h"
 #include "../../../../../ui/gui/src/plugin_panels.h"
@@ -144,6 +145,26 @@ int program_main(int word_count, char **words)
               "a press on a row of no command sends nothing and opens nothing");
     EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
                .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
+
+    // a field: a press gives the pane the keys, text typed goes into the field, and Escape lets the keys go
+    CliScriptsPanelRow field = row_made("url", 0);
+    field.type = CLI_SCRIPTS_ROW_FIELD;
+    cli_check(EMBED_CALL(cli_scripts_panels.show, CliScriptsPanelsCfg, .id = "counter", .panel = "form",
+                         .title = "Form", .rows = &field, .row_count = 1u, .err_msg = &why) &&
+                  (cli_scripts_panels_displayed() == 2u),
+              "a panel of a field shows");
+    (void)EMBED_CALL(gui_pane.press, GuiPaneCfg, .table = table, .pane = &pane, .row = 0u, .open_out = &open);
+    cli_check(pane.keys, "a press on a field gives the pane the keys");
+    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "ab", .length = 2ULL),
+              "the pane takes text while it has the keys");
+    CliScriptsPanelRow read;
+    cli_check(EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = 0u, .row_out = &read) && read.focused &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = read.detail, .other = "ab", .cap = sizeof(read.detail)}),
+              "the text typed goes into the field that has the keys");
+    EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame, .raster = &raster,
+               .glyphs = &glyphs, .palette = palette, .title = "Plugins", .tree = "");
+    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape") && !pane.keys,
+              "Escape lets the keys go");
     cli_scripts_panels_end();
     cli_check((cli_scripts_panels_count() == 0u) && (table->rows(&(GuiPaneCfg){.table = table}) == 0u),
               "the panels' end leaves none");

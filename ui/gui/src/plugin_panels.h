@@ -5,8 +5,11 @@
 //
 // Under the choices, the panel on display has a row of its tabs, with the chosen tab lit, and a row of its actions.
 // Then a row for each of its rows. An item's row has its dot, in the error's color where it failed and in signal where
-// it did not. Also its name, its status in a quieter color, and its detail quieter still. A press on a row, a tab or an
-// action sends its command to the plugin (scripts.h, gui_plugin_panels.c)
+// it did not. Also its name, its status in a quieter color, and its detail quieter still.
+//
+// A field's row has its label and a box of its text after it, a star for each character where it is secret. A press
+// on a row, a tab or an action sends its command to the plugin. A press on a field gives it the keys (scripts.h,
+// gui_plugin_panels.c)
 #ifndef GUI_WINDOW_PLUGIN_PANELS_H
 #define GUI_WINDOW_PLUGIN_PANELS_H
 #include "pane.h"
@@ -22,6 +25,9 @@
 #define GUI_PLUGIN_PANELS_DOT 7
 #define GUI_PLUGIN_PANELS_DOT_GAP 6
 #define GUI_PLUGIN_PANELS_GAP 10
+
+// the width in unscaled pixels of a field's label, the field's box after it
+#define GUI_PLUGIN_PANELS_LABEL 160
 
 // the Plugins tool's pane table
 extern const GuiPaneTable gui_plugin_panels_table;

@@ -19,6 +19,7 @@ extern void test_a_chrome_of_no_object_or_of_a_badge_of_no_string_or_of_no_color
 extern void test_a_panel_shown_reads_its_title_tabs_actions_and_rows_and_a_show_again_takes_its_place(void);
 extern void test_a_second_panel_goes_on_display_a_choice_moves_it_and_a_hide_puts_the_one_before_on_display(void);
 extern void test_a_panel_of_a_member_of_the_wrong_type_or_past_its_bound_is_refused_and_shows_nothing(void);
+extern void test_a_field_row_takes_the_keys_on_a_press_and_types_erases_moves_and_sends_on_its_keys(void);
 extern void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void);
 extern void test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused(void);
 extern void test_the_right_of_a_request_names_the_host_of_its_url(void);
@@ -117,6 +118,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_panel_of_a_member_of_the_wrong_type_or_past_its_bound_is_refused_and_shows_nothing");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_field_row_takes_the_keys_on_a_press_and_types_erases_moves_and_sends_on_its_keys");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused");
@@ -145,11 +148,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_panel_shown_reads_its_title_tabs_actions_and_rows_and_a_show_again_takes_its_place, "test_a_panel_shown_reads_its_title_tabs_actions_and_rows_and_a_show_again_takes_its_place", 219);
   run_test(test_a_second_panel_goes_on_display_a_choice_moves_it_and_a_hide_puts_the_one_before_on_display, "test_a_second_panel_goes_on_display_a_choice_moves_it_and_a_hide_puts_the_one_before_on_display", 269);
   run_test(test_a_panel_of_a_member_of_the_wrong_type_or_past_its_bound_is_refused_and_shows_nothing, "test_a_panel_of_a_member_of_the_wrong_type_or_past_its_bound_is_refused_and_shows_nothing", 289);
-  run_test(test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer, "test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer", 322);
-  run_test(test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused, "test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused", 392);
-  run_test(test_the_right_of_a_request_names_the_host_of_its_url, "test_the_right_of_a_request_names_the_host_of_its_url", 408);
-  run_test(test_a_request_off_the_network_is_refused_with_what_it_was_for, "test_a_request_off_the_network_is_refused_with_what_it_was_for", 421);
-  run_test(test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole, "test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole", 432);
+  run_test(test_a_field_row_takes_the_keys_on_a_press_and_types_erases_moves_and_sends_on_its_keys, "test_a_field_row_takes_the_keys_on_a_press_and_types_erases_moves_and_sends_on_its_keys", 335);
+  run_test(test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer, "test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer", 383);
+  run_test(test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused, "test_a_request_of_no_object_or_of_a_field_of_the_wrong_type_is_refused", 453);
+  run_test(test_the_right_of_a_request_names_the_host_of_its_url, "test_the_right_of_a_request_names_the_host_of_its_url", 469);
+  run_test(test_a_request_off_the_network_is_refused_with_what_it_was_for, "test_a_request_off_the_network_is_refused_with_what_it_was_for", 482);
+  run_test(test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole, "test_a_request_goes_out_with_its_headers_and_its_answer_comes_back_whole", 493);
 
   return UNITY_END();
 }

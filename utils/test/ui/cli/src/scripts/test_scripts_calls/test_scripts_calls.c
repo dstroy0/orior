@@ -301,7 +301,7 @@ void test_a_panel_of_a_member_of_the_wrong_type_or_past_its_bound_is_refused_and
                          entry_answered(calls_panels_show, NULL, "[\"p\",{\"tabs\":[1]}]"));
     CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"the command is not a string\"}", s_answer,
                          entry_answered(calls_panels_show, NULL, "[\"p\",{\"actions\":[{\"command\":2}]}]"));
-    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"a row's type is not heading or item\"}", s_answer,
+    CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"a row's type is not heading, item or field\"}", s_answer,
                          entry_answered(calls_panels_show, NULL, "[\"p\",{\"rows\":[{\"type\":\"other\"}]}]"));
     CLI_TEST_ASSERT_TEXT("{\"oriorError\":\"too many tabs\"}", s_answer,
                          entry_answered(calls_panels_show, NULL, "[\"p\",{\"tabs\":[{},{},{},{},{},{},{},{},{}]}]"));
@@ -317,6 +317,67 @@ void test_a_panel_of_a_member_of_the_wrong_type_or_past_its_bound_is_refused_and
                          entry_answered(calls_panels_show, NULL, s_args));
     TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_count());
     TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_step());
+}
+
+// the row `at` of the panel on display read into `row`, and its text
+static const char *field_read(unsigned int at, CliScriptsPanelRow *row)
+{
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = at, .row_out = row));
+    return row->detail;
+}
+
+// a panel of a heading and two fields, the second secret. No row has a command, and so no press starts the worker
+#define PANEL_FIELDS                                                                                                   \
+    "[\"form\",{\"title\":\"Form\",\"rows\":[{\"type\":\"heading\",\"name\":\"h\"},{\"type\":\"field\",\"name\":"      \
+    "\"url\",\"status\":\"URL\",\"detail\":\"ab\"},{\"type\":\"field\",\"name\":\"token\",\"status\":\"Token\","       \
+    "\"secret\":true}]}]"
+
+void test_a_field_row_takes_the_keys_on_a_press_and_types_erases_moves_and_sends_on_its_keys(void)
+{
+    CLI_TEST_ASSERT_TEXT("null", s_answer, entry_answered(calls_panels_show, NULL, PANEL_FIELDS));
+    static CliScriptsPanelRow s_row;
+    TEST_ASSERT_EQUAL_STRING("ab", field_read(1u, &s_row));
+    TEST_ASSERT_EQUAL_UINT(CLI_SCRIPTS_ROW_FIELD, s_row.type);
+    TEST_ASSERT_EQUAL_STRING("url", s_row.name);
+    TEST_ASSERT_EQUAL_STRING("URL", s_row.status);
+    TEST_ASSERT_FALSE(s_row.secret);
+    TEST_ASSERT_FALSE(s_row.focused);
+    (void)field_read(2u, &s_row);
+    TEST_ASSERT_TRUE(s_row.secret);
+    // no field has the keys, and so the panels take no key
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = "Backspace"));
+    int keys = 0;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 1u,
+                                 .source = CLI_SCRIPTS_PRESS_ROW, .keys_out = &keys));
+    TEST_ASSERT_TRUE(keys);
+    (void)field_read(1u, &s_row);
+    TEST_ASSERT_TRUE(s_row.focused);
+    // a control character ends the text typed, and the bytes before it go after the field's text
+    EMBED_CALL(cli_scripts_panels.type, CliScriptsPanelsCfg, .text = "c\xC3\xA9\tx", .size = 5ULL);
+    TEST_ASSERT_EQUAL_STRING("abc\xC3\xA9", field_read(1u, &s_row));
+    // Backspace erases the last character, of each of its bytes
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = "Backspace"));
+    TEST_ASSERT_EQUAL_STRING("abc", field_read(1u, &s_row));
+    // Tab gives the keys to the next field, and after the last to the first
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = "Tab"));
+    (void)field_read(2u, &s_row);
+    TEST_ASSERT_TRUE(s_row.focused);
+    EMBED_CALL(cli_scripts_panels.type, CliScriptsPanelsCfg, .text = "k", .size = 1ULL);
+    TEST_ASSERT_EQUAL_STRING("k", field_read(2u, &s_row));
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = "Tab"));
+    (void)field_read(1u, &s_row);
+    TEST_ASSERT_TRUE(s_row.focused);
+    // the panels take Enter, and the field of no command sends nothing
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = "Enter"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .source = CLI_SCRIPTS_PRESS_FOCUSED));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = "Escape"));
+    // a press on the heading gives no keys
+    keys = 1;
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = 0u,
+                                 .source = CLI_SCRIPTS_PRESS_ROW, .keys_out = &keys));
+    TEST_ASSERT_FALSE(keys);
+    cli_scripts_panels_end();
+    TEST_ASSERT_EQUAL_UINT(0u, cli_scripts_panels_count());
 }
 
 void test_the_colors_answer_null_where_the_call_cannot_wait_and_the_window_has_none_to_answer(void)

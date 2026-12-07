@@ -208,7 +208,8 @@ function loaded(id, code) {
   new vm.Script(code, { filename: `plugin:${id}` }).runInContext(context);
 }
 
-// the answer to an ask: the handler of a command or a server method, or each handler of an event in turn
+// The answer to an ask: the handler of a command or a server method, or each handler of an event in turn. A command
+// that a panel's press sends also gets the panel's fields, an object of each field's text by its name
 async function asked(params) {
   const source = params?.source;
   const name = String(params?.name ?? "");
@@ -223,7 +224,7 @@ async function asked(params) {
   if (fn === undefined) {
     throw new Error(`the plugin has no ${source} ${name}`);
   }
-  return (await fn(params.value)) ?? null;
+  return (await fn(params.value, params.fields ?? {})) ?? null;
 }
 
 // the answer to a request of the window's, by its method

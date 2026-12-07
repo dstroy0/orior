@@ -130,7 +130,7 @@ orior.server.on("sonarlint/listFilesInFolder", async ({ folderUri }) => {
   return { foundFiles: found };
 });
 
-// The files of the tree that a scan for hotspots analyses, as the plugin passes them to the server. That is those that
+// The files of the tree that a scan for hotspots analyzes, as the plugin passes them to the server. That is those that
 // the server reads by the patterns that it gives, that git does not ignore, and that the settings do not exclude.
 async function scannedFiles(patterns) {
   const files = await orior.tree.files().catch(() => []);

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
 // The duplications: the blocks of code that the server found the same in two or more places of the bound project. They
-// are as its last analysis of the project left them. Each group of blocks is a row, the largest first, and each block a
-// link to its lines in the editor. The server measures duplication only in an analysis of the whole project, which the
+// are as its last analysis of the project left them. Each group of blocks is a heading, the largest first, and a press
+// on each block opens its lines in the editor. The server measures duplication only in an analysis of the whole project, which the
 // scanner runs. The plugin reads what the last one found.
 
 // The max files whose duplications the plugin reads, and the files that a page of the server's listing holds.
@@ -25,7 +25,7 @@ async function boundServer() {
 }
 
 // The server's answer to the API call `path` with `params`, as JSON.
-async function asked(server, path, params) {
+async function serverAsked(server, path, params) {
   const query = Object.entries({ ...(server.organization ? { organization: server.organization } : {}), ...params })
     .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(String(value))}`)
     .join("&");
@@ -53,7 +53,7 @@ async function asked(server, path, params) {
 async function duplicatedFiles(server) {
   const files = [];
   for (let page = 1; ; page += 1) {
-    const listed = await asked(server, "measures/component_tree", {
+    const listed = await serverAsked(server, "measures/component_tree", {
       component: server.projectKey,
       metricKeys: "duplicated_lines,duplicated_blocks",
       qualifiers: "FIL",
@@ -84,9 +84,9 @@ async function duplicatedFiles(server) {
 async function duplicationGroups(server, files) {
   const groups = new Map();
   for (const file of files.slice(0, DUPLICATED_FILES)) {
-    const displayed = await asked(server, "duplications/show", { key: file.key });
-    const named = displayed.files ?? {};
-    for (const duplication of displayed.duplications ?? []) {
+    const shown = await serverAsked(server, "duplications/show", { key: file.key });
+    const named = shown.files ?? {};
+    for (const duplication of shown.duplications ?? []) {
       const blocks = (duplication.blocks ?? [])
         .map((block) => ({
           path: named[block._ref]?.name ?? named[block._ref]?.key ?? "?",
@@ -109,43 +109,47 @@ async function duplicationGroups(server, files) {
 async function drawDuplications() {
   const server = await boundServer();
   if (server.failed) {
-    await displayed("duplications", `<h1>Duplications</h1><p class="fail">${escaped(server.failed)}</p>`);
+    await displayed("duplications", { rows: [heading("Duplications"), ...failure(server.failed)] });
     return;
   }
-  await displayed(
-    "duplications",
-    `<h1>Duplications</h1><p class="quiet">Reading the duplications of ${escaped(server.projectKey)} from ${escaped(server.base)}...</p>`,
-  );
+  await displayed("duplications", {
+    rows: [
+      heading("Duplications"),
+      ...prose(`Reading the duplications of ${server.projectKey} from ${server.base}...`),
+    ],
+  });
   const files = await duplicatedFiles(server);
   const groups = await duplicationGroups(server, files);
   const lines = files.reduce((sum, file) => sum + file.lines, 0);
-  const rows = groups
-    .map((blocks, at) => {
-      const places = blocks
-        .map((block, which) => {
-          const link = linked(block.path + ":" + block.from, "duplication-open", at + ":" + which);
-          return `${link} <span class="quiet">${block.size} lines</span>`;
-        })
-        .join("<br>");
-      return `<tr><td>${blocks[0].size}</td><td>${blocks.length}</td><td>${places}</td></tr>`;
-    })
-    .join("");
+  const rows = groups.flatMap((blocks, group) => [
+    heading(String(blocks[0].size), String(blocks.length)),
+    ...blocks.map((block, which) =>
+      item({
+        name: `${block.path}:${block.from}`,
+        status: `${block.size} lines`,
+        command: "duplication-open",
+        value: { group, which },
+      }),
+    ),
+  ]);
   sonar.duplications = groups;
   const summary = files.length
-    ? `<p>${lines} duplicated lines in ${files.length} files, in ${groups.length} groups of blocks found the same, from the server's last analysis of the project.</p>`
-    : `<p class="quiet">The server holds no duplicated lines for ${escaped(server.projectKey)}: the project has no analysis of its whole code yet, or none is duplicated. The scanner runs such an analysis; this plugin reads what it found.</p>`;
-  const table = rows ? "<table><tr><th>Lines</th><th>Places</th><th>Blocks</th></tr>" + rows + "</table>" : "";
-  await displayed(
-    "duplications",
-    `<h1>Duplications</h1><div class="row">${button("Read Again", "duplication-refresh")}</div>${summary}${table}`,
-  );
+    ? prose(
+        `${lines} duplicated lines in ${files.length} files, in ${groups.length} groups of blocks found the same, from the server's last analysis of the project.`,
+      )
+    : prose(
+        `The server holds no duplicated lines for ${server.projectKey}: the project has no analysis of its whole code yet, or none is duplicated. The scanner runs such an analysis; this plugin reads what it found.`,
+      );
+  await displayed("duplications", {
+    actions: [action("Read Again", "duplication-refresh")],
+    rows: [heading("Duplications"), ...summary, ...(rows.length ? [heading("Lines", "Places"), ...rows] : [])],
+  });
 }
 
 onPressed("duplication-refresh", () => drawDuplications());
 
 onPressed("duplication-open", async (value) => {
-  const [group, which] = String(value).split(":").map(Number);
-  const block = sonar.duplications?.[group]?.[which];
+  const block = sonar.duplications?.[Number(value?.group)]?.[Number(value?.which)];
   if (block) {
     await orior.open(block.path, block.from, 1);
   }

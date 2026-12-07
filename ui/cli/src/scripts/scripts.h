@@ -246,14 +246,18 @@ extern "C"
 #define CLI_SCRIPTS_PANEL_COMMAND 128u
 #define CLI_SCRIPTS_PANEL_VALUE 512u
 
-// a row's type: a heading, or an item under it
+// A row's type: a heading, an item under it, or a field that the reader types into. A field's name is the key of its
+// text in the fields of a press. Its status is its label, and its detail is its text
 #define CLI_SCRIPTS_ROW_HEADING 0u
 #define CLI_SCRIPTS_ROW_ITEM 1u
+#define CLI_SCRIPTS_ROW_FIELD 2u
 
-// what a press sends its command from: a row, a tab of the head, or an action of the head
+// What a press sends its command from: a row, a tab of the head, or an action of the head. Last, the field that has
+// the keys, as Enter sends it
 #define CLI_SCRIPTS_PRESS_ROW 0u
 #define CLI_SCRIPTS_PRESS_TAB 1u
 #define CLI_SCRIPTS_PRESS_ACTION 2u
+#define CLI_SCRIPTS_PRESS_FOCUSED 3u
 
 // what a step of the panels finds: a panel changed, and a panel came that did not show before
 #define CLI_SCRIPTS_PANELS_MOVED 1u
@@ -272,12 +276,15 @@ extern "C"
         int chosen;
     } CliScriptsPanelPart;
 
-    // One row of a panel: its type, and whether it failed. Then its name, its status and its detail, each one line.
-    // Last, the command that a press sends with its value as JSON, the command empty where a press sends none
+    // One row of a panel: its type, and whether it failed. A field also has whether it shows a star for each
+    // character, and whether it has the keys, which a row's read gives. Then its name, its status and its detail, each
+    // one line. Last, the command that a press sends with its value as JSON, the command empty where a press sends none
     typedef struct
     {
         unsigned int type;
         int failed;
+        int secret;
+        int focused;
         char name[CLI_SCRIPTS_PANEL_NAME];
         char status[CLI_SCRIPTS_PANEL_NAME];
         char detail[CLI_SCRIPTS_PANEL_DETAIL];
@@ -312,9 +319,16 @@ extern "C"
     unsigned int cli_scripts_panels_rows(void);
     int cli_scripts_panels_row(const CliScriptsPanelsCfg *args);
     // The press of the row, the tab or the action `at` of the panel on display, by `source`. A worker thread asks the
-    // plugin's command with the value, and a notice tells where the ask fails. 1, or 0 where the press has no command
-    // or CLI_SCRIPTS_PRESSES presses wait
+    // plugin's command with the value and the panel's fields, and a notice tells where the ask fails. A press on a
+    // field gives it the keys and sends nothing, and `keys_out` gets 1 where the caller gives it. 1, or 0 where the
+    // press sends no command or CLI_SCRIPTS_PRESSES presses wait
     int cli_scripts_panels_press(const CliScriptsPanelsCfg *args);
+    // The `size` bytes of `text` typed into the field that has the keys, up to the first control character. A text
+    // that does not fit the field's CLI_SCRIPTS_PANEL_DETAIL bytes changes nothing
+    void cli_scripts_panels_type(const CliScriptsPanelsCfg *args);
+    // The key `name` given to the field that has the keys. Backspace erases its last character, Tab gives the keys to
+    // the next field, and Enter sends the field's command. 1 where the call takes the key, or 0
+    int cli_scripts_panels_key(const CliScriptsPanelsCfg *args);
     // every panel's cell let go as the program ends
     void cli_scripts_panels_end(void);
 
@@ -332,9 +346,13 @@ extern "C"
         unsigned int at;
         unsigned int source;
         int on;
+        const char *text;
+        unsigned long long size;
+        const char *name;
         char *title_out;
         CliScriptsPanelPart *parts_out;
         CliScriptsPanelRow *row_out;
+        int *keys_out;
         VerbaLinea *err_msg;
     };
 
@@ -347,8 +365,10 @@ extern "C"
         unsigned int (*parts)(const CliScriptsPanelsCfg *args);
         int (*row)(const CliScriptsPanelsCfg *args);
         int (*press)(const CliScriptsPanelsCfg *args);
+        void (*type)(const CliScriptsPanelsCfg *args);
+        int (*key)(const CliScriptsPanelsCfg *args);
     } CliScriptsPanelsNs;
-    EMBED_TABLE_LAYOUT(CliScriptsPanelsNs, show, hide, choose, title, parts, row, press);
+    EMBED_TABLE_LAYOUT(CliScriptsPanelsNs, show, hide, choose, title, parts, row, press, type, key);
     EMBED_TABLE_STORAGE CliScriptsPanelsNs cli_scripts_panels EMBED_UNUSED = {
         .show = cli_scripts_panels_show,
         .hide = cli_scripts_panels_hide,
@@ -357,6 +377,8 @@ extern "C"
         .parts = cli_scripts_panels_parts,
         .row = cli_scripts_panels_row,
         .press = cli_scripts_panels_press,
+        .type = cli_scripts_panels_type,
+        .key = cli_scripts_panels_key,
     };
 
     typedef struct
@@ -384,8 +406,8 @@ extern "C"
     extern const unsigned long long g_cli_scripts_host_size;
 
     // The ask `name` of the `source` given to the plugin `id`, with `length` bytes of JSON `value`, "null" where it
-    // has none. The host starts first where it does not run. The answer's JSON goes into `answer`. 1, or 0 with why
-    // given
+    // has none. A press of a panel also gives `fields_length` bytes of `fields`, a JSON object of the panel's fields.
+    // The host starts first where it does not run. The answer's JSON goes into `answer`. 1, or 0 with why given
     int cli_scripts_ask(const CliScriptsCfg *args);
     // the host of the plugin `id` stopped where it runs, and the state that the plugin keeps stored first
     void cli_scripts_stop(const CliScriptsCfg *args);
@@ -403,6 +425,8 @@ extern "C"
         const char *name;
         const char *value;
         unsigned long long length;
+        const char *fields;
+        unsigned long long fields_length;
         VerbaLinea *answer;
         VerbaLinea *err_msg;
         unsigned long long now_ms;

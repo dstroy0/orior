@@ -1975,7 +1975,7 @@
     "scripts-calls.right-starts-body": "orior runs the programs listed under starts in its plugin.json, and their input and output pass through orior.",
     "scripts-calls.right-writes": "{plugin} wants to write project files",
     "scripts-calls.right-writes-body": "The plugin can write the files listed under writes in its plugin.json.",
-    "scripts-calls.row-type-unknown": "a row's type is not heading or item",
+    "scripts-calls.row-type-unknown": "a row's type is not heading, item or field",
     "scripts-calls.secret-not-string-null": "the secret is not a string or null",
     "scripts-calls.text-write-not-string": "the text to write is not a string",
     "scripts-calls.too-many-chromes": "too many plugins show a badge or an accent",

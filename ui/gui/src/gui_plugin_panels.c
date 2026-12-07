@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // gui_plugin_panels.c: the Plugins pane in the panel at the work's foot. That is its head's choices of the panels, and
 // the tabs and the actions of the panel on display. Also its rows as the CLI keeps them, each drawn from the plugin's
-// texts. The presses go to the CLI, which sends each command to its plugin
+// texts. The presses go to the CLI, which sends each command to its plugin. The typed text and the keys go to the CLI
+// while a field has the keys
 #include "plugin_panels.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
 #include "../../cli/src/scripts/scripts.h"
+#include "../../cli/src/text/text.h"
 
 _Static_assert(GUI_PLUGIN_PANELS_CHOOSE + CLI_SCRIPTS_PANELS <= GUI_PLUGIN_PANELS_TAB,
                "the panels' choices come before the tabs");
@@ -176,13 +178,50 @@ static void plugin_panels_action(const GuiPaneCfg *args)
     }
 }
 
+// A field's row, as database.c draws a form's field: its status as its label, and a box of its text after the label.
+// A secret field shows a star for each character. The caret shows where the field has the keys and the pane has them
+static void plugin_panels_field_draw(const GuiPaneCfg *args, const CliScriptsPanelRow *row)
+{
+    const GuiRect rect = args->rect;
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int left = rect.x + pad;
+    const int column = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PLUGIN_PANELS_LABEL);
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+                     .size = GUI_PANE_ROW_SIZE, .x_f32 = (float)left, .text = row->status,
+                     .length = cellul.len(&(CatenaFinitaCfg){.src = row->status, .cap = sizeof(row->status)}),
+                     .color = args->palette->text_2, .clip = (GuiRect){left, rect.y, column, rect.height});
+    const int value = left + column;
+    const GuiRect box = {value, rect.y + 1, rect.x + rect.width - pad - value, rect.height - 2};
+    const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = row->detail, .cap = sizeof(row->detail)});
+    // a secret field shows a star a character
+    char stars[CLI_SCRIPTS_PANEL_DETAIL];
+    VerbaLinea hidden = {stars, sizeof(stars), 0ULL};
+    const unsigned long long characters =
+        row->secret ? EMBED_CALL(cli_text_size_byte.characters, CliTextSizeByteCfg, .text = row->detail, .size = length)
+                    : 0ULL;
+    for (unsigned long long at = 0ULL; at < characters; at += 1ULL)
+    {
+        mmgr_line_ch(&hidden, '*');
+    }
+    (void)mmgr_line_finish(&hidden);
+    EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = box,
+               .text = row->secret ? stars : row->detail, .length = row->secret ? hidden.at : length, .placeholder = "",
+               .keys = row->focused && args->pane_read->keys, .right = box.x + box.width);
+}
+
 // An item's row: its dot, in the error's color where it failed and in signal where it did not. Also its name, its
-// status in a quieter color, and its detail quieter still. A heading's row has its name and its status, quieter
+// status in a quieter color, and its detail quieter still. A heading's row has its name and its status, quieter. A
+// field's row has its label and its box
 static void plugin_panels_row_draw(const GuiPaneCfg *args)
 {
     CliScriptsPanelRow row;
     if (!EMBED_CALL(cli_scripts_panels.row, CliScriptsPanelsCfg, .at = args->row, .row_out = &row))
     {
+        return;
+    }
+    if (row.type == CLI_SCRIPTS_ROW_FIELD)
+    {
+        plugin_panels_field_draw(args, &row);
         return;
     }
     const GuiPalette *const palette = args->palette;
@@ -226,11 +265,37 @@ static int plugin_panels_current(const GuiPaneCfg *args)
     return GUI_PANE_NONE;
 }
 
-// a press on a row sends its command to its plugin. Nothing opens a file
+// A press on a row sends its command to its plugin. The pane takes the keys where the press gives a field the keys, as
+// database.c takes them. Nothing opens a file
 static int plugin_panels_press(const GuiPaneCfg *args)
 {
-    (void)EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = args->row, .source = CLI_SCRIPTS_PRESS_ROW);
+    int keys = 0;
+    (void)EMBED_CALL(cli_scripts_panels.press, CliScriptsPanelsCfg, .at = args->row, .source = CLI_SCRIPTS_PRESS_ROW,
+                     .keys_out = &keys);
+    if (args->pane != NULL)
+    {
+        args->pane->keys = keys;
+    }
     return 0;
+}
+
+// text typed goes into the field that has the keys
+static int plugin_panels_text(const GuiPaneCfg *args)
+{
+    EMBED_CALL(cli_scripts_panels.type, CliScriptsPanelsCfg, .text = args->text, .size = args->length);
+    return 1;
+}
+
+// a key goes to the field that has the keys, and Escape lets the keys go where the field does not take it
+static int plugin_panels_key(const GuiPaneCfg *args)
+{
+    const int taken = EMBED_CALL(cli_scripts_panels.key, CliScriptsPanelsCfg, .name = args->name);
+    if (!taken && cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
+    {
+        args->pane->keys = 0;
+        return 1;
+    }
+    return taken;
 }
 
 // Return the name of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
@@ -275,4 +340,6 @@ const GuiPaneTable gui_plugin_panels_table = {
     .row_draw = plugin_panels_row_draw,
     .current = plugin_panels_current,
     .press = plugin_panels_press,
+    .text = plugin_panels_text,
+    .key = plugin_panels_key,
 };

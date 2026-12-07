@@ -17,19 +17,13 @@ const FILTERS = {
   current: "Current File",
 };
 
-// The issues the server published, by file URI.
-const issues = new Map();
-
-// The filter that the panel shows findings by.
-let filter = "all";
-
 // The impact severities the protocol numbers, by number.
 const IMPACTS = ["Info", "Low", "Medium", "High", "Blocker"];
 
 orior.server.on("textDocument/publishDiagnostics", ({ uri, diagnostics }) => {
-  issues.set(uri, diagnostics ?? []);
+  sonar.issues.set(uri, diagnostics ?? []);
   if (!(diagnostics ?? []).length) {
-    issues.delete(uri);
+    sonar.issues.delete(uri);
   }
 });
 
@@ -49,7 +43,7 @@ orior.server.on("sonarlint/publishDependencyRisks", ({ uri, diagnostics }) => {
 function everyFinding() {
   const all = [];
   for (const [type, map] of [
-    ["issue", issues],
+    ["issue", sonar.issues],
     ["hotspot", sonar.hotspots],
     ["taint", sonar.taints],
     ["risk", sonar.risks],
@@ -66,22 +60,23 @@ function everyFinding() {
 // Whether a finding shows under the filter.
 async function filtered({ uri, finding }, active) {
   const data = finding.data ?? {};
-  if (filter === "fixable") {
+  if (sonar.filter === "fixable") {
     return Boolean(data.hasQuickFix || data.isAiCodeFixable);
   }
-  if (filter === "open") {
+  if (sonar.filter === "open") {
     return openInEditor(uri);
   }
-  if (filter === "high") {
+  if (sonar.filter === "high") {
     return data.impactSeverity === 3 || data.impactSeverity === 4;
   }
-  if (filter === "current") {
+  if (sonar.filter === "current") {
     return active !== null && (await treePathOf(uri)) === active;
   }
   return true;
 }
 
-// The row of a finding: what it says, its rule, its place, and what the reader can do with it.
+// The row of a finding: what it says, its type and rule, and its place. A press shows it, and the panel's head then
+// holds what the reader can do with it.
 async function findingRow({ type, uri, finding }, at) {
   const data = finding.data ?? {};
   const place = finding.range?.start ?? { line: 0, character: 0 };
@@ -90,75 +85,100 @@ async function findingRow({ type, uri, finding }, at) {
     data.status !== undefined && type === "hotspot"
       ? ` | ${["To review", "Acknowledged", "Fixed", "Safe"][data.status] ?? data.status}`
       : "";
-  const actions = [button("Show", "finding-show", String(at))];
+  const impact = data.impactSeverity === undefined ? "" : " | " + (IMPACTS[data.impactSeverity] ?? "");
+  return item({
+    name: finding.message?.value ?? finding.message,
+    status: `${path} Ln ${place.line + 1}, Col ${place.character}`,
+    detail: `${TYPES[type]}${impact}${status} (${finding.code ?? "unknown"})`,
+    command: "finding-show",
+    value: at,
+  });
+}
+
+// The actions of the finding that the reader chose last, by its type.
+function findingActions() {
+  const one = listedFinding(sonar.selected);
+  if (!one) {
+    return [];
+  }
+  const { type, finding } = one;
+  const at = sonar.selected;
+  const actions = [action("Show", "finding-show", at)];
   if (type === "issue" || type === "taint") {
-    actions.push(button("Actions", "finding-actions", String(at)));
+    actions.push(action("Actions", "finding-actions", at));
   }
   if (type === "taint") {
-    actions.push(
-      button("Resolve", "finding-resolve", String(at)),
-      button("Open on Server", "finding-browse", String(at)),
-    );
+    actions.push(action("Resolve", "finding-resolve", at), action("Open on Server", "finding-browse", at));
   }
   if (type === "hotspot") {
-    actions.push(button("Change Status", "hotspot-status", String(at)));
-    if (finding.source === "Remote_Hotspot" || data.serverIssueKey) {
-      actions.push(button("Review on Server", "hotspot-browse", String(at)));
+    actions.push(action("Change Status", "hotspot-status", at));
+    if (finding.source === "Remote_Hotspot" || finding.data?.serverIssueKey) {
+      actions.push(action("Review on Server", "hotspot-browse", at));
     }
   }
   if (type === "risk") {
-    actions.push(button("Change Status", "risk-status", String(at)));
+    actions.push(action("Change Status", "risk-status", at));
   }
-  const impact = data.impactSeverity === undefined ? "" : " | " + (IMPACTS[data.impactSeverity] ?? "");
-  return `<tr><td>${escaped(finding.message?.value ?? finding.message)}<br><span class="quiet">${escaped(TYPES[type])}${impact}${status} (${escaped(finding.code ?? "unknown")})</span></td><td>${escaped(path)}<br><span class="quiet">Ln ${place.line + 1}, Col ${place.character}</span></td><td>${actions.join("")}</td></tr>`;
+  return actions;
 }
 
-// The findings listed, as the panel numbers them.
-let listed = [];
-
-// The findings panel: those of the filter, new code's apart from the older where the tree focuses on
-// new code.
+// The findings panel: the filters as its tabs, and the findings of the filter. Where the tree focuses on new code,
+// the new code's findings stand apart from the older. The finding that the reader chose heads the rows, and its
+// actions the head.
 async function drawFindings() {
   const active = await orior.editor.active().catch(() => null);
   const every = everyFinding();
   const passed = await Promise.all(every.map((one) => filtered(one, active)));
   const all = every.filter((one, at) => passed[at]);
-  listed = all;
+  const before = listedFinding(sonar.selected);
+  sonar.listed = all;
+  sonar.selected = before ? all.findIndex((one) => one.uri === before.uri && sameFinding(one, before)) : -1;
+  if (sonar.selected < 0) {
+    sonar.selected = null;
+  }
   const section = async (title, part) =>
-    part.length
-      ? `<h2>${escaped(title)}</h2><table>${(await Promise.all(part.map((one) => findingRow(one, listed.indexOf(one))))).join("")}</table>`
-      : "";
+    part.length ? [heading(title), ...(await Promise.all(part.map((one) => findingRow(one, all.indexOf(one)))))] : [];
   let body;
   if (sonar.settings?.focusOnNewCode) {
-    body =
-      (await section(
+    body = [
+      ...(await section(
         "New code",
         all.filter((one) => one.finding.data?.isOnNewCode),
-      )) +
-      (await section(
+      )),
+      ...(await section(
         "Older code",
         all.filter((one) => !one.finding.data?.isOnNewCode),
-      ));
+      )),
+    ];
   } else {
     body = await section(`${all.length} findings`, all);
   }
-  const filters = Object.entries(FILTERS)
-    .map(([id, label]) => button(id === filter ? `${label} (displayed)` : label, "findings-filter", id))
-    .join("");
-  await displayed(
-    "findings",
-    `<h1>Findings</h1><div class="row">${filters}${button("Refresh", "findings-filter", filter)}</div>${body || '<p class="quiet">No findings.</p>'}`,
+  const chosen = listedFinding(sonar.selected);
+  const head = chosen ? [heading(chosen.finding.message?.value ?? chosen.finding.message, TYPES[chosen.type])] : [];
+  await displayed("findings", {
+    tabs: Object.entries(FILTERS).map(([id, label]) => action(label, "findings-filter", id, id === sonar.filter)),
+    actions: [action("Refresh", "findings-filter", sonar.filter), ...findingActions()],
+    rows: [...head, ...(body.length ? body : prose("No findings."))],
+  });
+}
+
+// Whether two findings are the one finding: the same type, place and message.
+function sameFinding(one, other) {
+  return (
+    one.type === other.type &&
+    JSON.stringify(one.finding.range) === JSON.stringify(other.finding.range) &&
+    JSON.stringify(one.finding.message) === JSON.stringify(other.finding.message)
   );
 }
 
 onPressed("findings-filter", async (value) => {
-  filter = FILTERS[value] ? value : "all";
+  sonar.filter = FILTERS[value] ? value : "all";
   await drawFindings();
 });
 
 // A finding listed in the panel, by the number that lists it.
 function listedFinding(value) {
-  return listed[Number(value)] ?? null;
+  return value === null || value === undefined ? null : (sonar.listed[Number(value)] ?? null);
 }
 
 // A command of the server's run, its failure logged.
@@ -168,6 +188,8 @@ async function serverCommand(command, ...args) {
     .catch((error) => logged(`${command}: ${error.message}`));
 }
 
+// A finding shown: its file opened at it, and what the server tells of it, its flows and its rule. The finding becomes
+// the reader's choice, and its actions go to the panel's head.
 onPressed("finding-show", async (value) => {
   const one = listedFinding(value);
   if (!one) {
@@ -177,6 +199,10 @@ onPressed("finding-show", async (value) => {
   const data = finding.data ?? {};
   const place = finding.range?.start ?? { line: 0, character: 0 };
   const path = await treePathOf(uri);
+  if (sonar.selected !== Number(value)) {
+    sonar.selected = Number(value);
+    await drawFindings();
+  }
   if (path !== null && type !== "risk") {
     await orior.open(path, place.line, place.character);
   }
@@ -189,7 +215,7 @@ onPressed("finding-show", async (value) => {
         .request("sonarlint/getHotspotDetails", { hotspotId: data.entryKey, fileUri: uri })
         .catch(() => null);
       if (details) {
-        await drawRule({ ...details, isHotspot: true });
+        await ruleShown({ ...details, isHotspot: true });
       }
     } else {
       await orior.server.notify("sonarlint/showHotspotRuleDescription", { hotspotId: data.entryKey, fileUri: uri });
@@ -212,10 +238,7 @@ onPressed("finding-actions", async (value) => {
   if (path !== null) {
     const place = one.finding.range?.start ?? { line: 0, character: 0 };
     await orior.open(path, place.line, place.character);
-    await displayed(
-      "ask",
-      `<p>${escaped(path)} is open at the finding: Quick Fix there lists what SonarQube offers for it.</p>`,
-    );
+    await told(`${path} is open at the finding: Quick Fix there lists what SonarQube offers for it.`);
   }
 });
 
@@ -241,21 +264,14 @@ function connectionOfTree() {
   return sonar.settings?.connectedMode?.project?.connectionId ?? null;
 }
 
-// The places of an issue or hotspot: the file and line of each location, by flow, each a link to it. Also marks laid
-// out on the lines that they fall on. What the panel adds after a location: that its file is absent, or that its code
-// changed.
-function locationNote(location) {
-  if (location.exists === false) {
-    return ' <span class="fail">(file missing)</span>';
-  }
-  return location.codeMatches === false ? ' <span class="quiet">(code changed)</span>' : "";
-}
-
 // The path in the tree of a location, or null where it is outside the tree.
 function locationPath(location) {
   return location.uri ? treePathOf(location.uri) : orior.tree.relative(location.filePath).catch(() => null);
 }
 
+// The places of an issue or hotspot: the file and line of each location, by flow, a press on each opening it. Also
+// marks laid out on the lines that they fall on. A location whose file is absent fails, and a location whose code
+// changed says so.
 async function drawLocations(issue) {
   sonar.located = issue;
   const flows = issue.flows ?? [];
@@ -267,16 +283,19 @@ async function drawLocations(issue) {
       list.push({ line, text: (label + " " + (location.message ?? "")).trim() });
       marks.set(path, list);
     }
-    const where = path ?? location.filePath;
-    let named = escaped(where);
-    if (path !== null) {
-      named = linked(
-        where + ":" + (line + 1),
-        "location-open",
-        path + "\n" + line + "\n" + (location.textRange?.startLineOffset ?? 0),
-      );
+    const where = path === null ? location.filePath : `${path}:${line + 1}`;
+    let note = location.codeMatches === false ? "(code changed)" : "";
+    if (location.exists === false) {
+      note = "(file missing)";
     }
-    return `<li>${named} ${escaped(location.message ?? "")}${locationNote(location)}</li>`;
+    return item({
+      name: `${label} ${where}`.trim(),
+      status: note,
+      detail: location.message ?? "",
+      failed: location.exists === false,
+      command: path === null ? "" : "location-open",
+      value: path === null ? null : { path, line, column: location.textRange?.startLineOffset ?? 0 },
+    });
   };
   const first = {
     uri: issue.fileUri,
@@ -291,23 +310,22 @@ async function drawLocations(issue) {
   const paths = await Promise.all([first, ...ordered.flat()].map(locationPath));
   const main = place(first, "", paths[0]);
   let next = 1;
-  const sections = ordered.map((locations, at) => {
+  const sections = ordered.flatMap((locations, at) => {
     const prefix = flows.length > 1 ? at + 1 + "." : "";
     const items = locations.map((location, inner) => {
-      const item = place(location, prefix + (inner + 1), paths[next]);
+      const row = place(location, prefix + (inner + 1), paths[next]);
       next += 1;
-      return item;
+      return row;
     });
-    const title = flows.length > 1 ? "Flow " + (at + 1) : "Locations";
-    return `<h3>${title}</h3><ol>${items.join("")}</ol>`;
+    return [heading(flows.length > 1 ? "Flow " + (at + 1) : "Locations"), ...items];
   });
   await Promise.all([...marks].map(([path, list]) => orior.marks.set(path, list)));
   sonar.markedPaths = [...marks.keys()];
-  const created = issue.creationDate ? " | " + escaped(issue.creationDate) : "";
-  await displayed(
-    "locations",
-    `<h1>${escaped(issue.message)}</h1><p class="quiet">${escaped(issue.ruleKey)}${created}</p><ul>${main}</ul>${sections.join("")}${button("Clear", "locations-clear")}`,
-  );
+  const created = issue.creationDate ? " | " + issue.creationDate : "";
+  await displayed("locations", {
+    actions: [action("Clear", "locations-clear")],
+    rows: [heading(issue.message, `${issue.ruleKey}${created}`), main, ...sections],
+  });
   if (issue.shouldOpenRuleDescription) {
     await serverCommand("SonarLint.OpenStandaloneRuleDesc", issue.ruleKey);
   }
@@ -323,6 +341,8 @@ orior.server.on("sonarlint/showIssue", async (issue) => {
   await drawLocations(issue);
 });
 
+// A hotspot that the server opens: its file opened at it, and its rule's risk, its exposure and its fix in the rule's
+// panel.
 orior.server.on("sonarlint/showHotspot", async (hotspot) => {
   const path = await orior.tree.relative(hotspot.ideFilePath).catch(() => null);
   const line = Math.max(0, (hotspot.textRange?.startLine ?? 1) - 1);
@@ -330,15 +350,27 @@ orior.server.on("sonarlint/showHotspot", async (hotspot) => {
     await orior.open(path, line, hotspot.textRange?.startLineOffset ?? 0);
   }
   const rule = hotspot.rule ?? {};
-  await displayed(
-    "rule",
-    `<h1>${escaped(rule.name)} (${escaped(rule.key)})</h1><p>${escaped(hotspot.message)}</p><p class="quiet">${escaped(rule.securityCategory)} | ${escaped(["High", "Medium", "Low"][rule.vulnerabilityProbability] ?? rule.vulnerabilityProbability)} probability | ${escaped(hotspot.status)} | ${escaped(hotspot.author)}</p><h2>What's the risk?</h2>${rule.riskDescription ?? ""}<h2>Are you at risk?</h2>${rule.vulnerabilityDescription ?? ""}<h2>How can you fix it?</h2>${rule.fixRecommendations ?? ""}`,
-  );
+  const probability = ["High", "Medium", "Low"][rule.vulnerabilityProbability] ?? rule.vulnerabilityProbability;
+  sonar.rule = null;
+  await displayed("rule", {
+    rows: [
+      heading(rule.name, rule.key),
+      ...prose(hotspot.message),
+      heading("", `${rule.securityCategory} | ${probability} probability | ${hotspot.status} | ${hotspot.author}`),
+      heading("What's the risk?"),
+      ...htmlRows(rule.riskDescription),
+      heading("Are you at risk?"),
+      ...htmlRows(rule.vulnerabilityDescription),
+      heading("How can you fix it?"),
+      ...htmlRows(rule.fixRecommendations),
+    ],
+  });
 });
 
 onPressed("location-open", async (value) => {
-  const [path, line, col] = String(value).split("\n");
-  await orior.open(path, Number(line), Number(col));
+  if (value?.path) {
+    await orior.open(String(value.path), Number(value.line) || 0, Number(value.column) || 0);
+  }
 });
 
 // The locations displayed cleared, and their marks taken off.

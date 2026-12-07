@@ -645,7 +645,7 @@ int cli_scripts_ask(const CliScriptsCfg *args)
         return 0;
     }
     static const char *const s_sources[3] = {"command", "event", "server"};
-    const unsigned long long params_capacity = args->length + (CLI_PATH_MAX_LEN * 2ULL);
+    const unsigned long long params_capacity = args->length + args->fields_length + (CLI_PATH_MAX_LEN * 2ULL);
     char *const asked_text = g_platform_guard->temporary_buf_alloc(params_capacity, g_cli_scripts_owner);
     VerbaLinea params = mmgr_line_over(asked_text, (asked_text != NULL) ? params_capacity : 0ULL);
     mmgr_line_put(&params, "{\"source\":\"");
@@ -656,6 +656,11 @@ int cli_scripts_ask(const CliScriptsCfg *args)
                .length = cellul.len(&(CatenaFinitaCfg){.src = args->name, .cap = CLI_PATH_MAX_LEN}));
     mmgr_line_put(&params, ",\"value\":");
     mmgr_line_put_n(&params, (args->length > 0ULL) ? args->value : "null", (args->length > 0ULL) ? args->length : 4ULL);
+    if (args->fields_length > 0ULL)
+    {
+        mmgr_line_put(&params, ",\"fields\":");
+        mmgr_line_put_n(&params, args->fields, args->fields_length);
+    }
     mmgr_line_put(&params, "}");
     ScriptsResources resources = {CLI_SCRIPTS_MEMORY_MIB << 20u, CLI_SCRIPTS_CPU_PERCENT,
                                   CLI_SCRIPTS_ASK_SECONDS * 1000ULL};

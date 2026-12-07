@@ -650,9 +650,6 @@ ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/orior.rc	2
 ui/gui/src/terminal.c	22
 ui/plugins/ghidra/FunctionsDisassembled.java	10
-ui/plugins/sonarqube/bindings.js	1
-ui/plugins/sonarqube/files.js	1
-ui/plugins/sonarqube/status.js	3
 ui/query/src/learn/tables_internal.h	1
 ui/query/src/runs/leaves.c	1
 ui/test/docker/windows/Dockerfile	3

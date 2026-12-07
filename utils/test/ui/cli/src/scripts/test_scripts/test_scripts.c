@@ -7,7 +7,8 @@
 // Its cases come from the first suites test_scripts and test_scripts_server.
 //
 // test_scripts.c: the hosts of the script plugins, with a plugin of the test's own in a fresh ORIOR_HOME. An ask starts
-// the host and answers. The state that the plugin keeps comes back after a stop, and an unknown command fails.
+// the host and answers. The state that the plugin keeps comes back after a stop, and an unknown command fails. A
+// command gets the fields of its ask, and an empty object where the ask has none.
 //
 // A read of a file outside reads, or of a right that the reader refused, fails. A read or a write that the reader
 // allowed reads or writes the file. A read of a right with no answer waits on the question. The tree's files are those
@@ -29,7 +30,7 @@
 
 // The plugin's code: a count that it keeps, and a growth past its memory. A read of a file that reads lists, and a
 // read of a file that it does not list. A write of a file that writes lists. The tree's files in order, and the path
-// in the tree of a whole path.
+// in the tree of a whole path. The value and the fields of an ask.
 //
 // A secret kept and then read, a secret forgotten and then read, and a secret of a key that secrets does not list. The
 // plugin's own settings read, written and read again. Each call answers what it got, or 'refused'
@@ -43,6 +44,7 @@ static const char s_code[] =
     "return 'written'; }));\n"
     "orior.commands.on('files', async () => (await orior.tree.files()).sort());\n"
     "orior.commands.on('relative', (path) => orior.tree.relative(path));\n"
+    "orior.commands.on('fields', (value, fields) => ({ value, fields }));\n"
     "orior.commands.on('store', (value) => tried(async () => { await orior.secrets.write('token', value); "
     "return orior.secrets.read('token'); }));\n"
     "orior.commands.on('forget', () => tried(async () => { await orior.secrets.write('token', null); "
@@ -317,6 +319,23 @@ void test_an_unknown_command_fails(void)
     TEST_ASSERT_FALSE(counter_asked("none", "null"));
 }
 
+void test_a_command_gets_the_fields_of_its_ask_and_an_empty_object_where_the_ask_has_none(void)
+{
+    counter_written();
+    VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
+    VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
+    static const char s_fields[] = "{\"url\":\"a\",\"token\":\"b\"}";
+    const int asked = EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = "counter", .source = CLI_SCRIPTS_COMMAND,
+                                 .name = "fields", .value = "1", .length = 1ULL, .fields = s_fields,
+                                 .fields_length = sizeof(s_fields) - 1u, .answer = &answer, .err_msg = &why);
+    (void)mmgr_line_finish(&answer);
+    (void)mmgr_line_finish(&why);
+    TEST_ASSERT_TRUE_MESSAGE(asked, s_why);
+    TEST_ASSERT_EQUAL_STRING("{\"value\":1,\"fields\":{\"url\":\"a\",\"token\":\"b\"}}", s_answer);
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("fields", "2"), s_why);
+    TEST_ASSERT_EQUAL_STRING("{\"value\":2,\"fields\":{}}", s_answer);
+}
+
 void test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again(void)
 {
     TEST_ASSERT_FALSE(counter_asked("grow", "null"));
@@ -497,6 +516,7 @@ void test_a_stop_ends_the_plugins_server(void)
 
 static const char *const s_fixture_scripts[] = {
     "test_a_child_of_a_program_that_a_plugin_started_runs_in_the_programs_box",
+    "test_a_command_gets_the_fields_of_its_ask_and_an_empty_object_where_the_ask_has_none",
     "test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again",
     "test_a_path_outside_the_tree_gives_null",
     "test_a_program_that_starts_does_not_list_is_refused",

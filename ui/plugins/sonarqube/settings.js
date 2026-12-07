@@ -107,51 +107,132 @@ function machineArguments() {
     .filter((one, at, all) => all.indexOf(one) === at);
 }
 
-// The settings panel: each setting a field, written as the reader saves it.
-async function drawSettings() {
-  const settings = sonar.settings ?? (await settingsRead());
-  const text = (name, label, value, about) =>
-    `<label>${escaped(label)}<br><input name="${name}" value="${escaped(value ?? "")}" size="60"><br><span class="quiet">${escaped(about)}</span></label>`;
-  const check = (name, label, value) =>
-    `<label><input type="checkbox" name="${name}"${value ? " checked" : ""}> ${escaped(label)}</label>`;
-  await displayed(
-    "settings",
-    `<h1>SonarQube settings</h1><form>
-${check("automaticAnalysis", "Analyze files as they open and change", settings.automaticAnalysis)}
-${check("focusOnNewCode", "Focus on new code", settings.focusOnNewCode)}
-${check("verbose", "Verbose logging in the output", settings.output.showVerboseLogs)}
-${text("analysisExcludesStandalone", "Files excluded from analysis", settings.analysisExcludesStandalone, "Globs, separated by commas, of files left out of analysis while the tree is bound to no project.")}
-${text("testFilePattern", "Test files", settings.testFilePattern, "A glob of the files analysed as tests.")}
-${text("pathToCompileCommands", "Compilation database", settings.pathToCompileCommands, "The path to compile_commands.json for C and C++ analysis.")}
-${text("pathToNodeExecutable", "Node.js", settings.pathToNodeExecutable, "The Node.js program JavaScript and TypeScript are analysed with; the one on the path where none is named.")}
-${text("vmargs", "Java arguments", settings.ls.vmargs, "Arguments the language server's Java starts with, as -Xmx1024m; taken as the server starts again.")}
-<label>Analyzer properties<br><textarea name="analyzerProperties">${escaped(settings.analyzerProperties ? JSON.stringify(settings.analyzerProperties, null, 2) : "")}</textarea><br><span class="quiet">A JSON object of properties passed to the analyzers.</span></label>
-<label>Rules<br><textarea name="rules">${escaped(JSON.stringify(settings.rules, null, 2))}</textarea><br><span class="quiet">Each rule's key and its <code>level</code>, on or off, and its <code>parameters</code>.</span></label>
-${button("Save", "settings-save")}${button("Start the Server Again", "settings-restart")}</form>`,
-  );
+// The settings that the panel turns on and off, each by its name in the draft, with its label.
+const CHOICES = [
+  ["automaticAnalysis", "Analyze files as they open and change"],
+  ["focusOnNewCode", "Focus on new code"],
+  ["verbose", "Verbose logging in the output"],
+];
+
+// The draft of the choices, from the settings.
+function draftOf(settings) {
+  return {
+    automaticAnalysis: Boolean(settings.automaticAnalysis),
+    focusOnNewCode: Boolean(settings.focusOnNewCode),
+    verbose: Boolean(settings.output.showVerboseLogs),
+  };
 }
 
-// A field of the settings panel read as JSON, `fallback` where it is empty or no JSON.
-function jsonField(text, fallback) {
-  try {
-    return String(text ?? "").trim() ? JSON.parse(text) : fallback;
-  } catch {
-    return fallback;
-  }
+// The fields of an object of the settings: a field for each of its keys under `prefix`, its text the value's. The
+// text is the value itself where `json` is false, and its JSON where it is true. Then comes an empty field `prefix`
+// of the label `label`, for a JSON object of more keys.
+function objectFields(prefix, label, object, json, fields) {
+  const rows = Object.entries(object ?? {}).map(([key, value]) => {
+    const name = `${prefix}:${key}`;
+    return field(name, key, fields[name] ?? (json ? JSON.stringify(value) : String(value)), "settings-save");
+  });
+  return [...rows, field(prefix, label, fields[prefix] ?? "", "settings-save")];
 }
+
+// The object that the fields under `prefix` give: each key's text, read as JSON where `json`. A key of empty text
+// stays out, and the keys of the JSON object of the field `prefix` go in. A text that is no JSON keeps the key's
+// value of `before`.
+function objectFromFields(prefix, fields, before, json) {
+  const read = (text, fallback) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return fallback;
+    }
+  };
+  const object = {};
+  for (const [name, text] of Object.entries(fields)) {
+    if (!name.startsWith(`${prefix}:`) || !String(text).trim()) {
+      continue;
+    }
+    const key = name.slice(prefix.length + 1);
+    object[key] = json ? read(text, before?.[key]) : String(text);
+  }
+  const added = String(fields[prefix] ?? "").trim() ? read(fields[prefix], {}) : {};
+  return { ...object, ...(added !== null && typeof added === "object" && !Array.isArray(added) ? added : {}) };
+}
+
+// The settings panel: a row for each choice, a field for each text, and Save. The text of `fields` stays in its field
+// where the caller gives it.
+async function drawSettings(fields = {}) {
+  const settings = sonar.settings ?? (await settingsRead());
+  sonar.draft ??= draftOf(settings);
+  const text = (name, label, value, about) => [
+    field(name, label, fields[name] ?? value ?? "", "settings-save"),
+    ...prose(about),
+  ];
+  const choices = CHOICES.map(([name, label]) =>
+    item({ name: label, status: sonar.draft[name] ? "On" : "Off", command: "settings-choice", value: name }),
+  );
+  await displayed("settings", {
+    actions: [action("Save", "settings-save"), action("Start the Server Again", "settings-restart")],
+    rows: [
+      heading("SonarQube settings"),
+      ...choices,
+      ...text(
+        "analysisExcludesStandalone",
+        "Files excluded from analysis",
+        settings.analysisExcludesStandalone,
+        "Globs, separated by commas, of files left out of analysis while the tree is bound to no project.",
+      ),
+      ...text("testFilePattern", "Test files", settings.testFilePattern, "A glob of the files analysed as tests."),
+      ...text(
+        "pathToCompileCommands",
+        "Compilation database",
+        settings.pathToCompileCommands,
+        "The path to compile_commands.json for C and C++ analysis.",
+      ),
+      ...text(
+        "pathToNodeExecutable",
+        "Node.js",
+        settings.pathToNodeExecutable,
+        "The Node.js program JavaScript and TypeScript are analysed with; the one on the path where none is named.",
+      ),
+      ...text(
+        "vmargs",
+        "Java arguments",
+        settings.ls.vmargs,
+        "Arguments the language server's Java starts with, as -Xmx1024m; taken as the server starts again.",
+      ),
+      heading("Analyzer properties"),
+      ...objectFields("analyzerProperties", "Analyzer properties", settings.analyzerProperties, false, fields),
+      ...prose("A JSON object of properties passed to the analyzers."),
+      heading("Rules"),
+      ...objectFields("rules", "Rules", settings.rules, true, fields),
+      ...prose("Each rule's key and its level, on or off, and its parameters."),
+    ],
+  });
+}
+
+onPressed("settings-choice", async (name, fields) => {
+  const settings = sonar.settings ?? (await settingsRead());
+  sonar.draft ??= draftOf(settings);
+  if (name in sonar.draft) {
+    sonar.draft[name] = !sonar.draft[name];
+  }
+  await drawSettings(fields);
+});
 
 onPressed("settings-save", async (value, fields) => {
   await settingsChanged((settings) => {
-    settings.automaticAnalysis = Boolean(fields.automaticAnalysis);
-    settings.focusOnNewCode = Boolean(fields.focusOnNewCode);
-    settings.output.showVerboseLogs = Boolean(fields.verbose);
+    const draft = sonar.draft ?? draftOf(settings);
+    settings.automaticAnalysis = draft.automaticAnalysis;
+    settings.focusOnNewCode = draft.focusOnNewCode;
+    settings.output.showVerboseLogs = draft.verbose;
     settings.analysisExcludesStandalone = String(fields.analysisExcludesStandalone ?? "");
     settings.testFilePattern = String(fields.testFilePattern ?? "");
     settings.pathToCompileCommands = String(fields.pathToCompileCommands ?? "") || null;
     settings.pathToNodeExecutable = String(fields.pathToNodeExecutable ?? "") || null;
     settings.ls.vmargs = String(fields.vmargs ?? "") || null;
-    settings.analyzerProperties = jsonField(fields.analyzerProperties, null);
-    settings.rules = jsonField(fields.rules, settings.rules);
+    const properties = objectFromFields("analyzerProperties", fields, settings.analyzerProperties, false);
+    settings.analyzerProperties = Object.keys(properties).length ? properties : null;
+    settings.rules = objectFromFields("rules", fields, settings.rules, true);
   });
+  sonar.draft = null;
   await drawSettings();
 });

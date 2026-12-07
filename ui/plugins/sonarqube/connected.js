@@ -41,107 +41,173 @@ function cloudBase(region) {
   return region === "US" ? "https://sonarqube.us" : "https://sonarcloud.io";
 }
 
-// How a connection last checked, as the panel shows it.
+// How a connection last checked, as the panel shows it, and whether the check failed.
 function checkState(check) {
   if (!check) {
-    return '<span class="quiet">Not checked</span>';
+    return { state: "Not checked", failed: false };
   }
-  if (check.success) {
-    return "Connected";
-  }
-  return '<span class="fail">' + escaped(check.reason ?? "Not connected") + "</span>";
+  return check.success
+    ? { state: "Connected", failed: false }
+    : { state: check.reason ?? "Not connected", failed: true };
 }
 
-// The panel of every connection, how each last checked, and the binding of the tree.
+// The panel of every connection, how each last checked, and the binding of the tree. A press on a connection chooses
+// it, and the panel's head then holds what the reader can do with it.
 async function drawConnections() {
   await settingsRead();
-  const rows = connections()
-    .map((one) => {
-      const state = checkState(sonar.checks.get(one.connectionId));
-      const where = one.cloud
-        ? `SonarQube Cloud ${escaped(one.region ?? "EU")}: ${escaped(one.organizationKey)}`
-        : `SonarQube Server: ${escaped(one.serverUrl)}`;
-      return `<tr><td>${escaped(connectionName(one))}<br><span class="quiet">${where}</span></td><td>${state}</td><td>${button("Edit", "connection-edit", one.connectionId)}${button("Check", "connection-check", one.connectionId)}${button("Remove", "connection-remove", one.connectionId)}</td></tr>`;
-    })
-    .join("");
+  const all = connections();
+  if (!all.some((one) => one.connectionId === sonar.connection)) {
+    sonar.connection = null;
+  }
+  const rows = all.map((one) => {
+    const { state, failed } = checkState(sonar.checks.get(one.connectionId));
+    const where = one.cloud
+      ? `SonarQube Cloud ${one.region ?? "EU"}: ${one.organizationKey}`
+      : `SonarQube Server: ${one.serverUrl}`;
+    return item({
+      name: connectionName(one),
+      status: state,
+      detail: where,
+      failed,
+      command: "connection-chosen",
+      value: one.connectionId,
+    });
+  });
+  const chosen = sonar.connection;
+  const connectionActions = chosen
+    ? [
+        action("Edit", "connection-edit", chosen),
+        action("Check", "connection-check", chosen),
+        action("Remove", "connection-remove", chosen),
+      ]
+    : [];
   const project = sonar.settings.connectedMode.project ?? {};
   const binding = project.projectKey
-    ? `<p>The tree is bound to <strong>${escaped(project.projectKey)}</strong> through ${escaped(project.connectionId)}.</p><div class="row">${button("Edit Binding", "binding-edit")}${button("Remove Binding", "binding-remove")}${button("Share Configuration", "binding-share")}</div>`
-    : `<p class="quiet">The tree is bound to no project.</p><div class="row">${button("Add Binding", "binding-edit")}${button("Bind Automatically", "binding-auto")}</div>`;
+    ? prose(`The tree is bound to ${project.projectKey} through ${project.connectionId}.`)
+    : prose("The tree is bound to no project.");
+  const bindingActions = project.projectKey
+    ? [
+        action("Edit Binding", "binding-edit"),
+        action("Remove Binding", "binding-remove"),
+        action("Share Configuration", "binding-share"),
+      ]
+    : [action("Add Binding", "binding-edit"), action("Bind Automatically", "binding-auto")];
   const newCode = [...sonar.newCode.values()][0];
-  const table = rows ? "<table>" + rows + "</table>" : '<p class="quiet">No connections.</p>';
-  let definition = "";
-  if (newCode) {
-    const unsupported = newCode.isSupported ? "" : ' <span class="quiet">(not supported)</span>';
-    definition = "<h2>New code</h2><p>" + escaped(newCode.newCodeDefinitionOrMessage) + unsupported + "</p>";
-  }
-  await displayed(
-    "connections",
-    `<h1>Connections</h1><div class="row">${button("Connect to SonarQube Server", "connection-new", "server")}${button("Connect to SonarQube Cloud", "connection-new", "cloud")}</div>${table}<h2>Binding</h2>${binding}${definition}`,
-  );
+  const definition = newCode
+    ? [
+        heading("New code"),
+        ...prose(`${newCode.newCodeDefinitionOrMessage}${newCode.isSupported ? "" : " (not supported)"}`),
+      ]
+    : [];
+  await displayed("connections", {
+    actions: [
+      action("Connect to SonarQube Server", "connection-new", "server"),
+      action("Connect to SonarQube Cloud", "connection-new", "cloud"),
+      ...connectionActions,
+      ...bindingActions,
+    ],
+    rows: [
+      heading("Connections"),
+      ...(rows.length ? rows : prose("No connections.")),
+      heading("Binding"),
+      ...binding,
+      ...definition,
+    ],
+  });
 }
 
-// The connection a form starts from: the fields given, the retained connection `id`, or none.
-function connectionStart(id, values) {
-  if (values) {
-    return connectionFromFields(values);
-  }
-  return id ? connectionOf(id) : null;
+onPressed("connection-chosen", async (id) => {
+  sonar.connection = sonar.connection === id ? null : id;
+  await drawConnections();
+});
+
+// The form that makes or edits a connection, as it starts: SonarQube Cloud where `cloud`, the connection `id` it edits,
+// its region and whether it notifies. The fields start from the connection, or from `values` where the caller gives
+// them.
+async function connectionFormed(cloud, id, values) {
+  const one = id ? connectionOf(id) : null;
+  sonar.form = {
+    cloud,
+    previous: id ?? null,
+    region: one?.region ?? "EU",
+    notifications: !one?.disableNotifications,
+  };
+  const token = one ? ((await orior.secrets.read(tokenKey(one)).catch(() => null)) ?? "") : "";
+  const fields = {
+    serverUrl: one?.serverUrl ?? "http://localhost:9000",
+    organizationKey: one?.organizationKey ?? "",
+    token,
+    connectionId: one?.connectionId ?? "",
+    ...values,
+  };
+  await drawConnection(null, fields);
 }
 
-// The token a form starts with: the field given, the token in the keychain, or none.
-async function tokenStart(one, values) {
-  if (values) {
-    return String(values.token ?? "");
-  }
-  if (!one) {
-    return "";
-  }
-  return (await orior.secrets.read(tokenKey(one)).catch(() => null)) ?? "";
+// The form of `sonar.form` drawn: a server's address, or a cloud organization and its region. Also its token, its
+// name, and whether it notifies. The fields hold the text of `fields`, and `message` tells what failed.
+async function drawConnection(message, fields) {
+  const form = sonar.form ?? { cloud: false, previous: null, region: "EU", notifications: true };
+  const product = form.cloud ? "SonarQube Cloud" : "SonarQube Server";
+  const where = form.cloud
+    ? [
+        field("organizationKey", "Organization key", fields.organizationKey ?? "", "connection-save"),
+        heading("Region"),
+        ...REGIONS.map((region) =>
+          item({
+            name: region,
+            status: region === form.region ? "(displayed)" : "",
+            command: "connection-region",
+            value: region,
+          }),
+        ),
+      ]
+    : [field("serverUrl", "Server URL", fields.serverUrl ?? "", "connection-save")];
+  await displayed("connection", {
+    actions: [
+      action("Save Connection", "connection-save"),
+      action("Generate Token", "connection-token"),
+      ...(form.cloud ? [action("List My Organizations", "connection-organizations")] : []),
+    ],
+    rows: [
+      heading(`${form.previous ? "Edit" : "New"} ${product} connection`),
+      ...(message ? failure(message) : []),
+      ...where,
+      field("token", "Token", fields.token ?? "", "connection-save", true),
+      field("connectionId", "Connection name", fields.connectionId ?? "", "connection-save"),
+      item({
+        name: `Receive notifications from ${product}`,
+        status: form.notifications ? "On" : "Off",
+        command: "connection-notifications",
+      }),
+    ],
+  });
 }
 
-// The fields of a form that name where a connection goes: a cloud organization and its region, or a server's address.
-function placeFields(cloud, one) {
-  if (!cloud) {
-    return `<label>Server URL<br><input name="serverUrl" value="${escaped(one?.serverUrl ?? "http://localhost:9000")}" size="50"></label>`;
+onPressed("connection-region", async (region, fields) => {
+  if (sonar.form && REGIONS.includes(region)) {
+    sonar.form.region = region;
   }
-  const chosenRegion = one?.region ?? "EU";
-  const options = REGIONS.map(
-    (region) => "<option" + (chosenRegion === region ? " selected" : "") + ">" + region + "</option>",
-  ).join("");
-  return `<label>Organization key<br><input name="organizationKey" value="${escaped(one?.organizationKey ?? "")}" size="40"></label><label>Region<br><select name="region">${options}</select></label>${button("List My Organizations", "connection-organizations")}`;
-}
+  await drawConnection(null, fields);
+});
 
-// The form that makes or edits a connection: a server's address, or a cloud organization and its region. Also its name,
-// its token, and whether it notifies, filled in from `values`, a form's fields, where the caller gives them.
-async function drawConnection(cloud, id, message, values) {
-  const one = connectionStart(id, values);
-  const token = await tokenStart(one, values);
-  const where = placeFields(cloud, one);
-  const failed = message ? '<p class="fail">' + escaped(message) + "</p>" : "";
-  await displayed(
-    "connection",
-    `<h1>${one ? "Edit" : "New"} ${cloud ? "SonarQube Cloud" : "SonarQube Server"} connection</h1>${failed}<form>
-<input type="hidden" name="cloud" value="${cloud ? "1" : ""}"><input type="hidden" name="previous" value="${escaped(id ?? "")}">
-${where}
-<label>Token<br><input name="token" type="password" value="${escaped(token)}" size="50"></label>${button("Generate Token", "connection-token")}
-<label>Connection name<br><input name="connectionId" value="${escaped(one?.connectionId ?? "")}" size="40"></label>
-<label><input type="checkbox" name="notifications"${one?.disableNotifications ? "" : " checked"}> Receive notifications from ${cloud ? "SonarQube Cloud" : "SonarQube Server"}</label>
-${button("Save Connection", "connection-save")}</form>`,
-  );
-}
+onPressed("connection-notifications", async (value, fields) => {
+  if (sonar.form) {
+    sonar.form.notifications = !sonar.form.notifications;
+  }
+  await drawConnection(null, fields);
+});
 
-// The connection a form holds, as the settings retain it.
+// The connection that the form holds, as the settings retain it.
 function connectionFromFields(fields) {
-  const cloud = Boolean(fields.cloud);
-  const base = { connectionId: String(fields.connectionId ?? "").trim(), disableNotifications: !fields.notifications };
-  if (cloud) {
+  const form = sonar.form ?? { cloud: false, region: "EU", notifications: true };
+  const base = { connectionId: String(fields.connectionId ?? "").trim(), disableNotifications: !form.notifications };
+  if (form.cloud) {
     const organizationKey = String(fields.organizationKey ?? "").trim();
     return {
       ...base,
       connectionId: base.connectionId || organizationKey,
       organizationKey,
-      region: REGIONS.includes(fields.region) ? fields.region : "EU",
+      region: REGIONS.includes(form.region) ? form.region : "EU",
     };
   }
   const serverUrl = withoutTrailingSlashes(String(fields.serverUrl ?? "").trim());
@@ -180,30 +246,26 @@ async function connectionSaved(one, token, previous) {
   return null;
 }
 
-onPressed("connection-new", (value) => drawConnection(value === "cloud", null));
+onPressed("connection-new", (value) => connectionFormed(value === "cloud", null));
 
 onPressed("connection-edit", (id) => {
   const one = connectionOf(id);
-  return one ? drawConnection(one.cloud, id) : drawConnections();
+  return one ? connectionFormed(one.cloud, id) : drawConnections();
 });
 
 onPressed("connection-save", async (value, fields) => {
   const one = connectionFromFields(fields);
   const token = String(fields.token ?? "");
   if (!(one.serverUrl || one.organizationKey) || !token) {
-    await drawConnection(
-      Boolean(fields.cloud),
-      fields.previous || null,
-      "A connection needs its address or organization, and a token",
-      fields,
-    );
+    await drawConnection("A connection needs its address or organization, and a token", fields);
     return;
   }
-  const failed = await connectionSaved(one, token, fields.previous || null);
+  const failed = await connectionSaved(one, token, sonar.form?.previous ?? null);
   if (failed) {
-    await drawConnection(Boolean(fields.cloud), fields.previous || null, failed, fields);
+    await drawConnection(failed, fields);
     return;
   }
+  sonar.form = null;
   await orior.panels.hide("connection");
   // a connection the shared configuration suggested binds the tree to the project it names
   const suggested = sonar.suggested;
@@ -219,13 +281,14 @@ onPressed("connection-token", async (value, fields) => {
   if (!(await started())) {
     return;
   }
-  const base = fields.cloud ? cloudBase(fields.region) : withoutTrailingSlashes(String(fields.serverUrl ?? "").trim());
+  const form = sonar.form ?? { cloud: false, region: "EU" };
+  const base = form.cloud ? cloudBase(form.region) : withoutTrailingSlashes(String(fields.serverUrl ?? "").trim());
   const answer = await orior.server.request("sonarlint/generateToken", { baseServerUrl: base }).catch((error) => {
     logged(`Token: ${error.message}`);
     return null;
   });
   if (answer?.token) {
-    await drawConnection(Boolean(fields.cloud), fields.previous || null, null, { ...fields, token: answer.token });
+    await drawConnection(null, { ...fields, token: answer.token });
   }
 });
 
@@ -233,19 +296,13 @@ onPressed("connection-organizations", async (value, fields) => {
   const token = String(fields.token ?? "");
   const found = token
     ? await orior.server
-        .request("sonarlint/listUserOrganizations", { token, region: fields.region ?? "EU" })
+        .request("sonarlint/listUserOrganizations", { token, region: sonar.form?.region ?? "EU" })
         .catch(() => [])
     : [];
-  const rows = (found ?? [])
-    .map(
-      (one) =>
-        `<li><code>${escaped(one.key)}</code> ${escaped(one.name)} <span class="quiet">${escaped(one.description ?? "")}</span></li>`,
-    )
-    .join("");
-  await displayed(
-    "ask",
-    rows ? `<h2>Your organizations</h2><ul>${rows}</ul>` : "<p>No organizations were found for this token.</p>",
-  );
+  const rows = (found ?? []).map((one) => item({ name: one.key, status: one.name, detail: one.description ?? "" }));
+  await displayed("ask", {
+    rows: rows.length ? [heading("Your organizations"), ...rows] : prose("No organizations were found for this token."),
+  });
 });
 
 onPressed("connection-check", async (id) => {
@@ -260,7 +317,14 @@ onPressed("connection-check", async (id) => {
 
 onPressed("connection-remove", async (id) => {
   const one = connectionOf(id);
-  if (!one || (await chosen(`Remove the connection ${connectionName(one)}?`, ["Remove"])) !== 0) {
+  if (one) {
+    await confirmed(`Remove the connection ${connectionName(one)}?`, [action("Remove", "connection-removed", id)]);
+  }
+});
+
+onConfirmed("connection-removed", async (id) => {
+  const one = connectionOf(id);
+  if (!one) {
     return;
   }
   await orior.secrets.write(tokenKey(one), null);
@@ -282,10 +346,14 @@ orior.server.on("sonarlint/reportConnectionCheckResult", (check) => {
 
 orior.server.on("sonarlint/notifyInvalidToken", async ({ connectionId }) => {
   sonar.checks.set(connectionId, { connectionId, success: false, reason: "The token is invalid" });
-  if ((await chosen(`Connection to '${connectionId}' failed: Please verify your token.`, ["Edit Connection"])) === 0) {
-    const one = connectionOf(connectionId);
-    await drawConnection(one?.cloud ?? false, connectionId);
-  }
+  await confirmed(`Connection to '${connectionId}' failed: Please verify your token.`, [
+    action("Edit Connection", "connection-repaired", connectionId),
+  ]);
+});
+
+onConfirmed("connection-repaired", async (id) => {
+  const one = connectionOf(id);
+  await connectionFormed(one?.cloud ?? false, one ? id : null);
 });
 
 orior.server.on("sonarlint/removeBindingsForDeletedConnections", (ids) =>
@@ -296,45 +364,74 @@ orior.server.on("sonarlint/removeBindingsForDeletedConnections", (ids) =>
   }),
 );
 
-orior.server.on("sonarlint/openConnectionSettings", (cloud) => drawConnection(Boolean(cloud), null));
+orior.server.on("sonarlint/openConnectionSettings", (cloud) => connectionFormed(Boolean(cloud), null));
 
-// A connection that the server asks for, as SonarQube opens an issue in the editor. The plugin makes it where the
-// reader trusts it, and its id is the answer.
-orior.server.on(
-  "sonarlint/assistCreatingConnection",
-  async ({ isSonarCloud, serverUrlOrOrganisationKey, token, region }) => {
-    const type = isSonarCloud ? "SonarQube Cloud organization" : "SonarQube Server instance";
-    const warning = isSonarCloud
-      ? ""
-      : " Letting SonarQube for IDE connect to an untrusted SonarQube Server instance is potentially dangerous. If you don't trust this server, we recommend canceling this action and manually setting up Connected Mode.";
-    const answer = await chosen(
-      `Do you trust this ${type}? Ensure that the requesting ${isSonarCloud ? "organization" : "server URL"} '${serverUrlOrOrganisationKey}' matches your ${type}.${warning}`,
-      [`Connect to this ${type}`],
-    );
-    if (answer !== 0) {
-      throw new Error("Automatic Connection setup was cancelled by the user");
-    }
-    const one = isSonarCloud
-      ? {
-          connectionId: serverUrlOrOrganisationKey,
-          disableNotifications: false,
-          organizationKey: serverUrlOrOrganisationKey,
-          region: REGIONS[region] ?? region ?? "EU",
-        }
-      : {
-          connectionId: serverUrlOrOrganisationKey,
-          disableNotifications: false,
-          serverUrl: serverUrlOrOrganisationKey,
-        };
-    const retained = token || (await orior.secrets.read(tokenKey(one)).catch(() => null));
-    if (!retained) {
-      await drawConnection(isSonarCloud, null, "Enter a token for this connection");
-      throw new Error("Automatic Connection setup cancelled; User will manually enter token");
-    }
-    const failed = await connectionSaved(one, retained, null);
-    if (failed) {
-      throw new Error(failed);
-    }
-    return { newConnectionId: one.connectionId };
-  },
-);
+// The connection that a request of the server names, as the settings would retain it.
+function assistedConnection({ isSonarCloud, serverUrlOrOrganisationKey, region }) {
+  return isSonarCloud
+    ? {
+        connectionId: serverUrlOrOrganisationKey,
+        disableNotifications: false,
+        organizationKey: serverUrlOrOrganisationKey,
+        region: REGIONS[region] ?? region ?? "EU",
+      }
+    : {
+        connectionId: serverUrlOrOrganisationKey,
+        disableNotifications: false,
+        serverUrl: serverUrlOrOrganisationKey,
+      };
+}
+
+// A connection that the server asks for, as SonarQube opens an issue in the editor. The answer goes at once: the id
+// of a connection that the settings hold to the same server or organization, or a refusal. A refusal shows the
+// question, and its action adds the connection for the next request.
+orior.server.on("sonarlint/assistCreatingConnection", async (request) => {
+  await settingsRead();
+  const { isSonarCloud, serverUrlOrOrganisationKey, token } = request;
+  const held = connections().find((one) =>
+    isSonarCloud ? one.organizationKey === serverUrlOrOrganisationKey : one.serverUrl === serverUrlOrOrganisationKey,
+  );
+  if (held) {
+    return { newConnectionId: held.connectionId };
+  }
+  sonar.assisted = { isSonarCloud: Boolean(isSonarCloud), serverUrlOrOrganisationKey, region: request.region };
+  sonar.assistedToken = token ?? null;
+  const type = isSonarCloud ? "SonarQube Cloud organization" : "SonarQube Server instance";
+  const warning = isSonarCloud
+    ? ""
+    : " Letting SonarQube for IDE connect to an untrusted SonarQube Server instance is potentially dangerous. If you don't trust this server, we recommend canceling this action and manually setting up Connected Mode.";
+  await confirmed(
+    `Do you trust this ${type}? Ensure that the requesting ${isSonarCloud ? "organization" : "server URL"} '${serverUrlOrOrganisationKey}' matches your ${type}.${warning}`,
+    [action(`Connect to this ${type}`, "connection-assisted")],
+  );
+  throw new Error("Automatic Connection setup was cancelled by the user");
+});
+
+// The connection that the server asked for, added. The call saves it with the token of the request or of the
+// keychain, or shows the form where neither holds one.
+onConfirmed("connection-assisted", async () => {
+  const assisted = sonar.assisted;
+  if (!assisted) {
+    return;
+  }
+  const one = assistedConnection(assisted);
+  const token = sonar.assistedToken || (await orior.secrets.read(tokenKey(one)).catch(() => null));
+  sonar.assisted = null;
+  sonar.assistedToken = null;
+  if (!token) {
+    sonar.form = { cloud: assisted.isSonarCloud, previous: null, region: one.region ?? "EU", notifications: true };
+    await drawConnection("Enter a token for this connection", {
+      serverUrl: one.serverUrl ?? "",
+      organizationKey: one.organizationKey ?? "",
+      token: "",
+      connectionId: one.connectionId,
+    });
+    return;
+  }
+  const failed = await connectionSaved(one, token, null);
+  if (failed) {
+    await told(failed, true);
+    return;
+  }
+  await drawConnections();
+});

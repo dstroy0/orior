@@ -17,11 +17,11 @@ const PALETTE = {
   rulesInactive: () => drawRules("off"),
   ruleByKey: () => drawRules(null, ""),
   connections: () => drawConnections(),
-  connectServer: () => drawConnection(false, null),
-  connectCloud: () => drawConnection(true, null),
+  connectServer: () => connectionFormed(false, null),
+  connectCloud: () => connectionFormed(true, null),
   bind: () => settingsRead().then(() => drawBinding(null)),
-  autobind: () => settingsRead().then(() => sonar.pressed["binding-auto"]()),
-  share: () => settingsRead().then(() => sonar.pressed["binding-share"]()),
+  autobind: () => settingsRead().then(() => bindingsSuggested()),
+  share: () => settingsRead().then(() => configurationShared()),
   compile: () => settingsRead().then(() => drawCompile(null)),
   newCode: () =>
     settingsChanged((settings) => {
@@ -55,7 +55,7 @@ for (const [id, run] of Object.entries(PALETTE)) {
       await run();
     } catch (error) {
       logged(`${id}: ${error.message}`);
-      await displayed("ask", `<p class="fail">${escaped(error.message)}</p>`);
+      await told(error.message, true);
     }
   });
 }

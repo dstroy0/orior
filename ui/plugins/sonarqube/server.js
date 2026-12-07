@@ -52,7 +52,7 @@ async function started() {
       logged("SonarQube for IDE started");
     } catch (error) {
       logged(`SonarQube for IDE did not start: ${error.message}`);
-      await displayed("ask", `<p class="fail">${escaped(error.message)}</p>`);
+      await told(error.message, true);
     } finally {
       sonar.starting = null;
     }
@@ -85,38 +85,16 @@ orior.server.on("window/logMessage", ({ type, message }) => logged(`${MESSAGE_TY
 orior.server.on("window/showMessage", async ({ type, message }) => {
   logged(`${MESSAGE_TYPES[type] ?? "Info"}: ${message}`);
   if (type === 1) {
-    await displayed("ask", `<p class="fail">${escaped(message)}</p>`);
+    await told(message, true);
   }
 });
 
-// The answers waited for of questions displayed, by the question's number.
-const waiting = new Map();
-let questions = 0;
-
-// A question displayed with an answer for each of `actions`, answered with the action pressed.
-function chosen(text, actions) {
-  questions += 1;
-  const number = questions;
-  const answered = new Promise((resolve) => waiting.set(number, resolve));
-  const answers = actions.map((action, at) => button(action, "answer", number + ":" + at)).join("");
-  void displayed(
-    "ask",
-    `<p>${escaped(text)}</p><div class="row">${answers}${button("Dismiss", "answer", number + ":-1")}</div>`,
-  );
-  return answered;
-}
-
-onPressed("answer", async (value) => {
-  const [number, at] = String(value).split(":").map(Number);
-  waiting.get(number)?.(at);
-  waiting.delete(number);
-  await orior.panels.hide("ask");
-});
-
-orior.server.on("window/showMessageRequest", async ({ message, actions }) => {
-  const titles = (actions ?? []).map((one) => one.title);
-  const at = await chosen(message, titles);
-  return at >= 0 ? actions[at] : null;
+// A message that asks the reader to choose an action. The window has one worker for the server's messages, and so the
+// plugin answers at once: it shows the message and chooses no action.
+orior.server.on("window/showMessageRequest", async ({ message }) => {
+  logged(`Info: ${message}`);
+  await told(message);
+  return null;
 });
 
 orior.server.on("window/workDoneProgress/create", () => null);
@@ -137,9 +115,8 @@ orior.server.on("sonarlint/browseTo", (address) => orior.browse(String(address))
 orior.server.on("sonarlint/showSonarLintOutput", () => drawOutput());
 
 orior.server.on("sonarlint/openJavaHomeSettings", () =>
-  displayed(
-    "ask",
-    "<p>SonarQube for IDE runs on the Java its toolchain carries: File, Toolchains, SonarQube for IDE, names the folder it is found in.</p>",
+  told(
+    "SonarQube for IDE runs on the Java its toolchain carries: File, Toolchains, SonarQube for IDE, names the folder it is found in.",
   ),
 );
 
@@ -156,22 +133,34 @@ orior.server.on("sonarlint/doNotShowMissingRequirementsMessageAgain", () =>
 );
 
 orior.server.on("sonarlint/showNotificationForFirstSecretsIssue", () =>
-  displayed(
-    "ask",
-    "<p>SonarQube for IDE detected some secrets in one of the open files. We strongly advise you to review those secrets and ensure they are not committed into repositories.</p>",
+  told(
+    "SonarQube for IDE detected some secrets in one of the open files. We strongly advise you to review those secrets and ensure they are not committed into repositories.",
   ),
 );
 
 orior.server.on("sonarlint/showSoonUnsupportedVersionMessage", async ({ doNotShowAgainId, text }) => {
   const quiet = sonar.settings?.quietVersions ?? [];
-  if (!quiet.includes(doNotShowAgainId) && (await chosen(text, ["Don't Show Again"])) === 0) {
-    await settingsChanged((settings) => {
-      settings.quietVersions = [...quiet, doNotShowAgainId];
-    });
+  if (!quiet.includes(doNotShowAgainId)) {
+    await confirmed(text, [action("Don't Show Again", "version-quiet", String(doNotShowAgainId))]);
   }
 });
 
+onConfirmed("version-quiet", (id) =>
+  settingsChanged((settings) => {
+    settings.quietVersions = [...(settings.quietVersions ?? []), id];
+  }),
+);
+
+// A certificate that the server does not trust. The answer goes at once: true where the reader trusted the
+// certificate before, by its SHA-256 fingerprint, and false where not. A false answer shows the certificate, and Trust
+// keeps its fingerprint for the next connection.
 orior.server.on("sonarlint/askSslCertificateConfirmation", async (certificate) => {
+  await (sonar.settings ? null : settingsRead());
+  const fingerprint = String(certificate.sha256Fingerprint ?? "");
+  if (fingerprint && (sonar.settings.trustedCertificates ?? []).includes(fingerprint)) {
+    return true;
+  }
+  sonar.certificate = fingerprint;
   const rows = [
     ["Issued to", certificate.issuedTo],
     ["Issued by", certificate.issuedBy],
@@ -180,15 +169,22 @@ orior.server.on("sonarlint/askSslCertificateConfirmation", async (certificate) =
     ["SHA-1", certificate.sha1Fingerprint],
     ["SHA-256", certificate.sha256Fingerprint],
     ["Truststore", certificate.truststorePath],
-  ]
-    .map(([name, value]) => `${name}: ${value}`)
-    .join("; ");
-  return (
-    (await chosen(`SonarQube for IDE found an untrusted server certificate. ${rows}. Trust it?`, [
-      "Trust",
-      "Don't trust",
-    ])) === 0
-  );
+  ].map(([name, value]) => heading(name, value));
+  await displayed("ask", {
+    rows: [...prose("SonarQube for IDE found an untrusted server certificate."), ...rows, ...prose("Trust it?")],
+    actions: fingerprint ? [action("Trust", "certificate-trust"), action("Don't trust", "ask-dismiss")] : [],
+  });
+  return false;
+});
+
+onConfirmed("certificate-trust", async () => {
+  const fingerprint = sonar.certificate;
+  sonar.certificate = null;
+  if (fingerprint) {
+    await settingsChanged((settings) => {
+      settings.trustedCertificates = [...(settings.trustedCertificates ?? []), fingerprint];
+    });
+  }
 });
 
 orior.server.on("sonarlint/getJavaConfig", () => null);
@@ -199,13 +195,20 @@ orior.server.on("sonarlint/didChangePluginStatuses", ({ pluginStatuses }) => {
   sonar.statuses = pluginStatuses ?? [];
 });
 
+// The rows of a line of the log. Its time is the name of its first row, and its text follows in lines of prose.
+function logRows(text) {
+  const parts = /^(\[[^\]]*\]) ([\s\S]*)$/.exec(text);
+  const lines = wrapped(parts ? parts[2] : text);
+  return lines.map((one, at) => heading(at === 0 && parts ? parts[1] : "", one));
+}
+
 // The output: the server's log, its lines last first.
 async function drawOutput() {
   const lines = sonar.log.slice(-1000).reverse();
-  await displayed(
-    "output",
-    `<h1>SonarQube output</h1>${button("Refresh", "output-refresh")}${button("Clear", "output-clear")}<pre>${escaped(lines.join("\n"))}</pre>`,
-  );
+  await displayed("output", {
+    actions: [action("Refresh", "output-refresh"), action("Clear", "output-clear")],
+    rows: [heading("SonarQube output"), ...lines.flatMap(logRows)],
+  });
 }
 
 onPressed("output-refresh", () => drawOutput());
