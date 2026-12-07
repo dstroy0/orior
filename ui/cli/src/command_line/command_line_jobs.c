@@ -88,7 +88,10 @@ int cli_tests_list(const CliCommandLineRootCtx *args)
             EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &work_state->json,
                        .node = tree, .out = &pretty, .indent = 2u, .sorted = 0);
         }
-        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = work_state->pretty,
+        // The tree holds at most 4 MiB of text and 131072 nodes, which the pretty form writes with a few bytes of
+        // indent each. Thus it always fits its 8 MiB
+        EMBED_CALL(cli_command_line_text_size_internal.out_line, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                   CliCommandLineTextSizeCtx, .text = work_state->pretty,
                    .size = mmgr_line_ok(&pretty) ? pretty.at : 0ULL);
         g_platform_guard->buf_release(work_state, g_cli_command_line_owner);
         return 0;
@@ -315,8 +318,9 @@ void cli_job_show(const CliCommandLineRootCtx *args)
         line.at = 0ULL;
         mmgr_line_put(&line, "  ");
         mmgr_line_put_n(&line, why, mmgr_line_ok(&err_msg) ? err_msg.at : 0ULL);
-        EMBED_CALL(cli_command_line_text_size_internal.out_line, CliCommandLineTextSizeCtx, .text = line_text,
-                   .size = mmgr_line_ok(&line) ? line.at : 0ULL);
+        // the reason's 4 KiB always fits the line's 64 KiB
+        EMBED_CALL(cli_command_line_text_size_internal.out_line, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                   CliCommandLineTextSizeCtx, .text = line_text, .size = mmgr_line_ok(&line) ? line.at : 0ULL);
     }
 }
 

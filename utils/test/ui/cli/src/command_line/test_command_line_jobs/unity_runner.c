@@ -7,13 +7,39 @@
 #include "ui/cli/src/command_line/commands.h"
 #include "ui/cli/src/comms/comms.h"
 #include "ui/cli/src/comms/interface.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/runs/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
+#include "ui/cli/src/tests/testing.h"
 #include "ui/cli/src/text/text.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_the_tests_list_each_by_its_id_and_line(void);
+extern void test_a_tree_with_no_test_says_so(void);
+extern void test_the_tests_list_as_json(void);
+extern void test_no_cell_for_the_json_list_says_so(void);
+extern void test_the_jobs_list_each_padded_to_the_longest_id_with_its_whole_about(void);
+extern void test_a_word_lists_the_jobs_whose_id_title_or_about_contains_it(void);
+extern void test_at_a_terminal_an_about_is_cut_to_the_width_or_left_out(void);
+extern void test_an_id_past_forty_eight_characters_pads_the_others_to_forty_eight(void);
+extern void test_a_line_past_its_room_is_written_empty(void);
+extern void test_the_jobs_list_stops_at_its_max(void);
+extern void test_no_cell_for_the_jobs_list_lists_none(void);
+extern void test_a_job_shows_its_title_file_about_values_and_runs(void);
+extern void test_a_job_with_no_about_or_values_shows_its_runs(void);
+extern void test_runs_that_do_not_show_say_why(void);
+extern void test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code(void);
+extern void test_a_run_that_ends_with_no_code_or_does_not_end_exits_with_none(void);
+extern void test_a_run_whose_values_or_start_fail_says_why(void);
+extern void test_a_test_whose_id_passes_its_line_is_written_empty(void);
+extern void test_tests_past_the_room_of_the_list_are_not_read(void);
+extern void test_a_terminal_narrower_than_the_ids_shows_no_about(void);
+extern void test_a_shown_line_past_its_room_is_written_empty(void);
+extern void test_a_value_or_its_choices_past_their_room_are_written_empty(void);
+extern void test_a_reason_past_its_room_is_written_empty(void);
+extern void test_a_run_line_past_its_room_is_written_empty(void);
 extern void test_a_run_at_the_terminal_exits_0(void);
 
 
@@ -84,6 +110,54 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/cli/src/command_line/test_command_line_jobs/test_command_line_jobs.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tests_list_each_by_its_id_and_line");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_with_no_test_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_tests_list_as_json");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_cell_for_the_json_list_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_jobs_list_each_padded_to_the_longest_id_with_its_whole_about");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_lists_the_jobs_whose_id_title_or_about_contains_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_at_a_terminal_an_about_is_cut_to_the_width_or_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_id_past_forty_eight_characters_pads_the_others_to_forty_eight");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_line_past_its_room_is_written_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_jobs_list_stops_at_its_max");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_cell_for_the_jobs_list_lists_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_job_shows_its_title_file_about_values_and_runs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_job_with_no_about_or_values_shows_its_runs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_runs_that_do_not_show_say_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_that_ends_with_no_code_or_does_not_end_exits_with_none");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_whose_values_or_start_fail_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_test_whose_id_passes_its_line_is_written_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_tests_past_the_room_of_the_list_are_not_read");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_terminal_narrower_than_the_ids_shows_no_about");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shown_line_past_its_room_is_written_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_value_or_its_choices_past_their_room_are_written_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_reason_past_its_room_is_written_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_line_past_its_room_is_written_empty");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_run_at_the_terminal_exits_0");
       UNITY_PRINT_EOL();
       return 0;
@@ -92,7 +166,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_command_line_jobs/test_command_line_jobs.c");
-  run_test(test_a_run_at_the_terminal_exits_0, "test_a_run_at_the_terminal_exits_0", 90);
+  run_test(test_the_tests_list_each_by_its_id_and_line, "test_the_tests_list_each_by_its_id_and_line", 313);
+  run_test(test_a_tree_with_no_test_says_so, "test_a_tree_with_no_test_says_so", 323);
+  run_test(test_the_tests_list_as_json, "test_the_tests_list_as_json", 329);
+  run_test(test_no_cell_for_the_json_list_says_so, "test_no_cell_for_the_json_list_says_so", 343);
+  run_test(test_the_jobs_list_each_padded_to_the_longest_id_with_its_whole_about, "test_the_jobs_list_each_padded_to_the_longest_id_with_its_whole_about", 358);
+  run_test(test_a_word_lists_the_jobs_whose_id_title_or_about_contains_it, "test_a_word_lists_the_jobs_whose_id_title_or_about_contains_it", 366);
+  run_test(test_at_a_terminal_an_about_is_cut_to_the_width_or_left_out, "test_at_a_terminal_an_about_is_cut_to_the_width_or_left_out", 384);
+  run_test(test_an_id_past_forty_eight_characters_pads_the_others_to_forty_eight, "test_an_id_past_forty_eight_characters_pads_the_others_to_forty_eight", 398);
+  run_test(test_a_line_past_its_room_is_written_empty, "test_a_line_past_its_room_is_written_empty", 406);
+  run_test(test_the_jobs_list_stops_at_its_max, "test_the_jobs_list_stops_at_its_max", 416);
+  run_test(test_no_cell_for_the_jobs_list_lists_none, "test_no_cell_for_the_jobs_list_lists_none", 433);
+  run_test(test_a_job_shows_its_title_file_about_values_and_runs, "test_a_job_shows_its_title_file_about_values_and_runs", 448);
+  run_test(test_a_job_with_no_about_or_values_shows_its_runs, "test_a_job_with_no_about_or_values_shows_its_runs", 465);
+  run_test(test_runs_that_do_not_show_say_why, "test_runs_that_do_not_show_say_why", 472);
+  run_test(test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code, "test_a_run_prints_its_lines_and_its_end_and_exits_with_its_code", 497);
+  run_test(test_a_run_that_ends_with_no_code_or_does_not_end_exits_with_none, "test_a_run_that_ends_with_no_code_or_does_not_end_exits_with_none", 515);
+  run_test(test_a_run_whose_values_or_start_fail_says_why, "test_a_run_whose_values_or_start_fail_says_why", 527);
+  run_test(test_a_test_whose_id_passes_its_line_is_written_empty, "test_a_test_whose_id_passes_its_line_is_written_empty", 557);
+  run_test(test_tests_past_the_room_of_the_list_are_not_read, "test_tests_past_the_room_of_the_list_are_not_read", 571);
+  run_test(test_a_terminal_narrower_than_the_ids_shows_no_about, "test_a_terminal_narrower_than_the_ids_shows_no_about", 587);
+  run_test(test_a_shown_line_past_its_room_is_written_empty, "test_a_shown_line_past_its_room_is_written_empty", 596);
+  run_test(test_a_value_or_its_choices_past_their_room_are_written_empty, "test_a_value_or_its_choices_past_their_room_are_written_empty", 604);
+  run_test(test_a_reason_past_its_room_is_written_empty, "test_a_reason_past_its_room_is_written_empty", 621);
+  run_test(test_a_run_line_past_its_room_is_written_empty, "test_a_run_line_past_its_room_is_written_empty", 639);
+  run_test(test_a_run_at_the_terminal_exits_0, "test_a_run_at_the_terminal_exits_0", 696);
 
   return UNITY_END();
 }
