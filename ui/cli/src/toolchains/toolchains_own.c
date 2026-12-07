@@ -159,15 +159,17 @@ EMBED_INLINE int profile_line_each_with(const ToolchainsOwnCtx *args, CliProfile
             }
             mmgr_line_put_n(&whole, args->line, args->length);
             mmgr_line_ch(&whole, '\n');
-            if (!mmgr_line_ok(&whole))
-            {
+            // The read above leaves the line's bytes and four more free in the cell. The end and the line take the
+            // line's bytes and two. Thus the whole fits its cell
+            if (!mmgr_line_ok(&whole)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+            {                          // GCOVR_EXCL_START
                 cli_message_put(&(CliMessageCfg){.id = "toolchains-own.too-large-add-line",
                                                  .out = args->err_msg,
                                                  .names = (const char *const[]){"path"},
                                                  .values = (const char *const[]){path},
                                                  .count = 1u});
                 return 0;
-            }
+            } // GCOVR_EXCL_STOP
             text = cell->file;
             written = whole.at;
         }
@@ -239,24 +241,25 @@ EMBED_INLINE int registry_path_folder_cut_with(const ToolchainsOwnCtx *args, Cli
                                                     .text = cell->now, .at = from, .size = size, .set = parting);
         char entry[CLI_PATH_MAX_LEN];
         const unsigned long long length = place - from;
+        // An entry past a path's room is no folder that orior puts on the Path, whose folders fit one. It stays as it
+        // is, since Windows takes a longer folder there
+        int same = 0;
         if ((length > 0ULL) && (length < sizeof(entry)))
         {
             memor.cpy(&(MemoriaCfg){.dst = entry, .src = cell->now + from, .bytes = length});
             entry[length] = '\0';
             char key[CLI_PATH_MAX_LEN];
             EMBED_CALL(cli_toolchains_dir_key.key_get, CliToolchainsDirKeyCfg, .dir = entry, .key = key);
-            if (cellul.eq(&(CatenaFinitaCfg){.src = key, .other = wanted, .cap = CLI_POOL_BYTES}))
+            same = cellul.eq(&(CatenaFinitaCfg){.src = key, .other = wanted, .cap = CLI_POOL_BYTES});
+        }
+        cut = cut || same;
+        if (!same && (length > 0ULL))
+        {
+            if (next.at != 0ULL)
             {
-                cut = 1;
+                mmgr_line_ch(&next, g_cli_system_facts.list_separator);
             }
-            else
-            {
-                if (next.at != 0ULL)
-                {
-                    mmgr_line_ch(&next, g_cli_system_facts.list_separator);
-                }
-                mmgr_line_put_n(&next, cell->now + from, length);
-            }
+            mmgr_line_put_n(&next, cell->now + from, length);
         }
         from = place + 1ULL;
     }
