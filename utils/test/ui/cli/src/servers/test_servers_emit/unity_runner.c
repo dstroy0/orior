@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "embed_atomic.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/cli/src/servers/servers_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -14,6 +15,16 @@ extern void test_a_workspace_edits_document_changes_read_a_file_created_not_amon
 extern void test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_released(void);
 extern void test_a_report_of_an_attribute_names_it_and_its_class(void);
 extern void test_another_report_names_no_attribute(void);
+extern void test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers(void);
+extern void test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored(void);
+extern void test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there(void);
+extern void test_a_path_shows_from_the_tree_or_a_mount_by_each_separator(void);
+extern void test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out(void);
+extern void test_a_name_that_a_build_tool_gives_is_not_reported_undefined(void);
+extern void test_a_cell_that_the_pool_refuses_leaves_its_part_out(void);
+extern void test_a_paths_published_diagnostics_are_copied_out(void);
+extern void test_the_files_that_report_an_attribute_go_out_again(void);
+extern void test_a_stores_entry_goes_once_removed_and_all_once_cleared(void);
 
 
 /*=======Mock Management=====*/
@@ -93,17 +104,47 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_another_report_names_no_attribute");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_shows_from_the_tree_or_a_mount_by_each_separator");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_name_that_a_build_tool_gives_is_not_reported_undefined");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_that_the_pool_refuses_leaves_its_part_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_paths_published_diagnostics_are_copied_out");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_files_that_report_an_attribute_go_out_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_stores_entry_goes_once_removed_and_all_once_cleared");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/servers/test_servers_emit/test_servers_emit.c");
-  run_test(test_a_workspace_edits_changes_read_the_first_edit_first, "test_a_workspace_edits_changes_read_the_first_edit_first", 153);
-  run_test(test_a_workspace_edits_document_changes_read_a_file_created_not_among_them, "test_a_workspace_edits_document_changes_read_a_file_created_not_among_them", 170);
-  run_test(test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_released, "test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_released", 185);
-  run_test(test_a_report_of_an_attribute_names_it_and_its_class, "test_a_report_of_an_attribute_names_it_and_its_class", 204);
-  run_test(test_another_report_names_no_attribute, "test_another_report_names_no_attribute", 219);
+  run_test(test_a_workspace_edits_changes_read_the_first_edit_first, "test_a_workspace_edits_changes_read_the_first_edit_first", 299);
+  run_test(test_a_workspace_edits_document_changes_read_a_file_created_not_among_them, "test_a_workspace_edits_document_changes_read_a_file_created_not_among_them", 316);
+  run_test(test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_released, "test_a_workspace_edit_is_in_a_cell_counted_to_its_files_and_edits_and_released", 331);
+  run_test(test_a_report_of_an_attribute_names_it_and_its_class, "test_a_report_of_an_attribute_names_it_and_its_class", 350);
+  run_test(test_another_report_names_no_attribute, "test_another_report_names_no_attribute", 365);
+  run_test(test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers, "test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers", 390);
+  run_test(test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored, "test_a_file_with_no_sink_for_diagnostics_or_no_file_uri_or_nothing_stored", 420);
+  run_test(test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there, "test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there", 438);
+  run_test(test_a_path_shows_from_the_tree_or_a_mount_by_each_separator, "test_a_path_shows_from_the_tree_or_a_mount_by_each_separator", 480);
+  run_test(test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out, "test_a_report_of_an_attribute_that_the_class_family_sets_is_left_out", 509);
+  run_test(test_a_name_that_a_build_tool_gives_is_not_reported_undefined, "test_a_name_that_a_build_tool_gives_is_not_reported_undefined", 556);
+  run_test(test_a_cell_that_the_pool_refuses_leaves_its_part_out, "test_a_cell_that_the_pool_refuses_leaves_its_part_out", 620);
+  run_test(test_a_paths_published_diagnostics_are_copied_out, "test_a_paths_published_diagnostics_are_copied_out", 650);
+  run_test(test_the_files_that_report_an_attribute_go_out_again, "test_the_files_that_report_an_attribute_go_out_again", 670);
+  run_test(test_a_stores_entry_goes_once_removed_and_all_once_cleared, "test_a_stores_entry_goes_once_removed_and_all_once_cleared", 706);
 
   return UNITY_END();
 }

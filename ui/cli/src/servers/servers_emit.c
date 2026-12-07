@@ -353,6 +353,13 @@ EMBED_INLINE int emit_free(const ServersEmitCtx *args)
                       .length = length - sizeof(s_tail), .also = "", .also_length = 0ULL);
 }
 
+// a name a build tool gives a file counted with the break after it
+static void emit_name_measured(const CliEachNameSizeCfg *args)
+{
+    unsigned long long *const bytes = args->context;
+    *bytes += args->size + 1ULL;
+}
+
 // a name a build tool gives a file put on its own line
 static void emit_name_append(const CliEachNameSizeCfg *args)
 {
@@ -413,9 +420,11 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
         return 1;
     }
     char path[CLI_PATH_MAX_LEN];
-    if (!EMBED_CALL(cli_lsp_length_uri.path_get, CliLspLengthUriCfg, .uri = uri, .length = length, .path_out = path))
+    // cli_servers_emit_file read the same URI as a path before it called here, and so the read does not fail
+    if (!EMBED_CALL(cli_lsp_length_uri.path_get, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                    CliLspLengthUriCfg, .uri = uri, .length = length, .path_out = path))
     {
-        return 0;
+        return 0; // GCOVR_EXCL_LINE
     }
     unsigned long long build_size = 0ULL;
     const unsigned char *const build = EMBED_CALL(cli_path_internal.file_alloc, CliPathCtx, .path = path,
@@ -424,8 +433,11 @@ EMBED_INLINE int emit_input_names_run(const ServersEmitCtx *args)
     {
         return 0;
     }
-    // each name a part of the file's text, and a break after it
-    const unsigned long long capacity = (build_size * 2ULL) + 1ULL;
+    // Each name and a break after it, measured first. A build tool gives names that its file does not hold, as
+    // SCons gives its globals, and so the text's size does not bound them
+    unsigned long long capacity = 1ULL;
+    EMBED_CALL(cli_builds_path_text.build_input_names, CliBuildsPathTextCfg, .path = path, .text = (const char *)build,
+               .size = build_size, .each = emit_name_measured, .context = &capacity);
     char *const joined = g_platform_guard->temporary_buf_alloc(capacity, g_cli_servers_owner);
     VerbaLinea supplied = mmgr_line_over(joined, capacity);
     EMBED_CALL(cli_builds_path_text.build_input_names, CliBuildsPathTextCfg, .path = path, .text = (const char *)build,
@@ -524,7 +536,8 @@ EMBED_INLINE void emit_items_position_run(const ServersEmitCtx *args)
                 continue;
             }
         }
-        if (*args->positioned < args->capacity)
+        // the capacity is the count of every report that the arrays hold, and so each report has a place
+        if (*args->positioned < args->capacity) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             EMBED_CALL(cli_servers_json_internal.diagnostic_get, CliServersJsonCtx, .json = json, .one = item,
                        .diagnostic = args->items + *args->positioned);
@@ -649,7 +662,9 @@ static void emit_stored_job(void *context)
                                                                          .dst = copied->stored[store],
                                                                          .bytes = (embed_word)copied->sizes[store]});
         }
-        copied->tokens[store] = ((copied->stored[store] != NULL) && (copied->sizes[store] > 0ULL))
+        // the code copies only a text of some size, and thus each copy has a size
+        copied->tokens[store] = ((copied->stored[store] != NULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+                                 (copied->sizes[store] > 0ULL))
                                     ? (EMBED_CALL(cli_json_tree_text.json_tokens_count, CliJsonTreeTextCfg,
                                                   .text = copied->stored[store], .size = copied->sizes[store]) +
                                        1u)
@@ -715,14 +730,19 @@ void cli_servers_emit_file(const CliServersSinkKeyCtx *args)
     {
         g_platform_guard->buf_release(stored[store], g_cli_servers_owner);
     }
-    if (!reserved || (displayed_length == 0ULL))
+    // The path of a file URI is whole and below a path's room, and the tree or a mount only shortens it. Thus the shown
+    // path is never empty. A reserve that the pool refuses holds no nodes (json_taken.c), and so the tree holds none
+    // here
+    if (!reserved || (displayed_length == 0ULL)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
+        // GCOVR_EXCL_START
         if (json.node != NULL)
         {
             g_platform_guard->buf_release(json.node, mmgr_owner_of_buf(platform_pool_series(), json.node));
             EMBED_CALL(cli_json_tree_node_node.json_begin, CliJsonTreeNodeNodeCfg, .json = (&json),
                        .node_json_node_pointer = NULL, .nodes_max = 0u, .text_out = NULL, .text_max = 0ULL);
         }
+        // GCOVR_EXCL_STOP
         return;
     }
     // the diagnostics the tree contains at max: the server's and each checker's array
