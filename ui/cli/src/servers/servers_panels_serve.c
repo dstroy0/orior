@@ -1001,8 +1001,7 @@ unsigned long long cli_servers_panels_due_ms(void)
 {
     const unsigned long long dues[] = {g_cli_servers_panels.hover_due_ms,  g_cli_servers_panels.hover_take_ms,
                                        g_cli_servers_panels.hover_hide_ms, g_cli_servers_panels.signature_due_ms,
-                                       g_cli_servers_panels.view_due_ms,   g_cli_servers_panels.hints_due_ms,
-                                       g_cli_servers_panels.hints_take_ms};
+                                       g_cli_servers_panels.view_due_ms,   g_cli_servers_panels.hints_due_ms};
     unsigned long long earliest = 0ULL;
     for (unsigned int at = 0u; at < (sizeof(dues) / sizeof(dues[0])); at += 1u)
     {
@@ -1089,7 +1088,6 @@ void cli_servers_panels_begin(const CliServersPanelsCfg *args)
 {
     g_cli_servers_panels.root = args->root;
     panels_hover_ring_positioned();
-    panels_hints_ring_positioned();
     // the two list cells, the one displayed and the one built, each taken once at its max
     if (g_cli_servers_panels.completion == NULL)
     {

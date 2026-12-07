@@ -5,11 +5,11 @@
 // parameters. The tree gives the names of the parameters where the server gives none at a place.
 //
 // The ask covers the view's rows, and as many rows above them and below them. A view that rests inside those lines on
-// the same text asks again for nothing
+// the same text asks again for nothing. A worker puts its answer in the landed hints, on a job ring of their own, and
+// wakes the view thread. The view thread takes the answer to its last ask at its next step
+#include "../command_line/job_ring.h"
+#include "../editor/document_internal.h"
 #include "servers_panels_internal.h"
-
-// how long the view thread takes answers after the ask, before it stops
-#define CLI_PANELS_HINTS_ANSWER_MS 5000ULL
 
 // A hints ask on its way to a worker: the ask it answers and the hints asked for. Then the view's key, the file's tree
 // path and its whole path as its server knows it, each empty for none. Last, the first and the last line
@@ -23,13 +23,6 @@ typedef struct
     unsigned int first;
     unsigned int last;
 } PanelsHintsJob;
-
-// A hints answer for the view thread: the ask it answers, and the count of hints after this head
-typedef struct
-{
-    unsigned long long ask;
-    unsigned int count;
-} PanelsHintsLanded;
 
 // The hints that a worker finds: the ask, the hints and their count. Then whether the tree gives them now, which
 // gives a name with no colon after it
@@ -51,31 +44,64 @@ typedef struct
 // the hints shown, on the view thread only
 static CliHintsShown s_hints_shown;
 
-// The hints' answers on their way from the workers to the view thread, as the hover's answers go
-// (servers_panels.c). There are the ring's turnstiles, its entries in the hints' part of the rings block, and the next
-// ticket. Then the wake that a worker sleeps on while it finds no free entry. On the view thread only: the next ticket
-// to pop, and whether the ring is in place
-static EmbedTurnstiles s_hints_turnstiles;
-static EmbedTicketRing s_hints_ring;
-static embed_atomic_u32 s_hints_ticket;
-static CliWake s_hints_wake = CLI_WAKE_INIT;
-static embed_u32 s_hints_taken;
-static int s_hints_ring_positioned;
-
-void panels_hints_ring_positioned(void)
+// The hints that a worker found last: the ask they answer, 0 for none, their count and the hints. Only a job of
+// s_hints_jobs reads and writes them
+typedef struct
 {
-    if (s_hints_ring_positioned)
+    unsigned long long ask;
+    unsigned int count;
+    CliHint hint[CLI_HINTS_MAX];
+} PanelsHintsLanded;
+static PanelsHintsLanded s_hints_landed;
+
+// The jobs of the landed hints, on a claim and job ring of their own
+static CliJobRing s_hints_jobs = CLI_JOB_RING_INIT(s_hints_jobs);
+
+// One land or one take as a job. A land gives the ask, the hints and their count. A take gives the ask and the hints
+// shown, and gets whether it took the landed hints into them
+typedef struct
+{
+    unsigned long long ask;
+    unsigned int count;
+    const CliHint *hint;
+    CliHintsShown *shown;
+    int taken;
+} PanelsHintsHandoff;
+
+// A worker's hints put in the landed hints. The job drops an answer to an ask before the ask of the hints landed
+static void panels_hints_land_job(void *context)
+{
+    const PanelsHintsHandoff *const land = context;
+    if (land->ask < s_hints_landed.ask)
     {
         return;
     }
-    memor.set(&(MemoriaCfg){.dst = &s_hints_turnstiles, .val = 0, .bytes = sizeof(s_hints_turnstiles)});
-    EmbedTicketRingSlot *const slots =
-        (EmbedTicketRingSlot *)(void *)EMBED_CALL(cli_rings.part, CliRingsPartCfg, .part = CLI_RINGS_HINTS_ANSWERS);
-    memor.set(&(MemoriaCfg){.dst = slots, .val = 0, .bytes = CLI_PANELS_HINTS_RING_BYTES});
-    EMBED_CALL(embed_ticket_ring_begin, EmbedTicketRingBeginCfg, &s_hints_ring, slots, CLI_PANELS_HINTS_RING_SHIFT);
-    EMBED_CALL(embed_atomic_u32_table.store, EmbedAtomicU32StoreCfg, .word = &s_hints_ticket, .value = 0u);
-    s_hints_taken = 0u;
-    s_hints_ring_positioned = 1;
+    s_hints_landed.ask = land->ask;
+    s_hints_landed.count = land->count;
+    if (land->count != 0u)
+    {
+        memor.cpy(&(MemoriaCfg){
+            .dst = s_hints_landed.hint, .src = land->hint, .bytes = (unsigned long long)land->count * sizeof(CliHint)});
+    }
+}
+
+// The landed hints taken into the hints shown where they answer the ask of the take. Then the store holds no answer
+static void panels_hints_take_job(void *context)
+{
+    PanelsHintsHandoff *const take = context;
+    take->taken = (s_hints_landed.ask != 0ULL) && (s_hints_landed.ask == take->ask);
+    if (!take->taken)
+    {
+        return;
+    }
+    take->shown->count = s_hints_landed.count;
+    if (s_hints_landed.count != 0u)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = take->shown->hint,
+                                .src = s_hints_landed.hint,
+                                .bytes = (unsigned long long)s_hints_landed.count * sizeof(CliHint)});
+    }
+    s_hints_landed.ask = 0ULL;
 }
 
 // One hint found, kept where the ask wants its type and its line is among the lines asked for. A text past the bound
@@ -177,9 +203,8 @@ EMBED_INLINE unsigned int panels_hints_ordered(const PanelsHintsCtx *args)
     return kept;
 }
 
-// A worker reads the hints that an ask wants. The server's come first, and then the tree's. The answer goes into a
-// movable cell of its own. The worker pushes the cell's entry on the answers' ring under a ticket of its own, as the
-// hover's worker does. The view thread takes it as it next steps
+// A worker reads the hints that an ask wants. The server's come first, and then the tree's. A job of s_hints_jobs puts
+// the answer in the landed hints. Then the worker wakes the view thread, which takes the answer as it next steps
 static void panels_hints_job(const CliServersJobCfg *args)
 {
     if (args->size < sizeof(PanelsHintsJob))
@@ -207,91 +232,25 @@ static void panels_hints_job(const CliServersJobCfg *args)
                          .context = &found);
     }
     found.count = EMBED_CALL(panels_hints_ordered, PanelsHintsCtx, .found = &found);
-    const PanelsHintsLanded head = {job->ask, found.count};
-    const unsigned long long bytes = (unsigned long long)found.count * sizeof(CliHint);
-    const CarcerMovableEntry *const landed =
-        g_platform_guard->movable_buf_alloc(sizeof(head) + bytes, g_cli_servers_owner);
-    if (landed != NULL)
-    {
-        (void)g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = landed, .src = &head, .bytes = sizeof(head)});
-        if (bytes != 0ULL)
-        {
-            (void)g_platform_guard->movable_buf_write(
-                &(CarcerMovableCfg){.cell = landed, .offset = sizeof(head), .src = hint, .bytes = bytes});
-        }
-    }
+    PanelsHintsHandoff land = {job->ask, found.count, hint, NULL, 0};
+    cli_job_ring_run(&s_hints_jobs, panels_hints_land_job, &land);
     g_platform_guard->buf_release(hint, g_cli_servers_owner);
-    if (landed == NULL)
-    {
-        return;
-    }
-    const embed_u32 ticket = EMBED_ATOMIC_ADD_32(&s_hints_ticket, 1u);
-    const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
-    // Explicit cast carries the cell's address as the pass's entry
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)landed;
-    // the entry of the ticket a lap back comes free first, as the hover's worker waits for it
-    for (;;)
-    {
-        const unsigned int woken = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_hints_wake);
-        if (cli_ticket_room(&s_hints_ring, ticket))
-        {
-            break;
-        }
-        EMBED_CALL(cli_wake_internal.wake_wait_seen, CliWakeCtx, .wake = &s_hints_wake, .seen = woken);
-    }
-    embed_word seen = 0u;
-    (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &s_hints_turnstiles, address,
-                     &s_hints_ring, stamp, &seen);
-    // Explicit cast carries the entry, read only, as the ring's job
-    (void)EMBED_CALL(embed_ticket_ring_pass_push, EmbedTicketRingPassPushCfg, &s_hints_turnstiles, address,
-                     &s_hints_ring, stamp, (void *)(embed_word)landed, &seen);
+    // the view thread wakes and takes the answer at its next step
+    cli_document_colored_wake();
 }
 
-// On the view thread: the call pops every answer on the ring in the order of its ticket. The answer to the last ask
-// becomes the hints shown, and the takes stop. The call drops an answer to an earlier ask. Each cell goes back, and
-// its ring entry comes free
+// On the view thread: the landed hints become the hints shown where they answer the last ask
 void panels_hints_answers_taken(const PanelsCtx *args)
 {
     (void)args;
-    panels_hints_ring_positioned();
-    // Explicit cast carries the ring's address as the pass's entry
-    const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)&s_hints_ring;
-    embed_word stamp = 0u;
-    while (cli_ticket_pushed(&s_hints_ring, s_hints_taken, &stamp))
+    const unsigned int shown_before = s_hints_shown.count;
+    PanelsHintsHandoff take = {g_cli_servers_panels.hints_ask, 0u, NULL, &s_hints_shown, 0};
+    cli_job_ring_run(&s_hints_jobs, panels_hints_take_job, &take);
+    if (take.taken)
     {
-        void *job = NULL;
-        embed_u64 seen = 0u;
-        if (!EMBED_CALL(embed_ticket_ring_pass_pop, EmbedTicketRingPassPopCfg, &s_hints_turnstiles, address,
-                        &s_hints_ring, stamp, &job, &seen))
-        {
-            break;
-        }
-        const CarcerMovableEntry *const landed = job;
-        PanelsHintsLanded head;
-        (void)g_platform_guard->movable_buf_read(
-            &(CarcerMovableCfg){.cell = landed, .dst = &head, .bytes = sizeof(head)});
-        if ((head.ask == g_cli_servers_panels.hints_ask) && (head.count <= CLI_HINTS_MAX))
-        {
-            if (head.count != 0u)
-            {
-                (void)g_platform_guard->movable_buf_read(
-                    &(CarcerMovableCfg){.cell = landed,
-                                        .offset = sizeof(head),
-                                        .dst = s_hints_shown.hint,
-                                        .bytes = (unsigned long long)head.count * sizeof(CliHint)});
-            }
-            g_cli_servers_panels.hints_changed = (s_hints_shown.count != 0u) || (head.count != 0u);
-            s_hints_shown.count = head.count;
-            memor.cpy(&(MemoriaCfg){
-                .dst = s_hints_shown.key, .src = g_cli_servers_panels.hints_key, .bytes = sizeof(s_hints_shown.key)});
-            g_cli_servers_panels.hints_take_ms = 0ULL;
-        }
-        (void)g_platform_guard->movable_buf_release(landed, g_cli_servers_owner);
-        (void)EMBED_CALL(embed_ticket_ring_drain_release, EmbedTicketRingDrainReleaseCfg, &s_hints_turnstiles,
-                         &s_hints_ring, stamp, &seen);
-        s_hints_taken += 1u;
-        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hints_wake);
+        g_cli_servers_panels.hints_changed = (shown_before != 0u) || (s_hints_shown.count != 0u);
+        memor.cpy(&(MemoriaCfg){
+            .dst = s_hints_shown.key, .src = g_cli_servers_panels.hints_key, .bytes = sizeof(s_hints_shown.key)});
     }
 }
 
@@ -334,7 +293,7 @@ void panels_hints_follow(const PanelsCtx *args)
 }
 
 // The hints asked for on the lines about the view displayed. The ask goes to a worker, and the view thread goes on.
-// It takes the answer at its own deadlines, until CLI_PANELS_HINTS_ANSWER_MS after the ask
+// The worker wakes it as the answer lands
 void panels_hints_ask(const PanelsCtx *args)
 {
     (void)args;
@@ -374,34 +333,21 @@ void panels_hints_ask(const PanelsCtx *args)
     g_cli_servers_panels.hints_first = range[0];
     g_cli_servers_panels.hints_last = range[1];
     memor.cpy(&(MemoriaCfg){.dst = g_cli_servers_panels.hints_key, .src = job.key, .bytes = sizeof(job.key)});
-    const unsigned long long now_ms = cli_clock_milliseconds();
-    if (EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = panels_hints_job, .job = &job,
-                   .size = sizeof(job)))
-    {
-        g_cli_servers_panels.hints_asked_ms = now_ms;
-        g_cli_servers_panels.hints_take_ms = now_ms + CLI_PANELS_HOVER_TAKE_MS;
-    }
-    else
+    if (!EMBED_CALL(cli_servers_run_internal.later, CliServersRunCtx, .run = panels_hints_job, .job = &job,
+                    .size = sizeof(job)))
     {
         // the jobs ring is full, and the next frame asks again
         g_cli_servers_panels.hints_key[0] = '\0';
     }
 }
 
-// The view thread takes the hints' answers, and the takes still to come wait for their deadline. The hints asked
-// for come at their deadline. 1 where the hints shown changed
+// The view thread takes the hints' answers that landed. The hints asked for come at their deadline. 1 where the
+// hints shown changed
 int panels_hints_step(const PanelsCtx *args)
 {
     (void)args;
     const unsigned long long now_ms = cli_clock_milliseconds();
     EMBED_CALL(panels_hints_answers_taken, PanelsCtx, .at = 0u);
-    if ((g_cli_servers_panels.hints_take_ms != 0ULL) && (now_ms >= g_cli_servers_panels.hints_take_ms))
-    {
-        g_cli_servers_panels.hints_take_ms =
-            ((now_ms - g_cli_servers_panels.hints_asked_ms) < CLI_PANELS_HINTS_ANSWER_MS)
-                ? now_ms + CLI_PANELS_HOVER_TAKE_MS
-                : 0ULL;
-    }
     if ((g_cli_servers_panels.hints_due_ms != 0ULL) && (now_ms >= g_cli_servers_panels.hints_due_ms))
     {
         EMBED_CALL(panels_hints_ask, PanelsCtx, .at = 0u);
@@ -421,20 +367,17 @@ void cli_servers_panels_hints_want(const CliServersPanelsCfg *args)
     g_cli_servers_panels.hints_wanted = args->hints;
     g_cli_servers_panels.hints_ask += 1ULL;
     g_cli_servers_panels.hints_key[0] = '\0';
-    g_cli_servers_panels.hints_take_ms = 0ULL;
     g_cli_servers_panels.hints_changed = (s_hints_shown.count != 0u) || g_cli_servers_panels.hints_changed;
     s_hints_shown.count = 0u;
     g_cli_servers_panels.hints_due_ms = (args->hints != 0u) ? cli_clock_milliseconds() : 0ULL;
 }
 
-// The hints as the panels end: every answer pushed and not taken goes back, and no hint shows
+// The hints as the panels end: the view thread takes no answer still to come, and no hint shows
 void panels_hints_ended(void)
 {
     g_cli_servers_panels.hints_ask += 1ULL;
-    EMBED_CALL(panels_hints_answers_taken, PanelsCtx, .at = 0u);
     g_cli_servers_panels.hints_key[0] = '\0';
     g_cli_servers_panels.hints_due_ms = 0ULL;
-    g_cli_servers_panels.hints_take_ms = 0ULL;
     s_hints_shown.count = 0u;
 }
 

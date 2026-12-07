@@ -305,11 +305,6 @@ typedef struct
 #define CLI_PANELS_HOVER_RING_SHIFT 2u
 #define CLI_PANELS_HOVER_RING_SLOTS (1u << CLI_PANELS_HOVER_RING_SHIFT)
 #define CLI_PANELS_HOVER_RING_BYTES ((unsigned long long)CLI_PANELS_HOVER_RING_SLOTS * sizeof(EmbedTicketRingSlot))
-// the hints' answers on their way to the thread of the view at once, a power of two. Then the bytes that the entries
-// of their ring take: the part of the hints' answers in the rings block
-#define CLI_PANELS_HINTS_RING_SHIFT 2u
-#define CLI_PANELS_HINTS_RING_SLOTS (1u << CLI_PANELS_HINTS_RING_SHIFT)
-#define CLI_PANELS_HINTS_RING_BYTES ((unsigned long long)CLI_PANELS_HINTS_RING_SLOTS * sizeof(EmbedTicketRingSlot))
 // the entries of the jobs ring as a power of two, also the max jobs in flight. Then the bytes that they take: the
 // part of the jobs in the rings block
 #define CLI_SERVERS_JOBS_RING_SHIFT 8u

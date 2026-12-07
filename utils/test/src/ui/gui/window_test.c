@@ -2593,18 +2593,12 @@ static int hints_came(unsigned int count)
     return 0;
 }
 
-// The cursor of the view displayed put at `line` and `col`, and the frame that places it built. A cursor that the
-// check puts in the view tells the window nothing, and so the check builds the frame itself
+// The cursor of the view displayed put one unit before `col` on `line`. Then the Right key, as the system passes it
+// on, moves it to `col`. The window takes a frame for each key, and that frame places the cursor
 static void cursor_shown_at(unsigned long long line, unsigned long long col)
 {
-    cursor_put(line, col);
-    const int displayed = cli_view_displayed();
-    char key[CLI_NAME_MAX_LEN];
-    if ((displayed >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = key}))
-    {
-        (void)cli_view_frame_build(&(CliViewAtCfg){.key = key});
-    }
-    stepped();
+    cursor_put(line, col - 1ULL);
+    key_pressed("Right");
 }
 
 // View, Parameter Names and Inferred Types. With Parameter Names on, the tree names the parameter of the declaration
