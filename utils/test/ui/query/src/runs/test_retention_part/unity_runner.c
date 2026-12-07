@@ -16,6 +16,10 @@ extern void test_the_parts_allowed_use_defaults_to_ten(void);
 extern void test_the_parts_allowed_use_is_read(void);
 extern void test_a_negative_bound_is_read_and_marks_the_part_used(void);
 extern void test_a_bound_that_is_not_a_number_uses_the_default(void);
+extern void test_a_part_with_no_nvidia_smi_or_one_that_fails_or_is_not_there_is_not_free(void);
+extern void test_a_part_that_runs_the_trees_program_or_is_used_past_its_bound_is_not_free(void);
+extern void test_the_runs_of_a_folder_but_the_newest_are_kept_as_their_crystals_where_those_are_smaller(void);
+extern void test_the_crystals_program_builds_once_and_again_only_where_its_sources_changed(void);
 
 
 /*=======Mock Management=====*/
@@ -101,6 +105,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_bound_that_is_not_a_number_uses_the_default");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_with_no_nvidia_smi_or_one_that_fails_or_is_not_there_is_not_free");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_that_runs_the_trees_program_or_is_used_past_its_bound_is_not_free");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_runs_of_a_folder_but_the_newest_are_kept_as_their_crystals_where_those_are_smaller");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_crystals_program_builds_once_and_again_only_where_its_sources_changed");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -115,6 +127,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_the_parts_allowed_use_is_read, "test_the_parts_allowed_use_is_read", 111);
   run_test(test_a_negative_bound_is_read_and_marks_the_part_used, "test_a_negative_bound_is_read_and_marks_the_part_used", 117);
   run_test(test_a_bound_that_is_not_a_number_uses_the_default, "test_a_bound_that_is_not_a_number_uses_the_default", 123);
+  run_test(test_a_part_with_no_nvidia_smi_or_one_that_fails_or_is_not_there_is_not_free, "test_a_part_with_no_nvidia_smi_or_one_that_fails_or_is_not_there_is_not_free", 209);
+  run_test(test_a_part_that_runs_the_trees_program_or_is_used_past_its_bound_is_not_free, "test_a_part_that_runs_the_trees_program_or_is_used_past_its_bound_is_not_free", 230);
+  run_test(test_the_runs_of_a_folder_but_the_newest_are_kept_as_their_crystals_where_those_are_smaller, "test_the_runs_of_a_folder_but_the_newest_are_kept_as_their_crystals_where_those_are_smaller", 258);
+  run_test(test_the_crystals_program_builds_once_and_again_only_where_its_sources_changed, "test_the_crystals_program_builds_once_and_again_only_where_its_sources_changed", 294);
 
   return UNITY_END();
 }
