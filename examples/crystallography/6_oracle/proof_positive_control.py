@@ -59,7 +59,6 @@ import http.client
 import io
 import json
 import os
-import socket
 import sys
 import time
 import urllib.error
@@ -194,9 +193,7 @@ def cached(name, url, out):
                 text = response.read().decode("utf-8", "replace")
             break
         except (
-            urllib.error.URLError,
             http.client.HTTPException,
-            socket.timeout,
             OSError,
         ) as trouble:
             # Catching bare Exception here would retry a NameError or a bad format string three
