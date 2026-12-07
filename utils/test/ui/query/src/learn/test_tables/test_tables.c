@@ -4,13 +4,11 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/query/src/learn/tables.c
 //
-// Its cases come from the first suite test_query_words.
+// The suite reads the compiler's version off the output of nvcc. A V inside a word is not the version, and an output
+// with no version gives none. The suite reads the architectures off the list of nvcc.
 //
-// test_query_words.c: the words of `imp protocol`: the list names every loop once; leave is read off the words; a loop
-// missing a program reports it and starts no run; an unknown command is refused with the list; the table's whole names
-// are those with every type; the steps run the protocol in order; the base is the one word the cross accepts; the
-// readings of a table are distinguished from a pull; the version and the architectures are read off nvcc; the query's
-// words are read and a file not there is reported; and the writers read their words
+// The vendor's archive takes its name from the version. A path goes into the container as the container sees it. The
+// suite keeps the architectures that the words name, and it refuses one past its room
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/query/src/learn/tables_internal.h"
 #include "ui/query/src/query_loops.h"
@@ -53,6 +51,16 @@ void test_the_version_is_read_off_nvcc(void)
                                 .output = (const unsigned char *)s_version, .size = sizeof(s_version) - 1u,
                                 .version = version, .capacity = sizeof(version)));
     TEST_ASSERT_EQUAL_STRING("13.3.73", version);
+}
+
+void test_a_v_inside_a_word_is_not_the_version(void)
+{
+    static const char s_version[] = "NVIDIA (R) Cuda compiler driver\nVolta V12.8.93\n";
+    char version[64];
+    TEST_ASSERT_TRUE(EMBED_CALL(query_tables_output_internal.version_get, QueryTablesOutputCtx,
+                                .output = (const unsigned char *)s_version, .size = sizeof(s_version) - 1u,
+                                .version = version, .capacity = sizeof(version)));
+    TEST_ASSERT_EQUAL_STRING("12.8.93", version);
 }
 
 void test_no_version_is_read_off_nothing(void)

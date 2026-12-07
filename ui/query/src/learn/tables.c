@@ -45,17 +45,28 @@ void query_tables_get(const QueryTablesOutCtx *args)
 // the compiler's version, `V13.3.73`, read off `nvcc --version` into `version`: 1, or 0 where it names none
 int query_version_get(const QueryTablesOutputCtx *args)
 {
-    unsigned long long size = args->size;
-    for (unsigned long long at = 0ULL; (at + 1ULL) < size; at += 1ULL)
+    const unsigned long long size = args->size;
+    // the walk jumps from one V to the next. A V counts only at the start of a word
+    unsigned long long from = 0ULL;
+    while ((from + 1ULL) < size)
     {
-        if ((args->output[at] != 'V') ||
-            ((at != 0ULL) && (args->output[at - 1u] != ' ') && (args->output[at - 1u] != '\n')))
+        const unsigned char *const found = (const unsigned char *)memor.chr(
+            &(MemoriaCfg){.src = args->output + from, .val = 'V', .bytes = (size_t)(size - from)});
+        if (found == NULL)
+        {
+            return 0;
+        }
+        const unsigned long long at = (unsigned long long)(found - args->output);
+        from = at + 1ULL;
+        if ((at != 0ULL) && (args->output[at - 1u] != ' ') && (args->output[at - 1u] != '\n'))
         {
             continue;
         }
         unsigned long long end = at + 1ULL;
-        end = EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = args->output, .at = end,
-                         .size = size, .classes = CLI_TEXT_DIGITS, .set = ".");
+        // Explicit cast reads the output's bytes as the text that the class walk reads. The bytes do not change
+        end =
+            EMBED_CALL(cli_text_at_size_classes.end_class, CliTextAtSizeClassesCfg, .text = (const char *)args->output,
+                       .at = end, .size = size, .classes = CLI_TEXT_DIGITS, .set = ".");
         if ((end > (at + 1ULL)) &&
             ((end == size) || (args->output[end] == ' ') || (args->output[end] == '\n') || (args->output[end] == '\r')))
         {

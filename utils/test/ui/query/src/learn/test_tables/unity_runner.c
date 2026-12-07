@@ -10,6 +10,7 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_the_version_is_read_off_nvcc(void);
+extern void test_a_v_inside_a_word_is_not_the_version(void);
 extern void test_no_version_is_read_off_nothing(void);
 extern void test_the_architectures_are_read_off_nvcc(void);
 extern void test_the_vendors_archive_is_named_by_version(void);
@@ -86,6 +87,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_version_is_read_off_nvcc");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_v_inside_a_word_is_not_the_version");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_no_version_is_read_off_nothing");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_architectures_are_read_off_nvcc");
@@ -102,12 +105,13 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_tables/test_tables.c");
-  run_test(test_the_version_is_read_off_nvcc, "test_the_version_is_read_off_nvcc", 47);
-  run_test(test_no_version_is_read_off_nothing, "test_no_version_is_read_off_nothing", 58);
-  run_test(test_the_architectures_are_read_off_nvcc, "test_the_architectures_are_read_off_nvcc", 66);
-  run_test(test_the_vendors_archive_is_named_by_version, "test_the_vendors_archive_is_named_by_version", 78);
-  run_test(test_a_path_is_written_as_the_container_sees_it, "test_a_path_is_written_as_the_container_sees_it", 86);
-  run_test(test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused, "test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused", 94);
+  run_test(test_the_version_is_read_off_nvcc, "test_the_version_is_read_off_nvcc", 45);
+  run_test(test_a_v_inside_a_word_is_not_the_version, "test_a_v_inside_a_word_is_not_the_version", 56);
+  run_test(test_no_version_is_read_off_nothing, "test_no_version_is_read_off_nothing", 66);
+  run_test(test_the_architectures_are_read_off_nvcc, "test_the_architectures_are_read_off_nvcc", 74);
+  run_test(test_the_vendors_archive_is_named_by_version, "test_the_vendors_archive_is_named_by_version", 86);
+  run_test(test_a_path_is_written_as_the_container_sees_it, "test_a_path_is_written_as_the_container_sees_it", 94);
+  run_test(test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused, "test_architectures_named_by_the_words_are_kept_and_one_past_its_room_is_refused", 102);
 
   return UNITY_END();
 }
