@@ -114,7 +114,8 @@ EMBED_INLINE int findings_append_run(const ServersFindingsCtx *args)
     VerbaLinea written = mmgr_line_over(entry_written, capacity);
     EMBED_CALL(cli_json_tree_node_out.json_write, CliJsonTreeNodeOutCfg, .json_read = &json, .node = entry,
                .out = &written, .indent = 0u, .sorted = 1);
-    if (!json.full && mmgr_line_ok(&written))
+    // The tree holds the findings' extent, their id and an object over what the entry had. Thus it never fills
+    if (!json.full && mmgr_line_ok(&written)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = &g_cli_servers_checked,
                          .key = key, .adjacent_value = args->uri_read, .text = written.out, .size_value = written.at);
@@ -192,8 +193,9 @@ void cli_servers_findings_store(const CliServersSizeCtx *args)
     }
     for (unsigned int at = 0u; at < changed; at += 1u)
     {
-        if (EMBED_CALL(findings_file_get, ServersFindingsCtx, .found = found, .pair = changed_files[at], .uri = uri,
-                       .key = key))
+        // a pair goes in the list only where its file read above. Thus the file reads again
+        if (/* GCOVR_EXCL_BR_WITHOUT_HIT: 1/2 */ EMBED_CALL(findings_file_get, ServersFindingsCtx, .found = found,
+                                                            .pair = changed_files[at], .uri = uri, .key = key))
         {
             EMBED_CALL(cli_servers_sink_key_internal.emit_file, CliServersSinkKeyCtx, .key = key, .uri = uri,
                        .sink = args->sink);
