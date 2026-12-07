@@ -30,7 +30,11 @@ int platform_narrow(const wchar_t *wide, char *text, unsigned int capacity)
 {
     // a capacity past what an int counts reads as the most that it counts
     const int room = (capacity < 0x7FFFFFFFu) ? (int)capacity : 0x7FFFFFFF;
-    return WideCharToMultiByte(CP_UTF8, 0u, wide, -1, text, room, NULL, NULL) != 0;
+    // A conversion that finds no room can write a part of the text first. The call thus measures the text with its
+    // terminator, and writes it only where it fits
+    const int needed = WideCharToMultiByte(CP_UTF8, 0u, wide, -1, NULL, 0, NULL, NULL);
+    return (needed > 0) && (needed <= room) &&
+           (WideCharToMultiByte(CP_UTF8, 0u, wide, -1, text, room, NULL, NULL) != 0);
 }
 
 void *platform_pages_mapped(unsigned long long bytes)
@@ -756,23 +760,15 @@ size_t platform_module_path(char *path, size_t room)
     {
         return 0u;
     }
-    // The path comes as UTF-16 and goes to the caller as UTF-8. The conversion can write a part of the text before it
-    // finds no room. The call thus converts into its own buffer, and puts in the room only a whole path that fits
+    // the path comes as UTF-16 and goes to the caller as UTF-8
     wchar_t wide[PLATFORM_WIDE_PATH];
-    // each UTF-16 unit is at max three bytes of UTF-8
-    char narrow[3u * PLATFORM_WIDE_PATH];
     const DWORD length = GetModuleFileNameW(module, wide, PLATFORM_WIDE_PATH);
-    if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(wide, narrow, 3u * PLATFORM_WIDE_PATH))
+    // Explicit cast takes the room, below 2^31, as the count of the conversion
+    if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(wide, path, (unsigned int)room))
     {
         return 0u;
     }
-    const size_t size = cellul.len(&(CatenaFinitaCfg){.src = narrow, .cap = sizeof(narrow)});
-    if (size >= room)
-    {
-        return 0u;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = path, .src = narrow, .bytes = size + 1u});
-    return size;
+    return cellul.len(&(CatenaFinitaCfg){.src = path, .cap = room});
 }
 
 long platform_program_run(const char *const *arguments, const char *log)

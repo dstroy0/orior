@@ -15,7 +15,7 @@
 int platform_wide(const char *text, wchar_t *wide, unsigned int capacity);
 
 // The UTF-16 text `wide`, terminated, into `text` as UTF-8 of at max `capacity` bytes with its terminator. 1, or 0
-// where the text does not fit
+// where the text does not fit, and `text` then stays as it was
 int platform_narrow(const wchar_t *wide, char *text, unsigned int capacity);
 
 #endif

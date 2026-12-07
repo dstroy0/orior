@@ -249,32 +249,26 @@ int query_modified_set(const QueryPathSecondsTypeCtx *args)
     return set;
 }
 
-// The path made full as UTF-16, and written back as UTF-8. The conversion can write a part of the text before it finds
-// no room. The call thus converts into its own buffer, and puts in the caller's room only a whole path that fits
+// The path made full as UTF-16, and written back as UTF-8 without the `\\?\` that a long path can carry. A path that
+// does not fit leaves the caller's room as it was (platform_narrow)
 int query_path_full(const QueryCapacityPathCtx *args)
 {
     wchar_t wide[PLATFORM_WIDE_PATH];
     wchar_t full[PLATFORM_WIDE_PATH];
-    // each UTF-16 unit is at max three bytes of UTF-8
-    char narrow[3u * PLATFORM_WIDE_PATH];
     if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
     {
         return 0;
     }
     const DWORD length = GetFullPathNameW(wide, PLATFORM_WIDE_PATH, full, NULL);
-    if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(full, narrow, 3u * PLATFORM_WIDE_PATH))
+    if ((length == 0u) || (length >= PLATFORM_WIDE_PATH))
     {
         return 0;
     }
-    const char *const named =
-        narrow + (cellul.starts(&(CatenaFinitaCfg){.src = narrow, .other = "\\\\?\\", .cap = sizeof(narrow)}) ? 4 : 0);
-    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(narrow)});
-    if (size >= args->capacity)
-    {
-        return 0;
-    }
-    memor.cpy(&(MemoriaCfg){.dst = args->full, .src = named, .bytes = size + 1u});
-    return 1;
+    const int prefixed =
+        (length >= 4u) && (full[0] == L'\\') && (full[1] == L'\\') && (full[2] == L'?') && (full[3] == L'\\');
+    // Explicit cast takes the caller's room, far below 2^32, as the count of the conversion
+    const unsigned int room = (args->capacity < 0xFFFFFFFFULL) ? (unsigned int)args->capacity : 0xFFFFFFFFu;
+    return platform_narrow(full + (prefixed ? 4 : 0), args->full, room);
 }
 
 int query_terminal_is(void)
