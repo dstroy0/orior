@@ -6,7 +6,7 @@ includes/platform/posix/posix_executables.c	cli_executables_dotnet_installed	arg
 includes/platform/posix/posix_interface.c	ipc_address	args->address->sun_path	args->path	1	bounded	a5a7d7630a802e75	the call checks the path against sun_path's room just above
 includes/platform/posix/posix_registry.c	cli_registry_expand	args->out	args->text	1	bounded	203d34f0c04a49eb	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
 includes/platform/windows/windows_registry.c	cli_registry_expand	args->out	args->text	1	bounded	68690044b478c24f	each caller reads text into a room of CLI_PATH_TEXT and gives out the same room
-includes/platform/windows/windows_system.c	cli_temp_folder	args->folder_out	"."	1	bounded	a0ac3549f38beebd	a literal of 2 bytes into a room of a path
+includes/platform/windows/windows_system.c	cli_temp_folder	args->folder_out	"."	1	bounded	3214fcca7e82ddd7	a literal of 2 bytes into a room of a path
 ui/cli/src/builds/compile_db.c	cli_compile_stamp	args->stamped->path	args->path	1	bounded	72fa0a8906f0c093	the four callers give locals of a path's room
 ui/cli/src/builds/compile_db.c	cli_walked_below	below.pending[0].path	args->top	1	bounded	2ca7cb82667ca550	each top is a local of a path's room that cli_root_internal.full wrote
 ui/cli/src/builds/compile_db.c	cli_found_append	args->found->path[args->found->count]	args->path	1	bounded	2e7503e062d917a6	both callers give locals of a path's room
