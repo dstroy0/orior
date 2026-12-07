@@ -37,11 +37,11 @@ def read():
                 at = int(row["round"]) - 1
                 if not (0 <= at < ROUNDS):
                     continue
-                type = row["type"]
-                if type not in SHAPES:
+                kind = row["type"]
+                if kind not in SHAPES:
                     continue
                 plane = packed.setdefault(row["source"], {}).setdefault(
-                    type, [[0.0] * ROUNDS for _ in range(SHAPES[type])])
+                    kind, [[0.0] * ROUNDS for _ in range(SHAPES[kind])])
                 plane[int(row["a"])][at] = float(row["value"])
             except (TypeError, ValueError, IndexError):
                 continue

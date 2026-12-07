@@ -206,16 +206,16 @@ def collect(argv):
         if name not in KNOWN:
             sys.stderr.write("unknown setting %s. Known:\n%s\n" % (name, usage()))
             raise SystemExit(1)
-        type = KNOWN[name]["type"]
+        kind = KNOWN[name]["type"]
         try:
-            if type == "int":
+            if kind == "int":
                 out[name] = int(text)
-            elif type == "float":
+            elif kind == "float":
                 out[name] = float(text)
             else:
                 out[name] = text
         except ValueError:
-            sys.stderr.write("setting %s wants %s, got %s\n" % (name, type, text))
+            sys.stderr.write("setting %s wants %s, got %s\n" % (name, kind, text))
             raise SystemExit(1)
         at += 2
     return out

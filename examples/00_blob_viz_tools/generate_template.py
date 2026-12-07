@@ -112,15 +112,15 @@ def load_manifest(toolbox=TOOLBOX):
         cells = row.split("\t")
         if len(cells) != 4:
             raise Refused("manifest line %d: name, file, requires, type" % number)
-        name, file, requires, type = cells
-        if type not in TYPES:
-            raise Refused("manifest line %d: type %s is not one of %s" % (number, type, ", ".join(TYPES)))
+        name, file, requires, kind = cells
+        if kind not in TYPES:
+            raise Refused("manifest line %d: type %s is not one of %s" % (number, kind, ", ".join(TYPES)))
         if name in tools:
             raise Refused("manifest line %d: %s is listed twice" % (number, name))
         if not os.path.isfile(os.path.join(toolbox, file)):
             raise Refused("manifest line %d: %s has no file %s" % (number, name, file))
         needs = [] if requires == "-" else requires.split(",")
-        tools[name] = {"file": file, "requires": needs, "type": type}
+        tools[name] = {"file": file, "requires": needs, "type": kind}
     for name, tool in tools.items():
         for need in tool["requires"]:
             if need not in tools:
@@ -165,8 +165,8 @@ def pieces_of(template_text, parts_dir, tools, toolbox=TOOLBOX):
             path = os.path.join(parts_dir, value)
             if not os.path.isfile(path):
                 raise Refused("no part %s beside the template" % value)
-            type = "css" if value.endswith(".css") else "js"
-            pieces.append((value, type, read(path)))
+            kind = "css" if value.endswith(".css") else "js"
+            pieces.append((value, kind, read(path)))
     return namespace, pieces
 
 

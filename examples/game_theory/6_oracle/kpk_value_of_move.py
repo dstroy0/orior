@@ -67,12 +67,12 @@ def normalize(state):
 def is_kpk(board):
     pawns = heavies = minors = 0
     for piece in board:
-        type = abs(piece)
-        if type == chess.PAWN:
+        kind = abs(piece)
+        if kind == chess.PAWN:
             pawns += 1
-        elif type in (chess.QUEEN, chess.ROOK):
+        elif kind in (chess.QUEEN, chess.ROOK):
             heavies += 1
-        elif type in (chess.BISHOP, chess.KNIGHT):
+        elif kind in (chess.BISHOP, chess.KNIGHT):
             minors += 1
     return pawns == 1 and heavies == 0 and minors == 0
 

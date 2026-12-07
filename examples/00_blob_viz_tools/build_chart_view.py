@@ -169,8 +169,8 @@ def main():
         sys.stderr.write("every row was dropped: check --x names a numeric column\n")
         return 1
 
-    type = one("--type") or "line"
-    if type not in ("line", "scatter", "step", "bar", "area"):
+    kind = one("--type") or "line"
+    if kind not in ("line", "scatter", "step", "bar", "area"):
         sys.stderr.write("--type must be line, scatter, step, bar or area\n")
         return 1
 
@@ -178,7 +178,7 @@ def main():
     payload = {
         "title": title,
         "xLabel": x_at,
-        "type": type,
+        "type": kind,
         "blurb": ("%s, %d series against %s. Hover to read the nearest point, drag across to zoom "
                   "to a range of %s, double click to go back. Series can be turned off one at a "
                   "time, and the y axis can be read on a log scale."

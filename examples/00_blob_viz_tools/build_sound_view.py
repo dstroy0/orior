@@ -75,8 +75,8 @@ def main():
     frames_max = number("--frames", 256)
     top_hz = number("--top", 8000)
     seconds = number("--seconds", 20)
-    type = text("--window") or "hann"
-    if type not in dsp.WINDOWS:
+    window = text("--window") or "hann"
+    if window not in dsp.WINDOWS:
         sys.stderr.write("--window must be one of %s\n" % ", ".join(dsp.WINDOWS))
         return 1
 
@@ -102,7 +102,7 @@ def main():
         return 1
 
     pad_to = dsp.next_power(fft_size * pad)
-    win = dsp.window(type, fft_size)
+    win = dsp.window(window, fft_size)
 
     starts = list(range(0, len(values) - fft_size + 1, hop))
     if len(starts) > frames_max:
@@ -177,7 +177,7 @@ def main():
                 fft_size,
                 pad_to,
                 pad,
-                type,
+                window,
                 hop,
                 bins,
                 int(bins * hz_per_bin),
@@ -231,7 +231,7 @@ def main():
     print("wrote %s (%.1f KB)" % (target, os.path.getsize(target) / 1024.0))
     print(
         "  %d frames of %d, transform %d (%dx pad), %s window"
-        % (len(columns), fft_size, pad_to, pad, type)
+        % (len(columns), fft_size, pad_to, pad, window)
     )
     print(
         "  %d bins to %d Hz, %.2f Hz per bin"

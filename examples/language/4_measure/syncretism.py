@@ -106,11 +106,11 @@ def main():
         out.write("\n  every language here carries more than one reading per word. The\n")
         out.write("  possibilities grow with every word taken and none of them collapse\n")
         least = min(rows, key=lambda row: row[2])
-        max = max(rows, key=lambda row: row[2])
+        most = max(rows, key=lambda row: row[2])
         out.write("  the flattest is %s at %.4f, which is %.0f over ten words\n"
                   % (least[0], least[2], least[2] ** 10))
         out.write("  the steepest is %s at %.4f, which is %.0f over ten words\n"
-                  % (max[0], max[2], max[2] ** 10))
+                  % (most[0], most[2], most[2] ** 10))
         out.write("  and the corpora differ in size by %.1f times, which moves these counts\n"
                   % (max(row[1] for row in rows) / float(min(row[1] for row in rows))))
 

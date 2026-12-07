@@ -100,8 +100,8 @@ def states_of(block, start=None):
         choose = (e & f) ^ (~e & g)
         t1 = (h + s1 + choose + ROUND_CONSTANT[at] + words[at]) & MASK
         s0 = turn_right(a, 2) ^ turn_right(a, 13) ^ turn_right(a, 22)
-        max = (a & b) ^ (a & c) ^ (b & c)
-        t2 = (s0 + max) & MASK
+        majority = (a & b) ^ (a & c) ^ (b & c)
+        t2 = (s0 + majority) & MASK
         state = [(t1 + t2) & MASK, a, b, c, (d + t1) & MASK, e, f, g]
         out.append(tuple(state))
     return out

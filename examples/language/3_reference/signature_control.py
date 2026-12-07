@@ -67,11 +67,11 @@ def main():
     types = {}
     for name in sorted(os.listdir(CORPORA)):
         if name.startswith("lang_") and name.endswith(".txt"):
-            type, label = "language", name[5:].rsplit("_", 1)[0]
+            kind, label = "language", name[5:].rsplit("_", 1)[0]
         elif name.startswith("monkey_") and name.endswith(".txt"):
-            type, label = "generated", name[7:-4]
+            kind, label = "generated", name[7:-4]
         elif name.startswith("csource_") and name.endswith(".sym"):
-            type, label = "source", name[:-4]
+            kind, label = "source", name[:-4]
         else:
             continue
         text = load(name)
@@ -79,11 +79,11 @@ def main():
             continue
         values = web(text, RANKS)
         if values is not None:
-            types.setdefault((type, label), []).append(values)
+            types.setdefault((kind, label), []).append(values)
 
     entries = [
-        (type, label, numpy.mean(numpy.stack(values), axis=0))
-        for (type, label), values in sorted(types.items())
+        (kind, label, numpy.mean(numpy.stack(values), axis=0))
+        for (kind, label), values in sorted(types.items())
     ]
     languages = [row for row in entries if row[0] == "language"]
     if (len(languages) < 8) or (len(entries) - len(languages) < 2):
@@ -96,7 +96,7 @@ def main():
         % ("corpus", "type", "nearest", "distance", "nearest is")
     )
     crossings = 0
-    for type, label, values in entries:
+    for kind, label, values in entries:
         marks = []
         for other_type, other_label, other in entries:
             if other_label == label:
@@ -106,12 +106,12 @@ def main():
             )
         marks.sort()
         distance, near_type, near_label = marks[0]
-        if type != near_type:
+        if kind != near_type:
             crossings += 1
-        if type != "language":
+        if kind != "language":
             out.write(
                 "  %-30s %-11s %-16s %-11.5f %s\n"
-                % (label, type, near_label, distance, near_type)
+                % (label, kind, near_label, distance, near_type)
             )
 
     # How far the two types sit from each other against how far each sits from its own

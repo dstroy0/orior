@@ -118,7 +118,7 @@ def main():
 
     fft_size = dsp.next_power(number("--fft", 1024))
     pad = max(1, number("--pad", 4))
-    type = text("--window", "hann")
+    window = text("--window", "hann")
     grid_n = number("--grid", 512)
     top_hz = number("--top", 8000)
     average = number("--average", 16)
@@ -156,7 +156,7 @@ def main():
     for one in swept:
         size = one if which == "fft" else fft_size
         factor = one if which == "pad" else pad
-        shape = one if which == "window" else type
+        shape = one if which == "window" else window
         pad_to = dsp.next_power(size * factor)
         mags = average_spectrum(values, size, pad_to, shape, average)
         rows.append(sample_grid(mags, rate / float(pad_to), grid_hz))

@@ -129,10 +129,10 @@ def insufficient_material(state):
     """A draw by rule when no mate is possible: bare kings, or a lone king plus one minor."""
     minors = 0
     for piece in state[0]:
-        type = abs(piece)
-        if type in (chess.PAWN, chess.ROOK, chess.QUEEN):
+        kind = abs(piece)
+        if kind in (chess.PAWN, chess.ROOK, chess.QUEEN):
             return False
-        if type in (chess.KNIGHT, chess.BISHOP):
+        if kind in (chess.KNIGHT, chess.BISHOP):
             minors += 1
     return minors <= 1
 

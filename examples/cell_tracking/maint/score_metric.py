@@ -173,8 +173,8 @@ def read_submission(handle):
     edges = collections.defaultdict(list)
     for parts in reader:
         dataset = parts[at["dataset"]]
-        type = parts[at["row_type"]]
-        if type == "node":
+        kind = parts[at["row_type"]]
+        if kind == "node":
             graph = graphs.get(dataset)
             if graph is None:
                 graph = graphs[dataset] = Graph()
@@ -182,7 +182,7 @@ def read_submission(handle):
             node = graph.add_node(time_of(parts[at["t"]]), float(parts[at["z"]]), float(parts[at["y"]]),
                                   float(parts[at["x"]]))
             named[dataset][identity_of(parts[at["node_id"]])] = node
-        elif type == "edge":
+        elif kind == "edge":
             edges[dataset].append((identity_of(parts[at["source_id"]]), identity_of(parts[at["target_id"]])))
     for dataset, held in edges.items():
         if dataset not in graphs:
