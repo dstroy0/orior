@@ -212,6 +212,25 @@ static void file_named(const char *name, EmitFile *file)
     EMBED_CALL(cli_servers_path_key_internal.key_get, CliServersPathKeyCtx, .path = file->path, .key_out = file->key);
 }
 
+// The path a file's diagnostics show where there is no tree: its URI's path, in a static text. Windows writes it with
+// `/` where the file's own path has `\`
+static const char *uri_path(const EmitFile *file)
+{
+    static char s_path[CLI_PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_lsp_length_uri.path_get, CliLspLengthUriCfg, .uri = file->uri,
+                                .length = CLI_UNITY_LENGTH(file->uri), .path_out = s_path));
+    return s_path;
+}
+
+// `path` made whole, as a tree that does not hold it shows it, in a static text. Windows gives it its drive and `\`
+static const char *full_of(const char *path)
+{
+    static char s_full[CLI_PATH_MAX_LEN];
+    TEST_ASSERT_TRUE(EMBED_CALL(query_capacity_path_internal.path_full, QueryCapacityPathCtx, .path = path,
+                                .full = s_full, .capacity = sizeof(s_full)));
+    return s_full;
+}
+
 // `text` put in `keyed` for the file
 static void stored(CliKeyed *keyed, const EmitFile *file, const char *text)
 {
@@ -404,7 +423,7 @@ void test_a_files_diagnostics_go_out_its_servers_first_then_each_checkers(void)
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&file));
     TEST_ASSERT_EQUAL_UINT(4u, s_count);
     TEST_ASSERT_EQUAL_STRING("a|b|c|d", s_messages);
-    TEST_ASSERT_EQUAL_STRING(file.path, s_shown);
+    TEST_ASSERT_EQUAL_STRING(uri_path(&file), s_shown);
     // a sink that takes the report gives it back itself
     s_take = 1;
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&file));
@@ -448,7 +467,7 @@ void test_a_file_under_the_tree_or_a_mount_shows_by_its_place_there(void)
     cli_unity_folder("servers_emit_beside", beside);
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_emit_sink.tree, .src = beside, .cap = sizeof(s_emit_sink.tree)});
     TEST_ASSERT_EQUAL_UINT(1u, emitted(&file));
-    TEST_ASSERT_EQUAL_STRING(file.path, s_shown);
+    TEST_ASSERT_EQUAL_STRING(full_of(uri_path(&file)), s_shown);
     // a mount of the file's folder shows the file by the mount's name
     char mount_name[CLI_NAME_MAX_LEN];
     char why[256];
@@ -491,7 +510,7 @@ void test_a_path_shows_from_the_tree_or_a_mount_by_each_separator(void)
     static char s_long[CLI_PATH_MAX_LEN + 64u];
     memor.set(&(MemoriaCfg){.dst = s_long, .val = 'l', .bytes = sizeof(s_long) - 1u});
     TEST_ASSERT_EQUAL_STRING(s_long, shown_from("/nowhere", s_long));
-    TEST_ASSERT_EQUAL_STRING("/a/b.py", shown_from(s_long, "/a/b.py"));
+    TEST_ASSERT_EQUAL_STRING(full_of("/a/b.py"), shown_from(s_long, "/a/b.py"));
     // a mount that does not hold the file, then one that is the file's folder, and a file after `\` in it
     char beside[CLI_PATH_MAX_LEN];
     cli_unity_folder("servers_emit_mount", beside);
@@ -679,7 +698,7 @@ void test_the_files_that_report_an_attribute_go_out_again(void)
     s_reports = 0u;
     EMBED_CALL(cli_servers_sink_key_internal.emit_reporting_attributes, CliServersSinkKeyCtx, .sink = &s_emit_sink);
     TEST_ASSERT_EQUAL_UINT(1u, s_reports);
-    TEST_ASSERT_EQUAL_STRING(reporting.path, s_shown);
+    TEST_ASSERT_EQUAL_STRING(uri_path(&reporting), s_shown);
     // the cell of the files reporting, refused: none goes out again
     s_reports = 0u;
     s_taken = 0u;
