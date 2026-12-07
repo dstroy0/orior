@@ -137,25 +137,23 @@ static char (*path_allocated_given(unsigned int *count, const CellOwner *owner))
     return folders;
 }
 
-// a version command that never ends where the case says, so that the wait ends at once
-static int s_never_ends;
-
-static int ended_within_given(const PlatformProgram *program, unsigned long long microseconds)
-{
-    return !s_never_ends && platform_program_ended_within(program, microseconds);
-}
-
-// a start of a version command that the system refuses, where the case says
+// A run of a version command. The system refuses its start where the case says. Its patience runs out at 100 ms where
+// the case says, so that a command that never ends stops soon
 static int s_spawn_refused;
+static int s_patience_short;
 
-static int spawn_as_given(const CliWordsErrMsgCtx *args)
+static int run_result_within_given(const CliWordsCtx *args)
 {
+    // a version command runs below the reader's work
+    TEST_ASSERT_EQUAL_UINT(PLATFORM_PRIORITY_GUEST, args->priority);
     if (s_spawn_refused)
     {
         mmgr_line_put(args->err_msg, "no process could be made");
         return 0;
     }
-    return cli_words_err_msg_internal.spawn_as(args);
+    CliWordsCtx run = *args;
+    run.milliseconds_u64 = s_patience_short ? 100ULL : args->milliseconds_u64;
+    return cli_words_internal.run_result_within(&run);
 }
 
 // a page opened: never the system's browser. The case says whether it opens, and the record holds its address
@@ -178,18 +176,18 @@ static const CliToolchainsNs s_test_tree = {.environment = environment_given};
 static const CliToolchainsIdNsTable s_test_cache = {.found_cache = found_cache_given};
 static const CliToolchainsIdFolderNs s_test_chosen = {.choose = choose_given, .add = add_given};
 static const CliReportErrMsgNs s_test_report = {.open_url = open_url_given};
-static const CliWordsErrMsgNs s_test_spawn = {.spawn_as = spawn_as_given};
+static const CliWordsNs s_test_words = {.run_result_within = run_result_within_given,
+                                        .run_result_free = cli_run_result_free};
 
-// the source compiled here, with the case's manifest, environment, tree, cache, choices, PATH, wait and pages
+// the source compiled here, with the case's manifest, environment, tree, cache, choices, PATH, version runs and pages
 #define cli_toolchains_json_nodes_more s_test_manifest
 #define query_name_value_internal s_test_environment
 #define cli_toolchains_table s_test_tree
 #define cli_toolchains_id_internal s_test_cache
 #define cli_toolchains_id_folder s_test_chosen
 #define cli_toolchains_path_allocated path_allocated_given
-#define platform_program_ended_within ended_within_given
+#define cli_words_internal s_test_words
 #define cli_report_err_msg s_test_report
-#define cli_words_err_msg_internal s_test_spawn
 #include "ui/cli/src/toolchains/toolchains_find.c"
 #undef cli_toolchains_json_nodes_more
 #undef query_name_value_internal
@@ -197,9 +195,8 @@ static const CliWordsErrMsgNs s_test_spawn = {.spawn_as = spawn_as_given};
 #undef cli_toolchains_id_internal
 #undef cli_toolchains_id_folder
 #undef cli_toolchains_path_allocated
-#undef platform_program_ended_within
+#undef cli_words_internal
 #undef cli_report_err_msg
-#undef cli_words_err_msg_internal
 
 static char s_out[1u << 18u];
 
@@ -245,7 +242,7 @@ void setUp(void)
     s_chosen = NULL;
     s_added = 0;
     s_path_count = ~0u;
-    s_never_ends = 0;
+    s_patience_short = 0;
     s_page_opens = 1;
     s_opened[0] = '\0';
     s_spawn_refused = 0;
@@ -474,7 +471,8 @@ static int version_of(const char *id)
     return done;
 }
 
-// the manifest of the version cases, with a line of 130 two-byte characters for the cut
+// The manifest of the version cases. A line of 130 two-byte characters checks the cut. The huge one prints more than
+// a pipe holds at its default size, 256 KiB on the Pi 5. It thus ends only where the run reads it as it comes
 static void versions_own(void)
 {
     VerbaLinea line = {s_versions, sizeof(s_versions), 0ULL};
@@ -485,7 +483,7 @@ static void versions_own(void)
                "{\"id\":\"nul\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"printf abc; head -c 1 /dev/zero\"]},"
                "{\"id\":\"empty\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"true\"]},"
                "{\"id\":\"errors\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"echo 4.5.6 >&2\"]},"
-               "{\"id\":\"huge\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"yes a | head -c 70000\", 7]},"
+               "{\"id\":\"huge\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"yes a | head -c 300000\", 7]},"
                "{\"id\":\"sleeps\",\"env\":\"ORIOR_SH\",\"version\":[\"-c\",\"sleep 30\"]},"
                "{\"id\":\"absent\",\"env\":\"ORIOR_NOWHERE\",\"version\":[\"-v\"]},"
                "{\"id\":\"unasked\",\"env\":\"ORIOR_SH\"},"
@@ -531,7 +529,7 @@ void test_a_version_that_cannot_be_asked_says_why(void)
     s_spawn_refused = 1;
     TEST_ASSERT_FALSE(version_of("dotted"));
     s_spawn_refused = 0;
-    s_never_ends = 1;
+    s_patience_short = 1;
     TEST_ASSERT_FALSE(version_of("sleeps"));
     CLI_TEST_ASSERT_CONTAINS("sleeps", s_why);
 }

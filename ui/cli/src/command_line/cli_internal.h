@@ -530,7 +530,8 @@ int cli_on_run(const CliWordsCtx *args);
 // a program run as cli_on_run runs one, `length` bytes of `input` written to its standard input on a thread of their
 // own
 int cli_run_result_feed(const CliWordsCtx *args);
-// a program run as cli_run_result_feed runs one, ended with every process under it where it runs past `milliseconds`
+// a program run as cli_run_result_feed runs one, at the level `priority`, and ended with every process under it where
+// it runs past `milliseconds`
 int cli_run_result_within(const CliWordsCtx *args);
 
 // `size` bytes of `data` added to the Windows program at `path` as the RCDATA resource `name`: 1, or 0 with why given,

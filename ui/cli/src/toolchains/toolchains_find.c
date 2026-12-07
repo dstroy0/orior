@@ -54,7 +54,7 @@ typedef struct
     const void *context_read;
     unsigned long long length;
     unsigned long long *length_out;
-    const PlatformProgram *spawned_read;
+    const CliRunResult *run_result_read;
 } ToolchainsFindCtx;
 // whether the search passes over the folder for the tool: a part of it is a name that `notIn` lists, case aside
 EMBED_INLINE int cli_passed_over(const ToolchainsFindCtx *args)
@@ -225,24 +225,22 @@ EMBED_INLINE void cli_quoted_or_null(const ToolchainsFindCtx *args)
                .length = cellul.len(&(CatenaFinitaCfg){.src = text, .cap = CLI_POOL_BYTES}));
 }
 
-// what a spawned program wrote, its output then its errors, each ended with a line's end and the whole with a 0. It
-// goes in a buffer of 64 KiB, and the code does not read what does not fit
+// what a run wrote, its output then its errors, each ended with a line's end and the whole with a 0. It goes in a
+// buffer of 64 KiB, and the code does not take what does not fit
 EMBED_INLINE const char *cli_version_output_read(const ToolchainsFindCtx *args)
 {
     static char s_output_buf[1u << 16u];
+    const char *const texts[2] = {args->run_result_read->out, args->run_result_read->err};
+    const unsigned long long sizes[2] = {args->run_result_read->out_size, args->run_result_read->err_size};
     unsigned long long read = 0ULL;
     for (unsigned int stream = 0u; stream < 2u; stream += 1u)
     {
-        const unsigned long long pipe = (stream == 0u) ? args->spawned_read->out : args->spawned_read->err;
-        // two bytes stay free of what the code reads, for the line's end and the 0 after it
-        unsigned long long got = 1ULL;
-        while ((got != 0ULL) && ((read + 2ULL) < sizeof(s_output_buf)))
-        {
-            const unsigned long long capacity = sizeof(s_output_buf) - read - 2ULL;
-            got = EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
-                             .pipe_handle = pipe, .piece = s_output_buf + read, .capacity = capacity);
-            read += (got < capacity) ? got : capacity;
-        }
+        // two bytes stay free of what the code takes, for the line's end and the 0 after it
+        const unsigned long long room =
+            ((read + 2ULL) < sizeof(s_output_buf)) ? (sizeof(s_output_buf) - read - 2ULL) : 0ULL;
+        const unsigned long long taken = (sizes[stream] < room) ? sizes[stream] : room;
+        memor.cpy(&(MemoriaCfg){.dst = s_output_buf + read, .src = texts[stream], .bytes = (embed_word)taken});
+        read += taken;
         s_output_buf[read] = '\n';
         read += (read + 1ULL < sizeof(s_output_buf)) ? 1ULL : 0ULL;
     }
@@ -372,20 +370,20 @@ static int cli_version_get(const ToolchainsFindCtx *args)
         }
     }
     words[count] = NULL;
-    PlatformProgram spawned;
-    if (!EMBED_CALL(cli_words_err_msg_internal.spawn_as, CliWordsErrMsgCtx, .priority = PLATFORM_PRIORITY_GUEST,
-                    .spawned = &spawned, .words = words, .folder = NULL, .settings = NULL, .count = 0u, .detached = 1,
-                    .err_msg = err_msg))
+    // The run reads the output and the errors as they come. A command that prints more than a pipe holds thus ends.
+    // A wait on its end before any read would block it until the patience ran out. The run ends the command with every
+    // process under it as the patience runs out
+    CliRunResult *const run_result = cli_run_result_alloc();
+    if (!EMBED_CALL(cli_words_internal.run_result_within, CliWordsCtx, .words = words, .folder = NULL, .settings = NULL,
+                    .count = 0u, .input = NULL, .length = 0ULL, .milliseconds_u64 = CLI_PATIENCE,
+                    .priority = PLATFORM_PRIORITY_GUEST, .run_result = run_result, .err_msg = err_msg))
     {
+        EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         return 0;
     }
-    // The system's wait on the program ends at its end or as the patience runs out. Then the call reads the output
-    // first, then the errors, each until it ends
-    if (!platform_program_ended_within(&spawned, (unsigned long long)CLI_PATIENCE * 1000ULL))
+    if (run_result->stopped)
     {
-        EMBED_CALL(cli_id_internal.spawn_tree_end, CliIdCtx, .id_u64 = spawned.id);
-        EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
-        EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
+        EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
         cli_message_put(&(CliMessageCfg){.id = "toolchains-find.did-not-report-version",
                                          .out = err_msg,
                                          .names = (const char *const[]){"name"},
@@ -393,9 +391,8 @@ static int cli_version_get(const ToolchainsFindCtx *args)
                                          .count = 1u});
         return 0;
     }
-    (void)EMBED_CALL(cli_spawned_internal.spawn_wait, CliSpawnedCtx, .spawned = &spawned);
-    const char *const output = EMBED_CALL(cli_version_output_read, ToolchainsFindCtx, .spawned_read = &spawned);
-    EMBED_CALL(cli_spawned_internal.spawn_close, CliSpawnedCtx, .spawned = &spawned);
+    const char *const output = EMBED_CALL(cli_version_output_read, ToolchainsFindCtx, .run_result_read = run_result);
+    EMBED_CALL(cli_words_internal.run_result_free, CliWordsCtx, .run_result = run_result);
     unsigned long long length = 0ULL;
     const char *const line =
         EMBED_CALL(cli_version_line_pick, ToolchainsFindCtx, .text = output, .length_out = &length);

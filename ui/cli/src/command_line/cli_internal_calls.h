@@ -17,6 +17,9 @@ struct CliWordsCtx
     const char *input;
     unsigned long long length;
     unsigned long long milliseconds_u64;
+    // the level that cli_run_result_within starts the program at. PLATFORM_PRIORITY_WORK is 0, the level of a call that
+    // names none
+    unsigned int priority;
 };
 
 struct CliWordsErrMsgCtx

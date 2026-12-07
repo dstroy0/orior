@@ -257,12 +257,12 @@ int cli_run_result_within(const CliWordsCtx *args)
     args->run_result->stopped = 0;
     const int started =
         (input != NULL)
-            ? EMBED_CALL(cli_words_err_msg_internal.spawn_feed, CliWordsErrMsgCtx, .spawned = &work_state->spawned,
+            ? EMBED_CALL(cli_words_err_msg_internal.spawn_piped_as, CliWordsErrMsgCtx, .spawned = &work_state->spawned,
                          .words = args->words, .folder = args->folder, .settings = args->settings, .count = args->count,
-                         .detached = 1, .err_msg = args->err_msg)
-            : EMBED_CALL(cli_words_err_msg_internal.spawn, CliWordsErrMsgCtx, .spawned = &work_state->spawned,
+                         .detached = 1, .priority = args->priority, .err_msg = args->err_msg)
+            : EMBED_CALL(cli_words_err_msg_internal.spawn_as, CliWordsErrMsgCtx, .spawned = &work_state->spawned,
                          .words = args->words, .folder = args->folder, .settings = args->settings, .count = args->count,
-                         .detached = 1, .err_msg = args->err_msg);
+                         .detached = 1, .priority = args->priority, .err_msg = args->err_msg);
     if (!started)
     {
         return 0;
