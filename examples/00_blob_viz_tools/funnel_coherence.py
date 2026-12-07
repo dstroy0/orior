@@ -164,7 +164,12 @@ def main(argv):
     for base in (1.0, 1.2, 1.4, 1.6, 1.8, 2.0):
         live = coherence_angle(first, second, slices, top, base)
         band = drawn_band(basis, slices, top, base, samples, 200, 1000 + int(base * 10))
-        verdict = "coherent" if (live is not None and live < band[0]) else "noise" if (live is not None and live > band[2]) else "in band"
+        if live is not None and live < band[0]:
+            verdict = "coherent"
+        elif live is not None and live > band[2]:
+            verdict = "noise"
+        else:
+            verdict = "in band"
         print("  %8.1f %14s %10s to %.1f %10s"
               % (base, "-" if live is None else "%.2f" % live, "%.1f" % band[0], band[2], verdict))
 

@@ -343,4 +343,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="what a measured noise floor belongs to")
     parser.add_argument("--check", action="store_true", help="run the checks and exit")
     args = parser.parse_args()
-    sys.exit((1 if _check() else 0) if args.check else _report())
+    if args.check:
+        sys.exit(1 if _check() else 0)
+    sys.exit(_report())

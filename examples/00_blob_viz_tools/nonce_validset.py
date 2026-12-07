@@ -168,6 +168,15 @@ def dispersion_band(count, scan, bins, draws, seed):
             scores[int(0.975 * (length - 1))])
 
 
+def banded(value, band, below):
+    """Where a reading sits against its uniform band: CLUSTERED above it, `below` under it, else Poisson."""
+    if value > band[2]:
+        return "CLUSTERED"
+    if value < band[0]:
+        return below
+    return "Poisson"
+
+
 def _check():
     failed = 0
     lines = []
@@ -286,11 +295,10 @@ def main(argv):
     dband = dispersion_band(len(nonces), scan, 64, 300, 4243)
     print("")
     print("  gap coefficient of variation: %.4f, uniform band %.4f to %.4f -> %s"
-          % (cov, cband[0], cband[2],
-             "CLUSTERED" if cov > cband[2] else ("lattice" if cov < cband[0] else "Poisson")))
+          % (cov, cband[0], cband[2], banded(cov, cband, "lattice")))
     print("  bin index of dispersion:      %.4f, uniform band %.4f to %.4f -> %s"
           % (dispersion, dband[0], dband[2],
-             "CLUSTERED" if dispersion > dband[2] else ("even" if dispersion < dband[0] else "Poisson")))
+             banded(dispersion, dband, "even")))
     print("")
     print("  Poisson on both is the boundary: the valid set is a uniform scatter, no topology to")
     print("  reverse. Over the band on either is clustering in the valid set, a shape in the hash.")

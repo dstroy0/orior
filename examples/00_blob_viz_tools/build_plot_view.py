@@ -155,12 +155,10 @@ def main():
     for source in sources:
         rows, bad = sample(source, xs, ys)
         fields.append({"key": source, "label": source, "axis": "y", "rows": rows})
-        note = (
-            ""
-            if not bad
-            else "  (%d point%s undefined, drawn as zero)"
-            % (bad, "" if bad == 1 else "s")
-        )
+        note = ""
+        if bad:
+            plural = "" if bad == 1 else "s"
+            note = "  (%d point%s undefined, drawn as zero)" % (bad, plural)
         print("  %s%s" % (source, note))
 
     title = text("--title") or sources[0]

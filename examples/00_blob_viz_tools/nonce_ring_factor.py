@@ -155,7 +155,12 @@ def main(argv):
             residues = [value for value in residues if value != 0]
             live = mean_valuation([two_adic(value) for value in residues])
             band = uniform_band(prime, len(residues), 200, prime & 0xFFFF)
-            verdict = "OVER" if live > band[2] else ("under" if live < band[0] else "in band")
+            if live > band[2]:
+                verdict = "OVER"
+            elif live < band[0]:
+                verdict = "under"
+            else:
+                verdict = "in band"
             print("  %14s %6d %14.4f %10.4f to %.4f %10s"
                   % (name, prime >> 27, live, band[0], band[2], verdict))
     print("")

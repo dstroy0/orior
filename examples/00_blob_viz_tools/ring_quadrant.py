@@ -204,7 +204,12 @@ def main(argv):
     for depth in (1, 2, 3, 4, 6, 8):
         live = agreement(pairs, depth)
         low, _mid, high = drawn_band(pairs, depth, draws, 1000 + depth)
-        verdict = "OVER" if live > high else ("under" if live < low else "in band")
+        if live > high:
+            verdict = "OVER"
+        elif live < low:
+            verdict = "under"
+        else:
+            verdict = "in band"
         print("  %6d %8d %14.5f %10.5f to %.5f %10s"
               % (depth, 1 << depth, live, low, high, verdict))
     print("")

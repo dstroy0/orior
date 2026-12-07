@@ -68,7 +68,12 @@ def _check():
         odd, power, _ = twiddle_proof.proth_form(value)
         theirs, _ = twiddle_proof.proth_prime(value)
         verdict, _witness, why, _ = certify(odd, power)
-        mine = "prime" if verdict else ("composite" if verdict is False else "inconclusive")
+        if verdict:
+            mine = "prime"
+        elif verdict is False:
+            mine = "composite"
+        else:
+            mine = "inconclusive"
         agree = mine == theirs
         lines.append("    %-12d host says %-9s device says %-9s %s"
                      % (value, theirs, mine, "agree" if agree else "DISAGREE"))

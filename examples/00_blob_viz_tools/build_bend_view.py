@@ -782,7 +782,12 @@ def _invariant(samples, top, draws, word=None, chain=None):
             verdict, displayed = "no spread", "-"
         else:
             displayed = "%.3f" % correlation
-            verdict = "over" if correlation > band[2] else ("under" if correlation < band[0] else "in")
+            if correlation > band[2]:
+                verdict = "over"
+            elif correlation < band[0]:
+                verdict = "under"
+            else:
+                verdict = "in"
         print("  %6d %14s %10s %14.3f %14.3f" % (index + 1, displayed, verdict, power_first, power_second))
 
     after = (depth + 1) if depth is not None else start
@@ -983,7 +988,12 @@ def _residue(samples, top, draws, word=None, chain=None):
     print("  %6s %12s %8s" % ("round", "correlation", "band"))
     for index in range(entry, ROUNDS):
         value = readings[index]
-        place = "over" if value > high else ("under" if value < low else "in")
+        if value > high:
+            place = "over"
+        elif value < low:
+            place = "under"
+        else:
+            place = "in"
         print("  %6d %12.5f %8s" % (index + 1, value, place))
 
     over_rounds = [index + 1 for index in tail if readings[index] > high]
@@ -1039,8 +1049,12 @@ def _residue(samples, top, draws, word=None, chain=None):
     print("")
     print("  floor: the smallest planted residue seen in at least half the draws is %.7f per bit,"
           " %.4f of the sampling spread" % (floor, floor / spread))
-    verdict = ("OVER the fair band" if observed > null_high
-               else ("UNDER the fair band" if observed < null_low else "inside the fair band"))
+    if observed > null_high:
+        verdict = "OVER the fair band"
+    elif observed < null_low:
+        verdict = "UNDER the fair band"
+    else:
+        verdict = "inside the fair band"
     print("  reading: the mean after the break is %s" % verdict)
     return 0
 

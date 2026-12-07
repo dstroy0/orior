@@ -150,7 +150,7 @@ examples/0_experimental/invariant_consensus_rejects_outliers.py	14
 examples/0_experimental/magnitude_vector_transfer.py	29
 examples/0_experimental/morphology_opening_and_closing.py	10
 examples/0_experimental/ntt_double_transform_inverts.py	15
-examples/0_experimental/ntt_twiddle_certificate.py	20
+examples/0_experimental/ntt_twiddle_certificate.py	19
 examples/0_experimental/theil_sen_robust_trend.py	19
 examples/0_experimental/zeta_zero_symmetry.py	14
 examples/Salishan/4_measure/gold_readings.cu	21

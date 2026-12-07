@@ -146,10 +146,15 @@ def main():
             if marks[index] > mean + 4.0 * sigma:
                 placed = index
                 break
+        if count == 0:
+            located = "no"
+        elif placed >= 0:
+            located = "window %d" % placed
+        else:
+            located = "not above 4 sigma"
         out.write("  %-9.4f %-11.3f %-11.3f %-11.3f %-9.3f %s\n"
                   % (rate, collision_bits(spoiled), marks[worst],
-                     statistics.median(marks), sigma,
-                     "no" if count == 0 else ("window %d" % placed if placed >= 0 else "not above 4 sigma")))
+                     statistics.median(marks), sigma, located))
 
     # How far the same operation recurses. The contrast should not depend on the window, since a window
     # inside the block is entirely corrupt whatever its size, but the estimate is taken from the window's

@@ -259,4 +259,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="the miner's measured return and rate history")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    sys.exit((1 if _check() else 0) if args.check else _report())
+    if args.check:
+        sys.exit(1 if _check() else 0)
+    sys.exit(_report())

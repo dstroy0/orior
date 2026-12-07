@@ -334,8 +334,18 @@ def verdict(value, band, closer_is_lower):
     if value is None or band is None:
         return "-"
     if closer_is_lower:
-        return "closer" if value < band[0] else ("farther" if value > band[2] else "in")
-    return "closer" if value > band[2] else ("farther" if value < band[0] else "in")
+        if value < band[0]:
+            return "closer"
+        elif value > band[2]:
+            return "farther"
+        else:
+            return "in"
+    if value > band[2]:
+        return "closer"
+    elif value < band[0]:
+        return "farther"
+    else:
+        return "in"
 
 
 def fair_readings(grid, basis, samples, draws, seed):

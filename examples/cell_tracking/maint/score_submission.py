@@ -145,7 +145,12 @@ def as_objects(frames):
                     if target >= 0:
                         went[target] += one["voxels"]
             ranked = [target for target, _ in went.most_common()]
-            forward = leader["object_link"] if (leader["object_links"] > 0) else (ranked[0] if ranked else -1)
+            if leader["object_links"] > 0:
+                forward = leader["object_link"]
+            elif ranked:
+                forward = ranked[0]
+            else:
+                forward = -1
             rows.append({
                 "leaf": identity,
                 "place": leader["place"],
