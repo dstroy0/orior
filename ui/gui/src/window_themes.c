@@ -132,6 +132,9 @@ void window_palette_rebuild(const GuiWindowCtx *args)
                    .color = accent);
     }
     EMBED_CALL(gui_explorer_theme.set, GuiExplorerThemeCfg, .theme_read = theme);
+    // The palette is the same object with new colors. Thus each half of the split reads the colors of its names again
+    window->editor.colored_palette = NULL;
+    window->beside.colored_palette = NULL;
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
 }
 

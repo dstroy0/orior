@@ -699,6 +699,8 @@ void window_tokens_load(const GuiWindowCtx *args)
     {
         (void)EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = window->tokens_id,
                          .each = window_token_each, .context = &window->palette_own);
+        // the language's tokens, one concern, put in the colors of the scheme once each token is in
+        EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = &window->palette_own);
     }
     else
     {

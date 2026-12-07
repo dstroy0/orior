@@ -4,6 +4,7 @@
 // The bar's text at rest, the large name and what the pointer lights are not. They are on the luminance ladder under
 // the rung of what they serve. A translucent color carries the stylesheet's alpha as a byte of 255
 #include "palette.h"
+#include "../arith/arith.h"
 #include "embed_types.h"
 
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
@@ -189,8 +190,8 @@ void gui_palette_token_add(const GuiPaletteOwnNameCfg *args)
         return;
     }
     memor.cpy(&(MemoriaCfg){.dst = own->token_text[at], .src = args->name, .bytes = length + 1ULL});
-    own->token[at] = (GuiTokenColor){own->token_text[at],
-                                     (own->scheme == GUI_SCHEME_LIGHT) ? gui_palette_light(args->color) : args->color};
+    own->token[at] = (GuiTokenColor){own->token_text[at], args->color};
+    own->token_dark[at] = args->color;
     own->colors.token_count = at + 1u;
 }
 
@@ -490,6 +491,28 @@ static unsigned int palette_encoded(float light)
     return above ? (byte + 1u) : byte;
 }
 
+// The depth of the light ground, the OKLab lightness that the dark ground's hue goes to in the light scheme
+#define PALETTE_GROUND_LIGHT 0.97f
+// A unit of depth is 2^-16. A turn of hue is PALETTE_TURN, and PALETTE_GOLDEN is the golden angle, 65536 (1 - 1/phi)
+// rounded. A full turn in radians is PALETTE_TAU. No color in sRGB has an OKLab chroma above PALETTE_REACH
+#define PALETTE_UNIT 65536u
+#define PALETTE_TURN 65536u
+#define PALETTE_GOLDEN 25033u
+#define PALETTE_TAU 6.2831853072f
+#define PALETTE_REACH 0.5f
+// The terms of a helix. Its start is one of PALETTE_STARTS starts round the turn. Its ink end has a contrast with the
+// ground of PALETTE_INK_CONTRAST at the most. A rung's radius is PALETTE_SHARE of the chroma that sRGB holds there,
+// times the color's own part of the concern's chroma. That part is PALETTE_FLOOR at the least, and thus a gray keeps
+// some hue
+#define PALETTE_STARTS 256u
+#define PALETTE_INK_CONTRAST 9.0f
+#define PALETTE_SHARE 0.9f
+#define PALETTE_FLOOR 0.35f
+// The comfort threshold: a rung's effective luminance has a contrast of PALETTE_COMFORT with the ground at the least.
+// The table of hue weights has PALETTE_WEIGHTS entries round the turn
+#define PALETTE_COMFORT 3.0f
+#define PALETTE_WEIGHTS 64u
+
 // One color in OKLab: its lightness, then its two axes of hue and chroma
 typedef struct
 {
@@ -520,7 +543,8 @@ static int palette_held(const float *linear)
            (linear[1] <= 1.0f + margin) && (linear[2] >= -margin) && (linear[2] <= 1.0f + margin);
 }
 
-GuiColor gui_palette_light(GuiColor color)
+// The OKLab of `color`, its alpha left out
+static PaletteLab palette_lab(GuiColor color)
 {
     const float red = (float)s_linear[GUI_RED_OF(color)] / 65535.0f;
     const float green = (float)s_linear[GUI_GREEN_OF(color)] / 65535.0f;
@@ -530,33 +554,331 @@ GuiColor gui_palette_light(GuiColor color)
         palette_cube_root((0.2119034982f * red) + (0.6806995451f * green) + (0.1073969566f * blue));
     const float short_root =
         palette_cube_root((0.0883024619f * red) + (0.2817188376f * green) + (0.6299787005f * blue));
-    const float lightness = (0.2104542553f * long_root) + (0.7936177850f * middle_root) - (0.0040720468f * short_root);
-    const float green_red = (1.9779984951f * long_root) - (2.4285922050f * middle_root) + (0.4505937099f * short_root);
-    const float blue_yellow =
-        (0.0259040371f * long_root) + (0.7827717662f * middle_root) - (0.8086757660f * short_root);
-    // The lightness turns over and the hue stays. Where sRGB does not hold the chroma at the new lightness, a binary
-    // search finds the most share of the chroma that it holds
-    const float turned = 1.0f - lightness;
-    float linear[3];
-    const PaletteLab whole = {turned, green_red, blue_yellow};
-    palette_linear(&whole, linear);
-    if (!palette_held(linear))
+    const PaletteLab lab = {(0.2104542553f * long_root) + (0.7936177850f * middle_root) - (0.0040720468f * short_root),
+                            (1.9779984951f * long_root) - (2.4285922050f * middle_root) + (0.4505937099f * short_root),
+                            (0.0259040371f * long_root) + (0.7827717662f * middle_root) - (0.8086757660f * short_root)};
+    return lab;
+}
+
+// The linear channels of `lab` into `linear`. Where sRGB does not hold its chroma, a binary search finds the most
+// share of the chroma that sRGB holds at its lightness and hue
+static void palette_held_linear(const PaletteLab *lab, float *linear)
+{
+    palette_linear(lab, linear);
+    if (palette_held(linear))
     {
-        float least = 0.0f;
-        float most = 1.0f;
-        for (unsigned int step = 0u; step < 16u; step += 1u)
-        {
-            const float share = (least + most) * 0.5f;
-            const PaletteLab tried = {turned, green_red * share, blue_yellow * share};
-            palette_linear(&tried, linear);
-            least = palette_held(linear) ? share : least;
-            most = palette_held(linear) ? most : share;
-        }
-        const PaletteLab held = {turned, green_red * least, blue_yellow * least};
-        palette_linear(&held, linear);
+        return;
     }
-    return (color & 0xff000000u) | (palette_encoded(linear[0]) << 16u) | (palette_encoded(linear[1]) << 8u) |
+    float least = 0.0f;
+    float most = 1.0f;
+    for (unsigned int step = 0u; step < 16u; step += 1u)
+    {
+        const float share = (least + most) * 0.5f;
+        const PaletteLab tried = {lab->lightness, lab->green_red * share, lab->blue_yellow * share};
+        palette_linear(&tried, linear);
+        least = palette_held(linear) ? share : least;
+        most = palette_held(linear) ? most : share;
+    }
+    const PaletteLab held = {lab->lightness, lab->green_red * least, lab->blue_yellow * least};
+    palette_linear(&held, linear);
+}
+
+// the luminance of three linear channels as WCAG 2 weighs them, each channel cut to sRGB
+static float palette_luminance(const float *linear)
+{
+    float channel[3];
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        channel[at] = (linear[at] < 0.0f) ? 0.0f : ((linear[at] > 1.0f) ? 1.0f : linear[at]);
+    }
+    return (0.2126f * channel[0]) + (0.7152f * channel[1]) + (0.0722f * channel[2]);
+}
+
+// the luminance of `color` as WCAG 2 weighs it
+static float palette_color_luminance(GuiColor color)
+{
+    const float linear[3] = {(float)s_linear[GUI_RED_OF(color)] / 65535.0f,
+                             (float)s_linear[GUI_GREEN_OF(color)] / 65535.0f,
+                             (float)s_linear[GUI_BLUE_OF(color)] / 65535.0f};
+    return palette_luminance(linear);
+}
+
+// the color of `linear` with the alpha of `alpha_of`
+static GuiColor palette_encoded_color(const float *linear, GuiColor alpha_of)
+{
+    return (alpha_of & 0xff000000u) | (palette_encoded(linear[0]) << 16u) | (palette_encoded(linear[1]) << 8u) |
            palette_encoded(linear[2]);
+}
+
+// The luminance in the light scheme of a color of luminance `luminance` in the dark scheme. Its contrast with the light
+// ground is its contrast with the dark ground, on the other side of the ground. The light ground is the dark ground's
+// hue at the depth PALETTE_GROUND_LIGHT
+static float palette_luminance_kept(float luminance)
+{
+    const PaletteLab ground = palette_lab(s_dark.background_fill);
+    const PaletteLab light = {PALETTE_GROUND_LIGHT, ground.green_red, ground.blue_yellow};
+    float linear[3];
+    palette_held_linear(&light, linear);
+    const float ground_light = palette_luminance(linear) + 0.05f;
+    const float ground_dark = palette_color_luminance(s_dark.background_fill) + 0.05f;
+    const float kept = ((ground_light * ground_dark) / (luminance + 0.05f)) - 0.05f;
+    return (kept < 0.0f) ? 0.0f : kept;
+}
+
+GuiColor gui_palette_light(GuiColor color)
+{
+    // The color keeps its hue and chroma where sRGB holds them, and its contrast with the ground. A binary search of
+    // the depth finds the luminance that keeps that contrast
+    const PaletteLab lab = palette_lab(color);
+    const float wanted = palette_luminance_kept(palette_color_luminance(color));
+    float low = 0.0f;
+    float high = 1.0f;
+    float linear[3];
+    for (unsigned int step = 0u; step < 24u; step += 1u)
+    {
+        const float middle = (low + high) * 0.5f;
+        const PaletteLab tried = {middle, lab.green_red, lab.blue_yellow};
+        palette_held_linear(&tried, linear);
+        low = (palette_luminance(linear) < wanted) ? middle : low;
+        high = (palette_luminance(linear) < wanted) ? high : middle;
+    }
+    const PaletteLab found = {(low + high) * 0.5f, lab.green_red, lab.blue_yellow};
+    palette_held_linear(&found, linear);
+    return palette_encoded_color(linear, color);
+}
+
+// The helix of one concern, as theory/scheme/Scheme/Helix.lean models it. Rung `rung` of `count` rises to
+// `ink + rung * span / (count - 1)` in units of 2^-16. Its depth is its rise, and `ceiling` at the most. A depth is the
+// cube root of a luminance, and thus the ladder of the depths is the ladder of the luminance. The hue of a rung is
+// `(start + rung * PALETTE_GOLDEN) % PALETTE_TURN`. The ceiling is the comfort threshold of the effective luminance
+typedef struct
+{
+    unsigned int ink;
+    unsigned int span;
+    unsigned int count;
+    unsigned int start;
+    unsigned int ceiling;
+} PaletteHelix;
+
+// the rise of rung `rung`. A helix of one rung puts it at `ink`
+static unsigned int palette_helix_rise(const PaletteHelix *helix, unsigned int rung)
+{
+    // the product is under 2^48, and the quotient is at most the span
+    return helix->ink +
+           ((helix->count > 1u) ? (unsigned int)(((unsigned long long)rung * helix->span) / (helix->count - 1u)) : 0u);
+}
+
+// the depth of rung `rung`: its rise, and the ceiling at the most
+static unsigned int palette_helix_depth(const PaletteHelix *helix, unsigned int rung)
+{
+    const unsigned int rise = palette_helix_rise(helix, rung);
+    return (rise < helix->ceiling) ? rise : helix->ceiling;
+}
+
+// The weight of 64 hues in units of 2^-16, as `weights` of the Lean model gives them. Entry `i` is the largest of
+// CIECAM97C's hue term `|sin(h / 2 - 45 deg)|` over the sixty-fourth `i` of the OKLab turn. `h` is the CIELAB hue
+// there. The term times `(100 - J) / 300` is the lightness that a unit of chroma adds. That gain is a unit of depth for
+// a unit of OKLab chroma at a depth of 0.379. The ink of a helix is deeper than that, and thus the weight never counts
+// low
+static const unsigned int s_palette_weight[PALETTE_WEIGHTS] = {
+    46435u, 43458u, 41217u, 37721u, 34757u, 31276u, 28445u, 25095u, 22379u, 19423u, 16486u, 13971u, 10881u,
+    8455u,  6308u,  3735u,  2051u,  4876u,  7241u,  10540u, 13570u, 16808u, 19817u, 23386u, 26584u, 29756u,
+    32865u, 35697u, 38580u, 41045u, 43694u, 46258u, 48725u, 50651u, 53459u, 55745u, 57483u, 59556u, 61105u,
+    62459u, 63846u, 64660u, 65136u, 65455u, 65536u, 65536u, 65462u, 65267u, 65031u, 64640u, 64178u, 63716u,
+    63073u, 62521u, 61805u, 61016u, 60247u, 59057u, 58012u, 56635u, 54787u, 53209u, 51330u, 49007u,
+};
+
+// the weight of the hue `hue` in units of a turn: the weight of the sixty-fourth of the turn that holds it
+static unsigned int palette_weight(unsigned int hue)
+{
+    // the product is under 2^23, and the quotient is under PALETTE_WEIGHTS
+    return s_palette_weight[((hue % PALETTE_TURN) * PALETTE_WEIGHTS) / PALETTE_TURN];
+}
+
+// the hue of rung `rung`, in units of a turn of PALETTE_TURN
+static unsigned int palette_helix_hue(const PaletteHelix *helix, unsigned int rung)
+{
+    // the remainder is under the turn
+    return (unsigned int)((helix->start + ((unsigned long long)rung * PALETTE_GOLDEN)) % PALETTE_TURN);
+}
+
+// the depth in units of 2^-16 of the luminance `luminance`: its cube root. That root is the OKLab lightness of a gray
+static unsigned int palette_depth_of(float luminance)
+{
+    const float depth = palette_cube_root(luminance);
+    // a depth from 0 to 1 is a whole number from 0 to 2^16 in its units
+    return (unsigned int)((((depth > 1.0f) ? 1.0f : depth) * (float)PALETTE_UNIT) + 0.5f);
+}
+
+// the largest chroma that sRGB holds at the OKLab lightness `lightness` and the hue whose cosine and sine are `across`
+// and `down`, by a binary search
+static float palette_reach(float lightness, float across, float down)
+{
+    float low = 0.0f;
+    float high = PALETTE_REACH;
+    float linear[3];
+    for (unsigned int step = 0u; step < 20u; step += 1u)
+    {
+        const float middle = (low + high) * 0.5f;
+        const PaletteLab tried = {lightness, middle * across, middle * down};
+        palette_linear(&tried, linear);
+        low = palette_held(linear) ? middle : low;
+        high = palette_held(linear) ? high : middle;
+    }
+    return low;
+}
+
+// the radius `share` of the chroma that sRGB holds at `lightness` and a hue, and `room` at the most
+static float palette_shell_radius(float lightness, float across, float down, float share, float room)
+{
+    const float radius = share * palette_reach(lightness, across, down);
+    return (radius < room) ? radius : room;
+}
+
+// The color on the shell of sRGB at the depth `depth` and the hue `hue` in radians. Its radius is `share` of the
+// largest chroma that sRGB holds there, and `room` at the most. A binary search of the OKLab lightness finds the
+// luminance that the depth names
+static void palette_shell_linear(float depth, float hue, float share, float room, float *linear)
+{
+    const float across = arith_cos_f32(hue);
+    const float down = arith_sin_f32(hue);
+    const float wanted = depth * depth * depth;
+    float low = 0.0f;
+    float high = 1.0f;
+    for (unsigned int step = 0u; step < 20u; step += 1u)
+    {
+        const float middle = (low + high) * 0.5f;
+        const float radius = palette_shell_radius(middle, across, down, share, room);
+        const PaletteLab tried = {middle, radius * across, radius * down};
+        palette_linear(&tried, linear);
+        low = (palette_luminance(linear) < wanted) ? middle : low;
+        high = (palette_luminance(linear) < wanted) ? high : middle;
+    }
+    const float radius = palette_shell_radius(low, across, down, share, room);
+    const PaletteLab found = {low, radius * across, radius * down};
+    palette_held_linear(&found, linear);
+}
+
+// the hue of `lab` in units of a turn of PALETTE_TURN
+static unsigned int palette_hue_of(const PaletteLab *lab)
+{
+    const float angle = arith_atan2_f32(lab->blue_yellow, lab->green_red);
+    const float share = ((angle < 0.0f) ? (angle + PALETTE_TAU) : angle) / PALETTE_TAU;
+    // a share of a turn below 1 is a whole number below the turn in its units
+    return (unsigned int)(share * (float)PALETTE_TURN) % PALETTE_TURN;
+}
+
+// The start of the helix: of PALETTE_STARTS starts round the turn, the one whose rungs fall nearest the hues of their
+// own dark colors. Each gap counts by the chroma of its color, and thus a gray counts for nothing
+static unsigned int palette_helix_start(const PaletteLab *lab, const unsigned int *rung, const int *first,
+                                        unsigned int placed)
+{
+    unsigned int best = 0u;
+    float least = -1.0f;
+    for (unsigned int tried = 0u; tried < PALETTE_STARTS; tried += 1u)
+    {
+        const PaletteHelix helix = {0u, 0u, 0u, tried * (PALETTE_TURN / PALETTE_STARTS)};
+        float cost = 0.0f;
+        for (unsigned int at = 0u; at < placed; at += 1u)
+        {
+            const unsigned int own = palette_hue_of(&lab[at]);
+            const unsigned int on = palette_helix_hue(&helix, rung[at]);
+            const unsigned int apart = (on > own) ? (on - own) : (own - on);
+            const unsigned int gap = (apart > (PALETTE_TURN / 2u)) ? (PALETTE_TURN - apart) : apart;
+            const float chroma = arith_hypot_f32(lab[at].green_red, lab[at].blue_yellow);
+            cost += first[at] ? (chroma * (float)gap) : 0.0f;
+        }
+        best = ((least < 0.0f) || (cost < least)) ? helix.start : best;
+        least = ((least < 0.0f) || (cost < least)) ? cost : least;
+    }
+    return best;
+}
+
+// The `count` colors of `dark`, one concern, each put on the concern's helix into `light`. The distinct colors rank by
+// their luminance, the most first, and two of one luminance by their value. Two equal colors share a rung. The first
+// rung keeps the contrast of the first color with the ground up to PALETTE_INK_CONTRAST, and the last rung that of the
+// last color. A rung's radius is a share of the largest chroma that sRGB holds at its depth and hue. That share is
+// PALETTE_SHARE times the color's own chroma as a part of the concern's most, with PALETTE_FLOOR at the least
+static void palette_helix_place(const GuiColor *dark, GuiColor *light, unsigned int count)
+{
+    float luminance[GUI_PALETTE_TOKENS];
+    PaletteLab lab[GUI_PALETTE_TOKENS];
+    unsigned int rung[GUI_PALETTE_TOKENS];
+    int first[GUI_PALETTE_TOKENS];
+    const unsigned int placed = (count < GUI_PALETTE_TOKENS) ? count : GUI_PALETTE_TOKENS;
+    float most = 0.0f;
+    for (unsigned int at = 0u; at < placed; at += 1u)
+    {
+        luminance[at] = palette_color_luminance(dark[at]);
+        lab[at] = palette_lab(dark[at]);
+        const float chroma = arith_hypot_f32(lab[at].green_red, lab[at].blue_yellow);
+        most = (chroma > most) ? chroma : most;
+        first[at] = 1;
+        for (unsigned int before = 0u; first[at] && (before < at); before += 1u)
+        {
+            first[at] = (dark[before] & 0x00ffffffu) != (dark[at] & 0x00ffffffu);
+        }
+    }
+    // each rung counts the distinct colors that rank before it
+    unsigned int rungs = 0u;
+    unsigned int top = 0u;
+    unsigned int bottom = 0u;
+    for (unsigned int at = 0u; at < placed; at += 1u)
+    {
+        rung[at] = 0u;
+        for (unsigned int other = 0u; other < placed; other += 1u)
+        {
+            const int before =
+                (luminance[other] > luminance[at]) ||
+                ((luminance[other] == luminance[at]) && ((dark[other] & 0x00ffffffu) > (dark[at] & 0x00ffffffu)));
+            rung[at] += (first[other] && before) ? 1u : 0u;
+        }
+        rungs += first[at] ? 1u : 0u;
+        top = (rung[at] == 0u) ? at : top;
+        bottom = (rung[at] > rung[bottom]) ? at : bottom;
+    }
+    const float ground_dark = palette_color_luminance(s_dark.background_fill) + 0.05f;
+    const float strongest_held = (ground_dark * PALETTE_INK_CONTRAST) - 0.05f;
+    const float strongest = (luminance[top] < strongest_held) ? luminance[top] : strongest_held;
+    const unsigned int ink = palette_depth_of(palette_luminance_kept(strongest));
+    const unsigned int quiet = palette_depth_of(palette_luminance_kept(luminance[bottom]));
+    const unsigned int ceiling = palette_depth_of(palette_luminance_kept((ground_dark * PALETTE_COMFORT) - 0.05f));
+    // the span holds a unit for each step, as the theorem rise_strict asks, and the last rung stays at a depth of 1
+    const unsigned int least = (rungs > 1u) ? (rungs - 1u) : 0u;
+    const unsigned int wanted = (quiet > ink) ? (quiet - ink) : 0u;
+    const unsigned int span = (wanted > least) ? wanted : least;
+    const PaletteHelix helix = {(ink + span <= PALETTE_UNIT) ? ink : (PALETTE_UNIT - span), span, rungs,
+                                palette_helix_start(lab, rung, first, placed), ceiling};
+    for (unsigned int at = 0u; at < placed; at += 1u)
+    {
+        const float chroma = arith_hypot_f32(lab[at].green_red, lab[at].blue_yellow);
+        const float own = (most > 0.0f) ? (chroma / most) : 0.0f;
+        const float share = PALETTE_SHARE * (PALETTE_FLOOR + ((1.0f - PALETTE_FLOOR) * own));
+        const unsigned int depth = palette_helix_depth(&helix, rung[at]);
+        const unsigned int hue = palette_helix_hue(&helix, rung[at]);
+        const unsigned int weight = palette_weight(hue);
+        // the room of the theorem luminance_ceiling: the chroma whose weighed lightness fills the depth to the ceiling
+        const float room = (weight > 0u) ? ((float)(ceiling - depth) / (float)weight) : PALETTE_REACH;
+        float linear[3];
+        palette_shell_linear((float)depth / (float)PALETTE_UNIT, ((float)hue / (float)PALETTE_TURN) * PALETTE_TAU,
+                             share, room, linear);
+        light[at] = palette_encoded_color(linear, dark[at]);
+    }
+}
+
+void gui_palette_tokens_place(const GuiPaletteOwnCfg *args)
+{
+    GuiPaletteOwn *const own = args->own;
+    GuiColor light[GUI_PALETTE_TOKENS];
+    const unsigned int count = own->colors.token_count;
+    if (own->scheme == GUI_SCHEME_LIGHT)
+    {
+        palette_helix_place(own->token_dark, light, count);
+    }
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        own->token[at].color = (own->scheme == GUI_SCHEME_LIGHT) ? light[at] : own->token_dark[at];
+    }
 }
 
 GuiColor gui_palette_scheme_color(const GuiPaletteCfg *args)

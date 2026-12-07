@@ -1,0 +1,5 @@
+name = "Scheme"
+defaultTargets = ["Scheme"]
+
+[[lean_lib]]
+name = "Scheme"

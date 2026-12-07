@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's, and a token's name finds its
-// color. A name that no token has finds the editor's text color. The light scheme turns the lightness of the dark one
-// over
+// color. A name that no token has finds the editor's text color. The light scheme keeps each color's contrast with the
+// ground, and puts the tokens of a language on the helix of their concern
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"
 
@@ -46,12 +46,84 @@ static int named_differ(const GuiPalette *palette)
     return 1;
 }
 
-// The light scheme. Its lightness turns over and its hue stays. A gray keeps no chroma, and the colors of light and
-// shade stay. The text of the light scheme has the contrast with its ground that the dark scheme has
+// The C plugin's tokens in the dark scheme, as its plugin.json gives them. Two tokens share a color twice
+static const GuiColor s_tokens_dark[] = {
+    GUI_RGB(0x6eu, 0x6bu, 0x99u), GUI_RGB(0x9eu, 0x9bu, 0xc4u), GUI_RGB(0x9eu, 0xa3u, 0xb5u),
+    GUI_RGB(0x7fu, 0xd8u, 0xe8u), GUI_RGB(0xf0u, 0xa0u, 0x7au), GUI_RGB(0x6fu, 0xdcu, 0xb4u),
+    GUI_RGB(0x7fu, 0xd8u, 0xe8u), GUI_RGB(0xaeu, 0xd6u, 0x94u), GUI_RGB(0xa8u, 0xc8u, 0xffu),
+    GUI_RGB(0xc9u, 0xb8u, 0xffu), GUI_RGB(0xf2u, 0xd4u, 0x8au), GUI_RGB(0xa4u, 0x8cu, 0xffu),
+    GUI_RGB(0xf2u, 0xd4u, 0x8au), GUI_RGB(0xffu, 0xffu, 0xffu), GUI_RGB(0xf2u, 0x9bu, 0xb0u),
+    GUI_RGB(0x9fu, 0xe3u, 0xc8u),
+};
+#define TOKENS_DARK (sizeof(s_tokens_dark) / sizeof(s_tokens_dark[0]))
+
+// the contrast of `color` with `ground`, in tenths
+static unsigned int contrast_with(GuiColor color, GuiColor ground)
+{
+    return EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = color,
+                      .back = ground, .background_fill = ground);
+}
+
+// The helix of a concern (theory/scheme/Scheme/Helix.lean). The light scheme puts the C plugin's tokens on it. A token
+// of more contrast with the dark ground has as much contrast with the light ground at the least. Two tokens of one
+// color share it, and two tokens of two colors get two colors. The dark scheme gives each token its own color
+static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
+{
+    EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = light);
+    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
+    {
+        EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = light, .name = "token",
+                   .color = s_tokens_dark[at]);
+    }
+    EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = light);
+    int ladder = 1;
+    int shared = 1;
+    int spread = 1;
+    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
+    {
+        for (unsigned int other = 0u; other < TOKENS_DARK; other += 1u)
+        {
+            const unsigned int dark_one = contrast_with(s_tokens_dark[at], dark->background_fill);
+            const unsigned int dark_other = contrast_with(s_tokens_dark[other], dark->background_fill);
+            const GuiColor one = light->token[at].color;
+            const GuiColor two = light->token[other].color;
+            ladder = ladder && ((dark_one <= dark_other) || (contrast_with(one, light->colors.background_fill) >=
+                                                             contrast_with(two, light->colors.background_fill)));
+            shared = shared && ((s_tokens_dark[at] != s_tokens_dark[other]) || (one == two));
+            spread = spread && ((s_tokens_dark[at] == s_tokens_dark[other]) || (one != two));
+        }
+    }
+    cli_check(ladder, "the light scheme keeps the ladder of the tokens' contrast with the ground");
+    cli_check(shared, "two tokens of one color share one rung");
+    cli_check(spread, "two tokens of two colors get two rungs");
+    cli_check(contrast_with(light->token[13].color, light->colors.background_fill) >= GUI_PALETTE_CONTRAST_MIN,
+              "the first rung has the contrast of the least for text");
+    int comfort = 1;
+    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
+    {
+        comfort = comfort && (contrast_with(light->token[at].color, light->colors.background_fill) >= 30u);
+    }
+    cli_check(comfort, "no rung passes the comfort threshold, a contrast of 3 with the ground");
+    static GuiPaletteOwn dark_own;
+    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &dark_own, .scheme = GUI_SCHEME_DARK);
+    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &dark_own, .name = "keyword",
+               .color = GUI_RGB(0xa4u, 0x8cu, 0xffu));
+    EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = &dark_own);
+    cli_check(dark_own.token[0].color == GUI_RGB(0xa4u, 0x8cu, 0xffu), "the dark scheme gives a token its own color");
+}
+
+// The light scheme. A color on no helix keeps its hue and its contrast with the ground, on the other side of the
+// ground. A gray keeps no chroma, and the colors of light and shade stay. The text of the light scheme has the contrast
+// with its ground that the dark scheme has
 static void light_scheme_checked(const GuiPalette *dark)
 {
     cli_check(gui_palette_light(GUI_RGB(0u, 0u, 0u)) == GUI_RGB(0xffu, 0xffu, 0xffu), "black turns to white");
-    cli_check(gui_palette_light(GUI_RGB(0xffu, 0xffu, 0xffu)) == GUI_RGB(0u, 0u, 0u), "and white to black");
+    const GuiColor ink = gui_palette_light(GUI_RGB(0xffu, 0xffu, 0xffu));
+    cli_check((GUI_RED_OF(ink) < 0x20u) && (GUI_GREEN_OF(ink) < 0x20u) && (GUI_BLUE_OF(ink) < 0x20u),
+              "and white to the darkest ink");
+    const GuiColor ground = gui_palette_light(dark->background_fill);
+    cli_check((GUI_RED_OF(ground) > 0xe8u) && (GUI_GREEN_OF(ground) > 0xe8u) && (GUI_BLUE_OF(ground) > 0xe8u),
+              "the dark ground turns to a ground near white");
     const GuiColor grey = gui_palette_light(GUI_RGB(0x40u, 0x40u, 0x40u));
     cli_check((GUI_RED_OF(grey) == GUI_GREEN_OF(grey)) && (GUI_GREEN_OF(grey) == GUI_BLUE_OF(grey)) &&
                   (GUI_RED_OF(grey) > 0x80u),
@@ -74,10 +146,7 @@ static void light_scheme_checked(const GuiPalette *dark)
         EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = light.colors.text,
                    .back = light.colors.background_fill, .background_fill = light.colors.background_fill);
     cli_check(contrast >= GUI_PALETTE_CONTRAST_MIN, "the light scheme's text is over the least on its ground");
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &light, .name = "keyword",
-               .color = GUI_RGB(0xa4u, 0x8cu, 0xffu));
-    cli_check(light.token[0].color == gui_palette_light(GUI_RGB(0xa4u, 0x8cu, 0xffu)),
-              "a plugin's token turns with the scheme");
+    helix_checked(dark, &light);
 }
 
 int program_main(int word_count, char **words)

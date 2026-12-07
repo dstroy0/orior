@@ -149,14 +149,16 @@ typedef struct
     unsigned int token_count;
 } GuiPalette;
 
-// A palette that the window can change: the colors, and the tokens of the displayed language. Then the most that the
-// palette of a plugin holds, and the most bytes of the name of a token. Each name stays beside its color
+// A palette that the window can change: the colors, and the tokens of the displayed language with each token's color
+// in the dark scheme. Then the most that the palette of a plugin holds, and the most bytes of the name of a token. Each
+// name stays beside its color
 #define GUI_PALETTE_TOKENS 96u
 #define GUI_PALETTE_TOKEN_NAME 48u
 typedef struct
 {
     GuiPalette colors;
     GuiTokenColor token[GUI_PALETTE_TOKENS];
+    GuiColor token_dark[GUI_PALETTE_TOKENS];
     char token_text[GUI_PALETTE_TOKENS][GUI_PALETTE_TOKEN_NAME];
     unsigned int scheme;
 } GuiPaletteOwn;
@@ -172,12 +174,16 @@ void gui_palette_own_init(const GuiPaletteCfg *args);
 // These are the shade under a raised thing, the fuse, the grain, and the glint, rim and shadow of the bead and the
 // pointer
 GuiColor gui_palette_scheme_color(const GuiPaletteCfg *args);
-// the color `color` of the dark scheme as the light scheme has it, the alpha kept
+// The color `color` of the dark scheme as the light scheme has it, for a color on no helix. It keeps its hue, its
+// chroma where sRGB holds it, its alpha, and its contrast with the ground on the other side of the ground
 GuiColor gui_palette_light(GuiColor color);
-// The tokens of `own` cleared, for the next language's. And the token `name` added with `color`, a name at max
-// or longer than a token's name holds left out. The light scheme turns `color` as it turns the scheme's colors
+// The tokens of `own` cleared, for the next language's. And the token `name` added with `color`, its color in the dark
+// scheme, a name at max or longer than a token's name holds left out
 void gui_palette_tokens_clear(const GuiPaletteOwnCfg *args);
 void gui_palette_token_add(const GuiPaletteOwnNameCfg *args);
+// The tokens of `own`, one concern, put in the colors of its scheme once each token is in. The light scheme puts them
+// on the helix of the concern (theory/scheme/Scheme/Helix.lean). The dark scheme gives each its own color
+void gui_palette_tokens_place(const GuiPaletteOwnCfg *args);
 void gui_palette_opacity_layout(const GuiPaletteOwnBarPercentCfg *args);
 // the palette's colors by name, its tokens after them: how many. The name of the one `at`, into `size` bytes;
 // its color; and it set in `own`, with what depends on it
@@ -336,11 +342,13 @@ typedef struct
 {
     void (*name_set)(const GuiPaletteOwnCfg *args);
     void (*tokens_clear)(const GuiPaletteOwnCfg *args);
+    void (*tokens_place)(const GuiPaletteOwnCfg *args);
 } GuiPaletteOwnNs;
-EMBED_TABLE_LAYOUT(GuiPaletteOwnNs, name_set, tokens_clear);
+EMBED_TABLE_LAYOUT(GuiPaletteOwnNs, name_set, tokens_clear, tokens_place);
 EMBED_TABLE_STORAGE GuiPaletteOwnNs gui_palette_own EMBED_UNUSED = {
     .name_set = gui_palette_color_set,
     .tokens_clear = gui_palette_tokens_clear,
+    .tokens_place = gui_palette_tokens_place,
 };
 
 typedef struct
