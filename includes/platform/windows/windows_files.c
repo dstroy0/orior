@@ -10,6 +10,8 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include "platform_windows.h"
+
 unsigned int cli_system_error(void)
 {
     // the system's error codes are below what an unsigned int stores
@@ -115,11 +117,15 @@ EMBED_INLINE void file_read_from(const WindowsFilesCtx *args)
     }
 }
 
-// the file at `path` opened to read, shared with every other opener, read once through
+// the file at `path` opened to read, shared with every other opener, read once through. The path goes as UTF-16
+// (platform_windows.h)
 EMBED_INLINE HANDLE file_open(const WindowsFilesCtx *args)
 {
-    return CreateFileA(args->path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                       OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    return platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
+               ? CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN, NULL)
+               : INVALID_HANDLE_VALUE;
 }
 
 int cli_file_read_at(const CliPathFromCtx *args)
@@ -142,7 +148,9 @@ int cli_file_stamp(const CliPathSizeCtx *args)
     unsigned long long *size = args->size_pointer;
     unsigned long long *changed = args->changed;
     WIN32_FILE_ATTRIBUTE_DATA found;
-    if (!GetFileAttributesExA(args->path, GetFileExInfoStandard, &found))
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH) ||
+        !GetFileAttributesExW(wide, GetFileExInfoStandard, &found))
     {
         return 0;
     }
@@ -246,9 +254,12 @@ int cli_temporary_file_init(const CliFileTemporaryFileCtx *args)
         return 0;
     }
     // shared, and thus the system deletes it when the last handle goes, or when the process ends however it ends
+    wchar_t wide[PLATFORM_WIDE_PATH];
     const HANDLE made =
-        CreateFileA(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                    CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL);
+        platform_wide(path, wide, PLATFORM_WIDE_PATH)
+            ? CreateFileW(wide, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                          NULL, CREATE_NEW, FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, NULL)
+            : INVALID_HANDLE_VALUE;
     // a handle is a pointer's width, which an unsigned long long stores
     args->file_temporary_file_pointer->handle =
         (made != INVALID_HANDLE_VALUE) ? (unsigned long long)(embed_word)made : 0ULL;

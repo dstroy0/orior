@@ -12,6 +12,8 @@
 
 #include <ntsecapi.h>
 
+#include "platform_windows.h"
+
 int cli_random_bytes(const CliSizeBytesCtx *args)
 {
     unsigned char *const into = (unsigned char *)args->bytes_out;
@@ -30,16 +32,27 @@ int cli_random_bytes(const CliSizeBytesCtx *args)
     return 1;
 }
 
+// The system's folder of temporary files, as UTF-8 (platform_windows.h). The conversion can write a part of the text
+// before it finds no room. The call thus converts into its own buffer, and puts in the caller's room only a whole path
 void cli_temp_folder(const CliFolderCtx *args)
 {
-    const DWORD length = GetTempPathA(CLI_PATH_MAX_LEN, args->folder_out);
-    if ((length == 0u) || (length >= CLI_PATH_MAX_LEN))
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    // each UTF-16 unit is at max three bytes of UTF-8
+    char narrow[3u * PLATFORM_WIDE_PATH];
+    const DWORD length = GetTempPathW(PLATFORM_WIDE_PATH, wide);
+    const int whole = (length != 0u) && (length < PLATFORM_WIDE_PATH) &&
+                      platform_narrow(wide, narrow, 3u * PLATFORM_WIDE_PATH) &&
+                      (cellul.len(&(CatenaFinitaCfg){.src = narrow, .cap = sizeof(narrow)}) < CLI_PATH_MAX_LEN);
+    if (!whole)
     {
         memor.cpy(&(MemoriaCfg){.dst = args->folder_out,
                                 .src = ".",
                                 .bytes = cellul.len(&(CatenaFinitaCfg){.src = ".", .cap = CLI_POOL_BYTES}) + 1u});
         return;
     }
+    memor.cpy(&(MemoriaCfg){.dst = args->folder_out,
+                            .src = narrow,
+                            .bytes = cellul.len(&(CatenaFinitaCfg){.src = narrow, .cap = sizeof(narrow)}) + 1u});
     embed_word end = cellul.len(&(CatenaFinitaCfg){.src = args->folder_out, .cap = CLI_POOL_BYTES});
     end = (embed_word)(3u + EMBED_CALL(cli_text_at_size_classes.back_end, CliTextAtSizeClassesCfg,
                                        .text = args->folder_out + 3u, .at = end - 3u, .set = "\\/"));
