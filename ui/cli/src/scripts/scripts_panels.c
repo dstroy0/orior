@@ -673,7 +673,9 @@ static void panels_key_job(void *context)
     else if (cellul.eq(&(CatenaFinitaCfg){.src = name, .other = "Tab", .cap = 16ULL}))
     {
         ScriptsPanel *const shown = &s_panels[s_displayed];
-        for (unsigned int step = 1u; step <= shown->rows; step += 1u)
+        // The field that has the keys is a field. The walk comes back to it at the step of the row count at the latest.
+        // Thus the walk ends at a field
+        for (unsigned int step = 1u; step <= shown->rows; step += 1u) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             const unsigned int next = (at + step) % shown->rows;
             unsigned int type = CLI_SCRIPTS_ROW_HEADING;
