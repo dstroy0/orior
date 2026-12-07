@@ -2802,7 +2802,7 @@
     var refused = report.error.slice();
 
     function given(key) {
-      return report.applied.indexOf(key) >= 0;
+      return report.applied.includes(key);
     }
 
     // A word setting names a value in one of the page's own lists. The schema takes it as free text

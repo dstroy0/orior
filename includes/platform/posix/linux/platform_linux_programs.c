@@ -277,8 +277,8 @@ static unsigned long long platform_tree_living(const PlatformTreeProcess *proces
 #define PLATFORM_TREE_STEP_MICROSECONDS 100000ULL
 
 // one signature serves the implementation of each platform, and so this one keeps the type the others take
-unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsigned long long grace,
-                                                 unsigned int code) // NOSONAR
+unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsigned long long grace, // NOSONAR
+                                                 unsigned int code)
 {
     (void)code;
     // the process number kept is the child's

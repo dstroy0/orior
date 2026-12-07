@@ -66,7 +66,7 @@ static int s_machine_read;
 // the generator writes is not a lane the part runs: a form the ruleset leaves empty writes nothing and breaks nothing.
 // The text comes back whole with its holes in it, and only the assembler determines whether the remainder is machine
 // code
-static unsigned int lane_assembles(const char *lane, unsigned long long length, unsigned int *refused, char *first)
+static unsigned int lane_assembles(const char *lane_text, unsigned long long length, unsigned int *refused, char *first)
 {
     static unsigned char code[64];
     unsigned int lines = 0u;
@@ -76,12 +76,13 @@ static unsigned int lane_assembles(const char *lane, unsigned long long length, 
         // the end of the line, or of the lane where no line feed follows. Explicit casts take the bytes left as a count
         // in memory, and read the found byte as a byte of the lane
         const void *const ended =
-            EMBED_CALL(memor.chr, MemoriaCfg, .src = &lane[at], .bytes = (size_t)(length - at), .val = '\n');
-        const unsigned long long stop = (ended != NULL) ? (unsigned long long)((const char *)ended - lane) : length;
+            EMBED_CALL(memor.chr, MemoriaCfg, .src = &lane_text[at], .bytes = (size_t)(length - at), .val = '\n');
+        const unsigned long long stop =
+            (ended != NULL) ? (unsigned long long)((const char *)ended - lane_text) : length;
         // the line and its newline, cut where it passes the room of a line
         char line[LANE_LINE_BYTES];
         VerbaLinea line_text = mmgr_line_over(line, sizeof(line));
-        (void)mmgr_line_put_n(&line_text, &lane[at], (size_t)(stop - at));
+        (void)mmgr_line_put_n(&line_text, &lane_text[at], (size_t)(stop - at));
         mmgr_line_ch(&line_text, '\n');
         const size_t size = mmgr_line_finish(&line_text);
         const size_t character = EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = line, .cap = size, .other = " \t");
@@ -166,16 +167,16 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     platform_text_begun(&text, LANE_TEXT_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
     const int wrote = generator->program(&loaded.layout, &target, "", &text, &lane_places, &live);
     const unsigned long long length = (wrote != 0) ? platform_text_size(&text) : 0ULL;
-    const char *const lane = (length != 0ULL) ? platform_text_bytes(&text) : NULL;
+    const char *const lane_text = (length != 0ULL) ? platform_text_bytes(&text) : NULL;
     unsigned int lines = 0u;
-    for (unsigned long long at = 0ULL; (lane != NULL) && (at < length); at += 1ULL)
+    for (unsigned long long at = 0ULL; (lane_text != NULL) && (at < length); at += 1ULL)
     {
-        lines += (lane[at] == '\n') ? 1u : 0u;
+        lines += (lane_text[at] == '\n') ? 1u : 0u;
     }
     unsigned int refused = 0u;
     char first[LANE_FIRST_BYTES] = {0};
     const unsigned int instructions =
-        ((s_machine_read != 0) && (lane != NULL)) ? lane_assembles(lane, length, &refused, first) : 0u;
+        ((s_machine_read != 0) && (lane_text != NULL)) ? lane_assembles(lane_text, length, &refused, first) : 0u;
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "  ");
@@ -184,8 +185,8 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
         mmgr_line_decimal_columns(output_line, loaded.layout.steps, 4u);
         mmgr_line_put(output_line, " steps, ");
         mmgr_line_decimal_columns(output_line, item_count, 5u);
-        mmgr_line_put(output_line, " items, lane ");
-        mmgr_line_put(output_line, (lane == NULL) ? "REFUSED" : "written");
+        mmgr_line_put(output_line, " items, lane_text ");
+        mmgr_line_put(output_line, (lane_text == NULL) ? "REFUSED" : "written");
         mmgr_line_put(output_line, ", ");
         mmgr_line_decimal(output_line, lines, 1u);
         mmgr_line_put(output_line, " lines, ");
@@ -200,9 +201,9 @@ static void lane_decide(const HostProgram *program, int reuse, unsigned int *que
     }
     // the first lane, written out whole, so that a reader can see what a form that writes nothing leaves behind
     static int dumped;
-    if ((dumped == 0) && (lane != NULL))
+    if ((dumped == 0) && (lane_text != NULL))
     {
-        dumped = (qry_member_written("build/sass_lane_needs/lane.sass", lane, length) != 0ULL);
+        dumped = (qry_member_written("build/sass_lane_needs/lane_text.sass", lane_text, length) != 0ULL);
     }
     platform_text_ended(&text);
     host_free(&loaded);

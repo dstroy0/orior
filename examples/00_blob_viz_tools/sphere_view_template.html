@@ -1116,7 +1116,7 @@
   var report = BAR.applyView(wanted, SET, SCHEMA);
 
   function given(key) {
-    return report.applied.indexOf(key) >= 0;
+    return report.applied.includes(key);
   }
 
   if (given("theme")) {

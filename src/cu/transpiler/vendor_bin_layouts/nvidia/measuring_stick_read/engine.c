@@ -139,13 +139,13 @@ static int engine_lane_operation(StickPiece line, StickPiece *word)
 static void engine_lane_against(const char *path, const StickOperations *operations, unsigned int *text,
                                 unsigned int *agree)
 {
-    const StickText lane = stick_text_read(path);
+    const StickText lane_text = stick_text_read(path);
     *text = 0u;
     *agree = 0u;
-    for (size_t at = 0u; at < lane.size;)
+    for (size_t at = 0u; at < lane_text.size;)
     {
         StickPiece line;
-        at = stick_line(&lane, at, &line);
+        at = stick_line(&lane_text, at, &line);
         StickPiece word;
         if (!engine_lane_operation(line, &word) || stick_is_nop(word))
         {
