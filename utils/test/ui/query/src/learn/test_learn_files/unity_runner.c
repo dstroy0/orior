@@ -2,15 +2,27 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "includes/file_defs/qry/writer/qry_member.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
 #include "ui/query/src/learn/learn_internal.h"
+#include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
+extern void test_a_words_text_with_no_cell_adds_nothing(void);
 extern void test_the_files_are_transferred_with_forward_slashes(void);
 extern void test_the_parts_files_are_adjacent_the_bridge(void);
 extern void test_the_transports_words_with_the_lessons(void);
 extern void test_the_transports_words_without_the_lessons(void);
+extern void test_words_past_the_room_are_dropped_and_the_list_stays_ended(void);
+extern void test_no_base_compiles_nothing(void);
+extern void test_the_base_is_compiled_its_cubin_passed_and_listed(void);
+extern void test_a_base_the_compiler_does_not_read_is_said_so(void);
+extern void test_a_base_with_no_folder_is_named_whole(void);
+extern void test_the_base_stops_where_a_program_a_run_or_the_pass_fails(void);
+extern void test_nvdisasm_is_found_beside_nvcc_or_said_missing(void);
 
 
 /*=======Mock Management=====*/
@@ -80,6 +92,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
     {
       UnityPrint("utils/test/ui/query/src/learn/test_learn_files/test_learn_files.");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_words_text_with_no_cell_adds_nothing");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_files_are_transferred_with_forward_slashes");
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_parts_files_are_adjacent_the_bridge");
@@ -88,16 +102,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_transports_words_without_the_lessons");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_words_past_the_room_are_dropped_and_the_list_stays_ended");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_base_compiles_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_base_is_compiled_its_cubin_passed_and_listed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_base_the_compiler_does_not_read_is_said_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_base_with_no_folder_is_named_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_base_stops_where_a_program_a_run_or_the_pass_fails");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nvdisasm_is_found_beside_nvcc_or_said_missing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_learn_files/test_learn_files.c");
-  run_test(test_the_files_are_transferred_with_forward_slashes, "test_the_files_are_transferred_with_forward_slashes", 44);
-  run_test(test_the_parts_files_are_adjacent_the_bridge, "test_the_parts_files_are_adjacent_the_bridge", 55);
-  run_test(test_the_transports_words_with_the_lessons, "test_the_transports_words_with_the_lessons", 63);
-  run_test(test_the_transports_words_without_the_lessons, "test_the_transports_words_without_the_lessons", 73);
+  run_test(test_a_words_text_with_no_cell_adds_nothing, "test_a_words_text_with_no_cell_adds_nothing", 138);
+  run_test(test_the_files_are_transferred_with_forward_slashes, "test_the_files_are_transferred_with_forward_slashes", 191);
+  run_test(test_the_parts_files_are_adjacent_the_bridge, "test_the_parts_files_are_adjacent_the_bridge", 202);
+  run_test(test_the_transports_words_with_the_lessons, "test_the_transports_words_with_the_lessons", 210);
+  run_test(test_the_transports_words_without_the_lessons, "test_the_transports_words_without_the_lessons", 220);
+  run_test(test_words_past_the_room_are_dropped_and_the_list_stays_ended, "test_words_past_the_room_are_dropped_and_the_list_stays_ended", 229);
+  run_test(test_no_base_compiles_nothing, "test_no_base_compiles_nothing", 291);
+  run_test(test_the_base_is_compiled_its_cubin_passed_and_listed, "test_the_base_is_compiled_its_cubin_passed_and_listed", 298);
+  run_test(test_a_base_the_compiler_does_not_read_is_said_so, "test_a_base_the_compiler_does_not_read_is_said_so", 314);
+  run_test(test_a_base_with_no_folder_is_named_whole, "test_a_base_with_no_folder_is_named_whole", 330);
+  run_test(test_the_base_stops_where_a_program_a_run_or_the_pass_fails, "test_the_base_stops_where_a_program_a_run_or_the_pass_fails", 344);
+  run_test(test_nvdisasm_is_found_beside_nvcc_or_said_missing, "test_nvdisasm_is_found_beside_nvcc_or_said_missing", 356);
 
   return UNITY_END();
 }
