@@ -1,0 +1,296 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// test_runner_run.c: the cases of one source, named below.
+// Each function of the source gets a case that shows what it does. The source:
+// ui/cli/src/runs/runner_run.c
+//
+// Each case starts a job of its own catalog in a tree of the case. It waits for the end and reads what the run
+// reported. The steps are bash scripts of the tree. A job that builds a program writes it where npm's build puts it.
+//
+// The source compiles here too, under a stand-in of the pool's guard that refuses the temporary cell a case names
+#include "ui/cli/src/command_line/catalog.h"
+#include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/runs/runner.h"
+#include "utils/test/src/ui/cli/unit/support/cli_unity.h"
+
+// the temporary cell at count `s_refused` that the pool refuses, none where 0, counted from the run's start
+static unsigned int s_refused;
+static unsigned int s_taken;
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *s_test_guard = &s_guard;
+
+static void *temporary_given(size_t size, const CellOwner *owner)
+{
+    s_taken += 1u;
+    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+}
+
+#define g_platform_guard s_test_guard
+#include "ui/cli/src/runs/runner_run.c"
+#undef g_platform_guard
+
+// the catalog's storage, its values, and the tree
+static CliJob s_jobs[8];
+static CliParam s_params[8];
+static CliStep s_steps[8];
+static CliArg s_args[8];
+static unsigned int s_lists[16];
+static char s_text[1u << 18u];
+static CliCatalog s_catalog;
+static CliValues s_values;
+static char s_root[CLI_PATH_MAX_LEN];
+
+// what the run reported: its lines, each after a newline, and its end
+static char s_lines[1u << 14u];
+static unsigned long long s_lines_at;
+static int s_ended;
+static int s_has_code;
+static long long s_code;
+static int s_stopped;
+static unsigned int s_views;
+static char s_made[CLI_PATH_MAX_LEN];
+
+static void reported(const CliEachEventCfg *args)
+{
+    const CliRunEvent *const event = args->event;
+    if (event->type == CLI_RUN_EVENT_LINE)
+    {
+        VerbaLinea line = {s_lines, sizeof(s_lines), s_lines_at};
+        mmgr_line_ch(&line, '\n');
+        mmgr_line_put(&line, event->text);
+        if (mmgr_line_finish(&line) != 0ULL)
+        {
+            s_lines_at = line.at;
+        }
+    }
+    else if (event->type == CLI_RUN_EVENT_END)
+    {
+        s_ended = 1;
+        s_has_code = event->has_code;
+        s_code = event->code;
+        s_stopped = event->stopped;
+        s_views = event->view_count;
+        s_made[0] = '\0';
+        if (event->made != NULL)
+        {
+            (void)cellul.copy(&(CatenaFinitaCfg){.dst = s_made, .src = event->made, .cap = sizeof(s_made)});
+        }
+    }
+}
+
+// a job `id` that opens `opens`, begun in an empty catalog
+static void job_begun(const char *id, const char *opens)
+{
+    EMBED_CALL(cli_catalog_jobs_max.begin, CliCatalogJobsMaxCfg, .catalog = &s_catalog, .jobs = s_jobs, .jobs_max = 8u,
+               .params = s_params, .params_max = 8u, .steps = s_steps, .steps_max = 8u, .request = s_args,
+               .args_max = 8u, .lists = s_lists, .lists_max = 16u, .text_out = s_text, .text_max = sizeof(s_text));
+    (void)EMBED_CALL(cli_catalog_id_group.job, CliCatalogIdGroupCfg, .catalog = &s_catalog, .id = id, .group = "check",
+                     .title = id, .file = "", .about = "", .opens = opens);
+    EMBED_CALL(cli_catalog_key_values.values_begin, CliCatalogKeyValuesCfg, .values_out = &s_values);
+}
+
+// a step of the job: the bash script `script` of the tree, or the program the build made where `script` is NULL
+static void step_put(const char *script)
+{
+    EMBED_CALL(cli_catalog_text_program.step, CliCatalogTextProgramCfg, .catalog = &s_catalog,
+               .text = (script != NULL) ? script : "",
+               .program = (script != NULL) ? CLI_PROGRAM_BASH : CLI_PROGRAM_CREATED, .tool_program = NULL, .system = 0);
+}
+
+// the job started in the tree and waited for: 1 where it started
+static unsigned long long s_run;
+
+static int started(void)
+{
+    s_lines[0] = '\0';
+    s_lines_at = 0ULL;
+    s_ended = 0;
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    if (!EMBED_CALL(cli_runner_err_msg.runs_start, CliRunnerErrMsgCfg, .err_msg = &err_msg, .root = s_root,
+                    .catalog = &s_catalog, .job = 0u, .values = &s_values, .sink = (CliRunSink){reported, NULL},
+                    .run_number_pointer = &s_run))
+    {
+        return 0;
+    }
+    EMBED_CALL(cli_runner_err_msg_run_number.runs_wait, CliRunnerErrMsgRunNumberCfg, .run_number = s_run);
+    return 1;
+}
+
+void setUp(void)
+{
+    cli_unity_begun();
+    s_guard = *g_platform_guard;
+    s_guard.temporary_buf_alloc = temporary_given;
+    s_refused = 0u;
+    s_taken = 0u;
+    cli_unity_folder("runner_run_tree", s_root);
+}
+
+void tearDown(void)
+{
+}
+
+void test_a_step_that_fails_ends_the_run_with_its_code_and_the_steps_after_it_do_not_run(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    cli_unity_file(s_root, "one.sh", "echo first\nexit 3\n");
+    cli_unity_file(s_root, "two.sh", "echo second\n");
+    job_begun("check/fails", "");
+    step_put("one.sh");
+    step_put("two.sh");
+    TEST_ASSERT_TRUE(started());
+    TEST_ASSERT_TRUE(s_ended);
+    TEST_ASSERT_TRUE(s_has_code);
+    TEST_ASSERT_EQUAL_INT64(3LL, s_code);
+    CLI_TEST_ASSERT_CONTAINS("first", s_lines);
+    TEST_ASSERT_NULL(cellul.find(
+        &(CatenaFinitaCfg){.src = s_lines, .cap = sizeof(s_lines), .other = "second", .other_cap = CLI_POOL_BYTES}));
+}
+
+void test_a_job_that_opens_views_ends_with_the_pages_its_steps_wrote(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    cli_unity_file(s_root, "pages.sh", "echo '<p>a</p>' > \"$VIEW_OUT/a.html\"\necho done\n");
+    job_begun("check/pages", "views");
+    step_put("pages.sh");
+    TEST_ASSERT_TRUE(started());
+    TEST_ASSERT_EQUAL_INT64(0LL, s_code);
+    TEST_ASSERT_EQUAL_UINT(1u, s_views);
+}
+
+// A tree of npm's build script, whose build step writes its program `hello` where npm's build puts it, at build/exe.
+// The program is a shell script that prints `line`. A build that `fails` writes nothing and exits with 1
+static void hello_tree(const char *line, int fails)
+{
+    cli_unity_file(s_root, "package.json", "{}\n");
+    char script[512];
+    VerbaLinea text = {script, sizeof(script), 0ULL};
+    if (fails)
+    {
+        mmgr_line_put(&text, "echo no build\nexit 1\n");
+    }
+    else
+    {
+        mmgr_line_put(&text, "mkdir -p build/exe\nprintf '#!/bin/sh\\necho ");
+        mmgr_line_put(&text, line);
+        mmgr_line_put(&text, "\\n' > build/exe/hello\nchmod +x build/exe/hello\n");
+    }
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&text));
+    cli_unity_file(s_root, "make.sh", script);
+}
+
+void test_a_job_that_builds_a_program_runs_it_and_ends_with_its_path(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    hello_tree("hi there", 0);
+    job_begun("executable/package.json:hello", "program");
+    step_put("make.sh");
+    step_put(NULL);
+    TEST_ASSERT_TRUE(started());
+    TEST_ASSERT_EQUAL_INT64_MESSAGE(0LL, s_code, s_lines);
+    CLI_TEST_ASSERT_CONTAINS("hi there", s_lines);
+    TEST_ASSERT_EQUAL_STRING("build/exe/hello", s_made);
+}
+
+void test_a_build_that_fails_makes_no_program_and_says_what_to_look_at(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    hello_tree("", 1);
+    job_begun("executable/package.json:hello", "program");
+    step_put("make.sh");
+    step_put(NULL);
+    TEST_ASSERT_TRUE(started());
+    TEST_ASSERT_NOT_EQUAL_INT64(0LL, s_code);
+    TEST_ASSERT_EQUAL_STRING("", s_made);
+}
+
+void test_a_program_the_build_did_not_make_is_not_run(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    hello_tree("hi", 0);
+    job_begun("executable/package.json:missing", "program");
+    step_put("make.sh");
+    step_put(NULL);
+    TEST_ASSERT_TRUE(started());
+    TEST_ASSERT_FALSE(s_has_code);
+    // a job whose id names no build script finds no program either
+    job_begun("check/plain", "program");
+    step_put(NULL);
+    TEST_ASSERT_TRUE(started());
+    TEST_ASSERT_FALSE(s_has_code);
+}
+
+void test_a_run_stopped_ends_stopped(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    cli_unity_file(s_root, "long.sh", "echo waiting\nsleep 30\n");
+    job_begun("check/long", "");
+    step_put("long.sh");
+    s_ended = 0;
+    char why[512];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_err_msg.runs_start, CliRunnerErrMsgCfg, .err_msg = &err_msg, .root = s_root,
+                                .catalog = &s_catalog, .job = 0u, .values = &s_values,
+                                .sink = (CliRunSink){reported, NULL}, .run_number_pointer = &s_run));
+    EMBED_CALL(query_milliseconds_internal.pause, QueryMillisecondsCtx, .milliseconds = 300u);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_runner_err_msg_run_number.runs_stop, CliRunnerErrMsgRunNumberCfg,
+                                .run_number = s_run, .err_msg = &err_msg));
+    EMBED_CALL(cli_runner_err_msg_run_number.runs_wait, CliRunnerErrMsgRunNumberCfg, .run_number = s_run);
+    TEST_ASSERT_TRUE(s_ended);
+    TEST_ASSERT_TRUE(s_stopped);
+}
+
+// the run started with the temporary cell at count `count` refused, counted from the start
+static int started_refusing(unsigned int count)
+{
+    s_taken = 0u;
+    s_refused = count;
+    const int ran = started();
+    s_refused = 0u;
+    return ran;
+}
+
+void test_a_run_with_no_cell_for_its_steps_or_their_path_or_its_pages_still_ends(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    cli_unity_file(s_root, "pages.sh", "echo '<p>a</p>' > \"$VIEW_OUT/a.html\"\n");
+    job_begun("check/pages", "views");
+    step_put("pages.sh");
+    // each cell the run takes in turn refused: the run ends each time
+    for (unsigned int at = 1u; at <= 4u; at += 1u)
+    {
+        TEST_ASSERT_TRUE(started_refusing(at));
+        TEST_ASSERT_TRUE(s_ended);
+    }
+}
+
+void test_a_job_whose_step_passes_its_room_does_not_start(void)
+{
+#if defined(_WIN32)
+    TEST_IGNORE_MESSAGE("the steps here are bash scripts and make");
+#endif
+    job_begun("check/too-long", "");
+    step_put("x.sh");
+    // one literal word past the room of the words' text
+    static char s_long[CLI_WORDS_TEXT + 64u];
+    memor.set(&(MemoriaCfg){.dst = s_long, .val = 'w', .bytes = sizeof(s_long) - 1u});
+    EMBED_CALL(cli_catalog_type.arg, CliCatalogTypeCfg, .catalog = &s_catalog, .type_u32 = CLI_ARG_LIT, .a = s_long,
+               .b = NULL, .c = NULL, .d = NULL, .separated = 0);
+    // the runner checks each step's command before the run starts
+    TEST_ASSERT_FALSE(started());
+}
