@@ -329,7 +329,7 @@ function flipsAt(r) {
    carried through unchanged. The backward recovery proved this structural fact. */
 const WORD_NAME = ["a", "b", "c", "d", "e", "f", "g", "h"];
 const COMPUTED = new Set([0, 4]);
-const wordOf = (i) => (i / 32) | 0;
+const wordOf = (i) => Math.trunc(i / 32);
 function wordHue(w) {
   const light = matchMedia("(prefers-color-scheme: light)").matches
     && document.documentElement.dataset.theme !== "dark";
@@ -402,7 +402,7 @@ function drawBall() {
       bctx.fillStyle = hotC; bctx.globalAlpha = fade;
       for (let i = 0; i < 256; i++) {
         if (!bits[i]) continue;
-        const ring = (i / 32) | 0;
+        const ring = Math.trunc(i / 32);
         if (state.ring >= 0 && ring !== state.ring) continue;
         if (state.show === "cold") continue;
         const v = rot(DATA.spikes[i]), o = 1 + scale;
@@ -435,7 +435,7 @@ function drawBall() {
 
   const items = [];
   for (let i = 0; i < 256; i++) {
-    const ring = (i / 32) | 0;
+    const ring = Math.trunc(i / 32);
     if (state.ring >= 0 && ring !== state.ring) continue;
     const hot = bits[i] === 1;
     if (state.show === "hot" && !hot) continue;

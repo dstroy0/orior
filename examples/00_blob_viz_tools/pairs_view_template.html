@@ -182,8 +182,8 @@ var fill = new Float32Array(pairs.length);   // 0 both clear, 1 both set, used b
 function paint(roundIndex) {
   var frame = DATA.frames[roundIndex - 1];
   for (var i = 0; i < pairs.length; i++) {
-    var a = frame.charCodeAt(pairs[i].a) === 49;
-    var b = frame.charCodeAt(pairs[i].b) === 49;
+    var a = frame.codePointAt(pairs[i].a) === 49;
+    var b = frame.codePointAt(pairs[i].b) === 49;
     fill[i] = (a ? 0.5 : 0) + (b ? 0.5 : 0);
 
     // The two ends of this cylinder. "a" is bit `a` at one end, "b" at the other. Which end is the

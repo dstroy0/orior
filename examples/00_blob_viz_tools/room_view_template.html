@@ -1379,7 +1379,8 @@
     var ux = seed[1] * dir.z - seed[2] * dir.y;
     var uy = seed[2] * dir.x - seed[0] * dir.z;
     var uz = seed[0] * dir.y - seed[1] * dir.x;
-    var un = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
+    // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+    var un = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; // NOSONAR
     ux /= un;
     uy /= un;
     uz /= un;
@@ -1700,7 +1701,8 @@
     // The draw puts a body at a depth between 0.12 and 0.82 of the unit ball. That depth chooses its
     // band, and the rest places it within the band. The population divides among the shells in the
     // proportion of the draw, and not by a rule from here.
-    var deep = Math.sqrt(
+    // These squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+    var deep = Math.sqrt( // NOSONAR
       thing.at[0] * thing.at[0] +
         thing.at[1] * thing.at[1] +
         thing.at[2] * thing.at[2],
@@ -1826,8 +1828,8 @@
       stickMat.compose(stickMid, stickQuat, stickScale);
       sticks.setMatrixAt(p, stickMat);
 
-      var setA = frame.charCodeAt(a) === 49;
-      var setB = frame.charCodeAt(b) === 49;
+      var setA = frame.codePointAt(a) === 49;
+      var setB = frame.codePointAt(b) === 49;
       if (setA && setB) {
         stickColour.copy(STICK_HOT);
       } else if (!setA && !setB) {
@@ -2544,7 +2546,8 @@
       var ax = atX[c] - atX[a],
         ay = atY[c] - atY[a],
         az = atZ[c] - atZ[a];
-      var len = Math.sqrt(ax * ax + ay * ay + az * az) || 1;
+      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+      var len = Math.sqrt(ax * ax + ay * ay + az * az) || 1; // NOSONAR
       var lines = Math.abs((ax * dx + ay * dy + az * dz) / len);
       if (lines > bestDot) {
         bestDot = lines;
@@ -3171,7 +3174,7 @@
     var frame = frameAt(whole);
     var lit = 0;
     for (var b2 = 0; b2 < frame.length; b2++) {
-      if (frame.charCodeAt(b2) === 49) {
+      if (frame.codePointAt(b2) === 49) {
         lit++;
       }
     }
@@ -4117,7 +4120,7 @@
     for (var k = 0; k < COUNT; k++) {
       // 49 is the character one. The code reads it off the frame directly, and does not parse it into
       // an array per tick. The trace is the largest thing on the page.
-      var set = frame.charCodeAt(k) === 49;
+      var set = frame.codePointAt(k) === 49;
       stops[k] = set ? 0.92 : 0.14;
 
       // Two ways to get from one place to the next, and the page gives both because the reading
@@ -4729,7 +4732,7 @@
     buildArmWeights();
     var arms = armDirs.length;
     for (var k = 0; k < COUNT; k++) {
-      if (frame && frame.charCodeAt(k) !== 49) {
+      if (frame && frame.codePointAt(k) !== 49) {
         continue;
       }
       for (var a = 0; a < arms; a++) {
@@ -5636,7 +5639,8 @@
     if (type === "cone") {
       // Apex up, base down. The room at a height closes to nothing at the point. A light that heads for
       // the tip runs out of room, and does not reach it.
-      rho = Math.sqrt(x * x + z * z);
+      // These squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+      rho = Math.sqrt(x * x + z * z); // NOSONAR
       allowed = Math.max(1e-4, (a * (b - y)) / (2 * b));
       var qSide = rho / allowed;
       var qFloor = -y / b;
@@ -5654,7 +5658,8 @@
     ax = x / a;
     ay = y / b;
     az = z / a;
-    q = Math.sqrt(ax * ax + ay * ay + az * az);
+    // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+    q = Math.sqrt(ax * ax + ay * ay + az * az); // NOSONAR
     out.set(x / (a * a), y / (b * b), z / (a * a)).normalize();
     return q;
   }
@@ -5696,7 +5701,8 @@
     ) {
       atY[k] = Math.max(-b, Math.min(b * 0.98, atY[k]));
       var space = Math.max(1e-4, (a * (b - atY[k])) / (2 * b));
-      var here = Math.sqrt(atX[k] * atX[k] + atZ[k] * atZ[k]);
+      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
+      var here = Math.sqrt(atX[k] * atX[k] + atZ[k] * atZ[k]); // NOSONAR
       if (here > space) {
         atX[k] *= space / here;
         atZ[k] *= space / here;
@@ -6848,7 +6854,7 @@
     for (var frame of states) {
       var total = new Float64Array(width);
       for (var at = 0; at < frame.length; at++) {
-        if (frame.charCodeAt(at) !== 49) {
+        if (frame.codePointAt(at) !== 49) {
           continue;
         }
         var row = basis[at];

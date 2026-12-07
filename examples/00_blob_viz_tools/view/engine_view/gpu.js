@@ -269,7 +269,8 @@ EV.setRaw = (gpu, voxels, width, height, depth) => {
 
 EV.writeLayout = (gpu, values) => {
   EV.LAYOUT.forEach((name, slot) => {
-    const value = values[name] | 0;
+    // | 0 also turns undefined and NaN into 0, which Math.trunc does not
+    const value = values[name] | 0; // NOSONAR
     if (EV.SIGNED.has(name)) {
       gpu.layoutI[slot] = value;
     } else {
