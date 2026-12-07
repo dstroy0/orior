@@ -115,12 +115,24 @@ static int problem_found(const char *part)
 // `text` with the case's folder put where `{root}` is, and the system where `{system}` is
 static const char *filled(const char *text)
 {
-    static char s_filled[CLI_PATH_MAX_LEN];
+    // the folder as a JSON string writes it, its backslashes escaped, without its quotes
+    char quoted[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea json = {quoted, sizeof(quoted), 0ULL};
+    EMBED_CALL(cli_json_tree_text_length.json_quote, CliJsonTreeTextLengthCfg, .out = &json, .text = s_root,
+               .length = CLI_UNITY_LENGTH(s_root));
+    TEST_ASSERT_TRUE(mmgr_line_finish(&json));
+    quoted[json.at - 1u] = '\0';
+    static char s_json_filled[CLI_PATH_MAX_LEN * 2u];
+    VerbaLinea json_line = {s_json_filled, sizeof(s_json_filled), 0ULL};
+    EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &json_line, .text = text, .name = "{json_root}",
+               .value = quoted + 1);
+    (void)mmgr_line_finish(&json_line);
+    static char s_filled[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea line = {s_filled, sizeof(s_filled), 0ULL};
-    EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &line, .text = text, .name = "{root}",
+    EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &line, .text = s_json_filled, .name = "{root}",
                .value = s_root);
     (void)mmgr_line_finish(&line);
-    static char s_again[CLI_PATH_MAX_LEN];
+    static char s_again[CLI_PATH_MAX_LEN * 2u];
     VerbaLinea again = {s_again, sizeof(s_again), 0ULL};
     EMBED_CALL(cli_text_out_name.append_fill, CliTextOutNameCfg, .out = &again, .text = s_filled, .name = "{system}",
                .value = cli_settings_system());
@@ -356,8 +368,8 @@ void test_a_list_or_an_object_reads_the_names_in_its_texts(void)
                                  "\"deep\": \"${setting:list}\"}");
     file(".orior/settings.json", "{\"num\": 5, \"arr\": [], \"obj\": {\"a\": \"b\"}}");
     layers_read(s_root);
-    TEST_ASSERT_EQUAL_STRING(filled("[\"{system}\",1,{\"k\":\"{root}\",\"e\":{}},true,null,[]]"), over("list"));
-    TEST_ASSERT_EQUAL_STRING(filled("[\"{system}\",1,{\"k\":\"{root}\",\"e\":{}},true,null,[]]"), over("deep"));
+    TEST_ASSERT_EQUAL_STRING(filled("[\"{system}\",1,{\"k\":\"{json_root}\",\"e\":{}},true,null,[]]"), over("list"));
+    TEST_ASSERT_EQUAL_STRING(filled("[\"{system}\",1,{\"k\":\"{json_root}\",\"e\":{}},true,null,[]]"), over("deep"));
     TEST_ASSERT_EQUAL_STRING("5", over("num"));
     TEST_ASSERT_EQUAL_STRING("[]", over("arr"));
     TEST_ASSERT_EQUAL_STRING("{\"a\":\"b\"}", over("obj"));
