@@ -302,6 +302,19 @@ typedef struct GuiWindow
     unsigned int dialog_owner;
     int dialog_held;
     GuiDialogChange dialog_answer;
+    // The floated tool's system window (window_floated.c): the tool in it, GUI_SIDE_MENU_NONE for none. Its pane state
+    // is the tool's own in `panes`. Then its raster and the pixels that the raster has room for, and its pointer. Then
+    // its client's size, the scale that the system draws it at, and whether it has the focus. Last, whether it owes a
+    // frame
+    int floated_tool;
+    GuiRaster floated_raster;
+    unsigned long long floated_capacity;
+    GuiPointer floated_pointer;
+    unsigned int floated_width;
+    unsigned int floated_height;
+    int floated_scale;
+    int floated_focused;
+    int floated_pending;
     GuiPaletteOwn palette_own;
     // The palette Preferences shows while the reader chose a language plugin's: the window's colors with that plugin's
     // tokens. Then the id of the plugin whose tokens the window's palette holds, empty where it holds none
@@ -802,6 +815,39 @@ EMBED_TABLE_LAYOUT(GuiWindowDialogNs, draw, close);
 EMBED_TABLE_STORAGE GuiWindowDialogNs gui_window_dialog_table EMBED_UNUSED = {
     .draw = gui_window_dialog_draw,
     .close = gui_window_dialog_close,
+};
+
+// The floated tool's system window (window_floated.c) shows one tool's pane beside the main window. The size its client
+// wants at the main window's scale comes first. Then its client takes the size at the scale the system draws it at.
+// Then an input in it, and where the pointer on the input is. Then what a pixel is on, written into `hits`, and its
+// frame drawn into its own raster. Last, the tool goes back to the main window, as the system asks
+void gui_window_floated_want(const GuiWindowDialogWantCfg *args);
+void gui_window_floated_resize(const GuiWindowWidthCfg *args);
+void gui_window_floated_input(const GuiWindowInputTypeCfg *args);
+unsigned int gui_window_floated_hit(const GuiWindowInputCfg *args);
+void gui_window_floated_hits(const GuiWindowHitsCfg *args);
+void gui_window_floated_draw(const GuiWindowCfg *args);
+void gui_window_floated_close(const GuiWindowCfg *args);
+
+typedef struct
+{
+    void (*want)(const GuiWindowDialogWantCfg *args);
+    void (*resize)(const GuiWindowWidthCfg *args);
+    void (*input)(const GuiWindowInputTypeCfg *args);
+    unsigned int (*hit)(const GuiWindowInputCfg *args);
+    void (*hits)(const GuiWindowHitsCfg *args);
+    void (*draw)(const GuiWindowCfg *args);
+    void (*close)(const GuiWindowCfg *args);
+} GuiWindowFloatedNs;
+EMBED_TABLE_LAYOUT(GuiWindowFloatedNs, want, resize, input, hit, hits, draw, close);
+EMBED_TABLE_STORAGE GuiWindowFloatedNs gui_window_floated EMBED_UNUSED = {
+    .want = gui_window_floated_want,
+    .resize = gui_window_floated_resize,
+    .input = gui_window_floated_input,
+    .hit = gui_window_floated_hit,
+    .hits = gui_window_floated_hits,
+    .draw = gui_window_floated_draw,
+    .close = gui_window_floated_close,
 };
 
 typedef struct

@@ -27,11 +27,13 @@ typedef struct
 static GuiSystem *s_system;
 static GuiSystem *s_preferences;
 static GuiSystem *s_dialog;
+static GuiSystem *s_floated;
 
 // each window's events come with the surface they are of
 static const unsigned int s_main_surface = CLI_VIEW_MAIN;
 static const unsigned int s_preferences_surface = CLI_VIEW_PREFERENCES;
 static const unsigned int s_dialog_surface = CLI_VIEW_DIALOG;
+static const unsigned int s_floated_surface = CLI_VIEW_FLOATED;
 
 static void main_woken_elsewhere(void *context)
 {
@@ -87,10 +89,22 @@ static void main_dialog_close(void)
     }
 }
 
+// the floated tool's window closed where it is open
+static void main_floated_close(void)
+{
+    if (s_floated != NULL)
+    {
+        EMBED_CALL(gui_system_table.close, GuiSystemCfg, .system = s_floated);
+        EMBED_CALL(gui_system_table.free, GuiSystemCfg, .system = s_floated);
+        s_floated = NULL;
+    }
+}
+
 static void main_closing(void *context)
 {
     (void)context;
     main_dialog_close();
+    main_floated_close();
     main_preferences_close();
     CliWindowPosition place;
     EMBED_CALL(gui_system_position.place, GuiSystemPositionCfg, .system_read = s_system, .position_out = &place);
@@ -123,6 +137,14 @@ static void main_dialog_closing(void *context)
 {
     (void)context;
     const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = CLI_VIEW_DIALOG};
+    cli_view_event(&(CliViewThreadCfg){.event = &event});
+}
+
+// the system asks to close the floated tool's window: the view gets a note, and an order after closes it
+static void main_floated_closing(void *context)
+{
+    (void)context;
+    const CliViewEvent event = {.type = CLI_VIEW_EVENT_CLOSING, .surface = CLI_VIEW_FLOATED};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
@@ -214,12 +236,52 @@ static void main_dialog_open(const MainCtx *args)
         .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_dialog)});
 }
 
+// The floated tool's window opened at the right of the main window at the size asked, no taller than the main window.
+// It goes inside the main window's right edge where the monitor has no room past it. The view gets its size with the
+// scale it is at, or a note that the system refused it
+static void main_floated_open(const MainCtx *args)
+{
+    static const GuiSystemEvents s_events = {main_sized,
+                                             main_input,
+                                             main_preferences_nothing,
+                                             main_floated_closing,
+                                             main_hit,
+                                             main_preferences_displayed,
+                                             main_preferences_nothing};
+    CliWindowPosition over;
+    EMBED_CALL(gui_system_position.place, GuiSystemPositionCfg, .system_read = s_system, .position_out = &over);
+    const unsigned int height = (args->order->height < over.height) ? args->order->height : over.height;
+    // a window's sides are far inside what an int represents
+    const CliWindowPosition place = {over.x + (int)over.width - (int)args->order->width,
+                                     over.y + (((int)over.height - (int)height) / 2), args->order->width, height, 0};
+    char error_text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea why = {error_text, sizeof(error_text), 0ULL};
+    s_floated =
+        EMBED_CALL(gui_system_position_title.owner_open, GuiSystemPositionTitleCfg, .owner = s_system, .place = &place,
+                   .title = "orior", .events = &s_events, .context = (void *)&s_floated_surface, .err_msg = &why);
+    if (s_floated == NULL)
+    {
+        const CliViewEvent refused = {.type = CLI_VIEW_EVENT_REFUSED, .surface = CLI_VIEW_FLOATED};
+        cli_view_event(&(CliViewThreadCfg){.event = &refused});
+        return;
+    }
+    cli_view_resize(&(CliViewResizeCfg){
+        .surface = CLI_VIEW_FLOATED,
+        .width = args->order->width,
+        .height = height,
+        .scale = EMBED_CALL(gui_system_position.scale, GuiSystemPositionCfg, .system_read = s_floated)});
+}
+
 // the system that shows `surface`, NULL where its window no longer is
 static GuiSystem *main_system_of(const MainCtx *args)
 {
     if (args->surface == CLI_VIEW_PREFERENCES)
     {
         return s_preferences;
+    }
+    if (args->surface == CLI_VIEW_FLOATED)
+    {
+        return s_floated;
     }
     return (args->surface == CLI_VIEW_DIALOG) ? s_dialog : s_system;
 }
@@ -295,6 +357,15 @@ static void main_woken(void *context)
         case CLI_VIEW_ORDER_DIALOG_CLOSE:
             main_dialog_close();
             break;
+        case CLI_VIEW_ORDER_FLOATED_OPEN:
+            EMBED_CALL(main_floated_open, MainCtx, .order = &order);
+            break;
+        case CLI_VIEW_ORDER_FLOATED_CLOSE: {
+            main_floated_close();
+            const CliViewEvent closed = {.type = CLI_VIEW_EVENT_CLOSED, .surface = CLI_VIEW_FLOATED};
+            cli_view_event(&(CliViewThreadCfg){.event = &closed});
+            break;
+        }
         case CLI_VIEW_ORDER_POINTER:
             EMBED_CALL(main_pointer_put, MainCtx, .order = &order);
             break;

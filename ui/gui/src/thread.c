@@ -105,6 +105,8 @@ typedef struct
     int presenting_preferences;
     int presenting_dialog;
     int dialog_opened;
+    int presenting_floated;
+    int floated_opened;
     int frame_ordered;
     // a frame of the changes alone, ordered to show on the raster on the screen, which flips nothing as it shows
     int damage_ordered;
@@ -553,6 +555,11 @@ static void view_presented(const ViewThreadCtx *args)
         s_view.presenting_dialog = 0;
         return;
     }
+    if (args->surface == CLI_VIEW_FLOATED)
+    {
+        s_view.presenting_floated = 0;
+        return;
+    }
     s_view.presenting_main = 0;
     s_view.presented_ms = cli_clock_milliseconds();
     // the call drew a frame of changes alone on the raster on the screen. Thus it counts as a frame on show, and flips
@@ -609,6 +616,10 @@ static void view_event(const ViewThreadCtx *args)
             EMBED_CALL(gui_window_input_type.preferences_input, GuiWindowInputTypeCfg, .window = window,
                        .input = &args->event->input);
         }
+        else if (args->event->surface == CLI_VIEW_FLOATED)
+        {
+            EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = window, .input = &args->event->input);
+        }
         else
         {
             EMBED_CALL(view_input, ViewThreadCtx, .input = &args->event->input);
@@ -618,6 +629,10 @@ static void view_event(const ViewThreadCtx *args)
         if (args->event->surface == CLI_VIEW_DIALOG)
         {
             EMBED_CALL(gui_window_dialog_table.close, GuiWindowCfg, .window = window);
+        }
+        else if (args->event->surface == CLI_VIEW_FLOATED)
+        {
+            EMBED_CALL(gui_window_floated.close, GuiWindowCfg, .window = window);
         }
         else if (window->preferences.displayed)
         {
@@ -640,13 +655,19 @@ static void view_event(const ViewThreadCtx *args)
             s_view.dialog_opened = 0;
             break;
         }
+        if (args->event->surface == CLI_VIEW_FLOATED)
+        {
+            EMBED_CALL(gui_window_floated.close, GuiWindowCfg, .window = window);
+            s_view.floated_opened = 0;
+            break;
+        }
         window->preferences.displayed = 0;
         s_view.preferences_opened = 0;
         break;
     case CLI_VIEW_EVENT_CLOSED:
         // A window that opened again before this event keeps its pages. Its next close gives them back. Else the
         // orders run in their sequence. No present of the closed window waits, and no draw reads its rasters
-        if (!s_view.preferences_opened)
+        if ((args->event->surface == CLI_VIEW_PREFERENCES) && !s_view.preferences_opened)
         {
             EMBED_CALL(gui_window_table.preferences_given, GuiWindowCfg, .window = window);
         }
@@ -679,6 +700,11 @@ static void view_sized(const CliViewResizeCfg *args)
     else if (args->surface == CLI_VIEW_DIALOG)
     {
         EMBED_CALL(gui_window_dialog_width.resize, GuiWindowWidthCfg, .window = window, .width = args->width,
+                   .height = args->height, .system_scale = args->scale);
+    }
+    else if (args->surface == CLI_VIEW_FLOATED)
+    {
+        EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = window, .width = args->width,
                    .height = args->height, .system_scale = args->scale);
     }
     else
@@ -891,6 +917,61 @@ static void view_dialog_follow(void)
     }
 }
 
+// The floated tool's window opened or closed as the tool last floated or went back. A frame of the main window is a
+// frame of the floated pane too, since the pane's data changes with it. The call draws its frame, and orders it to
+// show, where one is due and none is on its way
+static void view_floated_follow(void)
+{
+    GuiWindow *const window = &s_view.window;
+    const int floated = window->floated_tool != GUI_SIDE_MENU_NONE;
+    if (floated && !s_view.floated_opened)
+    {
+        CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_OPEN, .surface = CLI_VIEW_FLOATED};
+        EMBED_CALL(gui_window_floated.want, GuiWindowDialogWantCfg, .window = window, .width_pointer = &order.width,
+                   .height_pointer = &order.height);
+        if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
+        {
+            s_view.floated_opened = 1;
+        }
+    }
+    else if (!floated && s_view.floated_opened)
+    {
+        const CliViewOrder order = {.type = CLI_VIEW_ORDER_FLOATED_CLOSE, .surface = CLI_VIEW_FLOATED};
+        if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
+        {
+            s_view.floated_opened = 0;
+            s_view.presenting_floated = 0;
+        }
+    }
+    window->floated_pending = window->floated_pending || window->pending;
+    if (s_view.floated_opened && window->floated_pending && !s_view.presenting_floated)
+    {
+        EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = window);
+        if ((window->floated_raster.pixels != NULL) && (window->floated_raster.width != 0u))
+        {
+            CliViewHits *const map = EMBED_CALL(view_hits_next, ViewThreadCtx, .surface = CLI_VIEW_FLOATED);
+            if (map != NULL)
+            {
+                EMBED_CALL(gui_window_floated.hits, GuiWindowHitsCfg, .window = window, .hits = map);
+                EMBED_CALL(view_hits_publish, ViewThreadCtx, .surface = CLI_VIEW_FLOATED);
+            }
+            const CliViewOrder order = {.type = CLI_VIEW_ORDER_PRESENT,
+                                        .surface = CLI_VIEW_FLOATED,
+                                        .raster = window->floated_raster,
+                                        .border_active = window->palette->signal,
+                                        .border_inactive = window->palette->line};
+            if (EMBED_CALL(view_order_write, ViewThreadCtx, .order = &order))
+            {
+                s_view.presenting_floated = 1;
+            }
+            else
+            {
+                window->floated_pending = 1;
+            }
+        }
+    }
+}
+
 // a part of the raster displayed, drawn over it, ordered displayed again
 static void view_part_order(const ViewThreadCtx *args)
 {
@@ -985,7 +1066,8 @@ static void view_frame(void)
 }
 
 // The hand's pointer ordered onto its own surface where it changed. The pointer is the dialog's while the dialog shows
-// it, else Preferences' while Preferences' window shows it, else the main window's. A window that closes under the
+// it, else Preferences' while Preferences' window shows it. Else it is the floated tool's while that window shows it,
+// else the main window's. A window that closes under the
 // pointer sends no leave. A pointer then counts only while its window shows.
 //
 // Each is at its own surface's scale. A new shape or a new bake sends the picture, and a move sends the place alone. A
@@ -1007,6 +1089,12 @@ static void view_pointer_follow(void)
         record = &window->preferences_pointer;
         surface = CLI_VIEW_PREFERENCES;
         scale = window->preferences.scale;
+    }
+    else if (window->floated_pointer.shown && (window->floated_tool != GUI_SIDE_MENU_NONE))
+    {
+        record = &window->floated_pointer;
+        surface = CLI_VIEW_FLOATED;
+        scale = window->floated_scale;
     }
     const GuiRect part = EMBED_CALL(gui_pointer_read.rect, GuiPointerReadCfg, .pointer_read = record, .scale = scale);
     // a locked pointer stays in the window's middle and shows nothing
@@ -1199,6 +1287,7 @@ static void view_run(void *context)
         view_display_follow();
         view_preferences_follow();
         view_dialog_follow();
+        view_floated_follow();
         // a command asked the window to close
         if (window->closing && !s_view.close_ordered)
         {

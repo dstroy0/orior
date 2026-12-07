@@ -74,6 +74,8 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     EMBED_CALL(gui_pointer.init, GuiPointerCfg, .pointer = &args->window->pointer);
     EMBED_CALL(gui_pointer.init, GuiPointerCfg, .pointer = &args->window->preferences_pointer);
     EMBED_CALL(gui_pointer.init, GuiPointerCfg, .pointer = &args->window->dialog_pointer);
+    EMBED_CALL(gui_pointer.init, GuiPointerCfg, .pointer = &args->window->floated_pointer);
+    args->window->floated_tool = GUI_SIDE_MENU_NONE;
     for (unsigned int hand = 0u; hand < GUI_WINDOW_HANDS; hand += 1u)
     {
         args->window->hands[hand].used = 0;
@@ -297,6 +299,14 @@ const GuiPane *window_foot_pane_read(const GuiWindowCtx *args)
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
 {
     return args->window_read->frame.definitions_displayed ? &gui_definitions_table : NULL;
+}
+
+// the table of the tool in the floated window, NULL where no tool floats
+const GuiPaneTable *window_floated_table(const GuiWindowCtx *args)
+{
+    const int at = args->window_read->floated_tool;
+    // the floated tool is among the tools
+    return (at >= 0) ? EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[at].name) : NULL;
 }
 
 // The definitions read again where the word under the displayed view's cursor moved, while their column shows. They
@@ -546,15 +556,17 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
     }
 }
 
-// The displayed pane's data read anew on `event`, one of the pane's events, for the tree and the view displayed. A
-// pane's table reads on the events that change its data and no other. With `on` 1 only the tokens changed and the text
-// did not. Then the changes against the last commit stay as the last read left them
+// The data of each pane in sight read anew on `event`, one of the pane's events, for the tree and the view displayed.
+// The floated tool's pane is in sight in its own window. A pane's table reads on the events that change its data and
+// no other. With `on` 1 only the tokens changed and the text did not. Then the changes against the last commit stay as
+// the last read left them
 void window_pane_read_event(const GuiWindowCtx *args)
 {
-    const GuiPaneTable *const tables[3] = {
+    const GuiPaneTable *const tables[4] = {
         EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
         EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window),
-        EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window)};
+        EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window),
+        EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = args->window)};
     const int displayed = cli_view_displayed();
     // the view displayed is among the views: its key and path copied out of the views table
     char displayed_key[CLI_NAME_MAX_LEN];
@@ -564,7 +576,7 @@ void window_pane_read_event(const GuiWindowCtx *args)
                       cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     const char *const key = named ? displayed_key : NULL;
     const char *const path = named ? displayed_path : NULL;
-    for (unsigned int at = 0u; at < 3u; at += 1u)
+    for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         if (tables[at] == NULL)
         {

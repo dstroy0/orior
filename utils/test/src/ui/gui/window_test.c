@@ -1697,6 +1697,79 @@ static void bar_tools_checked(void)
     moved(editor.x + (editor.width / 2), editor.y + (editor.height / 2));
 }
 
+// View, Open Tool Window in a Window. The tool's pane goes into a window of its own, and the system sizes that window.
+// The window draws the pane into its own raster. The check reads what a pixel of it is on. A press on its close mark
+// puts the tool back in the side. The word jobs floats the Runs tool, and the terminal has no pane to float
+static void floated_window_checked(void)
+{
+    const int side_before = s_window.side_menu.displayed;
+    const int foot_before = s_window.side_menu.foot;
+    cli_check(asked("float", "explorer") && (s_window.floated_tool >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = g_gui_tools[s_window.floated_tool].name, .other = "explorer", .cap = 32ULL}) &&
+                  ((s_window.side_menu.displayed != s_window.floated_tool) || s_window.side_menu.collapsed),
+              "float explorer takes the explorer out of the side into a window of its own");
+    const int explorer = s_window.floated_tool;
+    EMBED_CALL(gui_window_floated.resize, GuiWindowWidthCfg, .window = &s_window, .width = 380u, .height = 640u,
+               .system_scale = GUI_SCALE_ONE);
+    cli_check((s_window.floated_width == 380u) && (s_window.floated_height == 640u) && s_window.floated_pending &&
+                  (s_window.floated_raster.pixels != NULL),
+              "the floated window sized by the system owes a frame and has its raster");
+    EMBED_CALL(gui_window_floated.draw, GuiWindowCfg, .window = &s_window);
+    unsigned int drawn = 0u;
+    for (unsigned int at = 0u; at < (380u * 640u); at += 97u)
+    {
+        drawn |= s_window.floated_raster.pixels[((at / 380u) * s_window.floated_raster.width) + (at % 380u)];
+    }
+    cli_check(!s_window.floated_pending && (drawn != 0u), "the floated pane drawn into its raster owes no frame");
+    GuiRect client[GUI_WINDOW_HIT_CLIENTS];
+    CliViewHits hits = {.client = client};
+    EMBED_CALL(gui_window_floated.hits, GuiWindowHitsCfg, .window = &s_window, .hits = &hits);
+    const GuiRect close = client[0];
+    const int head = hits.caption.height / 2;
+    cli_check((EMBED_CALL(gui_window_floated.hit, GuiWindowInputCfg, .window_read = &s_window,
+                          .input = &(GuiInput){.x = 60, .y = head}) == GUI_HIT_CAPTION) &&
+                  (EMBED_CALL(gui_window_floated.hit, GuiWindowInputCfg, .window_read = &s_window,
+                              .input = &(GuiInput){.x = close.x + (close.width / 2),
+                                                   .y = close.y + (close.height / 2)}) == GUI_HIT_CLIENT) &&
+                  (EMBED_CALL(gui_window_floated.hit, GuiWindowInputCfg, .window_read = &s_window,
+                              .input = &(GuiInput){.x = 190, .y = 320}) == GUI_HIT_CLIENT) &&
+                  (EMBED_CALL(gui_window_floated.hit, GuiWindowInputCfg, .window_read = &s_window,
+                              .input = &(GuiInput){.x = 1, .y = 320}) == GUI_HIT_LEFT),
+              "the floated window's title row moves it, its edge resizes it, and its close mark and body are its own");
+    const int x = close.x + (close.width / 2);
+    const int y = close.y + (close.height / 2);
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_MOVED, .x = x, .y = y});
+    cli_check(s_window.floated_pointer.shown, "the pointer over the floated window shows on its own surface");
+    EMBED_CALL(gui_window_floated.input, GuiWindowInputTypeCfg, .window = &s_window,
+               .input = &(GuiInput){.type = GUI_INPUT_DOWN, .x = x, .y = y, .button = GUI_BUTTON_LEFT});
+    // the side's rest collapses the pane at a later step, as the pointer never comes to it
+    cli_check((s_window.floated_tool == GUI_SIDE_MENU_NONE) && (s_window.side_menu.displayed == explorer) &&
+                  !s_window.side_menu.collapsed,
+              "a press on its close mark puts the explorer back in the side");
+    stepped();
+    cli_check(asked("float", "jobs") && (s_window.floated_tool >= 0) &&
+                  cellul.eq(&(CatenaFinitaCfg){
+                      .src = g_gui_tools[s_window.floated_tool].name, .other = "runs", .cap = 32ULL}),
+              "float jobs floats the Runs tool");
+    cli_check(asked("float", "jobs") && (s_window.floated_tool == GUI_SIDE_MENU_NONE),
+              "and float jobs again puts it back");
+    cli_check(asked("float", "terminal") && (s_window.floated_tool == GUI_SIDE_MENU_NONE),
+              "float terminal floats nothing, as the terminal has no pane");
+    // the side and the panel as the check found them
+    const char *const side_words[2] = {(side_before >= 0) ? g_gui_tools[side_before].name : "explorer",
+                                       (side_before >= 0) ? "on" : "off"};
+    (void)asked_words("pane-show", side_words, 2u);
+    if (foot_before < 0)
+    {
+        const char *const runs_off[2] = {"runs", "off"};
+        (void)asked_words("pane-show", runs_off, 2u);
+    }
+    // the side's slide runs to its end, and the next check finds the window at rest
+    stepped_for(2000ULL);
+}
+
 // Preferences' own window. The system sizes it. It owes a frame until the window draws it into its own raster. The
 // check reads what a pixel of it is on. A press on a section's tab in it shows that section.
 static void preferences_window_checked(void)
@@ -3731,6 +3804,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"tips", tips_checked},
                                        {"bar_tools", bar_tools_checked},
                                        {"preferences_window", preferences_window_checked},
+                                       {"floated_window", floated_window_checked},
                                        {"redraws", redraws_checked},
                                        {"pointer", pointer_checked},
                                        {"run_keys", run_keys_checked},

@@ -38,12 +38,12 @@ typedef struct GuiBlockFramebufferCfg GuiBlockFramebufferCfg;
 #endif
 #define GUI_BLOCK_PARTS(part_)                                                                                         \
     part_(FRAMES, 2u) part_(BACKGROUND, 2u) part_(PREFERENCES, 1u) part_(PREFERENCES_GROUND, 2u) part_(DIALOG, 1u)     \
-        part_(DIALOG_GROUND, 2u) part_(BASE_RETAINED, 1u) part_(WORDMARK_UNDER, 1u) part_(WORDMARK_NAME, 1u)           \
-            part_(WORDMARK_FLIGHT, 1u) part_(WORDMARK_WORK, 1u) part_(ICONS, 2u) part_(ICON_COVERS, 1u)                \
-                part_(ICON_WORK, 1u) part_(FILL_WORK, 1u) part_(GLYPH_TABLES, 1u) part_(GLYPH_CELLS, 3u)               \
-                    part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 8u) part_(CONTROLS, 1u) part_(BEAD, 3u)  \
-                        part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u) part_(BASE_TILES, 1u)                     \
-                            GUI_BLOCK_PARTS_OWN(part_)
+        part_(DIALOG_GROUND, 2u) part_(FLOATED, 1u) part_(BASE_RETAINED, 1u) part_(WORDMARK_UNDER, 1u)                 \
+            part_(WORDMARK_NAME, 1u) part_(WORDMARK_FLIGHT, 1u) part_(WORDMARK_WORK, 1u) part_(ICONS, 2u)              \
+                part_(ICON_COVERS, 1u) part_(ICON_WORK, 1u) part_(FILL_WORK, 1u) part_(GLYPH_TABLES, 1u)               \
+                    part_(GLYPH_CELLS, 3u) part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 8u)               \
+                        part_(CONTROLS, 1u) part_(BEAD, 3u) part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u)       \
+                            part_(BASE_TILES, 1u) GUI_BLOCK_PARTS_OWN(part_)
 #define GUI_BLOCK_PART_NAMED(name_, segments_) GUI_BLOCK_##name_,
 enum
 {
@@ -54,8 +54,8 @@ enum
 
 // the block reserved for a monitor `width` by `height`, with nothing of it committed. The result is 1, or 0 where there
 // is no size or the system gave no pages.
-// Then the block given back whole, each part with it. Then the bytes of one raster of the largest monitor, the capacity of
-// a segment, 0 where the block has no pages
+// Then the block given back whole, each part with it. Then the bytes of one raster of the largest monitor, the capacity
+// of a segment, 0 where the block has no pages
 int gui_block_init(const GuiBlockSizeCfg *args);
 void gui_block_free(const GuiBlockSizeCfg *args);
 unsigned long long gui_block_raster_bytes(const GuiBlockSizeCfg *args);

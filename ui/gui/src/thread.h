@@ -90,11 +90,12 @@ typedef struct
 #define CLI_POSITION_MIN_WIDTH 960u
 #define CLI_POSITION_MIN_HEIGHT 600u
 
-// the window's surfaces: the main window, Preferences' window and the dialog's window
+// the window's surfaces: the main window, Preferences' window, the dialog's window and the floated tool's window
 #define CLI_VIEW_MAIN 0u
 #define CLI_VIEW_PREFERENCES 1u
 #define CLI_VIEW_DIALOG 2u
-#define CLI_VIEW_SURFACES 3u
+#define CLI_VIEW_FLOATED 3u
+#define CLI_VIEW_SURFACES 4u
 
 // where the pointer is: the client, and the caption that the system drags the window by. Also the borders and corners
 // that the system resizes it by, and the three controls
@@ -166,6 +167,7 @@ typedef struct
 // - Preferences' window opened at `width` by `height` over the main one, or closed.
 // - the two icons given to the system, which copies them.
 // - the dialog's window opened at `width` by `height`, modal over the surface `owner`, or closed.
+// - the floated tool's window opened at `width` by `height` beside the main one, or closed.
 // - the pointer surface `pointer` moved. The picture's top left goes to x, y of `part` in the client of `surface`, and
 //   the picture is `part`'s width by its height.
 //
@@ -181,6 +183,8 @@ typedef struct
 #define CLI_VIEW_ORDER_DIALOG_OPEN 6u
 #define CLI_VIEW_ORDER_DIALOG_CLOSE 7u
 #define CLI_VIEW_ORDER_POINTER 8u
+#define CLI_VIEW_ORDER_FLOATED_OPEN 9u
+#define CLI_VIEW_ORDER_FLOATED_CLOSE 10u
 
 typedef struct
 {

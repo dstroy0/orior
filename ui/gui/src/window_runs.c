@@ -34,10 +34,10 @@ int window_switch_next(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {"sticky-scroll", "smooth-scroll",   "flick-scroll",  "past-ends",
-                                                  "whitespace",    "auto-collapse",   "margin-line",   "focus-follows",
-                                                  "profile-view",  "containers-view", "database-view", "comms-view",
-                                                  "pane-open",     "pane-show",       "bracket-pairs", "toolbar"};
+    static const char *const s_view_switches[] = {
+        "sticky-scroll", "smooth-scroll", "flick-scroll",  "past-ends",       "whitespace",    "auto-collapse",
+        "margin-line",   "focus-follows", "profile-view",  "containers-view", "database-view", "comms-view",
+        "pane-open",     "pane-show",     "bracket-pairs", "toolbar",         "float"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -133,6 +133,40 @@ int window_view_run(const GuiWindowCtx *args)
                    .value = window->autohide_wanted ? "true" : "false");
         // the claim follows the switch at once: let go where it is off, made where the editor has the keys
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
+        return 1;
+    }
+    // A tool by its name, the first word, in a window of its own, `jobs` the Runs tool. With no word it is the tool in
+    // the side, else the tool in the panel. The floated tool goes back to the main window as the command names it
+    // again. It also goes back to a command with no word and no tool in the main window
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "float"))
+    {
+        const char *const word = (args->count != 0u) ? args->words[0] : "";
+        const int jobs = EMBED_CALL(window_is, GuiWindowCtx, .name = word, .key = "jobs");
+        unsigned int named = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = jobs ? "runs" : word);
+        if ((args->count == 0u) && (window->side_menu.displayed >= 0))
+        {
+            // the tool displayed is among the tools
+            named = (unsigned int)window->side_menu.displayed;
+        }
+        else if ((args->count == 0u) && (window->side_menu.foot >= 0))
+        {
+            // the tool in the panel is among the tools
+            named = (unsigned int)window->side_menu.foot;
+        }
+        else if ((args->count == 0u) && (window->floated_tool >= 0))
+        {
+            // the floated tool is among the tools
+            named = (unsigned int)window->floated_tool;
+        }
+        if ((named == g_gui_tools_count) || g_gui_tools[named].menu ||
+            (EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[named].name) == NULL))
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
+            return 1;
+        }
+        // the tools' count is far inside what an int represents
+        const int back = window->floated_tool == (int)named;
+        EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = back ? g_gui_tools_count : named);
         return 1;
     }
     // A tool by its name, the first word. Open a Pane shows it, and Show or Hide a Pane turns it as the second word
