@@ -146,9 +146,26 @@ int khw_second_word_located(const RunQuestion *question)
     return 1;
 }
 
+// A plain read that answers the second word on every case reads a copy of the second word. A form that writes a
+// predicate and no register answers the same. Thus the guarded read decides, and the copy stays only where it answers
+// none
+int khw_relation_settled(KhwAnswered *form, int plain_answered, const KhwAnswered *guarded, int guarded_answered)
+{
+    if (!guarded_answered)
+    {
+        return plain_answered;
+    }
+    const unsigned long long low = form->low;
+    const unsigned long long high = form->high;
+    *form = *guarded;
+    form->low = low;
+    form->high = high;
+    return 1;
+}
+
 // the relation that `low` and `high` at the probe place answers, read as khw_relation_read reads it. The call reads it
-// plain. Where no relation answered and the second word stayed as it was on every case, it reads it with the store
-// guarded. The return is 1 where one relation answered
+// plain. Where the second word stayed as it was on every case, it also reads it with the store guarded. Then
+// khw_relation_settled keeps one of the two. The return is 1 where one relation answered
 int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAnswered *form)
 {
     form->low = low;
@@ -156,12 +173,14 @@ int khw_relation_queried(unsigned long long low, unsigned long long high, KhwAns
     khw_store_guarded(0);
     khw_code_put(s_code, s_probe_place, low, high);
     int answered = khw_relation_read(form);
-    if (!answered && khw_second_word_located(&s_question))
+    if (khw_second_word_located(&s_question))
     {
+        KhwAnswered guarded = *form;
         khw_store_guarded(1);
         khw_code_put(s_code, s_probe_place, low, high);
-        answered = khw_relation_read(form);
+        const int guarded_answered = khw_relation_read(&guarded);
         khw_store_guarded(0);
+        answered = khw_relation_settled(form, answered, &guarded, guarded_answered);
     }
     return answered;
 }

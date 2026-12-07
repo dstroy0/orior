@@ -34,6 +34,8 @@
 #     its own. A bit of an operand, the key or the scheduler's word is another's. The set folded keeps the oldest.
 #   - `machine_kept_check` holds the machine file that a pass leaves to the one that it found. The gate's file takes
 #     its place, and no final run of the vendor's writer arranges it again.
+#   - `relation_check` holds the relation of a form, from the plain read and the guarded read. A predicate relation
+#     that the guarded read answers replaces a copy of the second word that the plain read answers.
 #   - `tables_funnel_check` holds the vendor's tables read off a capture of its disassembler. These are the records,
 #     the archive's LZ4 blocks unpacked with one window, and the latencies gathered from the copies.
 #   - `tables_read_check` holds the vendor's instruction set read: the classes, their opcodes and fields, the fields
@@ -117,6 +119,20 @@ cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINU
     "$TOP/src/cu/transpiler/lstar/protocol/khw_learn/turning.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/standing_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/standing_check.c" \
     "$TOP/src/cu/transpiler/lstar/protocol/khw_learn/standing.c" "${FILE_DEFS_MMGR_FLAGS[@]}" "${CHAIN_LINEA[@]}" || exit 1
+# the relation's check links the teacher's sources but its program, khw_learn.c
+TEACHER=()
+for source in "$TOP"/src/cu/transpiler/lstar/protocol/khw_learn/*.c; do
+    [ "$(basename "$source")" = khw_learn.c ] || TEACHER+=("$source")
+done
+cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/relation_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/relation_check.c" \
+    -I "$TOP/src/cu/transpiler/lstar/protocol/teacher" -I "$TOP/src/cu/transpiler/lstar/protocol/query" \
+    -I "$TOP/src/cu/transpiler/lstar/protocol/gate" -I "$TOP/src/cu/transpiler/lstar/protocol/order" \
+    "${TEACHER[@]}" "$TOP"/includes/file_defs/khw/khw_write/*.c "$TOP/includes/file_defs/vendor_writer_run.c" \
+    "$TOP"/src/cu/transpiler/lstar/protocol/teacher/run_channel/*.c "$TOP"/src/cu/transpiler/lstar/protocol/overseer/*.c \
+    "$TOP/src/cu/transpiler/lstar/protocol/query/answer_read.c" "$TOP/src/cu/transpiler/lstar/protocol/gate/survivors.c" \
+    "$TOP/src/cu/transpiler/lstar/protocol/order/scheduler.c" "$TOP/src/cu/transpiler/vendor_bin_layouts/container_layout.c" \
+    "$TOP/src/cu/transpiler/lstar/interface/lstar_interface.c" "${PLATFORM_PROBE[@]}" "$TOP/src/cu/transpiler/lstar/interface/interface_names.c" \
+    "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/machine_kept_check" "$TOP/utils/test/src/cu/transpiler/lstar/parser/machine_kept_check.c" \
     "$TOP/includes/file_defs/khw/khw_write/machine_kept.c" "${FILE_DEFS_FORMATS[@]}" "${FILE_DEFS_MMGR_FLAGS[@]}" "${EXACT_TYPES_PLATFORM_PROGRAM[@]}" || exit 1
 cc -std=c11 "${FILE_DEFS_LTO_CC[@]}" "${PLATFORM_LINUX_WORDS[@]+"${PLATFORM_LINUX_WORDS[@]}"}" -O2 -Wall -Wextra -o "$OUT/tables_funnel_check" "$TOP/utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_funnel_check.c" \
@@ -219,6 +235,7 @@ fi
 "$OUT/turning_check" || exit 1
 "$OUT/standing_check" || exit 1
 "$OUT/machine_kept_check" || exit 1
+"$OUT/relation_check" || exit 1
 "$OUT/tables_funnel_check" || exit 1
 "$OUT/tables_read_check" || exit 1
 "$OUT/constant_check" || exit 1

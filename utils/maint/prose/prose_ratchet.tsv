@@ -541,7 +541,6 @@ src/cu/engine/runtime/daemon/tessera_ledger_core_heap.h	1
 src/cu/scaffolding/yosys_script.h	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1
 src/cu/transpiler/lstar/protocol/khw_learn/costs.c	1
-src/cu/transpiler/lstar/protocol/khw_learn/discover.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/standing.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/turning.c	1
 src/cu/transpiler/lstar/protocol/qry_run.sh	4

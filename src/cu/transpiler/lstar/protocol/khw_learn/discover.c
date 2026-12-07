@@ -170,15 +170,19 @@ static void khw_seed_added(unsigned long long *seed_low, unsigned long long *see
 // pool in their order, each put at the position with the encoding that `lows` and `highs` give.
 //
 // The call reads a frame candidate, where `frame` marks it, for its frame relation, and every other candidate against
-// the register relations. A candidate can answer none and leave the second word as it was on every case, as a form that
-// writes a predicate does. Such a candidate goes again in a round of its own. In that round, P0 guards the store, and
-// the call reads the candidate against the predicate relations. The return is the count related
+// the register relations. A candidate can leave the second word as it was on every case, as a form that writes a
+// predicate does. A copy of the second word answers the same. Such a candidate goes again in a round of its own, where
+// P0 guards the store and the call reads it against the predicate relations. Then khw_relation_settled keeps one of
+// the two reads. The return is the count related
 static unsigned int khw_round_related(const unsigned long long *lows, const unsigned long long *highs, const int *frame,
                                       unsigned int count, KhwAnswered *related)
 {
     static unsigned int s_again[SCHEDULER_ROUND_MAX];
+    // the place in `related` of the plain read of each candidate that goes again, or `count` where it read none
+    static unsigned int s_again_related[SCHEDULER_ROUND_MAX];
     unsigned int found = 0u;
     unsigned int again = 0u;
+    unsigned int again_none = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         KhwAnswered form;
@@ -186,15 +190,18 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
         form.low = lows[at];
         form.high = highs[at];
         const int framed = (frame != NULL) && (frame[at] != 0);
-        if (framed ? khw_frame_of(&s_pool[at], &form) : khw_relation_of(&s_pool[at], &form, 0))
+        const int answered = framed ? khw_frame_of(&s_pool[at], &form) : khw_relation_of(&s_pool[at], &form, 0);
+        if (answered)
         {
             related[found] = form;
             found += 1u;
         }
-        else if (!framed && khw_second_word_located(&s_pool[at]))
+        if (!framed && khw_second_word_located(&s_pool[at]))
         {
             s_again[again] = at;
+            s_again_related[again] = answered ? (found - 1u) : count;
             again += 1u;
+            again_none += answered ? 0u : 1u;
         }
     }
     {
@@ -204,9 +211,9 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
         mmgr_line_put(output_line, " answered a relation, ");
         mmgr_line_decimal(output_line, count - found, 1u);
         mmgr_line_put(output_line, " answered none, ");
-        mmgr_line_decimal(output_line, again, 1u);
+        mmgr_line_decimal(output_line, again_none, 1u);
         mmgr_line_put(output_line, " of those left the second word located");
-        mmgr_line_put(output_line, (again != 0u) ? " and are put again with the store guarded by P0" : "");
+        mmgr_line_put(output_line, (again_none != 0u) ? " and are put again with the store guarded by P0" : "");
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
@@ -225,15 +232,21 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     unsigned int predicates = 0u;
     for (unsigned int at = 0u; at < again; at += 1u)
     {
-        KhwAnswered form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
-        form.low = lows[s_again[at]];
-        form.high = highs[s_again[at]];
-        if (khw_relation_of(&s_pool[at], &form, 1))
+        KhwAnswered guarded;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &guarded, .bytes = sizeof(guarded), .val = 0);
+        guarded.low = lows[s_again[at]];
+        guarded.high = highs[s_again[at]];
+        const int guarded_answered = khw_relation_of(&s_pool[at], &guarded, 1);
+        predicates += guarded_answered ? 1u : 0u;
+        // the call settles a candidate whose plain read answered in its own place. One that read none takes a new place
+        if (s_again_related[at] < count)
         {
-            related[found] = form;
+            (void)khw_relation_settled(&related[s_again_related[at]], 1, &guarded, guarded_answered);
+        }
+        else if (guarded_answered)
+        {
+            related[found] = guarded;
             found += 1u;
-            predicates += 1u;
         }
     }
     {
@@ -283,7 +296,7 @@ unsigned int khw_seeds_queried(const char *name)
     const unsigned long long probe_low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
     const unsigned long long probe_high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
     // the register fields of the layout of the instruction word. Each field is as wide as the last register that, as
-    // the part answers, the code can name. That is the answer of the walk in the .ksc (`register last`). Where the part
+    // the part answers, the code can name. The walk in the .ksc answers it (`register last`). Where the part
     // did not answer it, there are none, and the call uses the operand runs of the kernel. The turns found those runs
     // over two registers, and they reach only the bits that told the two apart
     static ContainerLayout s_container;
