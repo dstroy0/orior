@@ -105,6 +105,38 @@ void test_a_path_not_there_is_removed_and_a_file_goes(void)
     TEST_ASSERT_FALSE(platform_folder_is(top));
 }
 
+void test_a_path_of_characters_past_ascii_is_written_read_copied_renamed_and_removed(void)
+{
+    // a folder and files of names in Latin, Greek and CJK: UTF-8, which Windows reads only through its UTF-16 calls
+    char top[CLI_PATH_MAX_LEN];
+    cli_unity_folder("posix_query_\xc3\xa9t\xc3\xa9", top);
+    char written[CLI_PATH_MAX_LEN];
+    char copied[CLI_PATH_MAX_LEN];
+    char renamed[CLI_PATH_MAX_LEN];
+    joined(top, "\xce\xb1\xce\xb2.txt", written);
+    joined(top, "\xe6\x96\x87.txt", copied);
+    joined(top, "na\xc3\xafve.txt", renamed);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_bytes_size_internal.file_write, QueryPathBytesSizeCtx, .path = written,
+                                .bytes = "abc", .size = 3ULL));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = written));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_type_internal.modified_set, QueryPathSecondsTypeCtx, .path = written,
+                                .seconds_value = 1700000000ULL));
+    unsigned long long seconds = 0ULL;
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(query_path_seconds_internal.modify, QueryPathSecondsCtx, .path = written, .seconds = &seconds));
+    TEST_ASSERT_EQUAL_UINT64(1700000000ULL, seconds);
+    TEST_ASSERT_TRUE(EMBED_CALL(query_from_internal.file_copy, QueryFromCtx, .from = written, .to = copied));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_from_internal.file_rename, QueryFromCtx, .from = copied, .to = renamed));
+    TEST_ASSERT_FALSE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = copied));
+    TEST_ASSERT_TRUE(EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = renamed));
+    // the full path names the folder by its own characters
+    TEST_ASSERT_TRUE(full_of(renamed, sizeof(s_full)));
+    CLI_TEST_ASSERT_CONTAINS("posix_query_\xc3\xa9t\xc3\xa9", s_full);
+    CLI_TEST_ASSERT_CONTAINS("na\xc3\xafve.txt", s_full);
+    TEST_ASSERT_TRUE(removed(top));
+    TEST_ASSERT_FALSE(platform_folder_is(top));
+}
+
 void test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goes_whole(void)
 {
     // some 450 levels of one letter. A Windows thread has 1 MiB of stack, which a call of 23 KiB for each level of the

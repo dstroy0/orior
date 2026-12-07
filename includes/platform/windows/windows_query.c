@@ -159,17 +159,26 @@ int query_remove(const QueryPathSecondsCtx *args)
 
 int query_file_copy(const QueryFromCtx *args)
 {
-    return CopyFileA(args->from, args->to, FALSE) != 0;
+    wchar_t from[PLATFORM_WIDE_PATH];
+    wchar_t to[PLATFORM_WIDE_PATH];
+    return platform_wide(args->from, from, PLATFORM_WIDE_PATH) && platform_wide(args->to, to, PLATFORM_WIDE_PATH) &&
+           (CopyFileW(from, to, FALSE) != 0);
 }
 
 int query_file_rename(const QueryFromCtx *args)
 {
-    return MoveFileExA(args->from, args->to, MOVEFILE_REPLACE_EXISTING) != 0;
+    wchar_t from[PLATFORM_WIDE_PATH];
+    wchar_t to[PLATFORM_WIDE_PATH];
+    return platform_wide(args->from, from, PLATFORM_WIDE_PATH) && platform_wide(args->to, to, PLATFORM_WIDE_PATH) &&
+           (MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING) != 0);
 }
 
 int query_file_write(const QueryPathBytesSizeCtx *args)
 {
-    const HANDLE file = CreateFileA(args->path, GENERIC_WRITE, 0u, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const HANDLE file = platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, GENERIC_WRITE, 0u, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL)
+                            : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -189,7 +198,12 @@ int query_file_write(const QueryPathBytesSizeCtx *args)
 
 int query_is_file(const QueryPathSecondsCtx *args)
 {
-    const DWORD attributes = GetFileAttributesA(args->path);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
+    {
+        return 0;
+    }
+    const DWORD attributes = GetFileAttributesW(wide);
     return (attributes != INVALID_FILE_ATTRIBUTES) && ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0u);
 }
 
@@ -204,7 +218,9 @@ int query_modify(const QueryPathSecondsCtx *args)
 {
     unsigned long long *seconds = args->seconds;
     WIN32_FILE_ATTRIBUTE_DATA data;
-    if (!GetFileAttributesExA(args->path, GetFileExInfoStandard, &data))
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH) ||
+        !GetFileAttributesExW(wide, GetFileExInfoStandard, &data))
     {
         return 0;
     }
@@ -214,8 +230,11 @@ int query_modify(const QueryPathSecondsCtx *args)
 
 int query_modified_set(const QueryPathSecondsTypeCtx *args)
 {
-    const HANDLE file = CreateFileA(args->path, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
-                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    const HANDLE file = platform_wide(args->path, wide, PLATFORM_WIDE_PATH)
+                            ? CreateFileW(wide, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL)
+                            : INVALID_HANDLE_VALUE;
     if (file == INVALID_HANDLE_VALUE)
     {
         return 0;
@@ -230,21 +249,31 @@ int query_modified_set(const QueryPathSecondsTypeCtx *args)
     return set;
 }
 
+// The path made full as UTF-16, and written back as UTF-8. The conversion can write a part of the text before it finds
+// no room. The call thus converts into its own buffer, and puts in the caller's room only a whole path that fits
 int query_path_full(const QueryCapacityPathCtx *args)
 {
-    // a capacity is far below what a DWORD counts
-    const DWORD length = GetFullPathNameA(args->path, (DWORD)args->capacity, args->full, NULL);
-    if ((length == 0u) || (length >= args->capacity))
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    wchar_t full[PLATFORM_WIDE_PATH];
+    // each UTF-16 unit is at max three bytes of UTF-8
+    char narrow[3u * PLATFORM_WIDE_PATH];
+    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
     {
         return 0;
     }
-    if (cellul.starts(&(CatenaFinitaCfg){.src = args->full, .other = "\\\\?\\", .cap = CLI_POOL_BYTES}))
+    const DWORD length = GetFullPathNameW(wide, PLATFORM_WIDE_PATH, full, NULL);
+    if ((length == 0u) || (length >= PLATFORM_WIDE_PATH) || !platform_narrow(full, narrow, 3u * PLATFORM_WIDE_PATH))
     {
-        memor.move_down(
-            &(MemoriaCfg){.dst = args->full,
-                          .src = args->full + 4,
-                          .bytes = cellul.len(&(CatenaFinitaCfg){.src = args->full + 4, .cap = CLI_POOL_BYTES}) + 1u});
+        return 0;
     }
+    const char *const named =
+        narrow + (cellul.starts(&(CatenaFinitaCfg){.src = narrow, .other = "\\\\?\\", .cap = sizeof(narrow)}) ? 4 : 0);
+    const embed_word size = cellul.len(&(CatenaFinitaCfg){.src = named, .cap = sizeof(narrow)});
+    if (size >= args->capacity)
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = args->full, .src = named, .bytes = size + 1u});
     return 1;
 }
 
