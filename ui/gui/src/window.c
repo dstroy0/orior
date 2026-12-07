@@ -56,6 +56,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     args->window->preference_values.zoom_step = GUI_PREFERENCE_ZOOM_DEFAULT_STEP;
     args->window->raster = &args->window->framebuffer.raster[0];
     EMBED_CALL(gui_editor_table.init, GuiEditorCfg, .editor = &args->window->editor);
+    args->window->editor.hints = cli_servers_panels_hints();
     EMBED_CALL(gui_menubar.init, GuiMenubarCfg, .menubar = &args->window->menubar);
     EMBED_CALL(gui_side_menu_table.init, GuiSideMenuInitCfg, .side_menu = &args->window->side_menu);
     args->window->top_menu_tool_pointed = GUI_TOP_MENU_TOOL_NONE;

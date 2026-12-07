@@ -1370,6 +1370,14 @@ void window_setting_apply(const GuiWindowCtx *args)
     {
         window->scheme_follows = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_TYPE_HINTS_KEY))
+    {
+        window->type_hints = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
+    {
+        window->parameter_hints = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = args->key, .key = GUI_WINDOW_AUTOSAVE_KEY))
     {
         window->autosave = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value);
@@ -1429,6 +1437,8 @@ void window_settings_read(const GuiWindowCtx *args)
     window->strip_edge = 0;
     window->scheme_chosen = GUI_SCHEME_DARK;
     window->scheme_follows = 0;
+    window->type_hints = 0;
+    window->parameter_hints = 0;
     window->editor.whitespace = 0;
     window->autosave = 0;
     window->autosave_ms = GUI_WINDOW_AUTOSAVE_DEFAULT_MS;
@@ -1458,6 +1468,7 @@ void window_settings_read(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     }
+    EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
     EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
 }
 

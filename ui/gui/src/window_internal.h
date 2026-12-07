@@ -113,6 +113,9 @@
 // the setting that names the theme of each scheme
 #define GUI_WINDOW_SCHEME_KEY "scheme"
 #define GUI_WINDOW_SCHEME_SYSTEM_KEY "scheme-system"
+// the settings of the hints in the text: the types that a server infers, and the names of the parameters
+#define GUI_WINDOW_TYPE_HINTS_KEY "type-hints"
+#define GUI_WINDOW_PARAMETER_HINTS_KEY "parameter-hints"
 #define GUI_WINDOW_THEME_DARK_KEY "theme.dark"
 #define GUI_WINDOW_THEME_LIGHT_KEY "theme.light"
 // the File menu's auto save as a setting
@@ -292,6 +295,8 @@ const char *window_theme_key(const GuiWindow *window);
 // The theme of the scheme that shows taken from its setting, and the palette made anew in that scheme. The frame and
 // the stages lay out again
 void window_scheme_apply(const GuiWindowCtx *args);
+// the hints that the window's switches ask the panels for (window_runs.c)
+void window_hints_want(const GuiWindowCtx *args);
 void window_theme_colored(const GuiWindowCtx *args);
 int window_theme_is(const GuiWindowCtx *args);
 int window_theme_run(const GuiWindowCtx *args);

@@ -983,6 +983,7 @@ static void panels_drawn(const CliViewDrawn *args)
         g_cli_servers_panels.view_due_ms = cli_clock_milliseconds() + CLI_PANELS_VIEW_REST_MS;
     }
     EMBED_CALL(panels_completion_follow, PanelsCtx, .key = key);
+    EMBED_CALL(panels_hints_follow, PanelsCtx, .key = key);
     EMBED_CALL(panels_sync_post, PanelsCtx, .at = 0u);
     if (g_cli_servers_panels.completion_wanted)
     {
@@ -998,9 +999,10 @@ static void panels_drawn(const CliViewDrawn *args)
 
 unsigned long long cli_servers_panels_due_ms(void)
 {
-    const unsigned long long dues[] = {g_cli_servers_panels.hover_due_ms, g_cli_servers_panels.hover_take_ms,
+    const unsigned long long dues[] = {g_cli_servers_panels.hover_due_ms,  g_cli_servers_panels.hover_take_ms,
                                        g_cli_servers_panels.hover_hide_ms, g_cli_servers_panels.signature_due_ms,
-                                       g_cli_servers_panels.view_due_ms};
+                                       g_cli_servers_panels.view_due_ms,   g_cli_servers_panels.hints_due_ms,
+                                       g_cli_servers_panels.hints_take_ms};
     unsigned long long earliest = 0ULL;
     for (unsigned int at = 0u; at < (sizeof(dues) / sizeof(dues[0])); at += 1u)
     {
@@ -1068,6 +1070,8 @@ int cli_servers_panels_step(void)
     {
         EMBED_CALL(panels_view_send, PanelsCtx, .at = 0u);
     }
+    // hints that came or went change the editor's rows
+    asked = EMBED_CALL(panels_hints_step, PanelsCtx, .at = 0u) || asked;
     const PanelsShown after = EMBED_CALL(panels_shown, PanelsCtx, .at = 0u);
     // The step compares member by member. The padding of PanelsShown holds no set value, and a compare of its bytes can
     // differ where no member changed
@@ -1085,6 +1089,7 @@ void cli_servers_panels_begin(const CliServersPanelsCfg *args)
 {
     g_cli_servers_panels.root = args->root;
     panels_hover_ring_positioned();
+    panels_hints_ring_positioned();
     // the two list cells, the one displayed and the one built, each taken once at its max
     if (g_cli_servers_panels.completion == NULL)
     {
@@ -1105,6 +1110,7 @@ void cli_servers_panels_end(void)
     cli_servers_panels_hide();
     // every answer pushed and not taken goes back with the panels
     EMBED_CALL(panels_hover_answers_taken, PanelsCtx, .at = 0u);
+    panels_hints_ended();
     (void)g_platform_guard->movable_buf_release(g_cli_servers_panels.completion, g_cli_servers_owner);
     g_cli_servers_panels.completion = NULL;
     (void)g_platform_guard->movable_buf_release(g_cli_servers_panels.completion_built, g_cli_servers_owner);

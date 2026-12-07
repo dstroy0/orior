@@ -2576,6 +2576,82 @@ static void scheme_checked(void)
     EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
 }
 
+// whether the hints shown are for the view displayed and hold `count` at the least, after a wait for them
+static int hints_came(unsigned int count)
+{
+    for (unsigned int waits = 0u; waits < 200u; waits += 1u)
+    {
+        const CliHintsShown *const shown = cli_servers_panels_hints();
+        const CliViewFrame *const frame = editor_frame();
+        if ((frame != NULL) && (shown->count >= count) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = shown->key, .other = frame->key, .cap = CLI_NAME_MAX_LEN}))
+        {
+            return 1;
+        }
+        stepped_for(50ULL);
+    }
+    return 0;
+}
+
+// The cursor of the view displayed put at `line` and `col`, and the frame that places it built. A cursor that the
+// check puts in the view tells the window nothing, and so the check builds the frame itself
+static void cursor_shown_at(unsigned long long line, unsigned long long col)
+{
+    cursor_put(line, col);
+    const int displayed = cli_view_displayed();
+    char key[CLI_NAME_MAX_LEN];
+    if ((displayed >= 0) && cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = key}))
+    {
+        (void)cli_view_frame_build(&(CliViewAtCfg){.key = key});
+    }
+    stepped();
+}
+
+// View, Parameter Names and Inferred Types. With Parameter Names on, the tree names the parameter of the declaration
+// in effect that each argument of area goes to. The hint stands before the argument, and the code after it moves right
+// by its cells. The caret goes round it, and a press on it puts the cursor before the argument. Off, the hints go
+static void hints_checked(void)
+{
+    cli_check(asked("type-hints", "on") && s_window.type_hints && view_checked_on("Inferred Types"),
+              "Inferred Types turns on, with its check mark");
+    cli_check(asked("type-hints", "off") && !s_window.type_hints, "and off");
+    cli_check(asked("parameter-hints", "on") && s_window.parameter_hints && view_checked_on("Parameter Names"),
+              "Parameter Names turns on, with its check mark");
+    cli_check(tab_opened("sym/use.c"), "use.c opens for the hints");
+    const int came = hints_came(2u);
+    const CliHintsShown *const shown = cli_servers_panels_hints();
+    const CliHint *const hint = &shown->hint[1];
+    cli_check(came && (shown->count == 2u) && (shown->hint[0].line == 3ULL) && (shown->hint[0].col == 17ULL) &&
+                  (hint->line == 4ULL) && (hint->col == 20ULL) && (hint->type == CLI_HINT_PARAMETER) &&
+                  (hint->cells == 6u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = hint->text, .other = "side:", .cap = CLI_HINT_TEXT}),
+              "the hint side: of the declaration in effect stands before each argument of area");
+    const float cell =
+        EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &s_window.glyphs,
+                   .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
+                                                    .pixels = (int)GUI_CODE_SIZE, .scale = s_window.frame.scale));
+    cursor_shown_at(4ULL, 20ULL);
+    cli_check(caret_at_cells(cell, 20), "the caret before the argument stands before the hint");
+    cursor_shown_at(4ULL, 21ULL);
+    cli_check(caret_at_cells(cell, 27), "the caret after the argument stands six cells further right");
+    const GuiRect caret = caret_box();
+    const int start = line_start_x(cell);
+    const int row_y = caret.y + (caret.height / 2);
+    pressed_with(cell_x(start, cell, 23), row_y, GUI_BUTTON_LEFT);
+    released_with(cell_x(start, cell, 23), row_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.line == 4ULL) &&
+                  (editor_frame()->cursor.col == 20ULL),
+              "a press on the hint puts the cursor before the argument");
+    pressed_with(cell_x(start, cell, 28), row_y, GUI_BUTTON_LEFT);
+    released_with(cell_x(start, cell, 28), row_y, GUI_BUTTON_LEFT);
+    cli_check((editor_frame() != NULL) && (editor_frame()->cursor.col == 22ULL),
+              "a press past the hint takes its cells out of the column");
+    cli_check(asked("parameter-hints", "off") && !s_window.parameter_hints && (shown->count == 0u),
+              "Parameter Names off takes the hints away");
+    cursor_shown_at(4ULL, 21ULL);
+    cli_check(caret_at_cells(cell, 21), "and the code goes back to its cells");
+}
+
 // View, Find the Slow Plugin. A notice tells the time of the plugins' code, or that no plugin's code ran
 static void slow_plugin_checked(void)
 {
@@ -4000,6 +4076,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"memory_budget", memory_budget_checked},
                                        {"slow_plugin", slow_plugin_checked},
                                        {"scheme", scheme_checked},
+                                       {"hints", hints_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
                                        {"commands_run", commands_run_checked},

@@ -31,6 +31,13 @@ int window_switch_next(const GuiWindowCtx *args)
     return turn_on || (!turn_off && !args->on);
 }
 
+void window_hints_want(const GuiWindowCtx *args)
+{
+    const GuiWindow *const window = args->window;
+    cli_servers_panels_hints_want(&(CliServersPanelsCfg){
+        .hints = (window->type_hints ? CLI_HINTS_TYPES : 0u) | (window->parameter_hints ? CLI_HINTS_PARAMETERS : 0u)});
+}
+
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
@@ -56,7 +63,9 @@ int window_view_is(const GuiWindowCtx *args)
                                                   CLI_POOL_BUDGET_KEY,
                                                   "find-slow-plugin",
                                                   GUI_WINDOW_SCHEME_KEY,
-                                                  GUI_WINDOW_SCHEME_SYSTEM_KEY};
+                                                  GUI_WINDOW_SCHEME_SYSTEM_KEY,
+                                                  GUI_WINDOW_TYPE_HINTS_KEY,
+                                                  GUI_WINDOW_PARAMETER_HINTS_KEY};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -360,6 +369,24 @@ int window_view_run(const GuiWindowCtx *args)
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY,
                    .value = window->scheme_follows ? "true" : "false");
         EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_TYPE_HINTS_KEY))
+    {
+        window->type_hints = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                        .on = window->type_hints);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TYPE_HINTS_KEY,
+                   .value = window->type_hints ? "true" : "false");
+        EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
+    {
+        window->parameter_hints = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                             .count = args->count, .on = window->parameter_hints);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PARAMETER_HINTS_KEY,
+                   .value = window->parameter_hints ? "true" : "false");
+        EMBED_CALL(window_hints_want, GuiWindowCtx, .window = window);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "past-ends"))

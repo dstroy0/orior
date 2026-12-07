@@ -15,6 +15,7 @@
 #include "../../cli/src/code/git.h"
 #include "../../cli/src/debug/breakpoints.h"
 #include "../../cli/src/editor/view.h"
+#include "../../cli/src/servers/servers.h"
 #include "embed_dispatch_layout.h"
 
 typedef struct GuiEditorPositionCellScaleCfg GuiEditorPositionCellScaleCfg;
@@ -109,6 +110,10 @@ typedef struct
     // whether each bracket of a pair shows in a color of its depth. The colors are the terminal's bright yellow,
     // magenta and cyan in turn
     int pairs;
+    // The hints that show in the text and not in it, NULL for none. A hint shows on its line where its key is the
+    // frame's key. It takes its cells before the unit at its column, and the code after it moves right by them. The
+    // caret and the selection go round it, and a press on it is a press before that unit
+    const CliHintsShown *hints;
 } GuiEditor;
 
 // an editor that shows nothing

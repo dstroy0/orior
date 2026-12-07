@@ -955,6 +955,14 @@ int window_item_checked(const CliItem *item)
     {
         return (g_window != NULL) && g_window->editor.whitespace;
     }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_TYPE_HINTS_KEY))
+    {
+        return (g_window != NULL) && g_window->type_hints;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = GUI_WINDOW_PARAMETER_HINTS_KEY))
+    {
+        return (g_window != NULL) && g_window->parameter_hints;
+    }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = checks, .key = "tool-shown"))
     {
         // a tool window's row carries the tool's name as its word

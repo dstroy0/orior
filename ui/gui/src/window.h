@@ -367,6 +367,10 @@ typedef struct GuiWindow
     unsigned int scheme_chosen;
     int scheme_follows;
     int scheme_system_light;
+    // Whether the editor shows the types that a server infers, and the names of the parameters of the arguments. Each
+    // is a View menu's switch and its setting
+    int type_hints;
+    int parameter_hints;
     // whether the keys go to the editor, a pane or a terminal's screen as the pointer moves onto it. It is the View
     // menu's switch and its setting
     int focus_follows;
