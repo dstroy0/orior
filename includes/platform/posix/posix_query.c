@@ -141,7 +141,7 @@ int query_file_copy(const QueryFromCtx *args)
 
 int query_file_rename(const QueryFromCtx *args)
 {
-    // One rename of the kernel, as MoveFileExA with MOVEFILE_REPLACE_EXISTING moves on Windows. It moves a file or a
+    // One rename of the kernel, as MoveFileExW with MOVEFILE_REPLACE_EXISTING moves on Windows. It moves a file or a
     // folder, and it replaces a file there in one step. A link of the name moves no folder
     return kernel_rename(args->from, args->to) == 0;
 }
