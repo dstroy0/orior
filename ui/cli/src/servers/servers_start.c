@@ -188,8 +188,11 @@ EMBED_INLINE void start_spec(const ServersStartCtx *args)
     }
     const unsigned int languages = EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg, .json_read = json,
                                               .object = args->server, .name = "languages");
-    for (unsigned int at = EMBED_CALL(cli_json_tree_node_type.json_is, CliJsonTreeNodeTypeCfg, .json_read = json,
-                                      .node = languages, .type = CFG_JSON_ARRAY)
+    // the call reads a spec only for the tool whose array of languages names the one asked for. Thus the list is an
+    // array
+    for (unsigned int at = /* GCOVR_EXCL_BR_WITHOUT_HIT: 1/4 */ EMBED_CALL(cli_json_tree_node_type.json_is,
+                                                                           CliJsonTreeNodeTypeCfg, .json_read = json,
+                                                                           .node = languages, .type = CFG_JSON_ARRAY)
                                ? json->node[languages].first
                                : CLI_JSON_NONE;
          (at != CLI_JSON_NONE) && (args->spec->languages < CLI_SERVERS_LANGUAGES); at = json->node[at].next)

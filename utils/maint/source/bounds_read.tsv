@@ -197,7 +197,7 @@ ui/cli/src/servers/servers_check_one.c	received_waited_job	wait->key	change->key
 ui/cli/src/servers/servers_edits.c	edits_file	args->editing->edited[file]	args->path	1	bounded	e4d22f8527c816f8	both callers give locals of a path's room, into an edited room of the same size
 ui/cli/src/servers/servers_own.c	cli_servers_check_tree_own	job + at_byte	path	1	bounded	4323984c385f7610	the cell holds the sum of the same lengths, measured in the loop above
 ui/cli/src/servers/servers_request.c	request_items_alloc	text	one->type	1	bounded	99c26f6241029424	the cell holds the sum of the same lengths, measured in the loop above
-ui/cli/src/servers/servers_start.c	start_spec	args->spec->id_extension[args->spec->ids]	key	1	bounded	082b6ee4ce694835	the call checks the key against id_extension's room just above
+ui/cli/src/servers/servers_start.c	start_spec	args->spec->id_extension[args->spec->ids]	key	1	bounded	c753c60867bb3b4f	the call checks the key against id_extension's room just above
 ui/cli/src/tests/cargo_found.c	found_visit	args->walk->seen_text + args->walk->seen_used	args->file	1	bounded	93e0e340623a9d75	the check above refuses a name past seen_text_capacity, CLI_CARGO_TEXT, the size of the text's part of the seen cell
 ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	args->workspace	args->package	1	bounded	ab10bc6e10213ed0	the contract sizes workspace for CLI_PATH_MAX_LEN, and the one caller passes package, a CLI_PATH_MAX_LEN local that cli_full writes as a line, with the worker's CLI_PATH_MAX_LEN workspace
 ui/cli/src/tests/cargo_report.c	cli_cargo_workspace_get	folder	args->package	1	bounded	bf9d4739b8153a4f	folder is CLI_PATH_MAX_LEN, and the one caller passes package, a CLI_PATH_MAX_LEN local that cli_full writes as a line
