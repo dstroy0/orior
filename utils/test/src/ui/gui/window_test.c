@@ -2550,6 +2550,20 @@ static void solo_checked(void)
     stepped_for(2000ULL);
 }
 
+// View, Find the Slow Plugin. A notice tells the time of the plugins' code, or that no plugin's code ran
+static void slow_plugin_checked(void)
+{
+    cli_check(asked("find-slow-plugin", NULL), "find-slow-plugin runs");
+    stepped();
+    char notice[CLI_PATH_MAX_LEN] = "";
+    const int told = cli_notice_displayed(&(CliNoticesCfg){.text_out = notice});
+    const char *const none = cli_message("view.slow-plugins-none");
+    const char *const slowest = cli_message("view.slow-plugins");
+    cli_check(told && (cellul.starts(&(CatenaFinitaCfg){.src = notice, .other = none, .cap = CLI_PATH_MAX_LEN}) ||
+                       cellul.starts(&(CatenaFinitaCfg){.src = notice, .other = slowest, .cap = CLI_PATH_MAX_LEN})),
+              "and its notice tells the time of the plugins' code");
+}
+
 // View, Memory Budget. A number past the bounds saves nothing. A number inside them goes into the setting. The pool's
 // read of the setting before the pool is there then gives that budget, up to the next 32 MiB
 static void memory_budget_checked(void)
@@ -3958,6 +3972,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"strip_edge", strip_edge_checked},
                                        {"solo", solo_checked},
                                        {"memory_budget", memory_budget_checked},
+                                       {"slow_plugin", slow_plugin_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
                                        {"commands_run", commands_run_checked},

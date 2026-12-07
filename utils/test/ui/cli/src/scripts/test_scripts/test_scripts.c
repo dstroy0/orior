@@ -21,7 +21,8 @@
 // host refuses a program that starts does not list.
 //
 // A host past its memory ends, and the next ask starts it again. An ask past its seconds ends the host, and the next
-// ask starts it again. A quiet stops the host
+// ask starts it again. A quiet stops the host. Each ask adds to the time of its plugin, and the read of the times gives
+// the slowest plugin first
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/plugins/plugins.h"
@@ -409,6 +410,45 @@ void test_a_quiet_stops_the_host(void)
     TEST_ASSERT_FALSE(EMBED_CALL(cli_scripts.running, CliScriptsCfg, .id = "counter"));
 }
 
+// the record of the plugin `id` among `count` records of time, NULL where it has none
+static const CliScriptsTimed *timed_of(const CliScriptsTimed *timed, unsigned int count, const char *id)
+{
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (cellul.eq(&(CatenaFinitaCfg){.src = timed[at].id, .other = id, .cap = CLI_NAME_MAX_LEN}))
+        {
+            return &timed[at];
+        }
+    }
+    return NULL;
+}
+
+void test_each_ask_adds_to_its_plugins_time_and_the_read_gives_the_slowest_first(void)
+{
+    static CliScriptsTimed s_before[CLI_SCRIPTS_TIMED];
+    static CliScriptsTimed s_after[CLI_SCRIPTS_TIMED];
+    unsigned long long untimed = 0ULL;
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("count", "0"), s_why);
+    const unsigned int before =
+        EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = s_before, .untimed_out = &untimed);
+    const CliScriptsTimed *const first = timed_of(s_before, before, "counter");
+    TEST_ASSERT_NOT_NULL_MESSAGE(first, "an ask makes a record of the plugin's time");
+    const unsigned long long asks = first->asks;
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("count", "0"), s_why);
+    TEST_ASSERT_TRUE_MESSAGE(counter_asked("count", "0"), s_why);
+    const unsigned int after =
+        EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = s_after, .untimed_out = &untimed);
+    const CliScriptsTimed *const counter = timed_of(s_after, after, "counter");
+    TEST_ASSERT_NOT_NULL(counter);
+    TEST_ASSERT_EQUAL_UINT64(asks + 2ULL, counter->asks);
+    TEST_ASSERT_TRUE_MESSAGE(counter->most_ms <= counter->spent_ms, "the slowest ask is inside the whole time");
+    TEST_ASSERT_EQUAL_UINT64(0ULL, untimed);
+    for (unsigned int at = 1u; at < after; at += 1u)
+    {
+        TEST_ASSERT_TRUE_MESSAGE(s_after[at - 1u].spent_ms >= s_after[at].spent_ms, "the slowest plugin comes first");
+    }
+}
+
 // ---- the cases of the first suite test_scripts_server ----
 
 // the server: it reads the protocol's frames from its input, and it sends each response and notification that the head
@@ -621,6 +661,7 @@ static const char *const s_fixture_scripts[] = {
     "test_a_write_that_the_reader_allowed_writes_the_file",
     "test_an_ask_starts_the_host_and_answers",
     "test_an_unknown_command_fails",
+    "test_each_ask_adds_to_its_plugins_time_and_the_read_gives_the_slowest_first",
     "test_the_files_of_the_tree_are_those_that_reads_names_from_its_top",
     "test_the_files_of_the_tree_that_the_reader_refused_are_refused",
     "test_the_settings_that_the_plugin_writes_read_back_and_none_read_null",

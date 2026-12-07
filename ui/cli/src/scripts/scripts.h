@@ -27,6 +27,18 @@ extern "C"
 #define CLI_SCRIPTS_CPU_PERCENT 100u
 #define CLI_SCRIPTS_ASK_SECONDS 30ULL
 #define CLI_SCRIPTS_QUIET_MS 30000ULL
+// the most plugins whose asks have a record of their time
+#define CLI_SCRIPTS_TIMED 256u
+
+    // The time of one plugin's asks: its id and the count of its asks. Then the milliseconds of all of them, and the
+    // milliseconds of its slowest ask
+    typedef struct
+    {
+        char id[CLI_NAME_MAX_LEN];
+        unsigned long long asks;
+        unsigned long long spent_ms;
+        unsigned long long most_ms;
+    } CliScriptsTimed;
 
 // the values of an ask's `source`: a command that the plugin registered, an event that it listens to, and a message of
 // its server
@@ -412,6 +424,11 @@ extern "C"
     // An ask past the plugin's seconds ends the host and posts a notice of the end. A host that ends during its ask
     // posts the same notice. The ask then gives 0 with no why
     int cli_scripts_ask(const CliScriptsCfg *args);
+    // The time of the asks of each plugin since the program started, slowest first. The slowest plugin is the plugin
+    // whose code took the most milliseconds over all its asks. The records go into `timed_out`, sized for
+    // CLI_SCRIPTS_TIMED, and the call gives their count. The count is 0 where the pool has no cell for the sort. The
+    // asks of plugins past CLI_SCRIPTS_TIMED have no record. Their count goes into `untimed_out`
+    unsigned int cli_scripts_timed(const CliScriptsCfg *args);
     // the host of the plugin `id` stopped where it runs, and the state that the plugin keeps stored first
     void cli_scripts_stop(const CliScriptsCfg *args);
     // whether the host of the plugin `id` runs
@@ -433,6 +450,8 @@ extern "C"
         VerbaLinea *answer;
         VerbaLinea *err_msg;
         unsigned long long now_ms;
+        CliScriptsTimed *timed_out;
+        unsigned long long *untimed_out;
     };
 
     typedef struct
@@ -441,13 +460,15 @@ extern "C"
         void (*stop)(const CliScriptsCfg *args);
         int (*running)(const CliScriptsCfg *args);
         void (*quiet)(const CliScriptsCfg *args);
+        unsigned int (*timed)(const CliScriptsCfg *args);
     } CliScriptsNs;
-    EMBED_TABLE_LAYOUT(CliScriptsNs, ask, stop, running, quiet);
+    EMBED_TABLE_LAYOUT(CliScriptsNs, ask, stop, running, quiet, timed);
     EMBED_TABLE_STORAGE CliScriptsNs cli_scripts EMBED_UNUSED = {
         .ask = cli_scripts_ask,
         .stop = cli_scripts_stop,
         .running = cli_scripts_running,
         .quiet = cli_scripts_quiet,
+        .timed = cli_scripts_timed,
     };
 
 #ifdef __cplusplus

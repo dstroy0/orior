@@ -34,11 +34,11 @@ int window_switch_next(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {"sticky-scroll", "smooth-scroll",   "flick-scroll",  "past-ends",
-                                                  "whitespace",    "auto-collapse",   "margin-line",   "focus-follows",
-                                                  "profile-view",  "containers-view", "database-view", "comms-view",
-                                                  "pane-open",     "pane-show",       "bracket-pairs", "toolbar",
-                                                  "float",         "strip-edge",      "solo",          CLI_POOL_BUDGET_KEY};
+    static const char *const s_view_switches[] = {
+        "sticky-scroll", "smooth-scroll",     "flick-scroll",    "past-ends",       "whitespace",    "auto-collapse",
+        "margin-line",   "focus-follows",     "profile-view",    "containers-view", "database-view", "comms-view",
+        "pane-open",     "pane-show",         "bracket-pairs",   "toolbar",         "float",         "strip-edge",
+        "solo",          CLI_POOL_BUDGET_KEY, "find-slow-plugin"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -168,11 +168,12 @@ static int window_budget_run(const GuiWindowCtx *args)
         (size != 0ULL) && (end == size) && (mib >= CLI_POOL_BUDGET_LEAST_MIB) && (mib <= CLI_POOL_BUDGET_MOST_MIB);
     if (!inside)
     {
-        cli_message_put(&(CliMessageCfg){.id = "view.memory-budget-bounds", .out = &said,
-                                         .number_names = (const char *const[]){"u", "u2"},
-                                         .numbers = (const unsigned long long[]){CLI_POOL_BUDGET_LEAST_MIB,
-                                                                                 CLI_POOL_BUDGET_MOST_MIB},
-                                         .number_count = 2u});
+        cli_message_put(&(CliMessageCfg){
+            .id = "view.memory-budget-bounds",
+            .out = &said,
+            .number_names = (const char *const[]){"u", "u2"},
+            .numbers = (const unsigned long long[]){CLI_POOL_BUDGET_LEAST_MIB, CLI_POOL_BUDGET_MOST_MIB},
+            .number_count = 2u});
         (void)mmgr_line_finish(&said);
         cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1});
         return 1;
@@ -182,10 +183,65 @@ static int window_budget_run(const GuiWindowCtx *args)
     mmgr_line_decimal(&number, mib, 1u);
     (void)mmgr_line_finish(&number);
     EMBED_CALL(window_setting_save, GuiWindowCtx, .key = CLI_POOL_BUDGET_KEY, .value = value);
-    cli_message_put(&(CliMessageCfg){.id = "view.memory-budget-set", .out = &said,
+    cli_message_put(&(CliMessageCfg){.id = "view.memory-budget-set",
+                                     .out = &said,
                                      .number_names = (const char *const[]){"u"},
-                                     .numbers = (const unsigned long long[]){mib}, .number_count = 1u});
+                                     .numbers = (const unsigned long long[]){mib},
+                                     .number_count = 1u});
     mmgr_line_put(&said, cli_message("debug-pane-commands.next-start"));
+    (void)mmgr_line_finish(&said);
+    cli_notice_post(&(CliNoticesCfg){.text = text});
+    return 1;
+}
+
+// the most plugins that the notice of Find the Slow Plugin names
+#define WINDOW_SLOW_PLUGINS_NAMED 5u
+
+// View, Find the Slow Plugin. A notice names the plugins whose code took the most milliseconds since orior started,
+// slowest first. The records go on a temporary cell, which the call gives back before it returns
+static int window_slow_plugins_run(void)
+{
+    const unsigned long long bytes = (unsigned long long)CLI_SCRIPTS_TIMED * sizeof(CliScriptsTimed);
+    // Explicit cast reads the temporary cell as the records of time
+    CliScriptsTimed *const timed = (CliScriptsTimed *)g_platform_guard->temporary_buf_alloc(bytes, g_cli_view_owner);
+    unsigned long long untimed = 0ULL;
+    const unsigned int count =
+        (timed != NULL) ? EMBED_CALL(cli_scripts.timed, CliScriptsCfg, .timed_out = timed, .untimed_out = &untimed)
+                        : 0u;
+    char text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea said = {text, sizeof(text), 0ULL};
+    mmgr_line_put(&said, cli_message((count != 0u) ? "view.slow-plugins" : "view.slow-plugins-none"));
+    const unsigned int named = (count < WINDOW_SLOW_PLUGINS_NAMED) ? count : WINDOW_SLOW_PLUGINS_NAMED;
+    for (unsigned int at = 0u; at < named; at += 1u)
+    {
+        mmgr_line_put(&said, (at != 0u) ? "; " : "");
+        cli_message_put(&(CliMessageCfg){
+            .id = "view.slow-plugin",
+            .out = &said,
+            .names = (const char *const[]){"id"},
+            .values = (const char *const[]){timed[at].id},
+            .count = 1u,
+            .number_names = (const char *const[]){"spent", "asks", "most"},
+            .numbers = (const unsigned long long[]){timed[at].spent_ms, timed[at].asks, timed[at].most_ms},
+            .number_count = 3u});
+    }
+    if (count > named)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "view.slow-plugins-more",
+                                         .out = &said,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){(unsigned long long)(count - named)},
+                                         .number_count = 1u});
+    }
+    if (untimed != 0ULL)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "view.slow-plugins-untimed",
+                                         .out = &said,
+                                         .number_names = (const char *const[]){"count"},
+                                         .numbers = (const unsigned long long[]){untimed},
+                                         .number_count = 1u});
+    }
+    g_platform_guard->buf_release(timed, g_cli_view_owner);
     (void)mmgr_line_finish(&said);
     cli_notice_post(&(CliNoticesCfg){.text = text});
     return 1;
@@ -295,6 +351,10 @@ int window_view_run(const GuiWindowCtx *args)
         // the claim follows the switch at once: let go where it is off, made where the editor has the keys
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "find-slow-plugin"))
+    {
+        return window_slow_plugins_run();
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = CLI_POOL_BUDGET_KEY))
     {
