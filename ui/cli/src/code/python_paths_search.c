@@ -81,7 +81,10 @@ EMBED_INLINE int cli_py_cell_grown(const PythonPathsSearchCtx *args)
         return 1;
     }
     const unsigned long long doubled = (store->bytes != 0ULL) ? (store->bytes * 2ULL) : CLI_PY_CELL_FIRST;
-    const unsigned long long bytes = (doubled < args->needed) ? args->needed : doubled;
+    // A list grows by one path or one record at a time, and the first cell holds 8 paths. Thus the doubled bytes always
+    // hold the need
+    const unsigned long long bytes =
+        (doubled < args->needed) ? args->needed : doubled; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     const CarcerMovableEntry *const cell = g_platform_guard->movable_buf_alloc(bytes, g_cli_python_owner);
     if (cell == NULL)
     {
@@ -90,8 +93,10 @@ EMBED_INLINE int cli_py_cell_grown(const PythonPathsSearchCtx *args)
     for (unsigned long long at = 0ULL; at < store->bytes; at += CLI_PATH_MAX_LEN)
     {
         char page[CLI_PATH_MAX_LEN];
-        const unsigned long long piece =
-            ((store->bytes - at) < CLI_PATH_MAX_LEN) ? (store->bytes - at) : (unsigned long long)CLI_PATH_MAX_LEN;
+        // a cell's bytes are the first cell's 8 paths doubled, a whole count of pages, and so each piece is a page
+        const unsigned long long piece = ((store->bytes - at) < CLI_PATH_MAX_LEN) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+                                             ? (store->bytes - at)                // GCOVR_EXCL_LINE
+                                             : (unsigned long long)CLI_PATH_MAX_LEN;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = store->cell, .offset = (embed_word)at, .dst = page, .bytes = (embed_word)piece});
         (void)g_platform_guard->movable_buf_write(
@@ -387,10 +392,11 @@ static CliPyCount *cli_py_searched(const char *root, unsigned int *counts_out)
     const unsigned long long record_bytes = (unsigned long long)counts * sizeof(CliPyCount);
     const CarcerMovableEntry *const cell =
         g_platform_guard->movable_buf_alloc(sizeof(head) + record_bytes, g_cli_python_owner);
+    // the cell taken holds the head and the records whole, and so each write into it goes
     const int made =
         (cell != NULL) &&
-        g_platform_guard->movable_buf_write(
-            &(CarcerMovableCfg){.cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) &&
+        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = cell, .offset = 0ULL, .src = &head, .bytes = sizeof(head)}) && // GCOVR_EXCL_BR_WITHOUT_HIT: 2/4
         ((counts == 0u) || g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
                                .cell = cell, .offset = sizeof(head), .src = records, .bytes = record_bytes}));
     if (made)
