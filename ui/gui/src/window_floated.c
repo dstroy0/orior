@@ -257,7 +257,8 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
     window->floated_pending = 0;
     const GuiPaneTable *const table = EMBED_CALL(window_floated_table, GuiWindowCtx, .window_read = window);
     const int terminal = EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window);
-    if ((window->floated_raster.pixels == NULL) || ((table == NULL) && !terminal))
+    // a floated tool is among the tools, and the draw below names it by its place
+    if ((window->floated_raster.pixels == NULL) || (window->floated_tool < 0) || ((table == NULL) && !terminal))
     {
         return;
     }

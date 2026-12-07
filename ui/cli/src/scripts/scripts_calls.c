@@ -265,20 +265,24 @@ static void calls_chrome_put_job(void *context)
     }
     const int none = (chrome->badge[0] == '\0') && (chrome->accent[0] == '\0');
     call->result = (found < s_chromed) || none || (s_chromed < CLI_SCRIPTS_CHROMES);
-    if (!call->result || (none && (found == s_chromed)))
+    if (!call->result)
     {
         return;
     }
+    // A chrome of no badge and no accent goes where the table holds it, the last in its place. The table holds it, and
+    // so holds one chrome at the least. One that the table does not hold changes nothing
     if (none)
     {
-        s_chromed -= 1u;
-        s_chromes[found] = s_chromes[s_chromed];
+        if (found < s_chromed)
+        {
+            s_chromed -= 1u;
+            s_chromes[found] = s_chromes[s_chromed];
+            s_chrome_moved = 1;
+        }
+        return;
     }
-    else
-    {
-        s_chromes[found] = *chrome;
-        s_chromed += (found == s_chromed) ? 1u : 0u;
-    }
+    s_chromes[found] = *chrome;
+    s_chromed += (found == s_chromed) ? 1u : 0u;
     s_chrome_moved = 1;
 }
 
