@@ -1,15 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// sides.h: the side pane coming and going as the page's panes do: it is with no wait while the pointer is on it or
-// on the side_menu beside it, and collapses GUI_SIDES_REST_MS after the pointer leaves both, its width going back to
-// the editor, unless at that moment the pointer is back on one of them or a menu is open, when it is looked at again a
-// rest later; collapsed, the pointer resting GUI_SIDES_EDGE_REST_MS
-// on the view's left edge, GUI_SIDES_EDGE pixels wide, and off it no longer than GUI_SIDES_EDGE_GRACE_MS at a time,
-// brings it back; a press on a side tool's icon shows its pane, or collapses it where it shows; and the pointer
-// resting GUI_SIDES_ICON_REST_MS on a side tool's icon shows that tool's pane as a preview, which a press on the icon
-// or in the pane ends with the pane located, and which the pointer leaving the side_menu and the pane without one takes
-// back to the tool and the pane that showed before it. The tool displayed and whether its pane has collapsed are the
-// side_menu's (sides.c)
+// sides.h: the side pane comes and goes as the page's panes do. It is with no wait while the pointer is on it or on the
+// side_menu beside it. It collapses GUI_SIDES_REST_MS after the pointer leaves both, and its width goes back to the
+// editor. Where the pointer is back on one of them at that moment, or a menu is open, the code looks at it again a rest
+// later.
+//
+// A collapsed pane comes back where the pointer rests GUI_SIDES_EDGE_REST_MS on the view's left edge. The edge is
+// GUI_SIDES_EDGE pixels wide, and the pointer can be off it no longer than GUI_SIDES_EDGE_GRACE_MS at a time. A press on
+// a side tool's icon shows its pane, or collapses it where it shows.
+//
+// The pointer at rest GUI_SIDES_ICON_REST_MS on a side tool's icon shows that tool's pane as a preview. A press on the
+// icon or in the pane ends the preview, and the pane stays. Where the pointer leaves the side_menu and the pane with no
+// press, the tool and the pane that showed before it come back. The tool displayed and whether its pane collapses are
+// the side_menu's (sides.c)
 #ifndef GUI_SIDES_H
 #define GUI_SIDES_H
 #include "claim.h"
