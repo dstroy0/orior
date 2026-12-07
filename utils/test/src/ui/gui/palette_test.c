@@ -3,6 +3,7 @@
 // palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's, and a token's name finds its
 // color. A name that no token has finds the editor's text color. The light scheme keeps each color's contrast with the
 // ground, and puts the tokens of a language on the helix of their concern
+#include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"
 
@@ -110,6 +111,139 @@ static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
                .color = GUI_RGB(0xa4u, 0x8cu, 0xffu));
     EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = &dark_own);
     cli_check(dark_own.token[0].color == GUI_RGB(0xa4u, 0x8cu, 0xffu), "the dark scheme gives a token its own color");
+}
+
+// The linear red, green and blue of the OKLab color `lightness`, `across`, `down` into `linear`, in doubles. The
+// matrices are those of OKLab's own definition
+static void reference_linear(double lightness, double across, double down, double *linear)
+{
+    const double long_root = lightness + (0.3963377774 * across) + (0.2158037573 * down);
+    const double middle_root = lightness - (0.1055613458 * across) - (0.0638541728 * down);
+    const double short_root = lightness - (0.0894841775 * across) - (1.2914855480 * down);
+    const double cone_long = long_root * long_root * long_root;
+    const double cone_middle = middle_root * middle_root * middle_root;
+    const double cone_short = short_root * short_root * short_root;
+    linear[0] = (4.0767416621 * cone_long) - (3.3077115913 * cone_middle) + (0.2309699292 * cone_short);
+    linear[1] = (-1.2684380046 * cone_long) + (2.6097574011 * cone_middle) - (0.3413193965 * cone_short);
+    linear[2] = (-0.0041960863 * cone_long) - (0.7034186147 * cone_middle) + (1.7076147010 * cone_short);
+}
+
+// the OKLab of the linear red, green and blue `linear` into `lab`, in doubles, by the matrices of OKLab's definition
+static void reference_lab(const double *linear, double *lab)
+{
+    const double third = 1.0 / 3.0;
+    const double long_root =
+        arith_pow((0.4122214708 * linear[0]) + (0.5363325363 * linear[1]) + (0.0514459929 * linear[2]), third);
+    const double middle_root =
+        arith_pow((0.2119034982 * linear[0]) + (0.6806995451 * linear[1]) + (0.1073969566 * linear[2]), third);
+    const double short_root =
+        arith_pow((0.0883024619 * linear[0]) + (0.2817188376 * linear[1]) + (0.6299787005 * linear[2]), third);
+    lab[0] = (0.2104542553 * long_root) + (0.7936177850 * middle_root) - (0.0040720468 * short_root);
+    lab[1] = (1.9779984951 * long_root) - (2.4285922050 * middle_root) + (0.4505937099 * short_root);
+    lab[2] = (0.0259040371 * long_root) + (0.7827717662 * middle_root) - (0.8086757660 * short_root);
+}
+
+// whether sRGB holds the chroma `chroma` at `lightness` and the hue whose cosine and sine are `across` and `down`, with
+// no margin
+static int reference_held(double lightness, double chroma, double across, double down)
+{
+    double linear[3];
+    reference_linear(lightness, chroma * across, chroma * down, linear);
+    return (linear[0] >= 0.0) && (linear[0] <= 1.0) && (linear[1] >= 0.0) && (linear[1] <= 1.0) && (linear[2] >= 0.0) &&
+           (linear[2] <= 1.0);
+}
+
+// The reach of the reference at one ray, or -1 where the ray leaves sRGB and comes back. A scan of REACH_SCAN steps
+// out to 0.5 finds the first chroma that sRGB does not hold, and checks that it holds none past it. A binary search of
+// 50 steps between the last step in sRGB and the first step out finds the edge
+#define REACH_SCAN 4096u
+static double reference_reach(double lightness, double across, double down)
+{
+    unsigned int out = 0u;
+    int back = 0;
+    for (unsigned int step = 1u; step <= REACH_SCAN; step += 1u)
+    {
+        const int held = reference_held(lightness, (0.5 * step) / REACH_SCAN, across, down);
+        out = ((out == 0u) && !held) ? step : out;
+        back = back || ((out != 0u) && held);
+    }
+    double low = (out == 0u) ? 0.5 : ((0.5 * (out - 1u)) / REACH_SCAN);
+    double high = (out == 0u) ? 0.5 : ((0.5 * out) / REACH_SCAN);
+    for (unsigned int step = 0u; step < 50u; step += 1u)
+    {
+        const double middle = (low + high) * 0.5;
+        const int held = reference_held(lightness, middle, across, down);
+        low = held ? middle : low;
+        high = held ? high : middle;
+    }
+    return back ? -1.0 : low;
+}
+
+// The reach, gui_palette_reach, against the reference over 31 depths and 256 hues. Each ray of sRGB is one span from
+// gray out to its edge, and thus a binary search finds the edge. No edge is past the bound of the search. The reach is
+// within REACH_ERROR of the edge.
+//
+// Five corners of the cube end the span of their own ray, and the reach there is the corner's chroma. Blue does not.
+// The edge of its hue from black to blue turns back over the lightness of blue. Thus the ray from gray leaves sRGB at
+// 0.266 and meets it again at blue alone, at 0.313.
+//
+// The ray of blue leaves at a slant, and a channel moves little for a step of chroma there. Thus the margin of a
+// float, REACH_MARGIN of the largest channel, holds a chroma up to REACH_GRAZE past the edge. The reach at each corner
+// holds each channel within that margin
+#define REACH_ERROR 0.0001
+#define REACH_GRAZE 0.0002
+#define REACH_MARGIN 0.0000102
+static void reach_checked(void)
+{
+    int spans = 1;
+    int bounded = 1;
+    double most_error = 0.0;
+    for (unsigned int depth = 1u; depth < 32u; depth += 1u)
+    {
+        for (unsigned int turn = 0u; turn < 256u; turn += 1u)
+        {
+            const double lightness = depth / 32.0;
+            const double hue = (6.283185307179586 * turn) / 256.0;
+            const double edge = reference_reach(lightness, arith_cos(hue), arith_sin(hue));
+            const double found = (double)gui_palette_reach((float)lightness, (float)hue);
+            const double error = (found > edge) ? (found - edge) : (edge - found);
+            spans = spans && (edge >= 0.0);
+            bounded = bounded && (edge < 0.5);
+            most_error = (error > most_error) ? error : most_error;
+        }
+    }
+    cli_check(spans, "each ray of sRGB at a depth and a hue is one span from gray out to its edge");
+    cli_check(bounded, "no edge of sRGB is past 0.5, the bound of the search");
+    cli_check(most_error <= REACH_ERROR, "the reach is within 0.0001 of the edge at each depth and hue");
+    const double corner[6][3] = {{1.0, 0.0, 0.0}, {1.0, 1.0, 0.0}, {0.0, 1.0, 0.0},
+                                 {0.0, 1.0, 1.0}, {0.0, 0.0, 1.0}, {1.0, 0.0, 1.0}};
+    int ends = 1;
+    int five = 1;
+    int blue = 0;
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        double lab[3];
+        reference_lab(corner[at], lab);
+        const double chroma = arith_hypot(lab[1], lab[2]);
+        const double hue = arith_atan2(lab[2], lab[1]);
+        const double edge = reference_reach(lab[0], arith_cos(hue), arith_sin(hue));
+        const double found = (double)gui_palette_reach((float)lab[0], (float)hue);
+        double linear[3];
+        reference_linear(lab[0], found * arith_cos(hue), found * arith_sin(hue), linear);
+        const double largest = arith_max(arith_max(arith_abs(linear[0]), arith_abs(linear[1])), arith_abs(linear[2]));
+        const double margin = REACH_MARGIN * largest;
+        const double apart = (chroma > edge) ? (chroma - edge) : (edge - chroma);
+        ends = ends && (found <= edge + REACH_GRAZE);
+        for (unsigned int channel = 0u; channel < 3u; channel += 1u)
+        {
+            ends = ends && (linear[channel] >= -margin) && (linear[channel] <= 1.0 + margin);
+        }
+        five = five && ((at == 4u) || (apart <= REACH_ERROR));
+        blue = blue || ((at == 4u) && (chroma - edge > 0.04) && (edge > 0.26) && (edge < 0.27));
+    }
+    cli_check(ends, "at each corner's lightness and hue, the reach holds each channel within the margin of a float");
+    cli_check(five, "red, yellow, green, cyan and magenta each end the span of their own ray");
+    cli_check(blue, "the ray of blue leaves sRGB at 0.266, short of blue's chroma of 0.313");
 }
 
 // The light scheme. A color on no helix keeps its hue and its contrast with the ground, on the other side of the
@@ -433,5 +567,6 @@ int program_main(int word_count, char **words)
     cli_check(dark->incised == GUI_RGB(0x11u, 0x10u, 0x2bu),
               "the cuts are --deep at 80% with black, its lightness by 1.15");
     light_scheme_checked(dark);
+    reach_checked();
     return cli_on_check();
 }

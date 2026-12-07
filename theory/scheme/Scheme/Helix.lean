@@ -11,7 +11,7 @@ number:
   thus the ladder of the luminance.
 - its hue, in units of a turn of 2^16: `(start + i * golden) % turn`. The step `golden` is the golden angle.
 - its radius, the OKLCH chroma in units of 2^-16. Its shell is `reach * share / unit * part / unit`. `reach` is the
-  chroma that sRGB holds at the rung's depth and hue. `part` is `floor` and a share of the rest, by the color's own
+  end of the span of chroma from gray that sRGB holds at the rung's depth and hue. `part` is `floor` and a share of the rest, by the color's own
   chroma. The radius is the shell, and at the most the chroma whose weighed lightness fills the room below `ceiling`.
 
 A saturated color looks lighter than a gray of its luminance. `weight` gives the lightness that a unit of chroma adds

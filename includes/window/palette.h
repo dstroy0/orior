@@ -177,6 +177,11 @@ GuiColor gui_palette_scheme_color(const GuiPaletteCfg *args);
 // The color `color` of the dark scheme as the light scheme has it, for a color on no helix. It keeps its hue, its
 // chroma where sRGB holds it, its alpha, and its contrast with the ground on the other side of the ground
 GuiColor gui_palette_light(GuiColor color);
+// The reach of the helix of a concern at the OKLab lightness `lightness` and the hue `hue` in radians. The ray of that
+// lightness and hue goes out from gray, and sRGB holds one span of it. The reach is the OKLCH chroma at the end of that
+// span. At blue, sRGB holds blue itself past the end of the span. A binary search finds the end, within 2^-20 of the
+// bound of the search. Each channel at the reach is within 0.00001 of the largest channel of the edge of sRGB
+float gui_palette_reach(float lightness, float hue);
 // The tokens of `own` cleared, for the next language's. And the token `name` added with `color`, its color in the dark
 // scheme, a name at max or longer than a token's name holds left out
 void gui_palette_tokens_clear(const GuiPaletteOwnCfg *args);

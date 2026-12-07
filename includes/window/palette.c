@@ -500,8 +500,10 @@ static unsigned int palette_encoded(float light)
 #define PALETTE_GOLDEN 25033u
 #define PALETTE_TAU 6.2831853072f
 #define PALETTE_REACH 0.5f
+// The margin of a channel past the edge of sRGB, as a share of the largest channel: about 80 steps of a float
+#define PALETTE_HELD_MARGIN 0.00001f
 // The terms of a helix. Its start is one of PALETTE_STARTS starts round the turn. Its ink end has a contrast with the
-// ground of PALETTE_INK_CONTRAST at the most. A rung's radius is PALETTE_SHARE of the chroma that sRGB holds there,
+// ground of PALETTE_INK_CONTRAST at the most. A rung's radius is PALETTE_SHARE of the reach there,
 // times the color's own part of the concern's chroma. That part is PALETTE_FLOOR at the least, and thus a gray keeps
 // some hue
 #define PALETTE_STARTS 256u
@@ -535,10 +537,14 @@ static void palette_linear(const PaletteLab *lab, float *linear)
     linear[2] = (-0.0041960863f * cone_long) - (0.7034186147f * cone_middle) + (1.7076147010f * cone_short);
 }
 
-// whether sRGB holds each of the three linear channels, with a margin for the error of a float
+// Whether sRGB holds each of the three linear channels, with a margin for the error of a float. The error of a channel
+// grows with the size of the channels, and thus the margin is PALETTE_HELD_MARGIN of the largest. A fixed margin is
+// larger than the channels near black. There it lets a search of the reach go far past the edge of sRGB
 static int palette_held(const float *linear)
 {
-    const float margin = 0.0001f;
+    const float largest =
+        arith_max_f32(arith_abs_f32(linear[0]), arith_max_f32(arith_abs_f32(linear[1]), arith_abs_f32(linear[2])));
+    const float margin = PALETTE_HELD_MARGIN * largest;
     return (linear[0] >= -margin) && (linear[0] <= 1.0f + margin) && (linear[1] >= -margin) &&
            (linear[1] <= 1.0f + margin) && (linear[2] >= -margin) && (linear[2] <= 1.0f + margin);
 }
@@ -710,8 +716,8 @@ static unsigned int palette_depth_of(float luminance)
     return (unsigned int)((((depth > 1.0f) ? 1.0f : depth) * (float)PALETTE_UNIT) + 0.5f);
 }
 
-// the largest chroma that sRGB holds at the OKLab lightness `lightness` and the hue whose cosine and sine are `across`
-// and `down`, by a binary search
+// The end of the span of chroma from gray that sRGB holds, by a binary search. The ray has the OKLab lightness
+// `lightness`, and `across` and `down` are the cosine and the sine of its hue
 static float palette_reach(float lightness, float across, float down)
 {
     float low = 0.0f;
@@ -728,6 +734,11 @@ static float palette_reach(float lightness, float across, float down)
     return low;
 }
 
+float gui_palette_reach(float lightness, float hue)
+{
+    return palette_reach(lightness, arith_cos_f32(hue), arith_sin_f32(hue));
+}
+
 // the radius `share` of the chroma that sRGB holds at `lightness` and a hue, and `room` at the most
 static float palette_shell_radius(float lightness, float across, float down, float share, float room)
 {
@@ -736,7 +747,7 @@ static float palette_shell_radius(float lightness, float across, float down, flo
 }
 
 // The color on the shell of sRGB at the depth `depth` and the hue `hue` in radians. Its radius is `share` of the
-// largest chroma that sRGB holds there, and `room` at the most. A binary search of the OKLab lightness finds the
+// reach there, and `room` at the most. A binary search of the OKLab lightness finds the
 // luminance that the depth names
 static void palette_shell_linear(float depth, float hue, float share, float room, float *linear)
 {
@@ -797,7 +808,7 @@ static unsigned int palette_helix_start(const PaletteLab *lab, const unsigned in
 // The `count` colors of `dark`, one concern, each put on the concern's helix into `light`. The distinct colors rank by
 // their luminance, the most first, and two of one luminance by their value. Two equal colors share a rung. The first
 // rung keeps the contrast of the first color with the ground up to PALETTE_INK_CONTRAST, and the last rung that of the
-// last color. A rung's radius is a share of the largest chroma that sRGB holds at its depth and hue. That share is
+// last color. A rung's radius is a share of the reach at its depth and hue. That share is
 // PALETTE_SHARE times the color's own chroma as a part of the concern's most, with PALETTE_FLOOR at the least
 static void palette_helix_place(const GuiColor *dark, GuiColor *light, unsigned int count)
 {
