@@ -244,7 +244,8 @@ def _check():
     fine_worst = max(abs(one - 1.0) for one in fine[1:-1])
     lines.append("  interior rows against their true area pi/steps: worst error %.2e at 12, "
                  "%.2e at 24" % (coarse_worst, fine_worst))
-    if not fine_worst < coarse_worst:
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not fine_worst < coarse_worst:  # NOSONAR
         lines.append("    FAIL refining the grid did not reduce the interior error, so the map is")
         lines.append("         not equal area and the page's patch sizes do not mean solid angle")
         failed += 1

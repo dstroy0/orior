@@ -117,7 +117,8 @@ def _check():
     independent = coherence_angle(independent_a, independent_b, slices, top, 1.6)
     say("  under a 1.6 deblur: shared-shape seeds angle %.2f, independent seeds %.2f, null %.2f to %.2f"
         % (coherent, independent, band[0], band[2]))
-    if not (coherent < band[0]):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (coherent < band[0]):  # NOSONAR
         say("    FAIL a planted shared shape did not stay coherent under the deblur")
         failed += 1
     if not (band[0] <= independent <= band[2]):

@@ -118,7 +118,8 @@ class Rational:
         return self.num == other.num and self.den == other.den
 
     def __ne__(self, other):
-        return not self == other
+        # != would call this method again
+        return not self == other  # NOSONAR
 
     def is_integer(self):
         return self.den == 1

@@ -173,7 +173,8 @@ def _check():
     near = angle_to_target(basis, zero_top, target_field)
     far = angle_to_target(basis, ones_top, target_field)
     say("  a state with the target's zero top: angle %.3f; with a one top: angle %.3f" % (near, far))
-    if not (near < far):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (near < far):  # NOSONAR
         say("    FAIL the target field does not tell a zero top from a one top")
         failed += 1
 

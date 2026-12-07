@@ -571,12 +571,14 @@ def _check():
     for name in sorted(faults):
         row(name, faults[name])
     for name in STRUCTURAL_FAULTS:
-        if not (faults[name]["character"] > 1e-6):
+        # a NaN fails this check too, where the opposite operator would pass it
+        if not (faults[name]["character"] > 1e-6):  # NOSONAR
             say("  FAIL %s was not caught" % name)
             failed += 1
     # The graded arm carries this one alone. An indicator weight is 0.0 or 1.0 and survives any
     # format anybody would write, and a graded arm sits in the set because it does not.
-    if not (faults[SIX_FIGURES]["character"] > 0.0):
+    # A NaN fails this check too, where the opposite operator would pass it
+    if not (faults[SIX_FIGURES]["character"] > 0.0):  # NOSONAR
         say("  FAIL a shortened record moved nothing, and the graded arm is missing from the set")
         failed += 1
     say("")

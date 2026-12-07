@@ -307,7 +307,8 @@ def _check():
     flat = self_delta(noise)
     say("  self-delta of a constant field %d, of a random field %d: %s"
         % (solid, flat, "structure over noise" if solid > 10 * flat else "WRONG WAY"))
-    if not (solid > 10 * flat):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (solid > 10 * flat):  # NOSONAR
         failed += 1
 
     blocks, _read, _refused = build_bend_view.load_chain()

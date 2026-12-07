@@ -281,7 +281,8 @@ def floors():
 
 def quantize(value, floor):
     """Snap a value to its floor. Anything under the grain reads as no move at all."""
-    if floor <= 0.0 or not (floor == floor):
+    # only a NaN is not equal to itself
+    if floor <= 0.0 or not (floor == floor):  # NOSONAR
         return value
     return round(value / floor) * floor
 
@@ -323,10 +324,12 @@ def _check():
     caught, quiet = self_test()
     say("    a move that is not a null, declared as one   %.3e" % caught)
     say("    a move that is a null                        %.3e" % quiet)
-    if not (caught > 1e-3):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (caught > 1e-3):  # NOSONAR
         say("  FAIL the harness did not catch a move that is not a null")
         failed += 1
-    if not (quiet < 1e-12):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (quiet < 1e-12):  # NOSONAR
         say("  FAIL the harness reported a genuine null as a move")
         failed += 1
     if failed:
@@ -372,7 +375,8 @@ def _check():
     say("  a known answer, which is a different question from a null")
     known = known_torsion_recovers_the_angle()
     say("    torsion recovers a known angle to %.3e radians" % known)
-    if not (known < 1e-9):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (known < 1e-9):  # NOSONAR
         say("  FAIL torsion did not recover the angle it was given")
         failed += 1
     say("")

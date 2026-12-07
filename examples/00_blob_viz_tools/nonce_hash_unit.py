@@ -123,7 +123,8 @@ def _check():
     flat = sliding_local_order(noise, window)
     say("  solid unit local order %.1f, random unit %.1f: %s"
         % (solid, flat, "solid is more ordered" if solid > 5 * flat else "WRONG WAY"))
-    if not (solid > 5 * flat):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (solid > 5 * flat):  # NOSONAR
         say("    FAIL a solid unit is not far above a random one")
         failed += 1
 

@@ -308,7 +308,8 @@ def _check():
     coarse = residual_at(20)
     finer = residual_at(40)
     lines.append("  20 digits %.3e against 40 digits %.3e" % (float(coarse), float(finer)))
-    if not finer < coarse:
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not finer < coarse:  # NOSONAR
         lines.append("    FAIL more precision did not lower the residual, so it is not the format")
         failed += 1
 

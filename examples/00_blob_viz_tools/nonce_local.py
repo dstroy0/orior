@@ -154,7 +154,8 @@ def _check():
     mixed = local_order(balanced, cells)
     say("  local order of a solid field %.1f, of a balanced field %.1f: %s"
         % (solid, mixed, "solid is more ordered" if solid > 2 * mixed else "WRONG WAY"))
-    if not (solid > 2 * mixed):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (solid > 2 * mixed):  # NOSONAR
         say("    FAIL the statistic does not separate a solid field from a balanced one")
         failed += 1
     if abs(solid - WIDTH) > 1e-6:
@@ -181,7 +182,8 @@ def _check():
     clumped_order = local_order(clumped, cells)
     say("  a weight-128 field with the ones clumped in a cap: local order %.2f, over the band %s"
         % (clumped_order, clumped_order > band[2]))
-    if not (clumped_order > band[2]):
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not (clumped_order > band[2]):  # NOSONAR
         say("    FAIL a clumped field did not clear its weight-matched band. Local order is blind")
         failed += 1
 

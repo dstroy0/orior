@@ -558,7 +558,8 @@ def _check():
 
     lines.append("  300 mixed gates: float64 drifts %.3e, 50 digits drifts %.3e"
                  % (float_drift, exact_drift))
-    if not exact_drift < float_drift:
+    # a NaN fails this check too, where the opposite operator would pass it
+    if not exact_drift < float_drift:  # NOSONAR
         lines.append("    FAIL the exact machine is not more accurate than float64, which is the")
         lines.append("         only thing it has over float64")
         failed += 1
