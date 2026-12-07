@@ -27,6 +27,7 @@ import io
 import json
 import os
 import struct
+import sys
 import out_path
 import generate_template
 
