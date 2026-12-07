@@ -912,7 +912,7 @@ fetch("samples").then(response => response.json()).then(names => {
   select.value = opening;
   return load(opening);
 }).then(() => { if (PARAMS.has("failure")) focusFailure(Number.parseInt(PARAMS.get("failure"), 10)); })
-  .catch(error => { document.getElementById("status").textContent = error.message; });
+  .catch(error => { document.getElementById("status").textContent = error.message; }); // NOSONAR: a classic script has no top-level await
 EV.watchLoop("track room", draw).wake();
 </script>
 </body>

@@ -974,9 +974,7 @@
       }
       return raw;
     },
-    function (v) {
-      return String(v);
-    },
+    String,
   );
 
   document.getElementById("rings").addEventListener("change", function (event) {
@@ -1122,7 +1120,7 @@
   }
 
   if (given("theme")) {
-    document.documentElement.setAttribute("data-theme", wanted.theme);
+    document.documentElement.dataset.theme = wanted.theme;
   }
   if (given("background")) {
     document.body.style.background = wanted.background;

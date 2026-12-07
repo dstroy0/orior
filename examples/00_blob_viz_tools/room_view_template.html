@@ -2706,11 +2706,11 @@
 
         var ballistic = fate >= FATE_OFF;
         var tint = ballistic ? BALLISTIC_TINT : OFF_TINT;
-        lit = ballistic ? 0.95 : 0.5;
+        var beamLit = ballistic ? 0.95 : 0.5;
 
         // The run to the scatterer is always a line. That stretch is the beam as it arrives, and not
         // an axis of the object.
-        seg = positionPierce(seg, rayFrom, rayNext, tint, lit);
+        seg = positionPierce(seg, rayFrom, rayNext, tint, beamLit);
         mark = positionMark(mark, rayNext, rad[0] * (ballistic ? 1.9 : 1.2), tint);
 
         // The scatter itself deposits, and this deposit carries the interior. It sits at the own
@@ -2745,7 +2745,7 @@
         // Both carry the same fate and the same color. A switch between them changes what is in the
         // way, and never what the view reports.
         if (showAxes) {
-          seg = positionPierce(seg, rayFrom, rayNext, tint, lit);
+          seg = positionPierce(seg, rayFrom, rayNext, tint, beamLit);
           mark = positionMark(mark, rayNext, rad[0] * 1.5, tint);
         } else {
           mark = positionTrack(
@@ -3640,9 +3640,9 @@
     // surface and a nebula on the outer one. Both are correct readings of it.
     for (var s2 = 0; s2 < shells.length; s2++) {
       var litGeometry = new THREE.BufferGeometry();
-      at = new Float32Array(points * 3);
+      var positions = new Float32Array(points * 3);
       var tone = new Float32Array(points * 3);
-      litGeometry.setAttribute("position", new THREE.BufferAttribute(at, 3));
+      litGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
       litGeometry.setAttribute("color", new THREE.BufferAttribute(tone, 3));
       litGeometry.setIndex(faces);
 
@@ -3666,7 +3666,7 @@
 
       litOf.push({
         mesh: skin,
-        at: at,
+        at: positions,
         tone: tone,
         averaged: new Float64Array(points),
         reach: bandOuter(s2),
@@ -3995,7 +3995,7 @@
       // its inputs moves. The code computes it again only when the key says that the answer changed.
       one.lean = sized(one.lean, points);
       if (fresh) {
-        sum = 0;
+        var pointSum = 0;
         for (var p2 = 0; p2 < points; p2++) {
           var here = 0;
           var base2 = p2 * width;
@@ -4003,9 +4003,9 @@
             here += coefficients[w2] * eachGain[w2] * surfaceBasis[base2 + w2];
           }
           one.lean[p2] = here;
-          sum += here;
+          pointSum += here;
         }
-        var mean = sum / points;
+        var mean = pointSum / points;
         var reachOut = 1e-12;
         for (var p3 = 0; p3 < points; p3++) {
           var off = Math.abs(one.lean[p3] - mean);
@@ -4044,9 +4044,9 @@
             // hottest reaches deep. The floor sits well inside the innermost boundary. A true funnel can
             // then converge toward a point, and does not stop at a surface.
             // A funnel that reaches the floor and holds is a one-dimensional superobject.
-            along = (Math.max(-1, Math.min(1, one.averaged[v])) + 1) * 0.5;
-            along = along * along;
-            rHere = one.reach - along * (one.reach - bandOuter(0) * 0.12);
+            var alongFunnel = (Math.max(-1, Math.min(1, one.averaged[v])) + 1) * 0.5;
+            alongFunnel = alongFunnel * alongFunnel;
+            rHere = one.reach - alongFunnel * (one.reach - bandOuter(0) * 0.12);
           }
           one.at[v * 3] = surfaceUnit[v * 3] * rHere;
           one.at[v * 3 + 1] = surfaceUnit[v * 3 + 1] * rHere;
@@ -4082,7 +4082,7 @@
     return Math.floor(part * BANDS);
   }
 
-  warmth = new THREE.Color();
+  var warmTint = new THREE.Color();
 
   // Asked for now, done once on the next frame.
   //
@@ -4165,14 +4165,14 @@
       // gap-toothed arc, and says that the zeroes are absent. A zero is a bit that is there, and is
       // zero. The zeroes thus stay, cold and small, and the ring stays a ring.
       var glow = 0.35 + 0.65 * (things[k].glow || 0);
-      warmth.setHSL(
+      warmTint.setHSL(
         set ? 0.09 : 0.56,
         set ? 0.85 : 0.5,
         set ? 0.34 + 0.34 * glow : 0.14 + 0.1 * glow,
       );
-      tint[k * 3] = warmth.r;
-      tint[k * 3 + 1] = warmth.g;
-      tint[k * 3 + 2] = warmth.b;
+      tint[k * 3] = warmTint.r;
+      tint[k * 3 + 1] = warmTint.g;
+      tint[k * 3 + 2] = warmTint.b;
     }
 
     paintSurface(whole, deep);
@@ -4569,7 +4569,7 @@
     var set = 0,
       missed = [];
     for (var name in want) {
-      if (!Object.prototype.hasOwnProperty.call(want, name)) {
+      if (!Object.hasOwn(want, name)) {
         continue;
       }
       if (name === "armCount") {
@@ -4629,11 +4629,11 @@
     var want;
     try {
       want = JSON.parse(text);
-    } catch (broken) {
-      configSay("that is not JSON: " + String(broken), true);
+    } catch (error_) {
+      configSay("that is not JSON: " + String(error_), true);
       return;
     }
-    if (!want || typeof want !== "object" || want instanceof Array) {
+    if (!want || typeof want !== "object" || Array.isArray(want)) {
       configSay("a config is an object of name to value.", true);
       return;
     }
@@ -4681,18 +4681,18 @@
       if (!file) {
         return;
       }
-      var reader = new FileReader();
-      reader.onload = function () {
-        document.getElementById("configText").value = String(reader.result);
-        configSay(
-          "loaded " + file.name + ", " + file.size + " bytes. Apply to use it.",
-          false,
-        );
-      };
-      reader.onerror = function () {
-        configSay("could not read " + file.name, true);
-      };
-      reader.readAsText(file);
+      file.text().then(
+        function (text) {
+          document.getElementById("configText").value = text;
+          configSay(
+            "loaded " + file.name + ", " + file.size + " bytes. Apply to use it.",
+            false,
+          );
+        },
+        function () {
+          configSay("could not read " + file.name, true);
+        },
+      );
       // Cleared, and a choice of the same file twice fires again. Without the clear, it does not.
       event.target.value = "";
     });
@@ -5465,8 +5465,8 @@
     });
   }
   var allBoxes = document.querySelectorAll(".box");
-  for (q = 0; q < allBoxes.length; q++) {
-    movable(allBoxes[q]);
+  for (var boxElement of allBoxes) {
+    movable(boxElement);
   }
 
   var dragging = false,
@@ -5572,7 +5572,7 @@
     }
 
     if (given("theme")) {
-      document.documentElement.setAttribute("data-theme", wanted.theme);
+      document.documentElement.dataset.theme = wanted.theme;
     }
     if (given("opacity")) {
       var sheer = document.getElementById("sheer");
@@ -5929,13 +5929,13 @@
       }
       var gone = callouts[c4];
       if (gone.tag.parentNode) {
-        gone.tag.parentNode.removeChild(gone.tag);
+        gone.tag.remove();
       }
       if (gone.lead.parentNode) {
-        gone.lead.parentNode.removeChild(gone.lead);
+        gone.lead.remove();
       }
       if (gone.dot.parentNode) {
-        gone.dot.parentNode.removeChild(gone.dot);
+        gone.dot.remove();
       }
       callouts.splice(c4, 1);
     }
@@ -6130,7 +6130,8 @@
     return swing < -1e-9 ? -1 : 0;
   }
 
-  function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {
+  // the two segments, each by the x and y of its two ends, as the test of a crossing names them
+  function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) { // NOSONAR
     return (
       orientOf(ax, ay, bx, by, cx, cy) * orientOf(ax, ay, bx, by, dx, dy) < 0 &&
       // the ends of the first segment, each against the second, as the test of a crossing reads them
@@ -6497,7 +6498,7 @@
         if (!box) {
           continue;
         }
-        var on = wanted.indexOf(id) >= 0 && panelReady(id);
+        var on = wanted.includes(id) && panelReady(id);
         box.style.display = on ? "" : "none";
       }
     }
@@ -6541,7 +6542,7 @@
   var menuBox = document.getElementById("menu");
   menuBox.addEventListener("click", function (event) {
     var which =
-      event.target.getAttribute && event.target.getAttribute("data-show");
+      event.target.dataset?.show;
     if (which) {
       showGroup(which);
     }
@@ -6878,14 +6879,14 @@
   }
 
   function shaQuoted(text) {
-    var quote = text.indexOf("'") >= 0 && text.indexOf('"') < 0 ? '"' : "'";
+    var quote = text.includes("'") && !text.includes('"') ? '"' : "'";
     var body = text
-      .replace(/\\/g, "\\\\")
-      .replace(/\n/g, "\\n")
-      .replace(/\r/g, "\\r")
-      .replace(/\t/g, "\\t");
+      .replaceAll("\\", String.raw`\\`)
+      .replaceAll("\n", String.raw`\n`)
+      .replaceAll("\r", String.raw`\r`)
+      .replaceAll("\t", String.raw`\t`);
     if (quote === "'") {
-      body = body.replace(/'/g, "\\'");
+      body = body.replaceAll("'", String.raw`\'`);
     }
     return quote + body + quote;
   }

@@ -271,7 +271,7 @@ EV.choose = (app, cells, mode) => {
 // The raw voxels of the slice, when the server gives the page beside the stacks. A file opened from disk has none.
 // Its callers start it and go on, `void` marking it: it catches its own failures and marks the view dirty at its end.
 EV.fetchRaw = async (app) => {
-  const header = app.object && app.object.header;
+  const header = app.object?.header;
   const note = EV.$("rawNote");
   if (!header || !app.sample || !app.view.slice || app.fromFile) {
     note.textContent = app.fromFile
@@ -295,7 +295,8 @@ EV.fetchRaw = async (app) => {
     const voxels = new Uint16Array(await response.arrayBuffer());
     EV.setRaw(app.gpu, voxels, header.width, header.height, header.depth);
     note.textContent = "";
-  } catch (error) {
+  } catch {
+    // with no image served, the frame draws without it, and the note says so
     EV.setRaw(app.gpu, null, 1, 1, 1);
     note.textContent = "No microscope image is served for this frame; cells are drawn without it.";
   }
@@ -542,7 +543,8 @@ EV.bindControls = (app) => {
     try {
       await navigator.clipboard.writeText(EV.$("configText").value);
       said.textContent = "Copied.";
-    } catch (error) {
+    } catch {
+      // with no clipboard, the page selects the text for a copy by hand, and the note says so
       EV.$("configText").select();
       said.textContent = "The clipboard errored; the text is selected.";
     }
@@ -925,7 +927,8 @@ EV.start = async () => {
   try {
     const listed = await fetch("/objects", { cache: "no-store" });
     samples = listed.ok ? await listed.json() : [];
-  } catch (error) {
+  } catch {
+    // with no list served, the page has no samples to offer
     samples = [];
   }
   app.samples = samples;

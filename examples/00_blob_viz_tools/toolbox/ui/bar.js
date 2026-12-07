@@ -35,7 +35,7 @@ window.BAR = (function () {
       return typeof value === "boolean" ? null : "on or off";
     }
     if (rule.type === "word") {
-      return rule.words.indexOf(value) >= 0 ? null : "one of " + rule.words.join(", ");
+      return rule.words.includes(value) ? null : "one of " + rule.words.join(", ");
     }
     if (rule.type === "color") {
       return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? null : "a color as #rrggbb";

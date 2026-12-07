@@ -929,7 +929,7 @@
 
   var opening = DATA.settings || {};
   if (opening.theme) {
-    document.documentElement.setAttribute("data-theme", opening.theme);
+    document.documentElement.dataset.theme = opening.theme;
   }
   if (typeof opening.step === "number" && opening.step > 0) {
     state.clock = Math.min(ROUNDS - 1, opening.step);

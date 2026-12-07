@@ -860,9 +860,7 @@
       DATA.noteTitle ? DATA.noteTitle + "." : "",
       DATA.note,
     ]
-      .filter(function (one) {
-        return one;
-      })
+      .filter(Boolean)
       .join(" ");
     document.title = DATA.title || "Parametric field";
 
@@ -913,7 +911,8 @@
       return Number.isFinite(r) ? r : 0;
     }
 
-    function superAt(u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) {
+    // the two superformulas, each by its m, a, b and c, as the superformula itself names them
+    function superAt(u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) { // NOSONAR
       var theta = (v - 0.5) * TAU;
       var phi = (u - 0.5) * Math.PI;
       var r1 = superRadius(theta, m1, a1, b1, c1);
@@ -1744,7 +1743,7 @@
       for (var i = 0; i < retained.length; i += 1) {
         var row = retained[i][0];
         var col = retained[i][1];
-        t = retained[i][2];
+        var tone = retained[i][2];
 
         var u = depth > 1 ? col / (depth - 1) : 0;
         var v = span > 1 ? row / (span - 1) : 0;
@@ -1759,7 +1758,7 @@
         normal.set(where.n[0], where.n[1], where.n[2]).normalize();
         seat.set(where.p[0], where.p[1], where.p[2]);
 
-        var reach = Math.abs(t) * lift * 4;
+        var reach = Math.abs(tone) * lift * 4;
         var high;
         if (shape.key === "balloon") {
           // The value moves the surface, and does not grow a spike. The silhouette is the field.
@@ -1781,7 +1780,7 @@
 
         // Height is the chosen cut; color is the overlay when there is one. The surface carries
         // two fields at once and disagreement between them is visible as shape against color.
-        var paint = t;
+        var paint = tone;
         if (tint && tintTop > 0) {
           paint = shaped(tint[row][col], tintTop);
         }
@@ -2841,7 +2840,7 @@
     }
 
     if (given("theme")) {
-      document.documentElement.setAttribute("data-theme", wanted.theme);
+      document.documentElement.dataset.theme = wanted.theme;
     }
     if (given("background")) {
       document.documentElement.style.setProperty("--sky", wanted.background);

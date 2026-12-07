@@ -62,7 +62,8 @@ EV.superRadius = (angle, m, n1, n2, n3) => {
   return Number.isFinite(r) ? r : 0;
 };
 
-EV.superAt = (u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) => {
+// the two superformulas, each by its m, a, b and c, as the superformula itself names them
+EV.superAt = (u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) => { // NOSONAR
   let theta = (v - 0.5) * EV.TAU;
   let phi = (u - 0.5) * Math.PI;
   let r1 = EV.superRadius(theta, m1, a1, b1, c1);

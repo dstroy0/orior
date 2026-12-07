@@ -378,7 +378,7 @@ EV.start = async () => {
   EV.startLoop(app);
   window.shapesView = {
     apply: (section) => EV.apply(app, section),
-    view: () => JSON.parse(JSON.stringify(app.view)),
+    view: () => structuredClone(app.view),
     internals: EV,
   };
 };

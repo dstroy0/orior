@@ -134,12 +134,12 @@ EV.watchLoop = (label, step, options = {}) => {
     let more;
     try {
       more = step(now);
-    } catch (thrown) {
+    } catch (error_) {
       stopped = true;
       record.awake = false;
       fail(
-        `threw on turn ${record.turns + 1}: ${thrown && thrown.message ? thrown.message : thrown}`,
-        String(thrown && thrown.stack ? thrown.stack : thrown),
+        `threw on turn ${record.turns + 1}: ${error_?.message ? error_.message : error_}`,
+        String(error_?.stack ? error_.stack : error_),
       );
       return;
     }

@@ -779,7 +779,7 @@
 
   var opening = DATA.settings || {};
   if (opening.theme) {
-    document.documentElement.setAttribute("data-theme", opening.theme);
+    document.documentElement.dataset.theme = opening.theme;
   }
 
   drawFound();

@@ -567,9 +567,9 @@
         if (mode === "variable") {
           // One variable at a time. The first chosen becomes the only chosen.
           var first =
-            DATA.keys.filter(function (k) {
+            DATA.keys.find(function (k) {
               return chosen[k];
-            })[0] || "a";
+            }) || "a";
           DATA.keys.forEach(function (k) {
             chosen[k] = k === first;
           });

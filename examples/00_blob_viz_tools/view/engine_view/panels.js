@@ -399,7 +399,7 @@ EV.paintTags = (app) => {
       x += guess + 8;
     }
     const pin = app.pins.get(target.cell);
-    target.place = pin ? pin : target.place;
+    target.place = pin || target.place;
   }
   for (let pass = 0; pass < 4 && !app.view.ride; pass += 1) {
     for (let one = 0; one + 1 < targets.length; one += 1) {
@@ -494,7 +494,7 @@ EV.afterRender = (app, regions) => {
   // The right column stops above the slice when the slice shows.
   const ratio = window.devicePixelRatio || 1;
   const right = EV.$("right");
-  const bottom = regions && regions.slice ? Math.floor(regions.slice[1] / ratio) - 12 : window.innerHeight - 80;
+  const bottom = regions?.slice ? Math.floor(regions.slice[1] / ratio) - 12 : window.innerHeight - 80;
   right.style.maxHeight = `${Math.max(120, bottom - 12)}px`;
   EV.paintTags(app);
   EV.paintLightHandles(app);
