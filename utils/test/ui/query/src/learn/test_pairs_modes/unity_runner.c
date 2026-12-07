@@ -120,17 +120,17 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/query/src/learn/test_pairs_modes/test_pairs_modes.c");
-  run_test(test_a_folder_and_a_name_join_with_a_slash, "test_a_folder_and_a_name_join_with_a_slash", 272);
-  run_test(test_a_parts_file_is_beside_the_bridge, "test_a_parts_file_is_beside_the_bridge", 280);
-  run_test(test_the_identity_runs_teed_with_its_words_after_its_program, "test_the_identity_runs_teed_with_its_words_after_its_program", 299);
-  run_test(test_the_identity_takes_its_room_of_words_and_drops_the_rest, "test_the_identity_takes_its_room_of_words_and_drops_the_rest", 312);
-  run_test(test_the_text_identity_writes_compiles_lists_and_slices_its_sides_then_runs_the_identity, "test_the_text_identity_writes_compiles_lists_and_slices_its_sides_then_runs_the_identity", 325);
-  run_test(test_the_sides_compile_for_the_modes_part, "test_the_sides_compile_for_the_modes_part", 361);
-  run_test(test_the_text_identity_answers_the_identitys_code, "test_the_text_identity_answers_the_identitys_code", 371);
-  run_test(test_the_text_identity_stops_where_a_tool_or_program_is_missing, "test_the_text_identity_stops_where_a_tool_or_program_is_missing", 380);
-  run_test(test_the_text_identity_stops_where_a_step_of_its_sides_fails, "test_the_text_identity_stops_where_a_step_of_its_sides_fails", 394);
-  run_test(test_a_step_of_the_sides_that_does_not_end_clean_says_which, "test_a_step_of_the_sides_that_does_not_end_clean_says_which", 414);
-  run_test(test_a_sides_folder_whose_engine_cannot_be_made_writes_nothing, "test_a_sides_folder_whose_engine_cannot_be_made_writes_nothing", 432);
+  run_test(test_a_folder_and_a_name_join_with_a_slash, "test_a_folder_and_a_name_join_with_a_slash", 277);
+  run_test(test_a_parts_file_is_beside_the_bridge, "test_a_parts_file_is_beside_the_bridge", 285);
+  run_test(test_the_identity_runs_teed_with_its_words_after_its_program, "test_the_identity_runs_teed_with_its_words_after_its_program", 304);
+  run_test(test_the_identity_takes_its_room_of_words_and_drops_the_rest, "test_the_identity_takes_its_room_of_words_and_drops_the_rest", 317);
+  run_test(test_the_text_identity_writes_compiles_lists_and_slices_its_sides_then_runs_the_identity, "test_the_text_identity_writes_compiles_lists_and_slices_its_sides_then_runs_the_identity", 330);
+  run_test(test_the_sides_compile_for_the_modes_part, "test_the_sides_compile_for_the_modes_part", 366);
+  run_test(test_the_text_identity_answers_the_identitys_code, "test_the_text_identity_answers_the_identitys_code", 376);
+  run_test(test_the_text_identity_stops_where_a_tool_or_program_is_missing, "test_the_text_identity_stops_where_a_tool_or_program_is_missing", 385);
+  run_test(test_the_text_identity_stops_where_a_step_of_its_sides_fails, "test_the_text_identity_stops_where_a_step_of_its_sides_fails", 399);
+  run_test(test_a_step_of_the_sides_that_does_not_end_clean_says_which, "test_a_step_of_the_sides_that_does_not_end_clean_says_which", 419);
+  run_test(test_a_sides_folder_whose_engine_cannot_be_made_writes_nothing, "test_a_sides_folder_whose_engine_cannot_be_made_writes_nothing", 437);
 
   return UNITY_END();
 }

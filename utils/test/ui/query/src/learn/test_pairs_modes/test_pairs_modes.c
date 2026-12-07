@@ -102,7 +102,12 @@ static int program_given(const QueryEachRolePathCapacityErrMsgCfg *args)
     const char *const name = (args->role == QUERY_ROLE_PYTHON)      ? "python"
                              : (args->role == QUERY_ROLE_NVCC)      ? "nvcc"
                              : (args->role == QUERY_ROLE_CUOBJDUMP) ? "cuobjdump"
-                                                                    : "other";
+                                                                    : NULL;
+    // no other program is there, and a call for one is no step: nvcc's host compiler on Windows calls for cl
+    if (name == NULL)
+    {
+        return 0;
+    }
     (void)cellul.copy(&(CatenaFinitaCfg){.dst = args->path, .src = name, .cap = args->capacity});
     char step[32];
     VerbaLinea line = {step, sizeof(step), 0ULL};

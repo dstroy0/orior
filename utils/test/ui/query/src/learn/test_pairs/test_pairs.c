@@ -530,10 +530,16 @@ void test_the_hosts_questions_are_compiled_with_wrapping_and_run_for_its_answers
 {
     char expected[2048];
     TEST_ASSERT_EQUAL_INT(1, host_answered(s_root));
+    // the program's name as the system ends it, host_questions.exe on Windows
+    char program[64];
+    EMBED_CALL(query_name_capacity_internal.binary_name, QueryNameCapacityCtx, .name = "host_questions",
+               .binary = program, .capacity = sizeof(program));
     VerbaLinea line = {expected, sizeof(expected), 0ULL};
     mmgr_line_put(&line, "c++ -std=c++17 -O0 -fwrapv -w -o ");
     mmgr_line_put(&line, s_root);
-    mmgr_line_put(&line, "/host_questions ");
+    mmgr_line_ch(&line, '/');
+    mmgr_line_put(&line, program);
+    mmgr_line_ch(&line, ' ');
     mmgr_line_put(&line, s_root);
     mmgr_line_put(&line, "/host_questions.cpp");
     (void)mmgr_line_finish(&line);
