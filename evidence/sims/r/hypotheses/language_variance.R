@@ -19,15 +19,18 @@
 # Chinese is held out of the main test and reported separately. It is logographic, carries 3164 distinct
 # symbols against 87 to 98 for the others, and would dominate any variance it entered.
 
+# the language that the main test leaves out
+CHINESE <- "chinese"
+
 args <- commandArgs(trailingOnly = TRUE)
 path <- if (length(args) > 0) args[1] else "build/language_constant.csv"
 data <- read.csv(path, stringsAsFactors = FALSE)
 
-alphabetic <- data[data$language != "chinese", ]
+alphabetic <- data[data$language != CHINESE, ]
 cat(sprintf(
   "%d texts over %d alphabetic languages, plus %d Chinese\n\n",
   nrow(alphabetic), length(unique(alphabetic$language)),
-  sum(data$language == "chinese")
+  sum(data$language == CHINESE)
 ))
 
 cat(sprintf(
@@ -56,7 +59,7 @@ for (name in c("h2", "gap", "tail")) {
   groups <- factor(alphabetic$language)
   within <- sqrt(mean(tapply(values, groups, function(x) mean((x - mean(x))^2))))
   middle <- mean(values)
-  chinese <- mean(data[data$language == "chinese", ][[name]])
+  chinese <- mean(data[data$language == CHINESE, ][[name]])
   cat(sprintf(
     "  %-10s alphabetic %.3f, chinese %.3f, distance %.1f\n",
     name, middle, chinese, abs(chinese - middle) / within

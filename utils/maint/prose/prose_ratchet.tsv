@@ -26,7 +26,7 @@ evidence/proofs/posits/proof_set_theory.py	15
 evidence/proofs/posits/proof_symbol_width.py	11
 evidence/proofs/posits/proof_twiddle_group_in_field.py	18
 evidence/sims/matlab/orior_departure.m	6
-evidence/sims/matlab/sim_cluster_rapid_deploy/chk_run.sh	2
+evidence/sims/matlab/sim_cluster_rapid_deploy/chk_run.sh	1
 evidence/sims/r/departure.R	23
 evidence/sims/r/hypotheses/ladder_analysis.R	5
 evidence/sims/r/hypotheses/language_variance.R	7

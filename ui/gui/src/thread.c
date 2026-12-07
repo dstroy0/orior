@@ -453,11 +453,18 @@ void cli_view_event(const CliViewThreadCfg *args)
     }
 }
 
+// One call of view_resize_written_job: the size that the system's thread gave, which the job reads
+typedef struct
+{
+    const CliViewResizeCfg *args;
+} ViewResizeWritten;
+
 // the job that writes a size into the resize of its surface. A size after the last size of a resize begins a new one
 static void view_resize_written_job(void *context)
 {
-    // Explicit cast reads the context as the size that the system's thread gave
-    const CliViewResizeCfg *const args = (const CliViewResizeCfg *)context;
+    // Explicit cast reads the context as the record of the call
+    const ViewResizeWritten *const call = (const ViewResizeWritten *)context;
+    const CliViewResizeCfg *const args = call->args;
     CliViewResize *const record = &s_view_resizes[args->surface];
     record->fresh = record->fresh || !record->sizing;
     record->sizing = args->sizing;
@@ -470,8 +477,9 @@ static void view_resize_written_job(void *context)
 
 void cli_view_resize(const CliViewResizeCfg *args)
 {
-    // Explicit cast passes the size as the job's context, which the job reads and does not change
-    cli_job_ring_run(&s_view_resizes_jobs, view_resize_written_job, (void *)args);
+    // the job reads the size through a record of the call, and so the size stays read only
+    ViewResizeWritten call = {args};
+    cli_job_ring_run(&s_view_resizes_jobs, view_resize_written_job, &call);
     (void)EMBED_ATOMIC_ADD_32(&s_view.prompt_wakes, 1u);
     EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_view.wake);
 }

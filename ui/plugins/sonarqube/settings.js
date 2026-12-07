@@ -103,7 +103,7 @@ orior.server.on("sonarlint/getTokenForServer", async (serverOrOrganization) =>
 function machineArguments() {
   const line = String(sonar.settings?.ls?.vmargs ?? "");
   return (line.match(/(?:[^\s"]+|"[^"]*")+/g) ?? [])
-    .map((one) => one.replace(/(\\)?"/g, (whole, slash) => (slash ? whole : "")).replaceAll('\\"', '"'))
+    .map((one) => one.replace(/(\\)?"/g, (whole, slash) => (slash ? whole : "")).replaceAll(String.raw`\"`, '"'))
     .filter((one, at, all) => all.indexOf(one) === at);
 }
 

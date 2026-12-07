@@ -119,7 +119,8 @@ const encoder = new TextEncoder();
 // `text` as one line of fewer bytes than `bytes`: its line ends a space each, and "..." at its end where the call
 // cuts it.
 function line(text, bytes) {
-  const whole = String(text ?? "").replace(/\s*[\r\n]+\s*/g, " ");
+  // each run of whitespace that holds a line break becomes one space, in one pass over the text
+  const whole = String(text ?? "").replace(/\s+/g, (run) => (/[\r\n]/.test(run) ? " " : run));
   if (encoder.encode(whole).length < bytes) {
     return whole;
   }
@@ -272,7 +273,7 @@ function htmlRows(html) {
     const place = /^\uE000(\d+)\uE000$/.exec(kept);
     if (place) {
       const lines = decoded(tagsStripped(code[Number(place[1])])).split(/\r?\n/);
-      while (lines.length && !lines[lines.length - 1].trim()) {
+      while (lines.length && !lines.at(-1).trim()) {
         lines.pop();
       }
       rows.push(...lines.map((one) => heading("", one.replaceAll("\t", "    "))));

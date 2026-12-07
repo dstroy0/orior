@@ -406,7 +406,7 @@ EMBED_INLINE void window_preference_rights_add(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     GuiPreferences *const preferences = &window->preferences;
-    GuiPreferenceValues *const values = &window->preference_values;
+    const GuiPreferenceValues *const values = &window->preference_values;
     char choices[GUI_PREFERENCES_TEXT * 2u];
     VerbaLinea chosen = {choices, sizeof(choices), 0ULL};
     for (unsigned int at = 0u; at < 3u; at += 1u)
