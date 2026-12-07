@@ -91,14 +91,21 @@ typedef struct
 #define SASS_RUN_NO_PLACE 0xffffffffu
 #define SASS_RUN_NO_PLACE_TEXT "-"
 
+// the text that the file writes in the place of a tied run. A tied run has no place
+#define SASS_RUN_TIED_TEXT "!"
+
 // one run of bits that changes one printed operand, as the probe found it. Then the place of its operand in the tuple
-// of the relation, SASS_RUN_NO_PLACE where the part answered it none
+// of the relation, SASS_RUN_NO_PLACE where the part answered it none.
+//
+// `tied` is 1 for a one-bit run that ties to the bit past the predicate that the form combines. The two turned
+// together answer as the form does. Such a run is under the operand of that predicate, and it has no place
 typedef struct
 {
     unsigned int operand;
     unsigned int first;
     unsigned int last;
     unsigned int place;
+    unsigned int tied;
 } SassRun;
 
 // one form, the encoding that the probe first saw it with, and the bits that its operands sit in. Then the relation
@@ -214,7 +221,7 @@ enum SassSchedule
 int sass_barrier_set(unsigned long long high, unsigned int first);
 
 // the schedule of `operation`, with its modifiers, read from its name before the first dot. Through `soonest` goes the
-// fewest cycles between a fixed result and an instruction that reads it. That is the answer of the part for that
+// fewest cycles between a fixed result and an instruction that reads it. The part answered it for that
 // operation on the run channel, as `machine` holds it. An operation that the part did not answer for, a late result,
 // and a store leave SASS_STALL_MAX_LEN there
 unsigned int sass_operation_schedule(const SassMachine *machine, const char *operation, unsigned int *soonest);

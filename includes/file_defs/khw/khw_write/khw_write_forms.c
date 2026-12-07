@@ -73,10 +73,11 @@ static int forms_operand_predicate(const char *types, unsigned int operand)
                                        .other = "predicate", .ci = EMBED_FALSE);
 }
 
-// The runs `<operand>:<first>-<last>:<place>;...` at `text`, each into `operand`, `first`, `last` and `place`. Each
-// has room for KHW_RUNS. The place - is KHW_PLACE_NONE. The return is the count, or 0 where a run does not read
+// The runs `<operand>:<first>-<last>:<place>;...` at `text`, each into `operand`, `first`, `last`, `place` and `tied`.
+// Each has room for KHW_RUNS. The place - is KHW_PLACE_NONE. The place ! is a tied run, with KHW_PLACE_NONE and
+// `tied` 1. The return is the count, or 0 where a run does not read
 static unsigned int forms_runs_read(const char *text, unsigned int *operand, unsigned int *first, unsigned int *last,
-                                    unsigned int *place)
+                                    unsigned int *place, unsigned int *tied)
 {
     unsigned int runs = 0u;
     const char *at = text;
@@ -90,7 +91,8 @@ static unsigned int forms_runs_read(const char *text, unsigned int *operand, uns
         whole = whole && line_unsigned(&walk, &last[runs]) && (*walk == ':');
         walk += whole ? 1 : 0;
         place[runs] = KHW_PLACE_NONE;
-        whole = whole && ((*walk == '-') || line_unsigned(&walk, &place[runs]));
+        tied[runs] = (whole && (*walk == '!')) ? 1u : 0u;
+        whole = whole && ((*walk == '-') || (*walk == '!') || line_unsigned(&walk, &place[runs]));
         if (!whole)
         {
             return 0;
@@ -117,72 +119,109 @@ static void forms_bits_taken(unsigned long long *low, unsigned long long *high, 
     }
 }
 
-// The seed `low` and `high` of a guarded read, with the predicates of a form of the machine file. That is the first
-// form with the operation key of the seed. The machine file is `size` bytes at `bytes`. The key is the first `key_bits`
-// bits of the instruction, fewer than 64.
+// the bit `bit` of the instruction `low` and then `high`
+static unsigned int forms_bit_read(unsigned long long low, unsigned long long high, unsigned int bit)
+{
+    return (unsigned int)((((bit < 64u) ? low : high) >> (bit & 63u)) & 1ULL);
+}
+
+// The seed `low` and `high` of a guarded read, with the predicates of a form of the machine file. The machine file is
+// `size` bytes at `bytes`. The key is the first `key_bits` bits of the instruction, fewer than 64. The form is the
+// first with the operation key of the seed whose runs tie a bit to the predicate that it combines. Where no such form
+// has the key, the form is the first with the key.
 //
 // The form writes a predicate at the place of the answer. That place is the last place of its runs. The form also
-// combines a predicate that has no place.
+// combines a predicate that has no place. A tied run is no predicate run.
 //
 // P0 goes into each predicate run at the place of the answer. The bits of the form go into each predicate run that has
-// no place. Each other bit stays as the seed has it, because a run of no predicate can turn the comparison. The result
-// is 1, or 0 where no form has the key, and the seed stays as it was
+// no place. Where a tied run is the bit past the combined predicate, that bit takes the bit of the form. The call turns
+// it once for each other tied run where the seed and the form differ. Thus the combined predicate leaves the
+// comparison as it is, under the operation of the seed.
+//
+// Each other bit stays as the seed has it, because a run of no predicate can turn the comparison. The result is 1, or 0
+// where no form has the key, and the seed stays as it was
 int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, unsigned int key_bits,
                           unsigned long long *low, unsigned long long *high)
 {
     const unsigned long long key = (1ULL << key_bits) - 1ULL;
-    unsigned long long at = 0ULL;
-    char line[512];
-    while (line_read(bytes, size, &at, line, sizeof(line)))
+    for (unsigned int pass = 0u; pass < 2u; pass += 1u)
     {
-        char operation[64];
-        char types[256];
-        char runs[KHW_RUNS * 16u];
-        unsigned long long listed_low = 0ULL;
-        unsigned long long listed_high = 0ULL;
-        const char *opening = line + 5;
-        if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
-                        .other = "form ", .ci = EMBED_FALSE) ||
-            !khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
-                                &listed_high) ||
-            (((listed_low ^ *low) & key) != 0ULL) || !line_word(&opening, runs, sizeof(runs)))
+        // the first pass takes only a form with a tied bit, and the second takes any form
+        const unsigned int want_tied = 1u - pass;
+        unsigned long long at = 0ULL;
+        char line[512];
+        while (line_read(bytes, size, &at, line, sizeof(line)))
         {
-            continue;
-        }
-        unsigned int operand[KHW_RUNS];
-        unsigned int first[KHW_RUNS];
-        unsigned int last[KHW_RUNS];
-        unsigned int place[KHW_RUNS];
-        const unsigned int count = forms_runs_read(runs, operand, first, last, place);
-        unsigned int answer = 0u;
-        for (unsigned int run = 0u; run < count; run += 1u)
-        {
-            answer = ((place[run] != KHW_PLACE_NONE) && (place[run] > answer)) ? place[run] : answer;
-        }
-        int written = 0;
-        int combined = 0;
-        for (unsigned int run = 0u; run < count; run += 1u)
-        {
-            const int predicate = forms_operand_predicate(types, operand[run]);
-            written = written || (predicate && (place[run] == answer));
-            combined = combined || (predicate && (place[run] == KHW_PLACE_NONE));
-        }
-        if (!written || !combined)
-        {
-            continue;
-        }
-        for (unsigned int run = 0u; run < count; run += 1u)
-        {
-            if (forms_operand_predicate(types, operand[run]) && (place[run] == answer))
+            char operation[64];
+            char types[256];
+            char runs[KHW_RUNS * 16u];
+            unsigned long long listed_low = 0ULL;
+            unsigned long long listed_high = 0ULL;
+            const char *opening = line + 5;
+            if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                            .other = "form ", .ci = EMBED_FALSE) ||
+                !khw_form_line_read(&opening, operation, sizeof(operation), types, sizeof(types), &listed_low,
+                                    &listed_high) ||
+                (((listed_low ^ *low) & key) != 0ULL) || !line_word(&opening, runs, sizeof(runs)))
             {
-                forms_bits_taken(low, high, 0ULL, 0ULL, first[run], last[run]);
+                continue;
             }
-            else if (forms_operand_predicate(types, operand[run]) && (place[run] == KHW_PLACE_NONE))
+            unsigned int operand[KHW_RUNS];
+            unsigned int first[KHW_RUNS];
+            unsigned int last[KHW_RUNS];
+            unsigned int place[KHW_RUNS];
+            unsigned int tied[KHW_RUNS];
+            const unsigned int count = forms_runs_read(runs, operand, first, last, place, tied);
+            unsigned int answer = 0u;
+            for (unsigned int run = 0u; run < count; run += 1u)
             {
-                forms_bits_taken(low, high, listed_low, listed_high, first[run], last[run]);
+                answer = ((place[run] != KHW_PLACE_NONE) && (place[run] > answer)) ? place[run] : answer;
             }
+            int written = 0;
+            unsigned int combined = count;
+            for (unsigned int run = 0u; run < count; run += 1u)
+            {
+                const int predicate = forms_operand_predicate(types, operand[run]) && (tied[run] == 0u);
+                written = written || (predicate && (place[run] == answer));
+                combined = (predicate && (place[run] == KHW_PLACE_NONE) && (combined == count)) ? run : combined;
+            }
+            unsigned int not_run = count;
+            for (unsigned int run = 0u; (combined != count) && (run < count); run += 1u)
+            {
+                not_run = ((tied[run] != 0u) && (first[run] == (last[combined] + 1u))) ? run : not_run;
+            }
+            if (!written || (combined == count) || ((want_tied != 0u) && (not_run == count)))
+            {
+                continue;
+            }
+            // the not bit: the form's, turned once for each other tied bit where the seed and the form differ
+            unsigned int not_bit = (not_run != count) ? forms_bit_read(listed_low, listed_high, first[not_run]) : 0u;
+            for (unsigned int run = 0u; (not_run != count) && (run < count); run += 1u)
+            {
+                not_bit ^= ((tied[run] != 0u) && (run != not_run))
+                               ? (forms_bit_read(*low, *high, first[run]) ^
+                                  forms_bit_read(listed_low, listed_high, first[run]))
+                               : 0u;
+            }
+            for (unsigned int run = 0u; run < count; run += 1u)
+            {
+                const int predicate = forms_operand_predicate(types, operand[run]) && (tied[run] == 0u);
+                if (predicate && (place[run] == answer))
+                {
+                    forms_bits_taken(low, high, 0ULL, 0ULL, first[run], last[run]);
+                }
+                else if (predicate && (place[run] == KHW_PLACE_NONE))
+                {
+                    forms_bits_taken(low, high, listed_low, listed_high, first[run], last[run]);
+                }
+            }
+            if (not_run != count)
+            {
+                const unsigned long long set = (not_bit != 0u) ? ~0ULL : 0ULL;
+                forms_bits_taken(low, high, set, set, first[not_run], first[not_run]);
+            }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }

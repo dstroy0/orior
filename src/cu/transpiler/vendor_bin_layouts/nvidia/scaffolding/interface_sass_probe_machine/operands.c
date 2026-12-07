@@ -231,6 +231,7 @@ int sass_form_unprinted(SassForm *form, const SassInstructionParts *base, const 
             form->run[form->runs].first = first;
             form->run[form->runs].last = bit - 1u;
             form->run[form->runs].place = SASS_RUN_NO_PLACE;
+            form->run[form->runs].tied = 0u;
             form->runs += 1u;
             running = 0;
         }

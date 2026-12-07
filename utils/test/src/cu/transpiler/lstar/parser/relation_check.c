@@ -23,6 +23,10 @@
 //   kept       khw_predicates_kept does the same over the machine file that the pass keeps (khw_machine_kept). Before
 //              the pass keeps one, the call lists no form.
 //
+//   tied       a form with tied runs goes before an earlier form of the key without them. The bit past the combined
+//              predicate takes the bit of the form. The call turns it once for each other tied run where the seed
+//              and the form differ. A tied run of the seed other than that bit stays as the seed has it.
+//
 //     relation_check <the part's .khw>
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
@@ -163,6 +167,31 @@ int program_main(int argc, char **argv)
     else
     {
         check_that(0, "listed: the part's .khw reads");
+    }
+
+    // Two forms of key 0x20c. The first has no tied runs. The second combines PT under AND, and its bit 74 ties to
+    // bit 90, the bit past its combined predicate
+    static const char s_tied_machine[] =
+        "form ISETP.NE.AND register,register,predicate,predicate 0x000000070007720c 0x000fc80003f05100 "
+        "0:24-31:0;1:32-39:1;2:81-83:2;3:87-89:-;8:90-90:- ladder.apart 0 ISETP.NE.AND P0, PT, R0, R1, PT\n"
+        "form ISETP.EQ.AND register,register,predicate,predicate 0x000000070007720c 0x000fc80003f02270 "
+        "0:24-31:0;1:32-39:1;3:74-74:!;2:81-83:2;3:87-89:-;3:90-90:! ladder.same 0 ISETP.EQ.AND P0, PT, R0, R1, PT\n";
+    static const unsigned long long s_tied_seed[3] = {0x000fda0005f02270ULL, 0x000fda0006f22270ULL,
+                                                      0x000fda0004702670ULL};
+    static const unsigned long long s_tied_listed[3] = {0x000fda0003f02270ULL, 0x000fda0003f02270ULL,
+                                                        0x000fda0007f02670ULL};
+    static const char *const s_tied_what[3] = {
+        "tied: an AND seed that combines !P3 combines PT",
+        "tied: an AND seed that writes P1 and combines !P5 writes P0 and combines PT",
+        "tied: an OR seed that combines !P0 combines !PT, and its bit 74 stays"};
+    for (unsigned int seed = 0u; seed < 3u; seed += 1u)
+    {
+        unsigned long long low = 0x000000070007720cULL;
+        unsigned long long high = s_tied_seed[seed];
+        check_that((khw_predicates_listed((const unsigned char *)s_tied_machine, sizeof(s_tied_machine) - 1u,
+                                          KHW_TURN_FIRST, &low, &high) == 1) &&
+                       (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]),
+                   s_tied_what[seed]);
     }
 
     {

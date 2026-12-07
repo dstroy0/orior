@@ -27,15 +27,11 @@ int khw_turning_case(KhwAnswered *form, KhwStaged *stage)
     unsigned int gave = 0u;
     if (ladder_predicate(form->anchor))
     {
-        // the case of a predicate form: the turn case of the stage for its relation. In it, the relation is true for
-        // the reading of the words by the form, and the words differ. Thus the guarded store writes the second word. A
-        // turn that stops the predicate, or moves a word, leaves the fill word, or writes it where the relation fails
-        if (!khw_predicate_words(form->anchor, form->swapped, form->signed_read, stage->turning, stage->word[0]))
-        {
-            return 0;
-        }
-        stage->expected = stage->word[0][1];
-        return 1;
+        // the case of a predicate form: the turn case of the stage for its relation (khw_predicate_case). On a true
+        // case the guarded store writes the second word, and on a false case it writes nothing. A turn that changes
+        // the result, or moves a word, changes what the store writes
+        return khw_predicate_case(form->anchor, form->swapped, form->signed_read, stage->turning, stage->word[0],
+                                  &stage->expected);
     }
     const int found = khw_turning_words(form->anchor, form->swapped, stage->word[0], &gave);
     stage->expected = gave;
@@ -145,7 +141,7 @@ unsigned int khw_forms_in_phase(unsigned int phase, KhwAnswered **forms)
 
 // The void comparison forms of the working set, added to `forms` after its `count`. The runs of a comparison form are
 // what its turns found, and a turn case shows the move of one word and not the other. Thus the call turns a void
-// form again over every turn case of its relation (khw_predicate_words), and reads its runs as the part answers
+// form again over every turn case of its relation (khw_predicate_case), and reads its runs as the part answers
 // them. The return is the count with them
 unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count)
 {
@@ -300,7 +296,8 @@ unsigned int khw_turning_cases(const KhwAnswered *form)
     }
     unsigned int cases = 0u;
     unsigned int word[2] = {0u, 0u};
-    while (khw_predicate_words(form->anchor, form->swapped, form->signed_read, cases, word))
+    unsigned long long expected = 0ULL;
+    while (khw_predicate_case(form->anchor, form->swapped, form->signed_read, cases, word, &expected))
     {
         cases += 1u;
     }

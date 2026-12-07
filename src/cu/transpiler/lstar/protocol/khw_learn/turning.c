@@ -63,6 +63,71 @@ static int khw_predicate_matches(unsigned int anchor, int swapped, int signed_re
     return answered != 0u;
 }
 
+// the kinds of the turn cases of a predicate form, in their order. The first kind is words that differ where the
+// relation is true. The second is equal words where it is true. The third is words that differ where it is false
+#define KHW_CASE_TRUE_APART 0u
+#define KHW_CASE_TRUE_EQUAL 1u
+#define KHW_CASE_FALSE_APART 2u
+
+// 1 where an earlier case of `anchor`, before the case `at` of the ladder, has the words `first` and `second` in
+// either order
+static int khw_pair_earlier(unsigned int anchor, unsigned int at, unsigned int first, unsigned int second)
+{
+    int earlier = 0;
+    for (unsigned int before = 0u; before < at; before += 1u)
+    {
+        const LadderQuestion *const other = &s_ladder_cases[before];
+        earlier = earlier || ((other->anchor == anchor) && (other->words >= 2u) &&
+                              (((other->word[0] == first) && (other->word[1] == second)) ||
+                               ((other->word[0] == second) && (other->word[1] == first))));
+    }
+    return earlier;
+}
+
+// The case `*which` of the kind `kind` (KHW_CASE_*) of a predicate form of the relation `anchor`, into `word`, with
+// the answer of the guarded store in `expected`. The cases are those of the relation in the order of the ladder. Words
+// that differ come in their order and then the other way. Each pair comes once.
+//
+// A true case writes the second word. A false case writes nothing, and the call passes over a case whose second word
+// is the unwritten word. The return is 1. Where the kind holds fewer cases, the return is 0, and the call takes the
+// count of the kind from `*which`
+static int khw_predicate_kind(unsigned int anchor, int swapped, int signed_read, unsigned int kind, unsigned int *which,
+                              unsigned int word[2], unsigned long long *expected)
+{
+    unsigned int found = 0u;
+    for (unsigned int at = 0u; at < LADDER_CASE_COUNT; at += 1u)
+    {
+        const LadderQuestion *const question = &s_ladder_cases[at];
+        const int equal = (question->words >= 2u) && (question->word[0] == question->word[1]);
+        if ((question->anchor != anchor) || (question->words < 2u) || (equal != (kind == KHW_CASE_TRUE_EQUAL)))
+        {
+            continue;
+        }
+        for (unsigned int order = 0u; order < (equal ? 1u : 2u); order += 1u)
+        {
+            const unsigned int first = (order == 0u) ? question->word[0] : question->word[1];
+            const unsigned int second = (order == 0u) ? question->word[1] : question->word[0];
+            const int truth = khw_predicate_matches(anchor, swapped, signed_read, first, second);
+            if ((truth != (kind != KHW_CASE_FALSE_APART)) ||
+                ((kind == KHW_CASE_FALSE_APART) && (second == RUN_UNWRITTEN_WORD)) ||
+                khw_pair_earlier(anchor, at, first, second))
+            {
+                continue;
+            }
+            if (found == *which)
+            {
+                word[0] = first;
+                word[1] = second;
+                *expected = (kind == KHW_CASE_FALSE_APART) ? (unsigned long long)RUN_UNWRITTEN_WORD : second;
+                return 1;
+            }
+            found += 1u;
+        }
+    }
+    *which -= found;
+    return 0;
+}
+
 // The turn case `which` of a predicate form of the relation `anchor`, read swapped where `swapped` and signed where
 // `signed_read`, into `word`. The cases are those of the relation in the order of the ladder, each in its order and
 // then the other, each pair once. Their words differ, and the relation is true over them in the reading of the form,
@@ -77,45 +142,84 @@ int khw_predicate_words(unsigned int anchor, int swapped, int signed_read, unsig
     {
         return 0;
     }
-    unsigned int found = 0u;
-    for (unsigned int at = 0u; at < LADDER_CASE_COUNT; at += 1u)
+    unsigned long long expected = 0ULL;
+    return khw_predicate_kind(anchor, swapped, signed_read, KHW_CASE_TRUE_APART, &which, word, &expected);
+}
+
+int khw_predicate_case(unsigned int anchor, int swapped, int signed_read, unsigned int which, unsigned int word[2],
+                       unsigned long long *expected)
+{
+    if (!ladder_predicate(anchor))
     {
-        const LadderQuestion *const question = &s_ladder_cases[at];
-        if ((question->anchor != anchor) || (question->words < 2u) || (question->word[0] == question->word[1]))
+        return 0;
+    }
+    for (unsigned int kind = KHW_CASE_TRUE_APART; kind <= KHW_CASE_FALSE_APART; kind += 1u)
+    {
+        if (khw_predicate_kind(anchor, swapped, signed_read, kind, &which, word, expected))
         {
-            continue;
-        }
-        for (unsigned int order = 0u; order < 2u; order += 1u)
-        {
-            const unsigned int first = (order == 0u) ? question->word[0] : question->word[1];
-            const unsigned int second = (order == 0u) ? question->word[1] : question->word[0];
-            if (!khw_predicate_matches(anchor, swapped, signed_read, first, second))
-            {
-                continue;
-            }
-            // a pair an earlier case gave already is that case
-            int earlier = 0;
-            for (unsigned int before = 0u; before < at; before += 1u)
-            {
-                const LadderQuestion *const other = &s_ladder_cases[before];
-                earlier = earlier || ((other->anchor == anchor) && (other->words >= 2u) &&
-                                      (((other->word[0] == first) && (other->word[1] == second)) ||
-                                       ((other->word[0] == second) && (other->word[1] == first))));
-            }
-            if (earlier)
-            {
-                continue;
-            }
-            if (found == which)
-            {
-                word[0] = first;
-                word[1] = second;
-                return 1;
-            }
-            found += 1u;
+            return 1;
         }
     }
     return 0;
+}
+
+unsigned int khw_tie_candidates(const KhwAnswered *form, unsigned int guard_first, unsigned int guard_bits,
+                                unsigned int *not_run, unsigned int *candidate)
+{
+    // the predicate that the form combines: the first predicate run with no place outside the guard field
+    unsigned int combined = form->runs;
+    for (unsigned int run = 0u; (run < form->runs) && (combined == form->runs); run += 1u)
+    {
+        const int guard = (form->first[run] >= guard_first) && (form->first[run] < (guard_first + guard_bits));
+        combined = ((form->type[run] == KHW_TYPE_PREDICATE) && (form->place[run] == KHW_PLACE_NONE) && !guard)
+                       ? run
+                       : combined;
+    }
+    *not_run = form->runs;
+    for (unsigned int run = 0u; (combined != form->runs) && (run < form->runs); run += 1u)
+    {
+        *not_run = ((form->first[run] == (form->last[combined] + 1u)) && (form->last[run] == form->first[run]) &&
+                    (form->place[run] == KHW_PLACE_NONE))
+                       ? run
+                       : *not_run;
+    }
+    if (*not_run == form->runs)
+    {
+        return 0u;
+    }
+    unsigned int count = 0u;
+    for (unsigned int run = 0u; run < form->runs; run += 1u)
+    {
+        if ((run != *not_run) && (form->first[run] == form->last[run]) && (form->place[run] == KHW_PLACE_NONE) &&
+            (form->type[run] != KHW_TYPE_PREDICATE))
+        {
+            candidate[count] = run;
+            count += 1u;
+        }
+    }
+    return count;
+}
+
+unsigned int khw_ties_read(KhwAnswered *form, unsigned int not_run, const unsigned int *candidate,
+                           unsigned int candidates, const RunQuestion *questions, unsigned long long written)
+{
+    unsigned int tied = 0u;
+    for (unsigned int at = 0u; at < candidates; at += 1u)
+    {
+        const RunQuestion *const on_true = &questions[2u * at];
+        const RunQuestion *const on_false = &questions[(2u * at) + 1u];
+        if ((on_true->outcome == RUN_ANSWERED) && (on_false->outcome == RUN_ANSWERED) &&
+            (on_true->answered[0] == written) && (on_false->answered[0] == (unsigned long long)RUN_UNWRITTEN_WORD))
+        {
+            form->type[candidate[at]] = KHW_TYPE_TIED;
+            tied += 1u;
+        }
+    }
+    if (tied != 0u)
+    {
+        form->type[not_run] = KHW_TYPE_TIED;
+    }
+    return tied;
 }
 
 // 1 where `runs` runs with the places `place` carry every place of the tuple of a relation, of `words` words, and its

@@ -96,7 +96,7 @@ static int khw_text_passed(const char *name)
 // its type comes after the place, or KHW_PLACE_NONE_TEXT where it has none
 static void khw_run_printed(const KhwAnswered *answered, unsigned int run)
 {
-    const unsigned int type = (answered->type[run] <= KHW_TYPE_CONSTANT) ? answered->type[run] : KHW_TYPE_REGISTER;
+    const unsigned int type = (answered->type[run] <= KHW_TYPE_TIED) ? answered->type[run] : KHW_TYPE_REGISTER;
     text_character(' ');
     text_decimal(answered->first[run]);
     text_character(' ');

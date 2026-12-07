@@ -4,13 +4,20 @@
 //
 //   Name     The table names a form by its relation, the count of its sources and its type, none if no type row
 //            reads the relation.
+//
 //   Mark     A take form carries the vendor's mark on the operand at the relation's second word, in any bit order of
 //            the operands.
+//
 //   Flag     A run of one bit with no place prints nothing and stays past the operand count. A wider run with no
 //            place prints as a register.
+//
 //   Guard    A predicate run prints before the operation, as the vendor writes a guard.
+//
 //   Stored   The form a machine stores contains each printed operand's run under its operand, and the mark on its
 //            operand.
+//
+//   Tied     A tied run prints nothing. The machine stores it as tied, under the operand of the predicate that the
+//            form combines, with no place.
 //
 //     naming_check <mnemonics>
 #include "../../../../../../../includes/file_defs/khw/khw_machine_write/khw_machine_write_internal.h"
@@ -221,6 +228,37 @@ int program_main(int count, char **words)
                    (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = placed, .cap = PLATFORM_TEXT_TO_TERMINATOR,
                                .other = "MOV {1}, c[0x0][0x160+{0}]", .ci = EMBED_FALSE)),
                "a constant with a base keeps the base and places the immediate after its +");
+    // A test form whose bit 74 ties to bit 90, the bit past the predicate that it combines at 87 to 89
+    const HandRun tied_runs[6] = {{24u, 31u, 0u, KHW_TYPE_REGISTER},
+                                  {32u, 39u, 1u, KHW_TYPE_REGISTER},
+                                  {74u, 74u, SASS_RUN_NO_PLACE, KHW_TYPE_TIED},
+                                  {81u, 83u, 2u, KHW_TYPE_PREDICATE},
+                                  {87u, 89u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                  {90u, 90u, SASS_RUN_NO_PLACE, KHW_TYPE_TIED}};
+    const HandRun untied_runs[6] = {{24u, 31u, 0u, KHW_TYPE_REGISTER},
+                                    {32u, 39u, 1u, KHW_TYPE_REGISTER},
+                                    {74u, 74u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER},
+                                    {81u, 83u, 2u, KHW_TYPE_PREDICATE},
+                                    {87u, 89u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                    {90u, 90u, SASS_RUN_NO_PLACE, KHW_TYPE_REGISTER}};
+    KhwForm tied;
+    KhwForm untied;
+    hand_form(&tied, "ladder.same", 0x000000070000720cULL, 0x0000000003f02200ULL, tied_runs, 6u);
+    hand_form(&untied, "ladder.same", 0x000000070000720cULL, 0x0000000003f02200ULL, untied_runs, 6u);
+    char untied_text[SASS_MACHINE_TEXT];
+    khw_text_composed(&untied, untied_text, sizeof(untied_text));
+    khw_text_composed(&tied, text, sizeof(text));
+    check_that(EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR,
+                          .other = untied_text, .ci = EMBED_FALSE),
+               "a tied run prints nothing");
+    check_that(khw_form_store(&s_test_machine, &tied, text), "the tied form is stored");
+    const SassForm *const form_tied = &s_test_machine.form[s_test_machine.forms - 1u];
+    check_that((form_tied->runs == 6u) && form_tied->run[2].tied && form_tied->run[5].tied && !form_tied->run[0].tied &&
+                   !form_tied->run[4].tied && (form_tied->run[4].operand < SASS_MACHINE_OPERANDS) &&
+                   (form_tied->run[2].operand == form_tied->run[4].operand) &&
+                   (form_tied->run[5].operand == form_tied->run[4].operand) &&
+                   (form_tied->run[2].place == SASS_RUN_NO_PLACE) && (form_tied->run[5].place == SASS_RUN_NO_PLACE),
+               "its tied runs are stored as tied under the combined predicate's operand, with no place");
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "naming_check: ");

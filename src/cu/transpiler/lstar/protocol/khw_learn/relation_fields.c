@@ -137,14 +137,152 @@ static unsigned int khw_stage_pooled(const KhwAnswered *form, unsigned int stage
     return pooled;
 }
 
+// The first true case and the first false case of the predicate form `form` (khw_predicate_case), into `on_true` and
+// `on_false`, with what the true case writes in `written`. The return is 1, or 0 where the form has no case of either
+static int khw_tie_cases(const KhwAnswered *form, unsigned int on_true[1][2], unsigned int on_false[1][2],
+                         unsigned long long *written)
+{
+    int found_true = 0;
+    int found_false = 0;
+    unsigned int word[2] = {0u, 0u};
+    unsigned long long expected = 0ULL;
+    for (unsigned int which = 0u;
+         !(found_true && found_false) &&
+         khw_predicate_case(form->anchor, form->swapped, form->signed_read, which, word, &expected);
+         which += 1u)
+    {
+        const int is_false = (expected == (unsigned long long)RUN_UNWRITTEN_WORD);
+        if (!is_false && !found_true)
+        {
+            on_true[0][0] = word[0];
+            on_true[0][1] = word[1];
+            *written = expected;
+            found_true = 1;
+        }
+        if (is_false && !found_false)
+        {
+            on_false[0][0] = word[0];
+            on_false[0][1] = word[1];
+            found_false = 1;
+        }
+    }
+    return found_true && found_false;
+}
+
+// The questions of the tie round of `form`, pooled with the store guarded, and their count. For each candidate run
+// (khw_tie_candidates), the call turns the run and the bit past the combined predicate together. It puts that over the
+// true case and then over the false case. The call pools nothing where `pool` is 0, and counts only
+static unsigned int khw_ties_pooled(const KhwAnswered *form, unsigned int guard_first, unsigned int guard_bits,
+                                    int pool)
+{
+    unsigned int on_true[1][2];
+    unsigned int on_false[1][2];
+    unsigned long long written = 0ULL;
+    unsigned int not_run = 0u;
+    unsigned int candidate[KHW_RUNS];
+    const unsigned int candidates = khw_tie_candidates(form, guard_first, guard_bits, &not_run, candidate);
+    if ((candidates == 0u) || !khw_tie_cases(form, on_true, on_false, &written))
+    {
+        return 0u;
+    }
+    for (unsigned int at = 0u; pool && (at < candidates); at += 1u)
+    {
+        unsigned long long low = form->low;
+        unsigned long long high = form->high;
+        const unsigned int run = candidate[at];
+        khw_run_write(&low, &high, form->first[run], form->first[run],
+                      khw_run_read(low, high, form->first[run], form->first[run]) ^ 1ULL);
+        khw_run_write(&low, &high, form->first[not_run], form->first[not_run],
+                      khw_run_read(low, high, form->first[not_run], form->first[not_run]) ^ 1ULL);
+        khw_store_guarded(1);
+        khw_pooled(s_probe_place, low, high, on_true, 1u);
+        khw_pooled(s_probe_place, low, high, on_false, 1u);
+        khw_store_guarded(0);
+    }
+    return 2u * candidates;
+}
+
+// The ties of the forms of `staged` from `first` to `count`, read from the carried round (khw_ties_read). The return
+// is the count of forms with a tied run
+static unsigned int khw_ties_staged_read(const KhwStaged *staged, unsigned int first, unsigned int count,
+                                         unsigned int guard_first, unsigned int guard_bits)
+{
+    unsigned int tied = 0u;
+    for (unsigned int at = first; at < count; at += 1u)
+    {
+        unsigned int not_run = 0u;
+        unsigned int candidate[KHW_RUNS];
+        const unsigned int candidates =
+            khw_tie_candidates(staged[at].form, guard_first, guard_bits, &not_run, candidate);
+        tied += (khw_ties_read(staged[at].form, not_run, candidate, candidates, &s_pool[staged[at].at],
+                               staged[at].expected) != 0u)
+                    ? 1u
+                    : 0u;
+    }
+    return tied;
+}
+
+// The tie round over the classified predicate forms of `forms`, `count` of them, with `staged` as the table of the
+// forms of a round. A form that combines a predicate turns each of its one-bit runs with the bit past that predicate,
+// in shared rounds. A run that answers as the form on both cases ties to that bit (khw_ties_read). The return is
+// the count of forms with a tied run
+static unsigned int khw_fields_tied(KhwAnswered *const *forms, unsigned int count, KhwStaged *staged)
+{
+    unsigned int guard_first = 0u;
+    unsigned int guard_bits = 0u;
+    if (!khw_field_read("guard", &guard_first, &guard_bits))
+    {
+        return 0u;
+    }
+    unsigned int tied = 0u;
+    unsigned int staged_count = 0u;
+    unsigned int first = 0u;
+    for (unsigned int at = 0u; (at < count) && (staged_count < KHW_FORMS); at += 1u)
+    {
+        KhwAnswered *const form = forms[at];
+        if ((form->phase != KHW_PHASE_CLASSIFIED) || (form->frame != (unsigned int)FRAME_RELATION_COUNT) ||
+            !ladder_predicate(form->anchor))
+        {
+            continue;
+        }
+        const unsigned int pooled = khw_ties_pooled(form, guard_first, guard_bits, 0);
+        if (pooled == 0u)
+        {
+            continue;
+        }
+        if ((s_pooled + pooled) > SCHEDULER_ROUND_MAX)
+        {
+            khw_round_carried();
+            tied += khw_ties_staged_read(staged, first, staged_count, guard_first, guard_bits);
+            first = staged_count;
+            s_pooled = 0u;
+        }
+        unsigned int on_true[1][2];
+        unsigned int on_false[1][2];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &staged[staged_count], .bytes = sizeof(staged[0]), .val = 0);
+        staged[staged_count].form = form;
+        staged[staged_count].at = s_pooled;
+        (void)khw_tie_cases(form, on_true, on_false, &staged[staged_count].expected);
+        khw_ties_pooled(form, guard_first, guard_bits, 1);
+        staged_count += 1u;
+    }
+    if (staged_count != first)
+    {
+        khw_round_carried();
+        tied += khw_ties_staged_read(staged, first, staged_count, guard_first, guard_bits);
+        s_pooled = 0u;
+    }
+    return tied;
+}
+
 // The register runs of every turned form of `forms`, `count` of them: the second field pass, in shared rounds over
 // KHW_STAGES stages. In each stage, the call sets the turns found of each form to each setting that the stage gives the
 // run (khw_run_settings). That is over the same case, one question for each setting of each run, with as many forms in
 // a round as the pool holds.
 //
 // The call reads what came back into the operand runs of each form. It reads the addresses of the frame forms after
-// the first stage, and the phase of every form, classified or void, after its last. The return is the count of forms
-// classified
+// the first stage, and the phase of every form, classified or void, after its last. Then the tie round
+// (khw_fields_tied) reads the tied runs of the classified predicate forms. The return is the count of forms classified
 unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
 {
     static KhwStaged s_staged[KHW_FORMS];
@@ -191,6 +329,8 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
             s_pooled = 0u;
         }
     }
+    // the tie round reads the types that the predicate forms got above, and so it comes after them
+    (void)khw_fields_tied(forms, count, s_staged);
     return classified;
 }
 

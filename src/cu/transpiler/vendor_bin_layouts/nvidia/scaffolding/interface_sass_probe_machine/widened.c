@@ -40,6 +40,7 @@ static int sass_form_fields(SassForm *form, const char *architecture, const char
             form->run[form->runs].first = first;
             form->run[form->runs].last = bit - 1u;
             form->run[form->runs].place = SASS_RUN_NO_PLACE;
+            form->run[form->runs].tied = 0u;
             form->runs += 1u;
             // an operand that prints the same field gets the same run
             const unsigned int twin = sass_operand_twin(&base, s_texts[1u + first], running);
@@ -128,7 +129,7 @@ unsigned int sass_machine_widen(SassMachine *machine, const char *architecture, 
     // Two things are wrong with a walk over all of it. First, it does not close near the 16384 forms that a machine
     // holds: the run ends in `refused` and reports nothing. Second, a form far out carries the operand bits of a chain
     // of unrelated forms. The PLOP3.LUT reading below is such a form: it decodes, and no operation can come from it.
-    // The bound is the measured field that the lane is short of. It is not a guess at how far is far enough
+    // The bound is the measured field that the lane is short of
     unsigned int done = 0u;
     while ((done < machine->forms) && (rounds < SASS_WIDEN_ROUNDS))
     {

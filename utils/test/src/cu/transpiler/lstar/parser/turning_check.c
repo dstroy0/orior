@@ -1,18 +1,33 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// turning_check.c: the turning case of a ladder form checked: the first case of its relation whose three readings in
-// the register pass are apart, so that no run is placed by a coincidence
+// turning_check.c: the check of the turn case of a ladder form. That case is the first case of its relation whose
+// three readings in the register pass are apart. Thus no run gets its place by a coincidence.
 //
-//   apart    for every relation that has one, the case's words differ, the answer differs from both, and the relation
-//            over each word twice differs from the second word and from the answer
-//   up       the shift up's case is (3, 4): (1, 2) is passed over, 1 shifted by 1 being the second word, which would
-//            read the amount's run as the destination; read swapped, (2, 1) is
-//   none     a relation with no such case gives none
-//   predicate  a predicate form's turning cases are every case of its relation, in both orders, whose words differ
-//            and over which it is true in the form's reading, one of them with a first word above 0
-//   whole    a form's runs are whole where they carry every place of its relation's tuple
-//   cut      the turned bits are gathered into runs cut where the fields the part names end: two adjacent turned bits
-//            are one run where one field contains both, the narrowest where fields nest, or none contains either
+//   apart      For every relation that has one, the words of the case differ. The answer differs from both words.
+//              The relation over each word twice differs from the second word and from the answer.
+//
+//   up         The case of the shift up is (3, 4). The check passes over (1, 2), because 1 shifted by 1 is the second
+//              word. That case reads the run of the amount as the destination. Read swapped, the case is (2, 1).
+//
+//   none       A relation with no such case gives none.
+//
+//   predicate  The turn cases of a predicate form are the cases of its relation, in both orders, whose words differ.
+//              The relation is true over each of them in the reading of the form. One of them has a first word
+//              above 0.
+//
+//   cases      The turn cases of a predicate form are those, then the cases of equal words where the relation is true.
+//              Then come the cases of words that differ where the relation is false. A false case expects the
+//              unwritten word. Its second word is not the unwritten word.
+//
+//   tied       A tie round puts the one-bit runs with no place, other than the bit past the combined predicate. A run
+//              ties to that bit where their turn answers as the form on the true case and on the false case. Then
+//              that bit ties too.
+//
+//   whole      The runs of a form are whole where they carry every place of the tuple of its relation.
+//
+//   cut        The check gathers the turned bits into runs, and cuts them where the fields that the part names end.
+//              Two adjacent turned bits are one run where one field contains both. That is the narrowest field where
+//              fields nest. They are also one run where no field contains either.
 //
 //     turning_check
 #include "../../../../../../../includes/platform/platform.h"
@@ -95,10 +110,11 @@ int program_main(int argc, char **argv)
     check_that(khw_turning_words((unsigned int)LADDER_UP, 1, swapped, &shifted) && (swapped[0] == 2u) &&
                    (swapped[1] == 1u) && (shifted == 4u),
                "the shift up's turning case read swapped is (2, 1): 2 shifted by 2 and 1 by 1 are apart from 1 and 4");
-    // a predicate form's turning cases: every case of its relation, in both orders, whose words differ and over
-    // which the relation is true in the form's reading; at max, read plain, is true over (0, 1), (1, 2), (3, 7) and
-    // (0, 0xffffffff), and a case whose first word is above 0 is among them, so that the second word moved to a
-    // register containing 0 breaks the relation as the first word moved to one containing more than the second does
+    // The turn cases of a predicate form are the cases of its relation, in both orders, whose words differ. The
+    // relation is true over each in the reading of the form. At max, read plain, is true over (0, 1), (1, 2), (3, 7)
+    // and (0, 0xffffffff). One case among them has a first word above 0. Thus the second word moved to a register
+    // that holds 0 breaks the relation. The first word moved to a register that holds more than the second also
+    // breaks it
     const unsigned int at_max[4][2] = {{0u, 1u}, {1u, 2u}, {3u, 7u}, {0u, 0xffffffffu}};
     unsigned int cases = 0u;
     int every = 1;
@@ -130,6 +146,91 @@ int program_main(int argc, char **argv)
     check_that(same_cases == 0u, "predicate: the same relation is true over no case whose words differ");
     check_that(!khw_predicate_words((unsigned int)LADDER_ADD, 0, 0, 0u, pair),
                "predicate: a relation that is no predicate has no predicate turning case");
+    // The same relation is true over no case of words that differ. Its turn cases are the equal ones and then the
+    // false ones
+    unsigned int each_case = 0u;
+    unsigned int equal_count = 0u;
+    unsigned int false_count = 0u;
+    int kinds_in_order = 1;
+    unsigned long long expected = 0ULL;
+    while (khw_predicate_case((unsigned int)LADDER_SAME, 0, 0, each_case, pair, &expected))
+    {
+        const int equal_true = (pair[0] == pair[1]) && (expected == (unsigned long long)pair[1]);
+        const int differing_false = (pair[0] != pair[1]) && (expected == (unsigned long long)RUN_UNWRITTEN_WORD) &&
+                                    (pair[1] != RUN_UNWRITTEN_WORD);
+        kinds_in_order = kinds_in_order && (equal_true || differing_false) && !(equal_true && (false_count != 0u));
+        equal_count += equal_true ? 1u : 0u;
+        false_count += differing_false ? 1u : 0u;
+        each_case += 1u;
+    }
+    check_that(kinds_in_order && (equal_count != 0u) && (false_count != 0u),
+               "cases: the same relation turns over its equal cases, then over its false cases");
+    check_that(khw_predicate_case((unsigned int)LADDER_SAME, 0, 0, 0u, pair, &expected) && (pair[0] == 1u) &&
+                   (pair[1] == 1u) && (expected == 1ULL),
+               "cases: the first case of the same relation is (1, 1), which writes 1");
+    unsigned int max_case = 0u;
+    int max_first = 1;
+    while ((max_case < 4u) && khw_predicate_case((unsigned int)LADDER_AT_MAX, 0, 0, max_case, pair, &expected))
+    {
+        max_first = max_first && (pair[0] == at_max[max_case][0]) && (pair[1] == at_max[max_case][1]) &&
+                    (expected == (unsigned long long)pair[1]);
+        max_case += 1u;
+    }
+    check_that((max_case == 4u) && max_first,
+               "cases: the first cases of at max are its turning cases of words that differ, in their order");
+    check_that(!khw_predicate_case((unsigned int)LADDER_ADD, 0, 0, 0u, pair, &expected),
+               "cases: a relation that is no predicate has no case");
+    // A test form. Its guard is at 12 to 14, and the bit past it is at 15. Its words are at 24 and 32, and one-bit
+    // runs are at 74 and 76. It writes a predicate at 81 to 83, and it combines the predicate at 87 to 89. The bit
+    // past that predicate is at 90
+    KhwAnswered test;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &test, .bytes = sizeof(test), .val = 0);
+    const unsigned int test_first[9] = {12u, 15u, 24u, 32u, 74u, 76u, 81u, 87u, 90u};
+    const unsigned int test_last[9] = {14u, 15u, 31u, 39u, 74u, 76u, 83u, 89u, 90u};
+    const unsigned int test_place[9] = {KHW_PLACE_NONE, KHW_PLACE_NONE, 0u, 1u, KHW_PLACE_NONE, KHW_PLACE_NONE, 2u,
+                                        KHW_PLACE_NONE, KHW_PLACE_NONE};
+    const unsigned int test_type[9] = {KHW_TYPE_PREDICATE, KHW_TYPE_REGISTER,  KHW_TYPE_REGISTER,
+                                       KHW_TYPE_REGISTER,  KHW_TYPE_REGISTER,  KHW_TYPE_REGISTER,
+                                       KHW_TYPE_PREDICATE, KHW_TYPE_PREDICATE, KHW_TYPE_REGISTER};
+    test.runs = 9u;
+    for (unsigned int run = 0u; run < 9u; run += 1u)
+    {
+        test.first[run] = test_first[run];
+        test.last[run] = test_last[run];
+        test.place[run] = test_place[run];
+        test.type[run] = test_type[run];
+    }
+    unsigned int not_run = 0u;
+    unsigned int candidate[KHW_RUNS];
+    const unsigned int candidates = khw_tie_candidates(&test, 12u, 3u, &not_run, candidate);
+    check_that((candidates == 3u) && (not_run == 8u) && (candidate[0] == 1u) && (candidate[1] == 4u) &&
+                   (candidate[2] == 5u),
+               "tied: the bit past the combined predicate is the run at 90, and the runs at 15, 74 and 76 are put");
+    // the run at 74 turned with 90 answers as the form on both cases. The run at 15 writes nothing on the true case,
+    // and the run at 76 writes nothing on either
+    static RunQuestion s_tie_answers[6];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tie_answers, .bytes = sizeof(s_tie_answers), .val = 0);
+    const unsigned long long tie_answer[6] = {RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD, 7ULL,
+                                              RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD};
+    for (unsigned int at = 0u; at < 6u; at += 1u)
+    {
+        s_tie_answers[at].outcome = RUN_ANSWERED;
+        s_tie_answers[at].answered[0] = tie_answer[at];
+    }
+    check_that((khw_ties_read(&test, not_run, candidate, candidates, s_tie_answers, 7ULL) == 1u) &&
+                   (test.type[4] == KHW_TYPE_TIED) && (test.type[8] == KHW_TYPE_TIED) &&
+                   (test.type[1] == KHW_TYPE_REGISTER) && (test.type[5] == KHW_TYPE_REGISTER) &&
+                   (test.place[4] == KHW_PLACE_NONE) && (test.place[8] == KHW_PLACE_NONE),
+               "tied: the run at 74 and the run at 90 are tied, with no place, and 15 and 76 are not");
+    test.type[4] = KHW_TYPE_REGISTER;
+    test.type[8] = KHW_TYPE_REGISTER;
+    s_tie_answers[2].outcome = RUN_NOTHING;
+    check_that((khw_ties_read(&test, not_run, candidate, candidates, s_tie_answers, 7ULL) == 0u) &&
+                   (test.type[4] == KHW_TYPE_REGISTER) && (test.type[8] == KHW_TYPE_REGISTER),
+               "tied: a question that the part did not answer ties nothing");
+    test.last[7] = 88u;
+    check_that(khw_tie_candidates(&test, 12u, 3u, &not_run, candidate) == 0u,
+               "tied: a form whose bit past the combined predicate is no one-bit run puts nothing");
     // a form is whole where its runs carry every place of its relation's tuple, the words and the answer
     const unsigned int whole[3] = {0u, 1u, 2u};
     const unsigned int short_of_one[4] = {2u, 0u, 2u, KHW_PLACE_NONE};
@@ -140,8 +241,9 @@ int program_main(int argc, char **argv)
     check_that(!khw_places_whole(none, 2u, 2u), "runs with no place are not whole");
     check_that(khw_places_whole(twice, 4u, 2u), "a run with no place beside the whole places leaves them whole");
     check_that(!khw_places_whole(whole, 0u, 2u), "no runs are not whole");
-    // the turned bits 12 to 16 and 24 to 27 under a guard field at 12 of 3 bits and a destination field at 16 of 8:
-    // the guard's bits, the bit no field contains, the destination's one bit and the second field's run
+    // The turned bits 12 to 16 and 24 to 27, under a guard field at 12 of 3 bits and a destination field at 16 of 8.
+    // The runs are the bits of the guard and the bit that no field contains. Then come the one bit of the destination
+    // and the run of the second field
     int turned[KHW_TURN_LAST + 1u];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = sizeof(turned), .val = 0);
     for (unsigned int bit = 12u; bit <= 16u; bit += 1u)
@@ -168,8 +270,8 @@ int program_main(int argc, char **argv)
     check_that((khw_runs_gathered(turned, 0u, field_first, field_bits, &uncut) == 2u) && (uncut.first[0] == 12u) &&
                    (uncut.last[0] == 16u) && (uncut.first[1] == 24u) && (uncut.last[1] == 27u),
                "cut: with no fields named, adjacent turned bits are one run");
-    // the second word's field at 32 of 8 bits inside the immediate's at 32 of 32: the narrowest contains the bit, and
-    // turned bits 36 to 42 are the second word's 36 to 39 and the immediate's 40 to 42
+    // The field of the second word at 32 of 8 bits is inside the field of the immediate at 32 of 32. The narrowest
+    // contains the bit. The turned bits 36 to 42 are 36 to 39 of the second word and 40 to 42 of the immediate
     EMBED_CALL(memor.set, MemoriaCfg, .dst = turned, .bytes = sizeof(turned), .val = 0);
     for (unsigned int bit = 36u; bit <= 42u; bit += 1u)
     {

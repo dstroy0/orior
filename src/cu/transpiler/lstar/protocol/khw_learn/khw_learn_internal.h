@@ -126,6 +126,29 @@ void khw_turns_queried(KhwAnswered *form, const unsigned int word[1][2]);
 unsigned int khw_forms_in_phase(unsigned int phase, KhwAnswered **forms);
 int khw_turning_words(unsigned int anchor, int swapped, unsigned int word[2], unsigned int *expected);
 int khw_predicate_words(unsigned int anchor, int swapped, int signed_read, unsigned int which, unsigned int word[2]);
+// The turn case `which` of a predicate form of the relation `anchor`, read swapped where `swapped` and signed where
+// `signed_read`, into `word`, with the answer of the guarded store in `expected`. First come the cases of
+// khw_predicate_words. Then come the cases of equal words where the relation is true, which write the second word.
+// Then come the cases of words that differ where it is false, which write nothing, RUN_UNWRITTEN_WORD.
+//
+// A false case shows a bit that makes the combined result true, as the operation of the combination does. The return
+// is 1, or 0 where the relation holds fewer than `which + 1` such cases or is no predicate
+int khw_predicate_case(unsigned int anchor, int swapped, int signed_read, unsigned int which, unsigned int word[2],
+                       unsigned long long *expected);
+// The runs of `form` that a tie round turns, each with the bit past the predicate that the form combines. That
+// predicate is the first predicate run with no place outside the guard field, `guard_bits` bits at `guard_first`. Its
+// next bit is the run `*not_run`, which must be a one-bit run with no place.
+//
+// The runs go into `candidate`, which has room for KHW_RUNS. They are the other one-bit runs with no place that are
+// no predicate. The return is their count, or 0 where the form has no such predicate or no such bit
+unsigned int khw_tie_candidates(const KhwAnswered *form, unsigned int guard_first, unsigned int guard_bits,
+                                unsigned int *not_run, unsigned int *candidate);
+// The ties of `form` read from `questions`. There are two for each of the `candidates` runs of `candidate`. They are
+// the true case and then the false case, each with the run and the run `not_run` turned. A run whose true case wrote
+// `written` and whose false case wrote nothing answers as the form. That run and the run `not_run` become
+// KHW_TYPE_TIED. The return is the count of the runs tied, other than `not_run`
+unsigned int khw_ties_read(KhwAnswered *form, unsigned int not_run, const unsigned int *candidate,
+                           unsigned int candidates, const RunQuestion *questions, unsigned long long written);
 int khw_places_whole(const unsigned int *place, unsigned int runs, unsigned int words);
 int khw_answers_alike(const KhwAnswered *form, const KhwAnswered *other);
 int khw_form_is_for(const KhwAnswered *older, const KhwAnswered *newer);
@@ -135,7 +158,7 @@ unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count);
 unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count);
 void khw_plan_passed(const char *pass, unsigned long long questions);
 unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count);
-// the turn cases that the program turns `form` over: one, or for a predicate form each of khw_predicate_words
+// the turn cases that the program turns `form` over: one, or for a predicate form each of khw_predicate_case
 unsigned int khw_turning_cases(const KhwAnswered *form);
 unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count);
 void khw_fields_queried(KhwAnswered *form);
@@ -180,7 +203,7 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover);
 //
 // The questions of a ladder form carry one case, read at 0. The questions of a frame form carry FRAME_READ_AT + 1 cases
 // of its word pair, read at FRAME_READ_AT. That is the thread whose lane and block differ from each other and from 0.
-// The program turns a predicate form over each of its turn cases (khw_predicate_words), and `turning` is the turn case
+// The program turns a predicate form over each of its turn cases (khw_predicate_case), and `turning` is the turn case
 // that this stage carries
 typedef struct
 {

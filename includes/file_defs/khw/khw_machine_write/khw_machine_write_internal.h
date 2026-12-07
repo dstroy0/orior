@@ -55,8 +55,11 @@
 #define KHW_TYPE_PREDICATE 3u
 // a run of the constant bank's operand: the offset read from the bank, and the bank, where the walks found a run of it
 #define KHW_TYPE_CONSTANT 4u
+// a one-bit run with no place that ties to the bit past the predicate that the form combines. The machine file
+// writes it under the operand of that predicate, with the place SASS_RUN_TIED_TEXT
+#define KHW_TYPE_TIED 5u
 
-#define KHW_TYPE_CHARACTERS "ranpc"
+#define KHW_TYPE_CHARACTERS "ranpct"
 
 // What the protocol answered of one form, read from the answers file:
 //   - the relation that each case of it answered.

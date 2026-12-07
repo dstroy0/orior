@@ -52,8 +52,11 @@
 #define KHW_TYPE_PREDICATE 3u
 // a run of the constant bank's operand: the offset read from the bank, and the bank, where the walks found a run of it
 #define KHW_TYPE_CONSTANT 4u
+// a one-bit run with no place that ties to the bit past the predicate that the form combines. The two turned
+// together answer as the form does on a true case and on a false case (khw_ties_read)
+#define KHW_TYPE_TIED 5u
 
-#define KHW_TYPE_CHARACTERS "ranpc"
+#define KHW_TYPE_CHARACTERS "ranpct"
 
 // the name of the relation of a form in the answers file, from which the writer of the vendor names it
 #define KHW_READS_LADDER "ladder."

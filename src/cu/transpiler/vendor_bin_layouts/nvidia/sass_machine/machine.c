@@ -301,7 +301,8 @@ int sass_text_placed(const SassForm *form, char *written, size_t room)
     return (at < room) ? 1 : 0;
 }
 
-// Write the runs of `form` into `written` as one column, each with its place, "none" if the probe found none.
+// Write the runs of `form` into `written` as one column, each with its place, "none" if the probe found none. A tied
+// run writes SASS_RUN_TIED_TEXT in the place of its place
 static void sass_runs_write(const SassForm *form, char *written, size_t room)
 {
     size_t at = 0u;
@@ -310,7 +311,13 @@ static void sass_runs_write(const SassForm *form, char *written, size_t room)
     {
         const SassRun *const run = &form->run[number];
         char place[16];
-        if (run->place == SASS_RUN_NO_PLACE)
+        if (run->tied != 0u)
+        {
+            VerbaLinea buffer_line = mmgr_line_over(place, sizeof(place));
+            mmgr_line_put(&buffer_line, SASS_RUN_TIED_TEXT);
+            (void)mmgr_line_finish(&buffer_line);
+        }
+        else if (run->place == SASS_RUN_NO_PLACE)
         {
             VerbaLinea buffer_line = mmgr_line_over(place, sizeof(place));
             mmgr_line_put(&buffer_line, SASS_RUN_NO_PLACE_TEXT);
@@ -345,7 +352,8 @@ static void sass_runs_write(const SassForm *form, char *written, size_t room)
 }
 
 // Read one form's runs column into `form`. Each run's place comes after its last bit if the column contains one,
-// and is SASS_RUN_NO_PLACE if it does not. Return 1, or 0 if a run does not read.
+// and is SASS_RUN_NO_PLACE if it does not. A place of SASS_RUN_TIED_TEXT is a tied run with no place. Return 1, or 0
+// if a run does not read.
 static int sass_runs_read(SassForm *form, const char *column)
 {
     form->runs = 0u;
@@ -374,7 +382,11 @@ static int sass_runs_read(SassForm *form, const char *column)
         // A run's characters are within its column, and an int counts them.
         const int read = (int)(walk - at);
         unsigned int place = SASS_RUN_NO_PLACE;
-        if ((at[read] == ':') &&
+        const int tied = (at[read] == ':') &&
+                         (machine_text_order(&at[read + 1], SASS_RUN_TIED_TEXT,
+                                             (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_TIED_TEXT,
+                                                                 .cap = PLATFORM_TEXT_TO_TERMINATOR))) == 0);
+        if ((at[read] == ':') && !tied &&
             (machine_text_order(&at[read + 1], SASS_RUN_NO_PLACE_TEXT,
                                 (size_t)(EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = SASS_RUN_NO_PLACE_TEXT,
                                                     .cap = PLATFORM_TEXT_TO_TERMINATOR))) != 0))
@@ -386,6 +398,7 @@ static int sass_runs_read(SassForm *form, const char *column)
         form->run[form->runs].first = first;
         form->run[form->runs].last = last;
         form->run[form->runs].place = place;
+        form->run[form->runs].tied = tied ? 1u : 0u;
         form->runs += 1u;
         const size_t length =
             EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = at, .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = ";");
@@ -421,7 +434,7 @@ static void sass_types_write(const SassForm *form, char *written, size_t room)
 int sass_machine_write(const SassMachine *machine, const char *path)
 {
     static char s_file_bytes[QRY_WRITER_RING_BYTES / 2ULL];
-    VerbaLinea file = {s_file_bytes, sizeof(s_file_bytes), 0ULL};
+    VerbaLinea file = mmgr_line_over(s_file_bytes, sizeof(s_file_bytes));
     mmgr_line_put(&file, "forms 2" SASS_LINE_END);
     mmgr_line_put(&file,
                   "# The instructions of the part as the probes of the cell read them back, one line for each form. "

@@ -244,7 +244,7 @@ int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unpl
         for (unsigned int number = 0u; number < form->runs; number += 1u)
         {
             const SassRun *const run = &form->run[number];
-            if (run->operand != place)
+            if ((run->operand != place) || (run->tied != 0u))
             {
                 continue;
             }
@@ -301,7 +301,7 @@ int sass_places_find(const SassForm *form, SassPlace *places, unsigned int *unpl
         {
             const SassRun *const run = &form->run[number];
             const int wider = (widest == NULL) || ((run->last - run->first) > (widest->last - widest->first));
-            widest = ((run->operand == place) && wider) ? run : widest;
+            widest = ((run->operand == place) && (run->tied == 0u) && wider) ? run : widest;
         }
         if ((found == 0) && (widest != NULL))
         {

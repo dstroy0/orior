@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pieces.c: the pieces: a word and a run read, the pieces of the vendor's listing read, what a read contains, a piece's
-// reading and name, a form's name and text composed, and a form stored
+// pieces.c: the pieces. It reads a word, a run and the pieces of the listing of the vendor. It gives what a read
+// contains, and the reading and name of a piece. It composes the name and text of a form, and it stores a form
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_machine_write_internal.h"
@@ -568,7 +568,25 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
         stored->run[stored->runs].first = form->first[run];
         stored->run[stored->runs].last = form->last[run];
         stored->run[stored->runs].place = form->place[run];
+        stored->run[stored->runs].tied = 0u;
         stored->runs += 1u;
+    }
+    // A tied run goes under the operand of the predicate that the form combines. That predicate is the printed
+    // predicate run with no place. Where the form has no such run, the tied run keeps the mark of a flag
+    unsigned int combined = SASS_MACHINE_OPERANDS;
+    for (unsigned int run = 0u; run < stored->runs; run += 1u)
+    {
+        const int printed = (form->type[run] == KHW_TYPE_PREDICATE) && !khw_guard(form, run) &&
+                            (form->place[run] == SASS_RUN_NO_PLACE) && (operand_of[run] < SASS_MACHINE_OPERANDS);
+        combined = (printed && (combined == SASS_MACHINE_OPERANDS)) ? operand_of[run] : combined;
+    }
+    for (unsigned int run = 0u; run < stored->runs; run += 1u)
+    {
+        if (form->type[run] == KHW_TYPE_TIED)
+        {
+            stored->run[run].operand = combined;
+            stored->run[run].tied = 1u;
+        }
     }
     return 1;
 }
