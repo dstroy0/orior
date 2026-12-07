@@ -13,6 +13,14 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_an_image_past_a_paths_room_brings_nothing_up_and_says_why(void);
 extern void test_an_image_that_fits_goes_on_to_run_its_container(void);
+extern void test_a_container_that_runs_is_opened_and_one_that_stopped_starts_with_its_commands(void);
+extern void test_an_image_with_no_container_runs_one_with_its_mounts_and_runs_its_commands(void);
+extern void test_a_dockerfile_is_built_with_its_args_and_target_and_its_image_runs(void);
+extern void test_a_compose_service_comes_up_with_its_others_and_runs_its_creations_or_its_starts_commands(void);
+extern void test_a_compose_service_with_no_others_and_a_container_name_past_a_paths_room(void);
+extern void test_docker_takes_no_command_whose_words_pass_their_room(void);
+extern void test_words_that_are_full_stay_full_and_docker_with_none_names_no_command(void);
+extern void test_a_compose_service_whose_reads_fail_or_whose_id_comes_after_an_end(void);
 
 
 /*=======Mock Management=====*/
@@ -86,14 +94,38 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_image_that_fits_goes_on_to_run_its_container");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_container_that_runs_is_opened_and_one_that_stopped_starts_with_its_commands");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_image_with_no_container_runs_one_with_its_mounts_and_runs_its_commands");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dockerfile_is_built_with_its_args_and_target_and_its_image_runs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compose_service_comes_up_with_its_others_and_runs_its_creations_or_its_starts_commands");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compose_service_with_no_others_and_a_container_name_past_a_paths_room");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_docker_takes_no_command_whose_words_pass_their_room");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_words_that_are_full_stay_full_and_docker_with_none_names_no_command");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_compose_service_whose_reads_fail_or_whose_id_comes_after_an_end");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/deploy/test_devcontainer_up/test_devcontainer_up.c");
-  run_test(test_an_image_past_a_paths_room_brings_nothing_up_and_says_why, "test_an_image_past_a_paths_room_brings_nothing_up_and_says_why", 84);
-  run_test(test_an_image_that_fits_goes_on_to_run_its_container, "test_an_image_that_fits_goes_on_to_run_its_container", 97);
+  run_test(test_an_image_past_a_paths_room_brings_nothing_up_and_says_why, "test_an_image_past_a_paths_room_brings_nothing_up_and_says_why", 137);
+  run_test(test_an_image_that_fits_goes_on_to_run_its_container, "test_an_image_that_fits_goes_on_to_run_its_container", 150);
+  run_test(test_a_container_that_runs_is_opened_and_one_that_stopped_starts_with_its_commands, "test_a_container_that_runs_is_opened_and_one_that_stopped_starts_with_its_commands", 217);
+  run_test(test_an_image_with_no_container_runs_one_with_its_mounts_and_runs_its_commands, "test_an_image_with_no_container_runs_one_with_its_mounts_and_runs_its_commands", 246);
+  run_test(test_a_dockerfile_is_built_with_its_args_and_target_and_its_image_runs, "test_a_dockerfile_is_built_with_its_args_and_target_and_its_image_runs", 281);
+  run_test(test_a_compose_service_comes_up_with_its_others_and_runs_its_creations_or_its_starts_commands, "test_a_compose_service_comes_up_with_its_others_and_runs_its_creations_or_its_starts_commands", 339);
+  run_test(test_a_compose_service_with_no_others_and_a_container_name_past_a_paths_room, "test_a_compose_service_with_no_others_and_a_container_name_past_a_paths_room", 374);
+  run_test(test_docker_takes_no_command_whose_words_pass_their_room, "test_docker_takes_no_command_whose_words_pass_their_room", 389);
+  run_test(test_words_that_are_full_stay_full_and_docker_with_none_names_no_command, "test_words_that_are_full_stay_full_and_docker_with_none_names_no_command", 424);
+  run_test(test_a_compose_service_whose_reads_fail_or_whose_id_comes_after_an_end, "test_a_compose_service_whose_reads_fail_or_whose_id_comes_after_an_end", 467);
 
   return UNITY_END();
 }

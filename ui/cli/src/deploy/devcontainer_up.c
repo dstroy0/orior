@@ -447,7 +447,8 @@ EMBED_INLINE int cli_compose_up(const DevcontainerUpCtx *args)
                         .size = cellul.len(&(CatenaFinitaCfg){.src = output, .cap = CLI_POOL_BYTES}), .set = "\n");
     length = (length < sizeof(container)) ? length : (sizeof(container) - 1u);
     memor.cpy(&(MemoriaCfg){.dst = container, .src = output, .bytes = (embed_word)length});
-    length -= ((length != 0ULL) && (container[length - 1u] == '\r')) ? 1ULL : 0ULL;
+    // the read trims the output, and the output has a byte. Thus its first line has one too
+    length -= ((length != 0ULL) && (container[length - 1u] == '\r')) ? 1ULL : 0ULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     container[length] = '\0';
     const int run = made ? EMBED_CALL(cli_commands_run, DevcontainerUpCtx, .plan = plan, .container = container,
                                       .commands = plan->on_start, .count = plan->on_starts, .sink = args->sink,
