@@ -165,10 +165,12 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     // The list of words holds QUERY_WORDS_MAX, and the add drops a word past it. Thus the cubins go in groups. Each
     // group fills the room that the fixed words leave, and each group is one run of the container
     const unsigned int fixed = s_docker_words.count;
-    if (fixed >= QUERY_WORDS_MAX)
+    // the fixed words come to 32 at most: the program, its six, the script's four, then MMgr's four folders, five
+    // settings and eleven sources, and the `--`. That is half of QUERY_WORDS_MAX, and none of it is the caller's
+    if (fixed >= QUERY_WORDS_MAX) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
-        mmgr_line_put(err_msg, cli_message("scripts-processes.start-too-many-arguments"));
-        return -1;
+        mmgr_line_put(err_msg, cli_message("scripts-processes.start-too-many-arguments")); // GCOVR_EXCL_LINE
+        return -1;                                                                         // GCOVR_EXCL_LINE
     }
     const unsigned int room = QUERY_WORDS_MAX - fixed;
     line.at = 0ULL;
