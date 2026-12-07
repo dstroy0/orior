@@ -1648,6 +1648,22 @@ EMBED_INLINE unsigned int message_applied(const NotebookCellsCtx *args)
     if (cellul.eq(&(CatenaFinitaCfg){.src = type_name, .other = "status", .cap = 16ULL}))
     {
         EMBED_CALL(status_read, NotebookCellsCtx, .model = model, .json_read = &json, .node = content);
+        // The kernel goes idle for a request after it publishes each of its outputs on IOPub (the Jupyter protocol,
+        // "Kernel status"). The reply comes on the shell channel, in no order with them. Thus the idle of its request
+        // ends a cell's run, and the cell stays bound for a reply or an output that comes after
+        if ((cell != CLI_NOTEBOOK_NONE) && (model->state == CLI_NOTEBOOK_KERNEL_IDLE))
+        {
+            CliNotebookCell one;
+            (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = model->cells_cell,
+                                                                         .offset = CLI_NOTEBOOK_CELL_AT(cell),
+                                                                         .dst = &one,
+                                                                         .bytes = sizeof(CliNotebookCell)});
+            one.running = 0;
+            (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
+                                                                          .offset = CLI_NOTEBOOK_CELL_AT(cell),
+                                                                          .src = &one,
+                                                                          .bytes = sizeof(CliNotebookCell)});
+        }
         applied = 1u;
     }
     else if ((type != CLI_NOTEBOOK_NONE) && (cell == CLI_NOTEBOOK_NONE))
@@ -1684,8 +1700,6 @@ EMBED_INLINE unsigned int message_applied(const NotebookCellsCtx *args)
                                                                      .dst = &one,
                                                                      .bytes = sizeof(CliNotebookCell)});
         one.count = (count != CLI_NOTEBOOK_NONE) ? count : one.count;
-        one.running = 0;
-        one.run_id[0] = '\0';
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = model->cells_cell,
                                                                       .offset = CLI_NOTEBOOK_CELL_AT(cell),
                                                                       .src = &one,

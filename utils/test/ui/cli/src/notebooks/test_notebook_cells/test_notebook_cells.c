@@ -152,6 +152,10 @@ void test_the_step_applies_each_message_to_the_cell_its_run_answers(void)
     received(model, "error", "r1", "{\"ename\":\"E\",\"evalue\":\"v\",\"traceback\":[\"first\",\"second\"]}");
     received(model, "execute_reply", "r1", "{\"status\":\"error\",\"execution_count\":5}");
     TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    // the reply alone ends no run: the kernel's idle for the request does, once each output came before it
+    TEST_ASSERT_EQUAL_INT(1, notebook_cell_at(model, 0u).running);
+    received(model, "status", "r1", "{\"execution_state\":\"idle\"}");
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
     const CliNotebookCell cell = notebook_cell_at(model, 0u);
     TEST_ASSERT_EQUAL_UINT(5u, cell.count);
     TEST_ASSERT_EQUAL_INT(0, cell.running);
@@ -167,6 +171,30 @@ void test_the_step_applies_each_message_to_the_cell_its_run_answers(void)
     const CliNotebookRow printed = row_of("nb:a", 2u);
     TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_ROW_OUTPUT, printed.type);
     TEST_ASSERT_TRUE((printed.flags & CLI_NOTEBOOK_FLAG_FAILED) != 0u);
+}
+
+void test_an_output_that_comes_after_the_reply_still_reaches_its_cell(void)
+{
+    // the shell's reply and IOPub's outputs come in no order between them, and the idle comes after the outputs
+    CliNotebookModel *const model = opened("nb:a", "late.ipynb", s_notebook);
+    CliNotebookCell first = notebook_cell_at(model, 0u);
+    first.running = 1;
+    notebook_cell_set(model, 0u, &first);
+    EMBED_CALL(cli_notebook_model_internal.bound, CliNotebookModelCtx, .model = model, .cell = 0u, .id = "r2");
+    received(model, "clear_output", "r2", "{\"wait\":false}");
+    received(model, "execute_reply", "r2", "{\"status\":\"ok\",\"execution_count\":7}");
+    received(model, "execute_result", "r2", "{\"data\":{\"text/plain\":\"2\"},\"execution_count\":7,\"metadata\":{}}");
+    received(model, "status", "r2", "{\"execution_state\":\"idle\"}");
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    const CliNotebookCell cell = notebook_cell_at(model, 0u);
+    TEST_ASSERT_EQUAL_UINT(7u, cell.count);
+    TEST_ASSERT_EQUAL_INT(0, cell.running);
+    TEST_ASSERT_EQUAL_UINT(1u, cell.outputs);
+    TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_RESULT, notebook_output_at(model, cell.output_first).type);
+    // a status that names no run sets the kernel's state alone
+    received(model, "status", "", "{\"execution_state\":\"busy\"}");
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_step.step, CliNotebookCellsStepCfg, .woken = NULL));
+    TEST_ASSERT_EQUAL_UINT(CLI_NOTEBOOK_KERNEL_BUSY, model->state);
 }
 
 void test_a_message_whose_run_is_not_yet_bound_is_until_it_is(void)

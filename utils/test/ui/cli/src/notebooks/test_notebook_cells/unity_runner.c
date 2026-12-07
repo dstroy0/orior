@@ -11,6 +11,7 @@ extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_notebook_and_a_percent_script_read_as_the_same_rows(void);
 extern void test_the_step_applies_each_message_to_the_cell_its_run_answers(void);
+extern void test_an_output_that_comes_after_the_reply_still_reaches_its_cell(void);
 extern void test_a_message_whose_run_is_not_yet_bound_is_until_it_is(void);
 extern void test_each_message_reaches_the_model_its_context_is(void);
 extern void test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared(void);
@@ -91,6 +92,8 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_step_applies_each_message_to_the_cell_its_run_answers");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_an_output_that_comes_after_the_reply_still_reaches_its_cell");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_message_whose_run_is_not_yet_bound_is_until_it_is");
       UNITY_PRINT_EOL();
       UnityPrint("  test_each_message_reaches_the_model_its_context_is");
@@ -113,13 +116,14 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   UnityBegin("utils/test/ui/cli/src/notebooks/test_notebook_cells/test_notebook_cells.c");
   run_test(test_a_notebook_and_a_percent_script_read_as_the_same_rows, "test_a_notebook_and_a_percent_script_read_as_the_same_rows", 120);
   run_test(test_the_step_applies_each_message_to_the_cell_its_run_answers, "test_the_step_applies_each_message_to_the_cell_its_run_answers", 138);
-  run_test(test_a_message_whose_run_is_not_yet_bound_is_until_it_is, "test_a_message_whose_run_is_not_yet_bound_is_until_it_is", 172);
-  run_test(test_each_message_reaches_the_model_its_context_is, "test_each_message_reaches_the_model_its_context_is", 186);
-  run_test(test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared, "test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared", 202);
-  run_test(test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes, "test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes", 232);
-  run_test(test_the_sentences_the_rows_show, "test_the_sentences_the_rows_show", 268);
-  run_test(test_the_save_writes_the_notebook_and_clears_the_changed_mark, "test_the_save_writes_the_notebook_and_clears_the_changed_mark", 326);
-  run_test(test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells, "test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells", 358);
+  run_test(test_an_output_that_comes_after_the_reply_still_reaches_its_cell, "test_an_output_that_comes_after_the_reply_still_reaches_its_cell", 176);
+  run_test(test_a_message_whose_run_is_not_yet_bound_is_until_it_is, "test_a_message_whose_run_is_not_yet_bound_is_until_it_is", 200);
+  run_test(test_each_message_reaches_the_model_its_context_is, "test_each_message_reaches_the_model_its_context_is", 214);
+  run_test(test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared, "test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared", 230);
+  run_test(test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes, "test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes", 260);
+  run_test(test_the_sentences_the_rows_show, "test_the_sentences_the_rows_show", 296);
+  run_test(test_the_save_writes_the_notebook_and_clears_the_changed_mark, "test_the_save_writes_the_notebook_and_clears_the_changed_mark", 354);
+  run_test(test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells, "test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells", 386);
 
   return UNITY_END();
 }
