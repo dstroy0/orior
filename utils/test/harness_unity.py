@@ -555,6 +555,11 @@ def coverage_ran(root, names):
                     os.remove(os.path.join(top, name))
     run = run_folder(root, COVERAGE)
     env = suite_env()
+    # impero of the coverage build, which the sessions suite starts as a session's far end, as run_suites names the
+    # plain build's. Its own counts then land beside the suites'
+    imp = os.path.join(root, "build", "cli", target + COVERAGE, "imp" + suffix)
+    if os.path.isfile(imp):
+        env = dict(env, ORIOR_IMP=imp)
     tests = 0
     failures = 0
     failing = []
