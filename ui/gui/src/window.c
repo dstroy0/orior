@@ -170,6 +170,10 @@ void gui_window_end(const GuiWindowCfg *args)
     window->suggest.panel = NULL;
     window->signature.panel = NULL;
     g_window = NULL;
+    // no paint draws into a ground as the window lets its rasters go
+    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &window->background_fill);
+    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &window->preferences_ground);
+    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &window->dialog_ground);
     EMBED_CALL(gui_glyphs.free, GuiGlyphsCfg, .glyphs = &args->window->glyphs);
     for (unsigned int at = 0u; at < GUI_ICON_CACHE_ENTRIES; at += 1u)
     {
@@ -214,6 +218,7 @@ void gui_window_end(const GuiWindowCfg *args)
     args->window->preferences_ground_raster.pixels = NULL;
     args->window->preferences_ground_raster.width = 0u;
     args->window->preferences_ground_raster.height = 0u;
+    args->window->preferences_ground_next = (GuiRaster){0};
     args->window->dialog_raster.pixels = NULL;
     args->window->dialog_raster.width = 0u;
     args->window->dialog_raster.height = 0u;
@@ -222,6 +227,7 @@ void gui_window_end(const GuiWindowCfg *args)
     args->window->dialog_ground_raster.pixels = NULL;
     args->window->dialog_ground_raster.width = 0u;
     args->window->dialog_ground_raster.height = 0u;
+    args->window->dialog_ground_next = (GuiRaster){0};
     args->window->base.tile_red_blue = NULL;
     args->window->base.tile_green = NULL;
     args->window->base.tile_remainder = NULL;
@@ -1473,10 +1479,12 @@ static int window_resize_called(const GuiWindowWidthCfg *args)
     args->window->displayed = NULL;
     EMBED_CALL(gui_base_width.resize, GuiBaseWidthCfg, .base = &args->window->base,
                .width = EMBED_CALL(gui_raster_width.pitch, GuiRasterWidthCfg, .width = width), .height = height);
+    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &args->window->background_fill);
     const int positioned =
         EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
                    .background_fill = &args->window->background_fill,
-                   .raster = &args->window->framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND], .width = width,
+                   .raster = &args->window->framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND],
+                   .raster_next = &args->window->framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND_NEXT], .width = width,
                    .height = height, .scale = scale, .palette = args->window->palette);
     EMBED_CALL(gui_frame_scale.layout, GuiFrameScaleCfg, .frame = &args->window->frame, .width = width,
                .height = height, .scale = scale);
@@ -1649,10 +1657,9 @@ static void window_tick_called(const GuiWindowCfg *args)
                    .frame = &args->window->frame, .now_ms = cli_clock_milliseconds()) ||
         args->window->pending;
     // the ground where its loop shows a change, and Preferences' own while its window shows
-    args->window->pending =
-        EMBED_CALL(gui_background_raster.tick, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
-                   .background_fill = &args->window->background_fill, .palette = args->window->palette) ||
-        args->window->pending;
+    args->window->pending = EMBED_CALL(window_ground_tick, GuiWindowCtx, .window_read = args->window,
+                                       .ground = &args->window->background_fill) ||
+                            args->window->pending;
     // the beads draw every frame while a press or a release runs, and once more as they come to rest
     const int beads_moving =
         (EMBED_CALL(gui_buttons.end_ms, GuiButtonsCfg, .buttons_read = &args->window->side_menu.buttons,
@@ -1671,18 +1678,17 @@ static void window_tick_called(const GuiWindowCfg *args)
         const int tab_beads_moving =
             EMBED_CALL(gui_buttons.end_ms, GuiButtonsCfg, .buttons_read = &args->window->preferences.buttons,
                        .time_ms = now_ms) != 0ULL;
-        args->window->preferences_pending =
-            EMBED_CALL(gui_background_raster.tick, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
-                       .background_fill = &args->window->preferences_ground, .palette = args->window->palette) ||
-            tab_beads_moving || args->window->preferences.buttons_moving || args->window->preferences_pending;
+        args->window->preferences_pending = EMBED_CALL(window_ground_tick, GuiWindowCtx, .window_read = args->window,
+                                                       .ground = &args->window->preferences_ground) ||
+                                            tab_beads_moving || args->window->preferences.buttons_moving ||
+                                            args->window->preferences_pending;
         args->window->preferences.buttons_moving = tab_beads_moving;
     }
     if (args->window->dialog.displayed)
     {
-        args->window->dialog_pending =
-            EMBED_CALL(gui_background_raster.tick, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
-                       .background_fill = &args->window->dialog_ground, .palette = args->window->palette) ||
-            args->window->dialog_pending;
+        args->window->dialog_pending = EMBED_CALL(window_ground_tick, GuiWindowCtx, .window_read = args->window,
+                                                  .ground = &args->window->dialog_ground) ||
+                                       args->window->dialog_pending;
     }
     // the busy circle as it comes or goes owes a frame whole, and so does the tip as its rest ends
     args->window->pending = EMBED_CALL(gui_busy_running.tick, GuiBusyRunningCfg, .busy = &args->window->busy,

@@ -235,6 +235,7 @@ typedef struct GuiWindow
     GuiRaster preferences_raster;
     GuiBackground preferences_ground;
     GuiRaster preferences_ground_raster;
+    GuiRaster preferences_ground_next;
     unsigned int display_width;
     unsigned int display_height;
     int preferences_pending;
@@ -293,6 +294,7 @@ typedef struct GuiWindow
     unsigned long long dialog_capacity;
     GuiBackground dialog_ground;
     GuiRaster dialog_ground_raster;
+    GuiRaster dialog_ground_next;
     int dialog_pending;
     int dialog_system_scale;
     unsigned int dialog_owner;

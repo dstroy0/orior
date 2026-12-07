@@ -1447,22 +1447,29 @@ static void window_preferences_resize_called(const GuiWindowWidthCfg *args)
     args->window->preferences_pending = 1;
     // The raster Preferences draws into, and the one its lattice draws into, each at the window's size. The block
     // commits their pages as far as that size reaches. A size past a segment of the block keeps the rasters as they
-    // are. The pages go back as the window closes
+    // are. The pages go back as the window closes. No paint draws into the ground's rasters while the block makes them
+    // again
+    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &args->window->preferences_ground);
     GuiRaster drawn = args->window->preferences_raster;
     GuiRaster ground = args->window->preferences_ground_raster;
+    GuiRaster ground_next = args->window->preferences_ground_next;
     if (!EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &drawn, .width = width, .height = height,
                     .part = GUI_BLOCK_PREFERENCES) ||
         !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &ground, .width = width, .height = height,
-                    .part = GUI_BLOCK_PREFERENCES_GROUND))
+                    .part = GUI_BLOCK_PREFERENCES_GROUND) ||
+        !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &ground_next, .width = width, .height = height,
+                    .part = GUI_BLOCK_PREFERENCES_GROUND, .segment = 1u))
     {
         return;
     }
     args->window->preferences_raster = drawn;
     // Preferences' own lattice positioned over its window at its scale, as the main window's is over the main window
     args->window->preferences_ground_raster = ground;
+    args->window->preferences_ground_next = ground_next;
     (void)EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
                      .background_fill = &args->window->preferences_ground,
-                     .raster = &args->window->preferences_ground_raster, .width = width, .height = height,
+                     .raster = &args->window->preferences_ground_raster,
+                     .raster_next = &args->window->preferences_ground_next, .width = width, .height = height,
                      .scale = scale, .palette = args->window->palette);
 }
 
@@ -1631,7 +1638,7 @@ static void window_preferences_draw_called(const GuiWindowCfg *args)
     args->window->preference_values.reduced = args->window->motion_still;
     // the lattice under the panes where its last layout was at the window's size, else none, with the deep color for
     // it
-    const GuiRaster *const ground = &args->window->preferences_ground_raster;
+    const GuiRaster *const ground = &args->window->preferences_ground.raster;
     const int positioned = args->window->preferences_ground.positioned && (ground->pixels != NULL) &&
                            (ground->width == args->window->preferences_raster.width) &&
                            (ground->height == args->window->preferences_raster.height);
@@ -1665,15 +1672,18 @@ void gui_window_preferences_close(const GuiWindowCfg *args)
     window_frames_given();
 }
 
-// The rasters point at nothing, and no draw reads them. The pages of their parts go back. The lattice keeps its
-// instance and gives back its pages. A draw then waits for the next size of the window
+// The rasters point at nothing, and no draw or paint reads them. The pages of their parts go back. The lattice keeps
+// its instance and gives back its pages. A draw then waits for the next size of the window
 static void window_preferences_given_called(const GuiWindowCfg *args)
 {
     GuiWindow *const window = args->window;
+    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &window->preferences_ground);
     window->preferences_raster = (GuiRaster){0};
     window->preferences_ground_raster = (GuiRaster){0};
+    window->preferences_ground_next = (GuiRaster){0};
     EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES, .segment = 0u);
     EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES_GROUND, .segment = 0u);
+    EMBED_CALL(gui_block_part.given, GuiBlockPartCfg, .part = GUI_BLOCK_PREFERENCES_GROUND, .segment = 1u);
     EMBED_CALL(gui_background.given, GuiBackgroundCfg, .background_fill = &window->preferences_ground,
                .now_ms = cli_clock_milliseconds());
 }

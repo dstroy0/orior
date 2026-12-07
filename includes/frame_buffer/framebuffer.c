@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// framebuffer.c: a window's rasters: the two framebuffers, the two segments of the frames ring, one drawn while the
-// other is displayed; and the ground's raster, the one segment of the background ring. A ring saves its state beside its
-// bytes, so that nothing but pixels lies in the segments, and each segment starts where its caller positioned it
+// framebuffer.c: a window's rasters. The two framebuffers are the two segments of the frames ring: the window draws
+// one while the display shows the other. The ground's two rasters are the two segments of the background ring: the
+// window draws from one while a paint draws into the other. A ring keeps its state beside its bytes. Thus nothing but
+// pixels lies in the segments, and each segment starts where its caller positioned it
 #include "framebuffer.h"
 
 #include "memoria_operor/memoria_operor.h"
@@ -55,9 +56,12 @@ int gui_framebuffer_init(const GuiFramebufferRingsCfg *args)
                    .ring = args->frames, .segment = segment, .pages = args->framebuffer->pages,
                    .pages_bytes = frames_bytes);
     }
-    EMBED_CALL(framebuffer_raster_layout, FramebufferCtx,
-               .raster = &args->framebuffer->raster[GUI_FRAMEBUFFER_BACKGROUND], .ring = args->background,
-               .segment = 0u, .pages = args->framebuffer->background_pages, .pages_bytes = args->capacity);
+    for (embed_word segment = 0u; segment < 2u; segment += 1u)
+    {
+        EMBED_CALL(framebuffer_raster_layout, FramebufferCtx,
+                   .raster = &args->framebuffer->raster[GUI_FRAMEBUFFER_BACKGROUND + segment], .ring = args->background,
+                   .segment = segment, .pages = args->framebuffer->background_pages, .pages_bytes = frames_bytes);
+    }
     // the capacity holds the window
     (void)gui_framebuffer_fit(args);
     return 1;

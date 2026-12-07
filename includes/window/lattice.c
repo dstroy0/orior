@@ -59,13 +59,9 @@ static const LatticeStage s_lattice_stages[] = {
 #define LATTICE_STAGE_COUNT (sizeof(s_lattice_stages) / sizeof(s_lattice_stages[0]))
 #define LATTICE_LOOP 200.0
 
+// The lattices, one an instance. Each call of the loop keeps its own probes on its own stack. Thus a thread that draws
+// one instance shares nothing with a thread that draws another
 static LatticeSlot s_lattice_slots[LATTICE_SLOTS];
-static LatticeStageAt s_lattice_stage_at;
-static float s_lattice_probe_u[LATTICE_PROBE_COUNT];
-static float s_lattice_probe_v[LATTICE_PROBE_COUNT];
-static float s_lattice_loose_then[LATTICE_PROBE_COUNT];
-static float s_lattice_loose_now[LATTICE_PROBE_COUNT];
-static embed_u32 s_lattice_probes_positioned;
 
 LatticeSlot *lattice_slot(embed_u32 slot)
 {
@@ -190,11 +186,11 @@ embed_u32 lattice_position(embed_u32 slot, double width, double height)
     return count;
 }
 
-LatticeStageAt *lattice_stage(double seconds)
+LatticeStageAt lattice_stage(double seconds)
 {
     double left = lattice_remainder(seconds, LATTICE_LOOP);
     double turns = 0.0;
-    LatticeStageAt *const at = &s_lattice_stage_at;
+    LatticeStageAt at = {LATTICE_SIDED, 0.0, 0.0, 0.0};
     for (embed_u32 stage = 0u; stage < LATTICE_STAGE_COUNT; stage += 1u)
     {
         const LatticeStage *const one = &s_lattice_stages[stage];
@@ -205,23 +201,23 @@ LatticeStageAt *lattice_stage(double seconds)
             continue;
         }
         const double part = lattice_ease(left / one->seconds);
-        *at = (LatticeStageAt){LATTICE_SIDED, 0.0, 0.0, part};
+        at = (LatticeStageAt){LATTICE_SIDED, 0.0, 0.0, part};
         switch (one->name)
         {
         case LATTICE_SPREADS: {
-            *at = (LatticeStageAt){LATTICE_SPREAD, 0.0, LATTICE_ORDERED + (1.0 - LATTICE_ORDERED) * part, part};
+            at = (LatticeStageAt){LATTICE_SPREAD, 0.0, LATTICE_ORDERED + (1.0 - LATTICE_ORDERED) * part, part};
             break;
         }
         case LATTICE_INVERT: {
-            *at = (LatticeStageAt){LATTICE_WHOLE, 0.0, 0.0, part};
+            at = (LatticeStageAt){LATTICE_WHOLE, 0.0, 0.0, part};
             break;
         }
         case LATTICE_GATHERS: {
-            *at = (LatticeStageAt){LATTICE_GATHER, LATTICE_PI / 2.0, 0.0, part};
+            at = (LatticeStageAt){LATTICE_GATHER, LATTICE_PI / 2.0, 0.0, part};
             break;
         }
         case LATTICE_TURN: {
-            *at = (LatticeStageAt){LATTICE_SIDED, (LATTICE_PI / 2.0) * (1.0 + turns + part), 0.0, part};
+            at = (LatticeStageAt){LATTICE_SIDED, (LATTICE_PI / 2.0) * (1.0 + turns + part), 0.0, part};
             break;
         }
         default: {
@@ -230,7 +226,7 @@ LatticeStageAt *lattice_stage(double seconds)
         }
         return at;
     }
-    *at = (LatticeStageAt){LATTICE_SIDED, 0.0, 0.0, 0.0};
+    at = (LatticeStageAt){LATTICE_SIDED, 0.0, 0.0, 0.0};
     return at;
 }
 
@@ -356,7 +352,8 @@ embed_u32 lattice_dots_moved(LatticeSlot *lattice, double width, double height, 
         lattice->dots = (LatticeDot *)(void *)(span + dots_at);
         lattice->dots_capacity = lattice->capacity;
     }
-    const LatticePlane plane = lattice_plane(lattice_stage(seconds));
+    const LatticeStageAt stage = lattice_stage(seconds);
+    const LatticePlane plane = lattice_plane(&stage);
     // the slopes of the plane a pixel across and down, read once in the floats that each point moves in. Then a byte of
     // offset as a share of the reach. A slope, a share and a place on the page are well inside what a float holds
     const float across = (float)(plane.across / width);
@@ -398,40 +395,37 @@ embed_u32 lattice_dots_moved(LatticeSlot *lattice, double width, double height, 
     return 1u;
 }
 
-// the disorder at every probe at `seconds` into `out`, read as each dot's is
+// The disorder at every probe at `seconds` into `out`, read as each dot's is. The probes are a grid of the place across
+// and down, each a share from 0 to 1, with the place down the faster
 static void lattice_probe(double seconds, float *out)
 {
-    if (s_lattice_probes_positioned == 0u)
-    {
-        embed_u32 at = 0u;
-        for (embed_u32 across = 0u; across <= LATTICE_PROBES; across += 1u)
-        {
-            for (embed_u32 down = 0u; down <= LATTICE_PROBES; down += 1u)
-            {
-                s_lattice_probe_u[at] = (float)((double)across / LATTICE_PROBES);
-                s_lattice_probe_v[at] = (float)((double)down / LATTICE_PROBES);
-                at += 1u;
-            }
-        }
-        s_lattice_probes_positioned = 1u;
-    }
-    const LatticePlane plane = lattice_plane(lattice_stage(seconds));
-    for (embed_u32 probe = 0u; probe < LATTICE_PROBE_COUNT; probe += 1u)
+    const LatticeStageAt stage = lattice_stage(seconds);
+    const LatticePlane plane = lattice_plane(&stage);
+    embed_u32 probe = 0u;
+    for (embed_u32 across = 0u; across <= LATTICE_PROBES; across += 1u)
     {
         // a share from 0 to 1, which a float holds
-        out[probe] = (float)lattice_loose(&plane, s_lattice_probe_u[probe], s_lattice_probe_v[probe]);
+        const float u = (float)((double)across / LATTICE_PROBES);
+        for (embed_u32 down = 0u; down <= LATTICE_PROBES; down += 1u)
+        {
+            // a share from 0 to 1, which a float holds
+            const float v = (float)((double)down / LATTICE_PROBES);
+            out[probe] = (float)lattice_loose(&plane, u, v);
+            probe += 1u;
+        }
     }
 }
 
-// 1 where the disorder probed at `now` moves a point by a quarter pixel from where the disorder probed at `then` put
-// it. The soft-edged points show that as a shift of shade. 0 where no point moved that far
-static embed_u32 lattice_probes_moved(double now)
+// 1 where the disorder probed at `now` moves a point by a quarter pixel from where the disorder `then` put it. The
+// soft-edged points show that as a shift of shade. 0 where no point moved that far
+static embed_u32 lattice_probes_moved(const float *then, double now)
 {
-    lattice_probe(now, s_lattice_loose_now);
+    float loose_now[LATTICE_PROBE_COUNT];
+    lattice_probe(now, loose_now);
     for (embed_u32 probe = 0u; probe < LATTICE_PROBE_COUNT; probe += 1u)
     {
-        const double was = s_lattice_loose_then[probe];
-        const double is = s_lattice_loose_now[probe];
+        const double was = then[probe];
+        const double is = loose_now[probe];
         if (lattice_absolute(is * is - was * was) * LATTICE_REACH >= LATTICE_STEP_DISPLAYED)
         {
             return 1u;
@@ -442,21 +436,23 @@ static embed_u32 lattice_probes_moved(double now)
 
 embed_u32 lattice_shows(double then, double now)
 {
-    lattice_probe(then, s_lattice_loose_then);
-    return lattice_probes_moved(now);
+    float loose_then[LATTICE_PROBE_COUNT];
+    lattice_probe(then, loose_then);
+    return lattice_probes_moved(loose_then, now);
 }
 
 // looked for LATTICE_LOOK apart and then halved to within LATTICE_LOOK_CLOSE of the first that shows
 double lattice_displayed_after(double then, double from)
 {
-    lattice_probe(then, s_lattice_loose_then);
+    float loose_then[LATTICE_PROBE_COUNT];
+    lattice_probe(then, loose_then);
     // the looks are whole steps through one loop, the max a change is ever looked for
     const embed_u32 looks = (embed_u32)(LATTICE_LOOP / LATTICE_LOOK);
     double before = from;
     for (embed_u32 look = 0u; look <= looks; look += 1u)
     {
         double after = from + look * LATTICE_LOOK;
-        if (!lattice_probes_moved(after))
+        if (!lattice_probes_moved(loose_then, after))
         {
             before = after;
             continue;
@@ -464,7 +460,7 @@ double lattice_displayed_after(double then, double from)
         while ((look > 0u) && (after - before > LATTICE_LOOK_CLOSE))
         {
             const double middle = (before + after) / 2.0;
-            if (lattice_probes_moved(middle))
+            if (lattice_probes_moved(loose_then, middle))
             {
                 after = middle;
             }

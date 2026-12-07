@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// raster.h: pixels and all that is drawn into them: a raster of BGRA words over pixels its caller passes it, a
-// rectangle filled, blended by its color's alpha and clipped to the raster, a rectangle filled with its corners
-// rounded, a line, a mask of coverage bytes blended in a color inside a clip, and a soft-edged dot. Nothing else
-// touches a pixel (includes_raster.c)
+// raster.h: pixels, and all that the code draws into them. A raster is BGRA words over pixels that its caller passes
+// it. The calls fill a rectangle, blend it by its color's alpha and clip it to the raster. They fill a rectangle with
+// round corners, draw a line, and blend a mask of coverage bytes in a color inside a clip. They draw a soft dot, and
+// the stamp of one. Nothing else touches a pixel (includes_raster.c)
 #ifndef GUI_RASTER_H
 #define GUI_RASTER_H
 // a scale that leaves a size as it is: every scale is a percent
@@ -205,6 +205,51 @@ unsigned int gui_raster_order(const GuiRasterRectCfg *args);
 // threshold below one level of 255 dithers the share. A share between two levels then goes down as both. The dot cuts
 // to `clip` where `clip` is not empty
 void gui_raster_dot(const GuiRasterColorCfg *args);
+
+// One pixel of the stamp of a dot: its place across and down from the pixel that holds the dot's center. Then the
+// distance of its center from the dot's center, in 16.16 fixed point, truncated as gui_raster_dot truncates it
+typedef struct
+{
+    signed char across;
+    signed char down;
+    unsigned int distance;
+} GuiRasterStampPixel;
+
+typedef struct GuiRasterStampCfg GuiRasterStampCfg;
+
+// The stamp of a dot of at max `radius`, its center `x`, `y` past the top left of its pixel, each from 0 to 1. Its
+// pixels go into `pixels_out`, and the result is their count. Each pixel is one that a dot of `radius` there covers.
+// A count past `capacity` tells that the stamp does not fit, and the pixels past it do not go out
+unsigned int gui_raster_stamp_made(const GuiRasterStampCfg *args);
+// The stamp `pixels`, `count` of them, drawn at the pixel `column`, `row` for a dot of `radius` in `color`. The radius
+// is at max that of the stamp. Each pixel takes the color as gui_raster_dot gives it for the dot at the stamp's
+// center, and a pixel off the raster takes nothing
+void gui_raster_stamp(const GuiRasterStampCfg *args);
+struct GuiRasterStampCfg
+{
+    GuiRaster *raster;
+    GuiColor color;
+    int column;
+    int row;
+    float x_f32;
+    float y_f32;
+    float radius_f32;
+    const GuiRasterStampPixel *pixels;
+    GuiRasterStampPixel *pixels_out;
+    unsigned int count;
+    unsigned int capacity;
+};
+
+typedef struct
+{
+    unsigned int (*made)(const GuiRasterStampCfg *args);
+    void (*draw)(const GuiRasterStampCfg *args);
+} GuiRasterStampNs;
+EMBED_TABLE_LAYOUT(GuiRasterStampNs, made, draw);
+EMBED_TABLE_STORAGE GuiRasterStampNs gui_raster_stamp_table EMBED_UNUSED = {
+    .made = gui_raster_stamp_made,
+    .draw = gui_raster_stamp,
+};
 struct GuiRasterWidthXCfg
 {
     unsigned int width;

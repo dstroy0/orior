@@ -22,7 +22,8 @@ typedef struct GuiBlockFramebufferCfg GuiBlockFramebufferCfg;
 #define GUI_BLOCK_POSITION (64ULL << 10u)
 
 // The parts, each named with its segments. A segment holds one raster of the largest monitor.
-//   - the rasters hold one each.
+//   - the rasters hold one each. A ground holds two: the one that the window draws from, and the one that a paint
+//     draws into.
 //   - the glyph cells, the busy indicator and the faces span theirs.
 //   - the lattice has a segment for each of its LATTICE_SLOTS lattices, and the faces one a face.
 //   - the work parts hold the float coverage that a glyph, an icon or the cut of the wordmark draws in before its
@@ -35,34 +36,14 @@ typedef struct GuiBlockFramebufferCfg GuiBlockFramebufferCfg;
 #ifndef GUI_BLOCK_PARTS_OWN
 #define GUI_BLOCK_PARTS_OWN(part_)
 #endif
-#define GUI_BLOCK_PARTS(part_)                                                                                        \
-    part_(FRAMES, 2u)                                                                                                  \
-    part_(BACKGROUND, 1u)                                                                                              \
-    part_(PREFERENCES, 1u)                                                                                             \
-    part_(PREFERENCES_GROUND, 1u)                                                                                      \
-    part_(DIALOG, 1u)                                                                                                  \
-    part_(DIALOG_GROUND, 1u)                                                                                           \
-    part_(BASE_RETAINED, 1u)                                                                                               \
-    part_(WORDMARK_UNDER, 1u)                                                                                          \
-    part_(WORDMARK_NAME, 1u)                                                                                           \
-    part_(WORDMARK_FLIGHT, 1u)                                                                                         \
-    part_(WORDMARK_WORK, 1u)                                                                                           \
-    part_(ICONS, 2u)                                                                                                   \
-    part_(ICON_COVERS, 1u)                                                                                             \
-    part_(ICON_WORK, 1u)                                                                                               \
-    part_(FILL_WORK, 1u)                                                                                               \
-    part_(GLYPH_TABLES, 1u)                                                                                            \
-    part_(GLYPH_CELLS, 3u)                                                                                             \
-    part_(GLYPH_MASKS, 1u)                                                                                             \
-    part_(GLYPH_WORK, 1u)                                                                                              \
-    part_(FACES, 8u)                                                                                                   \
-    part_(CONTROLS, 1u)                                                                                                \
-    part_(BEAD, 3u)                                                                                                    \
-    part_(BUSY, 2u)                                                                                                    \
-    part_(STAGES, 1u)                                                                                                  \
-    part_(LATTICE, 8u)                                                                                                 \
-    part_(BASE_TILES, 1u)                                                                                              \
-    GUI_BLOCK_PARTS_OWN(part_)
+#define GUI_BLOCK_PARTS(part_)                                                                                         \
+    part_(FRAMES, 2u) part_(BACKGROUND, 2u) part_(PREFERENCES, 1u) part_(PREFERENCES_GROUND, 2u) part_(DIALOG, 1u)     \
+        part_(DIALOG_GROUND, 2u) part_(BASE_RETAINED, 1u) part_(WORDMARK_UNDER, 1u) part_(WORDMARK_NAME, 1u)           \
+            part_(WORDMARK_FLIGHT, 1u) part_(WORDMARK_WORK, 1u) part_(ICONS, 2u) part_(ICON_COVERS, 1u)                \
+                part_(ICON_WORK, 1u) part_(FILL_WORK, 1u) part_(GLYPH_TABLES, 1u) part_(GLYPH_CELLS, 3u)               \
+                    part_(GLYPH_MASKS, 1u) part_(GLYPH_WORK, 1u) part_(FACES, 8u) part_(CONTROLS, 1u) part_(BEAD, 3u)  \
+                        part_(BUSY, 2u) part_(STAGES, 1u) part_(LATTICE, 8u) part_(BASE_TILES, 1u)                     \
+                            GUI_BLOCK_PARTS_OWN(part_)
 #define GUI_BLOCK_PART_NAMED(name_, segments_) GUI_BLOCK_##name_,
 enum
 {

@@ -114,7 +114,7 @@ LatticeSlot *lattice_slot(embed_u32 slot);
 embed_u32 lattice_position(embed_u32 slot, double width, double height);
 
 // where the loop is at `seconds`
-LatticeStageAt *lattice_stage(double seconds);
+LatticeStageAt lattice_stage(double seconds);
 
 // the shades made from `pens`. Each blends the two pens on either side of its disorder, by where it is between them. Its
 // radius is LATTICE_FITS of theirs

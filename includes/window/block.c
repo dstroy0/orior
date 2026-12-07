@@ -211,8 +211,8 @@ void gui_block_part_given(const GuiBlockPartCfg *args)
     }
 }
 
-// the three segments of the framebuffers, committed as far as a window `width` by `height` draws. The result is 1, or
-// 0 where the block has no pages or the window passes a segment
+// the four segments of the framebuffers and the ground, committed as far as a window `width` by `height` draws. The
+// result is 1, or 0 where the block has no pages or the window passes a segment
 EMBED_INLINE int block_framebuffer_committed(const GuiBlockFramebufferCfg *args)
 {
     const unsigned long long window =
@@ -222,6 +222,8 @@ EMBED_INLINE int block_framebuffer_committed(const GuiBlockFramebufferCfg *args)
            (EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_FRAMES, .segment = 1u,
                        .bytes = window) != NULL) &&
            (EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_BACKGROUND, .segment = 0u,
+                       .bytes = window) != NULL) &&
+           (EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_BACKGROUND, .segment = 1u,
                        .bytes = window) != NULL);
 }
 

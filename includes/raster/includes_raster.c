@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// includes_raster.c: the pixels the window draws and all that is drawn into them. Every blend is of bytes in the
-// colors' own space, a share from 0 to 255 of the color over what is there, as the page blends its colors, two channels
-// at a time in one word; a pixel drawn is left opaque. A dot is put down as the page's shader puts the lattice's down:
-// each pixel's share of it read in one step from how far the pixel's middle is from the dot's edge, and the result
-// dithered by a 4 by 4 ordered threshold below one level of 255, so a share between two levels is put down as both
+// includes_raster.c: the pixels that the window draws, and all that the code draws into them. Each blend mixes bytes
+// in the colors' own space. The share is from 0 to 255 of the color over what is there, as the page blends its colors.
+// A blend works on two channels at a time in one word, and a pixel that it draws stays opaque.
+//
+// A dot goes down as the page's shader puts down the lattice's dots. Each pixel's share comes in one step from the
+// distance of the pixel's middle to the dot's edge. A 4 by 4 ordered threshold below one level of 255 dithers the
+// result. Thus a share between two levels goes down as both
 #include "raster.h"
 
 #include "../arith/arith.h"
@@ -1567,5 +1569,85 @@ void gui_raster_dot(const GuiRasterColorCfg *args)
             step += 2 * RASTER_DOT_ONE_SQUARED;
             at += 1;
         }
+    }
+}
+
+unsigned int gui_raster_stamp_made(const GuiRasterStampCfg *args)
+{
+    // the square about the dot, as gui_raster_dot takes it, about a center in the pixel at 0, 0. Its sides are a few
+    // pixels, far inside an int
+    const float reach = args->radius_f32 + 1.0f;
+    const int left = (int)arith_floor_f32(args->x_f32 - reach);
+    const int top = (int)arith_floor_f32(args->y_f32 - reach);
+    const int right = (int)arith_ceil_f32(args->x_f32 + reach);
+    const int bottom = (int)arith_ceil_f32(args->y_f32 + reach);
+    // the center and the edge in 16.16 fixed point, as gui_raster_dot holds them
+    const embed_i64 center_x = (embed_i64)(args->x_f32 * 65536.0f);
+    const embed_i64 center_y = (embed_i64)(args->y_f32 * 65536.0f);
+    const embed_i64 edge = (embed_i64)((args->radius_f32 + 0.5f) * 65536.0f);
+    const embed_i64 edge_squared = edge * edge;
+    unsigned int count = 0u;
+    for (int row = top; row <= bottom; row += 1)
+    {
+        const embed_i64 down = ((embed_i64)row * 65536) + 32768 - center_y;
+        for (int column = left; column <= right; column += 1)
+        {
+            const embed_i64 across = ((embed_i64)column * 65536) + 32768 - center_x;
+            const embed_i64 distance_squared = (across * across) + (down * down);
+            // a pixel at or past the edge takes no cover from a dot of the radius or of any less
+            if (distance_squared >= edge_squared)
+            {
+                continue;
+            }
+            if (count < args->capacity)
+            {
+                // The place is a few pixels from the center, inside a signed char. The root of the exact 32.32
+                // square is the distance in 16.16, as gui_raster_dot truncates it. It is below the edge, which 32
+                // bits hold
+                args->pixels_out[count] =
+                    (GuiRasterStampPixel){(signed char)column, (signed char)row,
+                                          (unsigned int)(embed_i64)arith_root((double)distance_squared)};
+            }
+            count += 1u;
+        }
+    }
+    return count;
+}
+
+void gui_raster_stamp(const GuiRasterStampCfg *args)
+{
+    const unsigned int ink = GUI_ALPHA_OF(args->color);
+    const GuiRect whole = EMBED_CALL(raster_rect, GuiRasterCtx, .raster_read = args->raster);
+    if (ink == 0u)
+    {
+        return;
+    }
+    // the edge in 16.16 fixed point, as gui_raster_dot holds it
+    const embed_i64 edge = (embed_i64)((args->radius_f32 + 0.5f) * 65536.0f);
+    for (unsigned int at = 0u; at < args->count; at += 1u)
+    {
+        const GuiRasterStampPixel *const pixel = &args->pixels[at];
+        const int column = args->column + pixel->across;
+        const int row = args->row + pixel->down;
+        if ((column < whole.x) || (row < whole.y) || (column >= whole.x + whole.width) ||
+            (row >= whole.y + whole.height))
+        {
+            continue;
+        }
+        const embed_i64 inside = edge - (embed_i64)pixel->distance;
+        if (inside <= 0)
+        {
+            continue;
+        }
+        // the pixel lies on the raster: its coordinates are not negative
+        GuiColor *const on = &args->raster->pixels[((unsigned int)row * args->raster->width) + (unsigned int)column];
+        const GuiColor ground = *on;
+        *on =
+            GUI_RGB(EMBED_CALL(raster_dot_level, GuiRasterDotCtx, .color = GUI_RED_OF(args->color),
+                               .background = GUI_RED_OF(ground), .ink = ink, .inside = inside, .x = column, .y = row),
+                    EMBED_CALL(raster_dot_level, GuiRasterDotCtx, .color = GUI_GREEN_OF(args->color),
+                               .background = GUI_GREEN_OF(ground), .ink = ink, .inside = inside, .x = column, .y = row),
+                    EMBED_CALL(raster_dot_level, GuiRasterDotCtx, .color = GUI_BLUE_OF(args->color),
+                               .background = GUI_BLUE_OF(ground), .ink = ink, .inside = inside, .x = column, .y = row));
     }
 }

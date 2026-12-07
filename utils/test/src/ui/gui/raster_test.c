@@ -1,8 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// raster_test.c: the raster's check: a raster made is clear, a fill colors its rectangle and nothing about it, is
-// clipped to the raster and blends by its alpha, a mask blends by its coverage inside the clip, two rectangles meet in
-// their overlap, a rounded fill leaves its corners short, a line colors its ends and a dot is soft-edged
+// raster_test.c: the raster's check. A raster made is clear. A fill colors its rectangle and nothing about it, stops at
+// the raster's sides and blends by its alpha. A mask blends by its coverage inside the clip. Two rectangles meet in
+// their overlap, and a round fill leaves its corners short.
+//
+// A line colors its ends, and a dot has a soft edge. A stamp draws a dot to the same pixels as the dot itself
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/raster/raster.h"
 #include "../../../../../includes/window/block.h"
@@ -15,6 +17,60 @@ static void row_positioned(GuiRaster *raster, const unsigned char *cover, unsign
 static unsigned int red_of(GuiColor color)
 {
     return (color >> 16u) & 0xffu;
+}
+
+// The stamps of a dot at each quarter place of its center, made for the largest radius. Each draws a dot of each
+// radius to the same pixels as the dot drawn whole at that place, over a ground of mixed pixels
+static void stamps_checked(void)
+{
+    const float radii[5] = {0.5f, 0.563f, 0.64f, 0.716f, 2.0f};
+    GuiRaster whole_dots;
+    GuiRaster stamped_dots;
+    cli_check(
+        EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &whole_dots, .width = 12u, .height = 12u) &&
+            EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &stamped_dots, .width = 12u, .height = 12u),
+        "two rasters for the stamps are made");
+    const unsigned long long bytes = (unsigned long long)whole_dots.width * whole_dots.height * sizeof(GuiColor);
+    unsigned int same = 1u;
+    for (unsigned int place = 0u; place < 16u; place += 1u)
+    {
+        GuiRasterStampPixel pixels[81];
+        // a quarter step is a small whole number over 4, which a float holds
+        const float x = (float)(place % 4u) / 4.0f;
+        const float y = (float)(place / 4u) / 4.0f;
+        const unsigned int count = EMBED_CALL(gui_raster_stamp_table.made, GuiRasterStampCfg, .x_f32 = x, .y_f32 = y,
+                                              .radius_f32 = 2.0f, .pixels_out = pixels, .capacity = 81u);
+        same &= (count <= 81u) ? 1u : 0u;
+        for (unsigned int radius = 0u; (radius < 5u) && (count <= 81u); radius += 1u)
+        {
+            for (unsigned int ground = 0u; ground < 2u; ground += 1u)
+            {
+                const GuiColor under = (ground == 0u) ? GUI_RGB(0x10u, 0x20u, 0x30u) : GUI_RGB(0x90u, 0x40u, 0xc0u);
+                EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &whole_dots,
+                           .rect = (GuiRect){0, 0, 12, 12}, .color = under);
+                EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &stamped_dots,
+                           .rect = (GuiRect){0, 0, 12, 12}, .color = under);
+                const GuiColor color = GUI_RGBA(0xe0u, 0x70u + (place * 8u), 0x18u, 0x40u + (radius * 40u));
+                // the dot at 5, 6 and at the raster's corner, so that its stamp also crosses the raster's sides
+                EMBED_CALL(gui_raster_color.dot, GuiRasterColorCfg, .raster = &whole_dots, .x_f32 = 5.0f + x,
+                           .y_f32 = 6.0f + y, .radius_f32 = radii[radius], .color = color);
+                EMBED_CALL(gui_raster_color.dot, GuiRasterColorCfg, .raster = &whole_dots, .x_f32 = 0.0f + x,
+                           .y_f32 = 11.0f + y, .radius_f32 = radii[radius], .color = color);
+                EMBED_CALL(gui_raster_stamp_table.draw, GuiRasterStampCfg, .raster = &stamped_dots, .color = color,
+                           .column = 5, .row = 6, .radius_f32 = radii[radius], .pixels = pixels, .count = count);
+                EMBED_CALL(gui_raster_stamp_table.draw, GuiRasterStampCfg, .raster = &stamped_dots, .color = color,
+                           .column = 0, .row = 11, .radius_f32 = radii[radius], .pixels = pixels, .count = count);
+                same &=
+                    (memor.cmp(&(MemoriaCfg){.src = whole_dots.pixels, .other = stamped_dots.pixels, .bytes = bytes}) ==
+                     0)
+                        ? 1u
+                        : 0u;
+            }
+        }
+    }
+    cli_check(same, "a stamp draws a dot of each radius to the same pixels as the dot drawn whole at its place");
+    whole_dots.pixels = NULL;
+    stamped_dots.pixels = NULL;
 }
 
 // a row of coverage stretched between two places: positioned one pixel to one byte, spread, squeezed and on fractions
@@ -64,8 +120,7 @@ static void rows_checked(void)
     raster.height = 0u;
 }
 
-// a picture with its own alpha: masks positioned over it save it straight, and it is positioned by its alpha and an
-// opacity
+// a picture with its own alpha: masks over it save it straight, and it goes down by its alpha and an opacity
 static void pictures_checked(void)
 {
     const GuiColor under = GUI_RGB(0u, 0u, 0u);
@@ -125,7 +180,7 @@ static void pictures_checked(void)
     picture.height = 0u;
 }
 
-// a row stretched to coverage and that coverage positioned, as a stage of a movement is made and blitted
+// a row stretched to coverage and that coverage put down, as the code makes and blits a stage of a movement
 static void row_positioned(GuiRaster *raster, const unsigned char *cover, unsigned int width, int left, int right,
                            int y, GuiColor color)
 {
@@ -170,8 +225,8 @@ int program_main(int word_count, char **words)
                .color = GUI_RGBA(0xffu, 0xffu, 0xffu, 0x80u));
     cli_check(red_of(raster.pixels[0]) == 0x80u, "a half-clear white over black is mid gray");
 
-    // every blend is exact: each channel the color's share of 255 over the ground's rest, rounded, over every ground
-    // value, color value and share, the three channels given different values at once
+    // Every blend is exact: each channel is the color's share of 255 over the ground's rest, rounded. That holds over
+    // every ground value, color value and share, with different values in the three channels at once
     unsigned long long wrong = 0ULL;
     for (unsigned int under = 0u; under < 256u; under += 1u)
     {
@@ -250,7 +305,7 @@ int program_main(int word_count, char **words)
     cli_check((raster.pixels[1u] != 0xffffffffu) && (raster.pixels[1u] != 0xff000000u),
               "a corner cut blends along the arc");
 
-    // a corner cut to a ground raster takes that raster's pixel, with a color over it where one is given
+    // a corner cut to a ground raster takes that raster's pixel, with a color over it where the call has one
     GuiRaster under;
     cli_check(EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &under, .width = 8u, .height = 4u,
                          .part = GUI_BLOCK_FRAMES, .segment = 1u),
@@ -343,8 +398,8 @@ int program_main(int word_count, char **words)
                .radius_f32 = 1.0f, .color = white);
     cli_check(raster.pixels[0] == 0xff000000u, "a dot off the raster draws nothing");
 
-    // lanes positioned: a pixel whose rest is 0 takes the ink whole, one whose rest is 255 saves its ground, one
-    // between takes its share; nothing is positioned outside the clip
+    // Lanes put down: a pixel whose rest is 0 takes the ink whole, and one whose rest is 255 saves its ground. One
+    // between takes its share, and nothing goes down outside the clip
     const unsigned int lanes_red_blue[4] = {(0x10u << 16u) * 255u + 0x30u * 255u + 0x00800080u, 0x00800080u,
                                             (0x10u << 16u) * 128u + 0x30u * 128u + 0x00800080u, 0x00800080u};
     const unsigned int lanes_green[4] = {0x20u * 255u + 0x80u, 0x80u, 0x20u * 128u + 0x80u, 0x80u};
@@ -378,7 +433,7 @@ int program_main(int word_count, char **words)
     cli_check((raster.pixels[1u] != 0xff000000u) && (red_of(raster.pixels[1u]) == ((raster.pixels[1u] >> 8u) & 0xffu)),
               "and the grain's white where its tile gives it");
 
-    // a pane on the table: its tint inside the arcs, the table's outside, the ink thickening between
+    // a pane on the table: its tint inside the arcs, the table's outside, and the ink thicker between
     const GuiUnder plain_table = {NULL, GUI_RGBA(0x00u, 0x00u, 0xffu, 0x40u), NULL, 0u, black};
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &raster, .rect = whole, .color = white);
     EMBED_CALL(gui_raster_rect_radius_background.pane, GuiRasterRectRadiusBackgroundCfg, .raster = &raster,
@@ -457,6 +512,7 @@ int program_main(int word_count, char **words)
     raster.height = 0u;
     cli_check(raster.pixels == NULL, "a raster given back holds no pixels");
     rows_checked();
+    stamps_checked();
     pictures_checked();
     // the arcs read from their tables are the distance from each pixel's middle to the arc, at every reach a frame uses
     int arcs_right = 1;

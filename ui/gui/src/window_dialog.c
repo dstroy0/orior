@@ -6,7 +6,7 @@
 // (thread.c)
 #include "../../cli/src/machine/reach.h"
 #include "../../cli/src/messages/messages.h"
-#include "window.h"
+#include "window_internal.h"
 
 typedef struct
 {
@@ -105,7 +105,9 @@ void gui_window_dialog_resize(const GuiWindowWidthCfg *args)
         if (!EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &window->dialog_raster, .width = max_width,
                         .height = max_height, .part = GUI_BLOCK_DIALOG) ||
             !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &window->dialog_ground_raster,
-                        .width = max_width, .height = max_height, .part = GUI_BLOCK_DIALOG_GROUND))
+                        .width = max_width, .height = max_height, .part = GUI_BLOCK_DIALOG_GROUND) ||
+            !EMBED_CALL(gui_block_raster.init, GuiBlockRasterCfg, .raster = &window->dialog_ground_next,
+                        .width = max_width, .height = max_height, .part = GUI_BLOCK_DIALOG_GROUND, .segment = 1u))
         {
             return;
         }
@@ -119,9 +121,13 @@ void gui_window_dialog_resize(const GuiWindowWidthCfg *args)
     window->dialog_raster.height = height;
     window->dialog_ground_raster.width = width;
     window->dialog_ground_raster.height = height;
+    window->dialog_ground_next.width = width;
+    window->dialog_ground_next.height = height;
+    EMBED_CALL(window_ground_settled, GuiWindowCtx, .ground = &window->dialog_ground);
     (void)EMBED_CALL(gui_background_raster.layout, GuiBackgroundRasterCfg, .now_ms = cli_clock_milliseconds(),
-                     .background_fill = &window->dialog_ground, .raster = &window->dialog_ground_raster, .width = width,
-                     .height = height, .scale = args->system_scale, .palette = window->palette);
+                     .background_fill = &window->dialog_ground, .raster = &window->dialog_ground_raster,
+                     .raster_next = &window->dialog_ground_next, .width = width, .height = height,
+                     .scale = args->system_scale, .palette = window->palette);
 }
 
 void gui_window_dialog_hits(const GuiWindowHitsCfg *args)
@@ -164,7 +170,7 @@ void gui_window_dialog_draw(const GuiWindowCfg *args)
         return;
     }
     // the lattice under the panes where the window positioned it at the dialog's size, else the deep color
-    const GuiRaster *const ground = &window->dialog_ground_raster;
+    const GuiRaster *const ground = &window->dialog_ground.raster;
     const int positioned = window->dialog_ground.positioned && (ground->pixels != NULL) &&
                            (ground->width == window->dialog_raster.width) &&
                            (ground->height == window->dialog_raster.height);

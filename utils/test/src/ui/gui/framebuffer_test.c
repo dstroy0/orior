@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// framebuffer_test.c: the framebuffer's check: the rasters are made clear on their boundaries with capacity for the
-// largest monitor and no more, resized where they are, refused past their capacity, flipped between the two while the
-// ground stays, and counted to their owner until they are given back
+// framebuffer_test.c: the framebuffer's check. The block makes the rasters clear on their boundaries, with capacity
+// for the largest monitor and no further. A fit sizes them where they are and refuses a size past their capacity. A
+// flip goes between the two framebuffers while the ground stays. No owner counts their pages until the free gives them
+// back
 #include "../../../../../includes/window/block.h"
 #include "../cli/cli_check.h"
 
@@ -55,8 +56,10 @@ int program_main(int word_count, char **words)
     cli_check(framebuffer.raster[1].positioned == capacity, "the second framebuffer is the second segment");
     cli_check(framebuffer.raster[0].pages_bytes == (2ULL * capacity), "the two lie in pages of twice the capacity");
     cli_check((framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND].pages == framebuffer.background_pages) &&
-                  (framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND].pages_bytes == capacity),
-              "the ground lies in pages of its own, of the capacity");
+                  (framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND].pages_bytes == (2ULL * capacity)) &&
+                  (framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND_NEXT].pages == framebuffer.background_pages) &&
+                  (framebuffer.raster[GUI_FRAMEBUFFER_BACKGROUND_NEXT].positioned == capacity),
+              "the ground's two rasters lie in pages of their own, of twice the capacity, the next one second");
     cli_check(owner_bytes() == 0ULL, "the pages are the block's and count to no owner");
 
     GuiRaster *const first = &framebuffer.raster[0];

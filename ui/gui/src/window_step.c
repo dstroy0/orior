@@ -527,6 +527,7 @@ static void window_step_called(const GuiWindowCfg *args)
                                                   .table_read = &gui_changes_table)) ||
                       window->pending;
     EMBED_CALL(window_runs_ended_step, GuiWindowCtx, .window = window);
+    EMBED_CALL(window_ground_step, GuiWindowCtx, .window = window);
     // the edits that a server asked the window to write, taken and written into the tree's views
     {
         char why[CLI_ERR_MSG_MAX_LEN];
