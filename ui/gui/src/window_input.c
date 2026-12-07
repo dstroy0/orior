@@ -170,10 +170,20 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
                    .pane = foot ? EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window)
                                 : EMBED_CALL(window_pane, GuiWindowCtx, .window = window),
                    .which = hit->index, .root = cli_command_line_root(), .save_all = window_save_all,
-                   .file_reread = window_file_reread, .context = window);
+                   .file_reread = window_file_reread, .command_run = window_pane_command, .context = window);
         window->pending = 1;
         break;
     }
+    case CLI_HIT_DEFINITIONS_ACTION:
+        // the Definitions pane's head action run: its field takes the keys, or Write runs its command
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
+        EMBED_CALL(gui_pane.action, GuiPaneCfg,
+                   .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
+                   .pane = &window->definitions_pane, .which = hit->index, .root = cli_command_line_root(),
+                   .save_all = window_save_all, .file_reread = window_file_reread, .command_run = window_pane_command,
+                   .context = window);
+        window->pending = 1;
+        break;
     case CLI_HIT_PANE_ROW:
     case CLI_HIT_FOOT_ROW: {
         // the pane's row pressed: the file it opens, where it opens one
@@ -934,8 +944,10 @@ static void window_press(const GuiInputHandlerCfg *args)
     }
     GuiWindowHit pressed = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = input->x, .y = input->y, .hit = &pressed);
-    // a press anywhere takes the keys from the displayed pane's field; the field's own action takes them back
+    // a press anywhere takes the keys from the displayed pane's field and the Definitions pane's field. The field's own
+    // action takes them back
     EMBED_CALL(window_pane, GuiWindowCtx, .window = window)->keys = 0;
+    window->definitions_pane.keys = 0;
     // A press on the map goes to that part of the text, and can begin the slider's drag. The top comes from what the
     // map shows
     unsigned long long top = 0ULL;
@@ -1535,7 +1547,8 @@ static void window_text(const GuiInputHandlerCfg *args)
         window->pending = 1;
         return;
     }
-    // the displayed pane's field, the side's or the foot's, takes the text while it has the keys
+    // the displayed pane's field, the side's, the foot's or the Definitions pane's, takes the text while it has the
+    // keys
     if (EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .text = args->input->text,
@@ -1543,7 +1556,11 @@ static void window_text(const GuiInputHandlerCfg *args)
         EMBED_CALL(gui_pane.text, GuiPaneCfg,
                    .table = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .text = args->input->text,
-                   .length = args->input->size, .root = cli_command_line_root()))
+                   .length = args->input->size, .root = cli_command_line_root()) ||
+        EMBED_CALL(gui_pane.text, GuiPaneCfg,
+                   .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
+                   .pane = &window->definitions_pane, .text = args->input->text, .length = args->input->size,
+                   .root = cli_command_line_root()))
     {
         window->pending = 1;
         return;

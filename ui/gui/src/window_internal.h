@@ -365,6 +365,8 @@ void window_tabs_close(const GuiWindowCtx *args);
 void window_tab_save(const GuiWindowCtx *args);
 void window_tabs_save(const GuiWindowCtx *args);
 void window_save_all(void *context);
+// the command `name` of the menus run for a pane with its `count` `words`: 1 where it ran
+int window_pane_command(void *context, const char *name, const char *const *words, unsigned int count);
 void window_file_reread(void *context, const char *path);
 int window_place_go(const GuiWindowCtx *args);
 void window_file_open(const GuiWindowCtx *args);

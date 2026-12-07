@@ -4,8 +4,9 @@
 // Each function of the source gets a case that shows what it does. The source:
 // ui/cli/src/editor/definitions.c
 //
-// A file's rows start with its type's forms. In a file of the bridge's folder, the bridge of the key under the cursor
-// comes after them. The rows read the tree's own oracle tables and bridge
+// A file's rows start with its type's forms. In a file of the bridge's folder, a .klq or a .klm, the bridge of the key
+// on the cursor's line comes after them. While the search has text, the rows are the keys that hold it. The rows read
+// the tree's own oracle tables and bridge
 #include "ui/cli/src/command_line/pool.h"
 #include "ui/cli/src/editor/bridge.h"
 #include "ui/cli/src/editor/definitions.h"
@@ -16,6 +17,12 @@
 static const char s_key[] = "check:definitions";
 
 static const char s_map_text[] = "klm cu\nkey word_copy word_copy\n";
+
+static const char s_type_text[] = "klm cu\nkey lane_body lane_body\ntype lane_body nop\n";
+
+static const char s_klq_text[] = "klq Lstar\nkey word_copy\npair word_copy thread_idx_x\nopen 0\n";
+
+static const char s_rules_text[] = "krs cu\nform word_copy to from = {to} = {from};\n";
 
 static char s_root[CLI_PATH_MAX_LEN];
 
@@ -79,6 +86,7 @@ void tearDown(void)
 {
     EMBED_CALL(cli_view_table.close, CliViewCfg, .key = s_key);
     EMBED_CALL(cli_document.release, CliDocumentCfg, .key = s_key);
+    EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
     (void)EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = s_root, .key = NULL, .path = NULL);
 }
 
@@ -99,13 +107,92 @@ void test_a_files_rows_start_with_its_types_name_and_its_forms(void)
     TEST_ASSERT_TRUE(row.line > 0ULL);
 }
 
-void test_a_file_outside_the_bridges_folder_has_no_bridge(void)
+void test_a_ruleset_outside_the_bridges_folder_has_no_bridge(void)
 {
-    opened(s_map_text, "x/cu.klm", 1ULL, 6ULL);
-    TEST_ASSERT_TRUE(read_for("x/cu.klm", 0));
+    opened(s_rules_text, "x/cu.krs", 1ULL, 6ULL);
+    (void)read_for("x/cu.krs", 0);
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
     CliDefinitionsRow row;
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
                            row_found(CLI_DEFINITIONS_KEY, NULL, &row));
+}
+
+void test_a_map_outside_the_bridges_folder_shows_the_bridge_of_its_key(void)
+{
+    opened(s_map_text, "x/cu.klm", 1ULL, 0ULL);
+    TEST_ASSERT_TRUE(read_for("x/cu.klm", 0));
+    TEST_ASSERT_EQUAL_STRING("word_copy", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
+    CliDefinitionsRow row;
+    TEST_ASSERT_LESS_THAN_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
+                               row_found(CLI_DEFINITIONS_KEY, "word_copy", &row));
+}
+
+void test_a_klq_line_gives_the_key_of_the_key_line_above_it(void)
+{
+    opened(s_klq_text, CLI_BRIDGE_DIR "/Lstar.klq", 3ULL, 0ULL);
+    TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/Lstar.klq", 0));
+    TEST_ASSERT_EQUAL_STRING("word_copy", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
+    opened(s_klq_text, CLI_BRIDGE_DIR "/Lstar.klq", 2ULL, 0ULL);
+    TEST_ASSERT_FALSE(read_for(CLI_BRIDGE_DIR "/Lstar.klq", 0));
+    TEST_ASSERT_EQUAL_STRING("word_copy", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
+    opened(s_klq_text, CLI_BRIDGE_DIR "/Lstar.klq", 0ULL, 0ULL);
+    TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/Lstar.klq", 0));
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
+}
+
+void test_a_type_line_of_a_map_gives_its_names_key_and_its_notes(void)
+{
+    opened(s_type_text, CLI_BRIDGE_DIR "/cu.klm", 2ULL, 0ULL);
+    TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
+    TEST_ASSERT_EQUAL_STRING("lane_body", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
+    const unsigned int count = EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u);
+    CliDefinitionsRow row;
+    const unsigned int key = row_found(CLI_DEFINITIONS_KEY, "lane_body", &row);
+    TEST_ASSERT_LESS_THAN_UINT(count, key);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_definitions.row, CliDefinitionsCfg, .at = key + 1u, .row = &row));
+    TEST_ASSERT_EQUAL_UINT(CLI_DEFINITIONS_NOTE, row.kind);
+    TEST_ASSERT_EQUAL_STRING("no pairs", row.text);
+    const unsigned int map = row_found(CLI_DEFINITIONS_MAP, "cu", &row);
+    TEST_ASSERT_LESS_THAN_UINT(count, map);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_definitions.row, CliDefinitionsCfg, .at = map + 1u, .row = &row));
+    TEST_ASSERT_EQUAL_UINT(CLI_DEFINITIONS_NOTE, row.kind);
+    TEST_ASSERT_EQUAL_UINT(2u, row.depth);
+}
+
+void test_an_entry_of_a_ruleset_gives_its_second_word(void)
+{
+    opened(s_rules_text, CLI_BRIDGE_DIR "/cu.krs", 1ULL, 30ULL);
+    TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.krs", 0));
+    TEST_ASSERT_EQUAL_STRING("word_copy", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
+    CliDefinitionsRow row;
+    TEST_ASSERT_LESS_THAN_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
+                               row_found(CLI_DEFINITIONS_KEY, "word_copy", &row));
+}
+
+void test_the_search_lists_the_keys_that_hold_its_text_with_their_tally(void)
+{
+    opened(s_map_text, CLI_BRIDGE_DIR "/cu.klm", 1ULL, 0ULL);
+    TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
+    EMBED_CALL(cli_definitions.type, CliDefinitionsCfg, .text = "WORD_CO", .length = 7ULL);
+    char query[CLI_DEFINITIONS_QUERY];
+    TEST_ASSERT_EQUAL_UINT64(7ULL, EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query));
+    TEST_ASSERT_EQUAL_STRING("WORD_CO", query);
+    TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
+    const unsigned int count = EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u);
+    CliDefinitionsRow row;
+    TEST_ASSERT_EQUAL_UINT(0u, row_found(CLI_DEFINITIONS_HEAD, CLI_BRIDGE_DIR "/Lstar.klq", &row));
+    const unsigned int listed = row_found(CLI_DEFINITIONS_LISTED, "word_copy", &row);
+    TEST_ASSERT_LESS_THAN_UINT(count, listed);
+    TEST_ASSERT_EQUAL_STRING("1 pairs, 1 open, 0 closed", row.aside);
+    TEST_ASSERT_EQUAL_STRING(CLI_BRIDGE_DIR "/Lstar.klq", row.path);
+    TEST_ASSERT_EQUAL_UINT(count, row_found(CLI_DEFINITIONS_FORM, NULL, &row));
+    EMBED_CALL(cli_definitions.erase, CliDefinitionsCfg, .at = 0u);
+    TEST_ASSERT_EQUAL_UINT64(6ULL, EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query));
+    EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
+    TEST_ASSERT_EQUAL_UINT64(0ULL, EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query));
+    TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
+    TEST_ASSERT_LESS_THAN_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
+                               row_found(CLI_DEFINITIONS_KEY, "word_copy", &row));
 }
 
 void test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor(void)
@@ -137,11 +224,11 @@ void test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor(void)
     TEST_ASSERT_EQUAL_STRING(CLI_BRIDGE_DIR "/cu.krs", row.path);
 }
 
-void test_a_word_that_is_no_key_shows_the_type_alone(void)
+void test_a_line_that_names_no_key_shows_the_type_alone(void)
 {
-    opened(s_map_text, CLI_BRIDGE_DIR "/cu.klm", 1ULL, 1ULL);
+    opened(s_map_text, CLI_BRIDGE_DIR "/cu.klm", 0ULL, 1ULL);
     TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
-    TEST_ASSERT_EQUAL_STRING("key", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
+    TEST_ASSERT_EQUAL_STRING("", EMBED_CALL(cli_definitions.word, CliDefinitionsCfg, .at = 0u));
     CliDefinitionsRow row;
     TEST_ASSERT_EQUAL_UINT(EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
                            row_found(CLI_DEFINITIONS_KEY, NULL, &row));
@@ -149,13 +236,15 @@ void test_a_word_that_is_no_key_shows_the_type_alone(void)
                                row_found(CLI_DEFINITIONS_HEAD, "klm", &row));
 }
 
-void test_the_rows_stay_for_the_same_word_unless_read_again(void)
+void test_the_rows_stay_for_the_same_key_unless_read_again(void)
 {
     opened(s_map_text, CLI_BRIDGE_DIR "/cu.klm", 1ULL, 6ULL);
     TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
     TEST_ASSERT_FALSE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
     TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 1));
     opened(s_map_text, CLI_BRIDGE_DIR "/cu.klm", 1ULL, 1ULL);
+    TEST_ASSERT_FALSE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
+    opened(s_map_text, CLI_BRIDGE_DIR "/cu.klm", 0ULL, 1ULL);
     TEST_ASSERT_TRUE(read_for(CLI_BRIDGE_DIR "/cu.klm", 0));
 }
 

@@ -184,6 +184,12 @@ int cli_command_job_start(const CliCommandJobCfg *args)
     return 1;
 }
 
+int cli_command_job_runs(const CliCommandJobCfg *args)
+{
+    (void)args;
+    return EMBED_ATOMIC_LOAD(&s_command_job.running) != 0u;
+}
+
 void cli_command_job_waited(void)
 {
     if (s_command_job.started)

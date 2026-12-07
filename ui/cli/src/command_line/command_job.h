@@ -25,6 +25,8 @@ int cli_command_job_is(const CliCommandJobCfg *args);
 int cli_command_job_start(const CliCommandJobCfg *args);
 // the wait for the job of the last command, before the window ends
 void cli_command_job_waited(void);
+// 1 while the job of a command runs, else 0
+int cli_command_job_runs(const CliCommandJobCfg *args);
 
 struct CliCommandJobCfg
 {
@@ -39,11 +41,13 @@ typedef struct
 {
     int (*is)(const CliCommandJobCfg *args);
     int (*start)(const CliCommandJobCfg *args);
+    int (*runs)(const CliCommandJobCfg *args);
 } CliCommandJobNs;
-EMBED_TABLE_LAYOUT(CliCommandJobNs, is, start);
+EMBED_TABLE_LAYOUT(CliCommandJobNs, is, start, runs);
 EMBED_TABLE_STORAGE CliCommandJobNs cli_command_job EMBED_UNUSED = {
     .is = cli_command_job_is,
     .start = cli_command_job_start,
+    .runs = cli_command_job_runs,
 };
 
 #endif

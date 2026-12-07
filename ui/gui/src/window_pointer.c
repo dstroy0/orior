@@ -634,13 +634,21 @@ void window_hit_read(const GuiWindowCtx *args)
         }
         return;
     }
-    // the Definitions pane's column takes every press on it, and a press on a row is the row's
+    // the Definitions pane's column takes every press on it. A press on its head is the head's action, and a press on
+    // a row is the row's
     const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
     if ((definitions != NULL) &&
         EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.definitions, .x = x, .y = y))
     {
-        if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = definitions, .pane_read = &window->definitions_pane,
-                       .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
+        input->index =
+            EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = definitions, .pane_read = &window->definitions_pane,
+                       .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
+        if (input->index != 0u)
+        {
+            input->hit = CLI_HIT_DEFINITIONS_ACTION;
+        }
+        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = definitions, .pane_read = &window->definitions_pane,
+                            .frame = &window->frame, .x = x, .y = y, .row_pointer = &input->index))
         {
             input->hit = CLI_HIT_DEFINITIONS_ROW;
         }
@@ -799,7 +807,7 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
     GuiWindowHit hit = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y, .hit = &hit);
     // each hit's shape, the arrow for a hit not named
-    static const unsigned char s_hit_shapes[CLI_HIT_DEFINITIONS_ROW + 1u] = {
+    static const unsigned char s_hit_shapes[CLI_HIT_DEFINITIONS_ACTION + 1u] = {
         [CLI_HIT_EDITOR] = GUI_POINTER_TEXT,
         [CLI_HIT_TERMINAL] = GUI_POINTER_TEXT,
         [CLI_HIT_QUICK_BOX] = GUI_POINTER_TEXT,
@@ -828,8 +836,9 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
         [CLI_HIT_STICKY] = GUI_POINTER_HAND,
         [CLI_HIT_BAR_TOOL] = GUI_POINTER_HAND,
         [CLI_HIT_DEFINITIONS_ROW] = GUI_POINTER_HAND,
+        [CLI_HIT_DEFINITIONS_ACTION] = GUI_POINTER_HAND,
     };
-    const unsigned int shape = (hit.hit <= CLI_HIT_DEFINITIONS_ROW) ? s_hit_shapes[hit.hit] : GUI_POINTER_ARROW;
+    const unsigned int shape = (hit.hit <= CLI_HIT_DEFINITIONS_ACTION) ? s_hit_shapes[hit.hit] : GUI_POINTER_ARROW;
     return ((shape == GUI_POINTER_ARROW) && window->busy.displayed) ? GUI_POINTER_BUSY : shape;
 }
 

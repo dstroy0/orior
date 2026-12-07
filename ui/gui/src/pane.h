@@ -99,7 +99,8 @@ typedef struct
 // GUI_PANE_OFF_ROWS, built as the menus' own rows. That is 1 where it has any, NULL where the table has no menu.
 //
 // An action that runs the tree's code saves every view first through `save_all` with `context`. An action that takes
-// the keys sets them on `pane`
+// the keys sets them on `pane`. An action that runs a command of the menus runs it through `command_run` with
+// `context`, with its `count` `words`, and that call gives 1 where the command ran
 struct GuiPaneTable
 {
     const char *tool;
@@ -209,6 +210,7 @@ struct GuiPaneCfg
     unsigned int event;
     void (*save_all)(void *context);
     void (*file_reread)(void *context, const char *path);
+    int (*command_run)(void *context, const char *name, const char *const *words, unsigned int count);
     void *context;
     const char *text;
     unsigned long long length;

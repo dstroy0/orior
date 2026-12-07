@@ -461,6 +461,12 @@ void window_save_all(void *context)
     EMBED_CALL(window_tabs_save, GuiWindowCtx, .window = (GuiWindow *)context);
 }
 
+int window_pane_command(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    return EMBED_CALL(window_command_run, GuiWindowCtx, .window = (GuiWindow *)context, .name = name, .words = words,
+                      .count = count) == 1;
+}
+
 // The view open on the file at `path` closed and the file opened again, its cursor where it was. The view reads the
 // file as the disk now has it, and the view on display before stays on display
 void window_file_reread(void *context, const char *path)

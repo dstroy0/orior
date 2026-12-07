@@ -143,7 +143,7 @@ void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
-    // the displayed pane's field, the side's or the foot's, takes the key while it has the keys
+    // the displayed pane's field, the side's, the foot's or the Definitions pane's, takes the key while it has the keys
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .name = name,
@@ -151,7 +151,11 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .name = name,
-                   .root = cli_command_line_root(), .save_all = window_save_all, .context = window))
+                   .root = cli_command_line_root(), .save_all = window_save_all, .context = window) ||
+        EMBED_CALL(gui_pane.key, GuiPaneCfg,
+                   .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
+                   .pane = &window->definitions_pane, .name = name, .root = cli_command_line_root(),
+                   .save_all = window_save_all, .context = window))
     {
         window->pending = 1;
         return;

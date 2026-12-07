@@ -12,10 +12,15 @@
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_files_rows_start_with_its_types_name_and_its_forms(void);
-extern void test_a_file_outside_the_bridges_folder_has_no_bridge(void);
+extern void test_a_ruleset_outside_the_bridges_folder_has_no_bridge(void);
+extern void test_a_map_outside_the_bridges_folder_shows_the_bridge_of_its_key(void);
+extern void test_a_klq_line_gives_the_key_of_the_key_line_above_it(void);
+extern void test_a_type_line_of_a_map_gives_its_names_key_and_its_notes(void);
+extern void test_an_entry_of_a_ruleset_gives_its_second_word(void);
+extern void test_the_search_lists_the_keys_that_hold_its_text_with_their_tally(void);
 extern void test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor(void);
-extern void test_a_word_that_is_no_key_shows_the_type_alone(void);
-extern void test_the_rows_stay_for_the_same_word_unless_read_again(void);
+extern void test_a_line_that_names_no_key_shows_the_type_alone(void);
+extern void test_the_rows_stay_for_the_same_key_unless_read_again(void);
 extern void test_a_file_with_no_type_table_has_no_rows(void);
 extern void test_no_view_gives_no_rows(void);
 
@@ -89,13 +94,23 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_files_rows_start_with_its_types_name_and_its_forms");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_file_outside_the_bridges_folder_has_no_bridge");
+      UnityPrint("  test_a_ruleset_outside_the_bridges_folder_has_no_bridge");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_map_outside_the_bridges_folder_shows_the_bridge_of_its_key");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_klq_line_gives_the_key_of_the_key_line_above_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_type_line_of_a_map_gives_its_names_key_and_its_notes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_entry_of_a_ruleset_gives_its_second_word");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_search_lists_the_keys_that_hold_its_text_with_their_tally");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_a_word_that_is_no_key_shows_the_type_alone");
+      UnityPrint("  test_a_line_that_names_no_key_shows_the_type_alone");
       UNITY_PRINT_EOL();
-      UnityPrint("  test_the_rows_stay_for_the_same_word_unless_read_again");
+      UnityPrint("  test_the_rows_stay_for_the_same_key_unless_read_again");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_with_no_type_table_has_no_rows");
       UNITY_PRINT_EOL();
@@ -107,13 +122,18 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/editor/test_definitions/test_definitions.c");
-  run_test(test_a_files_rows_start_with_its_types_name_and_its_forms, "test_a_files_rows_start_with_its_types_name_and_its_forms", 85);
-  run_test(test_a_file_outside_the_bridges_folder_has_no_bridge, "test_a_file_outside_the_bridges_folder_has_no_bridge", 102);
-  run_test(test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor, "test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor", 111);
-  run_test(test_a_word_that_is_no_key_shows_the_type_alone, "test_a_word_that_is_no_key_shows_the_type_alone", 140);
-  run_test(test_the_rows_stay_for_the_same_word_unless_read_again, "test_the_rows_stay_for_the_same_word_unless_read_again", 152);
-  run_test(test_a_file_with_no_type_table_has_no_rows, "test_a_file_with_no_type_table_has_no_rows", 162);
-  run_test(test_no_view_gives_no_rows, "test_no_view_gives_no_rows", 169);
+  run_test(test_a_files_rows_start_with_its_types_name_and_its_forms, "test_a_files_rows_start_with_its_types_name_and_its_forms", 93);
+  run_test(test_a_ruleset_outside_the_bridges_folder_has_no_bridge, "test_a_ruleset_outside_the_bridges_folder_has_no_bridge", 110);
+  run_test(test_a_map_outside_the_bridges_folder_shows_the_bridge_of_its_key, "test_a_map_outside_the_bridges_folder_shows_the_bridge_of_its_key", 120);
+  run_test(test_a_klq_line_gives_the_key_of_the_key_line_above_it, "test_a_klq_line_gives_the_key_of_the_key_line_above_it", 130);
+  run_test(test_a_type_line_of_a_map_gives_its_names_key_and_its_notes, "test_a_type_line_of_a_map_gives_its_names_key_and_its_notes", 143);
+  run_test(test_an_entry_of_a_ruleset_gives_its_second_word, "test_an_entry_of_a_ruleset_gives_its_second_word", 162);
+  run_test(test_the_search_lists_the_keys_that_hold_its_text_with_their_tally, "test_the_search_lists_the_keys_that_hold_its_text_with_their_tally", 172);
+  run_test(test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor, "test_a_bridge_file_shows_the_bridge_of_the_key_under_the_cursor", 198);
+  run_test(test_a_line_that_names_no_key_shows_the_type_alone, "test_a_line_that_names_no_key_shows_the_type_alone", 227);
+  run_test(test_the_rows_stay_for_the_same_key_unless_read_again, "test_the_rows_stay_for_the_same_key_unless_read_again", 239);
+  run_test(test_a_file_with_no_type_table_has_no_rows, "test_a_file_with_no_type_table_has_no_rows", 251);
+  run_test(test_no_view_gives_no_rows, "test_no_view_gives_no_rows", 258);
 
   return UNITY_END();
 }

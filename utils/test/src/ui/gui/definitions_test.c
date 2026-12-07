@@ -7,6 +7,9 @@
 //
 // A pair with a verdict is two lines tall. A press lands on the key's row, and the key's row opens Lstar.klq at the
 // key's line. A press on the group's title lands on no row.
+//
+// The head has the Write button and the field under it. The field takes the keys and the text. Backspace erases, and
+// Escape lets the keys go. Write saves every view first, then runs `write bridge`.
 #include "../../../../../includes/window/block.h"
 #include "../../../../../ui/cli/src/editor/bridge.h"
 #include "../../../../../ui/cli/src/editor/definitions.h"
@@ -16,6 +19,33 @@
 #include "../cli/cli_check.h"
 
 static const char s_key[] = "definitions_check";
+
+// how many saves the head asked for, and the last command that it ran with its first word and how many words
+static unsigned int s_saves;
+static char s_command[16];
+static char s_word[16];
+static unsigned int s_count;
+
+// the save of every view that the Write button asks for, counted
+static void saved(void *context)
+{
+    (void)context;
+    s_saves += 1u;
+}
+
+// the command that the Write button runs, kept with its first word
+static int command_ran(void *context, const char *name, const char *const *words, unsigned int count)
+{
+    (void)context;
+    VerbaLinea command = {s_command, sizeof(s_command), 0ULL};
+    mmgr_line_put(&command, name);
+    (void)mmgr_line_finish(&command);
+    VerbaLinea word = {s_word, sizeof(s_word), 0ULL};
+    mmgr_line_put(&word, (count > 0u) ? words[0] : "");
+    (void)mmgr_line_finish(&word);
+    s_count = count;
+    return 1;
+}
 
 // the first row of `kind` into `row`: its place, or the row count where none is
 static unsigned int row_of_kind(unsigned int kind, CliDefinitionsRow *row)
@@ -138,6 +168,39 @@ int program_main(int word_count, char **words)
                   cellul.eq(&(CatenaFinitaCfg){
                       .src = open.path, .other = CLI_BRIDGE_DIR "/Lstar.klq", .cap = CLI_PATH_MAX_LEN}),
               "the key's row opens Lstar.klq at the key's line");
+
+    const int head_y =
+        EMBED_CALL(gui_pane.rows_top, GuiPaneCfg, .table = table, .frame = &frame) - (GUI_PANE_CHOICE + GUI_PANE_BOX);
+    const int head_x = frame.definitions.x + 40;
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+                         .glyphs = &glyphs, .x = head_x, .y = head_y + (GUI_PANE_CHOICE / 2)) == GUI_DEFINITIONS_WRITE,
+              "a press on the head's first row lands on Write");
+    cli_check(EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = table, .pane_read = &pane, .frame = &frame,
+                         .glyphs = &glyphs, .x = head_x,
+                         .y = head_y + GUI_PANE_CHOICE + (GUI_PANE_BOX / 2)) == GUI_DEFINITIONS_FIELD,
+              "a press under Write lands on the field");
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEFINITIONS_FIELD);
+    cli_check(pane.keys, "the field takes the keys");
+    cli_check(EMBED_CALL(gui_pane.text, GuiPaneCfg, .table = table, .pane = &pane, .text = "word_c", .length = 6ULL) &&
+                  EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Backspace"),
+              "the field takes the text and Backspace");
+    char query[CLI_DEFINITIONS_QUERY];
+    cli_check((EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query) == 5ULL) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = query, .other = "word_", .cap = sizeof(query)}),
+              "the search holds the text with its last character erased");
+    EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_VIEW, .root = root, .key = s_key,
+               .path = s_path);
+    cli_check(row_of_kind(CLI_DEFINITIONS_LISTED, &row) < EMBED_CALL(cli_definitions.rows, CliDefinitionsCfg, .at = 0u),
+              "the search lists the keys that hold its text");
+    cli_check(EMBED_CALL(gui_pane.key, GuiPaneCfg, .table = table, .pane = &pane, .name = "Escape") && !pane.keys,
+              "Escape lets the keys go");
+    EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
+    EMBED_CALL(gui_pane.action, GuiPaneCfg, .table = table, .pane = &pane, .which = GUI_DEFINITIONS_WRITE,
+               .save_all = saved, .command_run = command_ran, .context = NULL);
+    cli_check((s_saves == 1u) && (s_count == 1u) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = s_command, .other = "write", .cap = sizeof(s_command)}) &&
+                  cellul.eq(&(CatenaFinitaCfg){.src = s_word, .other = "bridge", .cap = sizeof(s_word)}),
+              "Write saves every view, then runs write bridge");
 
     EMBED_CALL(gui_pane.read, GuiPaneCfg, .table = table, .event = GUI_PANE_DISPLAYED, .root = root, .key = NULL,
                .path = NULL);

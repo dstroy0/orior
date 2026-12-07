@@ -299,14 +299,19 @@ const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
     return args->window_read->frame.definitions_displayed ? &gui_definitions_table : NULL;
 }
 
-// The definitions read again where the word under the displayed view's cursor moved, while their column shows. Rows
-// that changed draw anew
+// The definitions read again where the word under the displayed view's cursor moved, while their column shows. They
+// also read again as a command's job ends, which can write the bridge. Rows that changed draw anew, and the Write
+// button draws anew as a job starts and ends
 void window_definitions_follow(const GuiWindowCtx *args)
 {
     if (!args->window->frame.definitions_displayed)
     {
         return;
     }
+    const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
+    const int ended = args->window->definitions_job && !runs;
+    args->window->pending = (runs != args->window->definitions_job) || args->window->pending;
+    args->window->definitions_job = runs;
     const int displayed = cli_view_displayed();
     // the view displayed is among the views: its key and path copied out of the views table
     char displayed_key[CLI_NAME_MAX_LEN];
@@ -315,7 +320,7 @@ void window_definitions_follow(const GuiWindowCtx *args)
                       cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_key}) &&
                       cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     if (EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = cli_command_line_root(),
-                   .key = named ? displayed_key : NULL, .path = named ? displayed_path : NULL))
+                   .key = named ? displayed_key : NULL, .path = named ? displayed_path : NULL, .again = ended))
     {
         args->window->definitions_pane.scroll = 0u;
         args->window->definitions_pane.pointed = GUI_PANE_NONE;

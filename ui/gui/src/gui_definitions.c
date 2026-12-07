@@ -1,10 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// gui_definitions.c: the Definitions pane's rows as the displayed file's definitions are
+// gui_definitions.c: the Definitions pane's head and rows as the displayed file's definitions are. Its head's shape
+// copies the Git pane's buttons (changes.c) and the Search pane's field (search.c).
 #include "definitions.h"
 
 #include "../../cli/src/command_line/cli_internal.h"
+#include "../../cli/src/command_line/command_job.h"
 #include "../../cli/src/editor/definitions.h"
+#include "../../cli/src/messages/messages.h"
+
+// the Write button's command and its words, and what the field reads while the search is empty
+#define DEFINITIONS_WRITE_COMMAND "write"
+#define DEFINITIONS_WRITE_WORD "bridge"
+#define DEFINITIONS_PLACEHOLDER cli_message("definitions.search")
+#define DEFINITIONS_WRITE_LABEL cli_message("definitions.write")
 
 // The look of a row's kind: the face and the color of its text, and of its second text
 typedef struct
@@ -23,21 +32,154 @@ static const DefinitionsLook s_definitions_looks[] = {
     {GUI_FACE_CODE_BOLD, GUI_FACE_CODE, 1, 0, 0, 0}, {GUI_FACE_CODE, GUI_FACE_CODE, 0, 1, 0, 0},
     {GUI_FACE_CODE, GUI_FACE_CODE, 0, 0, 1, 1},      {GUI_FACE_HEAD, GUI_FACE_CODE, 0, 0, 1, 0},
     {GUI_FACE_HEAD, GUI_FACE_HEAD, 0, 0, 1, 1},      {GUI_FACE_HEAD, GUI_FACE_HEAD, 0, 0, 0, 0},
+    {GUI_FACE_CODE, GUI_FACE_HEAD, 0, 0, 0, 1},
 };
 
 typedef struct
 {
     const CliDefinitionsRow *row;
     const GuiPalette *palette;
+    const GuiPaneCfg *pane;
     int signal;
     int quiet;
 } DefinitionsCtx;
 
-// whether a row shows its second text on a line under its first: a form's gloss and a pair's verdict
+// whether a row shows its second text on a line under its first: a form's gloss, a pair's verdict and a listed key's
+// tally
 EMBED_INLINE int definitions_tall(const DefinitionsCtx *args)
 {
-    return ((args->row->kind == CLI_DEFINITIONS_FORM) || (args->row->kind == CLI_DEFINITIONS_PAIR)) &&
+    return ((args->row->kind == CLI_DEFINITIONS_FORM) || (args->row->kind == CLI_DEFINITIONS_PAIR) ||
+            (args->row->kind == CLI_DEFINITIONS_LISTED)) &&
            (args->row->aside[0] != '\0');
+}
+
+// the Write button's row and the field's row under it
+static int definitions_head(const GuiPaneCfg *args)
+{
+    (void)args;
+    return GUI_PANE_CHOICE + GUI_PANE_BOX;
+}
+
+// the Write button's row, at the head's top
+EMBED_INLINE GuiRect definitions_write_rect(const DefinitionsCtx *args)
+{
+    const GuiPaneCfg *const pane = args->pane;
+    return (GuiRect){pane->rect.x, pane->rect.y, pane->rect.width,
+                     EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = pane, .x = GUI_PANE_CHOICE)};
+}
+
+// the field's rectangle, in the row under the Write button
+EMBED_INLINE GuiRect definitions_field_rect(const DefinitionsCtx *args)
+{
+    const GuiRect write = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args->pane);
+    return EMBED_CALL(gui_pane_field.field_rect, GuiPaneFieldCfg, .pane = args->pane, .y = write.y + write.height);
+}
+
+// The head drawn. The Write button is a box on the line's ground, on the hover's where pointed, with its label quiet
+// while a command runs. Under it is the field with the search's text
+static void definitions_head_draw(const GuiPaneCfg *args)
+{
+    const GuiPalette *const palette = args->palette;
+    const GuiRect row = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args);
+    const int pad = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = GUI_PANE_PAD_LEFT);
+    const int one = EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args, .x = 1);
+    const GuiRect box = {row.x + pad, row.y + one, row.width - (2 * pad), row.height - (2 * one)};
+    const int runs = EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL);
+    const int pointed = !runs && (args->pane_read->action == GUI_DEFINITIONS_WRITE);
+    EMBED_CALL(gui_pane_field.button_draw, GuiPaneFieldCfg, .pane = args, .rect = box, .radius = GUI_PANE_RADIUS,
+               .color = pointed ? palette->hover : palette->line);
+    const char *const label = DEFINITIONS_WRITE_LABEL;
+    (void)EMBED_CALL(gui_pane_part.text_draw, GuiPanePartCfg, .pane = args, .clipped = 1, .face = GUI_FACE_HEAD,
+                     .size = GUI_PANE_CHOICE_SIZE,
+                     .x_f32 = (float)(box.x + EMBED_CALL(gui_pane_part.scaled, GuiPanePartCfg, .pane = args,
+                                                         .x = GUI_PANE_FIELD_PAD)),
+                     .text = label, .length = cellul.len(&(CatenaFinitaCfg){.src = label, .cap = CLI_DEFINITIONS_TEXT}),
+                     .color = runs ? palette->text_3 : palette->text_2, .clip = box);
+    char query[CLI_DEFINITIONS_QUERY];
+    const unsigned long long length = EMBED_CALL(cli_definitions.query, CliDefinitionsCfg, .text_out = query);
+    const GuiRect field = EMBED_CALL(definitions_field_rect, DefinitionsCtx, .pane = args);
+    EMBED_CALL(gui_pane_field.field_draw, GuiPaneFieldCfg, .pane = args, .rect = field, .right = field.x + field.width,
+               .text = query, .length = length, .placeholder = DEFINITIONS_PLACEHOLDER, .keys = args->pane_read->keys);
+}
+
+// the action at x, y: the Write button where no command runs, else the field
+static unsigned int definitions_head_hit(const GuiPaneCfg *args)
+{
+    if (!EMBED_CALL(cli_command_job.runs, CliCommandJobCfg, .name = NULL) &&
+        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                   .rect = EMBED_CALL(definitions_write_rect, DefinitionsCtx, .pane = args), .x = args->x,
+                   .y = args->y))
+    {
+        return GUI_DEFINITIONS_WRITE;
+    }
+    if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
+                   .rect = EMBED_CALL(definitions_field_rect, DefinitionsCtx, .pane = args), .x = args->x,
+                   .y = args->y))
+    {
+        return GUI_DEFINITIONS_FIELD;
+    }
+    return 0u;
+}
+
+// An action taken. The field takes the keys. Write saves every view, then runs `write bridge` as the Protocol menu
+// runs it, which writes Lstar.klq and each language's .klm beside the rulesets
+static void definitions_action(const GuiPaneCfg *args)
+{
+    if (args->which == GUI_DEFINITIONS_FIELD)
+    {
+        if (args->pane != NULL)
+        {
+            args->pane->keys = 1;
+        }
+        return;
+    }
+    if ((args->which != GUI_DEFINITIONS_WRITE) || (args->command_run == NULL))
+    {
+        return;
+    }
+    if (args->save_all != NULL)
+    {
+        args->save_all(args->context);
+    }
+    static const char *const s_words[1] = {DEFINITIONS_WRITE_WORD};
+    (void)args->command_run(args->context, DEFINITIONS_WRITE_COMMAND, s_words, 1u);
+}
+
+// text typed goes into the search
+static int definitions_text(const GuiPaneCfg *args)
+{
+    EMBED_CALL(cli_definitions.type, CliDefinitionsCfg, .text = args->text, .length = args->length);
+    return 1;
+}
+
+// Escape lets the keys go, and Backspace erases the search's last character
+static int definitions_key(const GuiPaneCfg *args)
+{
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Escape", .cap = 16ULL}))
+    {
+        args->pane->keys = 0;
+        return 1;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "Backspace", .cap = 16ULL}))
+    {
+        EMBED_CALL(cli_definitions.erase, CliDefinitionsCfg, .at = 0u);
+        return 1;
+    }
+    return 0;
+}
+
+// Return the head action with the label `name`: the field, or the Write button as `write`. Return 0 if there is none.
+static unsigned int definitions_action_named(const GuiPaneCfg *args)
+{
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "field", .cap = 16ULL}))
+    {
+        return GUI_DEFINITIONS_FIELD;
+    }
+    if (cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "write", .cap = 16ULL}))
+    {
+        return GUI_DEFINITIONS_WRITE;
+    }
+    return 0u;
 }
 
 // the palette's color of a look: the signal, the quiet text, or the text
@@ -77,7 +219,7 @@ static void definitions_row_draw(const GuiPaneCfg *args)
     {
         return;
     }
-    const DefinitionsLook *const look = &s_definitions_looks[(read.kind <= CLI_DEFINITIONS_REFUSED) ? read.kind : 0u];
+    const DefinitionsLook *const look = &s_definitions_looks[(read.kind <= CLI_DEFINITIONS_LISTED) ? read.kind : 0u];
     const GuiRect rect = args->rect;
     const int x =
         EMBED_CALL(gui_pane.guides, GuiPaneCfg, .raster = args->raster, .palette = args->palette, .frame = args->frame,
@@ -108,7 +250,8 @@ static void definitions_row_draw(const GuiPaneCfg *args)
                      .clip = second);
 }
 
-// the row's file opened with the cursor on its line, where the row has a file
+// The row's file opened with the cursor on its line, where the row has a file. A key that the search lists also erases
+// the search, and so the key's bridge shows as the cursor comes to the key's line
 static int definitions_press(const GuiPaneCfg *args)
 {
     // the row's path copied into the pane's own buffer, which the open reads
@@ -117,6 +260,10 @@ static int definitions_press(const GuiPaneCfg *args)
         (s_pressed.path[0] == '\0'))
     {
         return 0;
+    }
+    if (s_pressed.kind == CLI_DEFINITIONS_LISTED)
+    {
+        EMBED_CALL(cli_definitions.clear, CliDefinitionsCfg, .at = 0u);
     }
     *args->open_out = (GuiPaneOpen){s_pressed.path, {s_pressed.line, 0ULL}, 1};
     return 1;
@@ -145,11 +292,18 @@ static const char *definitions_row_text(const GuiPaneCfg *args)
 
 const GuiPaneTable gui_definitions_table = {
     .row_text = definitions_row_text,
+    .action_named = definitions_action_named,
     .tool = "definitions",
     .rows = definitions_rows,
     .row_height = definitions_row_height,
+    .head = definitions_head,
+    .head_draw = definitions_head_draw,
+    .head_hit = definitions_head_hit,
+    .action = definitions_action,
     .row_draw = definitions_row_draw,
     .press = definitions_press,
     .read = definitions_read,
+    .text = definitions_text,
+    .key = definitions_key,
     .right = 1,
 };

@@ -189,6 +189,8 @@ typedef struct GuiWindow
     GuiDocks docks;
     GuiPane panes[GUI_PANE_TOOLS];
     GuiPane definitions_pane;
+    // 1 where a command's job ran at the last read of the definitions, which reads them again as it ends
+    int definitions_job;
     GuiHover hover;
     GuiSuggest suggest;
     GuiSignature signature;
