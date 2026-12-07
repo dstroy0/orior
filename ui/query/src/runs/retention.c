@@ -248,7 +248,9 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
     {
         const char *const path = list_entries.path[at];
         const size_t length = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES});
-        if ((length < 4u) ||
+        // A path of the list is the folder, a slash and a run's name, which starts `query`, a digit and a dash. Thus
+        // it takes 8 bytes at least, and it holds a slash
+        if ((length < 4u) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
             (!cellul.eq(&(CatenaFinitaCfg){.src = path + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})))
         {
             continue;
@@ -267,13 +269,13 @@ EMBED_INLINE void query_writers_read(const RetentionCtx *args)
             continue;
         }
         const char *const name =
-            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
+            EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path, // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
                        .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}), .byte = '/')
                 ? (EMBED_CALL(cli_text_byte.last, CliTextByteCfg, .text = path,
                               .length_value = cellul.len(&(CatenaFinitaCfg){.src = path, .cap = CLI_POOL_BYTES}),
                               .byte = '/') +
                    1)
-                : path;
+                : path; // GCOVR_EXCL_LINE
         char text[QUERY_PATH_MAX_LEN + 256u];
         VerbaLinea line = {text, sizeof(text), 0ULL};
         mmgr_line_put(&line, "    ");
@@ -341,7 +343,8 @@ void query_retention_folder(const QueryRetentionContextOwnCtx *args)
         QueryWriter newest;
         EMBED_CALL(query_retention_own_internal.writer_get, QueryRetentionOwnCtx, .own = args->own, .qry = newest_path,
                    .writer = &newest);
-        if ((length > 4u) &&
+        // the newest path is the folder, a slash and a run's name, and it takes 8 bytes at least
+        if ((length > 4u) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
             (cellul.eq(&(CatenaFinitaCfg){.src = newest_path + length - 4u, .other = ".qry", .cap = CLI_POOL_BYTES})) &&
             EMBED_CALL(query_writer_internal.writer_runs, QueryWriterCtx, .writer = &newest))
         {

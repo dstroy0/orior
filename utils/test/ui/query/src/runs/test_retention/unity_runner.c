@@ -2,7 +2,12 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ascii_persona_bitorum/ascii_persona_bitorum.h"
+#include "embed_types.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/runs/retention_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -20,6 +25,20 @@ extern void test_the_median_rate_is_printed(void);
 extern void test_the_runs_under_half_the_median_are_named(void);
 extern void test_no_runs_print_nothing(void);
 extern void test_a_folder_whose_newest_writer_runs_is_left(void);
+extern void test_a_part_in_use_with_no_why_prints_nothing(void);
+extern void test_only_a_query_file_with_a_number_a_dash_and_the_qry_ending_marks_a_folder(void);
+extern void test_the_folders_found_are_sorted_and_those_past_the_room_are_left(void);
+extern void test_a_folder_whose_path_passes_a_paths_room_is_not_walked(void);
+extern void test_a_writer_whose_path_is_not_made_full_keeps_the_path_given(void);
+extern void test_a_folders_runs_are_read_and_the_folder_keeps_its_newest(void);
+extern void test_a_folder_whose_newest_runs_writer_runs_is_left_as_it_is(void);
+extern void test_a_folder_whose_newest_run_is_a_crystal_or_has_no_runs_is_kept(void);
+extern void test_a_folder_whose_cells_are_refused_reads_no_account(void);
+extern void test_a_median_line_past_its_room_is_not_printed(void);
+extern void test_the_retention_keeps_each_folder_with_runs_and_sweeps_again(void);
+extern void test_the_retention_takes_no_words_and_stops_where_its_run_does(void);
+extern void test_a_part_in_use_or_a_crystal_not_built_stores_no_crystal(void);
+extern void test_a_retention_whose_folders_cell_is_refused_keeps_no_folder(void);
 
 
 /*=======Mock Management=====*/
@@ -113,24 +132,66 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_folder_whose_newest_writer_runs_is_left");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_in_use_with_no_why_prints_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_only_a_query_file_with_a_number_a_dash_and_the_qry_ending_marks_a_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_folders_found_are_sorted_and_those_past_the_room_are_left");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_whose_path_passes_a_paths_room_is_not_walked");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_writer_whose_path_is_not_made_full_keeps_the_path_given");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folders_runs_are_read_and_the_folder_keeps_its_newest");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_whose_newest_runs_writer_runs_is_left_as_it_is");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_whose_newest_run_is_a_crystal_or_has_no_runs_is_kept");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_whose_cells_are_refused_reads_no_account");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_median_line_past_its_room_is_not_printed");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_retention_keeps_each_folder_with_runs_and_sweeps_again");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_retention_takes_no_words_and_stops_where_its_run_does");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_part_in_use_or_a_crystal_not_built_stores_no_crystal");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_retention_whose_folders_cell_is_refused_keeps_no_folder");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/runs/test_retention/test_retention.c");
-  run_test(test_the_writers_account_is_read_from_its_record, "test_the_writers_account_is_read_from_its_record", 96);
-  run_test(test_an_accounts_rate_is_in_mebibytes_a_second, "test_an_accounts_rate_is_in_mebibytes_a_second", 106);
-  run_test(test_bytes_that_are_no_account_are_refused, "test_bytes_that_are_no_account_are_refused", 115);
-  run_test(test_no_time_writing_is_no_rate, "test_no_time_writing_is_no_rate", 121);
-  run_test(test_folders_with_runs_skip_gits_and_the_restored, "test_folders_with_runs_skip_gits_and_the_restored", 130);
-  run_test(test_the_part_in_use_is_printed_on_its_own_line, "test_the_part_in_use_is_printed_on_its_own_line", 160);
-  run_test(test_an_unbuilt_crystal_is_printed, "test_an_unbuilt_crystal_is_printed", 169);
-  run_test(test_nothing_is_printed_where_the_crystal_is_built, "test_nothing_is_printed_where_the_crystal_is_built", 178);
-  run_test(test_the_median_rate_is_printed, "test_the_median_rate_is_printed", 185);
-  run_test(test_the_runs_under_half_the_median_are_named, "test_the_runs_under_half_the_median_are_named", 195);
-  run_test(test_no_runs_print_nothing, "test_no_runs_print_nothing", 204);
-  run_test(test_a_folder_whose_newest_writer_runs_is_left, "test_a_folder_whose_newest_writer_runs_is_left", 213);
+  run_test(test_the_writers_account_is_read_from_its_record, "test_the_writers_account_is_read_from_its_record", 108);
+  run_test(test_an_accounts_rate_is_in_mebibytes_a_second, "test_an_accounts_rate_is_in_mebibytes_a_second", 118);
+  run_test(test_bytes_that_are_no_account_are_refused, "test_bytes_that_are_no_account_are_refused", 127);
+  run_test(test_no_time_writing_is_no_rate, "test_no_time_writing_is_no_rate", 133);
+  run_test(test_folders_with_runs_skip_gits_and_the_restored, "test_folders_with_runs_skip_gits_and_the_restored", 142);
+  run_test(test_the_part_in_use_is_printed_on_its_own_line, "test_the_part_in_use_is_printed_on_its_own_line", 172);
+  run_test(test_an_unbuilt_crystal_is_printed, "test_an_unbuilt_crystal_is_printed", 181);
+  run_test(test_nothing_is_printed_where_the_crystal_is_built, "test_nothing_is_printed_where_the_crystal_is_built", 190);
+  run_test(test_the_median_rate_is_printed, "test_the_median_rate_is_printed", 197);
+  run_test(test_the_runs_under_half_the_median_are_named, "test_the_runs_under_half_the_median_are_named", 207);
+  run_test(test_no_runs_print_nothing, "test_no_runs_print_nothing", 216);
+  run_test(test_a_folder_whose_newest_writer_runs_is_left, "test_a_folder_whose_newest_writer_runs_is_left", 225);
+  run_test(test_a_part_in_use_with_no_why_prints_nothing, "test_a_part_in_use_with_no_why_prints_nothing", 264);
+  run_test(test_only_a_query_file_with_a_number_a_dash_and_the_qry_ending_marks_a_folder, "test_only_a_query_file_with_a_number_a_dash_and_the_qry_ending_marks_a_folder", 514);
+  run_test(test_the_folders_found_are_sorted_and_those_past_the_room_are_left, "test_the_folders_found_are_sorted_and_those_past_the_room_are_left", 535);
+  run_test(test_a_folder_whose_path_passes_a_paths_room_is_not_walked, "test_a_folder_whose_path_passes_a_paths_room_is_not_walked", 557);
+  run_test(test_a_writer_whose_path_is_not_made_full_keeps_the_path_given, "test_a_writer_whose_path_is_not_made_full_keeps_the_path_given", 579);
+  run_test(test_a_folders_runs_are_read_and_the_folder_keeps_its_newest, "test_a_folders_runs_are_read_and_the_folder_keeps_its_newest", 602);
+  run_test(test_a_folder_whose_newest_runs_writer_runs_is_left_as_it_is, "test_a_folder_whose_newest_runs_writer_runs_is_left_as_it_is", 620);
+  run_test(test_a_folder_whose_newest_run_is_a_crystal_or_has_no_runs_is_kept, "test_a_folder_whose_newest_run_is_a_crystal_or_has_no_runs_is_kept", 629);
+  run_test(test_a_folder_whose_cells_are_refused_reads_no_account, "test_a_folder_whose_cells_are_refused_reads_no_account", 644);
+  run_test(test_a_median_line_past_its_room_is_not_printed, "test_a_median_line_past_its_room_is_not_printed", 659);
+  run_test(test_the_retention_keeps_each_folder_with_runs_and_sweeps_again, "test_the_retention_keeps_each_folder_with_runs_and_sweeps_again", 681);
+  run_test(test_the_retention_takes_no_words_and_stops_where_its_run_does, "test_the_retention_takes_no_words_and_stops_where_its_run_does", 692);
+  run_test(test_a_part_in_use_or_a_crystal_not_built_stores_no_crystal, "test_a_part_in_use_or_a_crystal_not_built_stores_no_crystal", 705);
+  run_test(test_a_retention_whose_folders_cell_is_refused_keeps_no_folder, "test_a_retention_whose_folders_cell_is_refused_keeps_no_folder", 722);
 
   return UNITY_END();
 }
