@@ -220,7 +220,8 @@ static size_t emit_find_n(const char *text, size_t length, const char *needle, s
     return (found != NULL) ? (size_t)(found - text) : length;
 }
 
-// the hexadecimal word in the `length` bytes of `text` after `from`, written /* 0x... */; 0 where there is none (NOSONAR: the marks quote the listing)
+// the hexadecimal word in the `length` bytes of `text` after `from`, written as 0x in a block comment; 0 where there is
+// none
 static int emit_word(const char *text, size_t length, size_t from, unsigned long long *word)
 {
     const size_t at = emit_find_n(text, length, "/* 0x", from);
