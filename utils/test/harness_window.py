@@ -528,8 +528,7 @@ class WindowPipe:
     message's body is '1' where the command ran and '0' where it did not, then its text."""
 
     def __init__(self, process_id):
-        home = os.environ.get("APPDATA") if os.name == "nt" else os.path.join(os.path.expanduser("~"), ".local", "share")
-        with open(os.path.join(home, "orior", "windows", "%d.window" % process_id), "rb") as named:
+        with open(os.path.join(orior_home(), "windows", "%d.window" % process_id), "rb") as named:
             fields = named.read().split(b"\0")
         self.end = open(fields[2].decode(), "r+b", buffering=0)
         self.id = b"harness%d" % os.getpid()
@@ -783,13 +782,13 @@ def cmd_icon(a):
 
 
 def orior_home():
-    """orior's own folder, where it retains its state: ORIOR_HOME where set, else the user's APPDATA folder on Windows
-    and ~/.orior elsewhere."""
+    """orior's own folder, where it retains its state, as home.c finds it. That is ORIOR_HOME where set. Else it is
+    orior in the user's APPDATA folder on Windows, and in $XDG_CONFIG_HOME or ~/.config elsewhere."""
     if os.environ.get("ORIOR_HOME"):
         return os.environ["ORIOR_HOME"]
     if os.name == "nt":
         return os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "orior")
-    return os.path.join(os.path.expanduser("~"), ".orior")
+    return os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config"), "orior")
 
 
 def cmd_session(a):
