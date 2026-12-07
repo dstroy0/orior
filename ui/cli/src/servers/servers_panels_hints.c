@@ -226,8 +226,13 @@ static void panels_hints_job(const CliServersJobCfg *args)
         (void)cli_servers_hints(&(CliServersHintsCfg){
             .path = job->full, .from = job->first, .to = job->last, .each_hinted = panels_hint_put, .context = &found});
     }
-    if (((job->wanted & CLI_HINTS_PARAMETERS) != 0u) && (job->path[0] != '\0') && !cli_command_line_remote())
+    if (((job->wanted & CLI_HINTS_PARAMETERS) != 0u) && (job->path[0] != '\0') && !cli_command_line_remote() &&
+        (g_cli_servers_panels.root != NULL))
     {
+        // The walk reads the tree's declarations before the hints search them, as for the hover. The worker waits on
+        // the tree's first reading, no longer than CLI_PANELS_DEFINITION_WAIT_MS
+        EMBED_CALL(cli_symbols_root.tree_walk, CliSymbolsRootCfg, .root = g_cli_servers_panels.root);
+        (void)cli_tree_unwalked_within(CLI_PANELS_DEFINITION_WAIT_MS);
         (void)EMBED_CALL(cli_document_key.text_each, CliDocumentKeyCfg, .key = job->key, .each = panels_hints_tree_text,
                          .context = &found);
     }

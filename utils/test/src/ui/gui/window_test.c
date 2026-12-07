@@ -2601,9 +2601,12 @@ static void cursor_shown_at(unsigned long long line, unsigned long long col)
     key_pressed("Right");
 }
 
-// View, Parameter Names and Inferred Types. With Parameter Names on, the tree names the parameter of the declaration
-// in effect that each argument of area goes to. The hint stands before the argument, and the code after it moves right
-// by its cells. The caret goes round it, and a press on it puts the cursor before the argument. Off, the hints go
+// View, Parameter Names and Inferred Types. With Parameter Names on, the tree names the parameter of each argument.
+// It does so only where each declaration of the call's name gives that parameter the same name. The declarations of
+// area name it side and n, and its calls get no hint. Those of cube name it side.
+//
+// The hint stands before the argument, and the code after it moves right by its cells. The caret goes round it, and a
+// press on it puts the cursor before the argument. Off, the hints go
 static void hints_checked(void)
 {
     cli_check(asked("type-hints", "on") && s_window.type_hints && view_checked_on("Inferred Types"),
@@ -2611,15 +2614,18 @@ static void hints_checked(void)
     cli_check(asked("type-hints", "off") && !s_window.type_hints, "and off");
     cli_check(asked("parameter-hints", "on") && s_window.parameter_hints && view_checked_on("Parameter Names"),
               "Parameter Names turns on, with its check mark");
-    cli_check(tab_opened("sym/use.c"), "use.c opens for the hints");
-    const int came = hints_came(2u);
     const CliHintsShown *const shown = cli_servers_panels_hints();
+    cli_check(tab_opened("sym/use.c"), "use.c opens for the hints");
+    cli_check(hints_came(0u) && (shown->count == 0u),
+              "the calls of area get no hint, as its declarations name its parameter side and n");
+    cli_check(tab_opened("sym/sides.c"), "sides.c opens for the hints");
+    const int came = hints_came(2u);
     const CliHint *const hint = &shown->hint[1];
     cli_check(came && (shown->count == 2u) && (shown->hint[0].line == 3ULL) && (shown->hint[0].col == 17ULL) &&
                   (hint->line == 4ULL) && (hint->col == 20ULL) && (hint->type == CLI_HINT_PARAMETER) &&
                   (hint->cells == 6u) &&
                   cellul.eq(&(CatenaFinitaCfg){.src = hint->text, .other = "side:", .cap = CLI_HINT_TEXT}),
-              "the hint side: of the declaration in effect stands before each argument of area");
+              "the hint side: that each declaration of cube gives stands before each argument of cube");
     const float cell =
         EMBED_CALL(gui_glyphs_face_character.cell, GuiGlyphsFaceLetterCfg, .glyphs = &s_window.glyphs,
                    .size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
@@ -4095,6 +4101,10 @@ int program_main(int word_count, char **words)
     file_written(
         "sym/use.c",
         "#include \"shape.h\"\nint total(int n)\n{\n    int w = area(n) + SIDES;\n    return w + area(1);\n}\n");
+    file_written("sym/cube.h", "#ifndef CUBE_H\n#define CUBE_H\nint cube(int side);\n#endif\n");
+    file_written("sym/cube.c", "#include \"cube.h\"\nint cube(int side)\n{\n    return side * side * side;\n}\n");
+    file_written("sym/sides.c",
+                 "#include \"cube.h\"\nint total(int n)\n{\n    int w = cube(n) + 4;\n    return w + cube(1);\n}\n");
     cli_check(EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_ROOT", .value = s_root),
               "the tree is set");
     char error_text[CLI_ERR_MSG_MAX_LEN];

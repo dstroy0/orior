@@ -30,7 +30,7 @@
 // the answer. It stops when it takes the answer, or CLI_PANELS_HOVER_ANSWER_MS after the ask
 #define CLI_PANELS_HOVER_TAKE_MS 8ULL
 #define CLI_PANELS_HOVER_ANSWER_MS 1000ULL
-// how long Go to Definition waits on the tree's first reading before it answers that it knows no declaration
+// how long Go to Definition and the hints wait on the tree's first reading. Then each answers with what the walk read
 #define CLI_PANELS_DEFINITION_WAIT_MS 10000ULL
 // the max declarations the panels ask the tree for, and the max of them a hover shows. The bytes a word takes. The
 // lines above the cursor that a signature reads, and the bytes of the state they start in. The regions around a view's
