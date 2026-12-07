@@ -135,6 +135,12 @@ extern "C"
     // free to write. The result is 1, or 0 where the file is neither the run's nor the disk's
     int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size);
 
+    // qry_member_file_blob, and the sequence of the record that holds the blob in `*time`. The sequence is 0 where
+    // the call joined the blob into a cell, or where there is no run. A blob of a sequence stays where the run holds
+    // it, and a reader finds it again by its sequence
+    int qry_member_file_blob_at(const char *path, const unsigned char **blob, unsigned long long *size,
+                                unsigned long long *time);
+
     // The `size` bytes at `bytes`, appended as the file at `path`. The name of its record is its path from the top of
     // the tree. The writer writes it in the place of the file as the run ends. A file larger than a record of half a
     // ring holds goes into a stream of the .qry, and its record names the stream (QRY_HANDED). The result is the time

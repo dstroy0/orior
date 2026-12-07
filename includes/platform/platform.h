@@ -190,6 +190,15 @@ unsigned long long platform_text_size(const PlatformText *text);
 // The text holds that copy until its next read, reset, cut or end. NULL where the pool cannot meet the copy
 const char *platform_text_bytes(PlatformText *text);
 
+// `count` bytes of the text from `offset`, copied into `into` [BORROWS]. A movable text gives them from its cell and
+// its stage, with no copy of the whole text. 1, or 0 where the span passes the text's size or the pool cannot read the
+// cell
+int platform_text_read(const PlatformText *text, unsigned long long offset, void *into, unsigned long long count);
+
+// `count` bytes from `from` written over the text's bytes at `offset`, in its cell and its stage, the size the same. 1,
+// or 0 where the span passes the text's size or the pool cannot write the cell
+int platform_text_rewritten(PlatformText *text, unsigned long long offset, const void *from, unsigned long long count);
+
 // the text emptied, with its cell kept at the size that it grew to
 void platform_text_reset(PlatformText *text);
 

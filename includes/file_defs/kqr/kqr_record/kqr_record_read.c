@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kqr_record_read.c: the record read: each line's type, a line read as a query, the text form read whole, the queries
-// read once each, the record read from its file, and the record viewed at a run's queries table
+// kqr_record_read.c: the record read. It gives each line's type, reads a line as a query and reads the text form whole.
+// It keeps each query once, reads the record from its file, and views the record in a run's table of queries
 #include "../../../platform/platform.h"
 #include "../../../parsers/line_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -126,7 +126,8 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
             const char *const named = s_line + 3 +
                                       EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = s_line + 3,
                                                  .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = " ");
-            record->file.record[0].word[0] = kqr_text_number(record, named);
+            const unsigned long long member_text = kqr_text_number(record, named);
+            (void)krep_record_set(&record->file, 0u, &member_text, 1u);
         }
         else if (s_line[0] == '#')
         {
@@ -256,9 +257,15 @@ static int kqr_text_read(KqrRecord *record, const unsigned char *bytes, unsigned
             stopped = "is no line of a query record";
         }
     }
-    for (unsigned int pair = 0u; pair < pairs.records; pair += 1u)
+    // each pair is five words
+    unsigned long long pair_words[5];
+    KrepRecord pair;
+    KrepWalk walk;
+    krep_walk_begun(&pairs, 0u, &walk);
+    for (unsigned int each = 0u; (each < pairs.records) && krep_walk_read(&pairs, &walk, &pair, pair_words, 5u);
+         each += 1u)
     {
-        krep_record_add(&record->file, KQR_PAIR_RECORD, pairs.record[pair].word, pairs.record[pair].count);
+        krep_record_add(&record->file, KQR_PAIR_RECORD, pair_words, (pair.count < 5u) ? pair.count : 5u);
     }
     krep_free(&pairs);
     if (stopped != NULL)
@@ -295,13 +302,14 @@ static void kqr_queries_once(KqrRecord *record)
 {
     static KqrQuery s_query;
     static KqrQuery s_before;
-    static unsigned long long s_words[KQR_QUERY_WORDS + KQR_WORDS + 1u];
+    static unsigned long long s_words[KQR_RECORD_WORDS];
+    static unsigned long long s_read[KQR_RECORD_WORDS];
     kqr_queries_forgotten(record);
+    KrepRecord entry;
     unsigned int at = 0u;
-    while (at < record->file.records)
+    while ((at < record->file.records) && krep_record_read(&record->file, at, &entry, s_read, KQR_RECORD_WORDS))
     {
-        const KrepRecord *const entry = &record->file.record[at];
-        if ((entry->code != KQR_QUERY_RECORD) || !kqr_query_of(record, entry, &s_query))
+        if ((entry.code != KQR_QUERY_RECORD) || !kqr_query_of(record, &entry, &s_query))
         {
             at += 1u;
             continue;
@@ -309,16 +317,25 @@ static void kqr_queries_once(KqrRecord *record)
         const unsigned int before = kqr_query_at(record, &s_query.identity);
         if (before == KQR_QUERY_NONE)
         {
-            (void)kqr_query_noted(record, &s_query.identity, at);
+            (void)kqr_query_noted(record, &s_query.identity, entry.id);
             at += 1u;
             continue;
         }
-        if (kqr_query_of(record, &record->file.record[before], &s_before) && (s_before.answer == KQR_TIMED_OUT))
+        if (krep_record_of(&record->file, before, &entry, s_read, KQR_RECORD_WORDS) &&
+            kqr_query_of(record, &entry, &s_before) && (s_before.answer == KQR_TIMED_OUT))
         {
-            krep_record_set(&record->file, before, s_words, kqr_query_words(record, &s_query, s_words));
+            krep_record_set(&record->file, krep_record_at(&record->file, before), s_words,
+                            kqr_query_words(record, &s_query, s_words));
         }
         krep_record_drop(&record->file, at);
     }
+}
+
+// the code of the first record of `record`, or KREP_RECORD_NONE where it holds none
+static unsigned int kqr_first_code(const KqrRecord *record)
+{
+    KrepRecord entry;
+    return krep_record_read(&record->file, 0u, &entry, NULL, 0u) ? entry.code : KREP_RECORD_NONE;
 }
 
 int kqr_read(KqrRecord *record, const char *path, const char *member, char *error, size_t room)
@@ -351,7 +368,7 @@ int kqr_read(KqrRecord *record, const char *path, const char *member, char *erro
             kqr_queries_once(record);
         }
     }
-    else if (ok && ((record->file.records == 0u) || (record->file.record[0].code != KQR_MEMBER_RECORD)))
+    else if (ok && (kqr_first_code(record) != KQR_MEMBER_RECORD))
     {
         const unsigned long long named = krep_text_number(
             &record->file, member,
@@ -390,7 +407,7 @@ int kqr_viewed_at(KqrRecord *record, const char *path, const char *name, const c
             .out = error, .cap = room, .at = kqr_error_put(error, room, error_at, s_no_kqr, sizeof(s_no_kqr) - 1u)});
         ok = 0;
     }
-    if (ok && ((record->file.records == 0u) || (record->file.record[0].code != KQR_MEMBER_RECORD)))
+    if (ok && (kqr_first_code(record) != KQR_MEMBER_RECORD))
     {
         const unsigned long long named = krep_text_number(
             &record->file, member,

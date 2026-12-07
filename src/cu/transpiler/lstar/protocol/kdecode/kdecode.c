@@ -50,6 +50,10 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
+// The pool of the program. A k-file keeps one place for each record and one span for each text. Its bytes stay where
+// the run or the map holds them. The places of the record of a part pass the default pool
+const unsigned long long g_program_pool_bytes = 1ULL << 28u;
+
 int program_main(int count, char **words)
 {
     int raw = 0;

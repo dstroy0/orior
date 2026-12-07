@@ -610,6 +610,14 @@ unsigned long long qry_member_added(const char *path, const void *bytes, unsigne
 
 int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned long long *size)
 {
+    unsigned long long time = 0ULL;
+    return qry_member_file_blob_at(path, blob, size, &time);
+}
+
+int qry_member_file_blob_at(const char *path, const unsigned char **blob, unsigned long long *size,
+                            unsigned long long *time)
+{
+    *time = 0ULL;
     if (qry_member_run() == NULL)
     {
         // With no run, the file is the disk's. The call reads it into a cell of the persistent tier. The blob lives as
@@ -658,6 +666,7 @@ int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned 
     {
         *blob = QRY_RECORD_BLOB(whole);
         *size = whole->blob_length;
+        *time = whole->time;
         return 1;
     }
     if ((whole != NULL) || additions)
@@ -672,11 +681,11 @@ int qry_member_file_blob(const char *path, const unsigned char **blob, unsigned 
     {
         return 0;
     }
-    const unsigned long long time = (QRY_RECORD_BYTES(length, disk_size) <= (QRY_WRITER_RING_BYTES / 2ULL))
-                                        ? qry_member_append(name, disk, disk_size, QRY_ORDINARY)
-                                        : qry_member_handed(name, disk, disk_size);
+    const unsigned long long taken = (QRY_RECORD_BYTES(length, disk_size) <= (QRY_WRITER_RING_BYTES / 2ULL))
+                                         ? qry_member_append(name, disk, disk_size, QRY_ORDINARY)
+                                         : qry_member_handed(name, disk, disk_size);
     qry_member_file_unmapped(disk, disk_size);
-    return (time != 0ULL) && qry_member_file_blob(path, blob, size);
+    return (taken != 0ULL) && qry_member_file_blob_at(path, blob, size, time);
 }
 
 unsigned long long qry_member_filed(const char *path, const void *bytes, unsigned long long size)

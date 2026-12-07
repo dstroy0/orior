@@ -1,32 +1,35 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kqr_check.c: the .kqr's reader and writer checked against what the record's oracle specifies (kqr.oracle.tsv), on a
-// record this check writes in the text form and as records, and on a part's own record
+// kqr_check.c: the check of the .kqr's reader and writer against the oracle of the record (kqr.oracle.tsv). It checks
+// a record that it writes in the text form and as records. It also checks the own record of a part.
 //
-//   numbers    a record of the text form read is written as records, read back, and written as the text form again
-//              byte for byte
-//   found      a query the record contains is found by its identity's numbers, with the word of every case or its
-//   refusal timed out  a query that timed out is found as timed out, and the answer that resolves it takes its place,
-//   between
-//              a who record of the code that put it and the who that was in force there before
-//   added      what a run puts is added after every record stored and before the pairs, after a who record of the code
-//              that put it, under one cycle numbered after the record's own, a seed and a round where they were marked,
-//              and nothing where nothing new was put
-//   samples    every sample is read back as it was stored, its launches' least and max where it has them
-//   pairs      every pair is read back, and the pairs a run reads off its queries take the place of those before
-//   refused    a line the oracle gives no type of is refused with its line
-//   rows       a record made a view of the run's table of queries is put together from its rows as it is stored, every
-//              text and every record in its order, before and after what a run puts, and the bytes written are linked
-//              to the rows they were written from; with no run it is no table's
-//   a part's   every query of the record named on the command line, where one is, is found by its identity, and the
-//              record, stored as records and a view of the run's table, written as records again and read back renders
-//              its text form byte for byte
+//   - numbers    The check reads a record of the text form and writes it as records. It reads them back and
+//                writes the text form again, byte for byte.
+//   - found      The check finds a query of the record by the numbers of its identity. It gets the word of each
+//                case or the refusal.
+//   - timed out  The check finds a query that timed out as timed out. The answer that resolves it takes its place.
+//                It goes between a who record of the code that put it and the earlier who in force there.
+//   - added      A run adds its records after each stored record and before the pairs. They come after a who record
+//                of the code that put them, under one cycle numbered after those of the record. A seed and a round
+//                come where the run marked them. Where the run puts nothing new, the record gets nothing.
+//   - samples    The check reads each sample back as the run stored it, with the least and the max of its launches.
+//   - pairs      The check reads each pair back. The pairs that a run reads off its queries take the place of the
+//                earlier pairs.
+//   - refused    The reader refuses a line of no type that the oracle gives, and names the line.
+//   - rows       The check makes a record a view of the table of queries of the run. Its rows put it together as
+//                the run stores it. Each text and each record is in its order, before and after the puts of a run.
+//                The bytes that the run writes link to the rows that they come from. With no run, the record is of
+//                no table.
+//   - a part's   The check finds each query of the record on the command line by its identity. It stores the
+//                record as records and as a view of the table of the run. It writes it as records again and reads
+//                it back, and the text form is the same byte for byte.
 //
 //     kqr_check <folder> [<a part's .kqr>]...
 //
-// It runs in a query run (qry_run.sh): every record it writes is passed to the run's writer.
+// It runs in a query run (qry_run.sh). Each record that it writes goes to the writer of the run.
 #include "../../../../../../../includes/file_defs/kqr/kqr_record.h"
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
+#include "../../../../../../../includes/platform/owners.h"
 #include "../../../../../../../includes/platform/platform.h"
 
 #include "../../../../../../../includes/parsers/who.h"
@@ -57,9 +60,9 @@ static void check_that(int passed, const char *what)
     }
 }
 
-// the rooms a file read or a record rendered is stored in, so that four are at once, and the bytes each contains. A
-// file is at max what a record contains, but its text form is not bounded by it: a word of one byte in the record can
-// be sixteen hex digits in the text, and a room grows to what it is required to contain
+// The rooms that hold a file read or a record rendered, four at once, and the bytes of each. A file is at max what a
+// record contains, but its text form can be longer. A word of one byte in the record can be sixteen hex digits in the
+// text. A room grows to what it must contain
 static char *s_room[4];
 static size_t s_room_bytes[4];
 
@@ -81,8 +84,9 @@ static int room_fits(unsigned int room, size_t bytes)
     return 1;
 }
 
-// the whole file at `path` as the run stores it, or the disk where the run stores none (qry_member_file_blob), into
-// room `room` and ended, its length in `size`: the room, or NULL where it did not read or there was no memory for it
+// The whole file at `path` into the room `room`, ended, and its length in `size`. The call reads it as the run stores
+// it, or from the disk where the run stores none (qry_member_file_blob). The room, or NULL where it did not read or
+// there was no memory for it
 static char *file_read(const char *path, size_t *size, unsigned int room)
 {
     const unsigned char *blob = NULL;
@@ -97,8 +101,8 @@ static char *file_read(const char *path, size_t *size, unsigned int room)
     return s_room[room];
 }
 
-// `record` written as its text form into room `room`, its length in `size`, each who its code, the room grown until
-// the text fits: the room, or NULL where there was no memory for it
+// `record` written as its text form into the room `room`, and its length in `size`. Each who is its code. The room
+// grows until the text fits. The room, or NULL where there was no memory for it
 static char *rendered(const KqrRecord *record, size_t *size, unsigned int room)
 {
     size_t bytes = QRY_WRITER_RING_BYTES / 2ULL;
@@ -129,26 +133,44 @@ static const char *const s_written =
 
 static KqrRecord s_record;
 
-// 1 where the two files are of one type, the same texts in the same order and the same records, the bytes each is
-// written as
+// the words of a record that files_same reads, two records at once, and the bytes of a text it reads, two texts at once
+#define CHECK_WORDS (KQR_WORDS + 16u)
+#define CHECK_TEXT 4096u
+static unsigned long long s_left_words[CHECK_WORDS];
+static unsigned long long s_right_words[CHECK_WORDS];
+static char s_left_text[CHECK_TEXT];
+static char s_right_text[CHECK_TEXT];
+
+// 1 where the two files are of one type, with the same texts in the same order and the same records. The call
+// compares the bytes that the writer writes for each
 static int files_same(const KrepFile *one, const KrepFile *other)
 {
     int same = (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->type, .other = other->type, .bytes = 4u) == 0) &&
                (one->texts == other->texts) && (one->records == other->records);
-    for (unsigned int number = 0u; same && (number < one->texts); number += 1u)
+    for (unsigned int number = 1u; same && (number <= one->texts); number += 1u)
     {
-        // a text is at max the bytes of a file read whole, which a size_t counts
-        same = (one->text_length[number] == other->text_length[number]) &&
-               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->text[number], .other = other->text[number],
-                           .bytes = (size_t)one->text_length[number]) == 0);
+        const unsigned long long left = krep_text_copied(one, number, 0ULL, s_left_text, sizeof(s_left_text));
+        const unsigned long long right = krep_text_copied(other, number, 0ULL, s_right_text, sizeof(s_right_text));
+        // the bytes compared are at max CHECK_TEXT, which a size_t counts
+        const size_t compared = (size_t)((left < CHECK_TEXT) ? left : CHECK_TEXT);
+        same = (left != KREP_TEXT_NONE) && (left == right) &&
+               (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_left_text, .other = s_right_text, .bytes = compared) == 0);
     }
+    KrepWalk left_walk;
+    KrepWalk right_walk;
+    krep_walk_begun(one, 0u, &left_walk);
+    krep_walk_begun(other, 0u, &right_walk);
+    KrepRecord left;
+    KrepRecord right;
     for (unsigned int at = 0u; same && (at < one->records); at += 1u)
     {
-        const KrepRecord *const left = &one->record[at];
-        const KrepRecord *const right = &other->record[at];
-        same = (left->code == right->code) && (left->count == right->count) &&
-               ((left->count == 0u) || (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left->word, .other = right->word,
-                                                   .bytes = (size_t)left->count * sizeof(unsigned long long)) == 0));
+        same = krep_walk_read(one, &left_walk, &left, s_left_words, CHECK_WORDS) &&
+               krep_walk_read(other, &right_walk, &right, s_right_words, CHECK_WORDS) && (left.code == right.code) &&
+               (left.count == right.count) &&
+               ((left.count == 0u) ||
+                (EMBED_CALL(memor.cmp, MemoriaCfg, .src = left.word, .other = right.word,
+                            .bytes = (size_t)((left.count < CHECK_WORDS) ? left.count : CHECK_WORDS) *
+                                     sizeof(unsigned long long)) == 0));
     }
     return same;
 }
@@ -156,8 +178,8 @@ static int files_same(const KrepFile *one, const KrepFile *other)
 // the run's table of links, gathered
 static unsigned char s_links[QRY_WRITER_RING_BYTES / 2ULL];
 
-// 1 where the run's table of links contains a link from the latest record of the file at `path`, by its time, to the
-// head row `key`, the file's bytes written from the rows of its table
+// 1 where the run's table of links has a link from the latest record of the file at `path`, by its time, to the head
+// row `key`. The link shows that the rows of its table gave the bytes of the file
 static int written_from(const char *path, unsigned long long key)
 {
     char name[QRY_NAME_MAX_LEN + 1u];
@@ -191,6 +213,13 @@ static int view_same(const KqrRecord *record)
     return same;
 }
 
+// the bytes of the rows of the run's table of queries so far, gathered into the room of the links. QRY_MEMBER_UNREAD
+// where they pass the room
+static unsigned long long queries_rows(void)
+{
+    return qry_member_gathered(KQR_TABLE, s_links, sizeof(s_links));
+}
+
 // the identity `text` writes, read
 static KqrIdentity identity_of(const char *text)
 {
@@ -200,8 +229,8 @@ static KqrIdentity identity_of(const char *text)
     return identity;
 }
 
-// the record of a part at `part`, stored as records: every query of its text form found by its identity, and the record
-// written as records under `folder` and read back renders the same text form byte for byte
+// The record of a part at `part`, stored as records. The call finds each query of its text form by its identity. It
+// writes the record as records under `folder` and reads it back, and the text form is the same byte for byte
 static void part_checked(const char *part, const char *folder, unsigned int number)
 {
     char error[1280];
@@ -209,8 +238,12 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
     char *const records = file_read(part, &records_size, 0u);
     check_that(records != NULL, "a part's record reads");
     error[0] = '\0';
+    const size_t held_before = mmgr_owner_in_use(g_program_owner);
     const int opened = kqr_read(&s_record, part, "part", error, sizeof(error)) == 1;
     check_that(opened, "a part's record opens");
+    const size_t held_after = mmgr_owner_in_use(g_program_owner);
+    check_that((held_after > held_before) && ((held_after - held_before) < records_size),
+               "a part's record opens over its file, its tables smaller than the file");
     // the reason of the reader, where the record does not open
     if (!opened)
     {
@@ -232,8 +265,13 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
         mmgr_line_put(&buffer_line, ".kqr");
         (void)mmgr_line_finish(&buffer_line);
     }
+    const unsigned long long rows_before = queries_rows();
     check_that(kqr_tabled(&s_record, qry_member_run(), again) == 1,
                "a part's record is made a view of the run's table");
+    const unsigned long long rows_after = queries_rows();
+    check_that((rows_before != QRY_MEMBER_UNREAD) && (rows_after != QRY_MEMBER_UNREAD) &&
+                   ((rows_after - rows_before) < 4096ULL),
+               "and the table takes its head row, which names the file's blob, and no row of a record");
     check_that(view_same(&s_record), "and its rows put together the record as it was read");
     unsigned int queries = 0u;
     unsigned int found = 0u;
@@ -272,7 +310,10 @@ static void part_checked(const char *part, const char *folder, unsigned int numb
     }
     check_that(kqr_write(&s_record, again) == 1, "a part's record is written as records");
     size_t numbered_size = 0u;
-    file_read(again, &numbered_size, 2u);
+    const char *const numbered = file_read(again, &numbered_size, 2u);
+    check_that((records != NULL) && (numbered != NULL) && (numbered_size == records_size) &&
+                   (EMBED_CALL(memor.cmp, MemoriaCfg, .src = numbered, .other = records, .bytes = records_size) == 0),
+               "a part's record written again is its file byte for byte");
     check_that(kqr_read(&s_record, again, "part", error, sizeof(error)) == 1, "and read back");
     size_t again_size = 0u;
     char *const again_text = rendered(&s_record, &again_size, 3u);

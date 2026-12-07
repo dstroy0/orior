@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kqr_record_queries.c: a query and a sample as the record stores them: an answer's name, a query's identity read,
-// written, hashed and stored, the slot of an identity, a query's and a sample's words, a row put with its who, the
-// marks written, the record opened, and the queries indexed
+// kqr_record_queries.c: a query and a sample as the record stores them. It holds an answer's name, and the read, the
+// write, the hash and the store of a query's identity. It finds the record of an identity, and gives the words of a
+// query and a sample. It also puts a record with its who, writes the marks, opens the record and indexes the queries
 #include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -139,13 +139,16 @@ static unsigned long long kqr_identity_hash(const KqrIdentity *identity)
     return hash;
 }
 
-// 1 where the query or sample record `entry` is of `identity`, its seven numbers compared as numbers
-static int kqr_identity_matches(const KrepRecord *entry, const KqrIdentity *identity)
+// 1 where the query or sample record of the id `id` is of `identity`, its seven numbers compared as numbers. The call
+// reads the first words of the record alone
+static int kqr_identity_matches(const KqrRecord *record, unsigned int id, const KqrIdentity *identity)
 {
     unsigned long long words[KQR_QUERY_WORDS];
+    unsigned long long held[KQR_QUERY_WORDS];
+    KrepRecord entry;
     kqr_identity_words(identity, 0u, words);
-    return (entry->count >= KQR_QUERY_WORDS) &&
-           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = entry->word, .other = words,
+    return krep_record_of(&record->file, id, &entry, held, KQR_QUERY_WORDS) && (entry.count >= KQR_QUERY_WORDS) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = held, .other = words,
                        .bytes = (KQR_QUERY_WORDS - 1u) * sizeof(unsigned long long)) == 0);
 }
 
@@ -157,17 +160,16 @@ static int kqr_place_order(const void *left, const void *right)
     return (one->hash < other->hash) ? -1 : ((one->hash > other->hash) ? 1 : 0);
 }
 
-// the record of the query of `identity`: the run first, then the order from the first place of the hash, which a
-// binary search finds. KQR_QUERY_NONE where the record holds none
+// The id of the record of the query of `identity`. The call reads the run first, then the order from the first place
+// of the hash, which a binary search finds. KQR_QUERY_NONE where the record holds none
 unsigned int kqr_query_at(const KqrRecord *record, const KqrIdentity *identity)
 {
     const unsigned long long hash = kqr_identity_hash(identity);
     for (unsigned int each = 0u; each < record->run_count; each += 1u)
     {
-        if ((record->run[each].hash == hash) &&
-            kqr_identity_matches(&record->file.record[record->run[each].at], identity))
+        if ((record->run[each].hash == hash) && kqr_identity_matches(record, record->run[each].id, identity))
         {
-            return record->run[each].at;
+            return record->run[each].id;
         }
     }
     unsigned int low = 0u;
@@ -186,17 +188,17 @@ unsigned int kqr_query_at(const KqrRecord *record, const KqrIdentity *identity)
     }
     for (unsigned int each = low; (each < record->ordered) && (record->order[each].hash == hash); each += 1u)
     {
-        if (kqr_identity_matches(&record->file.record[record->order[each].at], identity))
+        if (kqr_identity_matches(record, record->order[each].id, identity))
         {
-            return record->order[each].at;
+            return record->order[each].id;
         }
     }
     return KQR_QUERY_NONE;
 }
 
-// the query of `identity` at the record `at` noted into the run. Where the run is full, the call sorts it once and
-// merges it into the order from its end first. 1, or 0 where the record holds KQR_QUERIES_MAX queries
-int kqr_query_noted(KqrRecord *record, const KqrIdentity *identity, unsigned int at)
+// the query of `identity` in the record of the id `id` noted into the run. Where the run is full, the call sorts it
+// once and merges it into the order from its end first. 1, or 0 where the record holds KQR_QUERIES_MAX queries
+int kqr_query_noted(KqrRecord *record, const KqrIdentity *identity, unsigned int id)
 {
     if ((record->ordered + record->run_count) >= KQR_QUERIES_MAX)
     {
@@ -228,7 +230,7 @@ int kqr_query_noted(KqrRecord *record, const KqrIdentity *identity, unsigned int
         record->ordered += record->run_count;
         record->run_count = 0u;
     }
-    record->run[record->run_count] = (KqrQueryPlace){kqr_identity_hash(identity), at};
+    record->run[record->run_count] = (KqrQueryPlace){kqr_identity_hash(identity), id};
     record->run_count += 1u;
     return 1;
 }
@@ -244,17 +246,10 @@ void kqr_queries_forgotten(KqrRecord *record)
 // none
 void kqr_text_copied(const KqrRecord *record, unsigned long long number, char *text, size_t room)
 {
-    unsigned long long length = 0ULL;
-    const char *const found = krep_text(&record->file, number, &length);
-    // the code cuts a text to its room
-    const size_t written =
-        (found == NULL) ? 0u
-                        : verba_textus.put_n(&(VerbaTextusCfg){.out = text,
-                                                               .cap = room,
-                                                               .at = 0u,
-                                                               .text = found,
-                                                               .text_len = (length < room) ? length : (room - 1u)});
-    verba_finis.finish(&(VerbaFinisCfg){.out = text, .cap = room, .at = written});
+    const unsigned long long length = krep_text_copied(&record->file, number, 0ULL, text, room - 1u);
+    // the code cuts a text to its room, which a size_t counts
+    const size_t written = (length == KREP_TEXT_NONE) ? 0u : (size_t)((length < room) ? length : (room - 1u));
+    text[written] = '\0';
 }
 
 // the number of `text`, stored once, or 0 where it is empty or there was no memory for it
@@ -360,30 +355,19 @@ unsigned int kqr_sample_words(KqrRecord *record, const KqrSample *sample, unsign
     return count;
 }
 
-// every query's place, sample and the pairs' start that is at the record `from` or past it moved `by` records on
-void kqr_shifted(KqrRecord *record, unsigned int from, unsigned int by)
-{
-    for (unsigned int at = 0u; at < record->ordered; at += 1u)
-    {
-        record->order[at].at += (record->order[at].at >= from) ? by : 0u;
-    }
-    for (unsigned int at = 0u; at < record->run_count; at += 1u)
-    {
-        record->run[at].at += (record->run[at].at >= from) ? by : 0u;
-    }
-    for (unsigned int at = 0u; at < record->samples; at += 1u)
-    {
-        record->sample[at] += (record->sample[at] >= from) ? by : 0u;
-    }
-    record->first_pair += (record->first_pair >= from) ? by : 0u;
-}
-
 // a who record of `who` put at `at`, or one of no words, no who, where `has_who` is 0
 int kqr_who_put(KqrRecord *record, unsigned int at, int has_who, Who who)
 {
     unsigned long long words[2];
     who_words(who, words);
     return krep_record_put(&record->file, at, KREP_RECORD_WHO, words, has_who ? 2u : 0u);
+}
+
+// the code of the record at `at`, or KREP_RECORD_NONE past the last
+static unsigned int kqr_code_at(const KqrRecord *record, unsigned int at)
+{
+    KrepRecord entry;
+    return krep_record_read(&record->file, at, &entry, NULL, 0u) ? entry.code : KREP_RECORD_NONE;
 }
 
 // a record of `code` and `count` words from `words`, put by `who` before the pairs. It comes after a who record of
@@ -396,7 +380,7 @@ unsigned int kqr_put(KqrRecord *record, unsigned int code, const unsigned long l
     if (!before_has_who || !krep_who_same(before, who))
     {
         const int pairs = (record->first_pair < record->file.records);
-        const int pairs_own = pairs && (record->file.record[record->first_pair].code == KREP_RECORD_WHO);
+        const int pairs_own = pairs && (kqr_code_at(record, record->first_pair) == KREP_RECORD_WHO);
         if (pairs && !pairs_own && !kqr_who_put(record, record->first_pair, before_has_who, before))
         {
             return record->file.records;
@@ -449,8 +433,9 @@ int kqr_opened(KqrRecord *record, const char *member)
     return record->open && krep_record_add(&record->file, KQR_MEMBER_RECORD, &named, 1u);
 }
 
-// the sample at record `at`, taken into the samples of the record. The result is 1, or 0 where the store failed
-int kqr_sample_take(KqrRecord *record, unsigned int at)
+// the sample in the record of the id `id`, taken into the samples of the record. The result is 1, or 0 where the
+// store failed
+int kqr_sample_take(KqrRecord *record, unsigned int id)
 {
     if (record->samples == record->sample_room)
     {
@@ -465,12 +450,13 @@ int kqr_sample_take(KqrRecord *record, unsigned int at)
         record->sample = larger;
         record->sample_room = grown;
     }
-    record->sample[record->samples] = at;
+    record->sample[record->samples] = id;
     record->samples += 1u;
     return 1;
 }
 
-// the record's table of queries, its samples, its cycles and where its pairs start read off its records
+// The record's table of queries, its samples, its cycles and where its pairs start, read off its records. One walk
+// reads each record in turn, KQR_RECORD_WORDS of its words at max
 void kqr_indexed(KqrRecord *record)
 {
     kqr_queries_forgotten(record);
@@ -479,28 +465,33 @@ void kqr_indexed(KqrRecord *record)
     record->cycles = 0u;
     record->first_pair = record->file.records;
     static KqrQuery s_query;
-    for (unsigned int at = 0u; at < record->file.records; at += 1u)
+    static unsigned long long s_words[KQR_RECORD_WORDS];
+    KrepRecord entry;
+    KrepWalk walk;
+    unsigned int previous = KREP_RECORD_NONE;
+    krep_walk_begun(&record->file, 0u, &walk);
+    for (unsigned int at = 0u;
+         (at < record->file.records) && krep_walk_read(&record->file, &walk, &entry, s_words, KQR_RECORD_WORDS);
+         at += 1u)
     {
-        const KrepRecord *const entry = &record->file.record[at];
-        if ((entry->code == KQR_QUERY_RECORD) && kqr_query_of(record, entry, &s_query))
+        if ((entry.code == KQR_QUERY_RECORD) && kqr_query_of(record, &entry, &s_query))
         {
             if (kqr_query_at(record, &s_query.identity) == KQR_QUERY_NONE)
             {
-                (void)kqr_query_noted(record, &s_query.identity, at);
+                (void)kqr_query_noted(record, &s_query.identity, entry.id);
             }
             record->query_count += 1u;
         }
-        record->samples += 0u;
-        if (entry->code == KQR_SAMPLE_RECORD)
+        if (entry.code == KQR_SAMPLE_RECORD)
         {
-            kqr_sample_take(record, at);
+            kqr_sample_take(record, entry.id);
         }
-        record->cycles += (entry->code == KQR_CYCLE_RECORD) ? 1u : 0u;
-        if ((entry->code == KQR_PAIR_RECORD) && (record->first_pair == record->file.records))
+        record->cycles += (entry.code == KQR_CYCLE_RECORD) ? 1u : 0u;
+        if ((entry.code == KQR_PAIR_RECORD) && (record->first_pair == record->file.records))
         {
             // the pairs start at the first pair, or at the who just before it
-            record->first_pair =
-                ((at != 0u) && (record->file.record[at - 1u].code == KREP_RECORD_WHO)) ? (at - 1u) : at;
+            record->first_pair = (previous == KREP_RECORD_WHO) ? (at - 1u) : at;
         }
+        previous = entry.code;
     }
 }

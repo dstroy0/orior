@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// viewed.c: the file as a view: its rows viewed from a run's table, the rows gathered from a finished .qry, a text's
-// number and text, and the who at a row
+// viewed.c: the file as a view. It puts the rows of a table of a run together. It finds the record of the base in the
+// run or in a finished .qry. It also gathers the rows of a finished .qry, gives a text's number and compares two whos
 #include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
 #include "../../qry/qry_read.h"
@@ -9,11 +9,14 @@
 #include "krep_records_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// the file that the rows of the key `key` among `bytes`, `size` of them, put together into `view`. The view is open
-// and empty of its type. The call joins the rows, each whole words: its opening, the numbers that its change gives,
-// then its bytes or its words. The return is 1, or 0 where a row does not fit the file that it puts together or the
-// bytes are not whole rows
-static int krep_rows_viewed(const unsigned char *bytes, unsigned long long size, unsigned long long key, KrepFile *view)
+// The file that the rows of the key `key` among `bytes`, `size` of them, put together into `view`. The view is open
+// and empty of its type, or holds what the rows before put together. The call joins the rows, each whole words: its
+// opening, the numbers that its change gives, then its bytes or its words. A row of the base takes the bytes of the
+// record of its sequence, which `found` finds, as the view's base. It comes before any text or record of the view.
+//
+// The return is 1, or 0 where a row does not fit the file that it puts together or the bytes are not whole rows
+int krep_rows_viewed(const unsigned char *bytes, unsigned long long size, unsigned long long key, KrepFile *view,
+                     KrepBaseFound found, const void *context)
 {
     const unsigned long long words = size / sizeof(unsigned long long);
     unsigned long long at = 0ULL;
@@ -25,10 +28,10 @@ static int krep_rows_viewed(const unsigned char *bytes, unsigned long long size,
                    .bytes = sizeof(opening));
         at += KREP_ROW_OPENING;
         const unsigned long long change = opening[3];
-        const unsigned int given = ((change == KREP_ROW_HEAD) || (change == KREP_ROW_PUT))   ? 3u
-                                   : ((change == KREP_ROW_TEXT) || (change == KREP_ROW_SET)) ? 2u
-                                   : (change == KREP_ROW_DROP)                               ? 1u
-                                                                                             : 0u;
+        const unsigned int given = ((change == KREP_ROW_HEAD) || (change == KREP_ROW_PUT))    ? 3u
+                                   : ((change == KREP_ROW_TEXT) || (change == KREP_ROW_SET))  ? 2u
+                                   : ((change == KREP_ROW_DROP) || (change == KREP_ROW_BASE)) ? 1u
+                                                                                              : 0u;
         if ((given == 0u) || ((at + given) > words))
         {
             ok = 0;
@@ -61,6 +64,15 @@ static int krep_rows_viewed(const unsigned char *bytes, unsigned long long size,
             (number[0] <= 0xffffffffULL) && (number[1] <= 0xffffffffULL) && (number[2] <= 0xffffffffULL);
         switch (change)
         {
+        case KREP_ROW_BASE: {
+            const QryRecord *const base = ((view->texts == 0u) && (view->records == 0u) && (view->base == NULL))
+                                              ? found(context, number[0])
+                                              : NULL;
+            const char *stopped = NULL;
+            ok = (base != NULL) &&
+                 (krep_based(view, QRY_RECORD_BLOB(base), base->blob_length, number[0], &stopped) == 1);
+            break;
+        }
         case KREP_ROW_TEXT:
             ok = (number[0] == (view->texts + 1ULL)) &&
                  (krep_text_taken(view, (const char *)after, number[1]) == number[0]);
@@ -89,6 +101,23 @@ static int krep_rows_viewed(const unsigned char *bytes, unsigned long long size,
     return ok && (at == words);
 }
 
+// the record of the run that this process is a member of, of the sequence `time`: the schedule read from its start.
+// NULL where the run holds none
+static const QryRecord *krep_run_found(const void *context, unsigned long long time)
+{
+    (void)context;
+    unsigned long long at = 0ULL;
+    const QryRecord *record = NULL;
+    while (qry_member_read(&at, &record))
+    {
+        if (record->time == time)
+        {
+            return record;
+        }
+    }
+    return NULL;
+}
+
 int krep_viewed(const KrepFile *file, KrepFile *view)
 {
     krep_open(view, file->type);
@@ -102,7 +131,7 @@ int krep_viewed(const KrepFile *file, KrepFile *view)
         if ((record->name_length == named) && (EMBED_CALL(memor.cmp, MemoriaCfg, .src = QRY_RECORD_NAME(record),
                                                           .other = file->table, .bytes = named) == 0))
         {
-            ok = krep_rows_viewed(QRY_RECORD_BLOB(record), record->blob_length, file->key, view);
+            ok = krep_rows_viewed(QRY_RECORD_BLOB(record), record->blob_length, file->key, view, krep_run_found, NULL);
         }
     }
     if (!ok)
@@ -110,6 +139,29 @@ int krep_viewed(const KrepFile *file, KrepFile *view)
         krep_open(view, file->type);
     }
     return ok;
+}
+
+// the mapped bytes of a finished .qry, which krep_mapped_found reads
+typedef struct
+{
+    const unsigned char *bytes;
+    unsigned long long size;
+} KrepMappedRun;
+
+// the record of the finished .qry that `context` maps, of the sequence `time`. NULL where it holds none
+static const QryRecord *krep_mapped_found(const void *context, unsigned long long time)
+{
+    const KrepMappedRun *const run = (const KrepMappedRun *)context;
+    unsigned long long at = 0ULL;
+    const QryRecord *record = NULL;
+    while (qry_record_read(run->bytes, run->size, &at, &record))
+    {
+        if (record->time == time)
+        {
+            return record;
+        }
+    }
+    return NULL;
 }
 
 // 1 where `record` is a row of `table`
@@ -174,20 +226,27 @@ int krep_viewed_at(const char *path, const char *table, const char *name, KrepFi
     {
         krep_viewed_error(error, room, path, (bytes == NULL) ? "" : ": the table ",
                           (bytes == NULL) ? ": the run could not be read" : table);
+        krep_open(view, "\0\0\0\0");
+        qry_member_file_unmapped(bytes, size);
+        return 0;
     }
-    krep_open(view, (key != 0ULL) ? type : "\0\0\0\0");
-    int ok = (key != 0ULL);
+    // the view holds the map of the .qry, where the bytes of its base lie, and lets it go as it frees
+    krep_open(view, type);
+    view->mapped = bytes;
+    view->mapped_size = size;
+    const KrepMappedRun run = {bytes, size};
+    int ok = 1;
     at = 0ULL;
     while (ok && qry_record_read(bytes, size, &at, &record))
     {
-        ok = !krep_row_of(record, table) || krep_rows_viewed(QRY_RECORD_BLOB(record), record->blob_length, key, view);
+        ok = !krep_row_of(record, table) ||
+             krep_rows_viewed(QRY_RECORD_BLOB(record), record->blob_length, key, view, krep_mapped_found, &run);
     }
-    if ((key != 0ULL) && !ok)
+    if (!ok)
     {
         krep_viewed_error(error, room, path, ": a row of ", table);
         krep_open(view, type);
     }
-    qry_member_file_unmapped(bytes, size);
     return ok;
 }
 
@@ -195,37 +254,6 @@ unsigned long long krep_text_number(KrepFile *file, const char *bytes, unsigned 
 {
     const unsigned int found = krep_text_found(file, bytes, length);
     return (found != 0u) ? found : krep_text_taken(file, bytes, length);
-}
-
-const char *krep_text(const KrepFile *file, unsigned long long number, unsigned long long *length)
-{
-    if ((number == 0ULL) || (number > file->texts))
-    {
-        *length = 0ULL;
-        return NULL;
-    }
-    *length = file->text_length[number - 1u];
-    return file->text[number - 1u];
-}
-
-int krep_who_at(const KrepFile *file, unsigned int at, Who *who)
-{
-    for (unsigned int before = (at < file->records) ? at : file->records; before != 0u; before -= 1u)
-    {
-        const KrepRecord *const entry = &file->record[before - 1u];
-        if (entry->code != KREP_RECORD_WHO)
-        {
-            continue;
-        }
-        // a who record of no words states no who is in force from it on
-        if (entry->count != 2u)
-        {
-            return 0;
-        }
-        *who = who_of_words(entry->word);
-        return 1;
-    }
-    return 0;
 }
 
 int krep_who_same(Who one, Who other)

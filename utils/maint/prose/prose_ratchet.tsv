@@ -436,15 +436,6 @@ includes/file_defs/khw/khw_machine_write/pieces.c	1
 includes/file_defs/khw/khw_write/khw_write.h	4
 includes/file_defs/klang/klang.h	6
 includes/file_defs/klq/query_trace.h	1
-includes/file_defs/kqr/kqr_record/kqr_internal.h	1
-includes/file_defs/kqr/kqr_record/kqr_record_queries.c	2
-includes/file_defs/kqr/kqr_record/kqr_record_read.c	1
-includes/file_defs/kqr/kqr_record/store.c	1
-includes/file_defs/krep/krep_records.h	1
-includes/file_defs/krep/krep_records/file.c	1
-includes/file_defs/krep/krep_records/krep_records_internal.h	1
-includes/file_defs/krep/krep_records/rows.c	2
-includes/file_defs/krep/krep_records/viewed.c	1
 includes/file_defs/krf/krf.h	4
 includes/file_defs/krs/krs_write/krs_write_internal.h	1
 includes/file_defs/krs/ruleset_core_relation.h	1
@@ -552,7 +543,6 @@ src/cu/scaffolding/yosys_script.h	1
 src/cu/transpiler/lstar/protocol/kdecode/kdecode.sh	1
 src/cu/transpiler/lstar/protocol/khw_learn/costs.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/discover.c	1
-src/cu/transpiler/lstar/protocol/khw_learn/khw_learn.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/standing.c	1
 src/cu/transpiler/lstar/protocol/khw_learn/turning.c	1
 src/cu/transpiler/lstar/protocol/qry_run.sh	4
@@ -1013,7 +1003,6 @@ utils/test/includes/platform/posix/linux/test_linux_transfer/test_linux_transfer
 utils/test/includes/platform/posix/test_posix_compile_db/test_posix_compile_db.c	3
 utils/test/includes/platform/posix/test_posix_qry_run/test_posix_qry_run.c	2
 utils/test/includes/platform/posix/test_posix_transfer/test_posix_transfer.c	6
-utils/test/includes/platform/test_platform_pool/test_platform_pool.c	7
 utils/test/includes/platform/windows/test_windows_transfer/test_windows_transfer.c	6
 utils/test/includes/regexp/test_regexp_read/test_regexp_read.c	2
 utils/test/includes/regexp/test_regexp_walk/test_regexp_walk.c	2
@@ -1144,7 +1133,6 @@ utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_funnel_check.c	4
 utils/test/src/cu/transpiler/vendor_bin_layouts/nvidia/tables_read_check.c	7
 utils/test/src/cu/types/file_defs/kdecode_check.sh	7
 utils/test/src/cu/types/file_defs/kdm/kdm_check.c	9
-utils/test/src/cu/types/file_defs/kqr/kqr_check.c	27
 utils/test/src/cu/types/file_defs/krf/krf_check.c	5
 utils/test/src/cu/types/file_defs/ksc/ksc_check.c	9
 utils/test/src/cu/types/file_defs/qry/qry_rows_check.c	2

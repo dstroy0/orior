@@ -848,6 +848,75 @@ const char *platform_text_bytes(PlatformText *text)
     return view;
 }
 
+int platform_text_read(const PlatformText *text, unsigned long long offset, void *into, unsigned long long count)
+{
+    const unsigned long long size = platform_text_size(text);
+    if ((offset > size) || (count > (size - offset)))
+    {
+        return 0;
+    }
+    char *const bytes = (char *)into;
+    if (text->tier != PLATFORM_TIER_MOVABLE)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = bytes, .src = text->cell + offset, .bytes = (size_t)count});
+        return 1;
+    }
+    // the part of the span in the cell, then the part in the stage
+    const unsigned long long flushed = (unsigned long long)text->line.flushed;
+    const unsigned long long in_cell =
+        (offset >= flushed) ? 0ULL : (((flushed - offset) < count) ? (flushed - offset) : count);
+    const int read =
+        (in_cell == 0ULL) ||
+        g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+            .cell = platform_text_movable(text), .offset = (size_t)offset, .dst = bytes, .bytes = (size_t)in_cell});
+    if (read == 0)
+    {
+        return 0;
+    }
+    const unsigned long long staged = count - in_cell;
+    if (staged != 0ULL)
+    {
+        const unsigned long long from = offset + in_cell - flushed;
+        memor.cpy(&(MemoriaCfg){.dst = bytes + in_cell, .src = text->stage + from, .bytes = (size_t)staged});
+    }
+    return 1;
+}
+
+int platform_text_rewritten(PlatformText *text, unsigned long long offset, const void *from, unsigned long long count)
+{
+    const unsigned long long size = platform_text_size(text);
+    if ((offset > size) || (count > (size - offset)))
+    {
+        return 0;
+    }
+    const char *const bytes = (const char *)from;
+    platform_text_unviewed(text);
+    if (text->tier != PLATFORM_TIER_MOVABLE)
+    {
+        memor.cpy(&(MemoriaCfg){.dst = text->cell + offset, .src = bytes, .bytes = (size_t)count});
+        return 1;
+    }
+    // the part of the span in the cell, then the part in the stage
+    const unsigned long long flushed = (unsigned long long)text->line.flushed;
+    const unsigned long long in_cell =
+        (offset >= flushed) ? 0ULL : (((flushed - offset) < count) ? (flushed - offset) : count);
+    const int written =
+        (in_cell == 0ULL) ||
+        g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
+            .cell = platform_text_movable(text), .offset = (size_t)offset, .src = bytes, .bytes = (size_t)in_cell});
+    if (written == 0)
+    {
+        return 0;
+    }
+    const unsigned long long staged = count - in_cell;
+    if (staged != 0ULL)
+    {
+        const unsigned long long to = offset + in_cell - flushed;
+        memor.cpy(&(MemoriaCfg){.dst = text->stage + to, .src = bytes + in_cell, .bytes = (size_t)staged});
+    }
+    return 1;
+}
+
 void platform_text_reset(PlatformText *text)
 {
     platform_text_unviewed(text);

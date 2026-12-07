@@ -60,18 +60,44 @@ void kdecode_failure_passed(void)
     kdecode_displayed_given(1);
 }
 
-// the records of `file` from `from`, `count` of them, or every one past it where `count` is 0, one line each. Where
+// the text of the number `number` of `file` put into s_displayed, 1024 bytes at a time. 1, or 0 where the file gives
+// no such text
+static int kdecode_text_put(const KrepFile *file, unsigned long long number)
+{
+    char piece[1024];
+    unsigned long long offset = 0ULL;
+    unsigned long long length = krep_text_copied(file, number, 0ULL, piece, sizeof(piece));
+    const int given = (length != KREP_TEXT_NONE);
+    while ((length != KREP_TEXT_NONE) && (offset < length))
+    {
+        const unsigned long long taken = ((length - offset) < sizeof(piece)) ? (length - offset) : sizeof(piece);
+        mmgr_line_put_n(&s_displayed, piece, taken);
+        offset += taken;
+        length = (offset < length) ? krep_text_copied(file, number, offset, piece, sizeof(piece)) : length;
+    }
+    return given;
+}
+
+// The records of `file` from `from`, `count` of them, or every one past it where `count` is 0, one line each. Where
 // `raw`, each line is its code and its numbers in hex. Where not, the call names each who. It gives every other record
-// with its code, its numbers, and after it the texts that it names by number
+// with its code, its numbers, and after it the texts that it names by number. One walk reads the records, and their
+// words pass through one cell of the temporary tier, which holds the longest
 void kdecode_records(const KrepFile *file, int raw, unsigned int from, unsigned int count)
 {
     const unsigned int past =
         (from >= file->records)
             ? from
             : (((count == 0u) || (count > (file->records - from))) ? file->records : (from + count));
-    for (unsigned int at = from; at < past; at += 1u)
+    unsigned long long *const words = (unsigned long long *)platform_cell_taken(
+        ((unsigned long long)file->word_most + 1u) * sizeof(unsigned long long), platform_place_g_program_owner,
+        PLATFORM_TIER_TEMPORARY);
+    KrepRecord read;
+    const KrepRecord *const record = &read;
+    KrepWalk walk;
+    krep_walk_begun(file, from, &walk);
+    for (unsigned int at = from;
+         (words != NULL) && (at < past) && krep_walk_read(file, &walk, &read, words, file->word_most); at += 1u)
     {
-        const KrepRecord *const record = &file->record[at];
         if (!raw && (record->code == KREP_RECORD_WHO) && (record->count == 2u))
         {
             char code[WHO_CODE_CHARACTERS + 1u];
@@ -92,22 +118,22 @@ void kdecode_records(const KrepFile *file, int raw, unsigned int from, unsigned 
             mmgr_line_ch(&s_displayed, ' ');
             mmgr_line_hex(&s_displayed, record->word[place], 0u);
         }
-        for (unsigned int place = 0u; !raw && (place < record->count); place += 1u)
+        for (unsigned int place = 0u; !raw && (record->code != KREP_RECORD_WHO) && (place < record->count); place += 1u)
         {
-            unsigned long long length = 0ULL;
-            const char *const text = krep_text(file, record->word[place], &length);
-            if ((record->code != KREP_RECORD_WHO) && (text != NULL) && (record->word[place] != 0ULL))
+            const unsigned long long number = record->word[place];
+            if ((number != 0ULL) && (krep_text_copied(file, number, 0ULL, NULL, 0ULL) != KREP_TEXT_NONE))
             {
                 mmgr_line_put(&s_displayed, " [");
-                mmgr_line_hex(&s_displayed, record->word[place], 0u);
+                mmgr_line_hex(&s_displayed, number, 0u);
                 mmgr_line_ch(&s_displayed, ' ');
-                mmgr_line_put_n(&s_displayed, text, length);
+                (void)kdecode_text_put(file, number);
                 mmgr_line_ch(&s_displayed, ']');
             }
         }
         mmgr_line_ch(&s_displayed, '\n');
         kdecode_displayed_passed(0);
     }
+    platform_cell_released(words, platform_place_g_program_owner);
 }
 
 // the number the word `word` writes into `value`: 1, or 0 where it is not one written plain in decimal

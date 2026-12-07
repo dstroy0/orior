@@ -11,4 +11,5 @@ row	krep_tabled_by	text	0x1	-	<key> 0 0 0x1 <number> <length> <bytes>	a text the
 row	krep_record_put	put	0x2	-	<key> <who> 0x2 <place> <code> <count> <word>...	a record put at its place, every record from it on one later, the who in force over it its who: its code, its count of words and the words
 row	krep_record_set	set	0x3	-	<key> <who> 0x3 <place> <count> <word>...	a record given other words in its place: their count and the words
 row	krep_record_drop	drop	0x4	-	<key> <who> 0x4 <place>	a record let go, every record past it one sooner
+row	krep_tabled_by	base	0x5	-	<key> 0 0 0x5 <sequence>	the file as the code read it, where a record of the run holds its bytes whole, of no who: the sequence of that record; the file starts as those bytes, and no row of a text or a record of them follows
 row	-	word	-	-	-	every number of a row a 64-bit word, the low byte first, and a row's bytes filled out to a whole word with zeros; a row is a blob of the table's name, its key the sequence of the file's head, and the file written is the file its rows put together in the order the run holds them

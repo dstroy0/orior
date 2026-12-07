@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// store.c: the record stored: tabled and written by a who, freed, a query found and stored, a sample stored, a mark
-// made, an query, a sample and a path read, the paths cleared and added, and the text form rendered and sliced
+// store.c: the record stored. It tables, writes and frees the record, finds and stores a query, and stores a sample.
+// It makes a mark, and reads a query, a sample and a path. It clears and adds the paths, and writes the text form
 #include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
@@ -26,14 +26,19 @@ void kqr_free(KqrRecord *record)
     EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
 }
 
+// the words of the record that a read of the record last took, KQR_RECORD_WORDS of them at max
+static unsigned long long s_record_words[KQR_RECORD_WORDS];
+
 int kqr_find(const KqrRecord *record, const KqrIdentity *identity, KqrQuery *out)
 {
     if (!record->open)
     {
         return 0;
     }
-    const unsigned int at = kqr_query_at(record, identity);
-    return (at != KQR_QUERY_NONE) && kqr_query_of(record, &record->file.record[at], out);
+    const unsigned int id = kqr_query_at(record, identity);
+    KrepRecord entry;
+    return (id != KQR_QUERY_NONE) && krep_record_of(&record->file, id, &entry, s_record_words, KQR_RECORD_WORDS) &&
+           kqr_query_of(record, &entry, out);
 }
 
 void kqr_store_by(KqrRecord *record, const KqrQuery *query, Who who)
@@ -42,31 +47,33 @@ void kqr_store_by(KqrRecord *record, const KqrQuery *query, Who who)
     {
         return;
     }
-    static unsigned long long s_words[KQR_QUERY_WORDS + KQR_WORDS + 1u];
+    static unsigned long long s_words[KQR_RECORD_WORDS];
     static KqrQuery s_stored;
     const unsigned int count = kqr_query_words(record, query, s_words);
-    const unsigned int stored_at = kqr_query_at(record, &query->identity);
-    if (stored_at == KQR_QUERY_NONE)
+    const unsigned int stored_id = kqr_query_at(record, &query->identity);
+    if (stored_id == KQR_QUERY_NONE)
     {
         kqr_marks_written(record, who);
         const unsigned int at = kqr_put(record, KQR_QUERY_RECORD, s_words, count, who);
         if (at < record->file.records)
         {
-            // the marks and the who put before it moved no query: they went where the pairs start, past every query
-            (void)kqr_query_noted(record, &query->identity, at);
+            (void)kqr_query_noted(record, &query->identity, krep_record_id(&record->file, at));
             record->query_count += 1u;
             record->changed = 1;
         }
         return;
     }
-    unsigned int at = stored_at;
-    if (!kqr_query_of(record, &record->file.record[at], &s_stored) ||
+    KrepRecord entry;
+    if (!krep_record_of(&record->file, stored_id, &entry, s_record_words, KQR_RECORD_WORDS) ||
+        !kqr_query_of(record, &entry, &s_stored) ||
         ((s_stored.answer != KQR_TIMED_OUT) && (s_stored.answer != KQR_CENSORED)))
     {
         return;
     }
-    // the answer that resolves it takes its place, or the own word of the part where the gate gated it. It goes after a
-    // who record of `who`, and before the who in force there again where that one belongs to another
+    // The answer that resolves it takes its place, or the own word of the part where the gate gated it. It goes after
+    // a who record of `who`, and before the who in force there again where that one belongs to another. Each who goes
+    // before the pairs, and the place where they start moves one on for each
+    unsigned int at = krep_record_at(&record->file, stored_id);
     Who there;
     const int there_has_who = krep_who_at(&record->file, at, &there);
     if (!there_has_who || !krep_who_same(there, who))
@@ -75,11 +82,11 @@ void kqr_store_by(KqrRecord *record, const KqrQuery *query, Who who)
         {
             return;
         }
-        kqr_shifted(record, at, 1u);
+        record->first_pair += (record->first_pair >= at) ? 1u : 0u;
         at += 1u;
         if (((at + 1u) < record->file.records) && kqr_who_put(record, at + 1u, there_has_who, there))
         {
-            kqr_shifted(record, at + 1u, 1u);
+            record->first_pair += (record->first_pair >= (at + 1u)) ? 1u : 0u;
         }
     }
     if (krep_record_set(&record->file, at, s_words, count))
@@ -98,7 +105,7 @@ void kqr_sample_by(KqrRecord *record, const KqrSample *sample, Who who)
     const unsigned int count = kqr_sample_words(record, sample, words);
     kqr_marks_written(record, who);
     const unsigned int at = kqr_put(record, KQR_SAMPLE_RECORD, words, count, who);
-    if ((at < record->file.records) && kqr_sample_take(record, at))
+    if ((at < record->file.records) && kqr_sample_take(record, krep_record_id(&record->file, at)))
     {
         record->changed = 1;
     }
@@ -135,17 +142,23 @@ void kqr_mark(KqrRecord *record, unsigned int code, const char *value)
 
 int kqr_query_read(const KqrRecord *record, unsigned int at, KqrQuery *out)
 {
+    // the walk reads the codes alone, and the call reads the words of the query it seeks
     unsigned int seen = 0u;
-    for (unsigned int place = 0u; record->open && (place < record->first_pair); place += 1u)
+    KrepRecord entry;
+    KrepWalk walk;
+    krep_walk_begun(&record->file, 0u, &walk);
+    for (unsigned int place = 0u;
+         record->open && (place < record->first_pair) && krep_walk_read(&record->file, &walk, &entry, NULL, 0u);
+         place += 1u)
     {
-        const KrepRecord *const query = &record->file.record[place];
-        if (query->code != KQR_QUERY_RECORD)
+        if (entry.code != KQR_QUERY_RECORD)
         {
             continue;
         }
         if (seen == at)
         {
-            return kqr_query_of(record, query, out);
+            return krep_record_of(&record->file, entry.id, &entry, s_record_words, KQR_RECORD_WORDS) &&
+                   kqr_query_of(record, &entry, out);
         }
         seen += 1u;
     }
@@ -154,15 +167,24 @@ int kqr_query_read(const KqrRecord *record, unsigned int at, KqrQuery *out)
 
 int kqr_sample_read(const KqrRecord *record, unsigned int at, KqrSample *out)
 {
-    return (at < record->samples) && kqr_sample_of(record, &record->file.record[record->sample[at]], out);
+    KrepRecord entry;
+    return (at < record->samples) &&
+           krep_record_of(&record->file, record->sample[at], &entry, s_record_words, KQR_RECORD_WORDS) &&
+           kqr_sample_of(record, &entry, out);
 }
 
 int kqr_path_read(const KqrRecord *record, unsigned int at, KqrPath *out)
 {
     unsigned int seen = 0u;
-    for (unsigned int place = record->first_pair; place < record->file.records; place += 1u)
+    KrepRecord entry;
+    const KrepRecord *const pair = &entry;
+    KrepWalk walk;
+    krep_walk_begun(&record->file, record->first_pair, &walk);
+    for (unsigned int place = record->first_pair;
+         (place < record->file.records) &&
+         krep_walk_read(&record->file, &walk, &entry, s_record_words, KQR_RECORD_WORDS);
+         place += 1u)
     {
-        const KrepRecord *const pair = &record->file.record[place];
         if ((pair->code != KQR_PAIR_RECORD) || (pair->count < 5u))
         {
             continue;
@@ -249,6 +271,23 @@ static void text_hex(unsigned long long value, unsigned int digits_least)
         &(VerbaNumerusCfg){.out = s_text_out, .cap = s_text_cap, .at = s_text_at, .val = value, .min = digits_least});
 }
 
+// the text of the number `number` of `record` written after what the text contains, 256 bytes at a time. The call
+// writes nothing where the record gives no such text
+static void text_numbered(const KqrRecord *record, unsigned long long number)
+{
+    char piece[256];
+    unsigned long long offset = 0ULL;
+    unsigned long long length = krep_text_copied(&record->file, number, 0ULL, piece, sizeof(piece));
+    while ((length != KREP_TEXT_NONE) && (offset < length))
+    {
+        const unsigned long long count = ((length - offset) < sizeof(piece)) ? (length - offset) : sizeof(piece);
+        // a piece is at max 256 bytes, which a size_t counts
+        text_counted(piece, (size_t)count);
+        offset += count;
+        length = (offset < length) ? krep_text_copied(&record->file, number, offset, piece, sizeof(piece)) : length;
+    }
+}
+
 size_t kqr_text_rendered(const KqrRecord *record, char *out, size_t cap, size_t at, int named)
 {
     return kqr_text_sliced(record, out, cap, at, named, 0u, 0u);
@@ -271,30 +310,39 @@ size_t kqr_text_sliced(const KqrRecord *record, char *out, size_t cap, size_t at
     }
     const unsigned int past =
         ((count == 0u) || (count > (record->file.records - from))) ? record->file.records : (from + count);
-    for (unsigned int record_at = from; record_at < past; record_at += 1u)
+    KrepRecord read;
+    const KrepRecord *const entry = &read;
+    KrepWalk walk;
+    krep_walk_begun(&record->file, from, &walk);
+    for (unsigned int record_at = from;
+         (record_at < past) && krep_walk_read(&record->file, &walk, &read, s_record_words, KQR_RECORD_WORDS);
+         record_at += 1u)
     {
-        const KrepRecord *const entry = &record->file.record[record_at];
-        unsigned long long length = 0ULL;
-        const char *words = NULL;
         switch (entry->code)
         {
         case KQR_MEMBER_RECORD:
-            words = (entry->count != 0u) ? krep_text(&record->file, entry->word[0], &length) : NULL;
             text_put("kqr ");
-            text_counted((words != NULL) ? words : "", (size_t)length);
+            if (entry->count != 0u)
+            {
+                text_numbered(record, entry->word[0]);
+            }
             text_character('\n');
             break;
         case KQR_COMMENT_RECORD:
-            words = (entry->count != 0u) ? krep_text(&record->file, entry->word[0], &length) : NULL;
-            text_counted((words != NULL) ? words : "", (size_t)length);
+            if (entry->count != 0u)
+            {
+                text_numbered(record, entry->word[0]);
+            }
             text_character('\n');
             break;
         case KQR_CYCLE_RECORD:
-            words = (entry->count > 1u) ? krep_text(&record->file, entry->word[1], &length) : NULL;
             text_put("cycle ");
             text_decimal(entry->word[0]);
             text_character(' ');
-            text_counted((words != NULL) ? words : "", (size_t)length);
+            if (entry->count > 1u)
+            {
+                text_numbered(record, entry->word[1]);
+            }
             text_character('\n');
             break;
         case KQR_SEED_RECORD:

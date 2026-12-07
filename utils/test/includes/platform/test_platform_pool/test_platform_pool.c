@@ -6,10 +6,13 @@
 //
 // Its cases come from the first suite test_pool.
 //
-// test_pool.c: the memory pool: a pool emptied for a request is idle, a cell is counted to the owner named and
-// listed in the audit, a take past the pool is refused, the owner table holds the owners declared, a file of whole
-// pages in a cell is measured and searched past its end, and a movable cell moves at a quiet time with its bytes. The
-// cases run in source order: the mover's is last, the pool not being made anew once the option is assigned
+// test_pool.c: the memory pool. A pool that a request empties is idle. The pool counts a cell to the owner that the
+// take names, and the audit lists it. The pool refuses a take past its size. The owner table holds the owners that
+// the program declares.
+//
+// The cases measure a file of whole pages in a cell and search past its end. A movable cell moves at a quiet time
+// with its bytes. The cases run in source order. The case of the mover is last, because the
+// pool does not start again once the case sets the option
 #include "embed_types.h"
 #include "ui/cli/src/code/symbols.h"
 #include "ui/cli/src/code/symbols_internal.h"
@@ -239,6 +242,56 @@ void test_an_owners_usage_is_the_pools_bytes_its_peak_and_a_zero_and_the_reports
     cli_pool_peaks_report();
     cli_pool_reported("checks", &out);
     cli_pool_telemetry_log();
+}
+
+void test_a_span_of_a_text_reads_and_takes_new_bytes_in_its_cell_and_its_stage_with_no_copy_of_the_whole(void)
+{
+    enum
+    {
+        TEXT_BYTES = 3000,
+        SPAN_BYTES = 600
+    };
+    static char s_written[TEXT_BYTES];
+    static char s_read[SPAN_BYTES];
+    for (unsigned int at = 0u; at < TEXT_BYTES; at += 1u)
+    {
+        // a byte of the pattern, a character of the alphabet
+        s_written[at] = (char)('a' + ((at * 7u) % 26u));
+    }
+    const int tiers[2] = {PLATFORM_TIER_TEMPORARY, PLATFORM_TIER_MOVABLE};
+    for (unsigned int tier = 0u; tier < 2u; tier += 1u)
+    {
+        PlatformText text;
+        platform_text_begun(&text, 1ULL << 20u, platform_place_g_checks_owner, tiers[tier]);
+        mmgr_line_put_n(&text.line, s_written, TEXT_BYTES);
+        TEST_ASSERT_EQUAL_UINT64(TEXT_BYTES, platform_text_size(&text));
+        // a span in the cell, a span across the cell and the stage, and the span at the text's end
+        const unsigned long long offsets[3] = {100ULL, 1800ULL, TEXT_BYTES - SPAN_BYTES};
+        for (unsigned int span = 0u; span < 3u; span += 1u)
+        {
+            TEST_ASSERT_TRUE(platform_text_read(&text, offsets[span], s_read, SPAN_BYTES));
+            TEST_ASSERT_EQUAL_MEMORY(s_written + offsets[span], s_read, SPAN_BYTES);
+        }
+        TEST_ASSERT_FALSE_MESSAGE(platform_text_read(&text, TEXT_BYTES - SPAN_BYTES + 1ULL, s_read, SPAN_BYTES),
+                                  "a span past the text's end");
+        // a span written over the cell and the stage reads back, the bytes about it and the size the same
+        static char s_over[SPAN_BYTES];
+        for (unsigned int at = 0u; at < SPAN_BYTES; at += 1u)
+        {
+            // a byte of the pattern, a digit
+            s_over[at] = (char)('0' + (at % 10u));
+        }
+        TEST_ASSERT_TRUE(platform_text_rewritten(&text, 1800ULL, s_over, SPAN_BYTES));
+        TEST_ASSERT_EQUAL_UINT64(TEXT_BYTES, platform_text_size(&text));
+        TEST_ASSERT_TRUE(platform_text_read(&text, 1800ULL, s_read, SPAN_BYTES));
+        TEST_ASSERT_EQUAL_MEMORY(s_over, s_read, SPAN_BYTES);
+        TEST_ASSERT_TRUE(platform_text_read(&text, 100ULL, s_read, SPAN_BYTES));
+        TEST_ASSERT_EQUAL_MEMORY(s_written + 100, s_read, SPAN_BYTES);
+        TEST_ASSERT_FALSE_MESSAGE(platform_text_rewritten(&text, TEXT_BYTES - 1ULL, s_over, 2ULL),
+                                  "a span written past the text's end");
+        platform_text_ended(&text);
+    }
+    TEST_ASSERT_EQUAL_UINT64(0ULL, mmgr_owner_in_use(g_checks_owner));
 }
 
 void test_a_movable_cell_moves_at_a_quiet_time_with_its_bytes(void)
