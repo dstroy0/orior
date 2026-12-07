@@ -13,6 +13,7 @@
 #include "ui/cli/src/runs/runner.h"
 #include "ui/cli/src/tests/test_runs.h"
 #include "ui/cli/src/text/text.h"
+#include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -20,6 +21,13 @@ extern void tearDown(void);
 extern void test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch(void);
 extern void test_a_window_command_with_no_window_opens_a_window(void);
 extern void test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted(void);
+extern void test_the_help_is_written_for_no_words_and_each_word_that_asks_for_it(void);
+extern void test_the_version_and_the_completions_are_written_and_a_shell_unknown_is_refused(void);
+extern void test_root_with_no_folder_or_a_word_that_names_nothing_is_refused(void);
+extern void test_a_menu_alone_lists_its_commands_and_a_word_it_does_not_know_is_refused(void);
+extern void test_a_file_of_the_tree_named_by_its_path_opens_in_the_window(void);
+extern void test_with_no_cell_the_run_ends_as_a_step_that_could_not_start(void);
+extern void test_a_chain_that_ends_on_rows_or_a_window_command_short_of_its_words_is_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -95,15 +103,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_help_is_written_for_no_words_and_each_word_that_asks_for_it");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_version_and_the_completions_are_written_and_a_shell_unknown_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_root_with_no_folder_or_a_word_that_names_nothing_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_menu_alone_lists_its_commands_and_a_word_it_does_not_know_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_of_the_tree_named_by_its_path_opens_in_the_window");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_cell_the_run_ends_as_a_step_that_could_not_start");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_chain_that_ends_on_rows_or_a_window_command_short_of_its_words_is_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_command_line_run/test_command_line_run.c");
-  run_test(test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch, "test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch", 96);
-  run_test(test_a_window_command_with_no_window_opens_a_window, "test_a_window_command_with_no_window_opens_a_window", 108);
-  run_test(test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted, "test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted", 142);
+  run_test(test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch, "test_a_git_command_with_no_window_runs_at_the_terminal_and_makes_its_branch", 166);
+  run_test(test_a_window_command_with_no_window_opens_a_window, "test_a_window_command_with_no_window_opens_a_window", 178);
+  run_test(test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted, "test_a_launchs_words_are_read_back_and_no_tree_is_named_where_none_is_rooted", 212);
+  run_test(test_the_help_is_written_for_no_words_and_each_word_that_asks_for_it, "test_the_help_is_written_for_no_words_and_each_word_that_asks_for_it", 319);
+  run_test(test_the_version_and_the_completions_are_written_and_a_shell_unknown_is_refused, "test_the_version_and_the_completions_are_written_and_a_shell_unknown_is_refused", 331);
+  run_test(test_root_with_no_folder_or_a_word_that_names_nothing_is_refused, "test_root_with_no_folder_or_a_word_that_names_nothing_is_refused", 353);
+  run_test(test_a_menu_alone_lists_its_commands_and_a_word_it_does_not_know_is_refused, "test_a_menu_alone_lists_its_commands_and_a_word_it_does_not_know_is_refused", 366);
+  run_test(test_a_file_of_the_tree_named_by_its_path_opens_in_the_window, "test_a_file_of_the_tree_named_by_its_path_opens_in_the_window", 388);
+  run_test(test_with_no_cell_the_run_ends_as_a_step_that_could_not_start, "test_with_no_cell_the_run_ends_as_a_step_that_could_not_start", 409);
+  run_test(test_a_chain_that_ends_on_rows_or_a_window_command_short_of_its_words_is_refused, "test_a_chain_that_ends_on_rows_or_a_window_command_short_of_its_words_is_refused", 426);
 
   return UNITY_END();
 }
