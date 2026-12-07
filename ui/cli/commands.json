@@ -187,6 +187,7 @@
         { "label": "menu.view.focus", "command": "focus", "checks": "focus" },
         { "label": "menu.view.preview", "command": "preview", "keys": "Ctrl+K V", "args": "[off|beside|alone]", "checks": "preview" },
         { "label": "menu.view.preview-alone", "command": "preview-alone", "checks": "preview-alone" },
+        { "label": "tool.definitions", "command": "definitions" },
         { "label": "menu.view.tool-windows", "items": [{ "fill": "tool-windows" }] },
         { "label": "menu.view.float", "command": "float", "args": "[terminal|explorer|jobs]" },
         { "label": "menu.view.solo", "command": "solo", "args": "[terminal|explorer|jobs] [window]" },

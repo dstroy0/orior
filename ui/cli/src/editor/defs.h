@@ -29,9 +29,11 @@ typedef struct
     void *context;
     const CliDefsLine *line;
     int named;
+    unsigned long long number;
 } CliDefsLineEachCfg;
 
-// what gets each line of a table, with `named` 1 for the line that names its columns
+// what gets each line of a table, with `named` 1 for the line that names its columns, and `number` the line's place in
+// the file from 0
 typedef void (*CliDefsLineEach)(const CliDefsLineEachCfg *args);
 
 // the tab separated table at `path`, read. Its first line that is not a comment names its columns, and goes to `each`

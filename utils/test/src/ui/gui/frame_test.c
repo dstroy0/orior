@@ -6,7 +6,7 @@
 // The editor fills the rest, and the scale of the system scales each part.
 //
 // The preview takes the right half of the editor beside the text, or its whole rectangle alone. The split takes one
-// half of the editor, and the editor keeps the other half
+// half of the editor, and the editor keeps the other half. The definitions take a column at the right of the inside
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../includes/window/scrollbar.h"
@@ -113,6 +113,21 @@ int program_main(int word_count, char **words)
                   same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP,
                        1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 31),
               "the side taken away gives the tabs row its capacity back");
+    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.definitions),
+              "no definitions column is in the work until it is displayed");
+    EMBED_CALL(gui_frame_displayed.definitions, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    cli_check(same(frame.definitions, 1440 - GUI_FRAME_GAP - 2 - GUI_DEFINITIONS_WIDTH, GUI_TOP_MENU_HEIGHT + 2,
+                   GUI_DEFINITIONS_WIDTH, 920 - GUI_TOP_MENU_HEIGHT - GUI_STATUS_HEIGHT - 3),
+              "the definitions displayed are a column at the inside's right, the inside's height");
+    cli_check(same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP,
+                   1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3 - GUI_DEFINITIONS_WIDTH, 31) &&
+                  (frame.map.x + frame.map.width == frame.definitions.x),
+              "the tabs row and the map's column end at the definitions' left");
+    EMBED_CALL(gui_frame_displayed.definitions, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 0);
+    cli_check(EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = frame.definitions) &&
+                  same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP,
+                       1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 31),
+              "the definitions taken away give the tabs row its capacity back");
 
     // The preview: none while off, the right half of the editor's area beside the text, the whole area alone. The area
     // is the editor's text, its two scrollbars and the scrollbar's standoff together

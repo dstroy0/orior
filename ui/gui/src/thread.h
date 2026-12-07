@@ -63,6 +63,8 @@
 #define CLI_HIT_STICKY 35u
 // a tool of the bar's, before the controls, `index` its place among them
 #define CLI_HIT_BAR_TOOL 36u
+// a row of the Definitions pane in its column at the right, `index` its row
+#define CLI_HIT_DEFINITIONS_ROW 37u
 
 // A place on the screen in the system's own pixels, and whether the window filled its monitor there
 typedef struct

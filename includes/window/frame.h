@@ -10,8 +10,8 @@
 // pixels of the page times the scale (window_frame.c)
 #ifndef GUI_FRAME_H
 #define GUI_FRAME_H
-#include "embed_dispatch_layout.h"
 #include "../raster/raster.h"
+#include "embed_dispatch_layout.h"
 
 typedef struct GuiFrameScaleCfg GuiFrameScaleCfg;
 typedef struct GuiFrameCfg GuiFrameCfg;
@@ -33,6 +33,8 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 #define GUI_SIDE_MENU_WIDTH 47
 #define GUI_FRAME_GAP 8
 #define GUI_SIDE_WIDTH 304
+// the width of the definitions' column at the right of the inside, in the pixels of the page
+#define GUI_DEFINITIONS_WIDTH 420
 #define GUI_TABS_HEIGHT 31
 // the pixels between the work's border line and the tabs row under it: the beads stay clear of the line
 #define GUI_TABS_GAP 3
@@ -182,6 +184,8 @@ typedef struct
 //     and the editor keeps no width under it.
 //   - the split of the editor, one of GUI_FRAME_SPLIT_*, and whether the editor takes the second half, with the
 //     rectangle of the other half. The other half has none while the split is off.
+//   - whether the definitions show, with the rectangle of their column at the right of the inside. The column has no
+//     width while they do not show.
 //   - the two scrollbars of the editor, one down its right side and one along its foot. Each takes the width of a
 //     scrollbar from the own rectangle of the editor. There are none where the editor has no room for them.
 //   - `tabs_left`. The tabs are in one side_menu, and the tabs row is a window on that side_menu. `tabs_left` is the
@@ -198,6 +202,8 @@ typedef struct
     int split_mode;
     int split_second;
     GuiRect split;
+    int definitions_displayed;
+    GuiRect definitions;
     GuiAutohideNumbers claim;
     GuiRect top_menu;
     GuiRect controls;
@@ -259,12 +265,16 @@ void gui_frame_layout(const GuiFrameScaleCfg *args);
 // `away` of its way below its place as it arrives. There is no panel where `height` is 0
 void gui_frame_side(const GuiFrameDisplayedCfg *args);
 void gui_frame_terminal(const GuiFrameDisplayedCfg *args);
-// the work's inside positioned again with the preview's mode `displayed`: off, the editor whole. Beside, the editor's right
-// half the preview's; alone, the editor's rectangle the preview's and the editor left none of its width
+// the work's inside positioned again with the preview's mode `displayed`: off, the editor whole. Beside, the editor's
+// right half the preview's; alone, the editor's rectangle the preview's and the editor left none of its width
 void gui_frame_preview(const GuiFrameDisplayedCfg *args);
 // The work's inside positioned again with the editor's split `displayed`, one of GUI_FRAME_SPLIT_*. Where `second` is
 // 1, the editor takes the right or the lower half, and the other half is the split's
 void gui_frame_split(const GuiFrameDisplayedCfg *args);
+// The work's inside positioned again with the definitions shown where `displayed` is 1. Their column takes
+// GUI_DEFINITIONS_WIDTH at the right of the inside, above the panel of the terminal. The tabs row, the editor and the
+// map go to the left of it
+void gui_frame_definitions(const GuiFrameDisplayedCfg *args);
 // the parts positioned again for the `numbers` of the claim:
 //   - the work grows to the window less the gap on each side as the claim runs.
 //   - the bar, the side_menu and the status bar slide off and back as their reveals run. Each is a pane, in from the
@@ -336,13 +346,15 @@ typedef struct
     void (*terminal)(const GuiFrameDisplayedCfg *args);
     void (*preview)(const GuiFrameDisplayedCfg *args);
     void (*split)(const GuiFrameDisplayedCfg *args);
+    void (*definitions)(const GuiFrameDisplayedCfg *args);
 } GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split);
+EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions);
 EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .side = gui_frame_side,
     .terminal = gui_frame_terminal,
     .preview = gui_frame_preview,
     .split = gui_frame_split,
+    .definitions = gui_frame_definitions,
 };
 
 typedef struct

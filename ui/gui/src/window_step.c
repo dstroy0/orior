@@ -567,6 +567,8 @@ static void window_step_called(const GuiWindowCfg *args)
         window->pending;
     // the split laid out again where the views of its halves moved
     EMBED_CALL(window_split_follow, GuiWindowCtx, .window = window);
+    // the definitions read again where the word under the cursor moved
+    EMBED_CALL(window_definitions_follow, GuiWindowCtx, .window = window);
     // The preview's rectangle laid out again where its mode moved, and the editor's size passed on. Its items step for
     // the view displayed in it, and draw anew where they moved
     {
@@ -864,6 +866,18 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
                    .pane_read = EMBED_CALL(window_pane, GuiWindowCtx, .window = args->window), .frame = &slid,
                    .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette,
                    .title = cli_message(tool->label), .tree = (args->window->title != NULL) ? args->window->title : "",
+                   .cursor_line =
+                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+    }
+    // the Definitions pane in its column at the right, where the column shows
+    const GuiPaneTable *const definitions =
+        EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window);
+    if (definitions != NULL)
+    {
+        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_read = &args->window->definitions_pane,
+                   .frame = frame, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
+                   .palette = palette, .title = cli_message("tool.definitions"),
+                   .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
     }

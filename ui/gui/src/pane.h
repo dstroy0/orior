@@ -81,9 +81,10 @@ typedef struct
     int placed;
 } GuiPaneOpen;
 
-// A pane's table, the one of the tool `tool`, in the panel at the work's foot where `foot`, else in the side. That is
-// the pane head's title, NULL where the table draws no pane head of its own, and how many rows the CLI lists. Also a
-// row's height in the page's pixels, GUI_PANE_ROW where NULL.
+// A pane's table, the one of the tool `tool`. It is in the panel at the work's foot where `foot`, in the definitions'
+// column at the right where `right`, and else in the side. It holds the pane head's title, NULL where the table draws
+// no pane head of its own, and how many rows the CLI lists. Also a row's height in the page's pixels, GUI_PANE_ROW
+// where NULL.
 //
 // Then the page pixels under the head before the rows, none where NULL. The call `head_draw` draws them in `rect`, cut
 // to `clip`. The call `head_hit` gives the action at x, y in them, 0 for none, and `action` runs it as `which` for the
@@ -121,6 +122,7 @@ struct GuiPaneTable
     unsigned int (*action_named)(const GuiPaneCfg *args);
     // 1 where the group title's row shows the dot of the remote link after the title (dots.h)
     int remote_dot;
+    int right;
 };
 
 // a pane that points at no row and no action, scrolled to its top

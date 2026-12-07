@@ -124,7 +124,8 @@ int cli_defs_lines(const CliDefsPathCfg *args)
     }
     const char *const end = file.text + file.size;
     int named = 0;
-    for (const char *at = file.text; at < end;)
+    unsigned long long number = 0ULL;
+    for (const char *at = file.text; at < end; number += 1ULL)
     {
         const char *stop = NULL;
         const char *const next = EMBED_CALL(cli_line, DefsCtx, .at = at, .end = end, .stop = &stop);
@@ -132,7 +133,8 @@ int cli_defs_lines(const CliDefsPathCfg *args)
         {
             CliDefsLine line;
             EMBED_CALL(cli_cells_get, DefsCtx, .from = at, .to = stop, .line = &line);
-            EMBED_CALL(args->each, CliDefsLineEachCfg, .context = args->context, .line = &line, .named = !named);
+            EMBED_CALL(args->each, CliDefsLineEachCfg, .context = args->context, .line = &line, .named = !named,
+                       .number = number);
             named = 1;
         }
         at = next;

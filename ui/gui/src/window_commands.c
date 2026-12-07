@@ -992,6 +992,11 @@ int window_command_run(const GuiWindowCtx *args)
     {
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "definitions"))
+    {
+        // the definitions' column shown or taken away, as the bar's m does
+        EMBED_CALL(window_definitions_toggle, GuiWindowCtx, .window = window);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview") ||
              EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "preview-alone"))
     {

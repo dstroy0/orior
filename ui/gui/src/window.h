@@ -187,6 +187,7 @@ typedef struct GuiWindow
     GuiSides sides;
     GuiDocks docks;
     GuiPane panes[GUI_PANE_TOOLS];
+    GuiPane definitions_pane;
     GuiHover hover;
     GuiSuggest suggest;
     GuiSignature signature;

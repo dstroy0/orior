@@ -197,6 +197,22 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
         window->pending = 1;
         break;
     }
+    case CLI_HIT_DEFINITIONS_ROW: {
+        // the Definitions pane's row pressed: the file and the line it opens
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
+        GuiPaneOpen open = {NULL, {0ULL, 0ULL}, 0};
+        if (EMBED_CALL(gui_pane.press, GuiPaneCfg,
+                       .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
+                       .row = hit->index, .frame = &window->frame, .pane = &window->definitions_pane,
+                       .pane_read = &window->definitions_pane, .x = hit->x, .y = hit->y, .glyphs = &window->glyphs,
+                       .root = cli_command_line_root(), .open_out = &open))
+        {
+            EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = open.path,
+                       .place = open.placed ? &open.place : NULL);
+        }
+        window->pending = 1;
+        break;
+    }
     case CLI_HIT_TAB:
         EMBED_CALL(window_tab_show, GuiWindowCtx, .window = window, .at = hit->index);
         EMBED_CALL(gui_buttons_move.press, GuiButtonsMoveCfg, .buttons = &window->tab_buttons, .tool = hit->index,
@@ -318,6 +334,17 @@ static void window_wheel(const GuiInputHandlerCfg *args)
         const int moved = (table != NULL) && EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = table,
                                                         .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window),
                                                         .frame = &window->frame, .rows = args->input->rows);
+        window->pending = moved || window->pending;
+        return;
+    }
+    const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
+    if ((definitions != NULL) &&
+        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.definitions, .x = args->input->x,
+                   .y = args->input->y))
+    {
+        const int moved =
+            EMBED_CALL(gui_pane.wheel, GuiPaneCfg, .table = definitions, .pane = &window->definitions_pane,
+                       .frame = &window->frame, .rows = args->input->rows);
         window->pending = moved || window->pending;
         return;
     }
@@ -1018,7 +1045,7 @@ static void window_focus_follow(const GuiWindowCtx *args)
     const unsigned int hit = args->hit->hit;
     const unsigned int terminal_hit = EMBED_CALL(window_terminal_hit, GuiWindowCtx, .hit = args->hit);
     const int editor = (hit == CLI_HIT_EDITOR) || (hit == CLI_HIT_GUTTER);
-    const int pane = (hit == CLI_HIT_PANE_ROW) || (hit == CLI_HIT_FOOT_ROW);
+    const int pane = (hit == CLI_HIT_PANE_ROW) || (hit == CLI_HIT_FOOT_ROW) || (hit == CLI_HIT_DEFINITIONS_ROW);
     if ((terminal_hit != CLI_TERMINAL_HIT_PANE) && !editor && !pane)
     {
         return;
@@ -1130,7 +1157,12 @@ static void window_move(const GuiInputHandlerCfg *args)
         EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = foot,
                    .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .frame = &window->frame,
                    .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
-    window->pending = pane_moved || foot_moved || window->pending;
+    const GuiPaneTable *const definitions = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window);
+    const int definitions_moved =
+        (definitions != NULL) &&
+        EMBED_CALL(gui_pane.move, GuiPaneCfg, .table = definitions, .pane = &window->definitions_pane,
+                   .frame = &window->frame, .glyphs = &window->glyphs, .x = args->input->x, .y = args->input->y);
+    window->pending = pane_moved || foot_moved || definitions_moved || window->pending;
     // the slider dragged goes to the part of the text it is over, as a press on the map does
     unsigned long long top = 0ULL;
     if (EMBED_CALL(gui_minimap_position_scale.drag, GuiMinimapPositionScaleCfg, .map = &window->minimap,

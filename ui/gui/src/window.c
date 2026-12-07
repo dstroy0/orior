@@ -8,7 +8,9 @@
 // takes the keys, and the settings that it draws with. Last, the rows' scroll offsets, and the marks that the
 // pointer leaves on them
 #include "../../../includes/window/lights.h"
+#include "../../cli/src/editor/definitions.h"
 #include "../../cli/src/messages/messages.h"
+#include "definitions.h"
 #include "window_internal.h"
 
 // The window, which the menus' answers and the walk's threads reach. Then whether the walk colored a line since the
@@ -64,6 +66,7 @@ static int window_begin_called(const GuiWindowWokenCfg *args)
     {
         EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->panes[at]);
     }
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &args->window->definitions_pane);
     EMBED_CALL(gui_autohide_still_table.init, GuiAutohideStillCfg, .claim = &args->window->claim,
                .now_ms = cli_clock_milliseconds());
     EMBED_CALL(gui_wordmark_still_table.init, GuiWordmarkStillCfg, .wordmark = &args->window->wordmark);
@@ -284,6 +287,54 @@ const GuiPane *window_foot_pane_read(const GuiWindowCtx *args)
                                                                  : 0u];
 }
 
+// The Definitions pane's table where its column shows, NULL where it does not
+const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args)
+{
+    return args->window_read->frame.definitions_displayed ? &gui_definitions_table : NULL;
+}
+
+// The definitions read again where the word under the displayed view's cursor moved, while their column shows. Rows
+// that changed draw anew
+void window_definitions_follow(const GuiWindowCtx *args)
+{
+    if (!args->window->frame.definitions_displayed)
+    {
+        return;
+    }
+    const int displayed = cli_view_displayed();
+    // the view displayed is among the views: its key and path copied out of the views table
+    char displayed_key[CLI_NAME_MAX_LEN];
+    char displayed_path[CLI_PATH_MAX_LEN];
+    const int named = (displayed >= 0) &&
+                      cli_view_key(&(CliViewAtCfg){.at = (unsigned int)displayed, .key_out = displayed_key}) &&
+                      cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
+    if (EMBED_CALL(cli_definitions.read, CliDefinitionsCfg, .root = cli_command_line_root(),
+                   .key = named ? displayed_key : NULL, .path = named ? displayed_path : NULL))
+    {
+        args->window->definitions_pane.scroll = 0u;
+        args->window->definitions_pane.pointed = GUI_PANE_NONE;
+        args->window->pending = 1;
+    }
+}
+
+// The definitions' column shown where it does not show, else taken away. The frame positions the work's inside again,
+// and the view takes the editor's new size. The column shown reads the definitions of the displayed view
+void window_definitions_toggle(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    EMBED_CALL(gui_frame_displayed.definitions, GuiFrameDisplayedCfg, .frame = &window->frame,
+               .displayed = !window->frame.definitions_displayed);
+    if (window->stage != NULL)
+    {
+        window->stages_stale = 1;
+        EMBED_CALL(window_autohide_layout, GuiWindowCtx, .window = window);
+    }
+    EMBED_CALL(window_view_resize, GuiWindowCtx, .window = window);
+    EMBED_CALL(gui_pane.init, GuiPaneCfg, .pane = &window->definitions_pane);
+    EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+    window->pending = 1;
+}
+
 // Whether the pane of `table_read` is in sight. It is where its tool's window is the side's and the side is open. It is
 // also where its tool's pane is in the panel at the foot
 int window_table_displayed(const GuiWindowCtx *args)
@@ -489,8 +540,10 @@ EMBED_INLINE void window_terminal_resize(const GuiWindowCtx *args)
 // did not. Then the changes against the last commit stay as the last read left them
 void window_pane_read_event(const GuiWindowCtx *args)
 {
-    const GuiPaneTable *const tables[2] = {EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
-                                           EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window)};
+    const GuiPaneTable *const tables[3] = {
+        EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = args->window),
+        EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = args->window),
+        EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = args->window)};
     const int displayed = cli_view_displayed();
     // the view displayed is among the views: its key and path copied out of the views table
     char displayed_key[CLI_NAME_MAX_LEN];
@@ -500,7 +553,7 @@ void window_pane_read_event(const GuiWindowCtx *args)
                       cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = displayed_path});
     const char *const key = named ? displayed_key : NULL;
     const char *const path = named ? displayed_path : NULL;
-    for (unsigned int at = 0u; at < 2u; at += 1u)
+    for (unsigned int at = 0u; at < 3u; at += 1u)
     {
         if (tables[at] == NULL)
         {

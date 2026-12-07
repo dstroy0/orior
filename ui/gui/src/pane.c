@@ -64,16 +64,26 @@ EMBED_INLINE int pane_scaled(const PaneCtx *args)
     return EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = args->pixels, .scale = args->frame->scale);
 }
 
-// the rectangle the table's pane is in: the frame's terminal panel for a foot table, else its side
+// the rectangle the table's pane is in: the frame's terminal panel for a foot table, its definitions' column for a
+// right table, else its side
 EMBED_INLINE GuiRect pane_region(const PaneCtx *args)
 {
+    if ((args->table != NULL) && args->table->right)
+    {
+        return args->frame->definitions;
+    }
     return ((args->table != NULL) && args->table->foot) ? args->frame->terminal : args->frame->side;
 }
 
 // the share of its colors that the part reached, where the table's pane is in that part. That is the panel's for a foot
-// table, else the side's. A call with no table is a side pane's
+// table, and whole for a right table, which does not slide. Else it is the side's. A call with no table is a side
+// pane's
 EMBED_INLINE int pane_share(const PaneCtx *args)
 {
+    if ((args->table != NULL) && args->table->right)
+    {
+        return GUI_FIXED_ONE;
+    }
     return ((args->table != NULL) && args->table->foot) ? args->frame->terminal_share : args->frame->side_share;
 }
 
@@ -357,20 +367,29 @@ void gui_pane_draw(const GuiPaneCfg *args)
         return;
     }
     const int foot = (table != NULL) && table->foot;
+    const int right = (table != NULL) && table->right;
     const int one = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = 1);
     const GuiColor line_color =
         GUI_FRAME_FADED(args->palette->line, EMBED_CALL(pane_share, PaneCtx, .table = table, .frame = frame));
     // the region no further than the work's inside, as it slides or arrives out of it. That is the side's edge at its
-    // right, the foot panel's at its top, and the group's title at its head
+    // right and the definitions' edge at their left. It is also the foot panel's edge at its top, and the group's title
+    // at its head
+    GuiRect edge = (GuiRect){side.x + side.width - one, side.y, one, side.height};
+    if (foot)
+    {
+        edge = (GuiRect){side.x, side.y, side.width, one};
+    }
+    else if (right)
+    {
+        edge = (GuiRect){side.x, side.y, one, side.height};
+    }
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = raster,
-               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                                  .one = foot ? (GuiRect){side.x, side.y, side.width, one}
-                                              : (GuiRect){side.x + side.width - one, side.y, one, side.height},
-                                  .other = frame->inside),
+               .rect = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = edge, .other = frame->inside),
                .color = line_color);
     const GuiRect inside =
         EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg,
-                   .one = (GuiRect){side.x, side.y, side.width - one, side.height}, .other = frame->inside);
+                   .one = (GuiRect){right ? (side.x + one) : side.x, side.y, side.width - one, side.height},
+                   .other = frame->inside);
     const int side_head = EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = GUI_PANE_SIDE_HEAD);
     const unsigned int side_head_size =
         (unsigned int)EMBED_CALL(pane_scaled, PaneCtx, .frame = frame, .pixels = (int)GUI_PANE_SIDE_HEAD_SIZE);
