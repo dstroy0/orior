@@ -1172,9 +1172,11 @@ EMBED_INLINE void model_released(const NotebookCellsCtx *args)
         place = (one == model) ? at : place;
     }
     model->reserved = 0;
-    if (place == s_models)
+    // The open puts the model in the list before its read can fail, and the close finds it through the list. Thus the
+    // model that the call takes out is in the list
+    if (place == s_models) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
-        return;
+        return; // GCOVR_EXCL_LINE
     }
     // the models after the one taken out moved down a place, each read and written one place lower
     for (unsigned int at = place + 1u; at < s_models; at += 1u)
