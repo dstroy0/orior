@@ -79,10 +79,9 @@ def search(product, alpha_scaled, base, power, stride, places, verbose=True):
     values = [alpha_scaled]
     for offset in range(1, stride + 1):
         values.append(auxiliary(base, power, stride, offset, places))
-    found = relation_search.find_relation(product, values, 1 << 64, places)
+    found = relation_search.find_relation(product, values, 1 << 64)
     if verbose:
-        relation_search.report(["alpha"] + ["x%d" % j for j in range(1, stride + 1)],
-                               values, places, found)
+        relation_search.report(values, places, found)
     return found
 
 

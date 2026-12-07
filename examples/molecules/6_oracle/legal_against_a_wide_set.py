@@ -170,7 +170,7 @@ def wide_set(out):
         out.write("      errored, %-24s %d\n" % (reason, illegal[reason]))
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     control_ok = controls(out)
     wide_set(out)
@@ -184,4 +184,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

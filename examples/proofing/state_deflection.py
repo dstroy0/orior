@@ -309,7 +309,7 @@ def sign_runs(values):
     return runs, middle, spread, score
 
 
-def _runs(messages, draws):
+def _runs(draws):
     """The autocorrelation of the dipole across rounds, against states that carry nothing over.
 
     The real sequence cannot jump, because six of eight words at round r are round r-1's words in a
@@ -363,7 +363,7 @@ def _runs(messages, draws):
     return 0
 
 
-def _shape(messages, draws):
+def _shape(draws):
     """The two degrees that ARE the shape described: the dipole and the quadrupole.
 
     A cone sitting at one pole instead of the other is degree one, since a dipole is that:
@@ -410,7 +410,7 @@ def _shape(messages, draws):
     return 0
 
 
-def _coherence(messages, draws):
+def _coherence(draws):
     points = boundary_read.ring_place(RINGS, WIDTH)
     angles = boundary_read.as_angles(points)
 
@@ -461,9 +461,9 @@ if __name__ == "__main__":
     if args.sweep:
         sys.exit(_sweep(args.messages, args.draws))
     if args.coherence:
-        sys.exit(_coherence(args.messages, args.draws))
+        sys.exit(_coherence(args.draws))
     if args.shape:
-        sys.exit(_shape(args.messages, args.draws))
+        sys.exit(_shape(args.draws))
     if args.runs:
-        sys.exit(_runs(args.messages, args.draws))
+        sys.exit(_runs(args.draws))
     parser.print_help()

@@ -495,7 +495,7 @@ def drawn_band(basis, samples, draws, seed):
             angles[int(0.975 * (count - 1))])
 
 
-def above_zero(flat, top):
+def above_zero(flat):
     """Everything above degree zero, the shape; degree zero is only the size."""
     return flat[1:]
 
@@ -554,13 +554,13 @@ def measure(samples, top, draws, word=None, chain=None):
     same, cross, repeat = [], [], []
     per_degree = []
     for index in range(ROUNDS):
-        repeat.append(angle_between(above_zero(first_fields[index], top),
-                                    above_zero(second_fields[index], top)))
+        repeat.append(angle_between(above_zero(first_fields[index]),
+                                    above_zero(second_fields[index])))
         if index + 1 < ROUNDS:
-            same.append(angle_between(above_zero(first_fields[index], top),
-                                      above_zero(first_fields[index + 1], top)))
-            cross.append(angle_between(above_zero(first_fields[index], top),
-                                       above_zero(second_fields[index + 1], top)))
+            same.append(angle_between(above_zero(first_fields[index]),
+                                      above_zero(first_fields[index + 1])))
+            cross.append(angle_between(above_zero(first_fields[index]),
+                                       above_zero(second_fields[index + 1])))
             row = []
             for degree in range(1, top + 1):
                 low, high = slices[degree]

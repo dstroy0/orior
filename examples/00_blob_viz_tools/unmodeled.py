@@ -111,7 +111,7 @@ def coefficients_of(direction, top, depth):
     return basis * spread_gain(gain_vector(top, depth), top)
 
 
-def residual_at(amplitude, points, matrix, outside, weights):
+def residual_at(amplitude, matrix, outside, weights):
     """Least-squares residual of the model against a reading carrying an unmodeled source.
 
     The solve is lstsq on the model's own map, at full rank and zero amplitude the residual is
@@ -145,11 +145,11 @@ def _report():
     print("")
     print("  %14s %16s %14s" % ("amplitude", "residual", "against floor"))
 
-    base = residual_at(0.0, points, matrix, outside, weights)
+    base = residual_at(0.0, matrix, outside, weights)
     scale = max(base, numpy.finfo(float).tiny)
     rows = []
     for amplitude in AMPLITUDES:
-        got = residual_at(amplitude, points, matrix, outside, weights)
+        got = residual_at(amplitude, matrix, outside, weights)
         rows.append((amplitude, got))
         print("  %14.0e %16.6e %14.2f" % (amplitude, got, got / scale))
 
@@ -553,7 +553,7 @@ def _check():
 
     # The negative control. With nothing injected the residual must be at the arithmetic floor, or
     # every lift this tool reports is its own.
-    base = residual_at(0.0, points, matrix, outside, weights)
+    base = residual_at(0.0, matrix, outside, weights)
     reading_size = float(numpy.linalg.norm(matrix.dot(weights)))
     relative = base / max(reading_size, 1e-30)
     lines.append("  nothing injected: residual %.3e against a reading of %.3e, relative %.3e"
@@ -564,7 +564,7 @@ def _check():
 
     # The positive control. A unit injection must lift it, or the tool is blind and a null result
     # from it would be worthless.
-    lifted = residual_at(1.0, points, matrix, outside, weights)
+    lifted = residual_at(1.0, matrix, outside, weights)
     lines.append("  unit injection: residual %.3e, a factor of %.3e over the floor"
                  % (lifted, lifted / max(base, 1e-300)))
     # a NaN fails this check too, where the opposite operator would pass it
@@ -573,7 +573,7 @@ def _check():
         failed += 1
 
     # And the lift must scale with the injection, or it is not measuring the injection.
-    half = residual_at(0.5, points, matrix, outside, weights)
+    half = residual_at(0.5, matrix, outside, weights)
     ratio = lifted / max(half, 1e-300)
     lines.append("  halving the injection divides the lift by %.3f, and linearity says 2" % ratio)
     if not 1.8 < ratio < 2.2:

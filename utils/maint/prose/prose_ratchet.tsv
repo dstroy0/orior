@@ -73,7 +73,7 @@ examples/00_blob_viz_tools/graph_machine.py	22
 examples/00_blob_viz_tools/grid_error.py	38
 examples/00_blob_viz_tools/hhl_nested.py	34
 examples/00_blob_viz_tools/inert_report.py	14
-examples/00_blob_viz_tools/layering.py	20
+examples/00_blob_viz_tools/layering.py	17
 examples/00_blob_viz_tools/magic_conserves.py	19
 examples/00_blob_viz_tools/make_shadow_figure.py	3
 examples/00_blob_viz_tools/manifest.py	47
@@ -115,7 +115,7 @@ examples/00_blob_viz_tools/stabilizer_rank.py	49
 examples/00_blob_viz_tools/step_view_template.html	3
 examples/00_blob_viz_tools/survey_view_template.html	1
 examples/00_blob_viz_tools/tail_bit.py	20
-examples/00_blob_viz_tools/tgate_free.py	14
+examples/00_blob_viz_tools/tgate_free.py	13
 examples/00_blob_viz_tools/toolbox/shapes/curve.js	2
 examples/00_blob_viz_tools/toolbox/shapes/field.js	2
 examples/00_blob_viz_tools/toolbox/shapes/mesh.js	4
@@ -356,7 +356,7 @@ examples/particle_physics/5_sift/decays_pass_the_conservation_laws.py	3
 examples/particle_physics/5_sift/rarest_anchor_narrows_the_period.py	5
 examples/particle_physics/6_oracle/measured_configuration_vs_ideal.py	20
 examples/proofing/bbp_scaling.py	9
-examples/proofing/bbp_search.py	21
+examples/proofing/bbp_search.py	19
 examples/proofing/bbp_sweep.py	26
 examples/proofing/device_engine.py	21
 examples/proofing/digit_engine.py	36
@@ -368,7 +368,7 @@ examples/proofing/host_bench.py	13
 examples/proofing/precision_floor.py	34
 examples/proofing/precision_plot.py	23
 examples/proofing/proth_reach.py	9
-examples/proofing/relation_search.py	31
+examples/proofing/relation_search.py	29
 examples/proofing/state_deflection.py	29
 examples/proofing/twiddle_placement.py	35
 examples/proteins/1_represent/protein_bonds.py	17

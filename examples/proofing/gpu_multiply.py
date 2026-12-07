@@ -129,7 +129,7 @@ def read_packed(path):
         return int.from_bytes(handle.read(), "little")
 
 
-def device_multiply(left, right, retain=False):
+def device_multiply(left, right):
     """The product, by way of the card. Returns the value and the milliseconds the device spent.
 
     THROUGH A PIPE AND NOT THROUGH THE DISK. The three returned arrays at a billion digits are some

@@ -80,7 +80,7 @@ def arm_row(name, sequence, out):
               % (name, floor, columns, tall_rate, tall_lag))
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     real = real_sequence()
     if not real:
@@ -109,4 +109,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

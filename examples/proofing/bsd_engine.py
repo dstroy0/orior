@@ -81,8 +81,8 @@ def root(product, value, places):
     return out
 
 
-def pi_at(product, places):
-    """pi at `places` binary digits, by Machin, through the engine.
+def pi_at(places):
+    """pi at `places` binary digits, by Machin.
 
     The arctangent terms divide by small odd integers and by k squared, and both are machine words. Those divisions are
     therefore not at size, and stay as they are. The accumulation is exact.
@@ -149,7 +149,7 @@ def l_at_one(product, coefficients, conductor, places, report=None):
     and the n-th term carries q^n. A geometric series therefore dominates the omitted part, and this computes its sum. A
     cut chosen because the terms looked small is a guess. A cut with a bound beside it is a statement.
     """
-    pi = pi_at(product, places)
+    pi = pi_at(places)
     scaled_conductor = conductor << places
     root_n = root(product, scaled_conductor, places)
     step = over(product, 2 * pi, root_n, places)
@@ -212,7 +212,7 @@ def l_at_one_rectangular(product, coefficients, conductor, places, report=None):
     Memory is m full width values. At m = sqrt(N), that is the square root of what the line walk would need if it stored
     anything, and it stores nothing.
     """
-    pi = pi_at(product, places)
+    pi = pi_at(places)
     root_n = root(product, conductor << places, places)
     step = over(product, 2 * pi, root_n, places)
     q = exponential_negative(product, step, places)
@@ -326,7 +326,7 @@ def real_period(product, A, B, places, report=None):
     docs-check: end quoting
     """
     discriminant = -16 * (4 * A ** 3 + 27 * B ** 2)
-    pi = pi_at(product, places)
+    pi = pi_at(places)
     if discriminant >= 0:
         raise NotImplementedError("three real roots branch is not graded yet")
 

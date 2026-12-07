@@ -91,7 +91,7 @@ def corrupt(seats, rate, alphabet, seed, contiguous):
     return out
 
 
-def locate(seats, window, clean_bits):
+def locate(seats, window):
     """Collision entropy per window, which is where a global statistic regains a position.
 
     Collision entropy is permutation invariant over whatever span it is computed on. A single figure
@@ -131,7 +131,6 @@ def main():
                   % (rate, collision_bits(scattered), collision_bits(blocked),
                      tail_ratio(scattered, 0x51F7), tail_ratio(blocked, 0x51F7)))
     # Whether a global figure that moved by nothing can still be placed, window by window
-    clean_bits = collision_bits(seats)
     window = 4096
     out.write("\n  localizing one contiguous block, window %d symbols\n" % window)
     out.write("  %-9s %-11s %-11s %-11s %-9s %s\n"
@@ -139,7 +138,7 @@ def main():
 
     for rate in (0.0, 0.0002, 0.001, 0.005, 0.02):
         spoiled = corrupt(seats, rate, alphabet, 0x1E, True)
-        marks, worst, mean, sigma = locate(spoiled, window, clean_bits)
+        marks, worst, mean, sigma = locate(spoiled, window)
         # Where the block was written, which lets a claim of having found it be checked
         count = int(len(seats) * rate)
         placed = -1
@@ -165,7 +164,7 @@ def main():
     span = 8192
     ladder = []
     while span >= 16:
-        found = locate(spoiled, span, clean_bits)
+        found = locate(spoiled, span)
         if found is not None:
             marks, worst, mean, sigma = found
             median = statistics.median(marks)

@@ -239,7 +239,7 @@ def avalanche(rounds, samples, seed=1):
     return leak, swing
 
 
-def place(type, seed=0x5EED):
+def place(type):
     """A direction per output bit. Spiral spreads them evenly; index stacks them by position."""
     out = []
     if type == "index":

@@ -106,7 +106,7 @@ def components(values, width, length, rarity):
     return non_singletons, largest
 
 
-def random_units(count, width, leading, nonce_weight, seed):
+def random_units(count, leading, nonce_weight, seed):
     """Random words with the same leading zeros and nonce weight: the null the corpus is read against."""
     generator = random.Random(seed)
     values = []
@@ -193,7 +193,7 @@ def main(argv):
             null_ns = []
             null_largest = []
             for draw in range(draws):
-                units = random_units(len(values), width, leading, nonce_weight, 1000 + draw)
+                units = random_units(len(values), leading, nonce_weight, 1000 + draw)
                 ns, largest = components(units, width, length, rarity)
                 null_ns.append(ns)
                 null_largest.append(largest)

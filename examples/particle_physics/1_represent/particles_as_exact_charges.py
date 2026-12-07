@@ -113,7 +113,7 @@ def spin_census(out):
     out.write("    the collider found last.\n")
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     out.write("\n  %d confirmed particles, read by exact quantum numbers and no mass.\n"
               % len(standard_model.PARTICLES))
@@ -129,4 +129,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

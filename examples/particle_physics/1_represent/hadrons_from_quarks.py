@@ -106,7 +106,7 @@ def mesons(quarks):
     return made
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     quarks = light_quarks()
     if len(quarks) != len(LIGHT):
@@ -144,4 +144,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

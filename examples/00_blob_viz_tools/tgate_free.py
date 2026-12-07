@@ -98,7 +98,7 @@ def distance(left, right):
     return worst
 
 
-def spread_state(qubits, digits, seed=3):
+def spread_state(qubits, digits):
     """A state with every amplitude populated, a phase gate has somewhere to act.
 
     A T gate on a basis state is a global phase and invisible. Hadamards first, then a couple of

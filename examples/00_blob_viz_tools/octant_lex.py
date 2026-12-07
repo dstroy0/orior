@@ -275,9 +275,9 @@ def main():
 
     # The turn between the first and last round, read off the twist.
     first = boundary_read.torsion(
-        boundary_read.complex_coefficients(angles, live_of(frames[0]), top), top)
+        boundary_read.complex_coefficients(angles, live_of(frames[0]), top))
     final = boundary_read.torsion(
-        boundary_read.complex_coefficients(angles, live_of(frames[-1]), top), top)
+        boundary_read.complex_coefficients(angles, live_of(frames[-1]), top))
     got = boundary_read.turn_between(first, final)
     if got is not None:
         out.append("    the twist between round 1 and round %d reads %.6f radians" % (ROUNDS, got))

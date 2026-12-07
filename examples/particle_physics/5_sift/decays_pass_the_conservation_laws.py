@@ -85,7 +85,7 @@ def numbers_of(name, fundamentals):
     raise ValueError("no conserved numbers for %r" % name)
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     fundamentals = fundamental_numbers()
 
@@ -114,4 +114,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

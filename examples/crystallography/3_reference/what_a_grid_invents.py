@@ -86,7 +86,7 @@ def reassigned(points, draw):
     return [(place, value) for (place, _), value in zip(points, values)]
 
 
-def grid_arm(cell, sites, draw):
+def grid_arm(cell, sites):
     """Best agreement on the voxel grid, live and with the same two properties deleted."""
     tiles = crystal.tiles_for(cell)
     if tiles is None:
@@ -165,7 +165,7 @@ def main():
         exact_scatter_peak = max(exact_scatter_peak, scatter)
 
         cell, sites = crystal.parse_cif(text)
-        arm = grid_arm(cell, sites, draw) if cell else None
+        arm = grid_arm(cell, sites) if cell else None
         if arm is None:
             displayed = "cap errored on the cell"
         else:

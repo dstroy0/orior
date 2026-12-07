@@ -66,7 +66,7 @@ def mean_valuation(values):
     return sum(values) / float(len(values)) if values else 0.0
 
 
-def shuffle_band(residues, prime, draws, seed):
+def shuffle_band(residues, draws, seed):
     """The mean valuation a reshuffle of residues gives: the estimator's floor, drawn not derived.
 
     A reshuffle of the same residues has the same distribution. Its mean valuation is the null the

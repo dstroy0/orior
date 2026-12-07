@@ -153,7 +153,7 @@ def verify_against_existing(built_keys, degree, out):
     out.write("    of the %d built, %d are confirmed by the existing set\n" % (len(built_keys), covered))
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     degree = degrees_of_element()
     out.write("\n  BUILDING. Degrees read from the ledger: %s\n"
@@ -183,4 +183,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

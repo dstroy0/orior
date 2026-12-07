@@ -184,12 +184,12 @@ def null_torsion_under_whole_turn():
     points = boundary_read.ring_place(RINGS, WIDTH)
     angles = boundary_read.as_angles(points)
     live = a_lit_set(RINGS * WIDTH)
-    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP), TOP)
+    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP))
     worst = 0.0
     for turns in (1, 2, 3):
         moved = rotated_by_rings(live, turns * WIDTH)
         table = boundary_read.complex_coefficients(angles, moved, TOP)
-        got = boundary_read.turn_between(base, boundary_read.torsion(table, TOP))
+        got = boundary_read.turn_between(base, boundary_read.torsion(table))
         if got is None:
             return float("nan")
         worst = max(worst, abs(wrapped(got)))
@@ -201,11 +201,11 @@ def known_torsion_recovers_the_angle():
     points = boundary_read.ring_place(RINGS, WIDTH)
     angles = boundary_read.as_angles(points)
     live = a_lit_set(RINGS * WIDTH)
-    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP), TOP)
+    base = boundary_read.torsion(boundary_read.complex_coefficients(angles, live, TOP))
     worst = 0.0
     for steps in (1, 2, 5, 8, 13, 17):
         table = boundary_read.complex_coefficients(angles, rotated_by_rings(live, steps), TOP)
-        got = boundary_read.turn_between(base, boundary_read.torsion(table, TOP))
+        got = boundary_read.turn_between(base, boundary_read.torsion(table))
         if got is None:
             return float("nan")
         worst = max(worst, abs(wrapped(got - TAU * steps / float(WIDTH))))

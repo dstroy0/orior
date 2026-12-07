@@ -80,7 +80,7 @@ def hydride(symbol, bonds):
     return "%sH%s" % (symbol, bonds if bonds > 1 else "")
 
 
-def main(argv):
+def main():
     out = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace", newline="")
     out.write("\n  ASSEMBLY FROM THE OUTERMOST SHELL. The capacity is min(valence, closure - valence).\n\n")
     out.write("    %-3s %-8s %-8s %-9s %-10s %s\n"
@@ -105,4 +105,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(sys.argv[1:]))
+    raise SystemExit(main())

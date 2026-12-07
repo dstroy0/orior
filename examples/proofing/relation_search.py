@@ -138,7 +138,7 @@ def reduce_lattice(product, basis):
     return basis
 
 
-def find_relation(product, scaled, multiplier, places):
+def find_relation(product, scaled, multiplier):
     """Search for an integer relation among values already scaled to `places` binary digits.
 
     `scaled[k]` is round(x_k * 2^places) as an exact integer. The multiplier weights the last
@@ -166,7 +166,7 @@ def find_relation(product, scaled, multiplier, places):
     return best
 
 
-def report(names, scaled, places, found):
+def report(scaled, places, found):
     """State the candidate and whether its residual is small enough to be believed."""
     if found is None:
         print("    no candidate")
@@ -213,8 +213,8 @@ def _check(product, label):
     c = (5 * b - 3 * a) // 2
     print()
     print("  planted: 3a - 5b + 2c = 0")
-    found = find_relation(product, [a, b, c], 1 << 64, places)
-    ok = report(["a", "b", "c"], [a, b, c], places, found)
+    found = find_relation(product, [a, b, c], 1 << 64)
+    ok = report([a, b, c], places, found)
     if found:
         print()
         print("  recovered up to sign and a common factor: %s" % (found[0],))
@@ -227,8 +227,8 @@ def _check(product, label):
     rng = random.Random(0x5EE)
     unrelated = [rng.getrandbits(places) for _ in range(3)]
     print()
-    null = find_relation(product, unrelated, 1 << 64, places)
-    bad = report(["u", "v", "w"], unrelated, places, null)
+    null = find_relation(product, unrelated, 1 << 64)
+    bad = report(unrelated, places, null)
     print()
     return ok, bad, (found[0] if found else None)
 

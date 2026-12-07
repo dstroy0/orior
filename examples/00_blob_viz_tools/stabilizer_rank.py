@@ -125,7 +125,7 @@ def canonical(state):
     return tuple(multiply(one, factor) for one in state)
 
 
-def apply_h(state, qubit, qubits):
+def apply_h(state, qubit):
     out = [ZERO] * len(state)
     for index in range(len(state)):
         if (index >> qubit) & 1:
@@ -137,12 +137,12 @@ def apply_h(state, qubit, qubits):
     return tuple(out)
 
 
-def apply_s(state, qubit, qubits):
+def apply_s(state, qubit):
     return tuple(multiply(one, IMAGINARY) if (index >> qubit) & 1 else one
                  for index, one in enumerate(state))
 
 
-def apply_cz(state, left, right, qubits):
+def apply_cz(state, left, right):
     return tuple(negate(one) if ((index >> left) & 1 and (index >> right) & 1) else one
                  for index, one in enumerate(state))
 
@@ -166,11 +166,11 @@ def stabilizer_states(qubits):
         for state in frontier:
             moves = []
             for qubit in range(qubits):
-                moves.append(apply_h(state, qubit, qubits))
-                moves.append(apply_s(state, qubit, qubits))
+                moves.append(apply_h(state, qubit))
+                moves.append(apply_s(state, qubit))
             for left in range(qubits):
                 for right in range(left + 1, qubits):
-                    moves.append(apply_cz(state, left, right, qubits))
+                    moves.append(apply_cz(state, left, right))
             for move in moves:
                 shaped = canonical(move)
                 if shaped not in seen:
@@ -283,7 +283,7 @@ def combine(basis, weights):
     return tuple(out)
 
 
-def tensor(left, right, right_qubits):
+def tensor(left, right):
     """The tensor product of two states, as a state on the combined register."""
     out = []
     for high in range(len(left)):
@@ -374,7 +374,7 @@ def _report():
         weights = []
         for left, a in zip(small, small_weights):
             for right, b in zip(mid, mid_weights):
-                pieces.append(tensor(left, right, 2))
+                pieces.append(tensor(left, right))
                 weights.append(multiply(a, b))
         rebuilt = combine(pieces, weights)
         target = magic_state(3)

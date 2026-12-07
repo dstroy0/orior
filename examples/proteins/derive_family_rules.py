@@ -235,7 +235,7 @@ def main():
         out.write("    family %d: %4d proteins  quirk basins: %s\n" % (j, len(members), top))
 
     if write:
-        write_module(len(texts), len(usable), kstar, families)
+        write_module(len(texts), len(usable), families)
         out.write("\n  wrote %s\n" % OUT)
     else:
         out.write("\n  add --write to emit %s\n" % os.path.basename(OUT))
@@ -243,7 +243,7 @@ def main():
     return 0
 
 
-def write_module(deposits, usable, kstar, families):
+def write_module(deposits, usable, families):
     lines = []
     lines.extend([
         "#!/usr/bin/env python3",
