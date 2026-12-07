@@ -5,6 +5,9 @@
 #include "includes/platform/platform.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/messages/messages.h"
+#include "ui/cli/src/text/text.h"
+#include "ui/query/src/query_internal.h"
 #include "ui/query/src/tools/tools_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
@@ -13,6 +16,13 @@ extern void tearDown(void);
 extern void test_every_role_has_a_readable_name(void);
 extern void test_a_file_without_the_systems_ending_is_not_the_program(void);
 extern void test_a_cl_past_the_room_given_is_not_found(void);
+extern void test_a_role_past_the_roles_has_a_name_and_no_program(void);
+extern void test_each_name_of_a_role_is_looked_for_in_every_folder_before_the_next(void);
+extern void test_a_program_past_the_room_or_with_no_path_read_is_not_found(void);
+extern void test_a_program_beside_nvcc_is_in_the_folder_of_nvccs_real_file(void);
+extern void test_nothing_is_beside_an_nvcc_not_found_or_with_no_folder(void);
+extern void test_cl_off_the_path_is_the_newest_under_visual_studios_folders(void);
+extern void test_cl_on_the_path_is_found_first_and_none_where_neither_has_one(void);
 
 
 /*=======Mock Management=====*/
@@ -88,15 +98,36 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_cl_past_the_room_given_is_not_found");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_role_past_the_roles_has_a_name_and_no_program");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_name_of_a_role_is_looked_for_in_every_folder_before_the_next");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_past_the_room_or_with_no_path_read_is_not_found");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_program_beside_nvcc_is_in_the_folder_of_nvccs_real_file");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_nothing_is_beside_an_nvcc_not_found_or_with_no_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cl_off_the_path_is_the_newest_under_visual_studios_folders");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_cl_on_the_path_is_found_first_and_none_where_neither_has_one");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/query/src/tools/test_query_programs/test_query_programs.c");
-  run_test(test_every_role_has_a_readable_name, "test_every_role_has_a_readable_name", 27);
-  run_test(test_a_file_without_the_systems_ending_is_not_the_program, "test_a_file_without_the_systems_ending_is_not_the_program", 44);
-  run_test(test_a_cl_past_the_room_given_is_not_found, "test_a_cl_past_the_room_given_is_not_found", 75);
+  run_test(test_every_role_has_a_readable_name, "test_every_role_has_a_readable_name", 191);
+  run_test(test_a_file_without_the_systems_ending_is_not_the_program, "test_a_file_without_the_systems_ending_is_not_the_program", 208);
+  run_test(test_a_cl_past_the_room_given_is_not_found, "test_a_cl_past_the_room_given_is_not_found", 239);
+  run_test(test_a_role_past_the_roles_has_a_name_and_no_program, "test_a_role_past_the_roles_has_a_name_and_no_program", 313);
+  run_test(test_each_name_of_a_role_is_looked_for_in_every_folder_before_the_next, "test_each_name_of_a_role_is_looked_for_in_every_folder_before_the_next", 321);
+  run_test(test_a_program_past_the_room_or_with_no_path_read_is_not_found, "test_a_program_past_the_room_or_with_no_path_read_is_not_found", 339);
+  run_test(test_a_program_beside_nvcc_is_in_the_folder_of_nvccs_real_file, "test_a_program_beside_nvcc_is_in_the_folder_of_nvccs_real_file", 351);
+  run_test(test_nothing_is_beside_an_nvcc_not_found_or_with_no_folder, "test_nothing_is_beside_an_nvcc_not_found_or_with_no_folder", 362);
+  run_test(test_cl_off_the_path_is_the_newest_under_visual_studios_folders, "test_cl_off_the_path_is_the_newest_under_visual_studios_folders", 380);
+  run_test(test_cl_on_the_path_is_found_first_and_none_where_neither_has_one, "test_cl_on_the_path_is_found_first_and_none_where_neither_has_one", 391);
 
   return UNITY_END();
 }
