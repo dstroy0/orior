@@ -415,7 +415,7 @@ static int file_pick_given(const CliPathCapacityCtx *args)
 }
 
 // A start of this program again: whether it starts, with why where it does not. Its settings go into the record, a
-// word each as `name=value`
+// word each as `name=value`. A setting with no value, which the start takes out, goes in as its name alone
 static int s_spawns;
 static const char *s_spawn_why;
 
@@ -426,8 +426,11 @@ static int spawn_given(const CliWordsErrMsgCtx *args)
         char word[CLI_PATH_MAX_LEN + 32u];
         VerbaLinea line = {word, sizeof(word), 0ULL};
         mmgr_line_put(&line, args->settings[at].name);
-        mmgr_line_ch(&line, '=');
-        mmgr_line_put(&line, args->settings[at].value);
+        if (args->settings[at].value != NULL)
+        {
+            mmgr_line_ch(&line, '=');
+            mmgr_line_put(&line, args->settings[at].value);
+        }
         (void)mmgr_line_finish(&line);
         called(word);
     }
@@ -1703,11 +1706,19 @@ void test_a_window_of_a_workspace_mounts_each_folder_after_the_first_and_a_refus
 
 void test_a_folder_opens_in_a_window_of_its_own_with_its_workspace(void)
 {
+    // the start takes out each setting with no value, and the new window does not get this window's
     TEST_ASSERT_TRUE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL}));
-    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree", s_calls);
+    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE ORIOR_FILE", s_calls);
     s_calls[0] = '\0';
     TEST_ASSERT_TRUE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = "/w.code-workspace"}));
-    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE=/w.code-workspace", s_calls);
+    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE=/w.code-workspace ORIOR_FILE", s_calls);
+    // a file named opens in the new window
+    s_calls[0] = '\0';
+    const char *const file[1] = {"/tree/a.c"};
+    TEST_ASSERT_TRUE(
+        window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL, .words = file, .count = 1u}));
+    TEST_ASSERT_EQUAL_STRING(" ORIOR_ROOT=/tree ORIOR_WORKSPACE ORIOR_FILE=/tree/a.c", s_calls);
+    s_calls[0] = '\0';
     s_spawns = 0;
     s_spawn_why = "cannot start";
     TEST_ASSERT_FALSE(window_folder_window_open(&(GuiWindowCtx){.name = "/tree", .value = NULL}));
