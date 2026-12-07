@@ -117,6 +117,9 @@ int identity_frame(const char *engine, const char *answers, const char *ksc, con
     }
     record_open(ksc, "frame");
     static RunQuestion s_question;
+    static RunRows s_question_rows;
+    s_question.word = s_question_rows.word;
+    s_question.answered = s_question_rows.answered;
     s_question.place = RUN_PLACE_NONE;
     s_question.registers = registers;
     stall_cases(&s_question, s_frame_places);

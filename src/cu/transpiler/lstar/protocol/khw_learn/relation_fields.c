@@ -250,12 +250,12 @@ static unsigned int khw_fields_tied(KhwAnswered *const *forms, unsigned int coun
         {
             continue;
         }
-        if ((s_pooled + pooled) > SCHEDULER_ROUND_MAX)
+        if (!khw_round_room(pooled, 1u))
         {
             khw_round_carried();
             tied += khw_ties_staged_read(staged, first, staged_count, guard_first, guard_bits);
             first = staged_count;
-            s_pooled = 0u;
+            khw_round_emptied();
         }
         unsigned int on_true[1][2];
         unsigned int on_false[1][2];
@@ -270,7 +270,7 @@ static unsigned int khw_fields_tied(KhwAnswered *const *forms, unsigned int coun
     {
         khw_round_carried();
         tied += khw_ties_staged_read(staged, first, staged_count, guard_first, guard_bits);
-        s_pooled = 0u;
+        khw_round_emptied();
     }
     return tied;
 }
@@ -308,12 +308,12 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
             {
                 continue;
             }
-            if ((s_pooled + pooled) > SCHEDULER_ROUND_MAX)
+            if (!khw_round_room(pooled, stage->count))
             {
                 khw_round_carried();
                 classified += khw_staged_read(s_staged, first, staged, stage_number);
                 first = staged;
-                s_pooled = 0u;
+                khw_round_emptied();
             }
             stage->at = s_pooled;
             khw_stage_pooled(forms[at], stage_number, stage);
@@ -326,7 +326,7 @@ unsigned int khw_fields_registers(KhwAnswered *const *forms, unsigned int count)
                 khw_round_carried();
             }
             classified += khw_staged_read(s_staged, first, staged, stage_number);
-            s_pooled = 0u;
+            khw_round_emptied();
         }
     }
     // the tie round reads the types that the predicate forms got above, and so it comes after them

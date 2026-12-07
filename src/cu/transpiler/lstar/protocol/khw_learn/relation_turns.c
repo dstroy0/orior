@@ -119,7 +119,7 @@ void khw_turns_queried(KhwAnswered *form, const unsigned int word[1][2])
         stage.word[0][0] = word[0][0];
         stage.word[0][1] = word[0][1];
     }
-    s_pooled = 0u;
+    khw_round_emptied();
     khw_turns_pooled(&stage);
     khw_round_carried();
 }
@@ -233,12 +233,12 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
             {
                 break;
             }
-            if (s_pooled == SCHEDULER_ROUND_MAX)
+            if (!khw_round_room(1u, stage.count))
             {
                 khw_round_carried();
                 on = khw_turning_read(s_staged, on, staged);
                 staged = on;
-                s_pooled = 0u;
+                khw_round_emptied();
             }
             stage.at = khw_staged_pooled(&stage, forms[at]->low, forms[at]->high);
             s_staged[staged] = stage;
@@ -249,14 +249,14 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
     {
         khw_round_carried();
         on = khw_turning_read(s_staged, on, staged);
-        s_pooled = 0u;
+        khw_round_emptied();
     }
-    // the turns, as many stages to a round as the pool holds. The call reads the stages of a form in the order that it
+    // the turns, as many stages to a round as its rows hold. The call reads the stages of a form in the order that it
     // staged them
     unsigned int first = 0u;
     for (unsigned int at = 0u; at < on; at += 1u)
     {
-        if ((s_pooled + KHW_TURNS) > SCHEDULER_ROUND_MAX)
+        if (!khw_round_room(KHW_TURNS, s_staged[at].count))
         {
             khw_round_carried();
             for (unsigned int read = first; read < at; read += 1u)
@@ -265,7 +265,7 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
                                s_staged[read].turning);
             }
             first = at;
-            s_pooled = 0u;
+            khw_round_emptied();
         }
         s_staged[at].at = s_pooled;
         khw_turns_pooled(&s_staged[at]);
@@ -278,7 +278,7 @@ unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count)
             khw_turns_read(s_staged[read].form, s_staged[read].at, s_staged[read].base, s_staged[read].read_at,
                            s_staged[read].turning);
         }
-        s_pooled = 0u;
+        khw_round_emptied();
     }
     unsigned int turned = 0u;
     for (unsigned int at = 0u; at < count; at += 1u)

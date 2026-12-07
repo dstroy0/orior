@@ -322,12 +322,14 @@ int PairWork::witness_lower(const char *first, const char *second, PairVerdict *
                 refusal = "overseen";
             }
             // both put over the pair's cases at the carrier's registers. Where the part refuses one, it goes again and
-            // declares every register
+            // declares every register. Both read the cases of the pair's question. One cell holds the two records and
+            // then the answers of each, as many as the cases
+            const size_t sides_bytes =
+                (2u * sizeof(RunQuestion)) + (2u * (size_t)t_question->cases * sizeof(t_question->answered[0]));
             RunQuestion *const put_sides =
-                (refusal == NULL)
-                    ? (RunQuestion *)platform_cell_cleared(2ULL, sizeof(RunQuestion), platform_place_g_program_owner,
-                                                           PLATFORM_TIER_TEMPORARY)
-                    : NULL;
+                (refusal == NULL) ? (RunQuestion *)platform_cell_cleared(
+                                        1ULL, sides_bytes, platform_place_g_program_owner, PLATFORM_TIER_TEMPORARY)
+                                  : NULL;
             if ((refusal == NULL) && (put_sides == NULL))
             {
                 refusal = "unassembled";
@@ -341,6 +343,10 @@ int PairWork::witness_lower(const char *first, const char *second, PairVerdict *
             }
             const int dangerous[2] = {form_dangerous(first_text), form_dangerous(second_text)};
             RunQuestion *sides_put[2] = {&put_sides[0], &put_sides[1]};
+            // the answers start past the two records, which end on an 8-byte boundary
+            static_assert((sizeof(RunQuestion) % sizeof(unsigned long long)) == 0u,
+                          "RunQuestion: the answers after two records must start on an 8-byte boundary");
+            unsigned long long *const sides_answered = (unsigned long long *)&put_sides[2];
             for (unsigned int side = 0u; side < 2u; side += 1u)
             {
                 const IdentityCode *const code = (const IdentityCode *)platform_array_at(&sides.codes, side);
@@ -351,8 +357,8 @@ int PairWork::witness_lower(const char *first, const char *second, PairVerdict *
                 put_sides[side].place = (unsigned int)link_at;
                 put_sides[side].registers = flow->registers;
                 put_sides[side].cases = t_question->cases;
-                EMBED_CALL(memor.cpy, MemoriaCfg, .dst = put_sides[side].word, .src = t_question->word,
-                           .bytes = (size_t)t_question->cases * sizeof(t_question->word[0]));
+                put_sides[side].word = t_question->word;
+                put_sides[side].answered = &sides_answered[side * t_question->cases];
             }
             queries += 2ULL;
             queries_carried(sides_put, dangerous, 2u);

@@ -209,11 +209,15 @@ int program_main(int argc, char **argv)
     // the run at 74 turned with 90 answers as the form on both cases. The run at 15 writes nothing on the true case,
     // and the run at 76 writes nothing on either
     static RunQuestion s_tie_answers[6];
+    static unsigned int s_tie_word[6][RUN_IN_WORDS];
+    static unsigned long long s_tie_answered[6];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = s_tie_answers, .bytes = sizeof(s_tie_answers), .val = 0);
     const unsigned long long tie_answer[6] = {RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD, 7ULL,
                                               RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD, RUN_UNWRITTEN_WORD};
     for (unsigned int at = 0u; at < 6u; at += 1u)
     {
+        s_tie_answers[at].word = &s_tie_word[at];
+        s_tie_answers[at].answered = &s_tie_answered[at];
         s_tie_answers[at].outcome = RUN_ANSWERED;
         s_tie_answers[at].answered[0] = tie_answer[at];
     }

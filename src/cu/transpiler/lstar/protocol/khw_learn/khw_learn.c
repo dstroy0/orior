@@ -53,10 +53,10 @@
 #include "khw_learn_internal.h"
 #include "memoria_operor/memoria_operor.h"
 
-// The pool of the program. A round of questions is one cell of SCHEDULER_ROUND_MAX questions, and it passes 1.3 GB. The
-// record of the part keeps one place for each record, and its bytes stay where the run holds them. The records that
-// each pass writes grow on the movable tier
-const unsigned long long g_program_pool_bytes = 1ULL << 31u;
+// The pool of the program. A round of questions and its rows are static tables at their bounds, and the pool holds none
+// of them. The record of the part keeps one place for each record, and its bytes stay where the run holds them. The
+// records that each pass writes grow on the movable tier
+const unsigned long long g_program_pool_bytes = 1ULL << 28u;
 
 // the passes of the program, which program_main runs. The result is the exit code of the program
 static int khw_learn_run(int count, char **word)
@@ -227,19 +227,6 @@ static int khw_learn_run(int count, char **word)
     }
     if (!run_channel_record(record, s_part, "khw_write"))
     {
-        run_channel_close();
-        return 1;
-    }
-    s_pool = (RunQuestion *)platform_cell_cleared(SCHEDULER_ROUND_MAX, sizeof(RunQuestion),
-                                                  platform_place_g_program_owner, 0);
-    if (s_pool == NULL)
-    {
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "  khw_write: no room for a round's questions");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
         run_channel_close();
         return 1;
     }

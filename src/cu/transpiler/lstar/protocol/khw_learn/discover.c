@@ -180,7 +180,6 @@ static void khw_seed_added(unsigned long long *seed_low, unsigned long long *see
 static unsigned int khw_round_related(const unsigned long long *lows, const unsigned long long *highs, const int *frame,
                                       unsigned int count, KhwAnswered *related)
 {
-    static unsigned int s_again[SCHEDULER_ROUND_MAX];
     // the place in `related` of the plain read of each candidate that goes again, or `count` where it read none
     static unsigned int s_again_related[SCHEDULER_ROUND_MAX];
     // the encoding of each candidate that goes again, with the predicates of its form in the machine file
@@ -204,7 +203,6 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
         }
         if (!framed && khw_second_word_located(&s_pool[at]))
         {
-            s_again[again] = at;
             s_again_related[again] = answered ? (found - 1u) : count;
             s_again_low[again] = lows[at];
             s_again_high[again] = highs[at];
@@ -230,7 +228,9 @@ static unsigned int khw_round_related(const unsigned long long *lows, const unsi
     {
         return found;
     }
-    s_pooled = 0u;
+    // The round before took rows for each of these, at least the union's cases for each. The guarded round has room for
+    // them all
+    khw_round_emptied();
     khw_store_guarded(1);
     for (unsigned int at = 0u; at < again; at += 1u)
     {
@@ -406,18 +406,19 @@ unsigned int khw_seeds_queried(const char *name)
             khw_seed_added(s_seed_low, s_seed_high, &seeds, zeroed_low, zeroed_high);
         }
     }
-    // the seeds queried in rounds, as many to a round as the pool holds, over the cases of the union at the position.
+    // the seeds queried in rounds, as many to a round as its rows hold, over the cases of the union at the position.
     // The call reads each for its relation, and one that answers a relation enters the working set as discovered
     khw_union_written();
     unsigned int entered = 0u;
     khw_plan_passed("seed", (unsigned long long)seeds);
-    for (unsigned int first = 0u; first < seeds; first += SCHEDULER_ROUND_MAX)
+    for (unsigned int first = 0u; first < seeds;)
     {
-        const unsigned int last = ((first + SCHEDULER_ROUND_MAX) < seeds) ? (first + SCHEDULER_ROUND_MAX) : seeds;
-        s_pooled = 0u;
-        for (unsigned int at = first; at < last; at += 1u)
+        khw_round_emptied();
+        unsigned int last = first;
+        while ((last < seeds) && khw_round_room(1u, s_union_cases))
         {
-            khw_pooled(s_probe_place, s_seed_low[at], s_seed_high[at], s_union_word, s_union_cases);
+            khw_pooled(s_probe_place, s_seed_low[last], s_seed_high[last], s_union_word, s_union_cases);
+            last += 1u;
         }
         khw_round_carried();
         static KhwAnswered s_seed_related[SCHEDULER_ROUND_MAX];
@@ -449,7 +450,8 @@ unsigned int khw_seeds_queried(const char *name)
                 platform_line_out_ended();
             }
         }
-        s_pooled = 0u;
+        khw_round_emptied();
+        first = last;
     }
     {
         VerbaLinea *const output_line = platform_line_out();
@@ -471,7 +473,7 @@ unsigned int khw_seeds_queried(const char *name)
 //
 // A pass turns at max KHW_FORMS encodings, those of the newest form first. A form that the set gained last is the
 // frontier of the widen step. The turns of an older form, which R already answers, fill the rest of the pass. The
-// relation of each turned encoding waits on no other answer, and the call puts them SCHEDULER_ROUND_MAX to a round.
+// relation of each turned encoding waits on no other answer, and the call puts as many to a round as its rows hold.
 //
 // A turned encoding that answers as the form that it came from is that form (khw_form_is_for), and enters the set
 // nowhere. Only one that answers another relation is a form of its own, such as an add with its negate bits turned.
@@ -528,25 +530,26 @@ unsigned int khw_widened(unsigned int from, int discover)
     unsigned int frame_cases = 0u;
     const unsigned int (*const frame_word)[2] = khw_frame_cases(&frame_cases);
     static KhwAnswered s_related[SCHEDULER_ROUND_MAX];
-    for (unsigned int first = 0u; first < turned; first += SCHEDULER_ROUND_MAX)
+    for (unsigned int first = 0u; first < turned;)
     {
-        const unsigned int last = ((first + SCHEDULER_ROUND_MAX) < turned) ? (first + SCHEDULER_ROUND_MAX) : turned;
-        s_pooled = 0u;
-        for (unsigned int at = first; at < last; at += 1u)
+        khw_round_emptied();
+        unsigned int last = first;
+        while ((last < turned) && khw_round_room(1u, (s_turned_frame[last] != 0) ? frame_cases : s_union_cases))
         {
-            if (s_turned_frame[at] != 0)
+            if (s_turned_frame[last] != 0)
             {
-                khw_frame_pooled(s_turned_low[at], s_turned_high[at], frame_word, frame_cases);
+                khw_frame_pooled(s_turned_low[last], s_turned_high[last], frame_word, frame_cases);
             }
             else
             {
-                khw_pooled(s_probe_place, s_turned_low[at], s_turned_high[at], s_union_word, s_union_cases);
+                khw_pooled(s_probe_place, s_turned_low[last], s_turned_high[last], s_union_word, s_union_cases);
             }
+            last += 1u;
         }
         khw_round_carried();
         const unsigned int related = khw_round_related(s_turned_low + first, s_turned_high + first,
                                                        s_turned_frame + first, last - first, s_related);
-        s_pooled = 0u;
+        khw_round_emptied();
         for (unsigned int at = 0u; (at < related) && (s_names < KHW_FORMS); at += 1u)
         {
             KhwAnswered form = s_related[at];
@@ -595,6 +598,7 @@ unsigned int khw_widened(unsigned int from, int discover)
                 platform_line_out_ended();
             }
         }
+        first = last;
     }
     return found;
 }

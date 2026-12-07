@@ -309,8 +309,16 @@ void cuts_queried(const IdentityCode *codes, unsigned long long count, const int
                   const RunQuestion *question, unsigned long long *queries, unsigned int mark, PlatformArray *questions)
 {
     const unsigned int max = 255u;
+    // The array holds the `count` records and then the answers of each, as many as the cases. The answers take the
+    // elements past the records, as many as they fill. The records end on an 8-byte boundary, and the answers start
+    // there. Each cut reads the cases of `question` and copies none of them
+    static_assert((sizeof(RunQuestion) % sizeof(unsigned long long)) == 0u,
+                  "RunQuestion: the answers after the records must start on an 8-byte boundary");
+    const unsigned long long answer_bytes = count * question->cases * sizeof(question->answered[0]);
+    const unsigned long long answer_elements = (answer_bytes + sizeof(RunQuestion) - 1ULL) / sizeof(RunQuestion);
     (void)platform_array_counted(questions, 0ULL);
-    (void)platform_array_counted(questions, count);
+    (void)platform_array_counted(questions, count + answer_elements);
+    unsigned long long *const answers = (unsigned long long *)platform_array_at(questions, count);
     // the questions carried and each one's danger, the round and the round after, at max every cut
     RunQuestion **const carried =
         (RunQuestion **)platform_cell_taken(((count != 0ULL) ? count : 1ULL) * sizeof(RunQuestion *),
@@ -336,8 +344,8 @@ void cuts_queried(const IdentityCode *codes, unsigned long long count, const int
         cut->registers = ((mark != 0u) && (mark < max)) ? mark : max;
         cut->place = (places != NULL) ? places[at] : RUN_PLACE_NONE;
         cut->cases = question->cases;
-        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cut->word, .src = question->word,
-                   .bytes = (size_t)question->cases * sizeof(question->word[0]));
+        cut->word = question->word;
+        cut->answered = &answers[at * question->cases];
         carried[carried_count] = cut;
         carried_dangerous[carried_count] = (dangerous != NULL) ? dangerous[at] : 0;
         carried_count += 1ULL;

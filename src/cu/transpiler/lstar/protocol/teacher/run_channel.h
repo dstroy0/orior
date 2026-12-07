@@ -90,8 +90,9 @@ typedef struct
     // the place that the carrier makes conservative before the part sees it. RUN_PLACE_NONE where the code contains no
     // probe place, and every instruction only waits on all six barriers
     unsigned int place;
-    // the cases that it runs over, a thread a case, and how many
-    unsigned int word[RUN_CASES_MAX][RUN_IN_WORDS];
+    // the cases that it runs over, a thread a case, and how many. The holder of the question owns the rows of the
+    // cases, `cases` of them, and the record keeps only where they start
+    unsigned int (*word)[RUN_IN_WORDS];
     unsigned int cases;
     // how many times the carrier launches it again once it answers. The driver's event clock times those launches
     // together. That is the driver's word on a launch, and not the clock that the query reads (query_put.h). 0 leaves
@@ -101,8 +102,8 @@ typedef struct
     // round. Where both are 0, it is one block of a carrier's own count
     unsigned int threads;
     unsigned int blocks;
-    // each case's answer, its two words as one value
-    unsigned long long answered[RUN_CASES_MAX];
+    // each case's answer, its two words as one value. The holder owns these rows too, one for each case
+    unsigned long long *answered;
     // the time that the launches took together, in nanoseconds off the driver's event timer, which ticks about every
     // half microsecond. 0 where no timer ran
     unsigned long long nanoseconds;
@@ -117,6 +118,14 @@ typedef struct
     // what the carrier reported where the outcome differs from RUN_ANSWERED
     char refused[128];
 } RunQuestion;
+
+// The rows of one question at the max count of cases. A holder fills its cases before it knows their count. It keeps
+// one of these, as a static at the bound, and points its question at it
+typedef struct
+{
+    unsigned int word[RUN_CASES_MAX][RUN_IN_WORDS];
+    unsigned long long answered[RUN_CASES_MAX];
+} RunRows;
 
 // The channel opened on the carrier `carrier`, with the words that start it ended by NULL. Each question gets
 // `limit_microseconds` before the channel ends its process. 1, or 0 with the reason printed where no writer runs for

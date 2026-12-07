@@ -159,6 +159,9 @@ int identity_curve(const char *engine, const char *answers, const char *ksc, con
     run_written_begun(&table, identity_path_joined(folder, "/curve.txt").text, 0);
     // a chain of ours contains no probe place, and the cross reads it whole (measuring_stick_query.c)
     static RunQuestion s_question;
+    static RunRows s_question_rows;
+    s_question.word = s_question_rows.word;
+    s_question.answered = s_question_rows.answered;
     s_question.place = RUN_PLACE_NONE;
     stall_cases(&s_question, s_curve_places);
     unsigned long long queries = 0ULL;

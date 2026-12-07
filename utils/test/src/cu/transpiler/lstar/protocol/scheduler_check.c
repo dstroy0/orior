@@ -92,6 +92,8 @@ int program_main(int count, char **words)
         return 2;
     }
     static unsigned char s_code[CHECK_QUESTIONS][16];
+    static unsigned int s_case_word[CHECK_QUESTIONS][RUN_IN_WORDS];
+    static unsigned long long s_case_answered[CHECK_QUESTIONS];
     RunQuestion *question[CHECK_QUESTIONS];
     unsigned int settles[CHECK_QUESTIONS];
     // each question's code its own number, so that the order written shows which was put when
@@ -103,6 +105,8 @@ int program_main(int count, char **words)
         pool[at].code_size = 16ULL;
         pool[at].registers = 8u;
         pool[at].cases = 1u;
+        pool[at].word = &s_case_word[at];
+        pool[at].answered = &s_case_answered[at];
         question[at] = &pool[at];
         // every seventh question settles three entries, the rest one
         settles[at] = ((at % 7u) == 0u) ? 3u : 1u;

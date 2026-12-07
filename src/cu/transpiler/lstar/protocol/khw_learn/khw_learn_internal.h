@@ -52,6 +52,13 @@
 // of one query, which raise the cost of a form above the own cost of a launch (P6, Q5)
 #define KHW_COST_COPIES 2048u
 
+// The rows of cases that one round holds, and the answers with them. A pooled question takes its rows after those of
+// the question before it, as many as its cases. The round is full when its rows are or when its questions are. One
+// question of the max count of cases fits in an empty round
+#define KHW_ROUND_ROWS (1u << 18u)
+
+_Static_assert(KHW_ROUND_ROWS >= RUN_CASES_MAX, "KHW_ROUND_ROWS: one question of RUN_CASES_MAX cases must fit a round");
+
 // the max words after `--` that the program opens the channel on, and their end. They are a carrier and the pop and
 // cross of the airlock, each of up to eight words, with `--pop` and `--cross` between them (run_channel.h)
 #define KHW_CARRIER_WORDS 27u
@@ -84,7 +91,7 @@ extern char s_ksc_path[1024];
 extern RunQuestion s_question;
 extern unsigned long long s_query_count;
 extern unsigned int s_launches;
-extern RunQuestion *s_pool;
+extern RunQuestion s_pool[SCHEDULER_ROUND_MAX];
 extern unsigned int s_pooled;
 extern unsigned int s_union_word[GATE_CASES][2];
 extern unsigned int s_union_cases;
@@ -102,6 +109,10 @@ int khw_question_put(const unsigned int word[][2], unsigned int count, unsigned 
                      unsigned long long *answered);
 unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned long long high,
                         const unsigned int word[][2], unsigned int count);
+// 1 where the round has room for `questions` more questions of `cases` cases each, 0 where it has not
+int khw_round_room(unsigned int questions, unsigned int cases);
+// the round emptied: no question and no row in it. The next pooled question goes at the first place and the first row
+void khw_round_emptied(void);
 void khw_round_carried(void);
 unsigned int khw_anchor_cases(unsigned int anchor, int swapped, unsigned int word[][2], unsigned int *plain,
                               unsigned int *signed_read);

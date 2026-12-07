@@ -229,6 +229,9 @@ int identity_fixed(const char *engine, const char *answers, const char *ksc, con
     }
     record_open(ksc, "fixed");
     static RunQuestion s_question;
+    static RunRows s_question_rows;
+    s_question.word = s_question_rows.word;
+    s_question.answered = s_question_rows.answered;
     s_question.place = RUN_PLACE_NONE;
     s_question.registers = registers;
     FixedQuery &query = s_fixed_query;

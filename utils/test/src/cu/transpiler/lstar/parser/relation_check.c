@@ -27,6 +27,10 @@
 //              predicate takes the bit of the form. The call turns it once for each other tied run where the seed
 //              and the form differ. A tied run of the seed other than that bit stays as the seed has it.
 //
+//   window     a question keeps its cases and its answers out of its record. A pooled question takes rows of the
+//              round at its own count, after the rows of the question before it. The round is full when its rows
+//              are, and an emptied round pools again from its first row.
+//
 //     relation_check <the part's .khw>
 #include "../../../../../../../includes/platform/platform.h"
 #include "../../../../../../../src/cu/transpiler/lstar/protocol/khw_learn/khw_learn_internal.h"
@@ -52,10 +56,14 @@ static void check_that(int passed, const char *what)
 }
 
 // A question over the cases of the union. Where `candidate` is not NULL, the candidate's own answer answers each case,
-// as the host gives it. Else the second word of the case answers it
+// as the host gives it. Else the second word of the case answers it. The question keeps its rows
 static void question_answered(RunQuestion *question, const KhwCandidate *candidate)
 {
+    unsigned int (*const word)[RUN_IN_WORDS] = question->word;
+    unsigned long long *const answered = question->answered;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = sizeof(*question), .val = 0);
+    question->word = word;
+    question->answered = answered;
     question->outcome = RUN_ANSWERED;
     question->cases = s_union_cases;
     for (unsigned int place = 0u; place < s_union_cases; place += 1u)
@@ -76,14 +84,59 @@ static void form_cleared(KhwAnswered *form)
     form->high = 0x000fc80000702270ULL;
 }
 
+// the questions pooled over the window of the round: one case, the cases of the union and two cases, at their counts.
+// Then the round filled with questions of the union until it is full, and emptied
+static void window_checked(void)
+{
+    check_that(sizeof(RunQuestion) < 1024u, "window: a question keeps no case in its record");
+    khw_round_emptied();
+    const unsigned int first = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, 1u);
+    const unsigned int union_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
+    const unsigned int two_at = khw_pooled(KHW_PLACES, 0ULL, 0ULL, &s_union_word[1], 2u);
+    check_that((first == 0u) && (union_at == 1u) && (two_at == 2u), "window: three questions pool in order");
+    check_that((s_pool[1].word == (s_pool[0].word + 1)) && (s_pool[2].word == (s_pool[1].word + s_union_cases)) &&
+                   (s_pool[1].answered == (s_pool[0].answered + 1)) &&
+                   (s_pool[2].answered == (s_pool[1].answered + s_union_cases)),
+               "window: a pooled question takes rows at its count, after the rows of the one before it");
+    check_that((s_pool[1].cases == s_union_cases) &&
+                   (s_pool[1].word[s_union_cases - 1u][1] == s_union_word[s_union_cases - 1u][1]) &&
+                   (s_pool[2].word[1][0] == s_union_word[2][0]),
+               "window: a pooled question holds its cases in its rows");
+    unsigned int (*const first_row)[RUN_IN_WORDS] = s_pool[0].word;
+    unsigned int pooled = 3u;
+    while (khw_round_room(1u, s_union_cases))
+    {
+        (void)khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases);
+        pooled += 1u;
+    }
+    check_that((pooled < SCHEDULER_ROUND_MAX) &&
+                   (khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases) == SCHEDULER_ROUND_MAX),
+               "window: the round is full when its rows are, before its count of questions");
+    check_that((unsigned long long)(pooled - 3u) * s_union_cases <= KHW_ROUND_ROWS,
+               "window: the rows of the round hold no more than their bound");
+    khw_round_emptied();
+    check_that((khw_pooled(KHW_PLACES, 0ULL, 0ULL, s_union_word, s_union_cases) == 0u) && (s_pool[0].word == first_row),
+               "window: an emptied round pools again from its first row");
+    khw_round_emptied();
+}
+
 int program_main(int argc, char **argv)
 {
+    static unsigned int s_plain_word[GATE_CASES][RUN_IN_WORDS];
+    static unsigned long long s_plain_answered[GATE_CASES];
+    static unsigned int s_guarded_word[GATE_CASES][RUN_IN_WORDS];
+    static unsigned long long s_guarded_answered[GATE_CASES];
     static RunQuestion s_plain;
     static RunQuestion s_guarded;
     KhwAnswered form;
     KhwAnswered guarded;
     khw_union_written();
     check_that(s_union_cases != 0u, "union: the union holds cases");
+    window_checked();
+    s_plain.word = s_plain_word;
+    s_plain.answered = s_plain_answered;
+    s_guarded.word = s_guarded_word;
+    s_guarded.answered = s_guarded_answered;
 
     const KhwCandidate add = {(unsigned int)LADDER_ADD, 0, 0};
     question_answered(&s_plain, &add);

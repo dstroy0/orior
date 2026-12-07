@@ -713,6 +713,7 @@ case & h = add & or & xor & and & take & mul \\
 \item The seed takes the neutral predicate of its join from the ties. \texttt{khw\_\allowbreak{}predicates\_\allowbreak{}listed} first looks for a form of the seed's key that has a tied not bit. Where no form has one, it takes the first form of the key. PT goes into 87 to 89. Bit 90 takes the form's bit, and turns once for each other tied bit where the seed and the form differ. An OR seed against an AND form thus reads \texttt{OR !PT}, and an AND seed reads \texttt{AND PT}.
 \item The seed keeps its other tied bits, and with them its own join. \texttt{turning\_\allowbreak{}check} holds the three kinds of case and the reading of the tie round. \texttt{relation\_\allowbreak{}check} holds the three seeds against a machine file of the check's own: \texttt{05f02270} and \texttt{06f22270} to \texttt{03f02270}, and \texttt{04702670} to \texttt{07f02670}. \texttt{naming\_\allowbreak{}check} holds the stored runs.
 \item The pair round pairs only a one-bit run. It does not pair a join bit inside a wider run, as bit 75 in the run 75 to 76. It does not read a join that the XOR of two bits makes.
+\item \textbf{Measured} on sm\_\allowbreak{}86, the seed pass from query190 over the ISETP seeds of NVIDIA's listing (\texttt{learn seed isetp\_\allowbreak{}eq.\allowbreak{}sass -\allowbreak{}-\allowbreak{}leave none}, query191). The pass asked 100 seeds, and 20 answered a relation and entered the working set. \texttt{04702670} settled as \texttt{07f02670}, \texttt{same}. \texttt{05f02270} and \texttt{06f22270} answered \texttt{copy}, because no form of their key had a tie yet. The \texttt{.\allowbreak{}EX} seeds \texttt{04702710} and \texttt{00702310} answered \texttt{copy}.
 \item A bool is a relation and no narrowing: \texttt{(bool)v} is [v ≠ 0] over the whole of v. \texttt{0x100000000 → 1 ?} fails a flag of the low word alone (0), which a byte or a halfword is right to read.
 \item A flag read as a word and tested against 0 is the flag: [select(p, 1, 0) ≠ 0] = p on every case. The round trip is a cost to rank (P6) and never a gate, and a reader that does not hold it reads each conditional nested in another again for every reading of the one around it.
 \end{itemize}
@@ -1427,4 +1428,19 @@ command & builds & run in & carries, reads, leaves & runs \\
 
 \begin{itemize}
 \item \textbf{Built.} The stop in the run channel (\texttt{run\_\allowbreak{}channel\_\allowbreak{}panic\_\allowbreak{}ruled}), checked by \texttt{scheduler\_\allowbreak{}check}; rule 8 of the gate naming the driver's events. \textbf{Measured} dry: \texttt{learn dry 1 -\allowbreak{}-\allowbreak{}leave none} puts its rounds through the airlock with nothing launched and exits 0. \textbf{Measured} live on sm\_\allowbreak{}86 through the window: the costs pass of query134 and query135, 19 rounds of one question each through the cross and the carrier, no fault, the launches paced by the queue.
+\end{itemize}
+
+\section{\texorpdfstring{The round, a window at a bound}{The round, a window at a bound}}
+
+\textbf{A question keeps no case in its record.} The record of a question points at its rows of cases and at its rows of answers. It has one row of each for each case. The holder of the question owns the rows (\texttt{run\_\allowbreak{}channel.\allowbreak{}h}). A holder can fill its cases before it knows their count. It keeps the rows of one question at the max count of cases, \texttt{Run\allowbreak{}Rows}, as a static at the bound.
+
+\textbf{The round of the learn is a window.} The rows of a round are one static table at a bound, \texttt{KHW\_\allowbreak{}ROUND\_\allowbreak{}ROWS}, 2\textasciicircum{}18 rows of cases and answers, about 10.5 MB. A question of the round takes its rows after those of the question before it. The round is full where its rows are full or where its questions are \texttt{SCHEDULER\_\allowbreak{}ROUND\_\allowbreak{}MAX}. Each pass puts as many questions to a round as the rows hold, and puts the rest in the rounds after it. One question at the max count of cases fits an empty round.
+
+The pool of the program is 256 MB and holds no round.
+
+\textbf{The identity's questions share their cases.} A cut reads the cases of its own question. The answers of the cuts go after their records in one array, at their count (\texttt{cuts\_\allowbreak{}queried}). The two sides of a pair read the cases of the pair's question, and one cell holds their records and their answers. Each pair's question has its rows after the records in the one cell of the pairs.
+
+\begin{itemize}
+\item \textbf{Built.} The rows and the window, checked by \texttt{relation\_\allowbreak{}check}. \textbf{Measured} dry (\texttt{learn dry 1 -\allowbreak{}-\allowbreak{}leave none}): \texttt{orior\_\allowbreak{}khw\_\allowbreak{}learn} peaks at 680 MB of private memory, the pool and the statics. With the cases in each record and the round in the pool, it peaks at 2463 MB. The pass writes the same lines, and opens R in the pool. \texttt{chain\_\allowbreak{}check.\allowbreak{}sh} passes, 1961 checks.
+\item \textbf{Open.} The frame round of a pass that does not discover reads the fields of each form that it names at once. It reads them before it reads the other variants of the round. The rounds of the fields empty the round. A variant read after them reads the answers of the fields' questions.
 \end{itemize}

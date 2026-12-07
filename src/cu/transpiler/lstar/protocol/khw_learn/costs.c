@@ -23,6 +23,7 @@ static int khw_cost_timed(unsigned int copies, unsigned long long low, unsigned 
                           unsigned long long *max, unsigned int *clock_address)
 {
     static RunQuestion s_cost_question;
+    static RunRows s_cost_rows;
     const unsigned int after = s_kernel_places - s_probe_place - 1u;
     unsigned int places = s_kernel_places;
     khw_kernel_put(s_cost_code);
@@ -39,6 +40,8 @@ static int khw_cost_timed(unsigned int copies, unsigned long long low, unsigned 
         places = s_probe_place + copies + after;
     }
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_cost_question, .bytes = sizeof(s_cost_question), .val = 0);
+    s_cost_question.word = s_cost_rows.word;
+    s_cost_question.answered = s_cost_rows.answered;
     s_cost_question.code = s_cost_code;
     s_cost_question.code_size = (unsigned long long)places * KHW_INSTRUCTION;
     s_cost_question.registers = s_registers;
@@ -344,7 +347,7 @@ static void khw_enumerate_runs(const KhwAnswered *form, const unsigned int word[
     {
         return;
     }
-    s_pooled = 0u;
+    khw_round_emptied();
     for (unsigned int run = 0u; run < form->runs; run += 1u)
     {
         unsigned long long low = form->low;

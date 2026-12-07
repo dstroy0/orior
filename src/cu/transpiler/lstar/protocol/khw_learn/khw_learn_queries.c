@@ -36,20 +36,29 @@ const char *s_fields;
 char s_ksc_path[1024];
 const char *s_machine_writer;
 
-// one question, how many the run put, and the launches that the program times the question over, 0 for none
+// One question, and its rows at the max count of cases. Then how many the run put, and the launches that the program
+// times the question over, 0 for none
 RunQuestion s_question;
 
+static RunRows s_question_rows;
 unsigned long long s_query_count;
 unsigned int s_launches;
 
 // One round's questions, SCHEDULER_ROUND_MAX at max, each with the code it carries, how many it settles and its
 // place in the round. How many the round contains
-RunQuestion *s_pool;
+RunQuestion s_pool[SCHEDULER_ROUND_MAX];
 
 static unsigned char s_pool_code[SCHEDULER_ROUND_MAX][KHW_PLACES * KHW_INSTRUCTION];
 static RunQuestion *s_pool_question[SCHEDULER_ROUND_MAX];
 static unsigned int s_pool_settles[SCHEDULER_ROUND_MAX];
 unsigned int s_pooled;
+
+// The rows of the round's cases and their answers, KHW_ROUND_ROWS at max, and how many the pooled questions hold. The
+// questions take them in their order, each as many as its cases
+static unsigned int s_round_word[KHW_ROUND_ROWS][RUN_IN_WORDS];
+
+static unsigned long long s_round_answered[KHW_ROUND_ROWS];
+static unsigned int s_round_rows;
 
 // one word of an instruction, and one written back
 unsigned long long khw_word_read(const unsigned char *instruction, unsigned int byte)
@@ -159,6 +168,8 @@ int khw_question_put(const unsigned int word[][2], unsigned int count, unsigned 
                      unsigned long long *answered)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_question, .bytes = sizeof(s_question), .val = 0);
+    s_question.word = s_question_rows.word;
+    s_question.answered = s_question_rows.answered;
     s_question.code = s_code;
     s_question.code_size = (unsigned long long)s_kernel_places * KHW_INSTRUCTION;
     s_question.registers = s_registers;
@@ -187,12 +198,13 @@ int khw_question_put(const unsigned int word[][2], unsigned int count, unsigned 
 }
 
 // A question added to the round that the call now writes: the kernel with `low` and `high` at `place`. Where `place`
-// is past its places, it is the kernel as it is. It goes over `count` cases from `word`, and settles one entry. The
-// return is its place in the round, or SCHEDULER_ROUND_MAX where the round is full
+// is past its places, it is the kernel as it is. It goes over `count` cases from `word`, and settles one entry. It
+// takes `count` rows of the round after the rows of the question before it. The return is its place in the round, or
+// SCHEDULER_ROUND_MAX where the round has no room for it (khw_round_room)
 unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned long long high,
                         const unsigned int word[][2], unsigned int count)
 {
-    if (s_pooled == SCHEDULER_ROUND_MAX)
+    if (!khw_round_room(1u, count))
     {
         return SCHEDULER_ROUND_MAX;
     }
@@ -207,6 +219,9 @@ unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned lon
     }
     RunQuestion *const question = &s_pool[at];
     EMBED_CALL(memor.set, MemoriaCfg, .dst = question, .bytes = sizeof(*question), .val = 0);
+    question->word = &s_round_word[s_round_rows];
+    question->answered = &s_round_answered[s_round_rows];
+    s_round_rows += count;
     question->code = s_pool_code[at];
     question->code_size = (unsigned long long)s_kernel_places * KHW_INSTRUCTION;
     question->registers = s_registers;
@@ -225,6 +240,19 @@ unsigned int khw_pooled(unsigned int place, unsigned long long low, unsigned lon
     s_pool_settles[at] = 1u;
     s_pooled += 1u;
     return at;
+}
+
+int khw_round_room(unsigned int questions, unsigned int cases)
+{
+    // the product is in unsigned long long, which holds SCHEDULER_ROUND_MAX times RUN_CASES_MAX with no wrap
+    return (questions <= (SCHEDULER_ROUND_MAX - s_pooled)) &&
+           (((unsigned long long)questions * cases) <= (unsigned long long)(KHW_ROUND_ROWS - s_round_rows));
+}
+
+void khw_round_emptied(void)
+{
+    s_pooled = 0u;
+    s_round_rows = 0u;
 }
 
 // the line of a round, printed. It has how many questions the round put, and the seconds that its airlock and its

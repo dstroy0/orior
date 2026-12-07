@@ -687,6 +687,9 @@ int identity_pair(const char *engine, const char *answers, const char *ksc, cons
     // the queries the query record contained before this cycle, read with R
     const unsigned int recorded_before = s_query_record.query_count;
     static RunQuestion s_stalled;
+    static RunRows s_stalled_rows;
+    s_stalled.word = s_stalled_rows.word;
+    s_stalled.answered = s_stalled_rows.answered;
     static unsigned int s_stalled_places[RUN_CASES_MAX];
     stall_cases(&s_stalled, s_stalled_places);
     // the values of the cases: the three operands of every case, as the log's cases write them
@@ -715,12 +718,16 @@ int identity_pair(const char *engine, const char *answers, const char *ksc, cons
     {
         pair_count += piece_starts(work->bridge[at], "pair ") ? 1ULL : 0ULL;
     }
-    // the pairs and their questions, each in one cell for the run, so that no pointer to one moves
-    PairPut *const pairs = (PairPut *)platform_cell_cleared((pair_count != 0ULL) ? pair_count : 1ULL, sizeof(PairPut),
-                                                            platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
-    RunQuestion *const questions =
-        (RunQuestion *)platform_cell_cleared((pair_count != 0ULL) ? pair_count : 1ULL, sizeof(RunQuestion),
-                                             platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
+    // the pairs and their questions, each in one cell for the run, so that no pointer to one moves. The cell of the
+    // questions holds the records and then the rows of each, at the max count of cases. Both stall_cases and
+    // whole_cases fill the rows before they know the count
+    const unsigned long long pair_cells = (pair_count != 0ULL) ? pair_count : 1ULL;
+    PairPut *const pairs = (PairPut *)platform_cell_cleared(pair_cells, sizeof(PairPut), platform_place_g_program_owner,
+                                                            PLATFORM_TIER_PERSISTENT);
+    static_assert((sizeof(RunQuestion) % sizeof(unsigned long long)) == 0u,
+                  "RunQuestion: the rows after the records must start on an 8-byte boundary");
+    RunQuestion *const questions = (RunQuestion *)platform_cell_cleared(
+        pair_cells, sizeof(RunQuestion) + sizeof(RunRows), platform_place_g_program_owner, PLATFORM_TIER_PERSISTENT);
     if ((pairs == NULL) || (questions == NULL))
     {
         platform_cell_released(pairs, platform_place_g_program_owner);
@@ -728,6 +735,12 @@ int identity_pair(const char *engine, const char *answers, const char *ksc, cons
         run_channel_close();
         pair_work_ended(work);
         return 1;
+    }
+    RunRows *const question_rows = (RunRows *)&questions[pair_cells];
+    for (unsigned long long at = 0ULL; at < pair_cells; at += 1ULL)
+    {
+        questions[at].word = question_rows[at].word;
+        questions[at].answered = question_rows[at].answered;
     }
     const unsigned long long settled = pairs_read(work, engine_read_hashed(work), pairs, questions);
     // Each pair put in a thread of its own, run only in its turn. Every worker and every list of the round is in place

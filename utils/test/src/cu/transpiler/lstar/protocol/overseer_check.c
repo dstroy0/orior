@@ -412,6 +412,10 @@ int program_main(int count, char **words)
     {
         s_code[at] = (unsigned char)(at * 7u);
     }
+    static unsigned int s_question_word[1][RUN_IN_WORDS];
+    static unsigned long long s_question_answered[1];
+    s_question.word = s_question_word;
+    s_question.answered = s_question_answered;
     s_question.code = s_code;
     s_question.code_size = sizeof(s_code);
     s_question.registers = 16u;

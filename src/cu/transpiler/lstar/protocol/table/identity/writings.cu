@@ -706,6 +706,9 @@ static void writings_chains(const Ruleset *sass, const char *machine_path, const
                             WritingsHeld *held)
 {
     static RunQuestion s_question;
+    static RunRows s_question_rows;
+    s_question.word = s_question_rows.word;
+    s_question.answered = s_question_rows.answered;
     s_question.place = RUN_PLACE_NONE;
     stall_cases(&s_question, s_writings_places);
     unsigned long long alike = 0ULL;
@@ -850,7 +853,10 @@ static void writings_descent_one(unsigned int anchor, const Ruleset *sass, const
         return;
     }
     static RunQuestion s_question;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_question.word, .bytes = sizeof(s_question.word), .val = 0);
+    static RunRows s_question_rows;
+    s_question.word = s_question_rows.word;
+    s_question.answered = s_question_rows.answered;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_question_rows.word, .bytes = sizeof(s_question_rows.word), .val = 0);
     s_question.place = RUN_PLACE_NONE;
     s_question.cases = s_descent.placed;
     for (unsigned int at = 0u; at < s_descent.placed; at += 1u)
@@ -1166,7 +1172,10 @@ int identity_writings(const char *engine, const char *answers, const char *ksc, 
     }
     // each case's first word goes where the kernel loads the case word 0, and its second where it loads case word 1
     static RunQuestion s_question;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_question.word, .bytes = sizeof(s_question.word), .val = 0);
+    static RunRows s_question_rows;
+    s_question.word = s_question_rows.word;
+    s_question.answered = s_question_rows.answered;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_question_rows.word, .bytes = sizeof(s_question_rows.word), .val = 0);
     s_question.cases = held->cases;
     for (unsigned int at = 0u; at < held->cases; at += 1u)
     {

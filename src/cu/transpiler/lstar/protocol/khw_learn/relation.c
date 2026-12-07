@@ -209,7 +209,7 @@ int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsigned lo
     s_unreached_low = khw_word_read(&s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION], 0u);
     s_unreached_high = khw_word_read(&s_kernel_text[(s_kernel_places - 1u) * KHW_INSTRUCTION], 8u);
     khw_union_written();
-    s_pooled = 0u;
+    khw_round_emptied();
     const unsigned int kernel_at = khw_pooled(s_kernel_places, 0ULL, 0ULL, s_union_word, s_union_cases);
     // the call puts the places only where the kernel listing names no probe place. A place put with the unreached
     // encoding runs the kernel without that place, and a place that the addresses depend on faults the part
@@ -237,7 +237,7 @@ int khw_first_round(KhwAnswered *kernel, unsigned int *kernel_place, unsigned lo
                 ? place_of[at]
                 : *kernel_place;
     }
-    s_pooled = 0u;
+    khw_round_emptied();
     if (!related)
     {
         return 0;

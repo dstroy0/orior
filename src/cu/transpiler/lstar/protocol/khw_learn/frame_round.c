@@ -157,8 +157,69 @@ static void khw_variant_added(KhwVariant *variants, unsigned int *count, unsigne
     *count += 1u;
 }
 
+// The variants of `variants` from `first` to `last`, read from the carried round at their places in `pooled_at`. The
+// first variant of a place to answer a frame relation stays as a form of the working set, and its place goes into
+// `retained_place`. Where `discover` is not 0, it is a discovered form. Else the call queries its fields. The return is
+// the count kept
+static unsigned int khw_frame_variants_read(unsigned int first, unsigned int last, int discover,
+                                            const KhwVariant *variants, const unsigned int *pooled_at,
+                                            unsigned int *retained_place)
+{
+    unsigned int retained = 0u;
+    for (unsigned int at = first; (at < last) && (s_names < KHW_FORMS); at += 1u)
+    {
+        if ((variants[at].place == *retained_place) || (pooled_at[at] >= SCHEDULER_ROUND_MAX))
+        {
+            continue;
+        }
+        // the call reads no further a variant that the working set already holds. It reads the other variants of the
+        // place, each an encoding of its own. The first of them to answer a relation is the form of the place
+        if (khw_named_already(variants[at].low, variants[at].high))
+        {
+            continue;
+        }
+        KhwAnswered form;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
+        form.low = variants[at].low;
+        form.high = variants[at].high;
+        // a variant the set's form answers for already, a turn of it, is that form, and enters nowhere
+        if (!khw_frame_of(&s_pool[pooled_at[at]], &form) || khw_form_was_for(s_named, s_names, &form))
+        {
+            continue;
+        }
+        form.phase = KHW_PHASE_DISCOVERED;
+        if (discover == 0)
+        {
+            khw_fields_queried(&form);
+        }
+        s_named[s_names] = form;
+        s_names += 1u;
+        retained += 1u;
+        *retained_place = variants[at].place;
+        char relation[64];
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "    ");
+            mmgr_line_put_columns(output_line, khw_relation_named(&form, 1, relation, sizeof(relation)), 14u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_hex(output_line, form.low, 16u);
+            mmgr_line_put(output_line, " ");
+            mmgr_line_hex(output_line, form.high, 16u);
+            mmgr_line_put(output_line, "  place ");
+            mmgr_line_decimal(output_line, variants[at].place, 1u);
+            mmgr_line_put(output_line, ", ");
+            mmgr_line_decimal(output_line, form.survivors, 1u);
+            mmgr_line_put(output_line, " surviving");
+            mmgr_line_put(output_line, (discover != 0) ? ", its turns await a cross-check" : "");
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+    }
+    return retained;
+}
+
 // The frame round. Each kernel place, except the probe place and the unreached ones, goes at the probe place over the
-// frame cases, in its variants. The call pools every one, and carries them as one round with nothing. Nothing is the
+// frame cases, in its variants. The call pools them with nothing, as many to a round as its rows hold. Nothing is the
 // unreached encoding at the probe place, which the call reads the candidates against. The places are the kept ones from
 // the opening on, and the own places of the opening before them, numbered after the kept ones. The part ran those too,
 // and every question drops them.
@@ -222,68 +283,30 @@ unsigned int khw_frame_round(const KhwAnswered *probed_form, int discover)
         mmgr_line_ch(output_line, '\n');
         platform_line_out_ended();
     }
-    s_pooled = 0u;
-    const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, s_frame_word, FRAME_CASES);
-    for (unsigned int at = 0u; at < variants; at += 1u)
-    {
-        s_pooled_at[at] = khw_frame_pooled(s_variants[at].low, s_variants[at].high, s_frame_word, FRAME_CASES);
-    }
-    khw_round_carried();
-    if (nothing_at < SCHEDULER_ROUND_MAX)
-    {
-        khw_frame_nothing_read(&s_pool[nothing_at]);
-    }
+    // the variants go in rounds, as many to a round as its rows hold, and the call reads each round in their order. The
+    // question of the unreached encoding goes in the first round
     unsigned int retained = 0u;
     unsigned int retained_place = s_kernel_places + s_opening_places;
-    for (unsigned int at = 0u; (at < variants) && (s_names < KHW_FORMS); at += 1u)
+    khw_round_emptied();
+    const unsigned int nothing_at = khw_frame_pooled(s_unreached_low, s_unreached_high, s_frame_word, FRAME_CASES);
+    unsigned int first = 0u;
+    do
     {
-        if ((s_variants[at].place == retained_place) || (s_pooled_at[at] >= SCHEDULER_ROUND_MAX))
+        unsigned int last = first;
+        while ((last < variants) && khw_round_room(1u, FRAME_CASES))
         {
-            continue;
+            s_pooled_at[last] =
+                khw_frame_pooled(s_variants[last].low, s_variants[last].high, s_frame_word, FRAME_CASES);
+            last += 1u;
         }
-        // the call reads no further a variant that the working set already holds. It reads the other variants of the
-        // place, each an encoding of its own. The first of them to answer a relation is the form of the place
-        if (khw_named_already(s_variants[at].low, s_variants[at].high))
+        khw_round_carried();
+        if ((first == 0u) && (nothing_at < SCHEDULER_ROUND_MAX))
         {
-            continue;
+            khw_frame_nothing_read(&s_pool[nothing_at]);
         }
-        KhwAnswered form;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = &form, .bytes = sizeof(form), .val = 0);
-        form.low = s_variants[at].low;
-        form.high = s_variants[at].high;
-        // a variant the set's form answers for already, a turn of it, is that form, and enters nowhere
-        if (!khw_frame_of(&s_pool[s_pooled_at[at]], &form) || khw_form_was_for(s_named, s_names, &form))
-        {
-            continue;
-        }
-        form.phase = KHW_PHASE_DISCOVERED;
-        if (discover == 0)
-        {
-            khw_fields_queried(&form);
-        }
-        s_named[s_names] = form;
-        s_names += 1u;
-        retained += 1u;
-        retained_place = s_variants[at].place;
-        char relation[64];
-        {
-            VerbaLinea *const output_line = platform_line_out();
-            mmgr_line_put(output_line, "    ");
-            mmgr_line_put_columns(output_line, khw_relation_named(&form, 1, relation, sizeof(relation)), 14u);
-            mmgr_line_put(output_line, " ");
-            mmgr_line_hex(output_line, form.low, 16u);
-            mmgr_line_put(output_line, " ");
-            mmgr_line_hex(output_line, form.high, 16u);
-            mmgr_line_put(output_line, "  place ");
-            mmgr_line_decimal(output_line, s_variants[at].place, 1u);
-            mmgr_line_put(output_line, ", ");
-            mmgr_line_decimal(output_line, form.survivors, 1u);
-            mmgr_line_put(output_line, " surviving");
-            mmgr_line_put(output_line, (discover != 0) ? ", its turns await a cross-check" : "");
-            mmgr_line_ch(output_line, '\n');
-            platform_line_out_ended();
-        }
-    }
-    s_pooled = 0u;
+        retained += khw_frame_variants_read(first, last, discover, s_variants, s_pooled_at, &retained_place);
+        khw_round_emptied();
+        first = last;
+    } while (first < variants);
     return retained;
 }
