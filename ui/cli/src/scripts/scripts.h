@@ -407,7 +407,9 @@ extern "C"
 
     // The ask `name` of the `source` given to the plugin `id`, with `length` bytes of JSON `value`, "null" where it
     // has none. A press of a panel also gives `fields_length` bytes of `fields`, a JSON object of the panel's fields.
-    // The host starts first where it does not run. The answer's JSON goes into `answer`. 1, or 0 with why given
+    // The host starts first where it does not run. The answer's JSON goes into `answer`. 1, or 0 with why given.
+    //
+    // An ask past the plugin's seconds ends the host and posts a notice of the end. It then gives 0 with no why
     int cli_scripts_ask(const CliScriptsCfg *args);
     // the host of the plugin `id` stopped where it runs, and the state that the plugin keeps stored first
     void cli_scripts_stop(const CliScriptsCfg *args);

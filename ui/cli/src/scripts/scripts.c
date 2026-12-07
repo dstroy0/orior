@@ -7,6 +7,7 @@
 //
 // The host reports to the overseer as a plugin, under the plugin's id, within its resources. A watcher thread stops
 // each host after a quiet, and the state that the plugin keeps goes into plugin_state/<id>.json first
+#include "../command_line/command_line.h"
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../machine/overseer.h"
@@ -203,6 +204,21 @@ static void hosts_answered_job(void *context)
     {
         s_hosts[call->at].asks -= 1u;
         s_hosts[call->at].quiet_from = call->now_ms;
+    }
+}
+
+// the job of an end: the place `at` freed where it still runs the server `lsp`. The result is 1 where the job freed
+// it. The caller then gives back the place's hold on the server
+static void hosts_ended_job(void *context)
+{
+    // Explicit cast reads the context as the call that the job runs
+    ScriptsHostsJob *const call = (ScriptsHostsJob *)context;
+    call->result =
+        ((s_hosts[call->at].state == SCRIPTS_HOST_RUNNING) && (s_hosts[call->at].lsp == call->lsp)) ? 1u : 0u;
+    if (call->result != 0u)
+    {
+        s_hosts[call->at].lsp = NULL;
+        s_hosts[call->at].state = SCRIPTS_HOST_FREE;
     }
 }
 
@@ -675,6 +691,31 @@ int cli_scripts_ask(const CliScriptsCfg *args)
                                             .wait = resources.ask_ms, .answer = &answer, .err_msg = args->err_msg);
     EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .role = CLI_OVERSEER_PLUGIN,
                .event = CLI_OVERSEER_ANSWERED);
+    // An ask past its seconds ends the host at once, as the overseer's tick ends a host past a limit. The tick cannot
+    // do it, because the end of the wait clears the ask. The place goes free first, because the system can report the
+    // process's end late. Thus the next ask starts the host again and does not find the ended one
+    if (!answered && answer.timed_out)
+    {
+        ScriptsHostsJob taken = {.at = at, .lsp = lsp};
+        cli_job_ring_run(&s_hosts_jobs, hosts_ended_job, &taken);
+        EMBED_CALL(cli_wake_internal.wake_all, CliWakeCtx, .wake = &s_hosts_wake);
+        cli_scripts_processes_end(lsp);
+        EMBED_CALL(cli_lsp_context.kill, CliLspContextCfg, .lsp = lsp);
+        if (taken.result != 0u)
+        {
+            EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = lsp);
+        }
+        EMBED_CALL(cli_overseer.report, CliOverseerCfg, .name = args->id, .event = CLI_OVERSEER_ENDED);
+        char text[CLI_NAME_MAX_LEN + CLI_ERR_MSG_MAX_LEN + 16u];
+        VerbaLinea notice = {text, sizeof(text), 0ULL};
+        mmgr_line_put(&notice, args->id);
+        mmgr_line_put(&notice, " ended: ");
+        mmgr_line_put_n(&notice, args->err_msg->out, mmgr_line_ok(args->err_msg) ? args->err_msg->at : 0ULL);
+        (void)mmgr_line_finish(&notice);
+        cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1, .name = args->id});
+        // the notice tells why, and the caller posts no second notice
+        args->err_msg->at = 0ULL;
+    }
     if (answered && (args->answer != NULL))
     {
         mmgr_line_put_n(args->answer, answer.text, answer.size);

@@ -20,7 +20,8 @@
 // lists runs, and its input and output pass through orior. A child of such a program runs in the program's box. The
 // host refuses a program that starts does not list.
 //
-// A host past its memory ends, and the next ask starts it again. A quiet stops the host
+// A host past its memory ends, and the next ask starts it again. An ask past its seconds ends the host, and the next
+// ask starts it again. A quiet stops the host
 #include "ui/cli/src/command_line/callback_cfg.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/programs/executables.h"
@@ -80,6 +81,16 @@ static const char s_manifest[] =
     "\"api\": 5, \"main\": \"plugin.js\", \"resources\": {\"memoryMiB\": 64}, \"reads\": [\"a.txt\"], "
     "\"writes\": [\"out/*.txt\"], \"secrets\": [\"token\"], \"starts\": [\"node\"]}";
 
+// A second plugin of one second for an ask. It counts its asks and does not keep the count. Its ask 'hang' never
+// answers
+static const char s_stuck_code[] = "let asks = 0;\n"
+                                   "orior.commands.on('asks', () => { asks += 1; return asks; });\n"
+                                   "orior.commands.on('hang', () => new Promise(() => {}));\n";
+
+static const char s_stuck_manifest[] =
+    "{\"id\": \"stuck\", \"name\": \"Stuck\", \"version\": \"1.0.0\", \"type\": \"script\", "
+    "\"api\": 5, \"main\": \"plugin.js\", \"resources\": {\"askSeconds\": 1}}";
+
 static char s_tree[CLI_PATH_MAX_LEN];
 
 static int s_written;
@@ -118,6 +129,8 @@ static void counter_written(void)
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     file_written(home, "plugins/counter/plugin.json", s_manifest);
     file_written(home, "plugins/counter/plugin.js", s_code);
+    file_written(home, "plugins/stuck/plugin.json", s_stuck_manifest);
+    file_written(home, "plugins/stuck/plugin.js", s_stuck_code);
     // the test tells the plugins module of the change, as the folder watch tells it in the window
     cli_plugins_languages_changed();
     // the tree that the plugin's files calls read and write in
@@ -139,18 +152,24 @@ static void counter_answered(unsigned int right, unsigned int answer)
                                 .answer = answer, .err_msg = &err_msg));
 }
 
-// the command `name` asked of the plugin with the JSON `value`: 1 with its answer in s_answer, or 0 with why in s_why
-static int counter_asked(const char *name, const char *value)
+// the command `name` asked of the plugin `id` with the JSON `value`: 1 with its answer in s_answer, or 0 with why in
+// s_why
+static int plugin_asked(const char *id, const char *name, const char *value)
 {
     counter_written();
     VerbaLinea answer = {s_answer, sizeof(s_answer), 0ULL};
     VerbaLinea why = {s_why, sizeof(s_why), 0ULL};
-    const int asked =
-        EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = "counter", .source = CLI_SCRIPTS_COMMAND, .name = name,
-                   .value = value, .length = CLI_UNITY_LENGTH(value), .answer = &answer, .err_msg = &why);
+    const int asked = EMBED_CALL(cli_scripts.ask, CliScriptsCfg, .id = id, .source = CLI_SCRIPTS_COMMAND, .name = name,
+                                 .value = value, .length = CLI_UNITY_LENGTH(value), .answer = &answer, .err_msg = &why);
     (void)mmgr_line_finish(&answer);
     (void)mmgr_line_finish(&why);
     return asked;
+}
+
+// the command `name` asked of the plugin counter with the JSON `value`, as plugin_asked answers
+static int counter_asked(const char *name, const char *value)
+{
+    return plugin_asked("counter", name, value);
 }
 
 static void scripts_set_up(void)
@@ -341,6 +360,15 @@ void test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again(void)
     TEST_ASSERT_FALSE(counter_asked("grow", "null"));
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("count", "1"), s_why);
     TEST_ASSERT_EQUAL_STRING("{\"count\":5}", s_answer);
+}
+
+void test_an_ask_past_its_seconds_ends_the_host_and_the_next_ask_starts_it_again(void)
+{
+    TEST_ASSERT_TRUE_MESSAGE(plugin_asked("stuck", "asks", "null"), s_why);
+    TEST_ASSERT_EQUAL_STRING("1", s_answer);
+    TEST_ASSERT_FALSE(plugin_asked("stuck", "hang", "null"));
+    TEST_ASSERT_TRUE_MESSAGE(plugin_asked("stuck", "asks", "null"), s_why);
+    TEST_ASSERT_EQUAL_STRING("1", s_answer);
 }
 
 void test_a_quiet_stops_the_host(void)
