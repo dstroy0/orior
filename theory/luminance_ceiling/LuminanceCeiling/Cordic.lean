@@ -22,8 +22,7 @@ The theorems:
 - `coord_bound`. The square of each coordinate is at most `gain n` times the square of the start. Thus a signed
   register of `w` bits holds each coordinate where `gain n` times that square is less than `4^(w - 1)`.
 
-The proofs do not bound the error of the angle. The angle table holds `atan 2^-i` to the nearest 2^-32 of a turn, and a
-check measures the error of the direction.
+The module `CordicAngle` proves the error of the angle.
 -/
 
 namespace LuminanceCeiling.Cordic

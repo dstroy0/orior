@@ -7,12 +7,13 @@ The model is in \texttt{theory/luminance\_ceiling}, a Lean 4 project~\cite{src:d
 requires Mathlib~\cite{src:mathlib2020}. Each value of the helix is a whole number of units of
 \(2^{-16}\), as in the C source of the editor.
 
-The model has seven modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
+The model has eight modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
 \texttt{Inversion} states the contrast-kept relation, the effect of a preset and the witnesses.
 \texttt{Weight} proves the bound of the hue weight. \texttt{Gamut} proves the validity of the gamut
 reach. \texttt{Refinement} proves that the integer functions of the C source give the values of the
 model. \texttt{ColorCheck} proves an integer check of a placed color sound over the real numbers.
-\texttt{Cordic} proves the magnitude of an integer CORDIC exact. The first five modules use whole
+\texttt{Cordic} proves the magnitude of an integer CORDIC exact, and \texttt{CordicAngle} bounds the
+error of its angle. The first five modules use whole
 numbers and the core of Lean alone. No proof uses \texttt{sorry}.
 
 \section{Theorems}
@@ -46,6 +47,8 @@ Theorem & Statement \\
 \texttt{run\_norm} & CORDIC multiplies the squared magnitude by the gain. \\
 \texttt{run\_quarter} & A quarter turn commutes with CORDIC. \\
 \texttt{gain\_not\_square} & The gain is not a square. \\
+\texttt{entry\_close} & Each angle entry is within half a unit. \\
+\texttt{direction\_angle} & Each hue direction is within \(39\pi/2^{32}\). \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -144,9 +147,33 @@ an exact test of a chroma compares squares. Each coordinate squared is at most \
 times the squared start. Thus a closed bound on \(n\) and the start gives the register width that
 holds each step with no wrap.
 
-The model does not bound the error of the angle. The angle table holds each \(\arctan 2^{-i}\) to
-the nearest \(2^{-32}\) of a turn. With 28 steps, a sweep of one hue in seven gives a largest
-error of 0.005 of a unit of \(2^{-16}\) of a turn.
+\section{The angle error}
+
+Module \texttt{CordicAngle} proves the error of the angle. The angle is in units of \(2^{-32}\) of
+a turn. Step \(i\) turns by \(\sigma \arctan 2^{-i}\) exactly, since that is the phase of its
+factor. The angle register takes the table entry \(T_i\) with the sign \(\sigma\). Thus two terms
+give the error: the rest of the angle register after the last step, and the difference of each
+entry from its true angle.
+
+The rest is a whole number. From a start within a quarter turn, each step takes the bound \(B\) of
+the rest to \(\max(B - T_i, T_i)\). After 28 steps the bound is 6 units (\texttt{rest\_bound}). Some
+entries round so that \(T_{i-1} > 2 T_i\), and the bound grows by one unit at those steps.
+
+The partial sums of the series of \(\arctan\) bound it from both sides. An even count of terms
+gives a low bound, and an odd count a high bound (\texttt{arctan\_low}, \texttt{arctan\_high}). The
+proof uses the derivative \((-x^2)^n/(1 + x^2)\) of the rest of the series, which has a fixed
+sign. Bounds of \(\pi\) to 20 decimal places complete the check of each entry. The check is exact
+on rationals, and the kernel of Lean evaluates it. Each entry is within half a unit of its true
+angle (\texttt{entry\_close}). Entry 0 is exact, since \(\arctan 1\) is an eighth of a turn.
+
+Theorem \texttt{direction\_angle} combines these terms. For each hue, the direction is a positive
+magnitude times \(\exp(i(\theta + \delta))\), with \(\theta\) the angle of the hue and
+\[
+|\delta| \;\le\; \frac{39\,\pi}{2^{32}} .
+\]
+That is 19.5 units of \(2^{-32}\) of a turn, or 0.000298 of a unit of \(2^{-16}\) of a turn. Over
+all 65{,}536 hues, the largest error that the exact form gives is 9.27 units, or 0.000141 of a unit
+of hue. The form that shifts right and cuts bits gives 0.005 of a unit of hue.
 
 \section{What the model does not prove}
 
