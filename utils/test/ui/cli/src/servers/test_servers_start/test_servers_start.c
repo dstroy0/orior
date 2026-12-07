@@ -692,6 +692,29 @@ static void numbered(VerbaLinea *line, const char *head, unsigned int count, con
     }
 }
 
+// A JSON list of the first `count` of five folders of the run, each made, its separators forward. A box keeps a folder
+// only where the machine has it, and these are there on every machine
+static void box_folders(VerbaLinea *line, unsigned int count)
+{
+    static char s_folders[5][CLI_PATH_MAX_LEN];
+    static const char *const s_names[5] = {"box_one", "box_two", "box_three", "box_four", "box_five"};
+    mmgr_line_ch(line, '[');
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        if (s_folders[at][0] == '\0')
+        {
+            cli_unity_folder(s_names[at], s_folders[at]);
+        }
+        mmgr_line_put(line, (at != 0u) ? ",\"" : "\"");
+        for (const char *byte = s_folders[at]; *byte != '\0'; byte += 1)
+        {
+            mmgr_line_ch(line, (*byte == '\\') ? '/' : *byte);
+        }
+        mmgr_line_ch(line, '"');
+    }
+    mmgr_line_ch(line, ']');
+}
+
 static void manifest_built(void)
 {
     VerbaLinea line = {s_manifest_text, sizeof(s_manifest_text), 0ULL};
@@ -715,12 +738,16 @@ static void manifest_built(void)
     repeated(&line, 'S', 1100u);
     mmgr_line_put(&line, "\",\"projects\":\"p\",\"checks\":\"c\",\"blocked\":{\"k\":\"");
     repeated(&line, 'V', 9000u);
-    mmgr_line_put(&line,
-                  "\"},\"trusted\":[\"t\"],\"slices\":true,\"box\":{\"reads\":{\"any\":[\"/usr\",\"/etc\",\"/tmp\","
-                  "\"/var\",\"/opt\"]},\"writes\":{\"any\":[\"/tmp\"]},\"build_setting\":\"B\"}}},"
-                  "{\"id\":\"cl\",\"server\":{\"program\":\"clangd\",\"languages\":[\"cc\"],"
-                  "\"ids\":{\"cu\":\"cuda-cpp\"}}},{\"id\":\"wide\",\"server\":{\"program\":\"w\",\"languages\":"
-                  "[\"ww\"],\"box\":{\"writes\":{\"any\":[\"/usr\",\"/etc\",\"/tmp\",\"/var\",\"/opt\"]}}}}]}");
+    mmgr_line_put(&line, "\"},\"trusted\":[\"t\"],\"slices\":true,\"box\":{\"reads\":{\"any\":");
+    box_folders(&line, 5u);
+    mmgr_line_put(&line, "},\"writes\":{\"any\":");
+    box_folders(&line, 1u);
+    mmgr_line_put(
+        &line, "},\"build_setting\":\"B\"}}},{\"id\":\"cl\",\"server\":{\"program\":\"clangd\",\"languages\":[\"cc\"],"
+               "\"ids\":{\"cu\":\"cuda-cpp\"}}},{\"id\":\"wide\",\"server\":{\"program\":\"w\",\"languages\":"
+               "[\"ww\"],\"box\":{\"writes\":{\"any\":");
+    box_folders(&line, 5u);
+    mmgr_line_put(&line, "}}}}]}");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
 }
 

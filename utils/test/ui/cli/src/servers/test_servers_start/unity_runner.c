@@ -159,19 +159,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_plain_text_has_no_server, "test_plain_text_has_no_server", 616);
   run_test(test_zig_mojo_ansible_rust_and_python_each_have_a_server, "test_zig_mojo_ansible_rust_and_python_each_have_a_server", 622);
   run_test(test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes, "test_jobs_passed_over_from_four_threads_each_run_once_with_their_bytes", 631);
-  run_test(test_a_spec_reads_each_list_and_text_to_its_room, "test_a_spec_reads_each_list_and_text_to_its_room", 786);
-  run_test(test_a_files_id_comes_from_its_extension_else_from_its_language, "test_a_files_id_comes_from_its_extension_else_from_its_language", 823);
-  run_test(test_a_server_starts_once_and_serves_again_while_it_lives, "test_a_server_starts_once_and_serves_again_while_it_lives", 837);
-  run_test(test_another_tree_stops_the_servers_of_the_one_before, "test_another_tree_stops_the_servers_of_the_one_before", 862);
-  run_test(test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again, "test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again", 872);
-  run_test(test_a_server_that_ends_too_often_stays_stopped_and_says_why, "test_a_server_that_ends_too_often_stays_stopped_and_says_why", 902);
-  run_test(test_a_launch_that_fails_is_not_tried_again, "test_a_launch_that_fails_is_not_tried_again", 922);
-  run_test(test_a_start_waits_for_a_launch_that_holds_the_place, "test_a_start_waits_for_a_launch_that_holds_the_place", 933);
-  run_test(test_a_server_that_another_start_replaced_is_looked_at_again, "test_a_server_that_another_start_replaced_is_looked_at_again", 944);
-  run_test(test_a_box_whose_writes_pass_their_room_is_not_whole, "test_a_box_whose_writes_pass_their_room_is_not_whole", 960);
-  run_test(test_the_tree_and_its_sink_read_back_as_a_file_opens, "test_the_tree_and_its_sink_read_back_as_a_file_opens", 968);
-  run_test(test_with_every_place_in_use_a_server_starts_with_no_place, "test_with_every_place_in_use_a_server_starts_with_no_place", 985);
-  run_test(test_failures_and_ends_past_their_room_go_uncounted, "test_failures_and_ends_past_their_room_go_uncounted", 998);
+  run_test(test_a_spec_reads_each_list_and_text_to_its_room, "test_a_spec_reads_each_list_and_text_to_its_room", 813);
+  run_test(test_a_files_id_comes_from_its_extension_else_from_its_language, "test_a_files_id_comes_from_its_extension_else_from_its_language", 850);
+  run_test(test_a_server_starts_once_and_serves_again_while_it_lives, "test_a_server_starts_once_and_serves_again_while_it_lives", 864);
+  run_test(test_another_tree_stops_the_servers_of_the_one_before, "test_another_tree_stops_the_servers_of_the_one_before", 889);
+  run_test(test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again, "test_clangd_starts_afresh_where_its_database_changed_and_opens_its_files_again", 899);
+  run_test(test_a_server_that_ends_too_often_stays_stopped_and_says_why, "test_a_server_that_ends_too_often_stays_stopped_and_says_why", 929);
+  run_test(test_a_launch_that_fails_is_not_tried_again, "test_a_launch_that_fails_is_not_tried_again", 949);
+  run_test(test_a_start_waits_for_a_launch_that_holds_the_place, "test_a_start_waits_for_a_launch_that_holds_the_place", 960);
+  run_test(test_a_server_that_another_start_replaced_is_looked_at_again, "test_a_server_that_another_start_replaced_is_looked_at_again", 971);
+  run_test(test_a_box_whose_writes_pass_their_room_is_not_whole, "test_a_box_whose_writes_pass_their_room_is_not_whole", 987);
+  run_test(test_the_tree_and_its_sink_read_back_as_a_file_opens, "test_the_tree_and_its_sink_read_back_as_a_file_opens", 995);
+  run_test(test_with_every_place_in_use_a_server_starts_with_no_place, "test_with_every_place_in_use_a_server_starts_with_no_place", 1012);
+  run_test(test_failures_and_ends_past_their_room_go_uncounted, "test_failures_and_ends_past_their_room_go_uncounted", 1025);
 
   return UNITY_END();
 }
