@@ -36,6 +36,7 @@ void kernel_exit(int code)
     (void)linux_call1(LINUX_CALL_EXIT_GROUP, (long)code);
     for (;;)
     {
+        // the call ends the process or the thread and never returns, and this loop tells the compiler so
     }
 }
 
@@ -267,6 +268,7 @@ __attribute__((noreturn, used)) static void linux_thread_began(KernelThread *thr
     (void)linux_call1(LINUX_CALL_EXIT, 0L);
     for (;;)
     {
+        // the call ends the process or the thread and never returns, and this loop tells the compiler so
     }
 }
 

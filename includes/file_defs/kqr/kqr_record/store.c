@@ -245,8 +245,9 @@ static void text_decimal(unsigned long long value)
 // `value` written in base sixteen, in `digits_least` digits at the least, after what the text contains
 static void text_hex(unsigned long long value, unsigned int digits_least)
 {
-    s_text_at = verba_numerus.hex(
-        &(VerbaNumerusCfg){.out = s_text_out, .cap = s_text_cap, .at = s_text_at, .val = value, .min = digits_least});
+    // Explicit cast narrows a count of digits, 16 at max for a value of 64 bits, to the byte that min holds
+    s_text_at = verba_numerus.hex(&(VerbaNumerusCfg){
+        .out = s_text_out, .cap = s_text_cap, .at = s_text_at, .val = value, .min = (uint8_t)digits_least});
 }
 
 size_t kqr_text_rendered(const KqrRecord *record, char *out, size_t cap, size_t at, int named)

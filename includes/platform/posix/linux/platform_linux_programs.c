@@ -75,7 +75,8 @@ int platform_child_watched(kernel_pid child, unsigned long long microseconds)
     return 0;
 }
 
-int platform_terminal_pair(int *leader, int *follower, KernelWindow *size)
+// one signature serves the implementation of each platform, and so this one keeps the type the others take
+int platform_terminal_pair(int *leader, int *follower, KernelWindow *size) // NOSONAR
 {
     return kernel_openpty(leader, follower, size) == 0;
 }
@@ -275,7 +276,9 @@ static unsigned long long platform_tree_living(const PlatformTreeProcess *proces
 // the step between two looks at the tree of a program that the call asks to end
 #define PLATFORM_TREE_STEP_MICROSECONDS 100000ULL
 
-unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsigned long long grace, unsigned int code)
+// one signature serves the implementation of each platform, and so this one keeps the type the others take
+unsigned long long platform_program_tree_stopped(PlatformProgram *program, unsigned long long grace,
+                                                 unsigned int code) // NOSONAR
 {
     (void)code;
     // the process number kept is the child's

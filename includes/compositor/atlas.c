@@ -269,19 +269,23 @@ EMBED_INLINE void atlas_page_take(const AtlasCtx *args)
     page->segment_y[args->at] = (embed_u16)(*args->y_out + args->height);
     page->segment_width[args->at] = (embed_u16)args->width;
     embed_u32 next = args->at + 1u;
-    while (next < page->segments)
+    // the segments that the run covers go, until one starts past it or reaches past it
+    int covered = 1;
+    while (covered && (next < page->segments))
     {
         const embed_u32 start = page->segment_x[next];
         const embed_u32 end = start + page->segment_width[next];
         if (start >= right)
         {
-            break;
+            covered = 0;
+            continue;
         }
         if (end > right)
         {
             page->segment_x[next] = (embed_u16)right;
             page->segment_width[next] = (embed_u16)(end - right);
-            break;
+            covered = 0;
+            continue;
         }
         for (embed_u32 move = next; (move + 1u) < page->segments; move += 1u)
         {
@@ -349,8 +353,8 @@ EMBED_INLINE embed_u32 atlas_room(const AtlasCtx *args)
     embed_u32 oldest = compositor->limits.atlas_pages;
     for (embed_u32 page = 0u; page < compositor->limits.atlas_pages; page += 1u)
     {
-        if (!compositor->page[page].pinned &&
-            ((oldest == compositor->limits.atlas_pages) || (compositor->page[page].stamp < compositor->page[oldest].stamp)))
+        if (!compositor->page[page].pinned && ((oldest == compositor->limits.atlas_pages) ||
+                                               (compositor->page[page].stamp < compositor->page[oldest].stamp)))
         {
             oldest = page;
         }
@@ -360,9 +364,9 @@ EMBED_INLINE embed_u32 atlas_room(const AtlasCtx *args)
         return oldest;
     }
     EMBED_CALL(atlas_page_evict, AtlasCtx, .compositor = compositor, .at = oldest);
-    const embed_u32 fit = EMBED_CALL(atlas_page_fit, AtlasCtx, .page = &compositor->page[oldest],
-                                     .compositor_read = compositor, .width = args->width, .height = args->height,
-                                     .x_out = args->x_out, .y_out = args->y_out);
+    const embed_u32 fit =
+        EMBED_CALL(atlas_page_fit, AtlasCtx, .page = &compositor->page[oldest], .compositor_read = compositor,
+                   .width = args->width, .height = args->height, .x_out = args->x_out, .y_out = args->y_out);
     return (fit < compositor->page[oldest].segments) ? oldest : compositor->limits.atlas_pages;
 }
 

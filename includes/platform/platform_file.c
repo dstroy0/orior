@@ -274,19 +274,18 @@ char *platform_file_text_read(char *out, int capacity, PlatformFile *file)
     }
     int byte = 0;
     int at = 0;
-    while (at < (capacity - 1))
+    // the line ends at the end of the file, and after its line break
+    int more = 1;
+    while (more && (at < (capacity - 1)))
     {
         byte = platform_file_byte(file);
-        if (byte == PLATFORM_FILE_END)
+        more = byte != PLATFORM_FILE_END;
+        if (more)
         {
-            break;
-        }
-        // Explicit cast stores the byte that platform_file_byte read as unsigned
-        out[at] = (char)byte;
-        at += 1;
-        if (byte == '\n')
-        {
-            break;
+            // Explicit cast stores the byte that platform_file_byte read as unsigned
+            out[at] = (char)byte;
+            at += 1;
+            more = byte != '\n';
         }
     }
     out[at] = '\0';
@@ -312,7 +311,7 @@ int platform_file_seek(PlatformFile *file, long long offset, int whence)
     return (platform_stream_placed(file->handle, distance, whence) < 0) ? -1 : 0;
 }
 
-long long platform_file_tell(PlatformFile *file)
+long long platform_file_tell(const PlatformFile *file)
 {
     const long long place = platform_stream_placed(file->handle, 0LL, 1);
     if (place < 0)

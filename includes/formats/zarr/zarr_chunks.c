@@ -135,8 +135,8 @@ long long zarr_file_read(const ZarrWalk *walk, const char *path, unsigned long l
     return walk->request->tools->read(&range);
 }
 
-long long zarr_unchain(const ZarrWalk *walk, const ZarrChain *chain, unsigned char *raw, unsigned long long raw_bytes,
-                       unsigned char *out, unsigned long long expected)
+long long zarr_unchain(const ZarrWalk *walk, const ZarrChain *chain, const unsigned char *raw,
+                       unsigned long long raw_bytes, unsigned char *out, unsigned long long expected)
 {
     unsigned long long data_bytes = raw_bytes;
     if (chain->crc32c != 0u)

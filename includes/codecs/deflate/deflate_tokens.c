@@ -60,12 +60,15 @@ static unsigned long long deflate_find(const DeflateMatcher *matcher, unsigned l
         ((matcher->in_bytes - at) < DEFLATE_MATCH_CEILING) ? (matcher->in_bytes - at) : DEFLATE_MATCH_CEILING;
     unsigned long long best = 0ULL;
     unsigned long long candidate = matcher->heads[deflate_key(matcher, at)];
-    while (candidate != 0ULL)
+    // the chain ends past the window, and at a match as long as the limit
+    int open = 1;
+    while (open && (candidate != 0ULL))
     {
         const unsigned long long earlier = candidate - 1ULL;
         if ((at - earlier) > DEFLATE_WINDOW)
         {
-            break;
+            open = 0;
+            continue;
         }
         unsigned long long length = 0ULL;
         while ((length < limit) && (matcher->in[earlier + length] == matcher->in[at + length]))
@@ -78,7 +81,8 @@ static unsigned long long deflate_find(const DeflateMatcher *matcher, unsigned l
             *distance = at - earlier;
             if (best == limit)
             {
-                break;
+                open = 0;
+                continue;
             }
         }
         candidate = matcher->previous[earlier];

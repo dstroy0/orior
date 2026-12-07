@@ -204,13 +204,16 @@ static unsigned long long zstd_find(const ZstdMatcher *matcher, unsigned long lo
     unsigned long long best = 0ULL;
     unsigned long long candidate = matcher->heads[zstd_key(matcher, at)];
     unsigned long long before = at + 1ULL;
-    for (unsigned int tries = 0u; (candidate != 0ULL) && (candidate < before) && (tries < ZSTD_ENCODE_CHAIN);
+    // the chain ends past the window, and at a match as long as the limit
+    int open = 1;
+    for (unsigned int tries = 0u; open && (candidate != 0ULL) && (candidate < before) && (tries < ZSTD_ENCODE_CHAIN);
          tries += 1u)
     {
         const unsigned long long earlier = candidate - 1ULL;
         if ((at - earlier) > ZSTD_ENCODE_WINDOW)
         {
-            break;
+            open = 0;
+            continue;
         }
         const unsigned long long length = zstd_agree(matcher, earlier, at, limit);
         if (length > best)
@@ -219,7 +222,8 @@ static unsigned long long zstd_find(const ZstdMatcher *matcher, unsigned long lo
             *offset = at - earlier;
             if (best == limit)
             {
-                break;
+                open = 0;
+                continue;
             }
         }
         before = candidate;

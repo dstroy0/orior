@@ -3,8 +3,8 @@
 // file.c: the file: opened, read, filed in the run, written by a who and freed, a record put, added, dropped and set,
 // and the file tabled by a who
 #include "../../../../src/cu/transpiler/lstar/protocol/table_text.h"
-#include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "krep_records_internal.h"
 #include "memoria_operor/memoria_operor.h"
@@ -48,7 +48,7 @@ int krep_read(KrepFile *file, const char *path, const char *type, char *error, s
             (code > 0xffffffffULL))
         {
             stopped = "contains a record that runs past its end";
-            break;
+            continue;
         }
         if (code == KREP_RECORD_TEXT)
         {
@@ -56,7 +56,7 @@ int krep_read(KrepFile *file, const char *path, const char *type, char *error, s
             if (count > (size - at))
             {
                 stopped = "contains a text that runs past its end";
-                break;
+                continue;
             }
             if (krep_text_taken(file, (const char *)(bytes + at), count) == 0ULL)
             {
@@ -69,7 +69,7 @@ int krep_read(KrepFile *file, const char *path, const char *type, char *error, s
         if (count > (size - at))
         {
             stopped = "contains a record that runs past its end";
-            break;
+            continue;
         }
         unsigned long long *const owned =
             (count > (sizeof(s_words) / sizeof(s_words[0])))
@@ -80,7 +80,7 @@ int krep_read(KrepFile *file, const char *path, const char *type, char *error, s
         if ((count > (sizeof(s_words) / sizeof(s_words[0]))) && (owned == NULL))
         {
             stopped = "has a record there was no memory for";
-            break;
+            continue;
         }
         for (unsigned long long word = 0ULL; (stopped == NULL) && (word < count); word += 1ULL)
         {

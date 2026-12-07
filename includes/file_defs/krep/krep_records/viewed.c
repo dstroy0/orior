@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // viewed.c: the file as a view: its rows viewed from a run's table, the rows gathered from a finished .qry, a text's
 // number and text, and the who at a row
-#include "../../../platform/platform.h"
 #include "../../../parsers/who.h"
+#include "../../../platform/platform.h"
 #include "../../qry/qry_read.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "krep_records_internal.h"
@@ -32,7 +32,7 @@ static int krep_rows_viewed(const unsigned char *bytes, unsigned long long size,
         if ((given == 0u) || ((at + given) > words))
         {
             ok = 0;
-            break;
+            continue;
         }
         unsigned long long number[3] = {0ULL, 0ULL, 0ULL};
         EMBED_CALL(memor.cpy, MemoriaCfg, .dst = number, .src = bytes + (at * sizeof(unsigned long long)),
@@ -47,7 +47,7 @@ static int krep_rows_viewed(const unsigned char *bytes, unsigned long long size,
         if (following > (words - at))
         {
             ok = 0;
-            break;
+            continue;
         }
         const unsigned char *const after = bytes + (at * sizeof(unsigned long long));
         at += following;

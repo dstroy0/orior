@@ -34,12 +34,12 @@ static int zip_order_spans(const unsigned char *left, unsigned long long left_le
                            unsigned long long right_length)
 {
     const unsigned long long shorter = (left_length < right_length) ? left_length : right_length;
-    const int differ = (shorter != 0ULL)
-                           ? EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = (size_t)shorter)
-                           : 0;
+    const embed_iword differ =
+        (shorter != 0ULL) ? EMBED_CALL(memor.cmp, MemoriaCfg, .src = left, .other = right, .bytes = (size_t)shorter)
+                          : 0;
     if (differ != 0)
     {
-        return differ;
+        return (differ < 0) ? -1 : 1;
     }
     return (left_length < right_length) ? -1 : ((left_length > right_length) ? 1 : 0);
 }

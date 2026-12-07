@@ -28,7 +28,8 @@ EdoubleRecord edouble_record_product(ExactRecordProgram *program, EdoubleRecord 
 // are equal. Where the program knows both exponents, the lift is a known power, and `side` is 1 or 0 alike in every
 // lane
 static void edouble_record_line_up(ExactRecordProgram *program, unsigned int a_exponent, unsigned int b_exponent,
-                                   unsigned int spread_bits, unsigned int *lift, unsigned int *a_larger, int *known_side)
+                                   unsigned int spread_bits, unsigned int *lift, unsigned int *a_larger,
+                                   int *known_side)
 {
     long long a_known = 0LL;
     long long b_known = 0LL;
@@ -64,7 +65,8 @@ static unsigned int edouble_record_lined(ExactRecordProgram *program, unsigned i
     return exact_record_select(program, a_larger, a_lifted, b_lifted);
 }
 
-EdoubleRecord edouble_record_sum(ExactRecordProgram *program, EdoubleRecord a, EdoubleRecord b, unsigned int spread_bits)
+EdoubleRecord edouble_record_sum(ExactRecordProgram *program, EdoubleRecord a, EdoubleRecord b,
+                                 unsigned int spread_bits)
 {
     unsigned int lift = 0u;
     unsigned int a_larger = 0u;
@@ -80,7 +82,8 @@ EdoubleRecord edouble_record_difference(ExactRecordProgram *program, EdoubleReco
     return edouble_record_sum(program, a, edouble_record_negate(program, b), spread_bits);
 }
 
-unsigned int edouble_record_above(ExactRecordProgram *program, EdoubleRecord a, EdoubleRecord b, unsigned int spread_bits)
+unsigned int edouble_record_above(ExactRecordProgram *program, EdoubleRecord a, EdoubleRecord b,
+                                  unsigned int spread_bits)
 {
     const EdoubleRecord apart = edouble_record_difference(program, a, b, spread_bits);
     return exact_record_above(program, apart.mantissa, exact_record_constant(program, 0ULL));
@@ -115,7 +118,8 @@ static void edouble_record_shift(ExactRecordProgram *program, unsigned int magni
         const unsigned int tried = exact_record_product(program, *power, exact_record_power_two(program, step));
         const unsigned int reached = exact_record_above(
             program, magnitude, exact_record_difference(program, exact_record_product(program, half, tried), one));
-        *shift = exact_record_sum(program, *shift, exact_record_product(program, reached, exact_record_constant(program, step)));
+        *shift = exact_record_sum(program, *shift,
+                                  exact_record_product(program, reached, exact_record_constant(program, step)));
         *power = exact_record_select(program, reached, tried, *power);
     }
 }
@@ -177,8 +181,8 @@ EdoubleRecordInterval edouble_record_interval_product(ExactRecordProgram *progra
 EdoubleRecordInterval edouble_record_interval_cut(ExactRecordProgram *program, EdoubleRecordInterval value,
                                                   unsigned int width, unsigned int range_bits)
 {
-    const unsigned int magnitude = exact_record_max(program, exact_record_absolute(program, value.down),
-                                                    exact_record_absolute(program, value.up));
+    const unsigned int magnitude =
+        exact_record_max(program, exact_record_absolute(program, value.down), exact_record_absolute(program, value.up));
     unsigned int shift = 0u;
     unsigned int power = 0u;
     edouble_record_shift(program, magnitude, width, range_bits, &shift, &power);
@@ -340,7 +344,8 @@ EdoubleRecordBall edouble_record_ball_product(ExactRecordProgram *program, Edoub
     return edouble_record_ball_of(edouble_record_product(program, a.center, b.center), radius);
 }
 
-EdoubleRecordBall edouble_record_ball_times_two_to(ExactRecordProgram *program, EdoubleRecordBall value, long long power)
+EdoubleRecordBall edouble_record_ball_times_two_to(ExactRecordProgram *program, EdoubleRecordBall value,
+                                                   long long power)
 {
     const unsigned int moved = exact_record_signed(program, power);
     return edouble_record_ball_of(
@@ -393,10 +398,10 @@ static unsigned int edouble_record_read_at(ExactRecordProgram *program, EdoubleR
 
 // the unit of `exponent` of the center at `radius_exponent`, added to the radius where the call cut the center. Then
 // the two checks, and the center wrapped and the radius narrowed
-static EdoubleRecordBall edouble_record_ball_close(ExactRecordProgram *program, unsigned int center, unsigned int radius,
-                                                   unsigned int cut, long long exponent, unsigned int bits,
-                                                   long long radius_exponent, unsigned int radius_bits,
-                                                   unsigned int *fits)
+static EdoubleRecordBall edouble_record_ball_close(ExactRecordProgram *program, unsigned int center,
+                                                   unsigned int radius, unsigned int cut, long long exponent,
+                                                   unsigned int bits, long long radius_exponent,
+                                                   unsigned int radius_bits, unsigned int *fits)
 {
     const unsigned int unit = (exponent >= radius_exponent)
                                   ? exact_record_power_two(program, (unsigned int)(exponent - radius_exponent))
@@ -411,7 +416,8 @@ static EdoubleRecordBall edouble_record_ball_close(ExactRecordProgram *program, 
     *fits = exact_record_product(program, center_fits, radius_fits);
     return edouble_record_ball_of(
         edouble_record_of(exact_record_wrap(program, center, bits), exact_record_signed(program, exponent)),
-        edouble_record_of(exact_record_narrow(program, widened, radius_bits), exact_record_signed(program, radius_exponent)));
+        edouble_record_of(exact_record_narrow(program, widened, radius_bits),
+                          exact_record_signed(program, radius_exponent)));
 }
 
 EdoubleRecordBall edouble_record_ball_at(ExactRecordProgram *program, EdoubleRecordBall value, long long exponent,
@@ -450,7 +456,8 @@ static unsigned int edouble_record_ratio_at(ExactRecordProgram *program, Edouble
     return up;
 }
 
-// |x / y - c_a / c_b| = |x c_b - c_a y| / |y c_b| <= (|c_b| r_a + |c_a| r_b) / (|c_b| (|c_b| - r_b)) for |c_b| > r_b
+// the distance from x / y to c_a / c_b is |x c_b - c_a y| over |y c_b|. Where |c_b| passes r_b, that distance is
+// at most |c_b| r_a + |c_a| r_b over |c_b| (|c_b| - r_b)
 EdoubleRecordBall edouble_record_ball_quotient(ExactRecordProgram *program, EdoubleRecordBall a, EdoubleRecordBall b,
                                                long long exponent, unsigned int bits, long long radius_exponent,
                                                unsigned int radius_bits, unsigned int *fits)
@@ -461,16 +468,18 @@ EdoubleRecordBall edouble_record_ball_quotient(ExactRecordProgram *program, Edou
     // b's ball contains no 0 where |c_b| - r_b is above 0; where it contains 0 every divisor is 1 and the flag is 0
     const unsigned int clear = exact_record_above(program, margin.mantissa, exact_record_constant(program, 0ULL));
     const unsigned int one = exact_record_constant(program, 1ULL);
-    const EdoubleRecord divisor = edouble_record_of(exact_record_select(program, clear, b.center.mantissa, one), b.center.exponent);
+    const EdoubleRecord divisor =
+        edouble_record_of(exact_record_select(program, clear, b.center.mantissa, one), b.center.exponent);
     const EdoubleRecord numerator = edouble_record_sum(program, edouble_record_product(program, size_b, a.radius),
                                                        edouble_record_product(program, size_a, b.radius), 1u);
     const EdoubleRecord product = edouble_record_product(program, size_b, margin);
-    const EdoubleRecord denominator = edouble_record_of(exact_record_select(program, clear, product.mantissa, one), product.exponent);
+    const EdoubleRecord denominator =
+        edouble_record_of(exact_record_select(program, clear, product.mantissa, one), product.exponent);
     const unsigned int center = edouble_record_ratio_at(program, a.center, divisor, exponent, 0);
     const unsigned int radius = edouble_record_ratio_at(program, numerator, denominator, radius_exponent, 1);
     unsigned int checked = 0u;
-    const EdoubleRecordBall ball = edouble_record_ball_close(program, center, radius, one, exponent, bits, radius_exponent,
-                                                             radius_bits, &checked);
+    const EdoubleRecordBall ball =
+        edouble_record_ball_close(program, center, radius, one, exponent, bits, radius_exponent, radius_bits, &checked);
     *fits = exact_record_product(program, checked, clear);
     return ball;
 }

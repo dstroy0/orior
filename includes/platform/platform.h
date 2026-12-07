@@ -451,7 +451,7 @@ int platform_field_text(PlatformFields *fields, const char *text);
 int platform_fields_ended(const PlatformFields *fields);
 
 // the place of the file, as ftell answers it: the bytes before the next write or read, or -1 where the system refused
-long long platform_file_tell(PlatformFile *file);
+long long platform_file_tell(const PlatformFile *file);
 
 // 1 once a write or a read of the file failed, as ferror answers
 int platform_file_failed(const PlatformFile *file);

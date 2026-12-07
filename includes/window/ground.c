@@ -190,8 +190,9 @@ int gui_background_layout(const GuiBackgroundRasterCfg *args)
             &(MemoriaCfg){.dst = &args->background_fill->next, .val = 0, .bytes = sizeof(args->background_fill->next)});
     }
     args->background_fill->positioned =
-        lattice_position(args->background_fill->lattice_index, ((double)args->width * GUI_SCALE_ONE) / (double)args->scale,
-                    ((double)args->height * GUI_SCALE_ONE) / (double)args->scale) != 0u;
+        lattice_position(args->background_fill->lattice_index,
+                         ((double)args->width * GUI_SCALE_ONE) / (double)args->scale,
+                         ((double)args->height * GUI_SCALE_ONE) / (double)args->scale) != 0u;
     gui_background_raster.draw(args);
     return args->background_fill->positioned;
 }
@@ -199,7 +200,7 @@ int gui_background_layout(const GuiBackgroundRasterCfg *args)
 // The deep color `deep` and every dot at `elapsed_ms` of the ground's clock, drawn into `raster`. The result is the
 // moment on the clock at which the lattice next shows a change. The call reads only what the layout set, and writes
 // only the raster and the lattice's dots
-static unsigned long long background_painted(GuiBackground *background_fill, GuiRaster *raster,
+static unsigned long long background_painted(const GuiBackground *background_fill, GuiRaster *raster,
                                              unsigned long long elapsed_ms, GuiColor deep)
 {
     // the lattice's own time, the window's clock divided by GUI_LATTICE_SLOWING

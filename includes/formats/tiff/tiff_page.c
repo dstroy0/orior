@@ -257,7 +257,9 @@ static long long tiff_lzw_decode(const EngineBytesRequest *request)
     unsigned int width = TIFF_LZW_WIDTH_FIRST;
     unsigned int next = TIFF_LZW_FIRST;
     unsigned int previous = TIFF_LZW_CODES;
-    for (;;)
+    // the codes end where the bits run out, and at the end code
+    int going = 1;
+    while (going)
     {
         while ((accumulated_bits < width) && (at < request->in_bytes))
         {
@@ -267,7 +269,8 @@ static long long tiff_lzw_decode(const EngineBytesRequest *request)
         }
         if (accumulated_bits < width)
         {
-            break;
+            going = 0;
+            continue;
         }
         const unsigned int code = (unsigned int)((accumulator >> (accumulated_bits - width)) & ((1UL << width) - 1UL));
         accumulated_bits -= width;
@@ -281,7 +284,8 @@ static long long tiff_lzw_decode(const EngineBytesRequest *request)
         }
         if (code == TIFF_LZW_END)
         {
-            break;
+            going = 0;
+            continue;
         }
         if ((code > next) || ((previous == TIFF_LZW_CODES) && (code >= TIFF_LZW_CLEAR)))
         {
@@ -406,8 +410,8 @@ int tiff_chunk_decode(TiffFile *file, const TiffPage *page, TiffScratch *scratch
     }
     else
     {
-        const EngineBytesDecode decoder = (compression == 5ULL)       ? tiff_lzw_decode
-                                          : (compression == 32773ULL) ? tiff_packbits_decode
+        const EngineBytesDecode decoder = (compression == 5ULL)       ? &tiff_lzw_decode
+                                          : (compression == 32773ULL) ? &tiff_packbits_decode
                                           : (compression == 50000ULL) ? file->tools->decode[ENGINE_CODEC_ZSTD]
                                                                       : file->tools->decode[ENGINE_CODEC_ZLIB];
         if (decoder == NULL)

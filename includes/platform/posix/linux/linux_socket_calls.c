@@ -127,7 +127,7 @@ kernel_ssize kernel_send_descriptors(int socket, const void *bytes, size_t count
     // the control in words of 8 bytes, which holds its head at the alignment of the kernel
     embed_u64 control[(LINUX_CONTROL_SPACE(sizeof(int) * LINUX_DESCRIPTORS_CARRIED) + 7u) / 8u];
     // Explicit cast takes the piece as the bytes of the call, which the kernel only reads
-    KernelPiece piece = {(void *)bytes, count};
+    KernelPiece piece = {(void *)bytes, count}; // NOSONAR
     LinuxMessage message;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &message, .bytes = sizeof(message), .val = 0);
     message.pieces = &piece;

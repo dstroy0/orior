@@ -76,7 +76,7 @@ int kernel_bytes_ready(int descriptor, int *count)
 int kernel_window_set(int descriptor, const KernelWindow *size)
 {
     // Explicit cast takes the size as the word of the request, which the kernel only reads
-    return kernel_ioctl(descriptor, LINUX_TIOCSWINSZ, (void *)size);
+    return kernel_ioctl(descriptor, LINUX_TIOCSWINSZ, (void *)size); // NOSONAR
 }
 
 int kernel_login_tty(int terminal)
@@ -137,13 +137,16 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
         bytes[held] = '\0';
         // each whole line in the buffer: its range, and its path where it maps a file
         size_t at = 0u;
-        for (;;)
+        // the lines end at a cut line, at the line that maps the address, and at the end of the buffer
+        int going = 1;
+        while (going)
         {
             const size_t line_length =
                 EMBED_CALL(cellul.span_not, CatenaFinitaCfg, .src = bytes + at, .cap = held - at, .other = "\n");
             if (((at + line_length) >= held) && !ended)
             {
-                break;
+                going = 0;
+                continue;
             }
             const char *const line = bytes + at;
             const char *end = line;
@@ -179,12 +182,14 @@ size_t kernel_module_path(const void *address, char *path, size_t capacity, embe
                     path[length] = '\0';
                     found = length;
                 }
-                break;
+                going = 0;
+                continue;
             }
             at += line_length + 1u;
             if (at >= held)
             {
-                break;
+                going = 0;
+                continue;
             }
         }
         // the part of a line that the read cut goes to the start, for the next read to finish it

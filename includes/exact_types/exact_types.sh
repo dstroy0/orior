@@ -160,9 +160,10 @@ exact_types_uncounted()
 # form (platform.sh), else 1
 exact_types_counted_word()
 {
+    local word="$1"
     local counted
     for counted in "${PLATFORM_COVERAGE_WORDS[@]}"; do
-        [ "$1" = "$counted" ] || [ "$1" = "'$counted'" ] && return 0
+        [ "$word" = "$counted" ] || [ "$word" = "'$counted'" ] && return 0
     done
     return 1
 }
@@ -172,7 +173,8 @@ exact_types_counted_word()
 # gives them, and EXACT_TYPES_SPLIT_DEVICE_OF their cubins. 0, or 1 where a source did not compile
 exact_types_split_built()
 {
-    exact_types_split_flags "$1"
+    local named="$1"
+    exact_types_split_flags "$named"
     shift
     [ "$#" -gt 0 ] || { SHARED_OBJECTS=(); return 0; }
     local flags=("${EXACT_TYPES_SPLIT_FLAGS[@]+"${EXACT_TYPES_SPLIT_FLAGS[@]}"}")
@@ -190,7 +192,7 @@ exact_types_split_built()
     local arch
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
-        local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}") # NOSONAR: the function it goes to reads it through its name
         exact_types_uncounted device_words
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
@@ -206,12 +208,15 @@ exact_types_split_built()
 # those objects. 0, or 1 where a source did not compile
 exact_types_split_device_added()
 {
-    exact_types_split_flags "$1"
+    local named="$1"
+    exact_types_split_flags "$named"
     shift
     local objects=()
-    while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
-        objects+=("$1")
+    local argument="${1-}"
+    while [ "$#" -gt 0 ] && [ "$argument" != "--" ]; do
+        objects+=("$argument")
         shift
+        argument="${1-}"
     done
     shift
     local flags=("${EXACT_TYPES_SPLIT_FLAGS[@]+"${EXACT_TYPES_SPLIT_FLAGS[@]}"}")
@@ -221,7 +226,7 @@ exact_types_split_device_added()
     local arch
     local index
     for arch in "${EXACT_TYPES_ARCHES[@]}"; do
-        local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}")
+        local device_words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${host[@]}" -x cu -rdc=true -dlto -std=c++20 -O2 "-arch=sm_$arch" "${flags[@]+"${flags[@]}"}") # NOSONAR: the function it goes to reads it through its name
         exact_types_uncounted device_words
         SHARED_OBJECTS_PHASE=-dc SHARED_OBJECTS_SUFFIX="lto.$SHARED_OBJECTS_EXTENSION" shared_objects_built device_words "$@" || return 1
         for index in "${!objects[@]}"; do
@@ -248,7 +253,7 @@ exact_types_device_line()
     exact_types_compile "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_CARCER[@]}" || return 1
     local line_objects=("${EXACT_TYPES_OBJECTS[@]}")
     EXACT_TYPES_OBJECTS=("${caller[@]+"${caller[@]}"}")
-    local words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${extra[@]+"${extra[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+    local words=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${extra[@]+"${extra[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}") # NOSONAR: the function it goes to reads it through its name
     exact_types_split_device_added words "${line_objects[@]}" -- "${FILE_DEFS_LINEA[@]}" "${EXACT_TYPES_CARCER[@]}" ||
         return 1
     exact_types_split_built words "$PLATFORM_TOP/platform_device.cu" \
@@ -282,7 +287,7 @@ exact_types_split_link()
         *) items+=("$item") ;;
         esac
     done
-    local flags=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${EXACT_TYPES_PROGRAM_FLAGS[@]+"${EXACT_TYPES_PROGRAM_FLAGS[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}")
+    local flags=(nvcc "${PLATFORM_LINUX_NVCC_WORDS[@]+"${PLATFORM_LINUX_NVCC_WORDS[@]}"}" "${EXACT_TYPES_PROGRAM_FLAGS[@]+"${EXACT_TYPES_PROGRAM_FLAGS[@]}"}" "${EXACT_TYPES_DEVICE_EXTRA[@]+"${EXACT_TYPES_DEVICE_EXTRA[@]}"}" "${EXACT_TYPES_FLAGS[@]}") # NOSONAR: the function it goes to reads it through its name
     exact_types_split_built flags "${sources[@]+"${sources[@]}"}" || return 1
     items=("${SHARED_OBJECTS[@]+"${SHARED_OBJECTS[@]}"}" "${items[@]+"${items[@]}"}")
     local host=("${HOST_FLAGS[@]+"${HOST_FLAGS[@]}"}")
@@ -311,6 +316,7 @@ exact_types_split_link()
 # device link then has their device code, and its own device code compiles with their words
 exact_types_split_devices_written()
 {
+    local file="$1"
     local word
     local key
     {
@@ -320,14 +326,15 @@ exact_types_split_devices_written()
         for key in "${!EXACT_TYPES_SPLIT_DEVICE_OF[@]}"; do
             printf '%s\t%s\n' "$key" "${EXACT_TYPES_SPLIT_DEVICE_OF["$key"]}"
         done
-    } > "$1"
+    } > "$file"
 }
 
 # exact_types_split_devices_read FILE: the words and the device objects that exact_types_split_devices_written put in
 # FILE, back into EXACT_TYPES_DEVICE_EXTRA and EXACT_TYPES_SPLIT_DEVICE_OF. 0, or 1 where there is no FILE
 exact_types_split_devices_read()
 {
-    [ -f "$1" ] || return 1
+    local file="$1"
+    [ -f "$file" ] || return 1
     EXACT_TYPES_DEVICE_EXTRA=()
     local key
     local value
@@ -337,7 +344,7 @@ exact_types_split_devices_read()
         extra) EXACT_TYPES_DEVICE_EXTRA+=("$value") ;;
         *) EXACT_TYPES_SPLIT_DEVICE_OF["$key"]="$value" ;;
         esac
-    done < "$1"
+    done < "$file"
     return 0
 }
 
@@ -388,6 +395,7 @@ exact_types_device_program()
             HOST_FLAGS=(-ccbin "$msvc" -Xcompiler /Zc:preprocessor)
         fi
         ;;
+    *) ;;
     esac
     exact_types_device_platform_link || return 1
     local c_sources=()
