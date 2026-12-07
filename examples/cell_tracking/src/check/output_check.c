@@ -1016,7 +1016,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             ok = output_check_read(file, words, sizeof(words));
             if (ok == 0)
             {
-                break;
+                continue;
             }
             const unsigned int parent = words[0];
             const unsigned int one = words[1];
@@ -1047,7 +1047,7 @@ static int output_check_divide(const char *set, const char *sample, OutputCheckG
             {
                 output_check_fault(graph, sample, fault, frame);
                 ok = 0;
-                break;
+                continue;
             }
             if (left != OUTPUT_CHECK_NONE)
             {

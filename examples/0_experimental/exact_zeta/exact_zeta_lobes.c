@@ -339,9 +339,9 @@ static void parse(const char *path, Stage *curves, Stage *logs)
         char name[64] = {0};
         long long out_limbs = 0;
         PlatformFields scanned;
-        if ((!(platform_fields_text(&scanned, line) && platform_field_text(&scanned, "stage ") &&
-               platform_field_word(&scanned, name, 64u) && platform_field_word(&scanned, NULL, 0u) &&
-               platform_field_i64(&scanned, &out_limbs))))
+        if (!(platform_fields_text(&scanned, line) && platform_field_text(&scanned, "stage ") &&
+              platform_field_word(&scanned, name, 64u) && platform_field_word(&scanned, NULL, 0u) &&
+              platform_field_i64(&scanned, &out_limbs)))
         {
             continue;
         }
@@ -375,16 +375,13 @@ static void parse(const char *path, Stage *curves, Stage *logs)
                 stage->output_count += 1u;
             }
         }
-        for (int lane = 0; lane < LANES; lane += 1)
+        for (int lane_index = 0; lane_index < LANES; lane_index += 1)
         {
-            if (lane > 0)
+            if ((lane_index > 0) && (platform_file_text_read(line, sizeof(line), handle) == NULL))
             {
-                if (platform_file_text_read(line, sizeof(line), handle) == NULL)
-                {
-                    zeta_stop("the device output is short");
-                }
+                zeta_stop("the device output is short");
             }
-            OriorExactInteger *const word = &stage->rows[lane];
+            OriorExactInteger *const word = &stage->rows[lane_index];
             orior_exact_zero(word);
             char *cursor = line;
             for (long long limb = 0; (limb < out_limbs) && (limb < (long long)ORIOR_EXACT_LIMBS); limb += 1)
@@ -400,8 +397,8 @@ static void parse(const char *path, Stage *curves, Stage *logs)
         if (platform_file_text_read(line, sizeof(line), handle) != NULL)
         {
             int host = 0;
-            if ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "host ") &&
-                 platform_field_i32(&scanned, &host)))
+            if (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "host ") &&
+                platform_field_i32(&scanned, &host))
             {
                 stage->host = host;
             }
@@ -418,7 +415,7 @@ static void parse(const char *path, Stage *curves, Stage *logs)
  * @param[in]  name   The name of the field [BORROWS].
  * @param[out] result The value [BORROWS].
  */
-static void lane_field(const Stage *stage, int lane, const char *name, OriorExactInteger *result)
+static void lane_field(const Stage *stage, int lane_index, const char *name, OriorExactInteger *result)
 {
     for (size_t at = 0u; at < stage->output_count; at += 1u)
     {
@@ -431,7 +428,7 @@ static void lane_field(const Stage *stage, int lane, const char *name, OriorExac
         OriorExactInteger power;
         z_two_to(output->offset, &power);
         OriorExactInteger shifted;
-        z_floor_div(&stage->rows[lane], &power, &shifted);
+        z_floor_div(&stage->rows[lane_index], &power, &shifted);
         OriorExactInteger modulus;
         z_two_to(output->bits, &modulus);
         z_mod(&shifted, &modulus, result);
@@ -452,9 +449,9 @@ static void lane_field(const Stage *stage, int lane, const char *name, OriorExac
  * @param[in] lane The lane.
  * @return         1 where it is.
  */
-static int sampled(int lane)
+static int sampled(int lane_index)
 {
-    return ((lane % 8) == 0) || (lane == (LANES - 1));
+    return ((lane_index % 8) == 0) || (lane_index == (LANES - 1));
 }
 
 /**
@@ -473,15 +470,15 @@ static ZetaRational check_curves(const Stage *stage, const ZetaRow gammas[CURVES
     rational_small(0, 1, &worst);
     OriorExactInteger den;
     z_set(&den, 1 << B);
-    for (int lane = 0; lane < LANES; lane += 1)
+    for (int lane_index = 0; lane_index < LANES; lane_index += 1)
     {
-        if (!sampled(lane))
+        if (!sampled(lane_index))
         {
             continue;
         }
-        const embed_i64 big_x = ((embed_i64)NU << B) + lane;
+        const embed_i64 big_x = ((embed_i64)NU << B) + lane_index;
         OriorExactInteger z_num;
-        z_set(&z_num, (1 << B) - (2 * lane));
+        z_set(&z_num, (1 << B) - (2 * lane_index));
         for (embed_i64 n = 0; n <= CURVES; n += 1)
         {
             char name[16];
@@ -492,7 +489,7 @@ static ZetaRational check_curves(const Stage *stage, const ZetaRow gammas[CURVES
                 (void)mmgr_line_finish(&buffer_line);
             }
             OriorExactInteger value;
-            lane_field(stage, lane, name, &value);
+            lane_field(stage, lane_index, name, &value);
             z_mul_small(&value, sign, &value);
             OriorExactInteger under;
             // The coefficient count of a curve is at most 160.
@@ -544,9 +541,9 @@ static int check_logs(const Stage *stage, const OriorExactInteger *lambda, ZetaR
     rational_make(&one, &slack_under, &slack);
     int held = 1;
     rational_small(0, 1, widest);
-    for (int lane = 1; lane < LANES; lane += 1)
+    for (int lane_index = 1; lane_index < LANES; lane_index += 1)
     {
-        if (!sampled(lane))
+        if (!sampled(lane_index))
         {
             continue;
         }
@@ -554,10 +551,10 @@ static int check_logs(const Stage *stage, const OriorExactInteger *lambda, ZetaR
         OriorExactInteger power;
         OriorExactInteger tail_value;
         OriorExactInteger gap;
-        lane_field(stage, lane, "numerator", &numerator);
-        lane_field(stage, lane, "power", &power);
-        lane_field(stage, lane, "tail", &tail_value);
-        lane_field(stage, lane, "gap", &gap);
+        lane_field(stage, lane_index, "numerator", &numerator);
+        lane_field(stage, lane_index, "power", &power);
+        lane_field(stage, lane_index, "tail", &tail_value);
+        lane_field(stage, lane_index, "gap", &gap);
         OriorExactInteger top;
         OriorExactInteger under;
         z_mul_small(&numerator, 2, &top);
@@ -571,8 +568,8 @@ static int check_logs(const Stage *stage, const OriorExactInteger *lambda, ZetaR
         rational_make(&top, &under, &tail);
         OriorExactInteger l;
         OriorExactInteger big_d;
-        z_set(&l, lane);
-        z_set(&big_d, ((embed_i64)2 * NU << B) + lane);
+        z_set(&l, lane_index);
+        z_set(&big_d, ((embed_i64)2 * NU << B) + lane_index);
         OriorExactInteger artanh;
         zeta_artanh(&l, &big_d, &scale, &artanh);
         z_mul_small(&artanh, 2, &artanh);

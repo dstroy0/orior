@@ -926,7 +926,7 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
     ParquetCursor cursor = {read->bytes, read->byte_count, 0ULL, 0u};
     unsigned long long written = 0ULL;
     const unsigned int value_bytes = (read->bit_width + 7u) / 8u;
-    const unsigned long long mask = (1ULL << read->bit_width) - 1ULL;
+    const unsigned long long width_mask = (1ULL << read->bit_width) - 1ULL;
     while (written < read->value_count)
     {
         const unsigned long long header = parquet_varint_read(&cursor);
@@ -943,7 +943,7 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
             }
             const unsigned long long value = parquet_little_endian_read(cursor.bytes + cursor.position, value_bytes);
             cursor.position += value_bytes;
-            if (value > mask)
+            if (value > width_mask)
             {
                 return 0;
             }
@@ -981,7 +981,7 @@ CASMI_ALWAYS_INLINE int parquet_hybrid_decode(const ParquetHybridRead *read)
                 const unsigned int window_bytes = (bytes_left < 8ULL) ? (unsigned int)bytes_left : 8u;
                 const unsigned long long window = parquet_little_endian_read(cursor.bytes + first_byte, window_bytes);
                 // The masked value contains bit_width bits, at max 32; it fits unsigned int.
-                read->out[written] = (unsigned int)((window >> (first_bit & 7ULL)) & mask);
+                read->out[written] = (unsigned int)((window >> (first_bit & 7ULL)) & width_mask);
                 written += 1ULL;
             }
             cursor.position = packed_end;
@@ -1420,12 +1420,10 @@ CASMI_ALWAYS_INLINE int parquet_pages_decode(ParquetColumnWalk *walk)
                 return 0;
             }
         }
-        else if ((header.page_type == CASMI_PARQUET_DATA_PAGE) || (header.page_type == CASMI_PARQUET_DATA_PAGE_V2))
+        else if (((header.page_type == CASMI_PARQUET_DATA_PAGE) || (header.page_type == CASMI_PARQUET_DATA_PAGE_V2)) &&
+                 !parquet_data_page_decode(walk, &header, body))
         {
-            if (!parquet_data_page_decode(walk, &header, body))
-            {
-                return 0;
-            }
+            return 0;
         }
     }
     return 1;

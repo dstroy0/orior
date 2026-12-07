@@ -81,11 +81,11 @@ size_t tension_prime_powers(embed_i64 limit, embed_i64 (**powers)[2])
 /** @brief A listed point: its cell, its lane, s, the certified sign, and Z. */
 typedef struct
 {
-    embed_i64 nu;   /**< The cell. */
-    embed_i64 lane; /**< The lane. */
-    double s;       /**< s = t / 2 pi. */
-    int sign;       /**< The certified sign. */
-    double z;       /**< Z. */
+    embed_i64 nu;         /**< The cell. */
+    embed_i64 lane_index; /**< The lane. */
+    double s;             /**< s = t / 2 pi. */
+    int sign;             /**< The certified sign. */
+    double z;             /**< Z. */
 } ListedPoint;
 
 /** @brief A dip: the size of Z and its point. */
@@ -159,7 +159,7 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
             zeta_stop("the listing of the cell is gone");
         }
         static char line[1 << 16];
-        embed_i64 lane = 0;
+        embed_i64 lane_index = 0;
         while (platform_file_text_read(line, sizeof(line), handle) != NULL)
         {
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -202,7 +202,7 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
             }
             ListedPoint *const point = &(*points)[count];
             point->nu = nu;
-            point->lane = lane;
+            point->lane_index = lane_index;
             OriorExactInteger value;
             turing_parse_hex(words[1], &value);
             // S at a point is below 2^53, where a double holds it.
@@ -214,7 +214,7 @@ static size_t listed_points(const char *binary, const TuringConstants *constants
             rational_make(&value, &unit, &ratio);
             point->z = rational_to_double(&ratio);
             count += 1u;
-            lane += 1;
+            lane_index += 1;
         }
         platform_file_close(handle);
         (void)platform_file_removed(cells[nu].path);
@@ -299,7 +299,7 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         }
         const ListedPoint *const point = &points[dips[at].at];
         const embed_i64 p = turing_lattice(point->nu, 4) + extra;
-        if ((point->lane == 0) || ((point->lane + 1) >= ((embed_i64)1 << p)))
+        if ((point->lane_index == 0) || ((point->lane_index + 1) >= ((embed_i64)1 << p)))
         {
             continue;
         }
@@ -309,7 +309,7 @@ static size_t place_zeros(const char *binary, const TuringConstants *constants, 
         for (size_t k = 0u; k < total; k += 1u)
         {
             // k is below 128.
-            js[k] = ((point->lane - 1) << FINER) + (embed_i64)k;
+            js[k] = ((point->lane_index - 1) << FINER) + (embed_i64)k;
         }
         TuringPoint *const rows = (TuringPoint *)tension_memory(
             platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, 0));
@@ -476,7 +476,7 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
     size_t end = 0u;
     for (size_t at = 0u; at < count; at += 1u)
     {
-        if ((points[at].nu == start_nu) && (points[at].lane == cells[start_nu].first))
+        if ((points[at].nu == start_nu) && (points[at].lane_index == cells[start_nu].first))
         {
             start = at;
             break;
@@ -484,7 +484,7 @@ void tension_certified_zeros(const char *binary, embed_i64 first, embed_i64 last
     }
     for (size_t at = 0u; at < count; at += 1u)
     {
-        if ((points[at].nu == end_nu) && (points[at].lane == cells[end_nu].first))
+        if ((points[at].nu == end_nu) && (points[at].lane_index == cells[end_nu].first))
         {
             end = at;
             break;

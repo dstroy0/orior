@@ -130,7 +130,7 @@ static void show_small(embed_i64 num, embed_i64 den, int places, char *text, siz
 typedef struct
 {
     embed_i64 nu;           /**< The cell. */
-    embed_i64 lane;         /**< The lane. */
+    embed_i64 lane_index;   /**< The lane. */
     int sign;               /**< The certified sign. */
     OriorExactInteger z;    /**< Z. */
     OriorExactInteger low;  /**< theta / pi less its bound. */
@@ -178,7 +178,7 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
             zeta_stop("the listing of the cell is gone");
         }
         static char line[1 << 16];
-        embed_i64 lane = 0;
+        embed_i64 lane_index = 0;
         while (platform_file_text_read(line, sizeof(line), handle) != NULL)
         {
             if (!EMBED_CALL(cellul.starts, CatenaFinitaCfg, .src = line, .cap = PLATFORM_TEXT_TO_TERMINATOR,
@@ -221,7 +221,7 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
             }
             BracketedPoint *const point = &(*points)[count];
             point->nu = nu;
-            point->lane = lane;
+            point->lane_index = lane_index;
             OriorExactInteger value;
             turing_parse_hex(words[0], &value);
             point->sign = (int)z_small(&value);
@@ -229,7 +229,7 @@ static size_t bracketed_points(const char *binary, const TuringConstants *consta
             turing_parse_hex(words[5], &point->low);
             turing_parse_hex(words[6], &point->high);
             count += 1u;
-            lane += 1;
+            lane_index += 1;
         }
         platform_file_close(handle);
         (void)platform_file_removed(cells[nu].path);
@@ -321,8 +321,8 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
             z_add(&b->high, &one, &record->high);
             record->nu = a->nu;
             record->p = (a->nu == b->nu) ? (turing_lattice(a->nu, 4) + extra) : -1;
-            record->ja = a->lane;
-            record->jb = b->lane;
+            record->ja = a->lane_index;
+            record->jb = b->lane_index;
             count += 1u;
         }
         // The index of a point fits a machine integer.
@@ -375,7 +375,7 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
         }
         const BracketedPoint *const point = &points[dips[at].at];
         const embed_i64 p = turing_lattice(point->nu, 4) + extra;
-        if ((point->lane == 0) || ((point->lane + 1) >= ((embed_i64)1 << p)))
+        if ((point->lane_index == 0) || ((point->lane_index + 1) >= ((embed_i64)1 << p)))
         {
             continue;
         }
@@ -385,7 +385,7 @@ static size_t zero_records(const char *binary, const TuringConstants *constants,
         for (size_t k = 0u; k < total; k += 1u)
         {
             // k is below 128.
-            js[k] = ((point->lane - 1) << FINER) + (embed_i64)k;
+            js[k] = ((point->lane_index - 1) << FINER) + (embed_i64)k;
         }
         TuringPoint *const rows = (TuringPoint *)demon_memory(
             platform_cell_cleared(total, sizeof(TuringPoint), platform_place_g_program_owner, 0));
@@ -847,7 +847,8 @@ static int exact_order(const void *left, const void *right)
  * @param[in] block     The run.
  * @return              1 where every run keeps its gaps.
  */
-static int runs_hold_gaps(const OriorExactInteger *positions, const OriorExactInteger *drawn, size_t count, size_t block)
+static int runs_hold_gaps(const OriorExactInteger *positions, const OriorExactInteger *drawn, size_t count,
+                          size_t block)
 {
     OriorExactInteger *const one = (OriorExactInteger *)demon_memory(
         platform_cell_taken((block + 1u) * sizeof(OriorExactInteger), platform_place_g_program_owner, 0));
@@ -1542,7 +1543,7 @@ int program_main(int argument_count, char **arguments)
     size_t end = 0u;
     for (size_t at = 0u; at < point_count; at += 1u)
     {
-        if ((points[at].nu == start_nu) && (points[at].lane == cells[start_nu].first))
+        if ((points[at].nu == start_nu) && (points[at].lane_index == cells[start_nu].first))
         {
             start = at;
             break;
@@ -1550,7 +1551,7 @@ int program_main(int argument_count, char **arguments)
     }
     for (size_t at = 0u; at < point_count; at += 1u)
     {
-        if ((points[at].nu == end_nu) && (points[at].lane == cells[end_nu].first))
+        if ((points[at].nu == end_nu) && (points[at].lane_index == cells[end_nu].first))
         {
             end = at;
             break;

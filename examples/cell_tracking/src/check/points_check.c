@@ -171,17 +171,16 @@ static int points_check_set_read(const char *root, PointsCheckSet *set)
     PlatformFile *const file =
         ((written > 0) && ((size_t)written < sizeof(path))) ? platform_file_open(path, "rb") : NULL;
     char line[POINTS_CHECK_LINE];
-    char rest = '\0';
     PlatformFields scanned;
     int ok = (file != NULL) && points_check_line(file, line, sizeof(line)) &&
-             ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "readings ") &&
-               platform_field_u64(&scanned, &set->readings) && platform_fields_ended(&scanned))) &&
+             (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "readings ") &&
+              platform_field_u64(&scanned, &set->readings) && platform_fields_ended(&scanned)) &&
              points_check_line(file, line, sizeof(line)) &&
-             ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "bits ") &&
-               platform_field_u32(&scanned, &set->bits) && platform_fields_ended(&scanned))) &&
+             (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "bits ") &&
+              platform_field_u32(&scanned, &set->bits) && platform_fields_ended(&scanned)) &&
              points_check_line(file, line, sizeof(line)) &&
-             ((platform_fields_text(&scanned, line) && platform_field_text(&scanned, "samples ") &&
-               platform_field_u32(&scanned, &set->count) && platform_fields_ended(&scanned))) &&
+             (platform_fields_text(&scanned, line) && platform_field_text(&scanned, "samples ") &&
+              platform_field_u32(&scanned, &set->count) && platform_fields_ended(&scanned)) &&
              (set->count != 0u);
     set->names =
         ok ? (char **)platform_cell_cleared(set->count, sizeof(char *), platform_place_g_program_owner, 0) : NULL;

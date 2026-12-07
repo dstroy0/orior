@@ -55,9 +55,8 @@ static int shift_read_frame(const char *path, unsigned long long side_y, unsigne
     unsigned long long x = 0u;
     unsigned long long value = 0u;
     PlatformFields scanned;
-    while ((platform_fields_file(&scanned, handle) && platform_field_u64(&scanned, &z) &&
-            platform_field_u64(&scanned, &y) && platform_field_u64(&scanned, &x) &&
-            platform_field_u64(&scanned, &value)))
+    while (platform_fields_file(&scanned, handle) && platform_field_u64(&scanned, &z) &&
+           platform_field_u64(&scanned, &y) && platform_field_u64(&scanned, &x) && platform_field_u64(&scanned, &value))
     {
         if (frame->count == capacity)
         {
