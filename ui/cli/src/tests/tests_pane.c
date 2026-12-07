@@ -387,7 +387,8 @@ int cli_tests_pane_row(const CliTestsPaneCfg *args)
         }
         // the test rows and the message rows under them, in the order of the tests
         under -= 1u;
-        for (unsigned int at = file.first; at < file.first + file.count; at += 1u)
+        // the row is one of the file's, past its own: the walk meets it at a test or at a test's message
+        for (unsigned int at = file.first; at < file.first + file.count; at += 1u) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
         {
             TestsTest test;
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -422,7 +423,7 @@ int cli_tests_pane_row(const CliTestsPaneCfg *args)
                 under -= 1u;
             }
         }
-        return 0;
+        return 0; // GCOVR_EXCL_LINE
     }
     const unsigned int covers = s_tests.covers;
     if ((covers == 0u) || (under > covers))
@@ -703,17 +704,19 @@ EMBED_INLINE unsigned int tests_by_id(const TestsPaneCtx *args)
 // the file the test `at` is in: its place, 0 where none holds it
 EMBED_INLINE unsigned int tests_file_holding(const TestsPaneCtx *args)
 {
-    for (unsigned int file_index = 0u; file_index < s_tests.files; file_index += 1u)
+    // A test goes in only where its file did, and the files hold the tests in order from the first. Thus a file holds
+    // every test, and the walk meets it before any file whose tests come after
+    for (unsigned int file_index = 0u; file_index < s_tests.files; file_index += 1u) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         TestsFile file;
         (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
             .cell = s_tests.cell, .offset = TESTS_FILE_AT(file_index), .dst = &file, .bytes = sizeof(file)});
-        if ((args->at >= file.first) && (args->at < file.first + file.count))
+        if ((args->at >= file.first) && (args->at < file.first + file.count)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
         {
             return file_index;
         }
     }
-    return 0u;
+    return 0u; // GCOVR_EXCL_LINE
 }
 
 // a run started: the tests passed to it running
@@ -788,7 +791,8 @@ EMBED_INLINE void tests_result(const TestsPaneCtx *args)
         unsigned long long first = EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = message,
                                               .at = 0ULL, .size = message_length, .set = "\n");
         first -= ((first > 0ULL) && (message[first - 1ULL] == '\r')) ? 1ULL : 0ULL;
-        if (first + 1ULL <= (unsigned long long)(TESTS_MESSAGES - s_tests.messages_used))
+        // a first line with no text is no row: the file counts a message row only where the row has text to show
+        if ((first != 0ULL) && (first + 1ULL <= (unsigned long long)(TESTS_MESSAGES - s_tests.messages_used)))
         {
             const char end = '\0';
             test.message = s_tests.messages_used;
@@ -1094,7 +1098,8 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
     {
         return 0ULL;
     }
-    return mmgr_line_finish(&line) ? line.at : 0ULL;
+    // the summary always fits: a runner of 31 bytes, a message of 255, and counts far under the 320 bytes
+    return mmgr_line_finish(&line) ? line.at : 0ULL; // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
 }
 
 int cli_tests_pane_parallel(const CliTestsPaneCfg *args)
