@@ -14,6 +14,11 @@ extern void test_markdown_positions_every_block_as_items_sorted_by_top(void);
 extern void test_markdown_cells_are_the_size_of_what_they_carry(void);
 extern void test_a_bare_address_is_a_link_to_its_last_punctuation(void);
 extern void test_an_address_that_runs_script_is_no_link(void);
+extern void test_a_setext_heading_takes_the_line_above_its_rule(void);
+extern void test_an_escape_a_code_span_and_an_unclosed_tick_read_as_their_text(void);
+extern void test_an_image_an_autolink_and_a_bracket_that_is_neither(void);
+extern void test_a_word_wider_than_its_line_a_control_character_and_a_tab_in_code_fit(void);
+extern void test_a_layout_with_no_cell_for_its_items_positions_nothing(void);
 
 
 /*=======Mock Management=====*/
@@ -91,6 +96,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_an_address_that_runs_script_is_no_link");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_setext_heading_takes_the_line_above_its_rule");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_escape_a_code_span_and_an_unclosed_tick_read_as_their_text");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_an_image_an_autolink_and_a_bracket_that_is_neither");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_word_wider_than_its_line_a_control_character_and_a_tab_in_code_fit");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_layout_with_no_cell_for_its_items_positions_nothing");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
@@ -101,6 +116,11 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_markdown_cells_are_the_size_of_what_they_carry, "test_markdown_cells_are_the_size_of_what_they_carry", 202);
   run_test(test_a_bare_address_is_a_link_to_its_last_punctuation, "test_a_bare_address_is_a_link_to_its_last_punctuation", 234);
   run_test(test_an_address_that_runs_script_is_no_link, "test_an_address_that_runs_script_is_no_link", 253);
+  run_test(test_a_setext_heading_takes_the_line_above_its_rule, "test_a_setext_heading_takes_the_line_above_its_rule", 274);
+  run_test(test_an_escape_a_code_span_and_an_unclosed_tick_read_as_their_text, "test_an_escape_a_code_span_and_an_unclosed_tick_read_as_their_text", 283);
+  run_test(test_an_image_an_autolink_and_a_bracket_that_is_neither, "test_an_image_an_autolink_and_a_bracket_that_is_neither", 291);
+  run_test(test_a_word_wider_than_its_line_a_control_character_and_a_tab_in_code_fit, "test_a_word_wider_than_its_line_a_control_character_and_a_tab_in_code_fit", 301);
+  run_test(test_a_layout_with_no_cell_for_its_items_positions_nothing, "test_a_layout_with_no_cell_for_its_items_positions_nothing", 317);
 
   return UNITY_END();
 }
