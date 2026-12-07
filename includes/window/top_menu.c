@@ -5,9 +5,9 @@
 // The name of the tree in the interface face sits at its right before the tools, as the page's bar ends
 // with it. The tools Preferences, Notifications, Toolchains and Definitions come next, each its icon in a button. The
 // controls sit at the right end. The menu bar part draws the titles of the menu bar over it.
+#include "top_menu.h"
 #include "../arith/arith.h"
 #include "block.h"
-#include "top_menu.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "lights.h"
 
@@ -46,7 +46,9 @@ GuiRect gui_top_menu_tool_rect(const GuiTopMenuCfg *args)
 
 unsigned int gui_top_menu_tools_hit(const GuiTopMenuCfg *args)
 {
-    for (unsigned int which = 0u; which < GUI_TOP_MENU_TOOLS; which += 1u)
+    // hidden tools have no width, and no tool takes a press
+    const unsigned int shown = (args->frame->top_menu_tools.width != 0) ? GUI_TOP_MENU_TOOLS : 0u;
+    for (unsigned int which = 0u; which < shown; which += 1u)
     {
         if (EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg,
                        .rect = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = args->frame, .which = which),
@@ -62,12 +64,12 @@ unsigned int gui_top_menu_tools_hit(const GuiTopMenuCfg *args)
 EMBED_INLINE void top_menu_character_draw(const TopMenuCtx *args)
 {
     const GuiTopMenuRasterCfg *const drawn = args->drawn;
-    const unsigned int size = (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                       .pixels = (int)GUI_TOP_MENU_TOOL_CHARACTER, .scale = drawn->frame->scale);
+    const unsigned int size =
+        (unsigned int)EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = (int)GUI_TOP_MENU_TOOL_CHARACTER,
+                                 .scale = drawn->frame->scale);
     const char *const character = g_gui_top_menu_tools[args->which].glyph;
-    const float measured =
-        EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = drawn->glyphs,
-                   .face = GUI_FACE_HEAD_BOLD, .size = size, .text = character, .length = 1ULL);
+    const float measured = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = drawn->glyphs,
+                                      .face = GUI_FACE_HEAD_BOLD, .size = size, .text = character, .length = 1ULL);
     const int baseline =
         EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = drawn->glyphs, .face = GUI_FACE_HEAD_BOLD,
                    .size = size, .top = args->button.y, .pixel_height = args->button.height);
@@ -115,7 +117,8 @@ EMBED_INLINE void top_menu_beads_positioned(const TopMenuCtx *args)
         cells[which] = (GuiRect){button.x - pad, rest_y, 0, 0};
     }
     GuiLight lights[GUI_LIGHTS_MAX];
-    const unsigned int light_count = EMBED_CALL(gui_lights_table.lights, GuiLightsCfg, .lights = lights, .frame = frame);
+    const unsigned int light_count =
+        EMBED_CALL(gui_lights_table.lights, GuiLightsCfg, .lights = lights, .frame = frame);
     // the sides are a few pixels, which an unsigned int holds; the atlas's pixels over the second segment of the
     // block's bead part
     const GuiButtonsBakeCfg sizes = {.width = (unsigned int)side,
@@ -125,10 +128,10 @@ EMBED_INLINE void top_menu_beads_positioned(const TopMenuCtx *args)
                                      .tools = GUI_TOP_MENU_TOOLS};
     unsigned char *const span = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_BEAD, .segment = 1u,
                                            .bytes = gui_buttons_bake_table.bytes(&sizes));
-    (void)EMBED_CALL(gui_buttons_bake_table.bake, GuiButtonsBakeCfg, .buttons = drawn->buttons, .palette = drawn->palette,
-                     .width = sizes.width, .height = sizes.height, .pad = sizes.pad, .reach = sizes.reach, .cells = cells,
-                     .tools = sizes.tools, .lights = lights, .light_count = light_count,
-                     .pixels = (GuiColor *)(void *)span);
+    (void)EMBED_CALL(gui_buttons_bake_table.bake, GuiButtonsBakeCfg, .buttons = drawn->buttons,
+                     .palette = drawn->palette, .width = sizes.width, .height = sizes.height, .pad = sizes.pad,
+                     .reach = sizes.reach, .cells = cells, .tools = sizes.tools, .lights = lights,
+                     .light_count = light_count, .pixels = (GuiColor *)(void *)span);
 }
 
 // the tools of the bar drawn: each its icon on the glass, and the pointed one in the bright color. The notifications
@@ -138,13 +141,13 @@ EMBED_INLINE void top_menu_tools_draw(const TopMenuCtx *args)
     const GuiTopMenuRasterCfg *const drawn = args->drawn;
     const int scale = drawn->frame->scale;
     const int pad = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_BEAD_PAD, .scale = scale);
-    const int mark = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOL_MARK, .scale = scale);
+    const int mark =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOL_MARK, .scale = scale);
     const int mark_in =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOL_MARK_IN, .scale = scale);
     for (unsigned int which = 0u; which < GUI_TOP_MENU_TOOLS; which += 1u)
     {
-        const GuiRect button =
-            EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = drawn->frame, .which = which);
+        const GuiRect button = EMBED_CALL(gui_top_menu.tool_rect, GuiTopMenuCfg, .frame = drawn->frame, .which = which);
         const GuiRect on =
             EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = button, .other = args->clip);
         if (EMBED_CALL(gui_raster_rect.rect_empty, GuiRasterRectCfg, .rect = on))
@@ -155,8 +158,8 @@ EMBED_INLINE void top_menu_tools_draw(const TopMenuCtx *args)
         const GuiColor color = pointed ? drawn->palette->top_menu_bright : drawn->palette->status_text;
         if (g_gui_top_menu_tools[which].glyph[1] == '\0')
         {
-            EMBED_CALL(top_menu_character_draw, TopMenuCtx, .drawn = drawn, .which = which, .button = button, .clip = on,
-                       .color = color);
+            EMBED_CALL(top_menu_character_draw, TopMenuCtx, .drawn = drawn, .which = which, .button = button,
+                       .clip = on, .color = color);
         }
         else
         {
@@ -170,8 +173,9 @@ EMBED_INLINE void top_menu_tools_draw(const TopMenuCtx *args)
             EMBED_CALL(gui_raster_rect_color.round, GuiRasterRectColorCfg, .raster = drawn->raster, .rect = dot,
                        .radius = (unsigned int)mark / 2u, .color = drawn->palette->signal);
         }
-        EMBED_CALL(gui_buttons_draw_table.draw, GuiButtonsDrawCfg, .buttons = drawn->buttons, .raster = drawn->raster, .tool = which,
-                   .x = button.x - pad, .y = button.y - pad, .time_ms = drawn->time_ms, .clip = args->clip);
+        EMBED_CALL(gui_buttons_draw_table.draw, GuiButtonsDrawCfg, .buttons = drawn->buttons, .raster = drawn->raster,
+                   .tool = which, .x = button.x - pad, .y = button.y - pad, .time_ms = drawn->time_ms,
+                   .clip = args->clip);
     }
 }
 
@@ -190,17 +194,23 @@ void gui_top_menu_draw(const GuiTopMenuRasterCfg *args)
     unsigned long long length = 0ULL;
     length = cellul.len(&(CatenaFinitaCfg){.src = args->title, .cap = GUI_LABEL_MAX});
     const int max = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_NAME_WIDTH,
-                                .scale = args->frame->scale);
+                               .scale = args->frame->scale);
     const float measured = EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = glyphs,
                                       .face = GUI_FACE_HEAD, .size = size, .text = args->title, .length = length);
     const int pixel_width = (measured > (float)max) ? max : (int)arith_round_f32(measured);
-    const int right = args->frame->top_menu_tools.x - EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg,
-                                                            .pixels = GUI_TOP_MENU_GAP, .scale = args->frame->scale);
+    const int right =
+        args->frame->top_menu_tools.x -
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_GAP, .scale = args->frame->scale);
     const GuiRect clip = {right - pixel_width, args->frame->top_menu.y, pixel_width, args->frame->top_menu.height};
     (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = raster, .glyphs = glyphs,
                      .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)(right - pixel_width), .y = baseline,
                      .text = args->title, .length = length, .color = args->palette->top_menu_text,
                      .clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = clip, .other = pane));
+    // hidden tools have no width, and the row draws no tool and no bead
+    if (args->frame->top_menu_tools.width == 0)
+    {
+        return;
+    }
     EMBED_CALL(top_menu_beads_positioned, TopMenuCtx, .drawn = args);
     EMBED_CALL(top_menu_tools_draw, TopMenuCtx, .drawn = args, .clip = pane);
 }

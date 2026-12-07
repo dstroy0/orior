@@ -465,7 +465,9 @@ static void frame_layout(const FrameCtx *args)
     const int tool = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOL, .scale = scale);
     const int tool_gap =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOL_GAP, .scale = scale);
-    const int tools_width = (GUI_TOP_MENU_TOOLS * tool) + ((GUI_TOP_MENU_TOOLS - 1) * tool_gap);
+    // hidden tools have no width, at the same place left of the controls
+    const int tools_width =
+        args->frame->toolbar_hidden ? 0 : ((GUI_TOP_MENU_TOOLS * tool) + ((GUI_TOP_MENU_TOOLS - 1) * tool_gap));
     args->frame->top_menu_tools = (GuiRect){
         args->frame->controls.x -
             EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_TOP_MENU_TOOLS_GAP, .scale = scale) -
@@ -695,6 +697,12 @@ void gui_frame_split(const GuiFrameDisplayedCfg *args)
 void gui_frame_definitions(const GuiFrameDisplayedCfg *args)
 {
     args->frame->definitions_displayed = args->displayed;
+    EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
+}
+
+void gui_frame_toolbar(const GuiFrameDisplayedCfg *args)
+{
+    args->frame->toolbar_hidden = !args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 

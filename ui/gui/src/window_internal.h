@@ -105,6 +105,8 @@
 #define GUI_WINDOW_PAST_ENDS_KEY "past-ends"
 // the View menu's switch of the colors of bracket pairs by their depth, as a setting
 #define GUI_WINDOW_PAIRS_KEY "bracket-pairs"
+// the View menu's switch of the bar's tools, as a setting
+#define GUI_WINDOW_TOOLBAR_KEY "toolbar"
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
 // the File menu's rest before auto save writes, in seconds, as a setting

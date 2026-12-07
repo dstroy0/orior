@@ -8,12 +8,12 @@
 // controls at its right end belong to the controls (controls.h)
 #ifndef GUI_WINDOW_TOP_MENU_H
 #define GUI_WINDOW_TOP_MENU_H
+#include "button.h"
+#include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
 #include "icons.h"
 #include "palette.h"
-#include "button.h"
-#include "embed_dispatch_layout.h"
 
 typedef struct GuiTopMenuRasterCfg GuiTopMenuRasterCfg;
 typedef struct GuiTopMenuCfg GuiTopMenuCfg;
@@ -54,10 +54,13 @@ extern const GuiTopMenuTool g_gui_top_menu_tools[GUI_TOP_MENU_TOOLS];
 // The top menu drawn at `time_ms` on its pane, which the base of the frame positions. `title`, the name of the tree,
 // goes in the interface face at its right, before the tools. Each tool shows its icon on the glass, and the tool
 // `pointed` shows it in the bright color. The notifications tool has a mark while `unread` is 1, and each tool has its
-// bead over its icon. The atlas of the beads sits at the rest places of the tools. The call bakes the frames of a tool
-// the first time that it draws the tool
+// bead over its icon.
+//
+// The atlas of the beads sits at the rest places of the tools. The call bakes the frames of a tool the first time that
+// it draws the tool. Where the frame hides the tools, it draws the name alone
 void gui_top_menu_draw(const GuiTopMenuRasterCfg *args);
-// the rectangle of the tool `which`; and the tool the pointer at x, y is on, GUI_TOP_MENU_TOOL_NONE off them all
+// the rectangle of the tool `which`; and the tool the pointer at x, y is on, GUI_TOP_MENU_TOOL_NONE off them all or
+// where the frame hides them
 GuiRect gui_top_menu_tool_rect(const GuiTopMenuCfg *args);
 unsigned int gui_top_menu_tools_hit(const GuiTopMenuCfg *args);
 struct GuiTopMenuRasterCfg

@@ -2411,6 +2411,12 @@ static void view_checked(void)
     cli_check(asked("smooth-scroll", "off") && !s_window.scroll_smooth && !view_checked_on("Smooth Scrolling"),
               "smooth-scroll off stops the ease");
     cli_check(asked("smooth-scroll", "on") && s_window.scroll_smooth, "and on starts it again");
+    cli_check(asked("toolbar", "off") && s_window.frame.toolbar_hidden && (s_window.frame.top_menu_tools.width == 0) &&
+                  !view_checked_on("Toolbar"),
+              "toolbar off hides the bar's tools");
+    cli_check(asked("toolbar", "on") && !s_window.frame.toolbar_hidden && (s_window.frame.top_menu_tools.width != 0) &&
+                  view_checked_on("Toolbar"),
+              "and on shows them again");
     cli_check(asked("sticky-scroll", "off") && !cli_view_sticky() && !view_checked_on("Sticky Scroll"),
               "sticky-scroll off takes the sticky rows out of the frames");
     cli_check(asked("sticky-scroll", "on") && cli_view_sticky(), "and on puts them back");

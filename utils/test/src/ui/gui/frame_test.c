@@ -6,10 +6,12 @@
 // The editor fills the rest, and the scale of the system scales each part.
 //
 // The preview takes the right half of the editor beside the text, or its whole rectangle alone. The split takes one
-// half of the editor, and the editor keeps the other half. The definitions take a column at the right of the inside
+// half of the editor, and the editor keeps the other half. The definitions take a column at the right of the inside.
+// The bar's tools hidden have no width and take no press
 #include "../../../../../includes/window/block.h"
 #include "../../../../../includes/window/frame.h"
 #include "../../../../../includes/window/scrollbar.h"
+#include "../../../../../includes/window/top_menu.h"
 #include "../cli/cli_check.h"
 
 // the frame positioned for the claim's numbers, each lagged number its reveal's: the panes unstretched
@@ -128,6 +130,17 @@ int program_main(int word_count, char **words)
                   same(frame.tabs, GUI_SIDE_MENU_WIDTH + 1, GUI_TOP_MENU_HEIGHT + 2 + GUI_TABS_GAP,
                        1440 - GUI_SIDE_MENU_WIDTH - GUI_FRAME_GAP - 3, 31),
               "the definitions taken away give the tabs row its capacity back");
+    const GuiRect tools = frame.top_menu_tools;
+    EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 0);
+    cli_check((frame.top_menu_tools.width == 0) && (frame.top_menu_tools.x == tools.x + tools.width) &&
+                  (EMBED_CALL(gui_top_menu.tools_hit, GuiTopMenuCfg, .frame = &frame, .x = tools.x + 4,
+                              .y = tools.y + 4) == GUI_TOP_MENU_TOOL_NONE),
+              "the bar's tools hidden have no width, and a press there lands on no tool");
+    EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &frame, .displayed = 1);
+    cli_check(same(frame.top_menu_tools, tools.x, tools.y, tools.width, tools.height) &&
+                  (EMBED_CALL(gui_top_menu.tools_hit, GuiTopMenuCfg, .frame = &frame, .x = tools.x + 4,
+                              .y = tools.y + 4) == GUI_TOP_MENU_TOOL_PREFERENCES),
+              "the bar's tools shown again are where they were");
 
     // The preview: none while off, the right half of the editor's area beside the text, the whole area alone. The area
     // is the editor's text, its two scrollbars and the scrollbar's standoff together

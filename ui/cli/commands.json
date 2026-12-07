@@ -678,6 +678,7 @@
         { "command": "diff-structure", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "memory-budget", "setting": true, "machine": true, "hidden": true },
         { "command": "smooth-scroll", "args": "[on|off]", "setting": true, "hidden": true },
+        { "command": "toolbar", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "focus-follows", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "flick-scroll", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "bracket-pairs", "args": "[on|off]", "setting": true, "hidden": true },

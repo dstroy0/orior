@@ -186,6 +186,7 @@ typedef struct
 //     rectangle of the other half. The other half has none while the split is off.
 //   - whether the definitions show, with the rectangle of their column at the right of the inside. The column has no
 //     width while they do not show.
+//   - whether the frame hides the bar's tools. Hidden tools have no width, and the tree's name ends at the controls.
 //   - the two scrollbars of the editor, one down its right side and one along its foot. Each takes the width of a
 //     scrollbar from the own rectangle of the editor. There are none where the editor has no room for them.
 //   - `tabs_left`. The tabs are in one side_menu, and the tabs row is a window on that side_menu. `tabs_left` is the
@@ -204,6 +205,7 @@ typedef struct
     GuiRect split;
     int definitions_displayed;
     GuiRect definitions;
+    int toolbar_hidden;
     GuiAutohideNumbers claim;
     GuiRect top_menu;
     GuiRect controls;
@@ -275,6 +277,8 @@ void gui_frame_split(const GuiFrameDisplayedCfg *args);
 // GUI_DEFINITIONS_WIDTH at the right of the inside, above the panel of the terminal. The tabs row, the editor and the
 // map go to the left of it
 void gui_frame_definitions(const GuiFrameDisplayedCfg *args);
+// the parts positioned again with the bar's tools shown where `displayed` is 1, else hidden
+void gui_frame_toolbar(const GuiFrameDisplayedCfg *args);
 // the parts positioned again for the `numbers` of the claim:
 //   - the work grows to the window less the gap on each side as the claim runs.
 //   - the bar, the side_menu and the status bar slide off and back as their reveals run. Each is a pane, in from the
@@ -347,14 +351,16 @@ typedef struct
     void (*preview)(const GuiFrameDisplayedCfg *args);
     void (*split)(const GuiFrameDisplayedCfg *args);
     void (*definitions)(const GuiFrameDisplayedCfg *args);
+    void (*toolbar)(const GuiFrameDisplayedCfg *args);
 } GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions);
+EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, toolbar);
 EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .side = gui_frame_side,
     .terminal = gui_frame_terminal,
     .preview = gui_frame_preview,
     .split = gui_frame_split,
     .definitions = gui_frame_definitions,
+    .toolbar = gui_frame_toolbar,
 };
 
 typedef struct

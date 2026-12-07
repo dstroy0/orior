@@ -37,7 +37,7 @@ int window_view_is(const GuiWindowCtx *args)
     static const char *const s_view_switches[] = {"sticky-scroll", "smooth-scroll",   "flick-scroll",  "past-ends",
                                                   "whitespace",    "auto-collapse",   "margin-line",   "focus-follows",
                                                   "profile-view",  "containers-view", "database-view", "comms-view",
-                                                  "pane-open",     "pane-show",       "bracket-pairs"};
+                                                  "pane-open",     "pane-show",       "bracket-pairs", "toolbar"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -89,6 +89,15 @@ int window_view_run(const GuiWindowCtx *args)
         window->beside.colored_palette = NULL;
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_PAIRS_KEY,
                    .value = window->editor.pairs ? "true" : "false");
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "toolbar"))
+    {
+        const int on = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words, .count = args->count,
+                                  .on = !window->frame.toolbar_hidden);
+        EMBED_CALL(gui_frame_displayed.toolbar, GuiFrameDisplayedCfg, .frame = &window->frame, .displayed = on);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_TOOLBAR_KEY, .value = on ? "true" : "false");
+        window->pending = 1;
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "past-ends"))
