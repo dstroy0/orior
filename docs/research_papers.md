@@ -1,6 +1,6 @@
 # Where to start reading
 
-The research is written up as twenty-four research papers in [`theory/`](https://github.com/dstroy0/orior/tree/main/theory). They are typeset with XeLaTeX, and one command builds all of them:
+The research is written up as twenty-six research papers in [`theory/`](https://github.com/dstroy0/orior/tree/main/theory). They are typeset with XeLaTeX, and one command builds all of them:
 
 ```sh
 sh utils/maint/texbuild/build_theory.sh
@@ -37,7 +37,15 @@ _The floor the coder answers to._ Every claim, what supports it, and what it sti
 
 _The cell program._ Every claim, what supports it, and what it still needs.
 
+### [The Millennium Problems](https://github.com/dstroy0/orior/tree/main/theory/workbooks/millennium)
+
 ## Theory
+
+### [Atlas](https://github.com/dstroy0/orior/tree/main/theory/theory/atlas)
+
+_Formally Verified Any-to-Any Machine Transpilation via Multi-Cardinality Matrix Projection._ The transpiler moves an operation from one language to another through one intermediate form. Lean 4 proves each part of that transform. Each language joins the atlas as a chart: a table and a Lean file of its own. Lean accepts no chart without a proof that each symbol has the relation of its anchor. A Lean theorem then proves that two symbols of two sound charts with one anchor agree, at every width and sign.
+
+### [Gnascor](https://github.com/dstroy0/orior/tree/main/theory/theory/gnascor)
 
 ### [Salishan](https://github.com/dstroy0/orior/tree/main/theory/theory/Salishan)
 
@@ -62,6 +70,8 @@ _The atom as a part, valence as the rule, the bond length as a fact._ Chemistry 
 ### [SHA-256](https://github.com/dstroy0/orior/tree/main/theory/theory/cryptography/sha256)
 
 _Where the structure is, where it stops, and how each null was measured._ The baseline is measured under the same conditions as the effect.
+
+### [The Twiddle Constants, Proved and Not Copied](https://github.com/dstroy0/orior/tree/main/theory/theory/cryptography/twiddle_constants)
 
 ### [Delta Null](https://github.com/dstroy0/orior/tree/main/theory/theory/delta_null)
 
@@ -90,6 +100,8 @@ _What a measurement can see, what it cannot, and how each null was drawn._
 ### [Precision](https://github.com/dstroy0/orior/tree/main/theory/theory/precision)
 
 _Certificates instead of tables, and the constants nobody checks._
+
+### [Becoming Harmonious](https://github.com/dstroy0/orior/tree/main/theory/theory/quantum)
 
 ## Thought experiments
 
