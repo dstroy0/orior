@@ -96,7 +96,8 @@ def bench(quick):
     for digits in mul_sizes:
         left = made(int(digits * 3.3219), 0x51F7)
         right = made(int(digits * 3.3219), 0xA13D)
-        _, spent = timed(lambda: left * right)
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        _, spent = timed(lambda: left * right)  # NOSONAR
         rate = ""
         if prev is not None:
             grew = spent / prev[1]
@@ -112,8 +113,10 @@ def bench(quick):
     for bits in ((1 << 14, 1 << 16) if quick else (1 << 14, 1 << 16, 1 << 18, 1 << 20)):
         top = made(2 * bits, 3)
         bottom = made(bits, 7)
-        mine, mine_t = timed(lambda: digit_engine.divide(top, bottom, 0))
-        theirs, theirs_t = timed(lambda: top // bottom)
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        mine, mine_t = timed(lambda: digit_engine.divide(top, bottom, 0))  # NOSONAR
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        theirs, theirs_t = timed(lambda: top // bottom)  # NOSONAR
         agree = mine == theirs
         lines.append("  %14s %11.4fs %11.4fs %10s"
                      % (format(bits, ","), mine_t, theirs_t, "yes" if agree else "NO"))
@@ -126,8 +129,10 @@ def bench(quick):
     ])
     for bits in ((1 << 14, 1 << 16) if quick else (1 << 14, 1 << 16, 1 << 18)):
         value = made(bits, 9)
-        mine, mine_t = timed(lambda: digit_engine.root_scaled(value, 0))
-        theirs, theirs_t = timed(lambda: math.isqrt(value))
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        mine, mine_t = timed(lambda: digit_engine.root_scaled(value, 0))  # NOSONAR
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        theirs, theirs_t = timed(lambda: math.isqrt(value))  # NOSONAR
         agree = mine == theirs
         lines.append("  %14s %11.4fs %11.4fs %10s"
                      % (format(bits, ","), mine_t, theirs_t, "yes" if agree else "NO"))
@@ -142,8 +147,10 @@ def bench(quick):
         modulus = made(bits, 5) | 1
         base = made(bits - 8, 11)
         power = made(bits - 4, 13)
-        mine, mine_t = timed(lambda: digit_engine.power_mod(base, power, modulus))
-        theirs, theirs_t = timed(lambda: pow(base, power, modulus))
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        mine, mine_t = timed(lambda: digit_engine.power_mod(base, power, modulus))  # NOSONAR
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        theirs, theirs_t = timed(lambda: pow(base, power, modulus))  # NOSONAR
         agree = mine == theirs
         lines.append("  %14s %11.4fs %11.4fs %10s"
                      % (format(bits, ","), mine_t, theirs_t, "yes" if agree else "NO"))
@@ -158,7 +165,8 @@ def bench(quick):
     for multiplier, power in proth:
         value = multiplier * (1 << power) + 1
         (verdict, _), spent = timed(lambda: next(
-            (digit_engine.proth_holds(multiplier, power, w) for w in range(2, 40)
+            # the lambda runs in this pass of the loop, and it reads the values of this pass
+            (digit_engine.proth_holds(multiplier, power, w) for w in range(2, 40)  # NOSONAR
              if digit_engine.proth_holds(multiplier, power, w)[0] is not None)))
         mine = "prime" if verdict else "composite"
         theirs = "prime" if miller_rabin(value) else "composite"
@@ -174,7 +182,8 @@ def bench(quick):
     ])
     prefix = nc.PI_PREFIX.replace(".", "")
     for places in ((1000, 10000) if quick else (1000, 10000, 100000)):
-        value, spent = timed(lambda: digit_engine.chudnovsky(places))
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        value, spent = timed(lambda: digit_engine.chudnovsky(places))  # NOSONAR
         against = nc.pi_machin(places) if places <= 20000 else None
         text = str(value)
         good = text[:len(prefix)] == prefix and (against is None or value == against)

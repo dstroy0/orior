@@ -296,7 +296,8 @@ def recover(curve, span, frames, bodies):
     out = []
     for entry in sorted(retained, key=lambda one: one["period"]):
         radius = math.pow(entry["period"], 2.0 / 3.0)
-        near = min(bodies, key=lambda body: abs(body["radius"] - radius))
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        near = min(bodies, key=lambda body: abs(body["radius"] - radius))  # NOSONAR
         out.append(
             {
                 "period": round(entry["period"], 5),

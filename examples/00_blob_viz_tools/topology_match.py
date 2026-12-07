@@ -279,7 +279,8 @@ def best_alignment(source, target):
         nearest = max((dot(source[first], source[other]), other)
                       for other in range(len(source)) if other != first)[1]
         separation = math.acos(max(-1.0, min(1.0, dot(source[first], source[nearest]))))
-        match = min(target_pairs, key=lambda pair: abs(pair[0] - separation))
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        match = min(target_pairs, key=lambda pair: abs(pair[0] - separation))  # NOSONAR
         rotation = rotation_between((source[first], source[nearest]),
                                     (target[match[1]], target[match[2]]))
         if rotation is None:

@@ -73,7 +73,8 @@ def neighborhoods(vectors, size):
     for at in range(len(vectors)):
         here = vectors[at]
         order = sorted(range(len(vectors)),
-                       key=lambda other: -(here[0] * vectors[other][0] + here[1] * vectors[other][1]
+                       # the lambda runs in this pass of the loop, and it reads the values of this pass
+                       key=lambda other: -(here[0] * vectors[other][0] + here[1] * vectors[other][1]  # NOSONAR
                                            + here[2] * vectors[other][2]))
         out.append(order[:size])
     return out

@@ -866,7 +866,8 @@ def _fit(samples, top, draws, word=None, chain=None):
         if len(usable) < 3:
             print("  %s seed: fewer than three transitions to fit" % key)
             continue
-        first = min(usable, key=lambda index: curve[index])
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        first = min(usable, key=lambda index: curve[index])  # NOSONAR
         print("")
         print("  %s seed, transitions from round %d to round %d, %d points"
               % (key, first + 1, last + 2, last - first + 1))

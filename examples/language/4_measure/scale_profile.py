@@ -122,7 +122,8 @@ def main():
             continue
         total += 1
         nearest = min(others, key=lambda key: float(
-            numpy.linalg.norm(gathered[(source, language)] - gathered[key])))
+            # the lambda runs in this pass of the loop, and it reads the values of this pass
+            numpy.linalg.norm(gathered[(source, language)] - gathered[key])))  # NOSONAR
         correct += 1 if nearest[1] == language else 0
 
     one = statistics.fmean(same_language)

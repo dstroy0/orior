@@ -74,7 +74,8 @@ def main():
         counts = {}
         for symbol in text:
             counts[symbol] = counts.get(symbol, 0) + 1
-        ranked = sorted(counts, key=lambda symbol: -counts[symbol])[:RANKS - 1]
+        # the lambda runs in this pass of the loop, and it reads the values of this pass
+        ranked = sorted(counts, key=lambda symbol: -counts[symbol])[:RANKS - 1]  # NOSONAR
         seat = {symbol: place for place, symbol in enumerate(ranked)}
         coded = numpy.asarray([seat.get(symbol, RANKS - 1) for symbol in text], dtype=numpy.int64)
 
