@@ -11,26 +11,55 @@
 #include "../../../ui/cli/src/text/text.h"
 #include "posix_kernel.h"
 
-// what a folder's removal walks: the folder and whether every entry went
+// One listing of a folder in a removal. It holds the folder and whether each entry that is no folder went. It also
+// holds the path of the first folder in it, which the removal goes into next
 typedef struct
 {
     const char *folder;
     int whole;
+    int has_folder;
+    char *child;
 } QueryRemoval;
 
+// An entry of the folder: a file or a link goes, and the walk keeps the first folder to go into. The call never follows
+// a link, and thus a removal never reaches outside the tree. Once it keeps a folder, the listing passes over the others
+// that it reads as folders, and a later listing reaches them
 static void query_entry_remove(const CliEachNameIsFolderCfg *args)
 {
     QueryRemoval *const removal = (QueryRemoval *)args->context;
+    if (args->is_folder && removal->has_folder)
+    {
+        return;
+    }
     char path[QUERY_PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, removal->folder);
     mmgr_line_ch(&line, '/');
     mmgr_line_put(&line, args->name);
-    removal->whole = (mmgr_line_finish(&line) != 0ULL) &&
-                     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path) &&
-                     removal->whole;
+    KernelFacts st;
+    if (mmgr_line_finish(&line) == 0ULL)
+    {
+        removal->whole = 0;
+        return;
+    }
+    // An entry gone since the listing read it needs no removal. One that the call cannot look at, in a folder that it
+    // reads but cannot search, stays, and its folder then cannot go
+    if (kernel_lstat(path, &st) != 0)
+    {
+        return;
+    }
+    if (KERNEL_S_ISDIR(st.st_mode))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = removal->child, .src = path, .bytes = line.at + 1u});
+        removal->has_folder = 1;
+        return;
+    }
+    removal->whole = (kernel_unlink(path) == 0) && removal->whole;
 }
 
+// The removal walks the tree with one path, and so it holds the same stack at any depth. It goes into a folder's first
+// folder until it reaches one with no folder in it. It removes that one and goes back up to its parent, which it lists
+// again. It ends at the first entry that does not go, as the folder that holds it cannot go
 int query_remove(const QueryPathSecondsCtx *args)
 {
     KernelFacts st;
@@ -42,10 +71,46 @@ int query_remove(const QueryPathSecondsCtx *args)
     {
         return kernel_unlink(args->path) == 0;
     }
-    QueryRemoval removal = {args->path, 1};
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->path,
-               .each = query_entry_remove, .context_bytess = &removal);
-    return removal.whole && (kernel_rmdir(args->path) == 0);
+    char at[QUERY_PATH_MAX_LEN];
+    char child[QUERY_PATH_MAX_LEN];
+    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = sizeof(at)});
+    if (top == sizeof(at))
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = at, .src = args->path, .bytes = top + 1u});
+    unsigned long long length = top;
+    for (;;)
+    {
+        QueryRemoval removal = {at, 1, 0, child};
+        const int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = at,
+                                      .each = query_entry_remove, .context_bytess = &removal);
+        if (!listed || !removal.whole)
+        {
+            return 0;
+        }
+        if (removal.has_folder)
+        {
+            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = sizeof(child)});
+            memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
+            continue;
+        }
+        if (kernel_rmdir(at) != 0)
+        {
+            return 0;
+        }
+        if (length == top)
+        {
+            return 1;
+        }
+        // the parent: the path before the separator that the walk put before the folder's name
+        while (at[length - 1u] != '/')
+        {
+            length -= 1u;
+        }
+        length -= 1u;
+        at[length] = '\0';
+    }
 }
 
 int query_file_copy(const QueryFromCtx *args)

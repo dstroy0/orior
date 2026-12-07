@@ -13,6 +13,8 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include "platform_windows.h"
+
 // the hundreds of nanoseconds from 1601 to 1970, which the system's file times count from
 #define QUERY_EPOCH_TICKS 116444736000000000ULL
 
@@ -25,46 +27,134 @@ typedef struct
 #endif
 } WindowsCtx;
 
-// what a folder's removal walks: the folder and whether every entry went
+// One listing of a folder in a removal. It holds the folder and whether each entry that is no folder went. It also
+// holds the path of the first folder in it, which the removal goes into next
 typedef struct
 {
     const char *folder;
     int whole;
+    int has_folder;
+    char *child;
 } QueryRemoval;
 
+// whether `attributes` name a folder that the removal goes into: a folder that is no link. To the system, a junction or
+// a link to a folder is a folder too. The removal never follows one out of the tree
+EMBED_INLINE int query_walked(DWORD attributes)
+{
+    return ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0u) && ((attributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0u);
+}
+
+// The file or the link at `wide`, of `attributes`, removed: 1 where it went. A link to a folder goes as a folder, which
+// removes the link alone. A file the system has as read-only goes as any other, as git has its objects
+static int query_unlinked(const wchar_t *wide, DWORD attributes)
+{
+    if ((attributes & FILE_ATTRIBUTE_DIRECTORY) != 0u)
+    {
+        return RemoveDirectoryW(wide) != 0;
+    }
+    if ((attributes & FILE_ATTRIBUTE_READONLY) != 0u)
+    {
+        (void)SetFileAttributesW(wide, attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY);
+    }
+    return DeleteFileW(wide) != 0;
+}
+
+// An entry of the folder: a file or a link goes, and the walk keeps the first folder to go into. Once it keeps a
+// folder, the listing passes over the others that it reads as folders, and a later listing reaches them
 static void query_entry_remove(const CliEachNameIsFolderCfg *args)
 {
     QueryRemoval *const removal = (QueryRemoval *)args->context;
+    if (args->is_folder && removal->has_folder)
+    {
+        return;
+    }
     char path[QUERY_PATH_MAX_LEN];
     VerbaLinea line = {path, sizeof(path), 0ULL};
     mmgr_line_put(&line, removal->folder);
     mmgr_line_ch(&line, '\\');
     mmgr_line_put(&line, args->name);
-    removal->whole = (mmgr_line_finish(&line) != 0ULL) &&
-                     EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = path) &&
-                     removal->whole;
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    if ((mmgr_line_finish(&line) == 0ULL) || !platform_wide(path, wide, PLATFORM_WIDE_PATH))
+    {
+        removal->whole = 0;
+        return;
+    }
+    const DWORD attributes = GetFileAttributesW(wide);
+    // an entry gone since the listing read it needs no removal
+    if (attributes == INVALID_FILE_ATTRIBUTES)
+    {
+        return;
+    }
+    if (query_walked(attributes))
+    {
+        memor.cpy(&(MemoriaCfg){.dst = removal->child, .src = path, .bytes = line.at + 1u});
+        removal->has_folder = 1;
+        return;
+    }
+    removal->whole = query_unlinked(wide, attributes) && removal->whole;
 }
 
+// The removal walks the tree with one path, and thus it holds the same stack at any depth. A call for each level took
+// some 23 KiB, which overran the 1 MiB of a Windows thread at some 45 levels. The removal goes into a folder's first
+// folder until it reaches one with no folder in it. It removes that one and goes back up to its parent, which it lists
+// again. It ends at the first entry that does not go, as the folder that holds it cannot go. The calls take the path as
+// UTF-16 (platform_windows.h)
 int query_remove(const QueryPathSecondsCtx *args)
 {
-    const DWORD attributes = GetFileAttributesA(args->path);
+    wchar_t wide[PLATFORM_WIDE_PATH];
+    if (!platform_wide(args->path, wide, PLATFORM_WIDE_PATH))
+    {
+        return 0;
+    }
+    const DWORD attributes = GetFileAttributesW(wide);
     if (attributes == INVALID_FILE_ATTRIBUTES)
     {
         return 1;
     }
-    if ((attributes & FILE_ATTRIBUTE_DIRECTORY) == 0u)
+    if (!query_walked(attributes))
     {
-        // the call removes a file the system has as read-only, as git has its objects, as any other
-        if ((attributes & FILE_ATTRIBUTE_READONLY) != 0u)
-        {
-            (void)SetFileAttributesA(args->path, attributes & ~(DWORD)FILE_ATTRIBUTE_READONLY);
-        }
-        return DeleteFileA(args->path) != 0;
+        return query_unlinked(wide, attributes);
     }
-    QueryRemoval removal = {args->path, 1};
-    EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = args->path,
-               .each = query_entry_remove, .context_bytess = &removal);
-    return removal.whole && (RemoveDirectoryA(args->path) != 0);
+    char at[QUERY_PATH_MAX_LEN];
+    char child[QUERY_PATH_MAX_LEN];
+    const unsigned long long top = cellul.len(&(CatenaFinitaCfg){.src = args->path, .cap = sizeof(at)});
+    if (top == sizeof(at))
+    {
+        return 0;
+    }
+    memor.cpy(&(MemoriaCfg){.dst = at, .src = args->path, .bytes = top + 1u});
+    unsigned long long length = top;
+    for (;;)
+    {
+        QueryRemoval removal = {at, 1, 0, child};
+        const int listed = EMBED_CALL(query_folder_each_internal.folder_each, QueryFolderEachCtx, .folder = at,
+                                      .each = query_entry_remove, .context_bytess = &removal);
+        if (!listed || !removal.whole)
+        {
+            return 0;
+        }
+        if (removal.has_folder)
+        {
+            length = cellul.len(&(CatenaFinitaCfg){.src = child, .cap = sizeof(child)});
+            memor.cpy(&(MemoriaCfg){.dst = at, .src = child, .bytes = length + 1u});
+            continue;
+        }
+        if (!platform_wide(at, wide, PLATFORM_WIDE_PATH) || (RemoveDirectoryW(wide) == 0))
+        {
+            return 0;
+        }
+        if (length == top)
+        {
+            return 1;
+        }
+        // the parent: the path before the separator that the walk put before the folder's name
+        while (at[length - 1u] != '\\')
+        {
+            length -= 1u;
+        }
+        length -= 1u;
+        at[length] = '\0';
+    }
 }
 
 int query_file_copy(const QueryFromCtx *args)

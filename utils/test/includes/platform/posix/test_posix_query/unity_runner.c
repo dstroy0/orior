@@ -4,6 +4,7 @@
 #include "unity.h"
 #include "ui/cli/src/command_line/cli_internal.h"
 #include "ui/query/src/query_internal.h"
+#include "includes/platform/posix/posix_kernel.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -11,6 +12,11 @@ extern void tearDown(void);
 extern void test_a_path_that_is_there_is_made_full_where_it_fits_its_room_with_its_end(void);
 extern void test_a_whole_path_not_there_yet_is_kept_where_it_fits_its_room_with_its_end(void);
 extern void test_a_path_not_there_yet_from_the_processs_folder_fits_its_room_or_gives_none(void);
+extern void test_a_path_not_there_is_removed_and_a_file_goes(void);
+extern void test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goes_whole(void);
+extern void test_a_link_in_a_tree_goes_and_what_it_leads_to_stays(void);
+extern void test_a_tree_with_an_entry_that_cannot_go_stays(void);
+extern void test_a_tree_whose_path_passes_the_room_of_a_path_stays(void);
 
 
 /*=======Mock Management=====*/
@@ -86,15 +92,30 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_path_not_there_yet_from_the_processs_folder_fits_its_room_or_gives_none");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_path_not_there_is_removed_and_a_file_goes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goes_whole");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_link_in_a_tree_goes_and_what_it_leads_to_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_with_an_entry_that_cannot_go_stays");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_tree_whose_path_passes_the_room_of_a_path_stays");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/includes/platform/posix/test_posix_query/test_posix_query.c");
-  run_test(test_a_path_that_is_there_is_made_full_where_it_fits_its_room_with_its_end, "test_a_path_that_is_there_is_made_full_where_it_fits_its_room_with_its_end", 32);
-  run_test(test_a_whole_path_not_there_yet_is_kept_where_it_fits_its_room_with_its_end, "test_a_whole_path_not_there_yet_is_kept_where_it_fits_its_room_with_its_end", 44);
-  run_test(test_a_path_not_there_yet_from_the_processs_folder_fits_its_room_or_gives_none, "test_a_path_not_there_yet_from_the_processs_folder_fits_its_room_or_gives_none", 53);
+  run_test(test_a_path_that_is_there_is_made_full_where_it_fits_its_room_with_its_end, "test_a_path_that_is_there_is_made_full_where_it_fits_its_room_with_its_end", 37);
+  run_test(test_a_whole_path_not_there_yet_is_kept_where_it_fits_its_room_with_its_end, "test_a_whole_path_not_there_yet_is_kept_where_it_fits_its_room_with_its_end", 49);
+  run_test(test_a_path_not_there_yet_from_the_processs_folder_fits_its_room_or_gives_none, "test_a_path_not_there_yet_from_the_processs_folder_fits_its_room_or_gives_none", 61);
+  run_test(test_a_path_not_there_is_removed_and_a_file_goes, "test_a_path_not_there_is_removed_and_a_file_goes", 94);
+  run_test(test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goes_whole, "test_a_tree_deeper_than_a_threads_stack_held_with_a_call_for_each_level_goes_whole", 108);
+  run_test(test_a_link_in_a_tree_goes_and_what_it_leads_to_stays, "test_a_link_in_a_tree_goes_and_what_it_leads_to_stays", 141);
+  run_test(test_a_tree_with_an_entry_that_cannot_go_stays, "test_a_tree_with_an_entry_that_cannot_go_stays", 186);
+  run_test(test_a_tree_whose_path_passes_the_room_of_a_path_stays, "test_a_tree_whose_path_passes_the_room_of_a_path_stays", 226);
 
   return UNITY_END();
 }
