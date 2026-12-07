@@ -356,9 +356,15 @@
       for (var i = 31; i >= 0; i -= 1) {
         var set = (value >>> i) & 1;
         var moved = (diff >>> i) & 1;
+        var state = "z";
+        if (moved) {
+          state = "d";
+        } else if (set) {
+          state = "o";
+        }
         out +=
           '<span class="b ' +
-          (moved ? "d" : set ? "o" : "z") +
+          state +
           '" data-name="' +
           name +
           '" data-bit="' +

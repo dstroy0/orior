@@ -174,7 +174,11 @@ function drawBytes() {
   DATA.bytes.forEach((value, index) => {
     const f = fieldAt(index);
     const cell = document.createElement("div");
-    cell.className = "byte" + (selected === null ? "" : (f === selected ? " sel" : " dim"));
+    let picked = "";
+    if (selected !== null) {
+      picked = f === selected ? " sel" : " dim";
+    }
+    cell.className = "byte" + picked;
     cell.style.background = css(FIELD_VAR[f]);
     cell.textContent = value.toString(16).padStart(2, "0");
     cell.title = DATA.fields[f].name + " byte " + (index - DATA.fields[f].at);

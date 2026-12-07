@@ -1368,8 +1368,14 @@
     var ax = Math.abs(dir.x),
       ay = Math.abs(dir.y),
       az = Math.abs(dir.z);
-    var seed =
-      ax <= ay && ax <= az ? [1, 0, 0] : ay <= az ? [0, 1, 0] : [0, 0, 1];
+    var seed;
+    if (ax <= ay && ax <= az) {
+      seed = [1, 0, 0];
+    } else if (ay <= az) {
+      seed = [0, 1, 0];
+    } else {
+      seed = [0, 0, 1];
+    }
     var ux = seed[1] * dir.z - seed[2] * dir.y;
     var uy = seed[2] * dir.x - seed[0] * dir.z;
     var uz = seed[0] * dir.y - seed[1] * dir.x;
@@ -1983,7 +1989,12 @@
     for (var k2 = 0; k2 < COUNT; k2++) {
       for (var j = 0; j < TRAIL; j++) {
         var age = (trailHead - 1 - j + TRAIL * 2) % TRAIL;
-        var lit = life < 0.02 ? (age === 0 ? 1 : 0) : Math.exp(-age / life);
+        var lit;
+        if (life < 0.02) {
+          lit = age === 0 ? 1 : 0;
+        } else {
+          lit = Math.exp(-age / life);
+        }
         var to = (k2 * TRAIL + j) * 3;
         trailTint[to] = tint[k2 * 3] * lit * 0.7;
         trailTint[to + 1] = tint[k2 * 3 + 1] * lit * 0.7;
@@ -3179,6 +3190,12 @@
       }
     }
 
+    var standing = "in the room";
+    if (within < held) {
+      standing = "inside boundary " + (within + 1);
+    } else if (here > ROOM) {
+      standing = "outside the room";
+    }
     var rows = [
       ["lights inside", COUNT],
       ["stopping", stopping],
@@ -3188,11 +3205,7 @@
       ["wall at", ROOM.toFixed(0)],
       [
         "you are",
-        within < held
-          ? "inside boundary " + (within + 1)
-          : here > ROOM
-            ? "outside the room"
-            : "in the room",
+        standing,
       ],
       ["located at", here.toFixed(1)],
       ["", ""],
@@ -3232,12 +3245,13 @@
     }
     document.getElementById("countTable").tBodies[0].innerHTML = html;
 
-    document.getElementById("where").textContent =
-      here > ROOM
-        ? "outside the room, reading its surface"
-        : inside
-          ? "inside the innermost boundary, among them"
-          : "in the room, boundaries ahead of you";
+    if (here > ROOM) {
+      document.getElementById("where").textContent = "outside the room, reading its surface";
+    } else if (inside) {
+      document.getElementById("where").textContent = "inside the innermost boundary, among them";
+    } else {
+      document.getElementById("where").textContent = "in the room, boundaries ahead of you";
+    }
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -4912,7 +4926,10 @@
       return state.dwell;
     },
     function (v) {
-      return v < 0.02 ? "early" : v > 0.7 ? "late" : v.toFixed(2);
+      if (v < 0.02) {
+        return "early";
+      }
+      return v > 0.7 ? "late" : v.toFixed(2);
     },
   );
 
@@ -4929,7 +4946,10 @@
       return state.linger;
     },
     function (v) {
-      return v < 0.02 ? "none" : v > 0.9 ? "permanent" : v.toFixed(2);
+      if (v < 0.02) {
+        return "none";
+      }
+      return v > 0.9 ? "permanent" : v.toFixed(2);
     },
   );
 
@@ -6098,7 +6118,10 @@
   // and takes the frame loop with it.
   function orientOf(ax, ay, bx, by, cx, cy) {
     var swing = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    return swing > 1e-9 ? 1 : swing < -1e-9 ? -1 : 0;
+    if (swing > 1e-9) {
+      return 1;
+    }
+    return swing < -1e-9 ? -1 : 0;
   }
 
   function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) {

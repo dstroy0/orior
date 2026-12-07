@@ -258,7 +258,13 @@ function drawDial() {
       dctx.lineTo(cx + Math.cos(a) * base * 0.44, cy + Math.sin(a) * base * 0.44);
       dctx.stroke();
       dctx.fillStyle = css("--dim");
-      dctx.textAlign = Math.cos(a) < -0.2 ? "right" : Math.cos(a) > 0.2 ? "left" : "center";
+      if (Math.cos(a) < -0.2) {
+        dctx.textAlign = "right";
+      } else if (Math.cos(a) > 0.2) {
+        dctx.textAlign = "left";
+      } else {
+        dctx.textAlign = "center";
+      }
       dctx.fillText(reg.name, cx + Math.cos(a) * base * 0.20, cy + Math.sin(a) * base * 0.20);
     }
     dctx.textAlign = "center";

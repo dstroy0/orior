@@ -230,10 +230,16 @@ for (const row of DATA.histogram) {
 
 const sens = document.getElementById("sens");
 for (const row of DATA.sensitivity) {
-  const t = row.seconds < 0 ? "—"
-    : row.seconds >= 3600 ? (row.seconds / 3600).toFixed(1) + " h"
-    : row.seconds >= 60 ? (row.seconds / 60).toFixed(1) + " min"
-    : row.seconds + " s";
+  let t;
+  if (row.seconds < 0) {
+    t = "—";
+  } else if (row.seconds >= 3600) {
+    t = (row.seconds / 3600).toFixed(1) + " h";
+  } else if (row.seconds >= 60) {
+    t = (row.seconds / 60).toFixed(1) + " min";
+  } else {
+    t = row.seconds + " s";
+  }
   const tr = document.createElement("tr");
   tr.innerHTML = "<td class='left'>" + row.width + " bits</td>" +
                  "<td>" + comma(row.per_second) + "</td><td>" + t + "</td>";

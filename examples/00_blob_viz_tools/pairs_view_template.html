@@ -210,7 +210,13 @@ function paint(roundIndex) {
     color.needsUpdate = true;
 
     var lit = (a && b);
-    lines[i].material.opacity = lit ? 1.0 : (a || b ? 0.92 : 0.5);
+    if (lit) {
+      lines[i].material.opacity = 1.0;
+    } else if (a || b) {
+      lines[i].material.opacity = 0.92;
+    } else {
+      lines[i].material.opacity = 0.5;
+    }
     lines[i].material.transparent = !lit;
   }
   shapeLines();

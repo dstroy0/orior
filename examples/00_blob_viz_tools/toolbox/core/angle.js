@@ -9,7 +9,13 @@ EV.sine16 = (angle) => {
   const at = (degree) => {
     const d = ((degree % 360) + 360) % 360;
     const table = EV.SINE_DEGREES;
-    return d <= 90 ? table[d] : d <= 180 ? table[180 - d] : d <= 270 ? -table[d - 180] : -table[360 - d];
+    if (d <= 90) {
+      return table[d];
+    }
+    if (d <= 180) {
+      return table[180 - d];
+    }
+    return d <= 270 ? -table[d - 180] : -table[360 - d];
   };
   const degree = whole >> 4;
   const low = at(degree);

@@ -885,7 +885,13 @@
       return state.sharp;
     },
     function (v) {
-      return v < 0.05 ? "off" : v > 0.8 ? "hard" : v > 0.4 ? "cut" : "soft";
+      if (v < 0.05) {
+        return "off";
+      }
+      if (v > 0.8) {
+        return "hard";
+      }
+      return v > 0.4 ? "cut" : "soft";
     },
   );
 

@@ -172,7 +172,10 @@ function tint(p){
   if (state.color === "word") return wordHue(p.word);
   if (state.color === "sign") return p.high ? css("--high") : css("--low");
   const lean = (p.agree - half) / (DATA.arms - half);   // 0 at chance, 1 at unanimous
-  return lean > 0.55 ? css("--mark") : (p.high ? css("--high") : css("--low"));
+  if (lean > 0.55) {
+    return css("--mark");
+  }
+  return p.high ? css("--high") : css("--low");
 }
 function strength(p){
   const lean = (p.agree - half) / (DATA.arms - half);
