@@ -154,6 +154,8 @@ static char s_folders_delta[CLI_NAME_MAX_LEN];
 
 static char s_folders_tree[CLI_PATH_MAX_LEN];
 
+static char s_folders_klm[CLI_NAME_MAX_LEN];
+
 // `size` bytes of JSON read into the tree, begun again: its root
 static unsigned int tree_read(const char *text, unsigned long long size)
 {
@@ -271,6 +273,10 @@ static void folders_read(void)
     file_written(tree, "defs/alpha/alpha.table.tsv", "where\tform\nline 1\tgo <x>\n");
     file_written(tree, "defs/beta/beta.table.tsv", "where\tform\nhead 0\tmagic\n");
     file_written(tree, "defs/gamma/gamma.table.tsv", "where\tform\nline 1\tgo <x>\n");
+    // the k-file plugin that comes with orior serves the folders of includes/file_defs, as in orior's own tree
+    file_written(tree, "includes/file_defs/klm/klm.oracle.tsv",
+                 "where\twho\ttype\tform\tgloss\nline 1\torior_klq_write\tklm\tklm <language>\tthe language\nbody\t"
+                 "orior_klq_write\tkey\tkey <name> <form>\ta name the language gives\n");
     EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = "defs/delta", .joined = empty);
     EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = empty);
     EMBED_CALL(cli_plugins_root.set_tree, CliPluginsRootCfg, .root = tree);
@@ -282,6 +288,8 @@ static void folders_read(void)
                      .id_out = s_folders_gamma);
     (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/one.delta",
                      .id_out = s_folders_delta);
+    (void)EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = "x/cu.klm",
+                     .id_out = s_folders_klm);
 }
 
 static void plugins_set_up(void)
@@ -477,6 +485,45 @@ void test_a_word_of_the_folders_table_is_colored_as_a_keyword(void)
     CLI_TEST_ASSERT_CONTAINS("\"keyword\"", s_out);
 }
 
+void test_a_k_file_opens_as_the_k_file_language_of_its_folder(void)
+{
+    folders_read();
+    TEST_ASSERT_EQUAL_STRING("kfile:klm", s_folders_klm);
+}
+
+void test_a_word_of_a_k_files_table_is_colored_as_a_keyword(void)
+{
+    char key[CLI_NAME_MAX_LEN];
+    const char *const lines[1] = {"key word_copy word_copy"};
+    VerbaLinea err_msg = {s_error, sizeof(s_error), 0ULL};
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    folders_read();
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_plugins_id_key.grammar_store, CliPluginsIdKeyCfg, .id = "kfile:klm",
+                                        .key = key, .err_msg = &err_msg),
+                             s_error);
+    TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_highlight_key_err_msg.color, CliHighlightKeyErrMsgCfg, .key = key,
+                                        .state = "root", .lines = lines, .count = 1u, .out = &out, .err_msg = &err_msg),
+                             s_error);
+    (void)mmgr_line_finish(&out);
+    CLI_TEST_ASSERT_CONTAINS("\"keyword\"", s_out);
+}
+
+// a color of a palette counted where the palette names the keyword's color
+static void keyword_color_counted(const CliPluginColorCfg *args)
+{
+    unsigned int *const counted = (unsigned int *)args->context;
+    *counted += cellul.eq(&(CatenaFinitaCfg){.src = args->name, .other = "keyword", .cap = CLI_POOL_BYTES}) ? 1u : 0u;
+}
+
+void test_a_k_files_palette_is_the_palette_of_its_plugin(void)
+{
+    unsigned int counted = 0u;
+    folders_read();
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_plugins_id_each.palette_each, CliPluginsIdEachCfg, .id = "kfile:klm",
+                                .each = keyword_color_counted, .context = &counted));
+    TEST_ASSERT_EQUAL_UINT(1u, counted);
+}
+
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_pool[] = {
@@ -504,6 +551,9 @@ static const char *const s_fixture_plugins[] = {
     "test_a_plugin_serves_no_folder_unless_matches_except_names_or_with_no_table",
     "test_a_folders_grammar_is_stored_under_the_plugin_and_folder",
     "test_a_word_of_the_folders_table_is_colored_as_a_keyword",
+    "test_a_k_file_opens_as_the_k_file_language_of_its_folder",
+    "test_a_word_of_a_k_files_table_is_colored_as_a_keyword",
+    "test_a_k_files_palette_is_the_palette_of_its_plugin",
     NULL};
 
 // whether the case that runs is among `cases`

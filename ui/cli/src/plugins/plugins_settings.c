@@ -6,6 +6,7 @@
 #include "../command_line/cli_internal.h"
 #include "../command_line/pool.h"
 #include "../text/json_tree.h"
+#include "../text/text.h"
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "plugins.h"
@@ -355,13 +356,24 @@ EMBED_INLINE unsigned int plugins_entry_last(const PluginsSettingsCtx *args)
 
 int cli_plugins_settings_of(const CliPluginsSettingsOfCfg *args)
 {
+    // the plugin's id, before the colon of a language that the plugin makes for a folder
+    char plugin_id[CLI_NAME_MAX_LEN];
+    VerbaLinea split = {plugin_id, sizeof(plugin_id), 0ULL};
+    const unsigned long long id_length =
+        EMBED_CALL(cli_text_at_size_classes.to_any, CliTextAtSizeClassesCfg, .text = args->id, .at = 0ULL,
+                   .size = cellul.len(&(CatenaFinitaCfg){.src = args->id, .cap = CLI_POOL_BYTES}), .set = ":");
+    mmgr_line_put_n(&split, args->id, id_length);
+    if (mmgr_line_finish(&split) == 0ULL)
+    {
+        return 0;
+    }
     plugins_table_ready();
     unsigned int at = 0u;
     // Explicit cast carries the address of a local of this thread as the place that the pass enters at
     const unsigned int place = EMBED_CALL(embed_turnstile_enter, EmbedTurnstileEnterCfg, &s_table_turnstiles,
                                           (embed_atomic_uptr_value)(embed_word)&at);
     const CarcerMovableEntry *const table = plugins_table_held();
-    at = EMBED_CALL(plugins_entry_last, PluginsSettingsCtx, .table = table, .id = args->id);
+    at = EMBED_CALL(plugins_entry_last, PluginsSettingsCtx, .table = table, .id = plugin_id);
     const int known = at < plugins_table_count(table);
     EMBED_CALL(embed_turnstile_leave, EmbedTurnstileLeaveCfg, &s_table_turnstiles, place);
     return known &&

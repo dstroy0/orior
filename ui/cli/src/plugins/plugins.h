@@ -155,8 +155,9 @@ void cli_plugins_files_each(const CliPluginsEachCfg *args);
 //
 // every plugin passed to `each` from the kept settings, as cli_plugins_each passes them
 void cli_plugins_settings_each(const CliPluginsEachCfg *args);
-// the last plugin of the id `id` passed to `each`. The reader's own takes the place of one that comes with orior. 1, or
-// 0 where no plugin of the id is
+// the last plugin of the id `id` passed to `each`. The reader's own takes the place of one that comes with orior. A
+// language that a plugin makes for a folder has the id `<plugin>:<folder>`, and it gets its plugin. 1, or 0 where no
+// plugin of the id is
 int cli_plugins_settings_of(const CliPluginsSettingsOfCfg *args);
 // the node of `json` that the dotted key `key` reaches from the node `node`: the node, or CLI_JSON_NONE where the key
 // reaches none
