@@ -185,10 +185,10 @@ typedef struct
     unsigned int record_length;
 } X11Event;
 
-// The values of a window that CreateWindow and ChangeWindowAttributes send, each where `mask` has its bit
+// The values of a window that CreateWindow and ChangeWindowAttributes send, each where `value_mask` has its bit
 typedef struct
 {
-    embed_u32 mask;
+    embed_u32 value_mask;
     X11Id background_pixmap;
     embed_u32 background_pixel;
     embed_u32 border_pixel;

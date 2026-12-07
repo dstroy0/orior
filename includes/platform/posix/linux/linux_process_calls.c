@@ -116,14 +116,14 @@ static unsigned int linux_bits_set(embed_u64 word)
 unsigned int kernel_processors(void)
 {
     // the processors of the mask of the process, a bit for each, which 1024 bits hold on any machine of the tree
-    embed_u64 mask[16];
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = mask, .bytes = sizeof(mask), .val = 0);
-    const long bytes = linux_call3(LINUX_CALL_SCHED_GETAFFINITY, 0L, (long)sizeof(mask), (long)mask);
+    embed_u64 affinity[16];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = affinity, .bytes = sizeof(affinity), .val = 0);
+    const long bytes = linux_call3(LINUX_CALL_SCHED_GETAFFINITY, 0L, (long)sizeof(affinity), (long)affinity);
     unsigned int count = 0u;
     // each word of the mask that the kernel wrote, its set bits counted
     for (long word = 0L; (word * 8L) < bytes; word += 1L)
     {
-        count += linux_bits_set(mask[word]);
+        count += linux_bits_set(affinity[word]);
     }
     return (count > 0u) ? count : 1u;
 }
@@ -162,7 +162,7 @@ typedef struct
     KernelHandler handler;
     unsigned long flags;
     void (*restorer)(void);
-    embed_u64 mask;
+    embed_u64 blocked;
 } LinuxAction;
 
 // the flags of an action: each call that the signal breaks runs again, and the action names its restorer
@@ -387,21 +387,21 @@ int kernel_sched_policy(long thread, int policy)
     return (int)linux_answered(linux_call3(LINUX_CALL_SCHED_SETSCHEDULER, thread, (long)policy, (long)&none));
 }
 
-int kernel_affinity_set(embed_u64 mask)
+int kernel_affinity_set(embed_u64 affinity)
 {
     // the mask in one word of 64 bits, the size of the set that the kernel reads
-    const embed_u64 set = mask;
+    const embed_u64 set = affinity;
     // Explicit cast narrows an answer of -1 or 0
     return (int)linux_answered(linux_call3(LINUX_CALL_SCHED_SETAFFINITY, 0L, (long)sizeof(set), (long)&set));
 }
 
-int kernel_affinity_read(embed_u64 *mask)
+int kernel_affinity_read(embed_u64 *affinity)
 {
     // The kernel writes the set at the length that it keeps, and a set of 1024 bits holds any set of the kernel. The
     // first word holds the first 64 processors
     embed_u64 set[16] = {0u};
     const long answer = linux_call3(LINUX_CALL_SCHED_GETAFFINITY, 0L, (long)sizeof(set), (long)set);
-    *mask = set[0];
+    *affinity = set[0];
     return (answer < 0L) ? (int)linux_answered(answer) : 0;
 }
 

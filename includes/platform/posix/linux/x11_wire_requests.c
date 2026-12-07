@@ -91,39 +91,39 @@ static unsigned int x11_values_count(const X11Attributes *attributes)
     unsigned int count = 0u;
     for (unsigned int at = 0u; at < 7u; at += 1u)
     {
-        count += ((attributes->mask & s_bits[at]) != 0u) ? 1u : 0u;
+        count += ((attributes->value_mask & s_bits[at]) != 0u) ? 1u : 0u;
     }
     return count;
 }
 
 static void x11_values_put(X11Wire *wire, const X11Attributes *attributes)
 {
-    if (attributes->mask & X11_CW_BACK_PIXMAP)
+    if (attributes->value_mask & X11_CW_BACK_PIXMAP)
     {
         x11_put32(wire, attributes->background_pixmap);
     }
-    if (attributes->mask & X11_CW_BACK_PIXEL)
+    if (attributes->value_mask & X11_CW_BACK_PIXEL)
     {
         x11_put32(wire, attributes->background_pixel);
     }
-    if (attributes->mask & X11_CW_BORDER_PIXEL)
+    if (attributes->value_mask & X11_CW_BORDER_PIXEL)
     {
         x11_put32(wire, attributes->border_pixel);
     }
-    if (attributes->mask & X11_CW_OVERRIDE_REDIRECT)
+    if (attributes->value_mask & X11_CW_OVERRIDE_REDIRECT)
     {
         // a BOOL in the low byte of its value of 4 bytes
         x11_put32(wire, attributes->override_redirect ? 1u : 0u);
     }
-    if (attributes->mask & X11_CW_EVENT_MASK)
+    if (attributes->value_mask & X11_CW_EVENT_MASK)
     {
         x11_put32(wire, attributes->event_mask);
     }
-    if (attributes->mask & X11_CW_COLORMAP)
+    if (attributes->value_mask & X11_CW_COLORMAP)
     {
         x11_put32(wire, attributes->colormap);
     }
-    if (attributes->mask & X11_CW_CURSOR)
+    if (attributes->value_mask & X11_CW_CURSOR)
     {
         x11_put32(wire, attributes->cursor);
     }
@@ -150,7 +150,7 @@ void x11_create_window(X11Wire *wire, const X11WindowCfg *cfg)
     x11_put16(wire, cfg->border);
     x11_put16(wire, cfg->window_class);
     x11_put32(wire, cfg->visual);
-    x11_put32(wire, cfg->attributes.mask & X11_CW_KNOWN);
+    x11_put32(wire, cfg->attributes.value_mask & X11_CW_KNOWN);
     x11_values_put(wire, &cfg->attributes);
 }
 
@@ -161,7 +161,7 @@ void x11_change_attributes(X11Wire *wire, X11Id window, const X11Attributes *att
         return;
     }
     x11_put32(wire, window);
-    x11_put32(wire, attributes->mask & X11_CW_KNOWN);
+    x11_put32(wire, attributes->value_mask & X11_CW_KNOWN);
     x11_values_put(wire, attributes);
 }
 

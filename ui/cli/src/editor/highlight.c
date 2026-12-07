@@ -817,8 +817,8 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
         // first characters joined. Also whether any takes nothing. A rule with the plain token and no next is a skip,
         // the same as a stride over its characters as plain. It joins nothing
         RegexpFirst *const starts = &args->grammar_out->state[state].starts;
-        starts->ascii[0] = 0ULL;
-        starts->ascii[1] = 0ULL;
+        starts->ascii_set[0] = 0ULL;
+        starts->ascii_set[1] = 0ULL;
         starts->other = 0;
         starts->empty = 0;
         for (unsigned int each = 0u; each < args->grammar_out->state[state].count; each += 1u)
@@ -832,8 +832,8 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
             {
                 continue;
             }
-            starts->ascii[0] |= rule->first.ascii[0];
-            starts->ascii[1] |= rule->first.ascii[1];
+            starts->ascii_set[0] |= rule->first.ascii_set[0];
+            starts->ascii_set[1] |= rule->first.ascii_set[1];
             starts->other |= rule->first.other;
             starts->empty |= rule->first.empty;
         }
@@ -841,7 +841,7 @@ int cli_highlight_read(const CliHighlightJsonCtx *args)
         for (unsigned int byte = 0u; byte < 128u; byte += 1u)
         {
             args->grammar_out->state[state].starts_at[byte] =
-                (unsigned char)((starts->ascii[byte / 64u] >> (byte % 64u)) & 1ULL);
+                (unsigned char)((starts->ascii_set[byte / 64u] >> (byte % 64u)) & 1ULL);
         }
     }
     if (!EMBED_CALL(cli_indent_read, HighlightCtx, .reading = reading, .grammar = args->grammar_out, .json = args->json,

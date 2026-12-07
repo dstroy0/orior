@@ -141,7 +141,7 @@ void tearDown(void)
 // whether the ASCII byte `byte` is among the first characters `first`
 static int first_has(const RegexpFirst *first, unsigned char byte)
 {
-    return (int)((first->ascii[byte >> 6u] >> (byte & 63u)) & 1ULL);
+    return (int)((first->ascii_set[byte >> 6u] >> (byte & 63u)) & 1ULL);
 }
 
 // the repeat node of the pattern read whose child is of `child_type`, REGEXP_NONE where none is

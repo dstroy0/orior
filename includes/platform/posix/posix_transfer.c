@@ -48,11 +48,11 @@ int cli_region_with(const CliTransferRegionBytesCfg *args)
     memor.set(&(MemoriaCfg){.dst = args->region, .val = 0, .bytes = sizeof(*args->region)});
     if (args->size > CLI_TRANSFER_MAX)
     {
-        const unsigned long long bytes = args->size;
+        const unsigned long long asked = args->size;
         cli_message_put(&(CliMessageCfg){.id = "transfer.region-too-large",
                                          .out = args->err_msg,
                                          .number_names = (const char *const[]){"bytes"},
-                                         .numbers = &bytes,
+                                         .numbers = &asked,
                                          .number_count = 1u});
         return 0;
     }

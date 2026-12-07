@@ -330,15 +330,16 @@ EMBED_INLINE void regexp_ascii_know(const RegexpReadCtxState *args)
         {
             continue;
         }
-        node->ascii[0] = 0ULL;
-        node->ascii[1] = 0ULL;
+        node->ascii_set[0] = 0ULL;
+        node->ascii_set[1] = 0ULL;
         node->ascii_known = 0;
         for (unsigned int character = 0u; character < 128u; character += 1u)
         {
-            node->ascii[character / 64u] |= (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx,
-                                                        .regexp = regexp, .index = index, .character = character) == 1)
-                                                ? (1ULL << (character % 64u))
-                                                : 0ULL;
+            node->ascii_set[character / 64u] |=
+                (EMBED_CALL(regexp_match_internal.regexp_one, RegexpMatchCtx, .regexp = regexp, .index = index,
+                            .character = character) == 1)
+                    ? (1ULL << (character % 64u))
+                    : 0ULL;
         }
         node->ascii_known = 1;
     }

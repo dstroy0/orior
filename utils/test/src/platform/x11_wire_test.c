@@ -19,8 +19,8 @@
 extern char **environ;
 
 // the states that the keys mode translates each keycode in: none, Shift, Lock, Control, Mod1, Mod2, Mod5, and pairs
-static const unsigned int s_states[] = {0x00u, 0x01u, 0x02u, 0x04u, 0x08u, 0x10u, 0x80u, 0x03u, 0x05u, 0x11u, 0x12u,
-                                        0x13u, 0x81u, 0x90u};
+static const unsigned int s_states[] = {0x00u, 0x01u, 0x02u, 0x04u, 0x08u, 0x10u, 0x80u,
+                                        0x03u, 0x05u, 0x11u, 0x12u, 0x13u, 0x81u, 0x90u};
 
 // the pixel of the pattern at `x`, `y`, which x11_wire_test.sh computes again from what xwd reads
 static unsigned int pattern(unsigned int x, unsigned int y)
@@ -39,10 +39,17 @@ static X11Id window_made(X11Wire *wire, unsigned int width, unsigned int height)
 {
     const X11Screen *const screen = x11_wire_screen(wire);
     const X11Id window = x11_wire_id(wire);
-    X11WindowCfg cfg = {.window = window, .parent = screen->root, .x = 0, .y = 0, .width = width, .height = height,
-                        .border = 0u, .depth = X11_COPY_FROM_PARENT, .window_class = X11_INPUT_OUTPUT,
+    X11WindowCfg cfg = {.window = window,
+                        .parent = screen->root,
+                        .x = 0,
+                        .y = 0,
+                        .width = width,
+                        .height = height,
+                        .border = 0u,
+                        .depth = X11_COPY_FROM_PARENT,
+                        .window_class = X11_INPUT_OUTPUT,
                         .visual = X11_COPY_FROM_PARENT};
-    cfg.attributes.mask = X11_CW_BACK_PIXEL | X11_CW_EVENT_MASK;
+    cfg.attributes.value_mask = X11_CW_BACK_PIXEL | X11_CW_EVENT_MASK;
     cfg.attributes.background_pixel = 0x131331u;
     cfg.attributes.event_mask = X11_EXPOSURE_MASK | X11_STRUCTURE_NOTIFY_MASK | X11_BUTTON_PRESS_MASK |
                                 X11_BUTTON_RELEASE_MASK | X11_POINTER_MOTION_MASK | X11_LEAVE_WINDOW_MASK |
@@ -131,9 +138,17 @@ static int mode_window(X11Wire *wire, unsigned int width, unsigned int height)
     }
     const X11Id gc = x11_wire_id(wire);
     x11_create_gc(wire, gc, window);
-    const X11ImageCfg image = {.drawable = window, .gc = gc, .depth = screen->root_depth, .pixels = s_pixels,
-                               .row_pixels = width, .left = 0u, .top = 0u, .width = width, .height = height,
-                               .x = 0, .y = 0};
+    const X11ImageCfg image = {.drawable = window,
+                               .gc = gc,
+                               .depth = screen->root_depth,
+                               .pixels = s_pixels,
+                               .row_pixels = width,
+                               .left = 0u,
+                               .top = 0u,
+                               .width = width,
+                               .height = height,
+                               .x = 0,
+                               .y = 0};
     if (!x11_put_image(wire, &image) || !x11_wire_sync(wire) || (x11_wire_errors(wire) != 0ULL))
     {
         return fail("put image");
@@ -214,9 +229,18 @@ static int mode_calls(X11Wire *wire)
         const X11Id colormap = x11_wire_id(wire);
         x11_create_colormap(wire, colormap, screen->root, screen->visual_32);
         const X11Id surface = x11_wire_id(wire);
-        X11WindowCfg cfg = {.window = surface, .parent = screen->root, .x = 10, .y = 10, .width = 48u, .height = 48u,
-                            .border = 0u, .depth = 32u, .window_class = X11_INPUT_OUTPUT, .visual = screen->visual_32};
-        cfg.attributes.mask = X11_CW_BACK_PIXEL | X11_CW_BORDER_PIXEL | X11_CW_OVERRIDE_REDIRECT | X11_CW_COLORMAP;
+        X11WindowCfg cfg = {.window = surface,
+                            .parent = screen->root,
+                            .x = 10,
+                            .y = 10,
+                            .width = 48u,
+                            .height = 48u,
+                            .border = 0u,
+                            .depth = 32u,
+                            .window_class = X11_INPUT_OUTPUT,
+                            .visual = screen->visual_32};
+        cfg.attributes.value_mask =
+            X11_CW_BACK_PIXEL | X11_CW_BORDER_PIXEL | X11_CW_OVERRIDE_REDIRECT | X11_CW_COLORMAP;
         cfg.attributes.override_redirect = 1u;
         cfg.attributes.colormap = colormap;
         x11_create_window(wire, &cfg);
@@ -243,7 +267,7 @@ static int mode_calls(X11Wire *wire)
     x11_free_gc(wire, clear_gc);
     const X11Id cursor = x11_wire_id(wire);
     x11_create_cursor(wire, cursor, clear, clear);
-    X11Attributes cursor_set = {.mask = X11_CW_CURSOR, .cursor = cursor};
+    X11Attributes cursor_set = {.value_mask = X11_CW_CURSOR, .cursor = cursor};
     x11_change_attributes(wire, window, &cursor_set);
     x11_free_cursor(wire, cursor);
     x11_free_pixmap(wire, clear);
@@ -286,8 +310,8 @@ static int mode_events(X11Wire *wire, unsigned int width, unsigned int height)
             {
                 return fail("next");
             }
-            printf("event %u detail %u window %#x x %d y %d state %#x", event.code, event.detail, event.window,
-                   event.x, event.y, event.state);
+            printf("event %u detail %u window %#x x %d y %d state %#x", event.code, event.detail, event.window, event.x,
+                   event.y, event.state);
             if ((event.code == X11_KEY_PRESS) || (event.code == X11_KEY_RELEASE))
             {
                 embed_u32 keysym = 0u;

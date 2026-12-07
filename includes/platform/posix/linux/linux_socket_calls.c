@@ -232,9 +232,9 @@ int kernel_inotify_init1(int flags)
     return linux_answered_int(linux_call1(LINUX_CALL_INOTIFY_INIT1, (long)flags));
 }
 
-int kernel_inotify_add_watch(int descriptor, const char *path, embed_u32 mask)
+int kernel_inotify_add_watch(int descriptor, const char *path, embed_u32 events)
 {
-    return linux_answered_int(linux_call3(LINUX_CALL_INOTIFY_ADD_WATCH, (long)descriptor, (long)path, (long)mask));
+    return linux_answered_int(linux_call3(LINUX_CALL_INOTIFY_ADD_WATCH, (long)descriptor, (long)path, (long)events));
 }
 
 int kernel_inotify_rm_watch(int descriptor, int watch)

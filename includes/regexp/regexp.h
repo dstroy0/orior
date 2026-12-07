@@ -58,7 +58,7 @@ typedef struct RegexpWorkStateCfg RegexpWorkStateCfg;
 // can take nothing
 typedef struct
 {
-    unsigned long long ascii[2];
+    unsigned long long ascii_set[2];
     int other;
     int empty;
 } RegexpFirst;
@@ -91,7 +91,7 @@ typedef struct
     int negated;
     // the ASCII characters the node takes as one character, as two words of bits, known once the read of the pattern
     // ends
-    unsigned long long ascii[2];
+    unsigned long long ascii_set[2];
     int ascii_known;
 } RegexpNode;
 

@@ -152,7 +152,7 @@ int regexp_one(const RegexpMatchCtx *args)
     const RegexpNode *const node = &args->regexp->node[args->index];
     if (node->ascii_known && (args->character < 128u))
     {
-        return (int)((node->ascii[args->character / 64u] >> (args->character % 64u)) & 1ULL);
+        return (int)((node->ascii_set[args->character / 64u] >> (args->character % 64u)) & 1ULL);
     }
     switch (node->type)
     {
@@ -172,7 +172,7 @@ int regexp_one(const RegexpMatchCtx *args)
 int regexp_allows(const RegexpCfg *args)
 {
     return (args->character < 128u)
-               ? (int)((args->first->ascii[args->character / 64u] >> (args->character % 64u)) & 1ULL)
+               ? (int)((args->first->ascii_set[args->character / 64u] >> (args->character % 64u)) & 1ULL)
                : args->first->other;
 }
 

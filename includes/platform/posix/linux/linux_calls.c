@@ -207,7 +207,7 @@ int kernel_flock(int descriptor, int operation)
 // the facts of a file as statx lays them, for the fields that the platform reads
 typedef struct
 {
-    embed_u32 mask;
+    embed_u32 filled;
     embed_u32 block_bytes;
     embed_u64 attributes;
     embed_u32 links;

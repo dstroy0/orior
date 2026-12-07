@@ -552,7 +552,7 @@ EMBED_INLINE void system_settings_watch(const SystemX11Ctx *args)
         x11_get_selection_owner(args->system->display, x11_intern_atom(args->system->display, name, 0));
     if (args->system->settings_owner != X11_NONE)
     {
-        const X11Attributes watched = {.mask = X11_CW_EVENT_MASK,
+        const X11Attributes watched = {.value_mask = X11_CW_EVENT_MASK,
                                        .event_mask = X11_PROPERTY_CHANGE_MASK | X11_STRUCTURE_NOTIFY_MASK};
         x11_change_attributes(args->system->display, args->system->settings_owner, &watched);
     }
@@ -926,7 +926,7 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
                         .depth = X11_COPY_FROM_PARENT,
                         .window_class = X11_INPUT_OUTPUT,
                         .visual = X11_COPY_FROM_PARENT};
-    cfg.attributes.mask = X11_CW_BACK_PIXEL | X11_CW_EVENT_MASK;
+    cfg.attributes.value_mask = X11_CW_BACK_PIXEL | X11_CW_EVENT_MASK;
     cfg.attributes.background_pixel = 0x131331u;
     // the changes of the window's properties come too, for the window manager's state of it: maximized or not
     cfg.attributes.event_mask = X11_EXPOSURE_MASK | X11_STRUCTURE_NOTIFY_MASK | X11_BUTTON_PRESS_MASK |
@@ -983,7 +983,7 @@ EMBED_INLINE void system_window_init(const SystemX11Ctx *args)
     x11_free_gc(display, clear_gc);
     const X11Id none = x11_wire_id(display);
     x11_create_cursor(display, none, clear, clear);
-    const X11Attributes cursor = {.mask = X11_CW_CURSOR, .cursor = none};
+    const X11Attributes cursor = {.value_mask = X11_CW_CURSOR, .cursor = none};
     x11_change_attributes(display, args->system->window, &cursor);
     x11_free_cursor(display, none);
     x11_free_pixmap(display, clear);
@@ -1394,7 +1394,7 @@ static void system_pointer_open(SystemPointer *pointer)
                         .depth = 32u,
                         .window_class = X11_INPUT_OUTPUT,
                         .visual = screen->visual_32};
-    cfg.attributes.mask = X11_CW_BACK_PIXEL | X11_CW_BORDER_PIXEL | X11_CW_OVERRIDE_REDIRECT | X11_CW_COLORMAP;
+    cfg.attributes.value_mask = X11_CW_BACK_PIXEL | X11_CW_BORDER_PIXEL | X11_CW_OVERRIDE_REDIRECT | X11_CW_COLORMAP;
     cfg.attributes.override_redirect = 1u;
     cfg.attributes.colormap = pointer->colormap;
     x11_create_window(s_pointer_display, &cfg);
@@ -1450,7 +1450,7 @@ void gui_system_pointer_put(const GuiSystemPointerCfg *args)
                                    .x = 0,
                                    .y = 0};
         (void)x11_put_image(s_pointer_display, &image);
-        const X11Attributes background = {.mask = X11_CW_BACK_PIXMAP, .background_pixmap = pointer->picture};
+        const X11Attributes background = {.value_mask = X11_CW_BACK_PIXMAP, .background_pixmap = pointer->picture};
         x11_change_attributes(s_pointer_display, pointer->window, &background);
         pointer->width = args->width;
         pointer->height = args->height;

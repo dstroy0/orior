@@ -1142,11 +1142,11 @@ static int x11_setup(X11Wire *wire, const unsigned char *cookie, unsigned int co
     }
     unsigned long long left = rest - 32ULL;
     wire->id_base = x11_u32(head + 12);
-    const embed_u32 mask = x11_u32(head + 16);
-    wire->id_inc = mask & (~mask + 1u);
+    const embed_u32 id_mask = x11_u32(head + 16);
+    wire->id_inc = id_mask & (~id_mask + 1u);
     wire->id_last = 0u;
     // the last id of the range is the mask's own, as xcb_xid.c ends it
-    wire->id_max = mask;
+    wire->id_max = id_mask;
     const unsigned int vendor = x11_u16(head + 24);
     wire->max_request = x11_u16(head + 26);
     const unsigned int screens = head[28];

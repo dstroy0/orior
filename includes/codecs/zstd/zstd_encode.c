@@ -77,8 +77,8 @@ typedef struct
 // the low `count` bits of `value` put after the bits before them, `count` 32 at most
 static void zstd_bits_put(ZstdWriter *writer, unsigned long long value, unsigned int count)
 {
-    const unsigned long long mask = (count >= 64u) ? ~0ULL : ((1ULL << count) - 1ULL);
-    writer->bits |= (value & mask) << writer->count;
+    const unsigned long long kept = (count >= 64u) ? ~0ULL : ((1ULL << count) - 1ULL);
+    writer->bits |= (value & kept) << writer->count;
     writer->count += count;
     while (writer->count >= 8u)
     {
@@ -171,10 +171,11 @@ static unsigned long long zstd_agree(const ZstdMatcher *matcher, unsigned long l
 {
     const unsigned long long over = MMGR_SWAR_BYTES - 1ULL;
     const unsigned long long readable = matcher->in_bytes - at;
-    const unsigned long long in_place = (readable > (limit + over)) ? limit : ((readable > over) ? (readable - over) : 0ULL);
-    const unsigned long long agreed = EMBED_CALL(cellul.diff, CatenaFinitaCfg,
-                                                 .src = (const char *)&matcher->in[earlier],
-                                                 .other = (const char *)&matcher->in[at], .cap = in_place);
+    const unsigned long long in_place =
+        (readable > (limit + over)) ? limit : ((readable > over) ? (readable - over) : 0ULL);
+    const unsigned long long agreed =
+        EMBED_CALL(cellul.diff, CatenaFinitaCfg, .src = (const char *)&matcher->in[earlier],
+                   .other = (const char *)&matcher->in[at], .cap = in_place);
     if ((agreed < in_place) || (in_place == limit))
     {
         return agreed;
