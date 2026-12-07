@@ -19,6 +19,17 @@ extern "C"
 // the pool that every program is on: the max bytes that its two ends occupy at once, as the cellblock's own peaks read
 // them. The call rounds it up to the next 32 MiB. The system gives the bytes as the call first makes the pool
 #define CLI_POOL_BYTES ((256ULL << 20u) + (32ULL << 20u))
+// The bounds of the window's budget for its pool, in MiB, and the setting that holds the budget. The window reads the
+// setting as it starts, before the pool is there
+#define CLI_POOL_BUDGET_LEAST_MIB (CLI_POOL_BYTES >> 20u)
+#define CLI_POOL_BUDGET_MOST_MIB 65536ULL
+#define CLI_POOL_BUDGET_KEY "memory-budget"
+
+    // The window's pool from the setting CLI_POOL_BUDGET_KEY in orior's settings, up to the next 32 MiB. The call reads
+    // the settings into a static buffer and takes no cell, as the pool is not there yet. It gives the bytes that the
+    // platform places, the regions of the temporary tier aside. It gives g_program_pool_bytes where the settings hold
+    // no budget, where the budget is past the bounds, or where the settings are past the buffer
+    unsigned long long cli_pool_budget_bytes(void);
 
     // the pool opened at the first call and emptied for a request of `bytes`, which the pool has to cover. 1, or 0
     // where a cell is still out or the request is past it. Every program empties its pool before its first take

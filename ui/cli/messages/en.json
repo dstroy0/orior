@@ -2421,6 +2421,8 @@
     "view-write.not-enough-memory-text": "not enough memory for the text of the edit",
     "view-write.not-enough-memory-undo": "not enough memory for the undo steps",
     "view-write.not-enough-memory-word": "not enough memory for the word wrap",
+    "view.memory-budget-bounds": "a memory budget is {u} MiB at least and {u2} MiB at most",
+    "view.memory-budget-set": "memory budget {u} MiB",
     "view.tool-window-needed": "Type the name of a tool window.",
     "window-commands.file": "{count} file",
     "window-commands.files": "{count} files",

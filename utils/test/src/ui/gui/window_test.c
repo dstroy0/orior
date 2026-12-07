@@ -2550,6 +2550,31 @@ static void solo_checked(void)
     stepped_for(2000ULL);
 }
 
+// View, Memory Budget. A number past the bounds saves nothing. A number inside them goes into the setting. The pool's
+// read of the setting before the pool is there then gives that budget, up to the next 32 MiB
+static void memory_budget_checked(void)
+{
+    char folder[CLI_PATH_MAX_LEN];
+    (void)EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder);
+    char value_text[CLI_NAME_MAX_LEN];
+    cli_check(asked("memory-budget", "12") && (cli_pool_budget_bytes() == g_program_pool_bytes),
+              "a budget under the least saves nothing, and the pool keeps its own size");
+    cli_check(asked("memory-budget", "500"), "a budget inside the bounds runs");
+    CliStateEntries entries =
+        cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    const char *const saved = cli_state_entry_value(&(CliStateEntryCfg){
+        .entries = &entries, .key = CLI_POOL_BUDGET_KEY, .out = value_text, .capacity = sizeof(value_text)});
+    cli_check((saved != NULL) && same(saved, "500"), "and goes into its setting");
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    cli_check(cli_pool_budget_bytes() == ((512ULL << 20u) - (unsigned long long)MMGR_CARCER_REGION_AREA),
+              "the pool's read of the setting gives the budget up to the next 32 MiB");
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    (void)cli_state_value_save(
+        &(CliStateValueCfg){.folder = folder, .key = CLI_POOL_BUDGET_KEY, .value = NULL, .err_msg = &err_msg});
+    cli_check(cli_pool_budget_bytes() == g_program_pool_bytes, "with no budget set, the pool keeps its own size");
+}
+
 // View, Hide Tool Strip Until Its Edge. The switch takes the side_menu away with no edit under way, and the bar and the
 // status bar stay. A rest in the head's band brings nothing. A rest in the left band brings the strip, and it goes
 // again after the pointer leaves it. The switch off gives the column back
@@ -3932,6 +3957,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
                                        {"solo", solo_checked},
+                                       {"memory_budget", memory_budget_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
                                        {"commands_run", commands_run_checked},

@@ -14,11 +14,18 @@
 // the bytes of the pool where the program declares none, the fewest that the platform places
 EMBED_WEAK_ZERO(const unsigned long long, g_program_pool_bytes)
 
+// the bytes of the pool where the program defines no call of its own: its constant
+EMBED_WEAK_DEFAULT(program_pool_bytes)
+EMBED_WEAK unsigned long long EMBED_WEAK_NAME(program_pool_bytes)(void)
+{
+    return g_program_pool_bytes;
+}
+
 // The process stage around program_main: the pool placed, the words of the command line read, and the stage ended.
 // The code of the process, or 1 where the platform could not place the pool
 static int platform_staged(int count, char **words)
 {
-    if (platform_open(g_program_pool_bytes) == 0)
+    if (platform_open(program_pool_bytes()) == 0)
     {
         static const char refused[] = "  FAILED: the platform places the pool of the program\n";
         platform_terminal_write(1, refused, sizeof(refused) - 1u);

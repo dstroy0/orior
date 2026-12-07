@@ -38,7 +38,7 @@ int window_view_is(const GuiWindowCtx *args)
                                                   "whitespace",    "auto-collapse",   "margin-line",   "focus-follows",
                                                   "profile-view",  "containers-view", "database-view", "comms-view",
                                                   "pane-open",     "pane-show",       "bracket-pairs", "toolbar",
-                                                  "float",         "strip-edge",      "solo"};
+                                                  "float",         "strip-edge",      "solo",          CLI_POOL_BUDGET_KEY};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -149,6 +149,48 @@ static int window_solo_run(const GuiWindowCtx *args)
     return 1;
 }
 
+// View, Memory Budget. The window's pool takes the MiB of the first word at the next start, and the setting holds them.
+// With no word, the window asks for one. A number past the bounds is a refusal that names the bounds
+static int window_budget_run(const GuiWindowCtx *args)
+{
+    if (args->count == 0u)
+    {
+        return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = args->window, .name = args->name);
+    }
+    const char *const word = args->words[0];
+    const unsigned long long size = cellul.len(&(CatenaFinitaCfg){.src = word, .cap = CLI_NAME_MAX_LEN});
+    unsigned long long end = 0ULL;
+    const unsigned long long mib =
+        cli_text_number(&(CliTextAtSizeCfg){.text = word, .at = 0ULL, .size = size, .end = &end});
+    char text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea said = {text, sizeof(text), 0ULL};
+    const int inside =
+        (size != 0ULL) && (end == size) && (mib >= CLI_POOL_BUDGET_LEAST_MIB) && (mib <= CLI_POOL_BUDGET_MOST_MIB);
+    if (!inside)
+    {
+        cli_message_put(&(CliMessageCfg){.id = "view.memory-budget-bounds", .out = &said,
+                                         .number_names = (const char *const[]){"u", "u2"},
+                                         .numbers = (const unsigned long long[]){CLI_POOL_BUDGET_LEAST_MIB,
+                                                                                 CLI_POOL_BUDGET_MOST_MIB},
+                                         .number_count = 2u});
+        (void)mmgr_line_finish(&said);
+        cli_notice_post(&(CliNoticesCfg){.text = text, .failed = 1});
+        return 1;
+    }
+    char value[24];
+    VerbaLinea number = {value, sizeof(value), 0ULL};
+    mmgr_line_decimal(&number, mib, 1u);
+    (void)mmgr_line_finish(&number);
+    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = CLI_POOL_BUDGET_KEY, .value = value);
+    cli_message_put(&(CliMessageCfg){.id = "view.memory-budget-set", .out = &said,
+                                     .number_names = (const char *const[]){"u"},
+                                     .numbers = (const unsigned long long[]){mib}, .number_count = 1u});
+    mmgr_line_put(&said, cli_message("debug-pane-commands.next-start"));
+    (void)mmgr_line_finish(&said);
+    cli_notice_post(&(CliNoticesCfg){.text = text});
+    return 1;
+}
+
 // the View menu's commands with their `words`, `count` of them: 1 where one ran, 0 where `name` is none of them
 int window_view_run(const GuiWindowCtx *args)
 {
@@ -253,6 +295,11 @@ int window_view_run(const GuiWindowCtx *args)
         // the claim follows the switch at once: let go where it is off, made where the editor has the keys
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
         return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = CLI_POOL_BUDGET_KEY))
+    {
+        return EMBED_CALL(window_budget_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                          .count = args->count);
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "solo"))
     {

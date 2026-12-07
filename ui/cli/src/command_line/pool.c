@@ -8,6 +8,7 @@
 #include "rings.h"
 
 #include "cli_internal.h"
+#include "../text/text.h"
 
 // One owner as the table holds it. The call reads its counts off their atomic words and writes them after. A line that
 // it writes to can take a cell of the same cellblock
@@ -99,6 +100,51 @@ void cli_pool_reported(const char *name, const VerbaLinea *report)
 // The pool that the entry of the platform places before program_main: CLI_POOL_BYTES whole, the regions of the
 // temporary tier among them. The open of cli_pool_made then finds it placed
 const unsigned long long g_program_pool_bytes = CLI_POOL_BYTES - (unsigned long long)MMGR_CARCER_REGION_AREA;
+
+// the max bytes of orior's settings that the budget's read takes
+#define CLI_POOL_BUDGET_SETTINGS (1u << 20u)
+
+unsigned long long cli_pool_budget_bytes(void)
+{
+    // The settings go into a static buffer at its bound, with a terminator past them. The buffer is for the one read
+    // before the pool is there
+    static char s_settings[CLI_POOL_BUDGET_SETTINGS + 1u];
+    char folder[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea named = {path, sizeof(path), 0ULL};
+    unsigned long long size = 0ULL;
+    if (!EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        return g_program_pool_bytes;
+    }
+    mmgr_line_put(&named, folder);
+    mmgr_line_put(&named, "/settings.json");
+    if ((mmgr_line_finish(&named) == 0ULL) || !platform_file_read(path, s_settings, CLI_POOL_BUDGET_SETTINGS, &size))
+    {
+        return g_program_pool_bytes;
+    }
+    s_settings[size] = '\0';
+    static const char s_key[] = "\"" CLI_POOL_BUDGET_KEY "\"";
+    const char *const key =
+        cellul.find(&(CatenaFinitaCfg){.src = s_settings, .cap = size, .other = s_key, .other_cap = sizeof(s_key)});
+    if (key == NULL)
+    {
+        return g_program_pool_bytes;
+    }
+    // The key is inside the settings, and its place is not negative. Its value is the digits past the colon and quote
+    const unsigned long long after = (unsigned long long)(key - s_settings) + (sizeof(s_key) - 1u);
+    const unsigned long long at =
+        after + cellul.span(&(CatenaFinitaCfg){.src = s_settings + after, .cap = size - after, .other = " \t\r\n:\""});
+    unsigned long long end = at;
+    const unsigned long long mib =
+        cli_text_number(&(CliTextAtSizeCfg){.text = s_settings, .at = at, .size = size, .end = &end});
+    if ((end == at) || (mib < CLI_POOL_BUDGET_LEAST_MIB) || (mib > CLI_POOL_BUDGET_MOST_MIB))
+    {
+        return g_program_pool_bytes;
+    }
+    const unsigned long long rounded = ((mib + 31ULL) / 32ULL) * 32ULL;
+    return (rounded << 20u) - (unsigned long long)MMGR_CARCER_REGION_AREA;
+}
 
 int cli_pool_made(unsigned long long bytes)
 {
