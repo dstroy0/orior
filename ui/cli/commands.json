@@ -648,6 +648,7 @@
         },
         { "command": "machine", "hidden": true, "machine": true },
         { "command": "scheme", "setting": true, "hidden": true },
+        { "command": "scheme-system", "args": "[on|off]", "setting": true, "hidden": true },
         { "command": "theme", "hidden": true, "items": [
             { "command": "dark", "args": "<theme>", "setting": true },
             { "command": "light", "args": "<theme>", "setting": true }

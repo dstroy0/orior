@@ -646,6 +646,9 @@ static void view_event(const ViewThreadCtx *args)
     case CLI_VIEW_EVENT_MOTION:
         EMBED_CALL(gui_window_reduced.motion_wish, GuiWindowReducedCfg, .window = window, .reduced = args->event->flag);
         break;
+    case CLI_VIEW_EVENT_SCHEME:
+        EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = window, .light = args->event->flag);
+        break;
     case CLI_VIEW_EVENT_PRESENTED:
         EMBED_CALL(view_presented, ViewThreadCtx, .surface = args->event->surface);
         break;

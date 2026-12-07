@@ -865,12 +865,17 @@ static LRESULT CALLBACK system_message(HWND window, UINT message, WPARAM pixel_w
         }
         return 0;
     }
-    case WM_SETTINGCHANGE:
-        if (pixel_width == SPI_SETCLIENTAREAANIMATION)
+    case WM_SETTINGCHANGE: {
+        // The system names the area of a change of its colors ImmersiveColorSet. The light or dark scheme is one
+        // such change. Explicit cast reads the message's word as that name, where it gives one
+        const wchar_t *const area = (const wchar_t *)low;
+        const int colors = (area != NULL) && (lstrcmpW(area, L"ImmersiveColorSet") == 0);
+        if ((pixel_width == SPI_SETCLIENTAREAANIMATION) || colors)
         {
             system->events->motion(system->context);
         }
         return 0;
+    }
     case WM_GETMINMAXINFO: {
         // The least size that a drag gives the window. It is the size that an owned window opened at, else the least
         // of the main window, at the scale of its monitor. A size at a scale is far inside a LONG
@@ -1618,6 +1623,17 @@ int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
     (void)args;
     BOOL animates = TRUE;
     return SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0u, &animates, 0u) && !animates;
+}
+
+int gui_system_scheme_light(const GuiSystemPositionCfg *args)
+{
+    (void)args;
+    DWORD light = 0u;
+    DWORD size = sizeof(light);
+    const LSTATUS read =
+        RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+                     L"AppsUseLightTheme", RRF_RT_REG_DWORD, NULL, &light, &size);
+    return (read == ERROR_SUCCESS) && (light != 0u);
 }
 
 int gui_system_scale(const GuiSystemPositionCfg *args)

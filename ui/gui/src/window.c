@@ -1584,6 +1584,19 @@ void gui_window_motion_wish(const GuiWindowReducedCfg *args)
     EMBED_CALL(window_motion_layout, GuiWindowCtx, .window = args->window);
 }
 
+void gui_window_scheme_wish(const GuiWindowReducedCfg *args)
+{
+    window_frames_taken();
+    GuiWindow *const window = args->window;
+    const int changed = (window->scheme_system_light != 0) != (args->light != 0);
+    window->scheme_system_light = args->light != 0;
+    if (changed && window->scheme_follows)
+    {
+        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
+    }
+    window_frames_given();
+}
+
 static void window_show_called(const GuiWindowDisplayedCfg *args)
 {
     args->window->off_screen = !args->displayed;

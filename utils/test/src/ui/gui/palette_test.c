@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// palette_test.c: the palette's check: the dark scheme's colors are the stylesheet's, a token's name finds its color
-// and a name no token has finds the editor's text color
+// palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's, and a token's name finds its
+// color. A name that no token has finds the editor's text color. The light scheme turns the lightness of the dark one
+// over
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"
 
@@ -45,6 +46,40 @@ static int named_differ(const GuiPalette *palette)
     return 1;
 }
 
+// The light scheme. Its lightness turns over and its hue stays. A gray keeps no chroma, and the colors of light and
+// shade stay. The text of the light scheme has the contrast with its ground that the dark scheme has
+static void light_scheme_checked(const GuiPalette *dark)
+{
+    cli_check(gui_palette_light(GUI_RGB(0u, 0u, 0u)) == GUI_RGB(0xffu, 0xffu, 0xffu), "black turns to white");
+    cli_check(gui_palette_light(GUI_RGB(0xffu, 0xffu, 0xffu)) == GUI_RGB(0u, 0u, 0u), "and white to black");
+    const GuiColor grey = gui_palette_light(GUI_RGB(0x40u, 0x40u, 0x40u));
+    cli_check((GUI_RED_OF(grey) == GUI_GREEN_OF(grey)) && (GUI_GREEN_OF(grey) == GUI_BLUE_OF(grey)) &&
+                  (GUI_RED_OF(grey) > 0x80u),
+              "a dark grey turns to a light grey, with no hue");
+    cli_check(GUI_ALPHA_OF(gui_palette_light(GUI_RGBA(0x10u, 0x20u, 0x30u, 0x33u))) == 0x33u, "the alpha stays");
+    const GuiColor signal = gui_palette_light(dark->signal);
+    cli_check((GUI_GREEN_OF(signal) > GUI_RED_OF(signal)) && (GUI_GREEN_OF(signal) < GUI_GREEN_OF(dark->signal)),
+              "the accent stays green and goes darker");
+    static GuiPaletteOwn light;
+    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &light, .scheme = GUI_SCHEME_LIGHT);
+    cli_check(light.colors.background_fill == gui_palette_light(dark->background_fill),
+              "the light scheme's ground is the dark ground turned");
+    cli_check((light.colors.lifted == dark->lifted) && (light.colors.bead_shadow == dark->bead_shadow) &&
+                  (light.colors.fuse_fire == dark->fuse_fire) && (light.colors.grain == dark->grain),
+              "the shade, the fuse and the grain stay");
+    cli_check(EMBED_CALL(gui_palette_scheme.color, GuiPaletteCfg, .scheme = GUI_SCHEME_LIGHT, .at = 0u) ==
+                  light.colors.background_fill,
+              "a named color of the light scheme is the own palette's");
+    const unsigned int contrast =
+        EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg, .foreground_color = light.colors.text,
+                   .back = light.colors.background_fill, .background_fill = light.colors.background_fill);
+    cli_check(contrast >= GUI_PALETTE_CONTRAST_MIN, "the light scheme's text is over the least on its ground");
+    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &light, .name = "keyword",
+               .color = GUI_RGB(0xa4u, 0x8cu, 0xffu));
+    cli_check(light.token[0].color == gui_palette_light(GUI_RGB(0xa4u, 0x8cu, 0xffu)),
+              "a plugin's token turns with the scheme");
+}
+
 int program_main(int word_count, char **words)
 {
     (void)word_count;
@@ -54,8 +89,8 @@ int program_main(int word_count, char **words)
     cli_check(dark->text == GUI_RGB(0xe4u, 0xe3u, 0xf5u), "the dark text is the stylesheet's --fg");
     cli_check(dark->text_color == GUI_RGB(0x1du, 0x18u, 0x50u), "the dark ink is the stylesheet's --ink");
     cli_check(dark->number == GUI_RGB(0x5eu, 0x5bu, 0x8au), "the line numbers are the stylesheet's --ed-num");
-    // a palette the window can change: its colors as the scheme's until they are changed, each named color found by the
-    // stylesheet's name, the ink's tint and the editor's ground positioned at their opacities
+    // A palette that the window can change. Its colors are the scheme's until the reader changes them. The stylesheet's
+    // name finds each named color, and the ink's tint and the editor's ground take their opacities
     static GuiPaletteOwn own;
     EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &own, .scheme = GUI_SCHEME_DARK);
     cli_check(
@@ -328,5 +363,6 @@ int program_main(int word_count, char **words)
     cli_check(dark->lifted == GUI_RGBA(0x08u, 0x06u, 0x1eu, 0x73u), "the shade is the stylesheet's --lifted");
     cli_check(dark->incised == GUI_RGB(0x11u, 0x10u, 0x2bu),
               "the cuts are --deep at 80% with black, its lightness by 1.15");
+    light_scheme_checked(dark);
     return cli_on_check();
 }

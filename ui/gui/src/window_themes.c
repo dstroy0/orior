@@ -7,10 +7,9 @@
 
 // The themes: the entry's list in the window's cell, and the theme chosen drawn over the scheme's colors and the color
 // settings. Then the theme commands, a Colors edit written into the chosen theme, and the chosen theme's icons for the
-// explorer. Then the entry's key, the setting that names the chosen theme, and the max bytes the list writes to. Last,
-// the max bytes of one theme, shared or read from the clipboard
+// explorer. Then the entry's key and the max bytes the list writes to. Last, the max bytes of one theme, shared or read
+// from the clipboard. The setting that names the chosen theme is the scheme's own (window_theme_key)
 #define GUI_WINDOW_THEMES_KEY "themes"
-#define GUI_WINDOW_THEME_KEY "theme.dark"
 #define GUI_WINDOW_THEMES_TEXT (1ULL << 19u)
 // the most bytes of the palette's colors as a plugin reads them, with the end
 #define GUI_WINDOW_COLORS_TEXT (1ULL << 16u)
@@ -79,7 +78,8 @@ void window_palette_rebuild(const GuiWindowCtx *args)
     EMBED_CALL(window_theme_displayed_read, GuiWindowCtx, .window = window);
     char tokens_key[CLI_PATH_MAX_LEN];
     memor.cpy(&(MemoriaCfg){.dst = tokens_key, .src = window->tokens_key, .bytes = sizeof(tokens_key)});
-    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &window->palette_own, .scheme = GUI_SCHEME_DARK);
+    EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &window->palette_own,
+               .scheme = window_scheme(window));
     window->tokens_key[0] = '\0';
     EMBED_CALL(window_tokens_load, GuiWindowCtx, .window = window, .key = tokens_key);
     // the color settings read out of orior's folder for this call, and given back before it returns
@@ -256,9 +256,28 @@ EMBED_INLINE void window_theme_choose(const GuiWindowCtx *args)
     window->theme_chosen = (args->at < window->themes.count) ? args->at : window->themes.count;
     const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
     const char *const name = (theme != NULL) ? theme->name : GUI_THEME_BASE_NAME;
-    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_THEME_KEY, .value = name);
-    EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = GUI_WINDOW_THEME_KEY, .value = name);
+    EMBED_CALL(window_setting_save, GuiWindowCtx, .key = window_theme_key(window), .value = name);
+    EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = window_theme_key(window),
+               .value = name);
     EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+}
+
+// The theme that the setting of the scheme that shows names, chosen from the `entries`, the scheme's own colors where
+// it names none. The setting's row gets its name
+EMBED_INLINE void window_theme_of_scheme(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    char chosen_text[CLI_NAME_MAX_LEN];
+    const char *const chosen = cli_state_entry_value(&(CliStateEntryCfg){.entries = args->entries,
+                                                                         .key = window_theme_key(window),
+                                                                         .out = chosen_text,
+                                                                         .capacity = sizeof(chosen_text)});
+    window->theme_chosen = (chosen != NULL) ? EMBED_CALL(gui_themes_name.find, GuiThemesNameCfg,
+                                                         .themes_read = &window->themes, .name = chosen)
+                                            : window->themes.count;
+    const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
+    EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = window_theme_key(window),
+               .value = (theme != NULL) ? theme->name : GUI_THEME_BASE_NAME);
 }
 
 // the themes read from the entries, and the one the setting names chosen, as the window starts
@@ -279,19 +298,42 @@ void window_themes_read(const GuiWindowCtx *args)
     EMBED_CALL(gui_themes_text_table.read, GuiThemesTextCfg, .themes = &window->themes, .text = text,
                .size = (text != NULL) ? size : 0ULL, .owner = g_cli_view_owner);
     g_platform_guard->buf_release(text_cell, g_cli_view_owner);
-    char chosen_text[CLI_NAME_MAX_LEN];
-    const char *const chosen = cli_state_entry_value(&(CliStateEntryCfg){
-        .entries = args->entries, .key = GUI_WINDOW_THEME_KEY, .out = chosen_text, .capacity = sizeof(chosen_text)});
-    window->theme_chosen = (chosen != NULL) ? EMBED_CALL(gui_themes_name.find, GuiThemesNameCfg,
-                                                         .themes_read = &window->themes, .name = chosen)
-                                            : window->themes.count;
-    const GuiTheme *const theme = EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window);
-    EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = GUI_WINDOW_THEME_KEY,
-               .value = (theme != NULL) ? theme->name : GUI_THEME_BASE_NAME);
-    if (theme != NULL)
+    EMBED_CALL(window_theme_of_scheme, GuiWindowCtx, .window = window, .entries = args->entries);
+    // the window made the dark scheme's palette with no theme as it began
+    if ((EMBED_CALL(window_theme_displayed, GuiWindowCtx, .window_read = window) != NULL) ||
+        (window_scheme(window) != GUI_SCHEME_DARK))
     {
         EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
     }
+}
+
+unsigned int window_scheme(const GuiWindow *window)
+{
+    const int light =
+        window->scheme_follows ? window->scheme_system_light : (window->scheme_chosen == GUI_SCHEME_LIGHT);
+    return light ? GUI_SCHEME_LIGHT : GUI_SCHEME_DARK;
+}
+
+const char *window_theme_key(const GuiWindow *window)
+{
+    return (window_scheme(window) == GUI_SCHEME_LIGHT) ? GUI_WINDOW_THEME_LIGHT_KEY : GUI_WINDOW_THEME_DARK_KEY;
+}
+
+void window_scheme_apply(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    // the settings read out of orior's folder for this call, and given back before it returns
+    CliStateEntries entries = {NULL, g_cli_view_owner, 0u};
+    char folder[CLI_PATH_MAX_LEN];
+    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = folder))
+    {
+        entries = cli_state_entries_alloc(&(CliStateEntriesCfg){.folder = folder, .owner = g_cli_view_owner});
+    }
+    EMBED_CALL(window_theme_of_scheme, GuiWindowCtx, .window = window, .entries = &entries);
+    cli_state_entries_release(&(CliStateEntriesCfg){.entries = &entries});
+    EMBED_CALL(window_palette_rebuild, GuiWindowCtx, .window = window);
+    window->stages_stale = 1;
+    window->pending = 1;
 }
 
 // a theme of the reader's to change: the chosen one, else a new one from the scheme's colors, chosen: its place
@@ -541,11 +583,12 @@ EMBED_INLINE int window_theme_color_run(const GuiWindowCtx *args)
         // A color put back to the scheme's: the setting's entry lasts until the next start, and the scheme's own goes
         // over it here
         const GuiPalette *const scheme =
-            EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
+            EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = window_scheme(window));
         if (place < EMBED_CALL(gui_palette_length.name_count, GuiPaletteLengthCfg, .palette = scheme))
         {
             EMBED_CALL(gui_palette_own.name_set, GuiPaletteOwnCfg, .own = &window->palette_own, .at = place,
-                       .color = EMBED_CALL(gui_palette_at.name_color, GuiPaletteAtCfg, .palette = scheme, .at = place));
+                       .color = EMBED_CALL(gui_palette_scheme.color, GuiPaletteCfg, .scheme = window_scheme(window),
+                                           .at = place));
             EMBED_CALL(window_settings_layout, GuiWindowCtx, .window = window, .on = 1);
         }
     }

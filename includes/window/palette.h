@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// palette.h: the colors the window draws in, one palette a scheme, each the colors style.css names for it: the
-// grounds, the texts, the lines and signals, the bar's and the status bar's, the editor's, and a token's color by the
-// name its grammar gives it (palette.c)
+// palette.h: the colors that the window draws in, one palette a scheme. Each palette has the colors that style.css
+// names for it. These are the grounds, the texts, the lines and signals, the bar's and the status bar's, and the
+// editor's. A token's color comes by the name that its grammar gives it (palette.c)
 #ifndef GUI_PALETTE_H
 #define GUI_PALETTE_H
 #include "../raster/raster.h"
@@ -20,11 +20,12 @@ typedef struct GuiPaletteLengthCfg GuiPaletteLengthCfg;
 typedef struct GuiPaletteSizeColorCfg GuiPaletteSizeColorCfg;
 typedef struct GuiPaletteCfg GuiPaletteCfg;
 
-// the schemes: the dark one. Then the colors of the mark of a file in the explorer, --t1 to --t8.
-// The most bytes of a name or a title that the window reads
+// The schemes: the dark one, and the light one that the call computes from it. Then the colors of the mark of a file in
+// the explorer, --t1 to --t8. The most bytes of a name or a title that the window reads
 #define GUI_LABEL_MAX 4096u
 #define GUI_SCHEME_DARK 0u
-#define GUI_SCHEMES 1u
+#define GUI_SCHEME_LIGHT 1u
+#define GUI_SCHEMES 2u
 #define GUI_MARKS 8u
 // the terminal's colors a shell names by number, --t0 to --t15
 #define GUI_TERMINAL_COLORS 16u
@@ -157,15 +158,24 @@ typedef struct
     GuiPalette colors;
     GuiTokenColor token[GUI_PALETTE_TOKENS];
     char token_text[GUI_PALETTE_TOKENS][GUI_PALETTE_TOKEN_NAME];
+    unsigned int scheme;
 } GuiPaletteOwn;
 
-// the palette of `scheme`, the dark one for any scheme not known
+// The dark palette, which each scheme starts from. A layout reads it, as each scheme has the same names. A color of a
+// scheme comes from gui_palette_scheme_color or from an own palette
 const GuiPalette *gui_palette(const GuiPaletteCfg *args);
 // `own` made the palette of `scheme`, with no tokens; and the ink's tint and the editor's ground positioned at the
 // bar's and the editor's opacity
 void gui_palette_own_init(const GuiPaletteCfg *args);
-// the tokens of `own` cleared, for the next language's. And the token `name` added with `color`, a name at max
-// or longer than a token's name holds left out
+// The named color `at` of `scheme`. The light scheme turns the lightness of each dark color over in OKLab. Its hue
+// stays, and its chroma stays where sRGB holds it. The colors of light and shade stay as the dark scheme has them.
+// These are the shade under a raised thing, the fuse, the grain, and the glint, rim and shadow of the bead and the
+// pointer
+GuiColor gui_palette_scheme_color(const GuiPaletteCfg *args);
+// the color `color` of the dark scheme as the light scheme has it, the alpha kept
+GuiColor gui_palette_light(GuiColor color);
+// The tokens of `own` cleared, for the next language's. And the token `name` added with `color`, a name at max
+// or longer than a token's name holds left out. The light scheme turns `color` as it turns the scheme's colors
 void gui_palette_tokens_clear(const GuiPaletteOwnCfg *args);
 void gui_palette_token_add(const GuiPaletteOwnNameCfg *args);
 void gui_palette_opacity_layout(const GuiPaletteOwnBarPercentCfg *args);
@@ -275,17 +285,20 @@ struct GuiPaletteCfg
 {
     unsigned int scheme;
     GuiPaletteOwn *own;
+    unsigned int at;
 };
 
 typedef struct
 {
     const GuiPalette *(*palette)(const GuiPaletteCfg *args);
     void (*own_init)(const GuiPaletteCfg *args);
+    GuiColor (*color)(const GuiPaletteCfg *args);
 } GuiPaletteSchemeNs;
-EMBED_TABLE_LAYOUT(GuiPaletteSchemeNs, palette, own_init);
+EMBED_TABLE_LAYOUT(GuiPaletteSchemeNs, palette, own_init, color);
 EMBED_TABLE_STORAGE GuiPaletteSchemeNs gui_palette_scheme EMBED_UNUSED = {
     .palette = gui_palette,
     .own_init = gui_palette_own_init,
+    .color = gui_palette_scheme_color,
 };
 
 typedef struct

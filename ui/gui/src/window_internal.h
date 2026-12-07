@@ -109,6 +109,12 @@
 #define GUI_WINDOW_TOOLBAR_KEY "toolbar"
 // the View menu's switch of the side_menu kept away until its edge, as a setting
 #define GUI_WINDOW_STRIP_EDGE_KEY "strip-edge"
+// The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
+// the setting that names the theme of each scheme
+#define GUI_WINDOW_SCHEME_KEY "scheme"
+#define GUI_WINDOW_SCHEME_SYSTEM_KEY "scheme-system"
+#define GUI_WINDOW_THEME_DARK_KEY "theme.dark"
+#define GUI_WINDOW_THEME_LIGHT_KEY "theme.light"
 // the File menu's auto save as a setting
 #define GUI_WINDOW_AUTOSAVE_KEY "autosave"
 // the File menu's rest before auto save writes, in seconds, as a setting
@@ -279,6 +285,13 @@ void window_preferences_text(const GuiInputHandlerCfg *args);
 void window_preference_row_value(const GuiWindowCtx *args);
 void window_palette_rebuild(const GuiWindowCtx *args);
 void window_themes_read(const GuiWindowCtx *args);
+// The scheme that the window shows: the system's where the window follows it, else the chosen one. Then the setting
+// that names the theme of that scheme
+unsigned int window_scheme(const GuiWindow *window);
+const char *window_theme_key(const GuiWindow *window);
+// The theme of the scheme that shows taken from its setting, and the palette made anew in that scheme. The frame and
+// the stages lay out again
+void window_scheme_apply(const GuiWindowCtx *args);
 void window_theme_colored(const GuiWindowCtx *args);
 int window_theme_is(const GuiWindowCtx *args);
 int window_theme_run(const GuiWindowCtx *args);

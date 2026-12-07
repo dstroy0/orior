@@ -34,11 +34,29 @@ int window_switch_next(const GuiWindowCtx *args)
 // whether `name` is one of the View menu's commands the window runs here
 int window_view_is(const GuiWindowCtx *args)
 {
-    static const char *const s_view_switches[] = {
-        "sticky-scroll", "smooth-scroll",     "flick-scroll",    "past-ends",       "whitespace",    "auto-collapse",
-        "margin-line",   "focus-follows",     "profile-view",    "containers-view", "database-view", "comms-view",
-        "pane-open",     "pane-show",         "bracket-pairs",   "toolbar",         "float",         "strip-edge",
-        "solo",          CLI_POOL_BUDGET_KEY, "find-slow-plugin"};
+    static const char *const s_view_switches[] = {"sticky-scroll",
+                                                  "smooth-scroll",
+                                                  "flick-scroll",
+                                                  "past-ends",
+                                                  "whitespace",
+                                                  "auto-collapse",
+                                                  "margin-line",
+                                                  "focus-follows",
+                                                  "profile-view",
+                                                  "containers-view",
+                                                  "database-view",
+                                                  "comms-view",
+                                                  "pane-open",
+                                                  "pane-show",
+                                                  "bracket-pairs",
+                                                  "toolbar",
+                                                  "float",
+                                                  "strip-edge",
+                                                  "solo",
+                                                  CLI_POOL_BUDGET_KEY,
+                                                  "find-slow-plugin",
+                                                  GUI_WINDOW_SCHEME_KEY,
+                                                  GUI_WINDOW_SCHEME_SYSTEM_KEY};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_view_switches,
                       .count = sizeof(s_view_switches) / sizeof(s_view_switches[0]));
 }
@@ -315,6 +333,33 @@ int window_view_run(const GuiWindowCtx *args)
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_STRIP_EDGE_KEY,
                    .value = window->strip_edge ? "true" : "false");
         EMBED_CALL(window_autohide, GuiWindowCtx, .window = window, .on = window->editing);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SCHEME_KEY))
+    {
+        // A scheme that the reader names takes the place of the system's. With no word, the scheme that shows turns
+        // to the other. A word that names no scheme is a refusal
+        const int named = args->count != 0u;
+        const int light = named ? EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "light")
+                                : (window_scheme(window) == GUI_SCHEME_DARK);
+        if (named && !light && !EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "dark"))
+        {
+            return 0;
+        }
+        window->scheme_chosen = light ? GUI_SCHEME_LIGHT : GUI_SCHEME_DARK;
+        window->scheme_follows = 0;
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_KEY, .value = light ? "light" : "dark");
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY, .value = "false");
+        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
+        return 1;
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY))
+    {
+        window->scheme_follows = EMBED_CALL(window_switch_next, GuiWindowCtx, .words = args->words,
+                                            .count = args->count, .on = window->scheme_follows);
+        EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_SCHEME_SYSTEM_KEY,
+                   .value = window->scheme_follows ? "true" : "false");
+        EMBED_CALL(window_scheme_apply, GuiWindowCtx, .window = window);
         return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "past-ends"))

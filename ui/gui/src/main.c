@@ -155,6 +155,7 @@ static void main_displayed(const GuiEachDisplayedCfg *args)
     cli_view_event(&(CliViewThreadCfg){.event = &event});
 }
 
+// a change of the system's wish for less motion or of its scheme: the view gets both as they are now
 static void main_motion(void *context)
 {
     (void)context;
@@ -162,6 +163,10 @@ static void main_motion(void *context)
         .type = CLI_VIEW_EVENT_MOTION,
         .flag = EMBED_CALL(gui_system_position.motion_reduce, GuiSystemPositionCfg, .system_read = s_system)};
     cli_view_event(&(CliViewThreadCfg){.event = &event});
+    const CliViewEvent scheme = {
+        .type = CLI_VIEW_EVENT_SCHEME,
+        .flag = EMBED_CALL(gui_system_position.scheme_light, GuiSystemPositionCfg, .system_read = s_system)};
+    cli_view_event(&(CliViewThreadCfg){.event = &scheme});
 }
 
 // Preferences' window opened in the middle of the main window at the size asked, no taller than the main window. The

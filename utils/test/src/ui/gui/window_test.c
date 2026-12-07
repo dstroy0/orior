@@ -2550,6 +2550,32 @@ static void solo_checked(void)
     stepped_for(2000ULL);
 }
 
+// View, Scheme and System Scheme. Light turns the window's ground light and Dark turns it back. The window follows the
+// system's scheme where System Scheme is on, and a chosen scheme takes the place of the system's
+static void scheme_checked(void)
+{
+    const GuiColor dark_ground = s_window.palette->background_fill;
+    cli_check(asked("scheme", "light") && (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) &&
+                  (s_window.palette->background_fill == gui_palette_light(dark_ground)),
+              "Scheme Light shows the dark ground turned light");
+    cli_check(asked("scheme", "dark") && (s_window.palette->background_fill == dark_ground),
+              "and Scheme Dark turns it back");
+    cli_check(!asked("scheme", "grey") && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+              "a word that names no scheme is refused, and the scheme stays");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
+    cli_check(s_window.palette_own.scheme == GUI_SCHEME_DARK, "the system's light scheme waits while it is off");
+    cli_check(asked("scheme-system", "on") && s_window.scheme_follows &&
+                  (s_window.palette_own.scheme == GUI_SCHEME_LIGHT) && view_checked_on("Follow System Theme"),
+              "System Scheme follows the system's light scheme, with its check mark");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
+    cli_check((s_window.palette_own.scheme == GUI_SCHEME_DARK) && (s_window.palette->background_fill == dark_ground),
+              "and a change of the system's scheme shows at once");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 1);
+    cli_check(asked("scheme", "dark") && !s_window.scheme_follows && (s_window.palette_own.scheme == GUI_SCHEME_DARK),
+              "a chosen scheme turns System Scheme off");
+    EMBED_CALL(gui_window_reduced.scheme_wish, GuiWindowReducedCfg, .window = &s_window, .light = 0);
+}
+
 // View, Find the Slow Plugin. A notice tells the time of the plugins' code, or that no plugin's code ran
 static void slow_plugin_checked(void)
 {
@@ -3973,6 +3999,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"solo", solo_checked},
                                        {"memory_budget", memory_budget_checked},
                                        {"slow_plugin", slow_plugin_checked},
+                                       {"scheme", scheme_checked},
                                        {"tests_menu", tests_menu_checked},
                                        {"sync_place", sync_place_checked},
                                        {"commands_run", commands_run_checked},

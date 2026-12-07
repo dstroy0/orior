@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// palette.c: the colors the window draws in, each the value style.css gives its variable in the scheme, but for the
-// bar's resting text, the large name and what the pointer lights, which are on the luminance ladder under the rung of
-// what they serve; a translucent color carries the stylesheet's alpha as a byte of 255
+// palette.c: the colors that the window draws in. Each is the value that style.css gives its variable in the scheme.
+// The bar's text at rest, the large name and what the pointer lights are not. They are on the luminance ladder under
+// the rung of what they serve. A translucent color carries the stylesheet's alpha as a byte of 255
 #include "palette.h"
 #include "embed_types.h"
 
@@ -129,12 +129,49 @@ const GuiPalette *gui_palette(const GuiPaletteCfg *args)
     return &s_dark;
 }
 
+// The colors of light and shade, which each scheme has as the dark one has them. A shade stays dark and a glint stays
+// light on any ground. The fuse gives off light
+static const unsigned long long s_palette_kept[] = {
+    offsetof(GuiPalette, lifted),         offsetof(GuiPalette, fuse_ash),    offsetof(GuiPalette, fuse_burn),
+    offsetof(GuiPalette, fuse_fire),      offsetof(GuiPalette, fuse_core),   offsetof(GuiPalette, tab_line),
+    offsetof(GuiPalette, grain),          offsetof(GuiPalette, bead_glint),  offsetof(GuiPalette, bead_caustic),
+    offsetof(GuiPalette, bead_rim),       offsetof(GuiPalette, bead_shadow), offsetof(GuiPalette, pointer_glint),
+    offsetof(GuiPalette, pointer_shadow),
+};
+#define PALETTE_KEPT (sizeof(s_palette_kept) / sizeof(s_palette_kept[0]))
+
+// whether the color at `offset` of a palette stays as the dark scheme has it
+static int palette_kept(unsigned long long offset)
+{
+    for (unsigned int at = 0u; at < PALETTE_KEPT; at += 1u)
+    {
+        if (s_palette_kept[at] == offset)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// the colors of a palette, which lie one after another before its tokens
+#define PALETTE_COLORS (offsetof(GuiPalette, token) / sizeof(GuiColor))
+_Static_assert((offsetof(GuiPalette, token) % sizeof(GuiColor)) == 0u, "GuiPalette: the colors fill whole words");
+
 void gui_palette_own_init(const GuiPaletteCfg *args)
 {
     const GuiPalette *const from = gui_palette_scheme.palette(args);
-    args->own->colors = *from;
-    args->own->colors.token = args->own->token;
-    args->own->colors.token_count = 0u;
+    GuiPaletteOwn *const own = args->own;
+    own->colors = *from;
+    own->colors.token = own->token;
+    own->colors.token_count = 0u;
+    own->scheme = (args->scheme == GUI_SCHEME_LIGHT) ? GUI_SCHEME_LIGHT : GUI_SCHEME_DARK;
+    // Explicit cast reads the colors of the palette, which come before its tokens, as words
+    GuiColor *const colors = (GuiColor *)(void *)&own->colors;
+    for (unsigned int at = 0u; (own->scheme == GUI_SCHEME_LIGHT) && (at < PALETTE_COLORS); at += 1u)
+    {
+        const unsigned long long offset = (unsigned long long)at * sizeof(GuiColor);
+        colors[at] = palette_kept(offset) ? colors[at] : gui_palette_light(colors[at]);
+    }
 }
 
 void gui_palette_tokens_clear(const GuiPaletteOwnCfg *args)
@@ -152,7 +189,8 @@ void gui_palette_token_add(const GuiPaletteOwnNameCfg *args)
         return;
     }
     memor.cpy(&(MemoriaCfg){.dst = own->token_text[at], .src = args->name, .bytes = length + 1ULL});
-    own->token[at] = (GuiTokenColor){own->token_text[at], args->color};
+    own->token[at] = (GuiTokenColor){own->token_text[at],
+                                     (own->scheme == GUI_SCHEME_LIGHT) ? gui_palette_light(args->color) : args->color};
     own->colors.token_count = at + 1u;
 }
 
@@ -420,6 +458,114 @@ static const unsigned short s_linear[256] = {
     56032u, 56567u, 57105u, 57646u, 58190u, 58737u, 59287u, 59840u, 60396u, 60955u, 61517u, 62082u, 62650u, 63221u,
     63795u, 64372u, 64952u, 65535u,
 };
+
+// The cube root of `value`, 0 or more, by Newton's steps from 1 or from `value` where it is past 1. Each step lands
+// above the root, as the cube is convex there. Thus the steps go down to the root and stop on it
+static float palette_cube_root(float value)
+{
+    if (value <= 0.0f)
+    {
+        return 0.0f;
+    }
+    float root = (value > 1.0f) ? value : 1.0f;
+    for (unsigned int step = 0u; step < 40u; step += 1u)
+    {
+        root -= ((root * root * root) - value) / (3.0f * root * root);
+    }
+    return root;
+}
+
+// The byte of sRGB whose linear light is nearest to `light`, from 0 to 1. The bits of the byte come by a binary
+// search of the linear table, from the high bit down. A light past the ends gives 0 or 255
+static unsigned int palette_encoded(float light)
+{
+    const float wanted = light * 65535.0f;
+    unsigned int byte = 0u;
+    for (unsigned int bit = 128u; bit != 0u; bit >>= 1u)
+    {
+        byte = ((float)s_linear[byte | bit] <= wanted) ? (byte | bit) : byte;
+    }
+    // the byte above can be the nearer of the two
+    const int above = (byte < 255u) && (((float)s_linear[byte + 1u] - wanted) < (wanted - (float)s_linear[byte]));
+    return above ? (byte + 1u) : byte;
+}
+
+// One color in OKLab: its lightness, then its two axes of hue and chroma
+typedef struct
+{
+    float lightness;
+    float green_red;
+    float blue_yellow;
+} PaletteLab;
+
+// the linear red, green and blue of `lab` into `linear`, each from 0 to 1 where sRGB holds the color
+static void palette_linear(const PaletteLab *lab, float *linear)
+{
+    const float long_root = lab->lightness + (0.3963377774f * lab->green_red) + (0.2158037573f * lab->blue_yellow);
+    const float middle_root = lab->lightness - (0.1055613458f * lab->green_red) - (0.0638541728f * lab->blue_yellow);
+    const float short_root = lab->lightness - (0.0894841775f * lab->green_red) - (1.2914855480f * lab->blue_yellow);
+    const float cone_long = long_root * long_root * long_root;
+    const float cone_middle = middle_root * middle_root * middle_root;
+    const float cone_short = short_root * short_root * short_root;
+    linear[0] = (4.0767416621f * cone_long) - (3.3077115913f * cone_middle) + (0.2309699292f * cone_short);
+    linear[1] = (-1.2684380046f * cone_long) + (2.6097574011f * cone_middle) - (0.3413193965f * cone_short);
+    linear[2] = (-0.0041960863f * cone_long) - (0.7034186147f * cone_middle) + (1.7076147010f * cone_short);
+}
+
+// whether sRGB holds each of the three linear channels, with a margin for the error of a float
+static int palette_held(const float *linear)
+{
+    const float margin = 0.0001f;
+    return (linear[0] >= -margin) && (linear[0] <= 1.0f + margin) && (linear[1] >= -margin) &&
+           (linear[1] <= 1.0f + margin) && (linear[2] >= -margin) && (linear[2] <= 1.0f + margin);
+}
+
+GuiColor gui_palette_light(GuiColor color)
+{
+    const float red = (float)s_linear[GUI_RED_OF(color)] / 65535.0f;
+    const float green = (float)s_linear[GUI_GREEN_OF(color)] / 65535.0f;
+    const float blue = (float)s_linear[GUI_BLUE_OF(color)] / 65535.0f;
+    const float long_root = palette_cube_root((0.4122214708f * red) + (0.5363325363f * green) + (0.0514459929f * blue));
+    const float middle_root =
+        palette_cube_root((0.2119034982f * red) + (0.6806995451f * green) + (0.1073969566f * blue));
+    const float short_root =
+        palette_cube_root((0.0883024619f * red) + (0.2817188376f * green) + (0.6299787005f * blue));
+    const float lightness = (0.2104542553f * long_root) + (0.7936177850f * middle_root) - (0.0040720468f * short_root);
+    const float green_red = (1.9779984951f * long_root) - (2.4285922050f * middle_root) + (0.4505937099f * short_root);
+    const float blue_yellow =
+        (0.0259040371f * long_root) + (0.7827717662f * middle_root) - (0.8086757660f * short_root);
+    // The lightness turns over and the hue stays. Where sRGB does not hold the chroma at the new lightness, a binary
+    // search finds the most share of the chroma that it holds
+    const float turned = 1.0f - lightness;
+    float linear[3];
+    const PaletteLab whole = {turned, green_red, blue_yellow};
+    palette_linear(&whole, linear);
+    if (!palette_held(linear))
+    {
+        float least = 0.0f;
+        float most = 1.0f;
+        for (unsigned int step = 0u; step < 16u; step += 1u)
+        {
+            const float share = (least + most) * 0.5f;
+            const PaletteLab tried = {turned, green_red * share, blue_yellow * share};
+            palette_linear(&tried, linear);
+            least = palette_held(linear) ? share : least;
+            most = palette_held(linear) ? most : share;
+        }
+        const PaletteLab held = {turned, green_red * least, blue_yellow * least};
+        palette_linear(&held, linear);
+    }
+    return (color & 0xff000000u) | (palette_encoded(linear[0]) << 16u) | (palette_encoded(linear[1]) << 8u) |
+           palette_encoded(linear[2]);
+}
+
+GuiColor gui_palette_scheme_color(const GuiPaletteCfg *args)
+{
+    const unsigned long long offset =
+        (args->at < PALETTE_NAMED_COUNT) ? s_named[args->at].offset : offsetof(GuiPalette, editor_text);
+    const GuiColor dark = EMBED_CALL(palette_at, PaletteCtx, .palette = &s_dark, .offset = offset);
+    return ((args->scheme == GUI_SCHEME_LIGHT) && !palette_kept(offset)) ? gui_palette_light(dark) : dark;
+}
 
 // the light of a color as WCAG 2 weighs it, plus its flare of a twentieth. The scale is twenty times that of the linear
 // table. Red, green and blue go by their weights in ten-thousandths. The flare is whole at that scale, and the alpha

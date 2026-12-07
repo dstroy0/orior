@@ -521,6 +521,24 @@ int gui_system_motion_reduce(const GuiSystemPositionCfg *args)
     return read && !enabled;
 }
 
+int gui_system_scheme_light(const GuiSystemPositionCfg *args)
+{
+    if (args->system_read->settings_owner == X11_NONE)
+    {
+        return 0;
+    }
+    // A desktop that names its theme gives a light scheme where the name does not hold "dark". A desktop that names
+    // none gives no light scheme
+    X11Property property = {.out = s_settings, .capacity = sizeof(s_settings)};
+    const int requested = x11_get_property(args->system_read->display, args->system_read->settings_owner,
+                                           args->system_read->settings, X11_NONE, &property);
+    int dark = 1;
+    const int read = requested && (property.format == 8u) && (property.after == 0ULL) &&
+                     EMBED_CALL(gui_xsettings.theme_dark, GuiXsettingsCfg, .data = s_settings, .size = property.bytes,
+                                .enabled = &dark);
+    return read && !dark;
+}
+
 // the window that holds the settings of the desktop, found, and its changes watched, where the desktop runs one
 EMBED_INLINE void system_settings_watch(const SystemX11Ctx *args)
 {
