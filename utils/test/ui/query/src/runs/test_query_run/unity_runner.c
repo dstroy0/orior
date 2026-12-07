@@ -125,9 +125,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere, "test_transferred_reads_a_name_from_the_latest_run_else_the_disk_and_none_from_nowhere", 209);
   run_test(test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf, "test_a_file_read_is_written_under_its_path_and_recorded_as_a_leaf", 255);
   run_test(test_a_file_whose_path_passes_the_room_of_a_record_is_refused, "test_a_file_whose_path_passes_the_room_of_a_record_is_refused", 283);
-  run_test(test_a_file_written_is_recorded_as_a_leaf, "test_a_file_written_is_recorded_as_a_leaf", 331);
-  run_test(test_a_later_step_reads_the_runs_own_not_the_disks_older_copy, "test_a_later_step_reads_the_runs_own_not_the_disks_older_copy", 356);
-  run_test(test_a_runs_end_releases_the_cells_of_its_leaves, "test_a_runs_end_releases_the_cells_of_its_leaves", 386);
+  run_test(test_a_file_written_is_recorded_as_a_leaf, "test_a_file_written_is_recorded_as_a_leaf", 335);
+  run_test(test_a_later_step_reads_the_runs_own_not_the_disks_older_copy, "test_a_later_step_reads_the_runs_own_not_the_disks_older_copy", 360);
+  run_test(test_a_runs_end_releases_the_cells_of_its_leaves, "test_a_runs_end_releases_the_cells_of_its_leaves", 390);
 
   return UNITY_END();
 }

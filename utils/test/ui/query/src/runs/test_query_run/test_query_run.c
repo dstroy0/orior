@@ -300,8 +300,12 @@ void test_a_file_whose_path_passes_the_room_of_a_record_is_refused(void)
         }
     }
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&path));
-    TEST_ASSERT_TRUE(
-        EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_long));
+    // macOS takes no path of 1024 bytes or more. No file there has a path this long, and so none reaches the refusal
+    if (!EMBED_CALL(query_folder_context_internal.folder_init, QueryFolderContextCtx, .folder = s_long))
+    {
+        (void)EMBED_CALL(query_path_seconds_internal.remove, QueryPathSecondsCtx, .path = base);
+        TEST_IGNORE_MESSAGE("the system makes no folder at a path this long");
+    }
     mmgr_line_put(&path, "/sm_86.khw");
     TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&path));
     TEST_ASSERT_GREATER_OR_EQUAL_UINT64(QUERY_PATH_MAX_LEN, path.at);
