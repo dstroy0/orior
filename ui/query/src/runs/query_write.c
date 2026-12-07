@@ -294,7 +294,8 @@ EMBED_INLINE int query_names_usable(const WriteCtx *args)
             return 0;
         }
     }
-    return (named >= 2u) && (named <= 3u) && (!args->dry || (named == 3u));
+    // the readers give three names at most: the bare one refuses a fourth, and the flagged one has three flags
+    return (named >= 2u) && (named <= 3u) && (!args->dry || (named == 3u)); // GCOVR_EXCL_BR_WITHOUT_HIT: 1/6
 }
 
 // each file that the `named` names in `names` and the L* query table need, where the table does not contain it. The
