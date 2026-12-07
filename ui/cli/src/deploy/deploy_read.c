@@ -376,9 +376,11 @@ int cli_deploy_position(const CliDeployTextCtx *args)
     memor.cpy(&(MemoriaCfg){.dst = trimmed, .src = args->text + start, .bytes = (embed_word)size});
     trimmed[size] = '\0';
     // The text is a path where it has a top, or starts at `.`. A drive with no separator after it is a path only where
-    // it is the whole text, and any other text is an address
+    // it is the whole text, and any other text is an address. A top of two bytes is a drive, which Windows alone has:
+    // elsewhere the top is one `/` or none (posix_files.c)
     const unsigned long long top = EMBED_CALL(cli_path_internal.top, CliPathCtx, .path = trimmed);
-    const int here = ((top != 0ULL) && ((top != 2ULL) || (size == 2u))) || (trimmed[0] == '.');
+    const int here =
+        ((top != 0ULL) && ((top != 2ULL) || (size == 2u))) || (trimmed[0] == '.'); // GCOVR_EXCL_BR_WITHOUT_HIT: 3/6
     if (!here)
     {
         args->position_out->here = 0;

@@ -1416,7 +1416,6 @@ utils/test/ui/cli/src/debug/test_recording_values/test_recording_values.c	1
 utils/test/ui/cli/src/deploy/test_cli_containers/test_cli_containers.c	2
 utils/test/ui/cli/src/deploy/test_deploy_gather/test_deploy_gather.c	2
 utils/test/ui/cli/src/deploy/test_deploy_jobs/test_deploy_jobs.c	2
-utils/test/ui/cli/src/deploy/test_deploy_read/test_deploy_read.c	2
 utils/test/ui/cli/src/deploy/test_deploy_tar/test_deploy_tar.c	2
 utils/test/ui/cli/src/deploy/test_devcontainer/test_devcontainer.c	2
 utils/test/ui/cli/src/deploy/test_devcontainer_read/test_devcontainer_read.c	2

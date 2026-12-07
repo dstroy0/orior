@@ -3,7 +3,9 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/comms/link.h"
 #include "ui/cli/src/deploy/deploy_internal.h"
+#include "ui/cli/src/messages/messages.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
@@ -12,6 +14,19 @@ extern void test_a_position_on_a_machine_is_not_local(void);
 extern void test_a_position_in_a_container_is_not_local(void);
 extern void test_a_folder_is_a_local_position(void);
 extern void test_a_folder_under_the_tree_is_a_local_position(void);
+extern void test_a_position_is_read_without_the_white_space_rust_trims(void);
+extern void test_a_folder_too_long_to_join_is_refused(void);
+extern void test_a_place_names_itself_by_its_folder_or_its_address(void);
+extern void test_a_shell_line_runs_on_a_machine_and_not_in_a_folder(void);
+extern void test_a_pool_places_bytes_on_a_words_boundary_until_it_is_full(void);
+extern void test_a_text_stored_in_a_pool_ends_and_one_that_does_not_fit_is_empty(void);
+extern void test_texts_order_by_their_bytes_the_shorter_first(void);
+extern void test_the_deployments_read_with_their_lists_and_defaults(void);
+extern void test_no_deploy_json_or_one_not_utf8_or_with_none_reads_as_no_deployment(void);
+extern void test_a_deploy_json_that_is_no_json_says_why(void);
+extern void test_each_value_of_the_wrong_type_says_so_as_serde_does(void);
+extern void test_a_field_that_is_not_there_says_so_as_serde_does(void);
+extern void test_a_pool_too_full_for_the_deployments_or_a_list_says_so(void);
 
 
 /*=======Mock Management=====*/
@@ -89,16 +104,55 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_folder_under_the_tree_is_a_local_position");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_position_is_read_without_the_white_space_rust_trims");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_folder_too_long_to_join_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_place_names_itself_by_its_folder_or_its_address");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_shell_line_runs_on_a_machine_and_not_in_a_folder");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pool_places_bytes_on_a_words_boundary_until_it_is_full");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_text_stored_in_a_pool_ends_and_one_that_does_not_fit_is_empty");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_texts_order_by_their_bytes_the_shorter_first");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_deployments_read_with_their_lists_and_defaults");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_deploy_json_or_one_not_utf8_or_with_none_reads_as_no_deployment");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_deploy_json_that_is_no_json_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_value_of_the_wrong_type_says_so_as_serde_does");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_field_that_is_not_there_says_so_as_serde_does");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_pool_too_full_for_the_deployments_or_a_list_says_so");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/deploy/test_deploy_read/test_deploy_read.c");
-  run_test(test_a_position_on_a_machine_is_not_local, "test_a_position_on_a_machine_is_not_local", 40);
-  run_test(test_a_position_in_a_container_is_not_local, "test_a_position_in_a_container_is_not_local", 45);
-  run_test(test_a_folder_is_a_local_position, "test_a_folder_is_a_local_position", 50);
-  run_test(test_a_folder_under_the_tree_is_a_local_position, "test_a_folder_under_the_tree_is_a_local_position", 60);
+  run_test(test_a_position_on_a_machine_is_not_local, "test_a_position_on_a_machine_is_not_local", 122);
+  run_test(test_a_position_in_a_container_is_not_local, "test_a_position_in_a_container_is_not_local", 127);
+  run_test(test_a_folder_is_a_local_position, "test_a_folder_is_a_local_position", 132);
+  run_test(test_a_folder_under_the_tree_is_a_local_position, "test_a_folder_under_the_tree_is_a_local_position", 143);
+  run_test(test_a_position_is_read_without_the_white_space_rust_trims, "test_a_position_is_read_without_the_white_space_rust_trims", 148);
+  run_test(test_a_folder_too_long_to_join_is_refused, "test_a_folder_too_long_to_join_is_refused", 171);
+  run_test(test_a_place_names_itself_by_its_folder_or_its_address, "test_a_place_names_itself_by_its_folder_or_its_address", 194);
+  run_test(test_a_shell_line_runs_on_a_machine_and_not_in_a_folder, "test_a_shell_line_runs_on_a_machine_and_not_in_a_folder", 229);
+  run_test(test_a_pool_places_bytes_on_a_words_boundary_until_it_is_full, "test_a_pool_places_bytes_on_a_words_boundary_until_it_is_full", 256);
+  run_test(test_a_text_stored_in_a_pool_ends_and_one_that_does_not_fit_is_empty, "test_a_text_stored_in_a_pool_ends_and_one_that_does_not_fit_is_empty", 270);
+  run_test(test_texts_order_by_their_bytes_the_shorter_first, "test_texts_order_by_their_bytes_the_shorter_first", 281);
+  run_test(test_the_deployments_read_with_their_lists_and_defaults, "test_the_deployments_read_with_their_lists_and_defaults", 290);
+  run_test(test_no_deploy_json_or_one_not_utf8_or_with_none_reads_as_no_deployment, "test_no_deploy_json_or_one_not_utf8_or_with_none_reads_as_no_deployment", 309);
+  run_test(test_a_deploy_json_that_is_no_json_says_why, "test_a_deploy_json_that_is_no_json_says_why", 319);
+  run_test(test_each_value_of_the_wrong_type_says_so_as_serde_does, "test_each_value_of_the_wrong_type_says_so_as_serde_does", 325);
+  run_test(test_a_field_that_is_not_there_says_so_as_serde_does, "test_a_field_that_is_not_there_says_so_as_serde_does", 354);
+  run_test(test_a_pool_too_full_for_the_deployments_or_a_list_says_so, "test_a_pool_too_full_for_the_deployments_or_a_list_says_so", 364);
 
   return UNITY_END();
 }
