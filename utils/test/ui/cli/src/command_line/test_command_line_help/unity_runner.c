@@ -21,6 +21,10 @@ extern void test_the_lines_trimmed_and_joined_restore_the_text(void);
 extern void test_a_short_text_is_one_line(void);
 extern void test_every_line_of_the_help_is_within_its_width(void);
 extern void test_the_help_names_every_command_of_every_menu(void);
+extern void test_each_shell_gets_its_completion_script_and_another_says_so(void);
+extern void test_the_keys_of_each_menus_commands_are_written_under_its_title(void);
+extern void test_the_words_after_a_menu_are_its_commands_and_its_jobs(void);
+extern void test_with_no_cell_the_help_and_the_words_write_nothing_of_their_rows(void);
 
 
 /*=======Mock Management=====*/
@@ -104,19 +108,31 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_help_names_every_command_of_every_menu");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_each_shell_gets_its_completion_script_and_another_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_keys_of_each_menus_commands_are_written_under_its_title");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_the_words_after_a_menu_are_its_commands_and_its_jobs");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_with_no_cell_the_help_and_the_words_write_nothing_of_their_rows");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/command_line/test_command_line_help/test_command_line_help.c");
-  run_test(test_a_long_usage_wraps_onto_more_than_one_line, "test_a_long_usage_wraps_onto_more_than_one_line", 74);
-  run_test(test_every_wrapped_line_is_40_characters_at_max, "test_every_wrapped_line_is_40_characters_at_max", 81);
-  run_test(test_every_line_after_the_first_is_indented_two_spaces, "test_every_line_after_the_first_is_indented_two_spaces", 93);
-  run_test(test_the_lines_trimmed_and_joined_restore_the_text, "test_the_lines_trimmed_and_joined_restore_the_text", 106);
-  run_test(test_a_short_text_is_one_line, "test_a_short_text_is_one_line", 124);
-  run_test(test_every_line_of_the_help_is_within_its_width, "test_every_line_of_the_help_is_within_its_width", 132);
-  run_test(test_the_help_names_every_command_of_every_menu, "test_the_help_names_every_command_of_every_menu", 146);
+  run_test(test_a_long_usage_wraps_onto_more_than_one_line, "test_a_long_usage_wraps_onto_more_than_one_line", 129);
+  run_test(test_every_wrapped_line_is_40_characters_at_max, "test_every_wrapped_line_is_40_characters_at_max", 136);
+  run_test(test_every_line_after_the_first_is_indented_two_spaces, "test_every_line_after_the_first_is_indented_two_spaces", 148);
+  run_test(test_the_lines_trimmed_and_joined_restore_the_text, "test_the_lines_trimmed_and_joined_restore_the_text", 161);
+  run_test(test_a_short_text_is_one_line, "test_a_short_text_is_one_line", 179);
+  run_test(test_every_line_of_the_help_is_within_its_width, "test_every_line_of_the_help_is_within_its_width", 187);
+  run_test(test_the_help_names_every_command_of_every_menu, "test_the_help_names_every_command_of_every_menu", 201);
+  run_test(test_each_shell_gets_its_completion_script_and_another_says_so, "test_each_shell_gets_its_completion_script_and_another_says_so", 241);
+  run_test(test_the_keys_of_each_menus_commands_are_written_under_its_title, "test_the_keys_of_each_menus_commands_are_written_under_its_title", 256);
+  run_test(test_the_words_after_a_menu_are_its_commands_and_its_jobs, "test_the_words_after_a_menu_are_its_commands_and_its_jobs", 264);
+  run_test(test_with_no_cell_the_help_and_the_words_write_nothing_of_their_rows, "test_with_no_cell_the_help_and_the_words_write_nothing_of_their_rows", 283);
 
   return UNITY_END();
 }
