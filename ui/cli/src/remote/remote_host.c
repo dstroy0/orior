@@ -72,7 +72,7 @@ static long long host_read(void *context, unsigned char *bytes, unsigned long lo
 
 static long long host_write(void *context, const unsigned char *bytes, unsigned long long size)
 {
-    RemoteHostSession *const session = context;
+    const RemoteHostSession *const session = context;
     return platform_stream_written(session->stream, bytes, size);
 }
 
@@ -189,7 +189,7 @@ static unsigned int host_session_found(const unsigned char *hello)
     unsigned int free_place = CLI_REMOTE_SESSIONS;
     for (unsigned int at = 0u; at < CLI_REMOTE_SESSIONS; at += 1u)
     {
-        RemoteHostSession *const session = &s_host.sessions[at];
+        const RemoteHostSession *const session = &s_host.sessions[at];
         if (!session->used)
         {
             free_place = (free_place == CLI_REMOTE_SESSIONS) ? at : free_place;

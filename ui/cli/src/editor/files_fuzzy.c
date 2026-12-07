@@ -74,10 +74,10 @@ EMBED_INLINE int cli_upper(const FilesFuzzyCtx *args)
 {
     unsigned int character = args->character;
     // Explicit cast reads the byte as its code point
-    return args->bytes ? (((character) < 0x80u) &&
-                          ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)(character)}))
-                       : EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_UPPER,
-                                    .character = character);
+    return args->bytes
+               ? ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_UPPER, .byte = (embed_u8)character}))
+               : EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_UPPER,
+                            .character = character);
 }
 
 int cli_fuzzy_starts_word(const CliFilesTextU32sCtx *args)

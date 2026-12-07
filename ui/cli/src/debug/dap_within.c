@@ -391,17 +391,19 @@ static void within_serve(void *context)
     // pool, and the serve holds none while it waits on the queue. Where the pool refuses the pass, the process ends,
     // and the serve ends with its static end alone
     PlatformPoolPass pass;
-    while ((request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming)) != NULL)
+    int goes_on = 1;
+    while (goes_on && ((request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming)) != NULL))
     {
-        if (!platform_pool_pass_entered(&pass))
+        goes_on = platform_pool_pass_entered(&pass);
+        if (!goes_on)
         {
-            break;
+            continue;
         }
         unsigned long long size = 0ULL;
         (void)g_platform_guard->movable_buf_read(
             &(CarcerMovableCfg){.cell = request, .offset = 0ULL, .dst = &size, .bytes = sizeof(size)});
         char *const bytes = g_platform_guard->temporary_buf_alloc((size != 0ULL) ? size : 1ULL, g_cli_debug_owner);
-        int goes_on = bytes != NULL;
+        goes_on = bytes != NULL;
         if (bytes != NULL)
         {
             (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
@@ -412,10 +414,6 @@ static void within_serve(void *context)
         g_platform_guard->buf_release(bytes, g_cli_debug_owner);
         (void)g_platform_guard->movable_buf_release(request, g_cli_debug_owner);
         platform_pool_pass_left(&pass);
-        if (!goes_on)
-        {
-            break;
-        }
     }
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_incoming);
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_outgoing);

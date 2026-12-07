@@ -497,7 +497,7 @@ typedef struct
 static void cli_patterns_get_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliPatternsJobPatternsGet *const call = (CliPatternsJobPatternsGet *)context;
+    const CliPatternsJobPatternsGet *const call = (const CliPatternsJobPatternsGet *)context;
     cli_patterns_get_run(call->args);
 }
 

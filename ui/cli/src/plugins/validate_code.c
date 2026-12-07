@@ -135,10 +135,10 @@ EMBED_INLINE int code_word_character(const ValidateCodeCtx *args)
     if (args->character < 0x80u)
     {
         // Explicit cast reads the byte as its code point
-        return (((args->character) < 0x80u) &&
-                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)(args->character)})) ||
-               (((args->character) < 0x80u) &&
-                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(args->character)})) ||
+        return ((args->character < 0x80u) &&
+                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_ALPHA, .byte = (embed_u8)args->character})) ||
+               ((args->character < 0x80u) &&
+                ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->character})) ||
                ((args->character != 0u) && (args->character < 0x80u) &&
                 (cellul.chr(&(CatenaFinitaCfg){
                      .src = "_.'#!?", .cap = CLI_POOL_BYTES, .byte = (unsigned char)args->character}) != NULL));

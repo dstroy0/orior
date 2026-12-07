@@ -657,7 +657,7 @@ typedef struct
 static void cli_view_close_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewClose *const call = (CliViewsJobViewClose *)context;
+    const CliViewsJobViewClose *const call = (const CliViewsJobViewClose *)context;
     cli_view_close_run(call->args);
 }
 
@@ -850,7 +850,7 @@ typedef struct
 static void cli_view_show_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewShow *const call = (CliViewsJobViewShow *)context;
+    const CliViewsJobViewShow *const call = (const CliViewsJobViewShow *)context;
     cli_view_show_run(call->args);
 }
 
@@ -992,7 +992,7 @@ typedef struct
 static void cli_view_closing_set_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliViewsJobViewClosingSet *const call = (CliViewsJobViewClosingSet *)context;
+    const CliViewsJobViewClosingSet *const call = (const CliViewsJobViewClosingSet *)context;
     cli_view_closing_set_run(call->args);
 }
 

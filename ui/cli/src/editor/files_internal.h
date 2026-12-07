@@ -72,7 +72,7 @@ typedef struct
 {
     const char *query;
     unsigned long long length;
-    int ascii;
+    int ascii_only;
     const unsigned int *lower;
     unsigned int lower_count;
     CliSearching how;

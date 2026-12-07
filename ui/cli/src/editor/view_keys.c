@@ -360,7 +360,7 @@ EMBED_INLINE int view_unit_character(const ViewCtx *args)
 {
     // Explicit cast reads the byte as its code point
     return EMBED_CALL(cli_text_table.alphanumeric, CliTextCfg, .character = args->unit) &&
-           !(((args->unit) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(args->unit)}));
+           !((args->unit < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->unit}));
 }
 
 EMBED_INLINE int view_unit_word_on(const ViewCtx *args)

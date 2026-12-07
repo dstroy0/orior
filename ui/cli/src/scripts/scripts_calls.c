@@ -1507,14 +1507,17 @@ static void calls_server_start(const ScriptsCallsCtx *args)
                                           .json_read = args->json, .array = args->args, .index = 1u);
     const char *first[CLI_SCRIPTS_SERVER_WORDS];
     unsigned int firsts = 0u;
-    while ((firsts < CLI_SCRIPTS_SERVER_WORDS) &&
-           ((first[firsts] =
-                 EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
-                            .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
-                                               .json_read = args->json, .array = words, .index = firsts),
-                            .length_pointer = NULL)) != NULL))
+    int more = 1;
+    while (more && (firsts < CLI_SCRIPTS_SERVER_WORDS))
     {
-        firsts += 1u;
+        first[firsts] =
+            EMBED_CALL(cli_json_tree_node_length.json_string, CliJsonTreeNodeLengthCfg, .json_read = args->json,
+                       .node = EMBED_CALL(cli_json_tree_array_index.json_item, CliJsonTreeArrayIndexCfg,
+                                          .json_read = args->json, .array = words, .index = firsts),
+                       .length_pointer = NULL);
+        // the words end at the first item that is no string
+        more = first[firsts] != NULL;
+        firsts += more ? 1u : 0u;
     }
     CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = args->tree});
     sink.emit = cli_scripts_server_emit;

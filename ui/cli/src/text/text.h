@@ -425,15 +425,15 @@ EMBED_TABLE_STORAGE CliTextSizeNs cli_text_size EMBED_UNUSED = {
 typedef struct
 {
     unsigned long long (*count)(const CliTextSizeByteCfg *args);
-    int (*ascii)(const CliTextSizeByteCfg *args);
+    int (*all_ascii)(const CliTextSizeByteCfg *args);
     unsigned long long (*trimmed_end)(const CliTextSizeByteCfg *args);
     unsigned long long (*characters)(const CliTextSizeByteCfg *args);
     unsigned long long (*units)(const CliTextSizeByteCfg *args);
 } CliTextSizeByteNs;
-EMBED_TABLE_LAYOUT(CliTextSizeByteNs, count, ascii, trimmed_end, characters, units);
+EMBED_TABLE_LAYOUT(CliTextSizeByteNs, count, all_ascii, trimmed_end, characters, units);
 EMBED_TABLE_STORAGE CliTextSizeByteNs cli_text_size_byte EMBED_UNUSED = {
     .count = cli_text_count,
-    .ascii = cli_text_ascii,
+    .all_ascii = cli_text_ascii,
     .trimmed_end = cli_text_trimmed_end,
     .characters = cli_text_characters,
     .units = cli_text_units,

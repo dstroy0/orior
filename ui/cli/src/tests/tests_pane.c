@@ -1054,8 +1054,8 @@ unsigned long long cli_tests_pane_summary(const CliTestsPaneCfg *args)
             done += (test.given && (outcome != CLI_TESTS_RUNNING) && (outcome != CLI_TESTS_NONE)) ? 1u : 0u;
         }
         cli_message_put(&(CliMessageCfg){
-            .id = ((s_tests.workers == 1u)) ? "tests-pane.running-over-process-done"
-                                            : "tests-pane.running-over-processes-done",
+            .id = (s_tests.workers == 1u) ? "tests-pane.running-over-process-done"
+                                          : "tests-pane.running-over-processes-done",
             .out = &line,
             .names = (const char *const[]){"runner"},
             .values = (const char *const[]){s_tests.runner},

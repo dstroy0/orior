@@ -722,7 +722,7 @@ typedef struct
 static void cli_toolchains_found_append_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliToolchainsJobToolchainsFoundAppend *const call = (CliToolchainsJobToolchainsFoundAppend *)context;
+    const CliToolchainsJobToolchainsFoundAppend *const call = (const CliToolchainsJobToolchainsFoundAppend *)context;
     cli_toolchains_found_append_run(call->args);
 }
 

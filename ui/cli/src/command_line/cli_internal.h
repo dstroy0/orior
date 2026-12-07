@@ -910,7 +910,7 @@ int cli_home_file_ensure(const CliPathTextErrMsgCtx *args);
 // a file or a folder, opened as the system opens it
 int cli_home_reveal(const CliPathErrMsgNameCtx *args);
 
-// the records of the calls, and the tables that reach them
-#include "cli_internal_calls.h"
+// the records of the calls, and the tables that reach them. They use the types above, and so they come after them
+#include "cli_internal_calls.h" // NOSONAR
 
 #endif

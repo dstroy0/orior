@@ -534,7 +534,7 @@ typedef struct
 static void cli_report_save_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliReportJobReportSave *const call = (CliReportJobReportSave *)context;
+    const CliReportJobReportSave *const call = (const CliReportJobReportSave *)context;
     cli_report_save_run(call->args);
 }
 
@@ -577,7 +577,7 @@ typedef struct
 static void cli_report_recent_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliReportJobReportRecent *const call = (CliReportJobReportRecent *)context;
+    const CliReportJobReportRecent *const call = (const CliReportJobReportRecent *)context;
     cli_report_recent_run(call->args);
 }
 

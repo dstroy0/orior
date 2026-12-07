@@ -677,7 +677,8 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
     // the place looked at until the start holds it. The call waits outside any job for a launch of the tool that
     // goes on. It reads the wake before the look, so that no launch that ends between them goes unseen
     ServersStartLook look;
-    for (;;)
+    look.state = SERVERS_LOOK_STARTING;
+    while (look.state != SERVERS_LOOK_RESERVED)
     {
         const unsigned int seen = EMBED_CALL(cli_wake_internal.wake_read, CliWakeCtx, .wake = &s_placed);
         memor.set(&(MemoriaCfg){.dst = &look, .val = 0, .bytes = sizeof(look)});
@@ -696,7 +697,7 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
         }
         if (look.state == SERVERS_LOOK_RESERVED)
         {
-            break;
+            continue;
         }
         // a running server: the look's reference is the caller's where it lives and needs no fresh start
         CliLsp *const server = look.lsp;
@@ -762,7 +763,7 @@ CliLsp *cli_servers_server(const CliServersLanguageCtx *args)
             EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
         }
         EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = server);
-        break;
+        look.state = SERVERS_LOOK_RESERVED;
     }
     // the launch, outside any job. Its server goes in the place that the start holds, with the place's reference
     CliLsp *const server = EMBED_CALL(cli_servers_root_internal.launch, CliServersRootCtx, .root = root,

@@ -403,7 +403,7 @@ typedef struct
 static void cli_debug_sessions_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliSessionsJobDebugSessions *const call = (CliSessionsJobDebugSessions *)context;
+    const CliSessionsJobDebugSessions *const call = (const CliSessionsJobDebugSessions *)context;
     cli_debug_sessions_run(call->args);
 }
 
@@ -650,7 +650,7 @@ typedef struct
 static void cli_debug_process_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliSessionsJobDebugProcess *const call = (CliSessionsJobDebugProcess *)context;
+    const CliSessionsJobDebugProcess *const call = (const CliSessionsJobDebugProcess *)context;
     cli_debug_process_run(call->args);
 }
 

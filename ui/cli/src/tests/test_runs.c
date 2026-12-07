@@ -96,7 +96,7 @@ typedef struct
 static void cli_test_outcome_count_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliTestsJobTestOutcomeCount *const call = (CliTestsJobTestOutcomeCount *)context;
+    const CliTestsJobTestOutcomeCount *const call = (const CliTestsJobTestOutcomeCount *)context;
     cli_test_outcome_count_run(call->args);
 }
 
@@ -126,7 +126,7 @@ typedef struct
 static void cli_test_message_set_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliTestsJobTestMessageSet *const call = (CliTestsJobTestMessageSet *)context;
+    const CliTestsJobTestMessageSet *const call = (const CliTestsJobTestMessageSet *)context;
     cli_test_message_set_run(call->args);
 }
 

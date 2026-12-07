@@ -16,17 +16,18 @@ NEEDS_MANAGERS="$TOP/utils/test/window_managers.tsv"
 # The cell of the table "$1" in the row that starts with "$2", in the column that the head line names "$3". A cell
 # of "-" gives an empty line.
 needs_cell() {
-    awk -F'\t' -v key="$2" -v field="$3" '
+    local table="$1" key="$2" field="$3"
+    awk -F'\t' -v key="$key" -v field="$field" '
         NR == 1 { for (i = 1; i <= NF; i++) if ($i == field) column = i; next }
-        $1 == key && column && $column != "-" { print $column }' "$1"
+        $1 == key && column && $column != "-" { print $column }' "$table"
 }
 
 # A zero exit when the program "$1" is on PATH or in the folder of the compiler. Clang finds lld-link in its own folder.
 needs_found() {
-    command -v "$1" > /dev/null 2>&1 && return 0
-    local folder
+    local program="$1" folder
+    command -v "$program" > /dev/null 2>&1 && return 0
     folder="$(dirname "$(command -v "$CC" 2> /dev/null || echo .)")"
-    [[ -x "$folder/$1" ]] || [[ -x "$folder/$1.exe" ]]
+    [[ -x "$folder/$program" ]] || [[ -x "$folder/$program.exe" ]]
 }
 
 # The check. "$1" is 1 for a build of the window, and "$2" is the target. A non-zero exit tells that the machine does

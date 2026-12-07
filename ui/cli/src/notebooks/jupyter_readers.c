@@ -140,19 +140,16 @@ static void jupyter_log_read(void *context)
     char piece[4096];
     PlatformPoolPass pass;
     int open = 1;
-    for (;;)
+    unsigned long long count = 1ULL;
+    while ((count != 0ULL) && open)
     {
-        const unsigned long long count =
-            EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
-                       .pipe_handle = reader->pipe, .piece = piece, .capacity = sizeof(piece));
-        if (count == 0ULL)
+        count = EMBED_CALL(cli_capacity_pipe_handle_internal.spawn_read, CliCapacityPipeHandleCtx,
+                           .pipe_handle = reader->pipe, .piece = piece, .capacity = sizeof(piece));
+        // a piece read takes a pass of the pool, and a pass refused ends the read
+        open = (count == 0ULL) || platform_pool_pass_entered(&pass);
+        if ((count == 0ULL) || !open)
         {
-            break;
-        }
-        if (!platform_pool_pass_entered(&pass))
-        {
-            open = 0;
-            break;
+            continue;
         }
         for (unsigned long long at = 0ULL; at < count; at += 1ULL)
         {

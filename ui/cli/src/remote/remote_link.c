@@ -351,7 +351,8 @@ unsigned int cli_remote_sent(const CliRemoteCfg *args)
 static long long remote_written(CliRemoteLink *link)
 {
     unsigned long long written = 0ULL;
-    while (written < CLI_REMOTE_STEP_BYTES)
+    int moved = 1;
+    while (moved && (written < CLI_REMOTE_STEP_BYTES))
     {
         const unsigned char *bytes = NULL;
         unsigned long long size = 0ULL;
@@ -375,21 +376,15 @@ static long long remote_written(CliRemoteLink *link)
             remote_ring_read(link, link->sent, chunk, size);
             bytes = chunk;
         }
-        if (size == 0ULL)
-        {
-            break;
-        }
-        const long long took = link->transport.write(link->transport.context, bytes, size);
+        // nothing to send, and a transport that takes nothing, end the step. Its count of nothing changes no place
+        const long long took = (size != 0ULL) ? link->transport.write(link->transport.context, bytes, size) : 0LL;
         if (took < 0LL)
         {
             return -1LL;
         }
-        if (took == 0LL)
-        {
-            break;
-        }
+        moved = took > 0LL;
         // a count of bytes that the transport took, at most `size`
-        const unsigned long long taken = (unsigned long long)took;
+        const unsigned long long taken = moved ? (unsigned long long)took : 0ULL;
         if (bytes == chunk)
         {
             link->sent += taken;

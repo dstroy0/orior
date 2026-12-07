@@ -269,7 +269,7 @@ typedef struct
 static void net_log_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliNetJobNetLog *const call = (CliNetJobNetLog *)context;
+    const CliNetJobNetLog *const call = (const CliNetJobNetLog *)context;
     net_log_run(call->args);
 }
 

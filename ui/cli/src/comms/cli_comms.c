@@ -474,7 +474,7 @@ typedef struct
 static void cli_comms_bind_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliCommsJobCommsBind *const call = (CliCommsJobCommsBind *)context;
+    const CliCommsJobCommsBind *const call = (const CliCommsJobCommsBind *)context;
     cli_comms_bind_run(call->args);
 }
 
@@ -537,7 +537,7 @@ typedef struct
 static void cli_comms_leave_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliCommsJobCommsLeave *const call = (CliCommsJobCommsLeave *)context;
+    const CliCommsJobCommsLeave *const call = (const CliCommsJobCommsLeave *)context;
     cli_comms_leave_run(call->args);
 }
 
@@ -750,7 +750,7 @@ typedef struct
 static void cli_comms_unlisten_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliCommsJobCommsUnlisten *const call = (CliCommsJobCommsUnlisten *)context;
+    const CliCommsJobCommsUnlisten *const call = (const CliCommsJobCommsUnlisten *)context;
     cli_comms_unlisten_run(call->args);
 }
 
@@ -1058,7 +1058,7 @@ typedef struct
 static void cli_comms_transfer_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliCommsJobCommsTransfer *const call = (CliCommsJobCommsTransfer *)context;
+    const CliCommsJobCommsTransfer *const call = (const CliCommsJobCommsTransfer *)context;
     cli_comms_transfer_run(call->args);
 }
 

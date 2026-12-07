@@ -178,7 +178,6 @@ void cli_gradle_classes(const CliGradleTextSizeClassOfCtx *args)
 
 typedef struct
 {
-    unsigned char byte;
     unsigned long long end;
     unsigned long long at;
     unsigned long long *name;
@@ -186,17 +185,10 @@ typedef struct
     unsigned long long size;
     CliGradleScript *script;
 } GradleCtx;
-// whether a byte read as a character of its own is whitespace
-EMBED_INLINE int gradle_white_byte(const GradleCtx *args)
-{
-    return (args->byte == ' ') || ((args->byte >= '\t') && (args->byte <= '\r')) || (args->byte == 0x85u) ||
-           (args->byte == 0xa0u);
-}
-
 // the bytes from `end` back passed while they are whitespace
 EMBED_INLINE unsigned long long gradle_back(const GradleCtx *args)
 {
-    // the bytes that gradle_white_byte holds
+    // whitespace: a space, a tab through a carriage return, and the bytes 0x85 and 0xa0, each read as a character
     return args->end - cellul.span_last(&(CatenaFinitaCfg){
                            .src = args->script->text, .cap = args->end, .other = " \t\n\v\f\r\x85\xa0"});
 }

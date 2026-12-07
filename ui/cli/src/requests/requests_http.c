@@ -341,7 +341,7 @@ EMBED_INLINE int http_head(const RequestsHttpCtx *args)
 EMBED_INLINE int http_write(const RequestsHttpCtx *args)
 {
     VerbaLinea *err_msg = args->err_msg;
-    CliRequestsWorkState *const work_state = args->connection->work_state;
+    const CliRequestsWorkState *const work_state = args->connection->work_state;
     char *const head_cell = g_platform_guard->temporary_buf_alloc(CLI_REQUESTS_HEAD_CAPACITY, g_cli_requests_owner);
     if (head_cell == NULL)
     {
@@ -436,7 +436,7 @@ int cli_requests_once(const CliRequestsErrMsgWorkStateCtx *args)
 {
     const unsigned long long began = cli_clock_microseconds();
     CliRequestsWorkState *const work_state = args->work_state;
-    CliRequestsSent *const hop = &work_state->hop;
+    const CliRequestsSent *const hop = &work_state->hop;
     CliRequestsAnswer *const answer = &work_state->answer;
     const int taken = EMBED_CALL(cli_requests_err_msg_url_internal.address, CliRequestsErrMsgUrlCtx, .url = hop->url,
                                  .address = &work_state->address, .err_msg = args->err_msg);

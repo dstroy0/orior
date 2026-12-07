@@ -23,7 +23,7 @@ static void dap_places_closed(void)
 {
     for (unsigned int at = 0u; at < CLI_DAPS_MAX; at += 1u)
     {
-        CliDap *const dap = &g_cli_daps[at];
+        const CliDap *const dap = &g_cli_daps[at];
         if (!dap->reserved)
         {
             continue;
@@ -584,11 +584,18 @@ int cli_dap_request(const CliDapErrMsgCfg *args)
                       .err_msg = args->err_msg);
 }
 
+// One call of dap_complaint_read_job: the arguments, which the job reads
+typedef struct
+{
+    const CliDapCfg *args;
+} DapComplaintRead;
+
 // the job that puts the last line that the adapter wrote to its errors into the caller's line
 static void dap_complaint_read_job(void *context)
 {
-    // Explicit cast reads the context as the arguments of the read
-    const CliDapCfg *const args = (const CliDapCfg *)context;
+    // Explicit cast reads the context as the call that the job runs
+    const DapComplaintRead *const call = (const DapComplaintRead *)context;
+    const CliDapCfg *const args = call->args;
     unsigned long long end = args->dap->complaint_size;
     while ((end > 0ULL) &&
            (cellul.chr(&(CatenaFinitaCfg){
@@ -604,8 +611,9 @@ static void dap_complaint_read_job(void *context)
 
 void cli_dap_complaint(const CliDapCfg *args)
 {
-    // Explicit cast passes the arguments as the job's context, which the job reads and does not change
-    cli_job_ring_run(&args->dap->store, dap_complaint_read_job, (void *)args);
+    // the job reads the arguments through a record of the call, and so the arguments stay read only
+    DapComplaintRead call = {args};
+    cli_job_ring_run(&args->dap->store, dap_complaint_read_job, &call);
 }
 
 void cli_dap_end(const CliDapCtx *args)

@@ -108,7 +108,7 @@ typedef struct
 static void cli_jupyter_ref_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliKernelsJobJupyterRef *const call = (CliKernelsJobJupyterRef *)context;
+    const CliKernelsJobJupyterRef *const call = (const CliKernelsJobJupyterRef *)context;
     cli_jupyter_ref_run(call->args);
 }
 

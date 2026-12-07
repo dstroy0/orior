@@ -687,7 +687,7 @@ int branch_runs_existing(const DocumentBranchCtx *args)
 static void branch_role_read(const CliNameEachCfg *args)
 {
     const char *name = args->name;
-    CliStoredText *const one = (CliStoredText *)args->context;
+    const CliStoredText *const one = (const CliStoredText *)args->context;
     if (args->place < one->roles_capacity)
     {
         const unsigned int roles =

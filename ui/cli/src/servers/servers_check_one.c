@@ -199,7 +199,7 @@ typedef struct
 static void cli_servers_check_open_set_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliReceivedJobServersCheckOpenSet *const call = (CliReceivedJobServersCheckOpenSet *)context;
+    const CliReceivedJobServersCheckOpenSet *const call = (const CliReceivedJobServersCheckOpenSet *)context;
     cli_servers_check_open_set_run(call->args);
 }
 
@@ -273,7 +273,7 @@ typedef struct
 static void cli_servers_let_go_clear_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliReceivedJobServersLetGoClear *const call = (CliReceivedJobServersLetGoClear *)context;
+    const CliReceivedJobServersLetGoClear *const call = (const CliReceivedJobServersLetGoClear *)context;
     cli_servers_let_go_clear_run(call->args);
 }
 
@@ -306,7 +306,7 @@ typedef struct
 static void cli_servers_wake_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliReceivedJobServersWake *const call = (CliReceivedJobServersWake *)context;
+    const CliReceivedJobServersWake *const call = (const CliReceivedJobServersWake *)context;
     cli_servers_wake_run(call->args);
 }
 
@@ -378,7 +378,7 @@ typedef struct
 static void cli_servers_gathering_end_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliReceivedJobServersGatheringEnd *const call = (CliReceivedJobServersGatheringEnd *)context;
+    const CliReceivedJobServersGatheringEnd *const call = (const CliReceivedJobServersGatheringEnd *)context;
     cli_servers_gathering_end_run(call->args);
 }
 
@@ -464,7 +464,7 @@ typedef struct
 static void cli_servers_let_go_get_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliReceivedJobServersLetGoGet *const call = (CliReceivedJobServersLetGoGet *)context;
+    const CliReceivedJobServersLetGoGet *const call = (const CliReceivedJobServersLetGoGet *)context;
     cli_servers_let_go_get_run(call->args);
 }
 

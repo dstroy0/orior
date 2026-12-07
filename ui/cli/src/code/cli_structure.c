@@ -172,7 +172,7 @@ int cli_structure_lex(const CliStructureTextCtx *args)
             take = CLI_ALLOC_NAME;
         }
         // Explicit cast reads the byte as its code point
-        else if (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(character)}))
+        else if ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}))
         {
             take = CLI_ALLOC_NUMBER;
         }

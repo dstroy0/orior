@@ -728,7 +728,7 @@ typedef struct
 static void cli_lsp_files_let_go_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliFilesJobLspFilesLetGo *const call = (CliFilesJobLspFilesLetGo *)context;
+    const CliFilesJobLspFilesLetGo *const call = (const CliFilesJobLspFilesLetGo *)context;
     cli_lsp_files_let_go_run(call->args);
 }
 

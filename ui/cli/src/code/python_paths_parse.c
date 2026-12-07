@@ -269,7 +269,7 @@ static unsigned int cli_primary(CliPy *py)
     }
     unsigned int start = 0u;
     // Explicit cast reads the byte as its code point
-    if (((character) < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(character)}))
+    if ((character < 0x80u) && ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)character}))
     {
         EMBED_CALL(cli_word, PythonPathsParseCtx, .py = py, .start = &start);
         long long number = 0LL;

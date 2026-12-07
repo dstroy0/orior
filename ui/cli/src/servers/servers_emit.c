@@ -556,7 +556,7 @@ typedef struct
 static void emit_items_position_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliStoresJobEmitItemsPosition *const call = (CliStoresJobEmitItemsPosition *)context;
+    const CliStoresJobEmitItemsPosition *const call = (const CliStoresJobEmitItemsPosition *)context;
     emit_items_position_run(call->args);
 }
 

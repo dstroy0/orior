@@ -367,7 +367,7 @@ typedef struct
 static void cli_servers_check_set_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliQueueJobServersCheckSet *const call = (CliQueueJobServersCheckSet *)context;
+    const CliQueueJobServersCheckSet *const call = (const CliQueueJobServersCheckSet *)context;
     cli_servers_check_set_run(call->args);
 }
 
@@ -399,7 +399,7 @@ typedef struct
 static void cli_servers_check_count_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliQueueJobServersCheckCount *const call = (CliQueueJobServersCheckCount *)context;
+    const CliQueueJobServersCheckCount *const call = (const CliQueueJobServersCheckCount *)context;
     cli_servers_check_count_run(call->args);
 }
 

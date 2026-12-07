@@ -437,7 +437,7 @@ typedef struct
     CliEffect *effect;
     const char *path;
     CliEffectSifted *sifted;
-    const unsigned char *mask;
+    const unsigned char *marked;
     CliLeafRead *read;
     CliDeclared each;
     void *context;
@@ -544,7 +544,7 @@ static void effect_sift_declaring(const CliDeclaredCfg *args)
     }
 }
 
-// the lines of the branch that `mask` marks, lexed alone and joined in one copy, into `read`. Each leaf's bytes and
+// the lines of the branch that `marked` marks, lexed alone and joined in one copy, into `read`. Each leaf's bytes and
 // line are those of the branch it is in, and the code passes each declaration to `each` at its line. With
 // `sifted->declares` set, each line that declares a name that the walk sifts for gets a mark. Returns 1, or 0 where the
 // cells or the grammar refused them
@@ -555,7 +555,7 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     unsigned long long bytes = 1ULL;
     for (unsigned int line = 0u; line < sifted->lines; line += 1u)
     {
-        if (args->mask[line] != 0u)
+        if (args->marked[line] != 0u)
         {
             count += 1u;
             bytes += sifted->start[line + 1u] - sifted->start[line];
@@ -577,7 +577,7 @@ EMBED_INLINE int effect_sift_lex(const EffectSiftCtx *args)
     unsigned int placed = 0u;
     for (unsigned int line = 0u; leaved && (line < sifted->lines); line += 1u)
     {
-        if (args->mask[line] == 0u)
+        if (args->marked[line] == 0u)
         {
             continue;
         }
@@ -638,7 +638,7 @@ EMBED_INLINE unsigned int effect_sift_statement_end(const EffectSiftCtx *args)
         unsigned char *const declares = sifted->declares;
         sifted->declares = NULL;
         const int lexed = EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = args->effect, .path = args->path,
-                                     .sifted = sifted, .mask = window, .read = &read, .each = NULL, .context = NULL);
+                                     .sifted = sifted, .marked = window, .read = &read, .each = NULL, .context = NULL);
         sifted->declares = declares;
         unsigned int depth = 0u;
         int body = 0;
@@ -792,7 +792,7 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     CliLeafRead found;
     leaved =
         leaved && EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
-                             .mask = sifted.named, .read = &found, .each = NULL, .context = NULL);
+                             .marked = sifted.named, .read = &found, .each = NULL, .context = NULL);
     if (leaved)
     {
         g_platform_guard->buf_release(found.leaf, g_cli_leaves_owner);
@@ -812,7 +812,7 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     sifted.declares = NULL;
     leaved =
         leaved && EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
-                             .mask = taken, .read = args->read, .each = args->each, .context = args->context);
+                             .marked = taken, .read = args->read, .each = args->each, .context = args->context);
     sifted.declares = declares;
     EMBED_CALL(effect_sift_index_free, EffectSiftCtx, .sifted = &sifted);
     return leaved;
@@ -839,8 +839,9 @@ EMBED_INLINE void effect_sift_view_names(const EffectSiftCtx *args)
     unsigned char *const declares = sifted.declares;
     sifted.declares = NULL;
     CliLeafRead read;
-    const int lexed = EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path,
-                                 .sifted = &sifted, .mask = sifted.taken, .read = &read, .each = NULL, .context = NULL);
+    const int lexed =
+        EMBED_CALL(effect_sift_lex, EffectSiftCtx, .effect = effect, .path = args->path, .sifted = &sifted,
+                   .marked = sifted.taken, .read = &read, .each = NULL, .context = NULL);
     sifted.declares = declares;
     const unsigned long long named = CLI_LEAF_NAME | CLI_LEAF_TYPE;
     const unsigned long long passed = CLI_LEAF_DECLARES | CLI_LEAF_STRING | CLI_LEAF_COMMENT;
@@ -957,7 +958,7 @@ typedef struct
 static void cli_effect_find_job(void *context)
 {
     // Explicit cast reads the context as the call that the job runs
-    CliTreeJobEffectFind *const call = (CliTreeJobEffectFind *)context;
+    const CliTreeJobEffectFind *const call = (const CliTreeJobEffectFind *)context;
     cli_effect_find_run(call->args);
 }
 

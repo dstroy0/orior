@@ -499,7 +499,7 @@ static int at_terminal_run_with(const CliAtTerminalCommandCfg *args, int *none)
     CliItem node;
     const int windows =
         cli_chain_item(&(CliCommandsMenuCfg){.word_text = args->command, .item = &node}) && !node.terminal;
-    cli_message_put(&(CliMessageCfg){.id = (windows) ? "at-terminal.runs-window" : "at-terminal.no-part-imp",
+    cli_message_put(&(CliMessageCfg){.id = windows ? "at-terminal.runs-window" : "at-terminal.no-part-imp",
                                      .out = err_msg,
                                      .names = (const char *const[]){"command"},
                                      .values = (const char *const[]){args->command},

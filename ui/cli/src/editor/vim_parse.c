@@ -62,8 +62,8 @@ EMBED_INLINE unsigned long long parse_count(const VimParseCtx *args)
     unsigned long long count = 0ULL;
     // Explicit cast reads the byte as its code point
     while ((tokens->at < tokens->count) &&
-           (((tokens->token[tokens->at]) < 0x80u) &&
-            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)(tokens->token[tokens->at])})) &&
+           ((tokens->token[tokens->at] < 0x80u) &&
+            ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)tokens->token[tokens->at]})) &&
            ((count != 0ULL) || (tokens->token[tokens->at] != '0')))
     {
         count = (count * 10ULL) + (unsigned long long)(tokens->token[tokens->at] - '0');

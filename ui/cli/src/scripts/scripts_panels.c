@@ -255,7 +255,7 @@ unsigned int cli_scripts_panels_displayed(void)
 // the job of a choice: the panel `at` on display, where it shows
 static void panels_choose_job(void *context)
 {
-    ScriptsPanelsJob *const job = context;
+    const ScriptsPanelsJob *const job = context;
     if ((job->args->at < s_panel_count) && (job->args->at != s_displayed))
     {
         s_displayed = job->args->at;

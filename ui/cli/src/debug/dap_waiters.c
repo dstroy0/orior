@@ -41,11 +41,18 @@ int cli_dap_answer(const CliDapErrMsgCommandSeqCfg *args)
     return call.result;
 }
 
+// One call of cli_dap_forgotten_job: the arguments, which the job reads
+typedef struct
+{
+    const CliDapErrMsgCommandSeqCfg *args;
+} DapForgotten;
+
 // the job of cli_dap_forgotten, run by the thread that holds the claim of the store of the adapter
 static void cli_dap_forgotten_job(void *context)
 {
-    // Explicit cast reads the context as the arguments of the call
-    const CliDapErrMsgCommandSeqCfg *const args = (const CliDapErrMsgCommandSeqCfg *)context;
+    // Explicit cast reads the context as the call that the job runs
+    const DapForgotten *const call = (const DapForgotten *)context;
+    const CliDapErrMsgCommandSeqCfg *const args = call->args;
     for (unsigned int at = 0u; at < CLI_DAP_WAITERS; at += 1u)
     {
         if ((args->dap->waiters[at].state != CLI_DAP_WAIT_NONE) && (args->dap->waiters[at].seq == args->seq))
@@ -59,6 +66,7 @@ static void cli_dap_forgotten_job(void *context)
 
 void cli_dap_forgotten(const CliDapErrMsgCommandSeqCfg *args)
 {
-    // Explicit cast passes the arguments as the job's context, which the job reads and does not change
-    cli_job_ring_run(&args->dap->store, cli_dap_forgotten_job, (void *)args);
+    // the job reads the arguments through a record of the call, and so the arguments stay read only
+    DapForgotten call = {args};
+    cli_job_ring_run(&args->dap->store, cli_dap_forgotten_job, &call);
 }

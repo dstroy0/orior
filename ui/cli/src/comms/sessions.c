@@ -821,7 +821,7 @@ EMBED_INLINE int session_gathered(const SessionsOpCtx *args)
     // a session on this machine: the answer of its job, whole once the job raised its flag
     if (session->local != 0u)
     {
-        SessionsLocal *const local = &s_local[session->local - 1u];
+        const SessionsLocal *const local = &s_local[session->local - 1u];
         if (EMBED_ATOMIC_LOAD(&local->answered) == 0u)
         {
             return 0;

@@ -815,7 +815,7 @@ void panels_completion_rank(const PanelsCtx *args)
         }
     }
     s_ranking = list;
-    EMBED_CALL(cli_sort, CliSortCfg, .base = ranked, .count = head.count, .size = sizeof(*ranked),
+    EMBED_CALL(cli_sort, CliSortCfg, .base = ranked, .count = head.count, .size = sizeof(ranked[0]),
                .order = panels_item_order);
     s_ranking = NULL;
     head.chosen = 0u;
@@ -831,7 +831,7 @@ void panels_completion_rank(const PanelsCtx *args)
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list,
                                                                       .offset = offsetof(PanelsCompletion, ranked),
                                                                       .src = ranked,
-                                                                      .bytes = head.count * sizeof(*ranked)});
+                                                                      .bytes = head.count * sizeof(ranked[0])});
     }
     (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){.cell = list, .src = &head, .bytes = sizeof(head)});
 }

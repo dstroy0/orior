@@ -100,8 +100,7 @@ int cli_symbols_score(const CliSymbolsQueryCfg *args)
              EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_LOWER, .character = before));
         // Explicit cast reads the byte as its code point
         const unsigned int folded =
-            (((character) < 0x80u) ? (unsigned int)ascii.lower(&(AsciiCfg){.byte = (embed_u8)(character)})
-                                   : (character));
+            ((character < 0x80u) ? (unsigned int)ascii.lower(&(AsciiCfg){.byte = (embed_u8)character}) : character);
         if (starts &&
             (EMBED_CALL(regexp_character.property, RegexpLetterCfg, .property = REGEXP_CHARACTER,
                         .character = folded) ||
