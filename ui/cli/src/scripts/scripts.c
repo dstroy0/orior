@@ -693,8 +693,10 @@ int cli_scripts_ask(const CliScriptsCfg *args)
                .event = CLI_OVERSEER_ANSWERED);
     // An ask past its seconds ends the host at once, as the overseer's tick ends a host past a limit. The tick cannot
     // do it, because the end of the wait clears the ask. The place goes free first, because the system can report the
-    // process's end late. Thus the next ask starts the host again and does not find the ended one
-    if (!answered && answer.timed_out)
+    // process's end late. Thus the next ask starts the host again and does not find the ended one.
+    //
+    // A host that ends during its ask, as Node ends a host past its memory, takes the same end and the same notice
+    if (!answered && (answer.timed_out || !EMBED_CALL(cli_lsp_context.alive, CliLspContextCfg, .lsp = lsp)))
     {
         ScriptsHostsJob taken = {.at = at, .lsp = lsp};
         cli_job_ring_run(&s_hosts_jobs, hosts_ended_job, &taken);

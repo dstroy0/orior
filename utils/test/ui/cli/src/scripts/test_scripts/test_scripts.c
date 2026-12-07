@@ -23,6 +23,7 @@
 // A host past its memory ends, and the next ask starts it again. An ask past its seconds ends the host, and the next
 // ask starts it again. A quiet stops the host
 #include "ui/cli/src/command_line/callback_cfg.h"
+#include "ui/cli/src/command_line/command_line.h"
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/programs/executables.h"
 #include "ui/cli/src/scripts/scripts.h"
@@ -171,6 +172,31 @@ static int plugin_asked(const char *id, const char *name, const char *value)
 static int counter_asked(const char *name, const char *value)
 {
     return plugin_asked("counter", name, value);
+}
+
+// the notices at rest: Focus off, and the notice that the status bar shows taken away
+static void notices_rested(void)
+{
+    cli_notices_focus(&(CliNoticesCfg){.on = 0});
+    (void)cli_notices_step();
+    if (cli_notice_displayed(&(CliNoticesCfg){.text_out = NULL}))
+    {
+        cli_notices_press(&(CliNoticesCfg){.part = CLI_NOTICES_PRESS_NOTICE});
+    }
+}
+
+// whether the status bar shows the notice of the end of the host of plugin `id`, once the notices that wait show
+static int ended_shown(const char *id)
+{
+    (void)cli_notices_step();
+    char ended[CLI_NAME_MAX_LEN + 16u];
+    VerbaLinea line = {ended, sizeof(ended), 0ULL};
+    mmgr_line_put(&line, id);
+    mmgr_line_put(&line, " ended: ");
+    (void)mmgr_line_finish(&line);
+    char notice[CLI_PATH_MAX_LEN] = "";
+    return cli_notice_displayed(&(CliNoticesCfg){.text_out = notice}) &&
+           cellul.starts(&(CatenaFinitaCfg){.src = notice, .other = ended, .cap = CLI_POOL_BYTES});
 }
 
 static void scripts_set_up(void)
@@ -358,7 +384,9 @@ void test_a_command_gets_the_fields_of_its_ask_and_an_empty_object_where_the_ask
 
 void test_a_host_past_its_memory_ends_and_the_next_ask_starts_it_again(void)
 {
+    notices_rested();
     TEST_ASSERT_FALSE(counter_asked("grow", "null"));
+    TEST_ASSERT_TRUE_MESSAGE(ended_shown("counter"), "the end of the host past its memory shows its notice");
     TEST_ASSERT_TRUE_MESSAGE(counter_asked("count", "1"), s_why);
     TEST_ASSERT_EQUAL_STRING("{\"count\":5}", s_answer);
 }
@@ -367,7 +395,9 @@ void test_an_ask_past_its_seconds_ends_the_host_and_the_next_ask_starts_it_again
 {
     TEST_ASSERT_TRUE_MESSAGE(plugin_asked("stuck", "asks", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("1", s_answer);
+    notices_rested();
     TEST_ASSERT_FALSE(plugin_asked("stuck", "hang", "null"));
+    TEST_ASSERT_TRUE_MESSAGE(ended_shown("stuck"), "the end of the host past its seconds shows its notice");
     TEST_ASSERT_TRUE_MESSAGE(plugin_asked("stuck", "asks", "null"), s_why);
     TEST_ASSERT_EQUAL_STRING("1", s_answer);
 }
