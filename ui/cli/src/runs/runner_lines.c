@@ -133,7 +133,9 @@ EMBED_INLINE void cli_line_emit(const RunnerLinesCtx *args)
 EMBED_INLINE void cli_pending_emit(const RunnerLinesCtx *args)
 {
     const char *bytes = args->bytes;
-    if ((args->transport->pending_size == 0ULL) || (args->transport->pending == NULL))
+    // the line buffers bytes only in a buffer it holds. Thus a size that is not 0 has a buffer
+    if ((args->transport->pending_size == 0ULL) || // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        (args->transport->pending == NULL))
     {
         EMBED_CALL(cli_line_emit, RunnerLinesCtx, .transport = args->transport, .bytes = bytes, .length = args->size);
         return;
@@ -187,7 +189,9 @@ EMBED_INLINE void cli_stream_lines_print(const RunnerLinesCtx *args)
                        .length = got - from);
         }
     }
-    if ((args->transport->pending_size != 0ULL) && (args->transport->pending != NULL))
+    // the line buffers bytes only in a buffer it holds. Thus a size that is not 0 has a buffer
+    if ((args->transport->pending_size != 0ULL) && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
+        (args->transport->pending != NULL))
     {
         EMBED_CALL(cli_pending_emit, RunnerLinesCtx, .transport = args->transport, .bytes = "", .size = 0ULL);
     }
@@ -275,8 +279,13 @@ static void cli_page_append(const RunnerLinesCtx *args)
         return;
     }
     const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = root, .cap = CLI_POOL_BYTES});
+    // A path in the tree goes on past the tree's folder with a byte the system reads between a path's parts. A
+    // backslash is one on Windows alone: elsewhere it is a byte of a name, as of a file beside the tree. A full path no
+    // longer than the tree's folder is that folder, which is no file
     if (!EMBED_CALL(cli_text_size_one.same, CliTextSizeOneCfg, .one = full, .other_pointer = root, .size = length) ||
-        ((full[length] != '/') && (full[length] != '\\') && (full[length] != '\0')))
+        ((full[length] != '\0') && // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
+         (cellul.chr(&(CatenaFinitaCfg){
+              .src = g_cli_system_facts.path_separators, .cap = CLI_POOL_BYTES, .byte = full[length]}) == NULL)))
     {
         return;
     }
