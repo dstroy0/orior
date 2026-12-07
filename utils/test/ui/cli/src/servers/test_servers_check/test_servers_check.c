@@ -519,11 +519,13 @@ void test_files_that_wait_while_the_check_stops_are_not_checked(void)
     static const char *const s_paths[8] = {"a.py", "b.py", "c.py", "d.py", "e.py", "f.py", "g.py", "h.py"};
     pushed(s_paths, 8u);
     TEST_ASSERT_TRUE(cli_servers_checking());
-    // the sink set wakes no checker. The stop that follows wakes them all with somewhere to report. They drop the
-    // eight files the stop left stale, and give their references back
+    // The stop leaves the eight files stale while the checkers have nowhere to report. Thus no checker checks one,
+    // awake or not. The sink set after it wakes no checker. A push of nothing, with three files in the ring, wakes them
+    // all. They drop the stale files, and give their references back
+    cli_servers_stop_check();
     EMBED_CALL(cli_servers_sink_internal.check_set, CliServersSinkCtx, .on = 1, .sink = &s_check_sink, .done = 0ULL,
                .total = 2ULL);
-    cli_servers_stop_check();
+    pushed(NULL, 0u);
     for (unsigned long long tries = 0ULL; (EMBED_ATOMIC_ADD_32(&s_unrefs, 0u) < 8u) && (tries < 50000000ULL);
          tries += 1ULL)
     {
