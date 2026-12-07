@@ -593,6 +593,12 @@ void test_a_check_on_with_no_tree_or_no_sink_finds_lists_and_changes_nothing(voi
                .total = 0ULL);
     TEST_ASSERT_TRUE(EMBED_CALL(cli_servers_check_allocs, CliServersPathLspCtx, .path = "a.py", .lsp = s_server));
     TEST_ASSERT_TRUE(checked_by_now(1u));
+    // the checker reports the file after it counts it checked: the report comes in before the case goes on
+    for (unsigned long long tries = 0ULL; (moves_now() < 1u) && (tries < 50000000ULL); tries += 1ULL)
+    {
+        platform_thread_yield();
+    }
+    TEST_ASSERT_EQUAL_UINT(1u, moves_now());
     unsigned long long size = 1ULL;
     TEST_ASSERT_NULL(EMBED_CALL(cli_servers_root_size_internal.check_tree_files, CliServersRootSizeCtx, .root = "",
                                 .size_pointer = &size));
