@@ -239,32 +239,44 @@ function decoded(text) {
   });
 }
 
+// The text with every tag taken out. One pass can join the parts of two tags into a new one. Thus the call takes them
+// out again until the text holds none.
+function tagsStripped(text) {
+  let before = "";
+  let after = text;
+  while (after !== before) {
+    before = after;
+    after = before.replace(/<[^>]*>/g, "");
+  }
+  return after;
+}
+
 // The rows of an HTML text, as the server describes a rule. A heading gives a heading row, a paragraph or an item of
 // a list gives prose, and a line of code gives a row. The tags go, and the entities become their characters.
 function htmlRows(html) {
   const code = [];
   let text = String(html ?? "").replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (whole, inner) => {
     code.push(inner);
-    return `\n\u0000${code.length - 1}\u0000\n`;
+    return `\n\uE000${code.length - 1}\uE000\n`;
   });
   text = text
     .replace(/[ \t\r\n]+/g, " ")
-    .replace(/\n?\u0000(\d+)\u0000\n?/g, "\n\u0000$1\u0000\n")
-    .replace(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi, "\n\u0001$1\n")
+    .replace(/\n?\uE000(\d+)\uE000\n?/g, "\n\uE000$1\uE000\n")
+    .replace(/<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi, "\n\uE001$1\n")
     .replace(/<li\b[^>]*>/gi, "\n- ")
-    .replace(/<\/?(?:p|div|br|ul|ol|li|tr|table|section|main|blockquote)\b[^>]*>/gi, "\n")
-    .replace(/<[^>]*>/g, "");
+    .replace(/<\/?(?:p|div|br|ul|ol|li|tr|table|section|main|blockquote)\b[^>]*>/gi, "\n");
+  text = tagsStripped(text);
   const rows = [];
   for (const piece of text.split("\n")) {
     const kept = piece.trim();
-    const place = /^\u0000(\d+)\u0000$/.exec(kept);
+    const place = /^\uE000(\d+)\uE000$/.exec(kept);
     if (place) {
-      const lines = decoded(code[Number(place[1])].replace(/<[^>]*>/g, "")).split(/\r?\n/);
+      const lines = decoded(tagsStripped(code[Number(place[1])])).split(/\r?\n/);
       while (lines.length && !lines[lines.length - 1].trim()) {
         lines.pop();
       }
       rows.push(...lines.map((one) => heading("", one.replaceAll("\t", "    "))));
-    } else if (kept.startsWith("\u0001")) {
+    } else if (kept.startsWith("\uE001")) {
       rows.push(heading(decoded(kept.slice(1)).trim()));
     } else if (kept) {
       rows.push(...prose(decoded(kept)));
