@@ -3,6 +3,8 @@
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/editor/document.h"
+#include "ui/cli/src/notebooks/jupyter.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
 #include "ui/cli/src/notebooks/zmtp.h"
@@ -15,6 +17,15 @@ extern void test_the_tools_and_the_kernel_box_with_no_kernel(void);
 extern void test_the_kernels_the_machine_has_are_a_row_each(void);
 extern void test_a_code_cell_runs_on_a_kernel_started_for_it(void);
 extern void test_restart_and_stop_leave_no_cell_running(void);
+extern void test_specs_past_their_cell_are_written_again_into_one_twice_as_large(void);
+extern void test_a_cell_that_the_pool_refuses_leaves_no_kernel_row(void);
+extern void test_a_kernel_is_picked_by_its_name_or_its_place_or_says_why_not(void);
+extern void test_each_call_on_a_key_with_no_notebook_does_nothing(void);
+extern void test_a_run_of_a_cell_that_is_not_there_or_not_code(void);
+extern void test_a_cell_with_no_kernel_of_its_language_does_not_run(void);
+extern void test_a_cell_whose_text_or_send_fails_does_not_run(void);
+extern void test_a_restart_or_an_end_with_no_notebook_or_no_kernel(void);
+extern void test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not(void);
 
 
 /*=======Mock Management=====*/
@@ -92,16 +103,43 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_restart_and_stop_leave_no_cell_running");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_specs_past_their_cell_are_written_again_into_one_twice_as_large");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_that_the_pool_refuses_leaves_no_kernel_row");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_kernel_is_picked_by_its_name_or_its_place_or_says_why_not");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_each_call_on_a_key_with_no_notebook_does_nothing");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_run_of_a_cell_that_is_not_there_or_not_code");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_with_no_kernel_of_its_language_does_not_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_cell_whose_text_or_send_fails_does_not_run");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_restart_or_an_end_with_no_notebook_or_no_kernel");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/notebooks/test_notebook_kernel/test_notebook_kernel.c");
-  run_test(test_the_tools_and_the_kernel_box_with_no_kernel, "test_the_tools_and_the_kernel_box_with_no_kernel", 134);
-  run_test(test_the_kernels_the_machine_has_are_a_row_each, "test_the_kernels_the_machine_has_are_a_row_each", 153);
-  run_test(test_a_code_cell_runs_on_a_kernel_started_for_it, "test_a_code_cell_runs_on_a_kernel_started_for_it", 174);
-  run_test(test_restart_and_stop_leave_no_cell_running, "test_restart_and_stop_leave_no_cell_running", 199);
+  run_test(test_the_tools_and_the_kernel_box_with_no_kernel, "test_the_tools_and_the_kernel_box_with_no_kernel", 306);
+  run_test(test_the_kernels_the_machine_has_are_a_row_each, "test_the_kernels_the_machine_has_are_a_row_each", 325);
+  run_test(test_a_code_cell_runs_on_a_kernel_started_for_it, "test_a_code_cell_runs_on_a_kernel_started_for_it", 346);
+  run_test(test_restart_and_stop_leave_no_cell_running, "test_restart_and_stop_leave_no_cell_running", 371);
+  run_test(test_specs_past_their_cell_are_written_again_into_one_twice_as_large, "test_specs_past_their_cell_are_written_again_into_one_twice_as_large", 433);
+  run_test(test_a_cell_that_the_pool_refuses_leaves_no_kernel_row, "test_a_cell_that_the_pool_refuses_leaves_no_kernel_row", 474);
+  run_test(test_a_kernel_is_picked_by_its_name_or_its_place_or_says_why_not, "test_a_kernel_is_picked_by_its_name_or_its_place_or_says_why_not", 487);
+  run_test(test_each_call_on_a_key_with_no_notebook_does_nothing, "test_each_call_on_a_key_with_no_notebook_does_nothing", 508);
+  run_test(test_a_run_of_a_cell_that_is_not_there_or_not_code, "test_a_run_of_a_cell_that_is_not_there_or_not_code", 527);
+  run_test(test_a_cell_with_no_kernel_of_its_language_does_not_run, "test_a_cell_with_no_kernel_of_its_language_does_not_run", 541);
+  run_test(test_a_cell_whose_text_or_send_fails_does_not_run, "test_a_cell_whose_text_or_send_fails_does_not_run", 563);
+  run_test(test_a_restart_or_an_end_with_no_notebook_or_no_kernel, "test_a_restart_or_an_end_with_no_notebook_or_no_kernel", 577);
+  run_test(test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not, "test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not", 604);
 
   return UNITY_END();
 }

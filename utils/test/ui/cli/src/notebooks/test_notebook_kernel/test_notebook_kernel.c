@@ -13,12 +13,162 @@
 // cell runs in order. The kernel restarts and stops, and no cell continues to run. The checks skip the cases on a live
 // kernel where the machine has no Python kernel
 #include "ui/cli/src/command_line/pool.h"
+#include "ui/cli/src/editor/document.h"
+#include "ui/cli/src/notebooks/jupyter.h"
 #include "ui/cli/src/notebooks/notebook_cells_internal.h"
 #include "ui/cli/src/notebooks/notebook_kernel.h"
 #include "ui/cli/src/notebooks/zmtp.h"
 #include "ui/query/src/query_internal.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 #include "utils/test/src/ui/cli/unit/support/notebook_model_unity.h"
+
+// ---- the stand-ins ----
+//
+// Each hands its call to the tree's own part unless the case says otherwise. Thus the cases of a live kernel run as
+// they would with none of them
+
+// the specs that the case gives, NULL for Jupyter's own, and the count of writes that run past their cell first
+static const char *s_specs;
+static unsigned int s_specs_past;
+static unsigned int s_specs_writes;
+
+static void specs_write_given(const CliJupyterOutCfg *args)
+{
+    s_specs_writes += 1u;
+    if (s_specs_writes <= s_specs_past)
+    {
+        while (mmgr_line_ok(args->out))
+        {
+            mmgr_line_ch(args->out, ' ');
+        }
+        return;
+    }
+    if (s_specs == NULL)
+    {
+        cli_jupyter_out.specs_write(args);
+        return;
+    }
+    mmgr_line_put(args->out, s_specs);
+}
+
+// whether the stand-in refuses the spec of a name, and whether it refuses a start
+static int s_spec_refused;
+static int s_start_refused;
+
+static int spec_by_name_given(const CliJupyterNameCfg *args)
+{
+    return !s_spec_refused && cli_jupyter_name.spec_by_name(args);
+}
+
+static CliKernel *start_given(const CliJupyterSpecCfg *args)
+{
+    if (s_start_refused)
+    {
+        mmgr_line_put(args->err_msg, "no start");
+        return NULL;
+    }
+    return cli_jupyter_spec.start(args);
+}
+
+// A kernel that the case puts in a model, which no call of Jupyter reaches. Its stop says that the code had to end its
+// process, and its release does nothing
+static _Alignas(16) unsigned char s_fake_bytes[64];
+#define FAKE_KERNEL ((CliKernel *)(void *)s_fake_bytes)
+
+static int stop_given(const CliJupyterErrMsgCfg *args)
+{
+    return (args->kernel == FAKE_KERNEL) ? 1 : cli_jupyter_err_msg.stop(args);
+}
+
+static void free_given(const CliJupyterErrMsgKernelFileCfg *args)
+{
+    if (args->kernel != FAKE_KERNEL)
+    {
+        cli_jupyter_err_msg_kernel_file.free(args);
+    }
+}
+
+static int interrupt_given(const CliJupyterErrMsgKernelFileCfg *args)
+{
+    return cli_jupyter_err_msg_kernel_file.interrupt(args);
+}
+
+// whether the kernel takes no code, and whether the document gives no text of a cell
+static int s_execute_refused;
+static int s_text_refused;
+
+static int execute_given(const CliJupyterErrMsgKernelLengthCfg *args)
+{
+    if (s_execute_refused)
+    {
+        mmgr_line_put(args->err_msg, "not sent");
+        return 0;
+    }
+    return cli_jupyter_err_msg_kernel_length.execute(args);
+}
+
+static int text_each_given(const CliDocumentKeyCfg *args)
+{
+    return !s_text_refused && cli_document_key.text_each(args);
+}
+
+// the temporary cell at count `s_refused` that the pool refuses, none where 0, and whether it refuses each movable cell
+static unsigned int s_refused;
+static unsigned int s_taken;
+static int s_movable_refused;
+static MinimumSecurityGuard s_guard;
+static const MinimumSecurityGuard *s_test_guard = &s_guard;
+
+static void *temporary_given(size_t size, const CellOwner *owner)
+{
+    s_taken += 1u;
+    return (s_taken == s_refused) ? NULL : g_platform_guard->temporary_buf_alloc(size, owner);
+}
+
+static const CarcerMovableEntry *movable_given(size_t size, const CellOwner *owner)
+{
+    return s_movable_refused ? NULL : g_platform_guard->movable_buf_alloc(size, owner);
+}
+
+static const CliJupyterOutNs s_test_out = {.specs_write = specs_write_given};
+static const CliJupyterNameNs s_test_name = {.spec_by_name = spec_by_name_given};
+static const CliJupyterSpecNsTable s_test_spec = {.start = start_given};
+static const CliJupyterErrMsgNs s_test_stop = {.stop = stop_given};
+static const CliJupyterErrMsgKernelFileNs s_test_file = {.free = free_given, .interrupt = interrupt_given};
+static const CliJupyterErrMsgKernelLengthNs s_test_execute = {.execute = execute_given};
+static const CliDocumentKeyNs s_test_document = {.text_each = text_each_given};
+
+#define cli_jupyter_out s_test_out
+#define cli_jupyter_name s_test_name
+#define cli_jupyter_spec s_test_spec
+#define cli_jupyter_err_msg s_test_stop
+#define cli_jupyter_err_msg_kernel_file s_test_file
+#define cli_jupyter_err_msg_kernel_length s_test_execute
+#define cli_document_key s_test_document
+#define g_platform_guard s_test_guard
+#include "ui/cli/src/notebooks/notebook_kernel.c"
+#undef cli_jupyter_out
+#undef cli_jupyter_name
+#undef cli_jupyter_spec
+#undef cli_jupyter_err_msg
+#undef cli_jupyter_err_msg_kernel_file
+#undef cli_jupyter_err_msg_kernel_length
+#undef cli_document_key
+#undef g_platform_guard
+
+// The kernels read again from `specs`, NULL for Jupyter's own. The cell of the rows read before goes back
+static void kernels_given(const char *specs)
+{
+    if (s_kernel_cell != NULL)
+    {
+        (void)g_platform_guard->movable_buf_release(s_kernel_cell, g_cli_notebook_open_owner);
+    }
+    s_kernel_cell = NULL;
+    s_kernels = 0u;
+    s_kernels_read = 0;
+    s_specs = specs;
+    s_specs_writes = 0u;
+}
 
 // the time that the checks wait for a run, and the pause between two steps, in milliseconds
 #define KERNEL_PATIENCE 60000ULL
@@ -47,11 +197,33 @@ void setUp(void)
 {
     cli_unity_begun();
     s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    s_why[0] = '\0';
+    s_guard = *g_platform_guard;
+    s_guard.temporary_buf_alloc = temporary_given;
+    s_guard.movable_buf_alloc = movable_given;
+    s_refused = 0u;
+    s_taken = 0u;
+    s_movable_refused = 0;
+    s_specs_past = 0u;
+    s_spec_refused = 0;
+    s_start_refused = 0;
+    s_execute_refused = 0;
+    s_text_refused = 0;
 }
 
 void tearDown(void)
 {
+    // a kernel that the case put in stays out of the close, which would stop it
+    CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "kernel:a");
+    if ((model != NULL) && (model->kernel == FAKE_KERNEL))
+    {
+        model->kernel = NULL;
+    }
     EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
+    if (s_specs != NULL)
+    {
+        kernels_given(NULL);
+    }
 }
 
 // the notebook `text` opened under kernel:a as a file of a folder of the suite's own: its model
@@ -225,4 +397,248 @@ void test_restart_and_stop_leave_no_cell_running(void)
     const char *const label = EMBED_CALL(cli_notebook_kernel_state.label, CliNotebookKernelStateCfg, .key = "kernel:a",
                                          .length_out = &length);
     CLI_TEST_ASSERT_TEXT("No kernel", label, length);
+}
+
+// ---- the kernels of specs that the case gives ----
+
+// Two kernels of Python, the second without ipykernel, and one of R with no shown name
+static const char s_specs_three[] =
+    "[{\"name\":\"k1\",\"display_name\":\"K One\",\"language\":\"python\"},"
+    "{\"name\":\"k2\",\"display_name\":\"K Two\",\"language\":\"python\",\"install\":\"pip install ipykernel\"},"
+    "{\"name\":\"bare\",\"language\":\"r\"}]";
+
+static unsigned int kernels_counted(void)
+{
+    return EMBED_CALL(cli_notebook_kernel_pick.kernels, CliNotebookKernelPickCfg, .key = "");
+}
+
+static int picked(const char *key, const char *name, unsigned int at)
+{
+    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    const int done = EMBED_CALL(cli_notebook_kernel_pick.pick, CliNotebookKernelPickCfg, .key = key, .name = name,
+                                .at = at, .err_msg = &s_err_msg);
+    (void)mmgr_line_finish(&s_err_msg);
+    return done;
+}
+
+static int ran(const char *key, unsigned int cell)
+{
+    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    const int done = EMBED_CALL(cli_notebook_kernel_run.run, CliNotebookKernelRunCfg, .key = key, .cell = cell,
+                                .err_msg = &s_err_msg);
+    (void)mmgr_line_finish(&s_err_msg);
+    return done;
+}
+
+void test_specs_past_their_cell_are_written_again_into_one_twice_as_large(void)
+{
+    kernels_given(s_specs_three);
+    s_specs_past = 1u;
+    TEST_ASSERT_EQUAL_UINT(3u, kernels_counted());
+    CliNotebookKernelRow row;
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = 1u, .row = &row));
+    TEST_ASSERT_TRUE(row.lacks);
+    TEST_ASSERT_EQUAL_STRING("pip install ipykernel", row.install);
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = 2u, .row = &row));
+    TEST_ASSERT_EQUAL_STRING("", row.display);
+    TEST_ASSERT_FALSE(row.lacks);
+    // a menu row of a kernel with no shown name shows its name
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_kernel_pick.menu, CliNotebookKernelPickCfg, .key = ""));
+    // specs past every cell of the tries give no kernel, and no menu
+    kernels_given(s_specs_three);
+    s_specs_past = KERNEL_SPECS_TRIES;
+    TEST_ASSERT_EQUAL_UINT(0u, kernels_counted());
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_pick.menu, CliNotebookKernelPickCfg, .key = ""));
+    // specs that are no JSON, or an empty list, give no kernel
+    s_specs_past = 0u;
+    kernels_given("not json");
+    TEST_ASSERT_EQUAL_UINT(0u, kernels_counted());
+    kernels_given("[]");
+    TEST_ASSERT_EQUAL_UINT(0u, kernels_counted());
+    // the row cuts a name past its field to the field
+    static char s_long[CLI_NAME_MAX_LEN * 2u];
+    VerbaLinea line = {s_long, sizeof(s_long), 0ULL};
+    mmgr_line_put(&line, "[{\"name\":\"");
+    for (unsigned int at = 0u; at < CLI_NAME_MAX_LEN + 8u; at += 1u)
+    {
+        mmgr_line_ch(&line, 'n');
+    }
+    mmgr_line_put(&line, "\",\"language\":\"python\"}]");
+    TEST_ASSERT_NOT_EQUAL_UINT64(0ULL, mmgr_line_finish(&line));
+    kernels_given(s_long);
+    TEST_ASSERT_EQUAL_UINT(1u, kernels_counted());
+    TEST_ASSERT_TRUE(EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = 0u, .row = &row));
+    TEST_ASSERT_EQUAL_UINT64(CLI_NAME_MAX_LEN - 1u, CLI_UNITY_LENGTH(row.name));
+}
+
+void test_a_cell_that_the_pool_refuses_leaves_no_kernel_row(void)
+{
+    // the specs' cell, then the cell that the rows go into first, then the kernels' own cell
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        kernels_given(s_specs_three);
+        s_taken = 0u;
+        s_refused = (at < 2u) ? (at + 1u) : 0u;
+        s_movable_refused = (at == 2u);
+        TEST_ASSERT_EQUAL_UINT(0u, kernels_counted());
+    }
+}
+
+void test_a_kernel_is_picked_by_its_name_or_its_place_or_says_why_not(void)
+{
+    (void)opened(s_notebook);
+    kernels_given(s_specs_three);
+    TEST_ASSERT_FALSE(picked("kernel:none", "k1", 0u));
+    TEST_ASSERT_EQUAL_STRING("no notebook is open under kernel:none", s_why);
+    TEST_ASSERT_FALSE(picked("kernel:a", "nope", 99u));
+    TEST_ASSERT_EQUAL_STRING("no such kernel is on this machine", s_why);
+    TEST_ASSERT_FALSE(picked("kernel:a", "k2", 0u));
+    TEST_ASSERT_EQUAL_STRING("K Two lacks ipykernel, which this line installs: pip install ipykernel", s_why);
+    s_spec_refused = 1;
+    TEST_ASSERT_FALSE(picked("kernel:a", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("no kernel's spec reads as k1", s_why);
+    // the cell of the spec that the pool refuses
+    s_spec_refused = 0;
+    s_taken = 0u;
+    s_refused = 1u;
+    TEST_ASSERT_FALSE(picked("kernel:a", NULL, 0u));
+    TEST_ASSERT_EQUAL_STRING("no kernel's spec reads as k1", s_why);
+}
+
+void test_each_call_on_a_key_with_no_notebook_does_nothing(void)
+{
+    unsigned long long length = 0ULL;
+    const char *const label = EMBED_CALL(cli_notebook_kernel_state.label, CliNotebookKernelStateCfg,
+                                         .key = "kernel:none", .length_out = &length);
+    CLI_TEST_ASSERT_TEXT("No kernel", label, length);
+    TEST_ASSERT_EQUAL_UINT(
+        0u, EMBED_CALL(cli_notebook_kernel_state.tools, CliNotebookKernelStateCfg, .key = "kernel:none"));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_run.run_all, CliNotebookKernelRunCfg, .key = "kernel:none",
+                                 .err_msg = &s_err_msg));
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_run.restart_run_all, CliNotebookKernelRunCfg, .key = "kernel:none",
+                                 .err_msg = &s_err_msg));
+    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_stop.interrupt, CliNotebookKernelStopCfg, .key = "kernel:none",
+                                 .err_msg = &s_err_msg));
+    (void)mmgr_line_finish(&s_err_msg);
+    TEST_ASSERT_EQUAL_STRING("no kernel runs for kernel:none", s_why);
+}
+
+void test_a_run_of_a_cell_that_is_not_there_or_not_code(void)
+{
+    TEST_ASSERT_FALSE(ran("kernel:none", 0u));
+    TEST_ASSERT_EQUAL_STRING("no such cell is open under kernel:none", s_why);
+    CliNotebookModel *const model = opened(s_notebook);
+    TEST_ASSERT_FALSE(ran("kernel:a", 99u));
+    TEST_ASSERT_EQUAL_STRING("no such cell is open under kernel:a", s_why);
+    // a markdown cell runs as nothing, and one in focus loses it
+    TEST_ASSERT_TRUE(ran("kernel:a", 1u));
+    model->focused = 1u;
+    TEST_ASSERT_TRUE(ran("kernel:a", 1u));
+    TEST_ASSERT_NULL(model->kernel);
+}
+
+void test_a_cell_with_no_kernel_of_its_language_does_not_run(void)
+{
+    (void)opened(s_notebook);
+    kernels_given("[{\"name\":\"bare\",\"language\":\"r\"}]");
+    TEST_ASSERT_FALSE(ran("kernel:a", 0u));
+    TEST_ASSERT_EQUAL_STRING("no kernel on this machine runs python", s_why);
+    // The notebook names python3, which none is. The first of Python that lacks nothing then starts, or says why not. A
+    // kernel that lacks ipykernel comes first and the search passes it
+    kernels_given("[{\"name\":\"k2\",\"language\":\"python\",\"install\":\"pip install ipykernel\"},"
+                  "{\"name\":\"k1\",\"language\":\"python\"}]");
+    s_spec_refused = 1;
+    TEST_ASSERT_FALSE(ran("kernel:a", 0u));
+    TEST_ASSERT_EQUAL_STRING("no kernel's spec reads as k1", s_why);
+    // a notebook that names no kernel takes the first of its language
+    EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
+    const CliNotebookModel *const unnamed =
+        opened("{\"cells\":[{\"cell_type\":\"code\",\"execution_count\":null,\"metadata\":{},\"outputs\":[],"
+               "\"source\":[\"1\"]}],\"metadata\":{},\"nbformat\":4,\"nbformat_minor\":5}\n");
+    TEST_ASSERT_EQUAL_CHAR('\0', unnamed->kernel_name[0]);
+    TEST_ASSERT_FALSE(ran("kernel:a", 0u));
+}
+
+void test_a_cell_whose_text_or_send_fails_does_not_run(void)
+{
+    CliNotebookModel *const model = opened(s_notebook);
+    model->kernel = FAKE_KERNEL;
+    s_text_refused = 1;
+    TEST_ASSERT_FALSE(ran("kernel:a", 0u));
+    TEST_ASSERT_EQUAL_STRING("cannot read the text of the cell", s_why);
+    s_text_refused = 0;
+    s_execute_refused = 1;
+    TEST_ASSERT_FALSE(ran("kernel:a", 0u));
+    CLI_TEST_ASSERT_CONTAINS("not sent", s_why);
+    TEST_ASSERT_EQUAL_INT(0, notebook_cell_at(model, 0u).running);
+}
+
+void test_a_restart_or_an_end_with_no_notebook_or_no_kernel(void)
+{
+    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = "kernel:none",
+                                 .err_msg = &s_err_msg));
+    (void)mmgr_line_finish(&s_err_msg);
+    TEST_ASSERT_EQUAL_STRING("no notebook is open under kernel:none", s_why);
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "kernel:none",
+                                 .err_msg = &s_err_msg));
+    CliNotebookModel *const model = opened(s_notebook);
+    // A restart with no kernel stops none, and its start fails here. The cell of the cells gone since the last run goes
+    // back with the restart
+    kernels_given(s_specs_three);
+    s_spec_refused = 1;
+    model->gone_cell = g_platform_guard->movable_buf_alloc(64u, g_cli_notebook_open_owner);
+    model->gone_count = 1u;
+    TEST_ASSERT_NOT_NULL(model->gone_cell);
+    s_err_msg = (VerbaLinea){s_why, sizeof(s_why), 0ULL};
+    TEST_ASSERT_FALSE(EMBED_CALL(cli_notebook_kernel_stop.restart, CliNotebookKernelStopCfg, .key = "kernel:a",
+                                 .err_msg = &s_err_msg));
+    // the code ends a kernel that did not stop when asked, and says so
+    model->kernel = FAKE_KERNEL;
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "kernel:a", .err_msg = &s_err_msg));
+    TEST_ASSERT_NULL(model->kernel);
+}
+
+void test_a_kernel_picked_starts_in_its_notebooks_folder_or_says_why_not(void)
+{
+    if (!python_found())
+    {
+        TEST_IGNORE_MESSAGE("no Python kernel on this machine");
+    }
+    CliNotebookKernelRow row;
+    unsigned int python = 0u;
+    while (!EMBED_CALL(cli_notebook_kernel_pick.kernel, CliNotebookKernelPickCfg, .at = python, .row = &row) ||
+           row.lacks || !cellul.eq(&(CatenaFinitaCfg){.src = row.language, .other = "python", .cap = CLI_NAME_MAX_LEN}))
+    {
+        python += 1u;
+    }
+    // a notebook whose path parts are `\` starts its kernel in the folder before the last
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "kernel:a",
+                                        .path = "sub\\run.ipynb", .text = s_notebook,
+                                        .size = CLI_UNITY_LENGTH(s_notebook), .err_msg = &s_err_msg));
+    s_start_refused = 1;
+    TEST_ASSERT_FALSE(picked("kernel:a", row.name, 0u));
+    CLI_TEST_ASSERT_CONTAINS("no start", s_why);
+    EMBED_CALL(cli_notebook_cells_open.close, CliNotebookCellsOpenCfg, .key = "kernel:a");
+    // a notebook with no folder in its path starts its kernel in the working folder
+    TEST_ASSERT_EQUAL_INT(1, EMBED_CALL(cli_notebook_cells_open.open, CliNotebookCellsOpenCfg, .key = "kernel:a",
+                                        .path = "run.ipynb", .text = s_notebook, .size = CLI_UNITY_LENGTH(s_notebook),
+                                        .err_msg = &s_err_msg));
+    CliNotebookModel *const model = EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = "kernel:a");
+    TEST_ASSERT_FALSE(picked("kernel:a", row.name, 0u));
+    CLI_TEST_ASSERT_CONTAINS("no start", s_why);
+    TEST_ASSERT_NULL(model->kernel);
+    s_start_refused = 0;
+    TEST_ASSERT_TRUE(picked("kernel:a", row.name, 0u));
+    TEST_ASSERT_NOT_NULL(model->kernel);
+    TEST_ASSERT_TRUE(model->dirty);
+    unsigned long long length = 0ULL;
+    const char *const label = EMBED_CALL(cli_notebook_kernel_state.label, CliNotebookKernelStateCfg, .key = "kernel:a",
+                                         .length_out = &length);
+    TEST_ASSERT_TRUE(length > 0ULL);
+    (void)label;
+    TEST_ASSERT_TRUE(
+        EMBED_CALL(cli_notebook_kernel_stop.stop, CliNotebookKernelStopCfg, .key = "kernel:a", .err_msg = &s_err_msg));
 }
