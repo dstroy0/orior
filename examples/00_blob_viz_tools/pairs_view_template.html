@@ -123,8 +123,8 @@ function makeLine(dir) {
   return mesh;
 }
 
-for (var p = 0; p < pairs.length; p++) {
-  var line = makeLine(pairs[p].dir);
+for (var pair of pairs) {
+  var line = makeLine(pair.dir);
   group.add(line);
   lines.push(line);
 }
@@ -221,10 +221,10 @@ function paint(roundIndex) {
 
 function shapeLines() {
   var radius = state.fat * R;
-  for (var i = 0; i < lines.length; i++) {
+  for (var linesItem of lines) {
     // Length is the full diameter; radius is the reader's setting. Scaling the shared base cylinder
     // avoids rebuilding 128 geometries every time the thickness moves.
-    lines[i].scale.set(radius, 2 * R, radius);
+    linesItem.scale.set(radius, 2 * R, radius);
   }
 }
 

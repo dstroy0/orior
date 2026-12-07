@@ -2270,12 +2270,12 @@
       }
       var rows = view.rows;
       var same = 0;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
+      for (var row of rows) {
+        for (var cell of row) {
           // The picked value comes back through a Float32Array, and the table holds doubles. An
           // exact comparison never matches, and each pick reports nothing, itself too. The correct
           // comparison rounds the table value to single precision.
-          if (Math.fround(rows[r][c]) === picked) {
+          if (Math.fround(cell) === picked) {
             same += 1;
           }
         }
@@ -2296,10 +2296,10 @@
       var held = 0;
       var rows = view.rows;
       var total = 0;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
+      for (var row of rows) {
+        for (var cell of row) {
           total += 1;
-          if (rows[r][c] >= brush.from && rows[r][c] <= brush.to) {
+          if (cell >= brush.from && cell <= brush.to) {
             held += 1;
           }
         }
@@ -2547,9 +2547,9 @@
       // it shows, and does not start empty and look broken.
       var top = 0;
       var rows = view.rows;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
-          var size = Math.abs(rows[r][c]);
+      for (var row of rows) {
+        for (var cell of row) {
+          var size = Math.abs(cell);
           if (size > top) {
             top = size;
           }

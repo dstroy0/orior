@@ -754,7 +754,7 @@ function refreshImage(frame) {
     const values = new Uint16Array(await response.arrayBuffer());
     if (image.loading !== key) return;
     let brightest = 1;
-    for (let k = 0; k < values.length; k++) if (values[k] > brightest) brightest = values[k];
+    for (let value of values) if (value > brightest) brightest = value;
     const levels = new Uint8Array(values.length);
     for (let k = 0; k < values.length; k++) levels[k] = (values[k] * 255 / brightest) | 0;
     image.loading = ""; image.key = key; image.width = width; image.height = height;

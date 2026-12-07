@@ -475,9 +475,9 @@
         // One variable, every round. This is the view propagation reads in: the light cone is the
         // blank block at the top and the avalanche is where the orange fills in.
         var only = null;
-        for (var n = 0; n < DATA.keys.length; n += 1) {
-          if (chosen[DATA.keys[n]]) {
-            only = DATA.keys[n];
+        for (var key of DATA.keys) {
+          if (chosen[key]) {
+            only = key;
             break;
           }
         }

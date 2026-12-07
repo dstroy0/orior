@@ -1640,9 +1640,9 @@
   }
 
   function setCore(type) {
-    for (var s = 0; s < shells.length; s++) {
-      shells[s].mesh.geometry.dispose();
-      shells[s].mesh.geometry = coreGeometry(type, shells[s].reach);
+    for (var shell of shells) {
+      shell.mesh.geometry.dispose();
+      shell.mesh.geometry = coreGeometry(type, shell.reach);
     }
   }
 
@@ -2061,8 +2061,8 @@
   function lightTheDusk() {
     for (var k = 0; k < MOTES; k++) {
       var best = 0;
-      for (var s = 0; s < sources.length; s++) {
-        var seat = sources[s].light.position;
+      for (var source of sources) {
+        var seat = source.light.position;
         var dx = duskAt[k * 3] - seat.x;
         var dy = duskAt[k * 3 + 1] - seat.y;
         var dz = duskAt[k * 3 + 2] - seat.z;
@@ -2554,8 +2554,8 @@
     // The shells that the beam meets on the way in, outermost first. The code uses this again. The
     // retrace runs ten times a second, and the shell count changes only when the reader changes it.
     pierceOrder.length = 0;
-    for (var b = 0; b < shells.length; b++) {
-      pierceOrder.push(shells[b]);
+    for (var shell of shells) {
+      pierceOrder.push(shell);
     }
     pierceOrder.sort(byReachOut);
     var order = pierceOrder;
@@ -2593,9 +2593,9 @@
         // the ray. Either error returns a negative distance, and the whole trace comes back empty.
         var here = rayFrom.length();
         var hit = null;
-        for (var q = 0; q < order.length; q++) {
-          if (order[q].reach < here) {
-            hit = order[q];
+        for (var orderItem of order) {
+          if (orderItem.reach < here) {
+            hit = orderItem;
             break;
           }
         }
@@ -2960,9 +2960,9 @@
   // source emitted.
   function shareTheBeam() {
     var each = BEAM_BUDGET / Math.max(1, sources.length);
-    for (var s = 0; s < sources.length; s++) {
-      sources[s].light.intensity = each * (1 - 0.75 * state.dwell);
-      sources[s].fill.intensity = each * 0.55 * state.dwell;
+    for (var source of sources) {
+      source.light.intensity = each * (1 - 0.75 * state.dwell);
+      source.fill.intensity = each * 0.55 * state.dwell;
     }
     ambient.intensity = 1.0 + 2.2 * state.dwell;
     shadowStale = true;
@@ -3064,8 +3064,8 @@
   }
 
   function placeAll() {
-    for (var s = 0; s < sources.length; s++) {
-      placeSource(sources[s]);
+    for (var source of sources) {
+      placeSource(source);
     }
     lightTheDusk();
   }
@@ -3139,8 +3139,8 @@
   var magEach = [];
   function magnified() {
     magEach.length = 0;
-    for (var m = 0; m < sources.length; m++) {
-      magEach.push(magnification(sources[m]).toFixed(1));
+    for (var source of sources) {
+      magEach.push(magnification(source).toFixed(1));
     }
     return magEach.join(", ") + "x";
   }
@@ -3223,12 +3223,12 @@
       }
     }
     var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i][0] === "") {
+    for (var rowsItem of rows) {
+      if (rowsItem[0] === "") {
         html += "<tr><td colspan=2 style='height:5px'></td></tr>";
         continue;
       }
-      html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
+      html += "<tr><td>" + rowsItem[0] + "</td><td>" + rowsItem[1] + "</td></tr>";
     }
     document.getElementById("countTable").tBodies[0].innerHTML = html;
 
@@ -3663,8 +3663,8 @@
     // The whole nest then saturates to white before the reader can read anything off it. A shared
     // brightness keeps the sum in range, and makes the cost of another boundary visible.
     var share = 1 / (litOf.length * 2);
-    for (var s3 = 0; s3 < litOf.length; s3++) {
-      litOf[s3].mesh.material.opacity = share;
+    for (var litOfItem of litOf) {
+      litOfItem.mesh.material.opacity = share;
     }
 
     // THE FIFTH SHELL: THE INVERSE BOUNDARY. The four heatmaps above read the state through the depth
@@ -3945,8 +3945,7 @@
     var retain = Math.exp(-1 / Math.max(0.35, state.linger * 26));
     var stateAt = reach * SHELL;
 
-    for (var b2 = 0; b2 < litOf.length; b2++) {
-      var one = litOf[b2];
+    for (var one of litOf) {
       // The inverse boundary runs the depth kernel backwards, R/r in place of r/R. Per degree, the
       // gain rises as (R/r)^l. The high degrees that the ordinary boundaries attenuate grow here.
       // The conduction term still cuts the very top off. The pair reads as a bandpass that isolates
@@ -4305,12 +4304,12 @@
     ];
 
     var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i][0] === "") {
+    for (var rowsItem of rows) {
+      if (rowsItem[0] === "") {
         html += "<tr><td colspan=2 style='height:5px'></td></tr>";
         continue;
       }
-      html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
+      html += "<tr><td>" + rowsItem[0] + "</td><td>" + rowsItem[1] + "</td></tr>";
     }
     sumRows.innerHTML = html;
 
@@ -4416,8 +4415,8 @@
 
   tie("cast", function (on) {
     stoppers.castShadow = on;
-    for (var s = 0; s < sources.length; s++) {
-      sources[s].light.castShadow = on;
+    for (var source of sources) {
+      source.light.castShadow = on;
     }
     shadowStale = true;
   });
@@ -4523,9 +4522,9 @@
       "#panel input, #panel select, #transport input",
     );
     var out = [];
-    for (var i = 0; i < found.length; i++) {
-      if (found[i].id && !CONFIG_SKIP[found[i].id]) {
-        out.push(found[i]);
+    for (var foundItem of found) {
+      if (foundItem.id && !CONFIG_SKIP[foundItem.id]) {
+        out.push(foundItem);
       }
     }
     return out;
@@ -4534,8 +4533,7 @@
   function readConfig() {
     var all = configInputs();
     var out = {};
-    for (var i = 0; i < all.length; i++) {
-      var one = all[i];
+    for (var one of all) {
       out[one.id] = one.type === "checkbox" ? one.checked : one.value;
     }
     // The arm count is a pair of buttons, and not an input. The config carries it by name. It must not
@@ -4547,8 +4545,8 @@
   function applyConfig(want) {
     var all = configInputs();
     var known = {};
-    for (var i = 0; i < all.length; i++) {
-      known[all[i].id] = all[i];
+    for (var allItem of all) {
+      known[allItem.id] = allItem;
     }
 
     var set = 0,
@@ -4852,12 +4850,12 @@
     ];
 
     var html = "";
-    for (var k = 0; k < keys.length; k++) {
+    for (var key of keys) {
       html +=
         "<div class='key'><i class='swatch' style='background:" +
-        keys[k][0] +
+        key[0] +
         "'></i><span>" +
-        keys[k][1] +
+        key[1] +
         "</span></div>";
     }
     document.getElementById("keyList").innerHTML = html;
@@ -4997,8 +4995,8 @@
       // The same number that the wall test uses scales the shell meshes. What the view draws and what
       // turns the lights round are one surface, and cannot drift apart.
       state.flat = raw / 100;
-      for (var s = 0; s < shells.length; s++) {
-        shells[s].mesh.scale.set(1, state.flat, 1);
+      for (var shell of shells) {
+        shell.mesh.scale.set(1, state.flat, 1);
       }
       shadowStale = true;
       return state.flat;
@@ -5114,9 +5112,9 @@
     "litUpOut",
     function (raw) {
       litGain = raw / 100;
-      for (var g = 0; g < litOf.length; g++) {
-        litOf[g].mesh.visible = raw > 0.5;
-        litOf[g].mesh.material.opacity = litGain / (litOf.length * 2);
+      for (var litOfItem of litOf) {
+        litOfItem.mesh.visible = raw > 0.5;
+        litOfItem.mesh.material.opacity = litGain / (litOf.length * 2);
       }
       if (CLOCK) {
         wantTick();
@@ -5805,16 +5803,15 @@
     // The code uses the copy again, and its comparator has a name. This runs on each frame, and both a
     // fresh array and a fresh closure per frame are avoidable.
     railOrder.length = 0;
-    for (var q = 0; q < callouts.length; q++) {
-      if (!callouts[q].pinned) {
-        railOrder.push(callouts[q]);
+    for (var calloutsItem of callouts) {
+      if (!calloutsItem.pinned) {
+        railOrder.push(calloutsItem);
       }
     }
     railOrder.sort(byScreenX);
     var order = railOrder;
 
-    for (var i = 0; i < order.length; i++) {
-      var one = order[i];
+    for (var one of order) {
       var wide = one.tag.offsetWidth || 90;
       var high = one.tag.offsetHeight || 18;
       if (x + wide > edge && x > home) {
@@ -5923,8 +5920,7 @@
   var retainOff = [];
 
   function clearOfPanels(left, top, wide, high) {
-    for (var r = 0; r < retainOff.length; r++) {
-      var box = retainOff[r];
+    for (var box of retainOff) {
       if (
         left + wide < box.left ||
         left > box.right ||
@@ -6123,9 +6119,9 @@
   function untangle() {
     var live = untangleLive;
     live.length = 0;
-    for (var i = 0; i < callouts.length; i++) {
-      if (callouts[i].displayed) {
-        live.push(callouts[i]);
+    for (var calloutsItem of callouts) {
+      if (calloutsItem.displayed) {
+        live.push(calloutsItem);
       }
     }
     if (live.length < 2) {
@@ -6369,16 +6365,16 @@
     // Project, arrange, place, untangle, draw. Five passes and not one, and each split has a reason.
     // The rail cannot sort on an order that it did not measure yet. A cross is a property of a pair, and
     // nobody can see it while the first of the pair is still in motion.
-    for (var c2 = 0; c2 < callouts.length; c2++) {
-      project(callouts[c2]);
+    for (var callout2 of callouts) {
+      project(callout2);
     }
     layoutRail();
-    for (var c3 = 0; c3 < callouts.length; c3++) {
-      callout(callouts[c3]);
+    for (var item of callouts) {
+      callout(item);
     }
     untangle();
-    for (var c5 = 0; c5 < callouts.length; c5++) {
-      drawCallout(callouts[c5]);
+    for (var calloutsItem of callouts) {
+      drawCallout(calloutsItem);
     }
 
     // Step outside the room, and the own wall of the room becomes the thing that the reader reads. It
@@ -6467,8 +6463,7 @@
       if (name === "all") {
         continue;
       }
-      for (var i = 0; i < PANEL_GROUPS[name].length; i++) {
-        var id = PANEL_GROUPS[name][i];
+      for (var id of PANEL_GROUPS[name]) {
         var box = document.getElementById(id);
         if (!box) {
           continue;
@@ -6488,9 +6483,9 @@
       }
     }
     var buttons = document.getElementById("menu").children;
-    for (var b = 0; b < buttons.length; b++) {
-      buttons[b].className =
-        buttons[b].getAttribute("data-show") === which ? "on" : "";
+    for (var button of buttons) {
+      button.className =
+        button.getAttribute("data-show") === which ? "on" : "";
     }
     layoutPanels();
     if (CLOCK) {
@@ -6503,8 +6498,8 @@
   function layoutPanels() {
     var top = 44;
     var order = ["counts", "sums", "bars", "armBox", "keys"];
-    for (var i = 0; i < order.length; i++) {
-      var box = document.getElementById(order[i]);
+    for (var orderItem of order) {
+      var box = document.getElementById(orderItem);
       if (!box || box.style.display === "none") {
         continue;
       }
@@ -6708,8 +6703,8 @@
 
   function shaBits(words) {
     var out = "";
-    for (var w = 0; w < words.length; w++) {
-      out += (SHA_ZEROES + words[w].toString(2)).slice(-32);
+    for (var word of words) {
+      out += (SHA_ZEROES + word.toString(2)).slice(-32);
     }
     return out;
   }
@@ -6827,8 +6822,7 @@
     var basis = shaBasis(top);
     var width = (top + 1) * (top + 1);
     var out = [];
-    for (var s = 0; s < states.length; s++) {
-      var frame = states[s];
+    for (var frame of states) {
       var total = new Float64Array(width);
       for (var at = 0; at < frame.length; at++) {
         if (frame.charCodeAt(at) !== 49) {
@@ -6963,8 +6957,8 @@
   setInterval(function () {
     retainOff = [];
     var boxes = document.querySelectorAll(".box");
-    for (var w = 0; w < boxes.length; w++) {
-      retainOff.push(boxes[w].getBoundingClientRect());
+    for (var box of boxes) {
+      retainOff.push(box.getBoundingClientRect());
     }
     drawCounts(applyEnergy());
     showTransport();

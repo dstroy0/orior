@@ -513,9 +513,9 @@
         return DATA[key];
       }
       var rows = [];
-      for (var inWord = 0; inWord < DATA.word.length; inWord += 1) {
-        for (var outWord = 0; outWord < DATA.word[inWord].length; outWord += 1) {
-          rows.push(DATA.word[inWord][outWord]);
+      for (var wordItem of DATA.word) {
+        for (var cell of wordItem) {
+          rows.push(cell);
         }
       }
       return rows;
@@ -572,9 +572,9 @@
 
     function ceilingOf(rows) {
       var max = 0;
-      for (var r = 0; r < rows.length; r += 1) {
-        for (var c = 0; c < rows[r].length; c += 1) {
-          var size = Math.abs(rows[r][c]);
+      for (var row of rows) {
+        for (var cell of row) {
+          var size = Math.abs(cell);
           if (size > max) {
             max = size;
           }

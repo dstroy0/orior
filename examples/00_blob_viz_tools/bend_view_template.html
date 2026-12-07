@@ -715,12 +715,12 @@
       ["samples per seed", DATA.samples],
     ];
     var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      if (!rows[i][0]) {
+    for (var row of rows) {
+      if (!row[0]) {
         html += "<tr><td colspan=2 style='height:4px'></td></tr>";
         continue;
       }
-      html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
+      html += "<tr><td>" + row[0] + "</td><td>" + row[1] + "</td></tr>";
     }
     document.getElementById("readout").tBodies[0].innerHTML = html;
   }
@@ -738,8 +738,8 @@
       ],
     ];
     var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      html += "<tr><td>" + rows[i][0] + "</td><td>" + rows[i][1] + "</td></tr>";
+    for (var row of rows) {
+      html += "<tr><td>" + row[0] + "</td><td>" + row[1] + "</td></tr>";
     }
     document.getElementById("checks").tBodies[0].innerHTML = html;
   }
