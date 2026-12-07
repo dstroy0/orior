@@ -2,16 +2,29 @@
 
 /*=======Automagically Detected Files To Include=====*/
 #include "unity.h"
+#include "ui/cli/src/command_line/cli_internal.h"
+#include "ui/cli/src/command_line/cli_internal_calls.h"
 #include "ui/cli/src/command_line/pool.h"
-#include "ui/cli/src/notebooks/notebook_cells_internal.h"
-#include "ui/cli/src/notebooks/notebook_kernel.h"
+#include "ui/cli/src/messages/messages.h"
 #include "ui/cli/src/notebooks/zmtp.h"
-#include "ui/query/src/query_internal.h"
 
 /*=======External Functions This Runner Calls=====*/
 extern void setUp(void);
 extern void tearDown(void);
 extern void test_a_message_is_written_whole_as_the_wire_carries_it(void);
+extern void test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes(void);
+extern void test_a_message_with_no_cell_or_whose_write_fails_is_not_sent(void);
+extern void test_a_message_of_frames_reads_each_and_passes_over_commands(void);
+extern void test_frames_past_the_max_are_read_and_not_kept(void);
+extern void test_a_message_past_the_capacity_is_passed_over_for_the_next(void);
+extern void test_a_read_that_fails_reads_no_message(void);
+extern void test_a_dealer_greets_its_peer_and_names_its_type(void);
+extern void test_a_sub_subscribes_to_everything(void);
+extern void test_a_connection_refused_says_why(void);
+extern void test_a_greeting_not_written_or_read_says_so(void);
+extern void test_a_peer_of_no_zmtp_three_is_refused(void);
+extern void test_a_peer_of_another_mechanism_is_refused_by_its_name(void);
+extern void test_a_peer_that_answers_with_no_ready_is_refused(void);
 
 
 /*=======Mock Management=====*/
@@ -83,13 +96,52 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_message_is_written_whole_as_the_wire_carries_it");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_with_no_cell_or_whose_write_fails_is_not_sent");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_of_frames_reads_each_and_passes_over_commands");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_frames_past_the_max_are_read_and_not_kept");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_message_past_the_capacity_is_passed_over_for_the_next");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_read_that_fails_reads_no_message");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_dealer_greets_its_peer_and_names_its_type");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_sub_subscribes_to_everything");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_connection_refused_says_why");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_greeting_not_written_or_read_says_so");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_peer_of_no_zmtp_three_is_refused");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_peer_of_another_mechanism_is_refused_by_its_name");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_peer_that_answers_with_no_ready_is_refused");
+      UNITY_PRINT_EOL();
       return 0;
     }
     return parse_status;
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/notebooks/test_zmtp/test_zmtp.c");
-  run_test(test_a_message_is_written_whole_as_the_wire_carries_it, "test_a_message_is_written_whole_as_the_wire_carries_it", 38);
+  run_test(test_a_message_is_written_whole_as_the_wire_carries_it, "test_a_message_is_written_whole_as_the_wire_carries_it", 197);
+  run_test(test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes, "test_a_frame_past_255_bytes_takes_a_size_of_eight_bytes", 216);
+  run_test(test_a_message_with_no_cell_or_whose_write_fails_is_not_sent, "test_a_message_with_no_cell_or_whose_write_fails_is_not_sent", 228);
+  run_test(test_a_message_of_frames_reads_each_and_passes_over_commands, "test_a_message_of_frames_reads_each_and_passes_over_commands", 253);
+  run_test(test_frames_past_the_max_are_read_and_not_kept, "test_frames_past_the_max_are_read_and_not_kept", 265);
+  run_test(test_a_message_past_the_capacity_is_passed_over_for_the_next, "test_a_message_past_the_capacity_is_passed_over_for_the_next", 274);
+  run_test(test_a_read_that_fails_reads_no_message, "test_a_read_that_fails_reads_no_message", 286);
+  run_test(test_a_dealer_greets_its_peer_and_names_its_type, "test_a_dealer_greets_its_peer_and_names_its_type", 318);
+  run_test(test_a_sub_subscribes_to_everything, "test_a_sub_subscribes_to_everything", 331);
+  run_test(test_a_connection_refused_says_why, "test_a_connection_refused_says_why", 339);
+  run_test(test_a_greeting_not_written_or_read_says_so, "test_a_greeting_not_written_or_read_says_so", 347);
+  run_test(test_a_peer_of_no_zmtp_three_is_refused, "test_a_peer_of_no_zmtp_three_is_refused", 359);
+  run_test(test_a_peer_of_another_mechanism_is_refused_by_its_name, "test_a_peer_of_another_mechanism_is_refused_by_its_name", 373);
+  run_test(test_a_peer_that_answers_with_no_ready_is_refused, "test_a_peer_that_answers_with_no_ready_is_refused", 387);
 
   return UNITY_END();
 }
