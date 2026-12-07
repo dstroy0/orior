@@ -36,9 +36,9 @@ static char s_includes[QUERY_INCLUDES_MAX][QUERY_PATH_MAX_LEN + 2u];
 static char s_stamp_now[QUERY_STAMP_BYTES];
 static char s_stamp_held[QUERY_STAMP_BYTES];
 
-// The device build of a tool that names .cu files (QueryTool). Its .cu files and g_query_device_line as the last walk
-// listed them. Then the objects of the two passes. The host objects of the .cu files come first, and the link takes
-// them. The device objects come after them, and the device link takes them
+// The device build of a tool that names .cu files (QueryTool). Its .cu files and MMgr's line with the cellblock as the
+// last walk listed them. Then the objects of the two passes. The host objects of the .cu files come first, and the link
+// takes them. The device objects come after them, and the device link takes them
 static QueryPaths s_device_sources;
 static QueryPaths s_device_line;
 static QueryPaths s_device_objects;
@@ -337,12 +337,13 @@ EMBED_INLINE void query_device_cubin(const ToolsBuildCtx *args)
     (void)mmgr_line_finish(&line);
 }
 
-// The .cu files of `tool` and g_query_device_line listed under `root` into s_device_sources and s_device_line, each
-// list taken afresh. 1, or 0 where the cells refuse a list
+// The .cu files of `tool` listed under `root` into s_device_sources, and MMgr's line, then the cellblock, into
+// s_device_line. The call takes each list afresh. 1, or 0 where the cells refuse a list
 EMBED_INLINE int query_device_listed(const ToolsBuildCtx *args)
 {
     QueryPaths *const lists[2] = {&s_device_sources, &s_device_line};
-    const char *const *const patterns[2] = {args->tool->device, g_query_device_line};
+    const char *const *const patterns[2][2] = {{args->tool->device, NULL},
+                                               {g_query_mmgr_line, g_query_device_cellblock}};
     for (unsigned int list = 0u; list < 2u; list += 1u)
     {
         g_platform_guard->buf_release(lists[list]->path, g_query_owner);
@@ -352,8 +353,12 @@ EMBED_INLINE int query_device_listed(const ToolsBuildCtx *args)
         {
             return 0;
         }
-        lists[list]->count = EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = args->root,
-                                        .patterns = patterns[list], .found = lists[list]);
+        // each walk adds to the list, and gives the count of the whole list
+        for (unsigned int part = 0u; (part < 2u) && (patterns[list][part] != NULL); part += 1u)
+        {
+            lists[list]->count = EMBED_CALL(query_tools_root_internal.sources, QueryToolsRootCtx, .root = args->root,
+                                            .patterns = patterns[list][part], .found = lists[list]);
+        }
     }
     return 1;
 }
@@ -396,8 +401,8 @@ EMBED_INLINE int query_device_stale(const ToolsBuildCtx *args)
 
 // The device build of `tool` after the host compiles of its C sources, as exact_types_device_program builds it. The
 // host pass of nvcc compiles each .cu file of the tool into an object, first in s_device_objects, for the link. The
-// device pass compiles each .cu file and each source of g_query_device_line for the architecture of the part. Then
-// the device link of the device objects writes the cubin beside `binary`. Each object compiles where `every`, or
+// device pass compiles each .cu file and each source of MMgr's line and the cellblock for the architecture of the part.
+// Then the device link of the device objects writes the cubin beside `binary`. Each object compiles where `every`, or
 // where it is not fresh against its source and `newest`. 1, or 0 with why
 EMBED_INLINE int query_device_built(const ToolsBuildCtx *args)
 {

@@ -29,8 +29,8 @@ typedef struct QueryToolsCtx QueryToolsCtx;
 // there. Then the folders whose .h files make the binary stale when newer, beyond the sources' own folders.
 //
 // Last, the .cu files of a program that reaches the device through platform_device.h, or NULL. nvcc compiles each in
-// two passes, as exact_types_device_program does. The host pass gives an object that the link takes. The device pass
-// of these files and of g_query_device_line goes into the device link, which writes <stem>.sm_<arch>.cubin beside
+// two passes, as exact_types_device_program does. The host pass gives an object that the link takes. The device link
+// takes the device pass of these files, of MMgr's line and of the cellblock. It writes <stem>.sm_<arch>.cubin beside
 // the binary. Every list ends at NULL
 typedef struct
 {
@@ -48,16 +48,13 @@ typedef struct
     const char *const *device;
 } QueryTool;
 
-// the C sources whose device pass a device link takes beside a tool's .cu files: MMgr's line and the cellblock, as
-// exact_types_device_line compiles them
-extern const char *const g_query_device_line[];
+// the cellblock through the platform's unit, which a device link takes after MMgr's line (query_internal.h)
+extern const char *const g_query_device_cellblock[];
 
 extern const char *const g_query_file_defs[];
 extern const char *const g_query_file_defs_headers[];
-// MMgr's sources, which every tool links, and its include folders and settings, which every compile gets
+// MMgr's sources, which every tool links. Its include folders and settings are in query_internal.h
 extern const char *const g_query_mmgr[];
-extern const char *const g_query_mmgr_includes[];
-extern const char *const g_query_mmgr_settings[];
 // the words every program's link ends with, after the tool's own
 extern const char *const g_query_mmgr_link[];
 // every tool, the last one's name NULL

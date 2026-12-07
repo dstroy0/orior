@@ -4,17 +4,29 @@
 # every copy of it to `<out>/<name>.capture`. Run inside the container that the tables job starts, with the folder of
 # the tree mounted.
 #
-#     tables_capture.sh <nvdisasm> <hook.c> <out> <cubin>...
+#     tables_capture.sh <nvdisasm> <out> <hook.c> [<build word>...] -- <cubin>...
 #
-# Exit 0 where the script captured every container, and 1 where the hook did not build or the disassembler failed
-# on one.
+# The build words follow the hook: MMgr's include folders, its settings and the sources of its line. The shell expands
+# a source that names a folder's files, as `<folder>/*.c` does.
+#
+# Exit 0 where the script captured every container. Exit 1 where no `--` comes before the containers, where the hook
+# did not build, or where the disassembler failed on one.
 set -u
 nvdisasm="$1"
-hook="$2"
-out="$3"
-shift 3
+out="$2"
+shift 2
+build=""
+while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+    build="$build $1"
+    shift
+done
+if [ $# -eq 0 ]; then
+    exit 1
+fi
+shift
 mkdir -p "$out"
-cc -std=c11 -O2 -fPIC -shared -o "$out/tables_intercept.so" "$hook" -ldl || exit 1
+# shellcheck disable=SC2086
+cc -std=c11 -O2 -fPIC -shared -o "$out/tables_intercept.so" $build -ldl || exit 1
 code=0
 for cubin in "$@"; do
     name=$(basename "$cubin" .cubin)

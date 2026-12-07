@@ -59,19 +59,20 @@ const char *const g_query_mmgr[] = {
 #endif
     NULL};
 
-const char *const g_query_device_line[] = {"includes/mmgr/src/ascii_persona_bitorum/*.c",
-                                           "includes/mmgr/src/verba_scribo/*.c",
-                                           "includes/mmgr/src/cellularum_laboro/*.c",
-                                           "includes/mmgr/src/clz/*.c",
-                                           "includes/mmgr/src/fractio/*.c",
-                                           "includes/mmgr/src/memoria_operor/*.c",
-                                           "includes/mmgr/src/proximus_operor/*.c",
-                                           "includes/mmgr/src/transformo/*.c",
-                                           "includes/mmgr/src/verbum_scrutor/*.c",
-                                           "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
-                                           "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
-                                           "includes/platform/platform_carcer.c",
-                                           NULL};
+const char *const g_query_mmgr_line[] = {"includes/mmgr/src/ascii_persona_bitorum/*.c",
+                                         "includes/mmgr/src/verba_scribo/*.c",
+                                         "includes/mmgr/src/cellularum_laboro/*.c",
+                                         "includes/mmgr/src/clz/*.c",
+                                         "includes/mmgr/src/fractio/*.c",
+                                         "includes/mmgr/src/memoria_operor/*.c",
+                                         "includes/mmgr/src/proximus_operor/*.c",
+                                         "includes/mmgr/src/transformo/*.c",
+                                         "includes/mmgr/src/verbum_scrutor/*.c",
+                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus.c",
+                                         "includes/mmgr/src/impensa_ancorae_acus/impensa_ancorae_acus_generic.c",
+                                         NULL};
+
+const char *const g_query_device_cellblock[] = {"includes/platform/platform_carcer.c", NULL};
 
 // MMgr's include folders, from the top of the tree, and the settings its build takes, given every compile
 const char *const g_query_mmgr_includes[] = {"includes/mmgr/include", "includes/mmgr/src",

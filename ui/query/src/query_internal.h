@@ -64,6 +64,14 @@ typedef struct QueryProcessCtx QueryProcessCtx;
 
 #define QUERY_WORDS_MAX 64u
 
+// MMgr's line: the sources of its text writer and its calls of memory, with no platform under them. A device link takes
+// their device pass beside a tool's .cu files, as exact_types_device_line compiles them. The hook of the vendor's
+// tables (tables_intercept.c) also builds them, into a library that Linux loads before the C library
+extern const char *const g_query_mmgr_line[];
+// MMgr's include folders and settings, which every compile of MMgr's sources gets
+extern const char *const g_query_mmgr_includes[];
+extern const char *const g_query_mmgr_settings[];
+
 #define QUERY_RUNS_MAX 4096u
 
 // how long the writer waits for its shared memory, in steps of ten milliseconds

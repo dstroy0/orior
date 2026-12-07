@@ -125,7 +125,10 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_docker_words,
                    .word_text = (at == 3u) ? mount : s_head[at]);
     }
-    const char *const inside_of[4] = {capture_script, s_disassembler, intercept, captures};
+    // The script's words (tables_capture.sh): the disassembler, the folder of the captures, then the hook and the words
+    // of its build. They are MMgr's include folders, its settings and the sources of its line, as the container sees
+    // them. A `--` comes before the cubins
+    const char *const inside_of[4] = {capture_script, s_disassembler, captures, intercept};
     for (unsigned int at = 0u; at < 4u; at += 1u)
     {
         EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
@@ -133,13 +136,41 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
                    .words_words_pointer = &s_docker_words, .text = inside_disassembler);
     }
-    for (unsigned int at = 0u; at < missing; at += 1u)
+    for (unsigned int at = 0u; g_query_mmgr_includes[at] != NULL; at += 1u)
+    {
+        char include[QUERY_PATH_MAX_LEN];
+        EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
+                   .path_read = g_query_mmgr_includes[at], .inside = inside_disassembler);
+        VerbaLinea include_line = {include, sizeof(include), 0ULL};
+        mmgr_line_put(&include_line, "-I");
+        mmgr_line_put(&include_line, inside_disassembler);
+        mmgr_line_finish(&include_line);
+        EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
+                   .words_words_pointer = &s_docker_words, .text = include);
+    }
+    for (unsigned int at = 0u; g_query_mmgr_settings[at] != NULL; at += 1u)
+    {
+        EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_docker_words,
+                   .word_text = g_query_mmgr_settings[at]);
+    }
+    for (unsigned int at = 0u; g_query_mmgr_line[at] != NULL; at += 1u)
     {
         EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
-                   .path_read = s_cubins[at], .inside = inside_disassembler);
+                   .path_read = g_query_mmgr_line[at], .inside = inside_disassembler);
         EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
                    .words_words_pointer = &s_docker_words, .text = inside_disassembler);
     }
+    EMBED_CALL(query_loops_words_words.words_add, QueryLoopsWordsWordsCfg, .words_words_pointer = &s_docker_words,
+               .word_text = "--");
+    // The list of words holds QUERY_WORDS_MAX, and the add drops a word past it. Thus the cubins go in groups. Each
+    // group fills the room that the fixed words leave, and each group is one run of the container
+    const unsigned int fixed = s_docker_words.count;
+    if (fixed >= QUERY_WORDS_MAX)
+    {
+        mmgr_line_put(err_msg, cli_message("scripts-processes.start-too-many-arguments"));
+        return -1;
+    }
+    const unsigned int room = QUERY_WORDS_MAX - fixed;
     line.at = 0ULL;
     mmgr_line_put(&line, "  the disassembler run over ");
     mmgr_line_decimal(&line, missing, 0u);
@@ -147,20 +178,32 @@ EMBED_INLINE int query_pull(const TablesPullCtx *args)
     mmgr_line_finish(&line);
     EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = line_text);
     long long code = -1LL;
-    if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
-                    .context = context, .run = run, .name = "tables_capture", .words = s_docker_words.word_text,
-                    .code = &code, .err_msg = err_msg))
+    for (unsigned int first = 0u; first < missing; first += room)
     {
-        return -1;
-    }
-    if (code != 0LL)
-    {
-        cli_message_put(&(CliMessageCfg){.id = "tables-pull.capture-did-not-end",
-                                         .out = err_msg,
-                                         .names = (const char *const[]){"image"},
-                                         .values = (const char *const[]){QUERY_TABLES_IMAGE},
-                                         .count = 1u});
-        return -1;
+        s_docker_words.count = fixed;
+        const unsigned int last = ((missing - first) < room) ? missing : (first + room);
+        for (unsigned int at = first; at < last; at += 1u)
+        {
+            EMBED_CALL(query_tables_root_internal.in_container, QueryTablesRootCtx, .root = context->root,
+                       .path_read = s_cubins[at], .inside = inside_disassembler);
+            EMBED_CALL(query_loops_words_words_text.words_text, QueryLoopsWordsWordsTextCfg,
+                       .words_words_pointer = &s_docker_words, .text = inside_disassembler);
+        }
+        if (!EMBED_CALL(query_loops_context_err_msg_name_run.context_teed, QueryLoopsContextErrMsgNameRunCfg,
+                        .context = context, .run = run, .name = "tables_capture", .words = s_docker_words.word_text,
+                        .code = &code, .err_msg = err_msg))
+        {
+            return -1;
+        }
+        if (code != 0LL)
+        {
+            cli_message_put(&(CliMessageCfg){.id = "tables-pull.capture-did-not-end",
+                                             .out = err_msg,
+                                             .names = (const char *const[]){"image"},
+                                             .values = (const char *const[]){QUERY_TABLES_IMAGE},
+                                             .count = 1u});
+            return -1;
+        }
     }
     static char s_funnel[QUERY_PATH_MAX_LEN];
     if (!EMBED_CALL(query_loops_err_msg_context.context_tool, QueryLoopsErrMsgContextCfg, .context_read = context,
