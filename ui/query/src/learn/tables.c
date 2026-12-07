@@ -271,7 +271,8 @@ int query_disassembler(const QueryTablesOutErrMsgCtx *args)
     mmgr_line_put(&fetching_line, "  the vendor's disassembler for Linux ");
     mmgr_line_put(&fetching_line, version);
     mmgr_line_put(&fetching_line, " fetched");
-    if (mmgr_line_finish(&fetching_line) != 0ULL)
+    // the line always fits: its words take 46 bytes, and the version holds 63 at most
+    if (mmgr_line_finish(&fetching_line) != 0ULL) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/2
     {
         EMBED_CALL(query_text_internal.print, QueryTextCtx, .context = context, .text = fetching);
     }
