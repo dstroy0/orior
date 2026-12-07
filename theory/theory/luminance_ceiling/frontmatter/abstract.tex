@@ -1,0 +1,29 @@
+\pdfbookmark[1]{Abstract}{Abstract}
+\chapter*{Abstract}
+
+\textbf{The problem.} A code editor shows each class of token in its own color. A user who tunes
+these colors sets a contrast ratio for each token against the background. A palette of fourteen
+token colors thus asks the user for fourteen contrast decisions. Each decision moves the visual
+load of the palette, and a user seldom sees the sum of the decisions.
+
+\textbf{The transform.} This research paper gives a transform that takes one base color and makes
+the full contrast spread. The user selects a background color that the user perceives well. The
+transform puts the token colors on a helix in the OKLCH color space. The depth of each rung sets
+its relative luminance. The golden angle sets its hue angle, and the sRGB gamut boundary sets its
+chroma.
+
+\textbf{The bound.} The transform holds each color under a luminance ceiling. The ceiling counts
+the Helmholtz--Kohlrausch effect, the added brightness of a saturated color, through a hue weight
+from CIECAM97C. In the dark scheme the ceiling is a glare cap of 14:1. In the light scheme it keeps
+each token at 3:1 or more against the background. A preset moves the ceiling, and the transform
+makes the spread again.
+
+\textbf{The inverse.} The light scheme is the inverse of the dark scheme. A relation on WCAG 2
+contrast maps each dark color to one light color with the same contrast against its own
+background. The map reverses the luminance order and keeps the contrast order.
+
+\textbf{Proofs and measurements.} Lean 4 proves the ceiling, the inverse, the order of
+the rungs and the monotone effect of a preset. Witness theorems show that each hypothesis holds for
+the colors that the editor uses. A numeric check measures the gamut boundary lookup against a
+reference in double precision. The last chapter proposes a link to an ambient light sensor. It
+states hypotheses for a user study, and no part of that chapter has a measurement.

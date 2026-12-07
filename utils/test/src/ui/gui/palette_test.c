@@ -105,10 +105,10 @@ static void scheme_helix_checked(GuiPaletteOwn *own, GuiColor dark_ground, int *
     kept[2] = spread;
 }
 
-// The helix of a concern (theory/scheme/Scheme/Helix.lean) in each scheme. In the light scheme the strongest rung has
-// the contrast of the least for text. No rung of it passes the comfort threshold, a contrast of 3 with the ground. In
-// the dark scheme the strongest rung is at the glare cap, a contrast of 14 with the ground. No rung is past it, and no
-// rung is under a contrast of 3
+// The helix of a concern (theory/luminance_ceiling/LuminanceCeiling/Helix.lean) in each scheme. In the light scheme the
+// strongest rung has the contrast of the least for text. No rung of it passes the comfort threshold, a contrast of 3
+// with the ground. In the dark scheme the strongest rung is at the glare cap, a contrast of 14 with the ground. No rung
+// is past it, and no rung is under a contrast of 3
 static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
 {
     unsigned int bounds[2];

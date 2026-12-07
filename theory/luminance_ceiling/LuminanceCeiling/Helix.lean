@@ -52,7 +52,7 @@ The theorems:
 - `dark_luminance_ceiling`. The effective luminance of every dark rung is at most the glare cap.
 -/
 
-namespace Scheme.Helix
+namespace LuminanceCeiling.Helix
 
 /-- A turn of hue, in the units that `palette.c` counts it in. -/
 def turn : Nat := 65536
@@ -365,4 +365,4 @@ theorem weight_within (hue : Nat) : weight hue ≤ unit := by
   unfold turn at *
   omega
 
-end Scheme.Helix
+end LuminanceCeiling.Helix

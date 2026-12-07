@@ -1,6 +1,6 @@
 # Where to start reading
 
-The research is written up as twenty-six research papers in [`theory/`](https://github.com/dstroy0/orior/tree/main/theory). They are typeset with XeLaTeX, and one command builds all of them:
+The research is written up as twenty-seven research papers in [`theory/`](https://github.com/dstroy0/orior/tree/main/theory). They are typeset with XeLaTeX, and one command builds all of them:
 
 ```sh
 sh utils/maint/texbuild/build_theory.sh
@@ -80,6 +80,10 @@ _Precision Measurement._ Two results limit what the search part can do. Never lo
 ### [Image Transforms](https://github.com/dstroy0/orior/tree/main/theory/theory/image_transforms)
 
 _How a view moves, how what it watches moves, and how to tell them apart._ When you track an object through a series of images, in any number of dimensions, the view you see it through can move too.
+
+### [The Luminance Ceiling](https://github.com/dstroy0/orior/tree/main/theory/theory/luminance_ceiling)
+
+_A contrast spread from one base color, with a bound and an inverse proved in Lean 4._ The user selects one ground color and a preset, and the transform makes every token color. Lean 4 proves that no color passes the ceiling, and that the light scheme is the inverse of the dark scheme.
 
 ### [The Millennium Problems](https://github.com/dstroy0/orior/tree/main/theory/theory/millennium)
 

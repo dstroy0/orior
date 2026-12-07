@@ -1,0 +1,45 @@
+\chapter{Base color and presets}
+\label{chap:presets}
+
+\section{One input from the user}
+
+The transform needs one color from the user: the ground. The user selects a ground that the user
+perceives well and that gives the user low fatigue. Each other term of the spread comes from the
+ground. The contrast limits of the scheme become luminance values through the ground, and the
+helix puts each token between them.
+
+The token classes and their order come from the grammar plugin. The plugin gives a source color
+for each class. The transform keeps three properties of each source color: its rank by luminance,
+its chroma relative to the concern, and its hue as a target for the start of the helix. The
+transform does not keep the source luminance. Thus a plugin author sets the order and the
+character of the colors, and the transform sets the contrast.
+
+The light ground comes from the dark ground. It has the OKLab hue and chroma of the dark ground at
+an OKLab lightness of 0.97. Thus the user selects one color for both schemes.
+
+\section{A preset as a pair of limits}
+
+A preset is a pair of contrast limits: the contrast of the strongest token and the ceiling. The
+orior editor has one preset for each scheme, given in Chapter~\ref{chap:helix}. Other presets
+change only these two values. A low-glare preset for the dark scheme can set the cap at
+10:1. A high-contrast preset for the light scheme can set the strongest token at 12:1.
+
+Each preset gives a new helix from the same ground and the same plugin. The proofs of
+Chapter~\ref{chap:verification} have no condition on the values of a preset. Thus each preset
+keeps the ceiling, the strict order of the rungs and the distinct hues.
+
+\section{The effect of a preset}
+
+Four theorems state how a preset moves the spread. A higher ceiling never makes a rung less deep
+(\texttt{depth\_ceiling\_monotone}). It never gives a rung less room under the ceiling
+(\texttt{room\_ceiling\_monotone}) or a smaller radius (\texttt{radius\_ceiling\_monotone}). It never
+gives a rung a lower effective luminance (\texttt{effective\_ceiling\_monotone}). Thus a move to a
+lower ceiling never makes a token brighter or more saturated.
+
+A witness theorem shows that a preset has an effect. A cap of 10:1 on the dark helix of the C
+tokens makes the strongest rung less deep and keeps the dimmest rung at its depth.
+
+These two properties make the presets a slider with a known direction. The user moves the ceiling
+down to reduce glare, and the transform reduces the depth and the chroma of the strongest rungs. The
+user moves it up for more contrast, and the transform gives more of both. The user does not tune a
+token.

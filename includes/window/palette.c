@@ -660,9 +660,10 @@ GuiColor gui_palette_light(GuiColor color)
     return palette_encoded_color(linear, color);
 }
 
-// The helix of one concern, as theory/scheme/Scheme/Helix.lean models it. Rung `rung` of `count` rises to
-// `ink + rung * span / (count - 1)` in units of 2^-16. Its depth is its rise, and `ceiling` at the most. A depth is the
-// cube root of a luminance, and thus the ladder of the depths is the ladder of the luminance. The hue of a rung is
+// The helix of one concern, as theory/luminance_ceiling/LuminanceCeiling/Helix.lean models it. Rung `rung` of `count`
+// rises to `ink + rung * span / (count - 1)` in units of 2^-16. Its depth is its rise, and `ceiling` at the most. A
+// depth is the cube root of a luminance, and thus the ladder of the depths is the ladder of the luminance. The hue of a
+// rung is
 // `(start + rung * PALETTE_GOLDEN) % PALETTE_TURN`. The ceiling is the comfort threshold of the effective luminance
 typedef struct
 {

@@ -1,0 +1,81 @@
+\chapter{Verification}
+\label{chap:verification}
+
+\section{The Lean 4 model}
+
+The model is in \texttt{theory/luminance\_ceiling}, a Lean 4 project~\cite{src:demoura2021}. It
+uses the natural numbers and no library past the core of Lean. Each value is a whole number of
+units of \(2^{-16}\), as in the C source of the editor. Thus the model and the code do the same
+integer arithmetic, and no step of the proof uses a real number.
+
+The model has two modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
+\texttt{Inversion} states the contrast-kept relation, the effect of a preset and the witnesses. No
+proof uses \texttt{sorry}.
+
+\section{Theorems}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Theorem & Statement \\
+\midrule
+\texttt{rise\_strict} & Rises increase strictly with the rung. \\
+\texttt{depth\_strict} & Depths increase strictly under the ceiling. \\
+\texttt{hue\_distinct} & No two rungs of one turn share a hue. \\
+\texttt{weight\_within} & Each hue weight is at most one unit. \\
+\texttt{radius\_held} & The radius is at most the gamut reach. \\
+\texttt{luminance\_ceiling} & The effective luminance is at most the ceiling. \\
+\texttt{dark\_turn} & The dark order of rungs is an involution. \\
+\texttt{dark\_strict} & Dark depths decrease strictly with the rank. \\
+\texttt{dark\_luminance\_ceiling} & The ceiling holds in the dark order. \\
+\texttt{kept\_symm} & The light--dark relation is symmetric. \\
+\texttt{kept\_reverses} & The relation reverses the luminance order. \\
+\texttt{ladder\_inverse} & The two ladders are inverse. \\
+\texttt{effective\_ceiling\_monotone} & A lower ceiling never adds brightness. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Hypotheses that hold}
+
+A theorem with a false hypothesis is true and says nothing. The model thus has witness theorems.
+Each witness evaluates a hypothesis on the values of the editor with \texttt{decide}, and the Lean
+kernel checks the result.
+
+The witnesses show these facts. The two helices of the C tokens meet each hypothesis of
+\texttt{ladder\_inverse}. The two grounds meet the \texttt{kept} relation at two points. A cap of
+10:1 changes the strongest dark rung and keeps the dimmest.
+
+A further witness shows that the ceiling does not hold through a zero chroma. With a gamut reach
+of 0.1 and a share of 0.9, each light rung has a positive radius, and so does each dark rung below
+the cap. The strongest dark rung is at the cap. Its room under the ceiling is zero, and thus it is
+a gray. A witness states this property too. The editor shows the dark operators as a soft white for
+this reason.
+
+\section{What the model does not prove}
+
+The model proves the ceiling for each weight function. It does not prove that the table of 64
+weights is an upper bound of the CIECAM97C term. A numeric script computes each entry as the
+largest value of the term over its part of the turn. The depth bound of 0.379 in
+Chapter~\ref{chap:helix} is also numeric.
+
+The model does not state the sRGB gamut. The code finds the reach by a binary search in single
+precision. A check in the test suite measures that search against a reference in double precision.
+
+\section{The gamut reach check}
+
+The check runs over a grid of 31 OKLab lightness values and 256 hue angles. On each ray the
+reference does a scan of 4096 steps and a bisection of 50 steps. The check passes when each reach is
+within \(10^{-4}\) of the reference.
+
+The in-gamut test of the search allows a margin past each linear channel. A fixed margin of
+\(10^{-4}\) is larger than the channels near black, and with it the reach can pass the gamut
+boundary by a factor of ten. At \(L = 0.03\) such a search gives 0.09 for a true reach of 0.005. The
+code thus uses a margin of \(10^{-5}\) times the largest channel. The largest round-trip error of
+OKLab in single precision over the sRGB cube is \(2.15 \times 10^{-6}\) of the largest channel.
+
+A scan of 261{,}120 rays found no ray where the in-gamut part of the ray has a second segment. The
+corners of the sRGB cube agree with the reach, with one exception. The ray of blue, at the
+lightness and hue of blue, leaves the gamut at a chroma of 0.266. It comes back only at blue
+itself, at 0.313. The reach is thus the end of the segment from gray, and not the largest chroma
+of the ray.

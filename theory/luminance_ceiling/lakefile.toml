@@ -1,0 +1,5 @@
+name = "LuminanceCeiling"
+defaultTargets = ["LuminanceCeiling"]
+
+[[lean_lib]]
+name = "LuminanceCeiling"

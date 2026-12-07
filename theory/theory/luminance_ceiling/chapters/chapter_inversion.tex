@@ -1,0 +1,74 @@
+\chapter{The inverse}
+\label{chap:inversion}
+
+\section{The contrast-kept relation}
+
+Write \(u = Y + 0.05\) for a color of the dark scheme and \(g_d\) for the same value of the dark
+ground. The contrast of the color against the dark ground is \(u / g_d\). Write \(v\) and \(g_l\)
+for a color of the light scheme and the light ground. The contrast of that color against the light
+ground is \(g_l / v\). The two contrasts are equal where
+\[
+u \cdot v \;=\; g_d \cdot g_l.
+\]
+This relation is \texttt{kept} in the Lean model. It maps each dark color to the light color with
+the same contrast against its own ground. The light scheme of the orior editor takes the ends and
+the ceiling of its helix from this relation. The rungs between the ends follow the helix.
+
+\section{Properties}
+
+The model proves these properties of \texttt{kept} for all positive values:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Theorem & Statement \\
+\midrule
+\texttt{kept\_ground} & The dark ground maps to the light ground. \\
+\texttt{kept\_symm} & The relation is symmetric. \\
+\texttt{kept\_unique} & Each dark color has one light color. \\
+\texttt{kept\_injective} & Two dark colors never share a light color. \\
+\texttt{kept\_reverses} & A lighter dark color maps to a darker light color. \\
+\texttt{kept\_contrast} & The contrast order is the same in both schemes. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Symmetry makes the map an involution: the map from light to dark is the same map. Uniqueness and
+injectivity make it a bijection between the values that it holds. Thus the light scheme is the
+inverse of the dark scheme, and the inverse of the light scheme is the dark scheme.
+
+The map reverses the luminance order and keeps the contrast order. The strongest token of the dark
+scheme is the lightest color there. Its inverse is the darkest color of the light scheme. Each has
+the largest contrast of its scheme. A user who changes polarity thus finds each token class at the
+same position in the contrast order.
+
+\section{The ladder on the helix}
+
+Theorem \texttt{ladder\_inverse} states the same result on the helix. For two helices with the same
+count of rungs, the depths of the light scheme increase with the rank of a token. The depths of the
+dark scheme decrease with it. The hypotheses are that the span holds a unit for each step and that
+the last rung is under the ceiling.
+
+\section{The values of the editor}
+
+Each hypothesis holds for the values of the editor, and witness theorems show it with
+\texttt{decide}. The grounds, as \(Y + 0.05\) in units of \(10^{-5}\), are 5826 for the dark ground
+\texttt{\#131331} and 95976 for the light ground. Twice and four times the dark ground map to a half
+and a quarter of the light ground, and the lighter value maps to the darker.
+
+The C grammar has fourteen distinct token colors. Its helices, in units of \(2^{-16}\), are:
+
+\begin{center}
+\begin{tabular}{lrrr}
+\toprule
+Scheme & Ink & Span & Ceiling \\
+\midrule
+Light & 25168 & 14070 & 42354 \\
+Dark & 35675 & 24279 & 59954 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Theorem \texttt{ladder\_C} applies \texttt{ladder\_inverse} to these two helices. Thus the ladder of
+the C tokens is strict in each scheme and inverse between them. The strongest dark rung, at
+\(35675 + 24279 = 59954\), is at the glare cap.

@@ -186,8 +186,9 @@ float gui_palette_reach(float lightness, float hue);
 // scheme, a name at max or longer than a token's name holds left out
 void gui_palette_tokens_clear(const GuiPaletteOwnCfg *args);
 void gui_palette_token_add(const GuiPaletteOwnNameCfg *args);
-// The tokens of `own`, one concern, put in the colors of its scheme once each token is in. The light scheme puts them
-// on the helix of the concern (theory/scheme/Scheme/Helix.lean). The dark scheme gives each its own color
+// The tokens of `own`, one concern, put in the colors of its scheme once each token is in. Each scheme puts them on the
+// helix of the concern (theory/luminance_ceiling/LuminanceCeiling/Helix.lean). The dark scheme reads it from its far
+// end
 void gui_palette_tokens_place(const GuiPaletteOwnCfg *args);
 void gui_palette_opacity_layout(const GuiPaletteOwnBarPercentCfg *args);
 // the palette's colors by name, its tokens after them: how many. The name of the one `at`, into `size` bytes;
