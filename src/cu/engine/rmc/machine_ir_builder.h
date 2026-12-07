@@ -97,103 +97,107 @@ CODEGEN_CORE MachineOperandRange codegen_limbs(unsigned int place, unsigned int 
 // as a construct takes its scratch as the own temporaries, 64-bit temporaries and predicates of the step. They are new
 // for it, from where each bank is, and declared with them. A construct that takes scratch of another bank breaks the
 // lane
-CODEGEN_CORE void codegen_instr(MachineFunction *lane, unsigned int form, unsigned int count, MachineOperand first,
+CODEGEN_CORE void codegen_instr(MachineFunction *function, unsigned int form, unsigned int count, MachineOperand first,
                                 MachineOperand second, MachineOperand third, MachineOperand fourth)
 {
-    if ((lane->items != NULL) && (lane->count < lane->capacity))
+    if ((function->items != NULL) && (function->count < function->capacity))
     {
-        MachineInstr *const item = &lane->items[lane->count];
+        MachineInstr *const item = &function->items[function->count];
         item->form = form;
         item->count = count;
         item->arguments[0] = first;
         item->arguments[1] = second;
         item->arguments[2] = third;
         item->arguments[3] = fourth;
-        item->scratch[0] = lane->temps;
-        item->scratch[1] = lane->wides;
-        item->scratch[2] = lane->predicates;
+        item->scratch[0] = function->temps;
+        item->scratch[1] = function->wides;
+        item->scratch[2] = function->predicates;
     }
-    lane->count += 1ULL;
-    const unsigned int *const scratch = &lane->program->scratch[4u * form];
-    lane->temps += scratch[0];
-    lane->wides += scratch[1];
-    lane->predicates += scratch[2];
-    lane->broken = lane->broken | scratch[3];
-    lane->temps_max = (lane->temps > lane->temps_max) ? lane->temps : lane->temps_max;
-    lane->wides_max = (lane->wides > lane->wides_max) ? lane->wides : lane->wides_max;
-    lane->predicates_max = (lane->predicates > lane->predicates_max) ? lane->predicates : lane->predicates_max;
+    function->count += 1ULL;
+    const unsigned int *const scratch = &function->program->scratch[4u * form];
+    function->temps += scratch[0];
+    function->wides += scratch[1];
+    function->predicates += scratch[2];
+    function->broken = function->broken | scratch[3];
+    function->temps_max = (function->temps > function->temps_max) ? function->temps : function->temps_max;
+    function->wides_max = (function->wides > function->wides_max) ? function->wides : function->wides_max;
+    function->predicates_max =
+        (function->predicates > function->predicates_max) ? function->predicates : function->predicates_max;
 }
 
-CODEGEN_CORE void codegen_instr0(MachineFunction *lane, unsigned int form)
+CODEGEN_CORE void codegen_instr0(MachineFunction *function, unsigned int form)
 {
     const MachineOperand none = codegen_zero();
-    codegen_instr(lane, form, 0u, none, none, none, none);
+    codegen_instr(function, form, 0u, none, none, none, none);
 }
 
-CODEGEN_CORE void codegen_instr1(MachineFunction *lane, unsigned int form, MachineOperand first)
+CODEGEN_CORE void codegen_instr1(MachineFunction *function, unsigned int form, MachineOperand first)
 {
     const MachineOperand none = codegen_zero();
-    codegen_instr(lane, form, 1u, first, none, none, none);
+    codegen_instr(function, form, 1u, first, none, none, none);
 }
 
-CODEGEN_CORE void codegen_instr2(MachineFunction *lane, unsigned int form, MachineOperand first, MachineOperand second)
+CODEGEN_CORE void codegen_instr2(MachineFunction *function, unsigned int form, MachineOperand first,
+                                 MachineOperand second)
 {
     const MachineOperand none = codegen_zero();
-    codegen_instr(lane, form, 2u, first, second, none, none);
+    codegen_instr(function, form, 2u, first, second, none, none);
 }
 
-CODEGEN_CORE void codegen_instr3(MachineFunction *lane, unsigned int form, MachineOperand first, MachineOperand second,
-                                 MachineOperand third)
+CODEGEN_CORE void codegen_instr3(MachineFunction *function, unsigned int form, MachineOperand first,
+                                 MachineOperand second, MachineOperand third)
 {
-    codegen_instr(lane, form, 3u, first, second, third, codegen_zero());
+    codegen_instr(function, form, 3u, first, second, third, codegen_zero());
 }
 
-CODEGEN_CORE void codegen_instr4(MachineFunction *lane, unsigned int form, MachineOperand first, MachineOperand second,
-                                 MachineOperand third, MachineOperand fourth)
+CODEGEN_CORE void codegen_instr4(MachineFunction *function, unsigned int form, MachineOperand first,
+                                 MachineOperand second, MachineOperand third, MachineOperand fourth)
 {
-    codegen_instr(lane, form, 4u, first, second, third, fourth);
+    codegen_instr(function, form, 4u, first, second, third, fourth);
 }
 
 // a form decided before, into the sink of the lane as it was, with its scratch where it took it
-CODEGEN_CORE void codegen_take(MachineFunction *lane, const MachineInstr *item)
+CODEGEN_CORE void codegen_take(MachineFunction *function, const MachineInstr *item)
 {
-    if ((lane->items != NULL) && (lane->count < lane->capacity))
+    if ((function->items != NULL) && (function->count < function->capacity))
     {
-        lane->items[lane->count] = *item;
+        function->items[function->count] = *item;
     }
-    lane->count += 1ULL;
+    function->count += 1ULL;
 }
 
 // the next of a bank's registers for the step, the max any step took retained for the lane to declare
-CODEGEN_CORE MachineOperand codegen_temporary(MachineFunction *lane)
+CODEGEN_CORE MachineOperand codegen_temporary(MachineFunction *function)
 {
-    const MachineOperand taken = codegen_register(REGCLASS_TEMPORARY, lane->temps);
-    lane->temps += 1u;
-    lane->temps_max = (lane->temps > lane->temps_max) ? lane->temps : lane->temps_max;
+    const MachineOperand taken = codegen_register(REGCLASS_TEMPORARY, function->temps);
+    function->temps += 1u;
+    function->temps_max = (function->temps > function->temps_max) ? function->temps : function->temps_max;
     return taken;
 }
 
-CODEGEN_CORE MachineOperandRange codegen_temporaries(MachineFunction *lane, unsigned int count)
+CODEGEN_CORE MachineOperandRange codegen_temporaries(MachineFunction *function, unsigned int count)
 {
-    const MachineOperandRange taken = codegen_range(codegen_register(REGCLASS_TEMPORARY, lane->temps), count, count);
-    lane->temps += count;
-    lane->temps_max = (lane->temps > lane->temps_max) ? lane->temps : lane->temps_max;
+    const MachineOperandRange taken =
+        codegen_range(codegen_register(REGCLASS_TEMPORARY, function->temps), count, count);
+    function->temps += count;
+    function->temps_max = (function->temps > function->temps_max) ? function->temps : function->temps_max;
     return taken;
 }
 
-CODEGEN_CORE MachineOperand codegen_wide(MachineFunction *lane)
+CODEGEN_CORE MachineOperand codegen_wide(MachineFunction *function)
 {
-    const MachineOperand taken = codegen_register(REGCLASS_WIDE, lane->wides);
-    lane->wides += 1u;
-    lane->wides_max = (lane->wides > lane->wides_max) ? lane->wides : lane->wides_max;
+    const MachineOperand taken = codegen_register(REGCLASS_WIDE, function->wides);
+    function->wides += 1u;
+    function->wides_max = (function->wides > function->wides_max) ? function->wides : function->wides_max;
     return taken;
 }
 
-CODEGEN_CORE MachineOperand codegen_predicate(MachineFunction *lane)
+CODEGEN_CORE MachineOperand codegen_predicate(MachineFunction *function)
 {
-    const MachineOperand taken = codegen_register(REGCLASS_PREDICATE, lane->predicates);
-    lane->predicates += 1u;
-    lane->predicates_max = (lane->predicates > lane->predicates_max) ? lane->predicates : lane->predicates_max;
+    const MachineOperand taken = codegen_register(REGCLASS_PREDICATE, function->predicates);
+    function->predicates += 1u;
+    function->predicates_max =
+        (function->predicates > function->predicates_max) ? function->predicates : function->predicates_max;
     return taken;
 }
 

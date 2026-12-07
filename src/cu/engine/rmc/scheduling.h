@@ -22,9 +22,9 @@ CODEGEN_CORE unsigned int codegen_writes(unsigned int form)
 }
 
 // a state begun in the schedule
-CODEGEN_CORE void codegen_state_open(MachineFunction *lane, Schedule *schedule)
+CODEGEN_CORE void codegen_state_open(MachineFunction *function, Schedule *schedule)
 {
-    codegen_instr1(lane, OPCODE_STATE_OPEN, codegen_number(schedule->state));
+    codegen_instr1(function, OPCODE_STATE_OPEN, codegen_number(schedule->state));
     schedule->chained = 0u;
     schedule->writes = 0u;
     schedule->filled = 0u;
@@ -36,16 +36,16 @@ CODEGEN_CORE void codegen_state_open(MachineFunction *lane, Schedule *schedule)
 // it. A lane that errored goes to the dispatch state. In the states of an error, the lane errored already, and the
 // state before goes on to it in every case. Else the dispatch state sends the lane back to the first state of the
 // error, and the lane never ends
-CODEGEN_CORE void codegen_state_next(MachineFunction *lane, Schedule *schedule)
+CODEGEN_CORE void codegen_state_next(MachineFunction *function, Schedule *schedule)
 {
     schedule->state += 1u;
     const unsigned int errored = (schedule->handling != 0u) ? schedule->state : SCHEDULE_STATE_DISPATCH;
-    codegen_instr2(lane, OPCODE_STATE_NEXT, codegen_number(schedule->state), codegen_number(errored));
-    codegen_state_open(lane, schedule);
+    codegen_instr2(function, OPCODE_STATE_NEXT, codegen_number(schedule->state), codegen_number(errored));
+    codegen_state_open(function, schedule);
 }
 
 // the schedule begun: its first state opened. The writes a state may make are at least the one write a form makes
-CODEGEN_CORE void codegen_schedule_open(MachineFunction *lane, Schedule *schedule, unsigned int writes,
+CODEGEN_CORE void codegen_schedule_open(MachineFunction *function, Schedule *schedule, unsigned int writes,
                                         unsigned int ports)
 {
     schedule->writes_max = (writes < ports) ? writes : ports;
@@ -59,8 +59,8 @@ CODEGEN_CORE void codegen_schedule_open(MachineFunction *lane, Schedule *schedul
     {
         schedule->loop_state[loop] = CODEGEN_UNBEGUN;
     }
-    codegen_instr1(lane, OPCODE_STATE_START, codegen_number(SCHEDULE_STATE_FIRST));
-    codegen_state_open(lane, schedule);
+    codegen_instr1(function, OPCODE_STATE_START, codegen_number(SCHEDULE_STATE_FIRST));
+    codegen_state_open(function, schedule);
 }
 
 // one of the forms of the body, arranged into the schedule:
@@ -75,43 +75,43 @@ CODEGEN_CORE void codegen_schedule_open(MachineFunction *lane, Schedule *schedul
 //
 // A form after a return, other than the label of an error, is a lane that the pass cannot split. So is a branch back
 // to a loop that did not start
-CODEGEN_CORE void codegen_schedule_instr(MachineFunction *lane, Schedule *schedule, const MachineInstr *item)
+CODEGEN_CORE void codegen_schedule_instr(MachineFunction *function, Schedule *schedule, const MachineInstr *item)
 {
     const unsigned int form = item->form;
     if ((form == OPCODE_LABEL_ERROR_OPEN) || (form == OPCODE_LABEL_ERROR))
     {
         schedule->handling = 1u;
         schedule->state += 1u;
-        codegen_state_open(lane, schedule);
+        codegen_state_open(function, schedule);
         if (schedule->dispatch_count < schedule->dispatch_max)
         {
             schedule->dispatch_error[schedule->dispatch_count] =
                 (form == OPCODE_LABEL_ERROR_OPEN) ? codegen_minus_one() : item->arguments[0];
             schedule->dispatch_state[schedule->dispatch_count] = schedule->state;
         }
-        lane->broken = lane->broken | ((schedule->dispatch_count < schedule->dispatch_max) ? 0u : 1u);
+        function->broken = function->broken | ((schedule->dispatch_count < schedule->dispatch_max) ? 0u : 1u);
         schedule->dispatch_count += 1u;
-        codegen_take(lane, item);
+        codegen_take(function, item);
         return;
     }
     if (schedule->left != 0u)
     {
-        lane->broken = 1u;
+        function->broken = 1u;
         return;
     }
     if (form == OPCODE_LABEL_LOOP)
     {
         if ((schedule->ending != 0u) || (schedule->filled != 0u))
         {
-            codegen_state_next(lane, schedule);
+            codegen_state_next(function, schedule);
         }
         const unsigned int loop = item->arguments[0].number;
         if (loop < schedule->loop_count)
         {
             schedule->loop_state[loop] = schedule->state;
         }
-        lane->broken = lane->broken | ((loop < schedule->loop_count) ? 0u : 1u);
-        codegen_take(lane, item);
+        function->broken = function->broken | ((loop < schedule->loop_count) ? 0u : 1u);
+        codegen_take(function, item);
         return;
     }
     const unsigned int cost = schedule->cost[form];
@@ -121,10 +121,10 @@ CODEGEN_CORE void codegen_schedule_instr(MachineFunction *lane, Schedule *schedu
         (cost > (schedule->budget - schedule->chained)) || (writes > (schedule->writes_max - schedule->writes));
     if ((schedule->ending != 0u) || ((schedule->filled != 0u) && full))
     {
-        codegen_state_next(lane, schedule);
+        codegen_state_next(function, schedule);
     }
     schedule->over += (cost > schedule->budget) ? 1u : 0u;
-    codegen_take(lane, item);
+    codegen_take(function, item);
     // a form alone past the budget counts as over, and stays alone in its state. The sum also stays under `2^32`
     schedule->chained = (cost > (schedule->budget - schedule->chained)) ? schedule->budget : (schedule->chained + cost);
     schedule->writes += writes;
@@ -138,31 +138,31 @@ CODEGEN_CORE void codegen_schedule_instr(MachineFunction *lane, Schedule *schedu
         const unsigned int begun = (loop < schedule->loop_count) ? schedule->loop_state[loop] : CODEGEN_UNBEGUN;
         if (begun == CODEGEN_UNBEGUN)
         {
-            lane->broken = 1u;
+            function->broken = 1u;
             return;
         }
         schedule->state += 1u;
-        codegen_instr3(lane, OPCODE_STATE_LOOP, codegen_number(begun), item->arguments[1],
+        codegen_instr3(function, OPCODE_STATE_LOOP, codegen_number(begun), item->arguments[1],
                        codegen_number(schedule->state));
-        codegen_state_open(lane, schedule);
+        codegen_state_open(function, schedule);
     }
     if (form == OPCODE_RETURN)
     {
-        codegen_instr0(lane, OPCODE_STATE_EXIT);
+        codegen_instr0(function, OPCODE_STATE_EXIT);
         schedule->left = 1u;
     }
 }
 
 // the schedule ended: the dispatch state, which sends an errored lane to its error's first state. The states are
 // schedule->state
-CODEGEN_CORE void codegen_schedule_close(MachineFunction *lane, Schedule *schedule)
+CODEGEN_CORE void codegen_schedule_close(MachineFunction *function, Schedule *schedule)
 {
-    codegen_instr1(lane, OPCODE_STATE_OPEN, codegen_number(SCHEDULE_STATE_DISPATCH));
+    codegen_instr1(function, OPCODE_STATE_OPEN, codegen_number(SCHEDULE_STATE_DISPATCH));
     const unsigned int recorded =
         (schedule->dispatch_count < schedule->dispatch_max) ? schedule->dispatch_count : schedule->dispatch_max;
     for (unsigned int error = 0u; error < recorded; error += 1u)
     {
-        codegen_instr2(lane, OPCODE_STATE_DISPATCH, schedule->dispatch_error[error],
+        codegen_instr2(function, OPCODE_STATE_DISPATCH, schedule->dispatch_error[error],
                        codegen_number(schedule->dispatch_state[error]));
     }
 }
