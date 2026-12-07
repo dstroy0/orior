@@ -12,7 +12,11 @@
 #include "memoria_operor/memoria_operor.h"
 #include "verba_scribo/verba_linea.h"
 
-// the dark scheme:
+// The dark scheme. The tokens of a language go on its helix under the glare cap, PALETTE_GLARE. The editor text and
+// the chrome stay under the operators' rung, the top of the ladder, and thus under that cap too.
+//
+// `--fg`, `--bar-bright` and `--bar-mark` are the top band of the ladder. Each keeps the hue and chroma of the
+// stylesheet. Its CIE L* from 85.9 up to 91 maps on to 85.9 up to 89.2. The colors, in order:
 //   - `--bg`, `--surface`, `--well` and `--deep`.
 //   - `--fg`, `--fg-2`, `--fg-3` and `--line`.
 //   - `--signal`, `--link`, `--hover` and `--fail`.
@@ -42,10 +46,10 @@ static const GuiPalette s_dark = {
     GUI_RGB(0x1cu, 0x19u, 0x40u),
     GUI_RGB(0x1bu, 0x1bu, 0x3du),
     GUI_RGB(0x0fu, 0x0du, 0x2eu),
-    GUI_RGB(0xe4u, 0xe3u, 0xf5u),
-    GUI_RGBA(0xe4u, 0xe3u, 0xf5u, 0xb3u),
-    GUI_RGBA(0xe4u, 0xe3u, 0xf5u, 0x66u),
-    GUI_RGBA(0xe4u, 0xe3u, 0xf5u, 0x1au),
+    GUI_RGB(0xdfu, 0xdfu, 0xf0u),
+    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0xb3u),
+    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x66u),
+    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x1au),
     GUI_RGB(0x6fu, 0xdcu, 0xb4u),
     GUI_RGB(0x8au, 0xb8u, 0xffu),
     GUI_RGB(0xb4u, 0x9cu, 0xffu),
@@ -55,27 +59,27 @@ static const GuiPalette s_dark = {
     GUI_RGB(0xd7u, 0xd6u, 0xdfu),
     GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0xc7u),
     GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0x1au),
-    GUI_RGB(0xe5u, 0xe4u, 0xedu),
+    GUI_RGB(0xe0u, 0xdfu, 0xe8u),
     GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0x99u),
     GUI_RGBA(0xf3u, 0xf2u, 0xfbu, 0xd1u),
     GUI_RGBA(0x13u, 0x13u, 0x31u, 0xccu),
-    GUI_RGB(0xe4u, 0xe3u, 0xf5u),
+    GUI_RGB(0xdfu, 0xdfu, 0xf0u),
     GUI_RGB(0x5eu, 0x5bu, 0x8au),
     GUI_RGB(0x1cu, 0x19u, 0x40u),
     GUI_RGB(0x3au, 0x33u, 0x80u),
     GUI_RGB(0x2au, 0x25u, 0x60u),
     GUI_RGB(0x6fu, 0xdcu, 0xb4u),
     GUI_RGB(0x24u, 0x21u, 0x4fu),
-    GUI_RGBA(0xe4u, 0xe3u, 0xf5u, 0x2eu),
-    GUI_RGBA(0xe4u, 0xe3u, 0xf5u, 0x14u),
+    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x2eu),
+    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x14u),
     GUI_RGBA(0xa4u, 0x8cu, 0xffu, 0x33u),
     GUI_RGB(0x2fu, 0x2au, 0x66u),
     GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0x38u),
     GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0x73u),
     GUI_RGBA(0x5au, 0x50u, 0xbeu, 0x8cu),
     GUI_RGBA(0x6fu, 0xdcu, 0xb4u, 0xb3u),
-    GUI_RGBA(0xe4u, 0xe3u, 0xf5u, 0x14u),
-    GUI_RGBA(0xe4u, 0xe3u, 0xf5u, 0x29u),
+    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x14u),
+    GUI_RGBA(0xdfu, 0xdfu, 0xf0u, 0x29u),
     GUI_RGBA(0x99u, 0x66u, 0xccu, 0x33u),
     GUI_RGBA(0x99u, 0x66u, 0xccu, 0x00u),
     GUI_RGB(0x94u, 0x5eu, 0xe8u),
@@ -85,7 +89,7 @@ static const GuiPalette s_dark = {
     GUI_RGB(0xe8u, 0xc4u, 0x6au),
     GUI_RGB(0x7au, 0xa2u, 0xf7u),
     GUI_RGB(0xd7u, 0xd6u, 0xdfu),
-    GUI_RGB(0xdfu, 0xe0u, 0xf0u),
+    GUI_RGB(0xdcu, 0xddu, 0xecu),
     GUI_RGBA(0x08u, 0x06u, 0x1eu, 0x73u),
     GUI_RGB(0x11u, 0x10u, 0x2bu),
     GUI_RGB(50u, 18u, 98u),
@@ -510,9 +514,12 @@ static unsigned int palette_encoded(float light)
 #define PALETTE_INK_CONTRAST 9.0f
 #define PALETTE_SHARE 0.9f
 #define PALETTE_FLOOR 0.35f
-// The comfort threshold: a rung's effective luminance has a contrast of PALETTE_COMFORT with the ground at the least.
-// The table of hue weights has PALETTE_WEIGHTS entries round the turn
+// A rung has a contrast of PALETTE_COMFORT with the ground at the least. In the light scheme this is the comfort
+// threshold of the effective luminance. In the dark scheme it is the floor of the dimmest rung. The glare cap of the
+// dark scheme is the comfort threshold there: no rung looks to have a contrast past PALETTE_GLARE with the ground. The
+// table of hue weights has PALETTE_WEIGHTS entries round the turn
 #define PALETTE_COMFORT 3.0f
+#define PALETTE_GLARE 14.0f
 #define PALETTE_WEIGHTS 64u
 
 // One color in OKLab: its lightness, then its two axes of hue and chroma
@@ -683,9 +690,10 @@ static unsigned int palette_helix_depth(const PaletteHelix *helix, unsigned int 
 
 // The weight of 64 hues in units of 2^-16, as `weights` of the Lean model gives them. Entry `i` is the largest of
 // CIECAM97C's hue term `|sin(h / 2 - 45 deg)|` over the sixty-fourth `i` of the OKLab turn. `h` is the CIELAB hue
-// there. The term times `(100 - J) / 300` is the lightness that a unit of chroma adds. That gain is a unit of depth for
-// a unit of OKLab chroma at a depth of 0.379. The ink of a helix is deeper than that, and thus the weight never counts
-// low
+// there. The term times `(100 - J) / 300` is the lightness that a unit of chroma adds.
+//
+// That gain is a unit of depth for a unit of OKLab chroma at a depth of 0.379. Each rung of a helix is deeper than
+// that, and thus the weight never counts low. The light ink is at 0.384 at the least, and the dimmest dark rung at 0.50
 static const unsigned int s_palette_weight[PALETTE_WEIGHTS] = {
     46435u, 43458u, 41217u, 37721u, 34757u, 31276u, 28445u, 25095u, 22379u, 19423u, 16486u, 13971u, 10881u,
     8455u,  6308u,  3735u,  2051u,  4876u,  7241u,  10540u, 13570u, 16808u, 19817u, 23386u, 26584u, 29756u,
@@ -805,15 +813,52 @@ static unsigned int palette_helix_start(const PaletteLab *lab, const unsigned in
     return best;
 }
 
-// The `count` colors of `dark`, one concern, each put on the concern's helix into `light`. The distinct colors rank by
-// their luminance, the most first, and two of one luminance by their value. Two equal colors share a rung. The first
-// rung keeps the contrast of the first color with the ground up to PALETTE_INK_CONTRAST, and the last rung that of the
-// last color. A rung's radius is a share of the reach at its depth and hue. That share is
-// PALETTE_SHARE times the color's own chroma as a part of the concern's most, with PALETTE_FLOOR at the least
-static void palette_helix_place(const GuiColor *dark, GuiColor *light, unsigned int count)
+// The ends of the helix of a scheme as luminance in that scheme, and the order of its rungs. `first` is the end at the
+// first rung of the Lean helix, and `last` the end at its last rung. `ceiling` is the most luminance of a rung
+typedef struct
+{
+    float first;
+    float last;
+    float ceiling;
+    int turned;
+} PaletteHelixEnds;
+
+// The ends of the helix of the light scheme. The strongest color keeps its contrast with the ground up to
+// PALETTE_INK_CONTRAST, and the dimmest color keeps its own. The ceiling is the comfort threshold, a contrast of
+// PALETTE_COMFORT with the light ground. The first rung of the Lean helix is the strongest
+static PaletteHelixEnds palette_helix_light(float strongest, float dimmest)
+{
+    const float ground_dark = palette_color_luminance(s_dark.background_fill) + 0.05f;
+    const float held = (ground_dark * PALETTE_INK_CONTRAST) - 0.05f;
+    const PaletteHelixEnds ends = {palette_luminance_kept((strongest < held) ? strongest : held),
+                                   palette_luminance_kept(dimmest),
+                                   palette_luminance_kept((ground_dark * PALETTE_COMFORT) - 0.05f), 0};
+    return ends;
+}
+
+// The ends of the helix of the dark scheme. The strongest color is the glare cap at the most, a contrast of
+// PALETTE_GLARE with the dark ground. The dimmest color is a contrast of PALETTE_COMFORT at the least. The ceiling is
+// the glare cap. The first rung of the Lean helix is the dimmest, and thus the strongest is its last rung
+static PaletteHelixEnds palette_helix_dark(float strongest, float dimmest)
+{
+    const float ground_dark = palette_color_luminance(s_dark.background_fill) + 0.05f;
+    const float glare = (ground_dark * PALETTE_GLARE) - 0.05f;
+    const float comfort = (ground_dark * PALETTE_COMFORT) - 0.05f;
+    const PaletteHelixEnds ends = {(dimmest > comfort) ? dimmest : comfort, (strongest < glare) ? strongest : glare,
+                                   glare, 1};
+    return ends;
+}
+
+// The `count` colors of `dark`, one concern, each put on the helix of `scheme` into `placed_color`. The distinct colors
+// rank by their luminance, the most first, and two of one luminance by their value. Two equal colors share a rung. The
+// ends of the helix are those of palette_helix_light or palette_helix_dark. A rung's radius is a share of the reach at
+// its depth and hue. That share is PALETTE_SHARE times the color's own chroma as a part of the concern's most, with
+// PALETTE_FLOOR at the least
+static void palette_helix_place(const GuiColor *dark, GuiColor *placed_color, unsigned int count, unsigned int scheme)
 {
     float luminance[GUI_PALETTE_TOKENS];
     PaletteLab lab[GUI_PALETTE_TOKENS];
+    unsigned int rank[GUI_PALETTE_TOKENS];
     unsigned int rung[GUI_PALETTE_TOKENS];
     int first[GUI_PALETTE_TOKENS];
     const unsigned int placed = (count < GUI_PALETTE_TOKENS) ? count : GUI_PALETTE_TOKENS;
@@ -830,30 +875,33 @@ static void palette_helix_place(const GuiColor *dark, GuiColor *light, unsigned 
             first[at] = (dark[before] & 0x00ffffffu) != (dark[at] & 0x00ffffffu);
         }
     }
-    // each rung counts the distinct colors that rank before it
+    // each rank counts the distinct colors that rank before it
     unsigned int rungs = 0u;
     unsigned int top = 0u;
     unsigned int bottom = 0u;
     for (unsigned int at = 0u; at < placed; at += 1u)
     {
-        rung[at] = 0u;
+        rank[at] = 0u;
         for (unsigned int other = 0u; other < placed; other += 1u)
         {
             const int before =
                 (luminance[other] > luminance[at]) ||
                 ((luminance[other] == luminance[at]) && ((dark[other] & 0x00ffffffu) > (dark[at] & 0x00ffffffu)));
-            rung[at] += (first[other] && before) ? 1u : 0u;
+            rank[at] += (first[other] && before) ? 1u : 0u;
         }
         rungs += first[at] ? 1u : 0u;
-        top = (rung[at] == 0u) ? at : top;
-        bottom = (rung[at] > rung[bottom]) ? at : bottom;
+        top = (rank[at] == 0u) ? at : top;
+        bottom = (rank[at] > rank[bottom]) ? at : bottom;
     }
-    const float ground_dark = palette_color_luminance(s_dark.background_fill) + 0.05f;
-    const float strongest_held = (ground_dark * PALETTE_INK_CONTRAST) - 0.05f;
-    const float strongest = (luminance[top] < strongest_held) ? luminance[top] : strongest_held;
-    const unsigned int ink = palette_depth_of(palette_luminance_kept(strongest));
-    const unsigned int quiet = palette_depth_of(palette_luminance_kept(luminance[bottom]));
-    const unsigned int ceiling = palette_depth_of(palette_luminance_kept((ground_dark * PALETTE_COMFORT) - 0.05f));
+    const PaletteHelixEnds ends = (scheme == GUI_SCHEME_LIGHT) ? palette_helix_light(luminance[top], luminance[bottom])
+                                                               : palette_helix_dark(luminance[top], luminance[bottom]);
+    for (unsigned int at = 0u; at < placed; at += 1u)
+    {
+        rung[at] = ends.turned ? (rungs - 1u - rank[at]) : rank[at];
+    }
+    const unsigned int ink = palette_depth_of(ends.first);
+    const unsigned int quiet = palette_depth_of(ends.last);
+    const unsigned int ceiling = palette_depth_of(ends.ceiling);
     // the span holds a unit for each step, as the theorem rise_strict asks, and the last rung stays at a depth of 1
     const unsigned int least = (rungs > 1u) ? (rungs - 1u) : 0u;
     const unsigned int wanted = (quiet > ink) ? (quiet - ink) : 0u;
@@ -873,22 +921,18 @@ static void palette_helix_place(const GuiColor *dark, GuiColor *light, unsigned 
         float linear[3];
         palette_shell_linear((float)depth / (float)PALETTE_UNIT, ((float)hue / (float)PALETTE_TURN) * PALETTE_TAU,
                              share, room, linear);
-        light[at] = palette_encoded_color(linear, dark[at]);
+        placed_color[at] = palette_encoded_color(linear, dark[at]);
     }
 }
 
 void gui_palette_tokens_place(const GuiPaletteOwnCfg *args)
 {
     GuiPaletteOwn *const own = args->own;
-    GuiColor light[GUI_PALETTE_TOKENS];
-    const unsigned int count = own->colors.token_count;
-    if (own->scheme == GUI_SCHEME_LIGHT)
+    GuiColor placed_color[GUI_PALETTE_TOKENS];
+    palette_helix_place(own->token_dark, placed_color, own->colors.token_count, own->scheme);
+    for (unsigned int at = 0u; at < own->colors.token_count; at += 1u)
     {
-        palette_helix_place(own->token_dark, light, count);
-    }
-    for (unsigned int at = 0u; at < count; at += 1u)
-    {
-        own->token[at].color = (own->scheme == GUI_SCHEME_LIGHT) ? light[at] : own->token_dark[at];
+        own->token[at].color = placed_color[at];
     }
 }
 

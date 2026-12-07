@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's, and a token's name finds its
-// color. A name that no token has finds the editor's text color. The light scheme keeps each color's contrast with the
-// ground, and puts the tokens of a language on the helix of their concern
+// palette_test.c: the palette's check. The dark scheme's colors are the stylesheet's under the glare cap. A token's
+// name finds its color. A name that no token has finds the editor's text color. The light scheme keeps each color's
+// contrast with the ground, and puts the tokens of a language on the helix of their concern
 #include "../../../../../includes/arith/arith.h"
 #include "../../../../../includes/window/palette.h"
 #include "../cli/cli_check.h"
@@ -65,52 +65,71 @@ static unsigned int contrast_with(GuiColor color, GuiColor ground)
                       .back = ground, .background_fill = ground);
 }
 
-// The helix of a concern (theory/scheme/Scheme/Helix.lean). The light scheme puts the C plugin's tokens on it. A token
-// of more contrast with the dark ground has as much contrast with the light ground at the least. Two tokens of one
-// color share it, and two tokens of two colors get two colors. The dark scheme gives each token its own color
-static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
+// The C plugin's tokens put on the helix of the scheme of `own`, and checked. A token of more contrast with the dark
+// ground has as much contrast with the ground of `own` at the least. Two tokens of one color share a rung, and two
+// tokens of two colors get two rungs. Whether each holds goes in `kept`, in that order. The least and the most
+// contrast of a token with that ground go in `bounds`
+static void scheme_helix_checked(GuiPaletteOwn *own, GuiColor dark_ground, int *kept, unsigned int *bounds)
 {
-    EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = light);
+    EMBED_CALL(gui_palette_own.tokens_clear, GuiPaletteOwnCfg, .own = own);
     for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
     {
-        EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = light, .name = "token",
+        EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = own, .name = "token",
                    .color = s_tokens_dark[at]);
     }
-    EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = light);
+    EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = own);
+    const GuiColor ground = own->colors.background_fill;
     int ladder = 1;
     int shared = 1;
     int spread = 1;
+    bounds[0] = 210u;
+    bounds[1] = 0u;
     for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
     {
+        const unsigned int placed = contrast_with(own->token[at].color, ground);
+        bounds[0] = (placed < bounds[0]) ? placed : bounds[0];
+        bounds[1] = (placed > bounds[1]) ? placed : bounds[1];
         for (unsigned int other = 0u; other < TOKENS_DARK; other += 1u)
         {
-            const unsigned int dark_one = contrast_with(s_tokens_dark[at], dark->background_fill);
-            const unsigned int dark_other = contrast_with(s_tokens_dark[other], dark->background_fill);
-            const GuiColor one = light->token[at].color;
-            const GuiColor two = light->token[other].color;
-            ladder = ladder && ((dark_one <= dark_other) || (contrast_with(one, light->colors.background_fill) >=
-                                                             contrast_with(two, light->colors.background_fill)));
+            const unsigned int dark_one = contrast_with(s_tokens_dark[at], dark_ground);
+            const unsigned int dark_other = contrast_with(s_tokens_dark[other], dark_ground);
+            const GuiColor one = own->token[at].color;
+            const GuiColor two = own->token[other].color;
+            ladder = ladder && ((dark_one <= dark_other) || (contrast_with(one, ground) >= contrast_with(two, ground)));
             shared = shared && ((s_tokens_dark[at] != s_tokens_dark[other]) || (one == two));
             spread = spread && ((s_tokens_dark[at] == s_tokens_dark[other]) || (one != two));
         }
     }
-    cli_check(ladder, "the light scheme keeps the ladder of the tokens' contrast with the ground");
-    cli_check(shared, "two tokens of one color share one rung");
-    cli_check(spread, "two tokens of two colors get two rungs");
+    kept[0] = ladder;
+    kept[1] = shared;
+    kept[2] = spread;
+}
+
+// The helix of a concern (theory/scheme/Scheme/Helix.lean) in each scheme. In the light scheme the strongest rung has
+// the contrast of the least for text. No rung of it passes the comfort threshold, a contrast of 3 with the ground. In
+// the dark scheme the strongest rung is at the glare cap, a contrast of 14 with the ground. No rung is past it, and no
+// rung is under a contrast of 3
+static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
+{
+    unsigned int bounds[2];
+    int kept[3];
+    scheme_helix_checked(light, dark->background_fill, kept, bounds);
+    cli_check(kept[0], "the light scheme keeps the ladder of the tokens' contrast with the ground");
+    cli_check(kept[1], "the light scheme gives two tokens of one color one rung");
+    cli_check(kept[2], "the light scheme gives two tokens of two colors two rungs");
     cli_check(contrast_with(light->token[13].color, light->colors.background_fill) >= GUI_PALETTE_CONTRAST_MIN,
-              "the first rung has the contrast of the least for text");
-    int comfort = 1;
-    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
-    {
-        comfort = comfort && (contrast_with(light->token[at].color, light->colors.background_fill) >= 30u);
-    }
-    cli_check(comfort, "no rung passes the comfort threshold, a contrast of 3 with the ground");
+              "the light scheme's strongest rung has the contrast of the least for text");
+    cli_check(bounds[0] >= 30u, "no rung of the light scheme passes the comfort threshold, a contrast of 3");
     static GuiPaletteOwn dark_own;
     EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &dark_own, .scheme = GUI_SCHEME_DARK);
-    EMBED_CALL(gui_palette_own_name.token_add, GuiPaletteOwnNameCfg, .own = &dark_own, .name = "keyword",
-               .color = GUI_RGB(0xa4u, 0x8cu, 0xffu));
-    EMBED_CALL(gui_palette_own.tokens_place, GuiPaletteOwnCfg, .own = &dark_own);
-    cli_check(dark_own.token[0].color == GUI_RGB(0xa4u, 0x8cu, 0xffu), "the dark scheme gives a token its own color");
+    scheme_helix_checked(&dark_own, dark->background_fill, kept, bounds);
+    cli_check(kept[0], "the dark scheme keeps the ladder of the tokens' contrast with the ground");
+    cli_check(kept[1], "the dark scheme gives two tokens of one color one rung");
+    cli_check(kept[2], "the dark scheme gives two tokens of two colors two rungs");
+    const unsigned int strongest = contrast_with(dark_own.token[13].color, dark->background_fill);
+    cli_check((strongest >= 138u) && (strongest <= 140u), "the dark scheme's strongest rung is at the glare cap of 14");
+    cli_check(bounds[1] <= 140u, "no rung of the dark scheme is past the glare cap, a contrast of 14");
+    cli_check(bounds[0] >= 30u, "no rung of the dark scheme is under a contrast of 3");
 }
 
 // The linear red, green and blue of the OKLab color `lightness`, `across`, `down` into `linear`, in doubles. The
@@ -289,7 +308,8 @@ int program_main(int word_count, char **words)
     (void)words;
     const GuiPalette *const dark = EMBED_CALL(gui_palette_scheme.palette, GuiPaletteCfg, .scheme = GUI_SCHEME_DARK);
     cli_check(dark->background_fill == GUI_RGB(0x13u, 0x13u, 0x31u), "the dark ground is the stylesheet's --bg");
-    cli_check(dark->text == GUI_RGB(0xe4u, 0xe3u, 0xf5u), "the dark text is the stylesheet's --fg");
+    cli_check(dark->text == GUI_RGB(0xdfu, 0xdfu, 0xf0u),
+              "the dark text is --fg on the rung of 89, under the glare cap");
     cli_check(dark->text_color == GUI_RGB(0x1du, 0x18u, 0x50u), "the dark ink is the stylesheet's --ink");
     cli_check(dark->number == GUI_RGB(0x5eu, 0x5bu, 0x8au), "the line numbers are the stylesheet's --ed-num");
     // A palette that the window can change. Its colors are the scheme's until the reader changes them. The stylesheet's
@@ -452,7 +472,7 @@ int program_main(int word_count, char **words)
               "a translucent color is positioned over what is under it");
     cli_check(EMBED_CALL(gui_palette_foreground.contrast, GuiPaletteForegroundCfg,
                          .foreground_color = dark->editor_text, .back = dark->editor_background,
-                         .background_fill = dark->background_fill) == 142u,
+                         .background_fill = dark->background_fill) == 136u,
               "a translucent ground is positioned over the window's");
     // the colors checked for text, each named with the color under it
     unsigned int tenths = 0u;
@@ -557,12 +577,13 @@ int program_main(int word_count, char **words)
     cli_check((dark->lattice[0] == GUI_RGB(0x6fu, 0xdcu, 0xb4u)) && (dark->lattice[2] == GUI_RGB(0xb4u, 0x9cu, 0xffu)),
               "the lattice's colors are the stylesheet's --lattice-1 to --lattice-3");
     cli_check(dark->open_text == GUI_RGB(0xd7u, 0xd6u, 0xdfu),
-              "the large name is on the ladder's rung of 86, under the text's 91");
+              "the large name is on the ladder's rung of 86, under the text's 89");
     cli_check(dark->top_menu_text == GUI_RGB(0xd7u, 0xd6u, 0xdfu),
-              "the bar's resting text is on the rung of 86, under the text's 91");
-    cli_check(dark->top_menu_bright == GUI_RGB(0xe5u, 0xe4u, 0xedu),
-              "what the pointer lights is on the rung of 91, under the operators' 100");
-    cli_check(dark->top_menu_mark == GUI_RGB(0xdfu, 0xe0u, 0xf0u), "the eye in the bar is the stylesheet's --bar-mark");
+              "the bar's resting text is on the rung of 86, under the text's 89");
+    cli_check(dark->top_menu_bright == GUI_RGB(0xe0u, 0xdfu, 0xe8u),
+              "what the pointer lights is on the rung of 89, under the operators' 90");
+    cli_check(dark->top_menu_mark == GUI_RGB(0xdcu, 0xddu, 0xecu),
+              "the eye in the bar is --bar-mark on the rung of 88");
     cli_check(dark->lifted == GUI_RGBA(0x08u, 0x06u, 0x1eu, 0x73u), "the shade is the stylesheet's --lifted");
     cli_check(dark->incised == GUI_RGB(0x11u, 0x10u, 0x2bu),
               "the cuts are --deep at 80% with black, its lightness by 1.15");

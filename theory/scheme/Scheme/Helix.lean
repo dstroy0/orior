@@ -1,22 +1,28 @@
 /-!
-# The helix of a concern of the light scheme
+# The helix of a concern of each scheme
 
-`includes/window/palette.c` puts the colors of one concern of the light scheme on a helix in OKLCH. A concern is the
-tokens of a language, or the chrome of the window. The colors of the concern rank by their contrast with the dark
-ground, the most first. Each distinct color is one rung. Rung `i` of `count` gets three coordinates, each a whole
-number:
+`includes/window/palette.c` puts the colors of one concern of a scheme on a helix in OKLCH. A concern is the tokens
+of a language, or the chrome of the window. The colors of the concern rank by their contrast with the dark ground,
+the most first. Each distinct color is one rung. Rung `i` of `count` gets three coordinates, each a whole number:
 
 - its rise in units of 2^-16: `ink + i * span / (count - 1)`. Its depth is the rise, and `ceiling` at the most. A
   depth is the cube root of a luminance, the OKLab lightness of a gray of that luminance. The ladder of the depths is
   thus the ladder of the luminance.
 - its hue, in units of a turn of 2^16: `(start + i * golden) % turn`. The step `golden` is the golden angle.
 - its radius, the OKLCH chroma in units of 2^-16. Its shell is `reach * share / unit * part / unit`. `reach` is the
-  end of the span of chroma from gray that sRGB holds at the rung's depth and hue. `part` is `floor` and a share of the rest, by the color's own
-  chroma. The radius is the shell, and at the most the chroma whose weighed lightness fills the room below `ceiling`.
+  end of the span of chroma from gray that sRGB holds at the rung's depth and hue. `part` is `floor` and a share of
+  the rest, by the color's own chroma. The radius is the shell, and at the most the chroma whose weighed lightness
+  fills the room below `ceiling`.
 
 A saturated color looks lighter than a gray of its luminance. `weight` gives the lightness that a unit of chroma adds
 at a hue, in units of 2^-16. The effective luminance of a rung is its depth and its radius times its weight. The
-ceiling is the comfort threshold: the lightest that the text of the light scheme looks.
+ceiling is the comfort threshold of the scheme.
+
+In the light scheme the strongest color is the darkest, and it is the first rung. The ceiling is the lightest that a
+rung of text looks: a contrast of 3 with the light ground. In the dark scheme the strongest color is the lightest. The
+dark helix reads the same helix from its last rung: dark rung `i` is rung `count - 1 - i`. Its first rung is the
+dimmest, a contrast of 3 with the dark ground at the least. The ceiling is the glare cap: the lightest that a rung
+looks, a contrast of 14 with the dark ground.
 
 The theorems:
 
@@ -36,6 +42,14 @@ The theorems:
 - `weight_within`. The weight of `palette.c` is a unit at the most at every hue.
 - `luminance_ceiling`. The effective luminance of every rung is at most `ceiling`. This holds for every helix, every
   reach, share and part, and every weight. Thus no terms of a scheme put a rung over the comfort threshold.
+- `dark_within` and `dark_turn`. Each dark rung is a rung of the helix, and reading twice gives the rung back.
+- `dark_first` and `dark_last`. The first dark rung, the strongest, is at `ink + span`. The last, the dimmest, is at
+  `ink`.
+- `dark_strict` and `dark_monotone`. Where the span holds a unit for each step and `ink + span` is at most `ceiling`,
+  a later dark rung is less deep. At every ceiling, a later dark rung is at the most as deep.
+- `dark_hue_distinct` and `dark_hue_step`. Two dark rungs below a turn never share a hue. Each dark rung turns back
+  from the rung before it by the golden step.
+- `dark_luminance_ceiling`. The effective luminance of every dark rung is at most the glare cap.
 -/
 
 namespace Scheme.Helix
@@ -262,6 +276,72 @@ theorem luminance_ceiling (h : Helix) (rung reach share part : Nat) (weight : Na
       rw [Nat.mul_comm unit]
       exact hprod
     omega
+
+/-- The rung of the helix that dark rung `rung` reads: the helix from its last rung. -/
+def dark (h : Helix) (rung : Nat) : Nat := h.count - 1 - rung
+
+/-- Each dark rung is a rung of the helix. -/
+theorem dark_within (h : Helix) (rung : Nat) (hr : rung < h.count) : dark h rung < h.count := by
+  unfold dark
+  omega
+
+/-- Reading a dark rung twice gives the rung back. -/
+theorem dark_turn (h : Helix) (rung : Nat) (hr : rung < h.count) : dark h (dark h rung) = rung := by
+  unfold dark
+  omega
+
+/-- The first dark rung, the strongest, is at `ink + span`. -/
+theorem dark_first (h : Helix) (hc : 2 ≤ h.count) : rise h (dark h 0) = h.ink + h.span := by
+  unfold dark
+  rw [Nat.sub_zero]
+  exact rise_last h hc
+
+/-- The last dark rung, the dimmest, is at `ink`. -/
+theorem dark_last (h : Helix) (hc : 1 ≤ h.count) : rise h (dark h (h.count - 1)) = h.ink := by
+  unfold dark
+  rw [show h.count - 1 - (h.count - 1) = 0 by omega]
+  exact rise_first h
+
+/-- Where the span holds a unit for each step and `ink + span` is at most `ceiling`, a later dark rung is less deep. -/
+theorem dark_strict (h : Helix) (hspan : h.count - 1 ≤ h.span) (hc : h.ink + h.span ≤ h.ceiling) (i j : Nat)
+    (hij : i < j) (hj : j < h.count) : depth h (dark h j) < depth h (dark h i) := by
+  apply depth_strict h hspan hc (dark h j) (dark h i)
+  · unfold dark
+    omega
+  · exact dark_within h i (by omega)
+
+/-- At every ceiling, a later dark rung is at the most as deep. -/
+theorem dark_monotone (h : Helix) (i j : Nat) (hij : i < j) (hj : j < h.count) :
+    depth h (dark h j) ≤ depth h (dark h i) := by
+  apply depth_monotone h (dark h j) (dark h i)
+  · unfold dark
+    omega
+  · exact dark_within h i (by omega)
+
+/-- Two dark rungs below a turn never share a hue. -/
+theorem dark_hue_distinct (h : Helix) (hc : h.count ≤ turn) (i j : Nat) (hij : i < j) (hj : j < h.count) :
+    hue h (dark h i) ≠ hue h (dark h j) := by
+  intro heq
+  have hlt : dark h j < dark h i := by
+    unfold dark
+    omega
+  have hbelow : dark h i < turn := Nat.lt_of_lt_of_le (dark_within h i (by omega)) hc
+  exact hue_distinct h (dark h j) (dark h i) hlt hbelow heq.symm
+
+/-- Each dark rung turns back from the rung before it by the golden step. -/
+theorem dark_hue_step (h : Helix) (i : Nat) (hi : i + 1 < h.count) :
+    hue h (dark h i) = (hue h (dark h (i + 1)) + golden) % turn := by
+  have hnext : dark h i = dark h (i + 1) + 1 := by
+    unfold dark
+    omega
+  rw [hnext]
+  exact hue_step h (dark h (i + 1))
+
+/-- The effective luminance of every dark rung is at most the glare cap, `ceiling`. -/
+theorem dark_luminance_ceiling (h : Helix) (rung reach share part : Nat) (weight : Nat → Nat) :
+    effective_luminance (depth h (dark h rung)) (radius h (dark h rung) reach share part weight) weight
+        (hue h (dark h rung)) ≤ h.ceiling :=
+  luminance_ceiling h (dark h rung) reach share part weight
 
 /-- The weight of `palette.c` at 64 hues, in units of 2^-16. Entry `i` is the largest of CIECAM97C's hue term
 `|sin(h / 2 - 45°)|` over the sixty-fourth `i` of the OKLab turn, with `h` the CIELAB hue there. -/

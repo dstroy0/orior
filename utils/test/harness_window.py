@@ -1421,6 +1421,16 @@ def palette_colors():
     return colors
 
 
+def glare_lightness(ground):
+    """The CIE lightness of the glare cap of the dark scheme: the luminance with a contrast of PALETTE_GLARE, from
+    palette.c, with `ground`. The dark helix puts no token past it."""
+    with open(PALETTE_SOURCE, encoding="utf-8") as retained:
+        ratio = float(re.search(r"#define PALETTE_GLARE ([0-9.]+)f", retained.read()).group(1))
+    y = ratio * (0.2126 * srgb_channel(ground[0]) + 0.7152 * srgb_channel(ground[1]) + 0.0722 * srgb_channel(ground[2])
+                 + 0.05) - 0.05
+    return 116.0 * (y ** (1.0 / 3.0)) - 16.0 if y > 0.008856 else 903.3 * y
+
+
 def palette_names():
     """Each palette field's name as Colors shows it, from the named table of palette.c: {field or field[at]: name}."""
     with open(PALETTE_SOURCE, encoding="utf-8") as retained:
@@ -1458,13 +1468,17 @@ def plugin_tokens():
 def cmd_luminance(a):
     """The window's colors on the luminance ladder. Every color of the dark palette and every token of the grammar
     plugins' palettes goes in, ranked by CIE lightness from --floor down. Each carries the field and the name Colors
-    shows. The two rungs the ladder holds the chrome under come first, the operators' and the editor text's. A color of
-    the chrome at or above the operators' rung, or above the text's, goes in the list as off the ladder."""
+    shows. The two rungs the ladder holds the chrome under come first, the operators' and the editor text's.
+
+    The operators' rung is the glare cap where the plugins' operators are past it, as the dark helix puts them there. A
+    color of the chrome at or above the operators' rung, or above the text's, goes in the list as off the ladder. The
+    editor text above the operators' rung is off the ladder too."""
     colors = palette_colors()
     names = palette_names()
     text_light = lightness(*colors["editor_text"][:3])
     operators = [token for token in plugin_tokens() if token[1] == "operator"]
-    operator_light = max((lightness(*token[2][:3]) for token in operators), default=100.0)
+    operator_light = min(max((lightness(*token[2][:3]) for token in operators), default=100.0),
+                         glare_lightness(colors["background_fill"]))
     print("rungs: operators %.1f, editor text %.1f" % (operator_light, text_light))
     # a translucent color shows over the chrome's surface: its lightness is the composite's
     surface = colors["surface"][:3]
@@ -1475,6 +1489,9 @@ def cmd_luminance(a):
 
     ranked = [(lightness(*seen(color)), field, names.get(field, ""), color) for field, color in colors.items()]
     off = []
+    if round(text_light) >= round(operator_light):
+        off.append("editor_text")
+        print("editor text %.1f off the ladder: at or above the operators' rung %.1f" % (text_light, operator_light))
     for light, field, name, color in sorted(ranked, key=lambda one: -one[0]):
         if light < a.floor:
             break
