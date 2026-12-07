@@ -4,14 +4,16 @@
 \section{The Lean 4 model}
 
 The model is in \texttt{theory/luminance\_ceiling}, a Lean 4 project~\cite{src:demoura2021}. It
-uses whole numbers and no library past the core of Lean. Each value of the helix is a whole number
-of units of \(2^{-16}\), as in the C source of the editor. No step of a proof uses a real number.
+requires Mathlib~\cite{src:mathlib2020}. Each value of the helix is a whole number of units of
+\(2^{-16}\), as in the C source of the editor.
 
-The model has five modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
+The model has seven modules. \texttt{Helix} states the helix, the hue weight and the ceiling.
 \texttt{Inversion} states the contrast-kept relation, the effect of a preset and the witnesses.
 \texttt{Weight} proves the bound of the hue weight. \texttt{Gamut} proves the validity of the gamut
 reach. \texttt{Refinement} proves that the integer functions of the C source give the values of the
-model. No proof uses \texttt{sorry}.
+model. \texttt{ColorCheck} proves an integer check of a placed color sound over the real numbers.
+\texttt{Cordic} proves the magnitude of an integer CORDIC exact. The first five modules use whole
+numbers and the core of Lean alone. No proof uses \texttt{sorry}.
 
 \section{Theorems}
 
@@ -40,6 +42,10 @@ Theorem & Statement \\
 \texttt{rise\_refines} & The C rise equals the model rise. \\
 \texttt{hue\_refines} & The C hue equals the model hue. \\
 \texttt{place\_ceiling} & The C helix meets the hypotheses of the ladder. \\
+\texttt{check\_sound} & A color that passes the check is under the ceiling. \\
+\texttt{run\_norm} & CORDIC multiplies the squared magnitude by the gain. \\
+\texttt{run\_quarter} & A quarter turn commutes with CORDIC. \\
+\texttt{gain\_not\_square} & The gain is not a square. \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -103,6 +109,44 @@ rung would pass a depth of one. Theorems \texttt{place\_span}, \texttt{place\_un
 \texttt{place\_ceiling} prove that this helix meets the hypotheses of \texttt{depth\_strict}. The
 dimmest color of each scheme has a contrast of 3:1 or more with the ground. Thus the dimmest depth
 is under the ceiling, as \texttt{place\_ceiling} needs.
+
+\section{The check of a placed color}
+
+Module \texttt{ColorCheck} states a test on whole numbers for one byte color. The test takes a low
+and a high bracket of each of the three CIELAB cube roots at the scale \(2^{20}\), and a high
+bracket of the chroma. It passes where the high depth plus the high lift is at most the ceiling.
+The lift uses the hue factor of one, and \texttt{unit\_bounds} bounds each true factor by one.
+
+Theorem \texttt{check\_sound} works over the real numbers. Each bracket bounds its real cube root.
+The brackets bound the difference of two roots, and thus the chroma. Where the test passes, the
+true effective luminance of the color is at most the ceiling. The proof uses no float value.
+
+\section{The direction of a hue}
+
+The direction of a hue comes from CORDIC~\cite{src:volder1959}. Step \(i\) of the exact form takes
+\((x, y)\) to \((2^i x - \sigma y,\; 2^i y + \sigma x)\), with the sign \(\sigma\) from the angle
+that remains. No step shifts right, and thus no step loses a bit.
+
+The step is a product of Gaussian integers: \(x + yi\) times \(2^i + \sigma i\). The phase of the
+factor is the turn \(\sigma \arctan 2^{-i}\). Its norm \(4^i + 1\) is the lift. The two signs are
+conjugates with one norm. Thus \(n\) steps multiply the squared magnitude by
+\[
+G_n \;=\; \prod_{i<n} \left(4^i + 1\right)
+\]
+for each sequence of signs (\texttt{run\_norm}). A quarter turn is the product with \(i\), a phase
+with a norm of one. It commutes with each step (\texttt{run\_quarter}). Thus a hue in any quadrant
+runs as a hue in the first quadrant.
+
+The factor of step 0 is 2, and each other factor is odd. Thus \(G_n\) has exactly one factor of 2
+for \(n \ge 1\), and it is not a square (\texttt{gain\_not\_square}). The magnitude is the start
+times \(\sqrt{G_n}\), an irrational number. The exact closure is on the squared magnitude, and thus
+an exact test of a chroma compares squares. Each coordinate squared is at most \(G_n\)
+times the squared start. Thus a closed bound on \(n\) and the start gives the register width that
+holds each step with no wrap.
+
+The model does not bound the error of the angle. The angle table holds each \(\arctan 2^{-i}\) to
+the nearest \(2^{-32}\) of a turn. With 28 steps, a sweep of one hue in seven gives a largest
+error of 0.005 of a unit of \(2^{-16}\) of a turn.
 
 \section{What the model does not prove}
 
