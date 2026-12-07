@@ -26,6 +26,7 @@
 #include "ui/cli/src/plugins/plugins.h"
 #include "ui/cli/src/programs/executables.h"
 #include "ui/cli/src/scripts/scripts.h"
+#include "ui/cli/src/servers/servers.h"
 #include "ui/cli/src/text/json_tree.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
 
@@ -381,15 +382,18 @@ void test_a_quiet_stops_the_host(void)
 // ---- the cases of the first suite test_scripts_server ----
 
 // the server: it reads the protocol's frames from its input, and it sends each response and notification that the head
-// of this file gives
+// of this file gives. It counts each open of the file opened.txt, and echo/opened gives the count
 static const char s_server[] =
-    "let held = Buffer.alloc(0); let next = 1000;\n"
+    "let held = Buffer.alloc(0); let next = 1000; let opened = 0;\n"
     "const send = (m) => { const b = Buffer.from(JSON.stringify(m));\n"
     "  process.stdout.write(`Content-Length: ${b.length}\\r\\n\\r\\n`); process.stdout.write(b); };\n"
     "const got = (m) => {\n"
     "  if (m.method === 'initialize') { send({ jsonrpc: '2.0', id: m.id, result: { capabilities: {} } }); }\n"
     "  else if (m.method === 'shutdown') { send({ jsonrpc: '2.0', id: m.id, result: null }); }\n"
     "  else if (m.method === 'exit') { process.exit(0); }\n"
+    "  else if (m.method === 'textDocument/didOpen') {\n"
+    "    opened += m.params.textDocument.uri.endsWith('/opened.txt') ? 1 : 0; }\n"
+    "  else if (m.method === 'echo/opened') { send({ jsonrpc: '2.0', id: m.id, result: opened }); }\n"
     "  else if (m.method === 'echo/params') { send({ jsonrpc: '2.0', id: m.id, result: m.params }); }\n"
     "  else if (m.method === 'echo/request_client') {\n"
     "    send({ jsonrpc: '2.0', id: next++, method: 'echo/client_request', params: { value: m.params } }); }\n"
@@ -403,8 +407,8 @@ static const char s_server[] =
     "    const body = held.slice(head + 4, head + 4 + length).toString(); held = held.slice(head + 4 + length);\n"
     "    got(JSON.parse(body)); } });\n";
 
-// the plugin: its server started, a request, a notification, the result that echo/result carried, and the server
-// stopped
+// the plugin: its server started, a request, a notification, the result that echo/result carried, the server's count
+// of opens, and the server stopped
 static const char scripts_server_s_code[] =
     "let result = null;\n"
     "orior.server.on('echo/client_request', (params) => ({ value: params.value }));\n"
@@ -414,6 +418,7 @@ static const char scripts_server_s_code[] =
     "orior.commands.on('request_client', async (value) => {\n"
     "  await orior.server.notify('echo/request_client', value); return 'notified'; });\n"
     "orior.commands.on('result', () => result);\n"
+    "orior.commands.on('opened', () => orior.server.request('echo/opened', null));\n"
     "orior.commands.on('stop', async () => { await orior.server.stop(); return 'stopped'; });\n";
 
 static int scripts_server_s_written;
@@ -421,6 +426,9 @@ static int scripts_server_s_written;
 static char scripts_server_s_answer[4096];
 
 static char scripts_server_s_why[CLI_ERR_MSG_MAX_LEN];
+
+// the tree that the plugin's server works in
+static char scripts_server_s_tree[CLI_PATH_MAX_LEN];
 
 static void scripts_server_file_written(const char *folder, const char *name, const char *text)
 {
@@ -449,19 +457,19 @@ static void echoer_written(void)
         return;
     }
     char home[CLI_PATH_MAX_LEN];
-    char tree[CLI_PATH_MAX_LEN];
     char node[CLI_PATH_MAX_LEN];
     char server[CLI_PATH_MAX_LEN];
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_unity_folder("scripts_server_home", home);
-    cli_unity_folder("scripts_server_tree", tree);
+    cli_unity_folder("scripts_server_tree", scripts_server_s_tree);
     (void)EMBED_CALL(query_name_internal.environment_set, QueryNameCtx, .name = "ORIOR_HOME", .value = home);
     TEST_ASSERT_TRUE_MESSAGE(EMBED_CALL(cli_executables_tool.program, CliExecutablesToolCfg, .tool = "node",
                                         .name = "node", .path = node, .err_msg = &err_msg),
                              "node is found");
-    scripts_server_file_written(tree, "echo_server.js", s_server);
-    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = tree, .relative = "echo_server.js", .joined = server);
+    scripts_server_file_written(scripts_server_s_tree, "echo_server.js", s_server);
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = scripts_server_s_tree, .relative = "echo_server.js",
+               .joined = server);
     static char s_manifest[4096];
     VerbaLinea manifest = {s_manifest, sizeof(s_manifest), 0ULL};
     mmgr_line_put(&manifest, "{\"id\": \"echoer\", \"name\": \"Echoer\", \"version\": \"1.0.0\", \"type\": \"script\", "
@@ -478,7 +486,7 @@ static void echoer_written(void)
     scripts_server_file_written(home, "plugins/echoer/plugin.js", scripts_server_s_code);
     // the test calls the plugins module's change handler, as the folder watch calls it in the window
     cli_plugins_languages_changed();
-    EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = tree);
+    EMBED_CALL(cli_scripts_tree.set_tree, CliScriptsTreeCfg, .root = scripts_server_s_tree);
     scripts_server_s_written = 1;
 }
 
@@ -540,6 +548,29 @@ void test_a_stop_ends_the_plugins_server(void)
     TEST_ASSERT_FALSE(echoer_command_run("params", "{\"x\":2}"));
 }
 
+void test_a_file_that_the_editor_opened_before_the_plugins_server_started_reaches_the_server(void)
+{
+    echoer_written();
+    // a server of an earlier case can still run, and it would take the open itself
+    (void)echoer_command_run("stop", "null");
+    char path[CLI_PATH_MAX_LEN];
+    EMBED_CALL(cli_root_internal.full, CliRootCtx, .root = scripts_server_s_tree, .relative = "opened.txt",
+               .joined = path);
+    static const char s_opened_text[] = "a line\n";
+    const CliServersSink sink = cli_servers_problems_sink(&(CliServersProblemsCfg){.root = scripts_server_s_tree});
+    char why_text[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea why = {why_text, sizeof(why_text), 0ULL};
+    int served = 0;
+    (void)EMBED_CALL(cli_servers_root.open, CliServersRootCfg, .root = scripts_server_s_tree, .path = path,
+                     .language = "plaintext", .text = s_opened_text, .size = sizeof(s_opened_text) - 1u, .sink = &sink,
+                     .served = &served, .err_msg = &why);
+    TEST_ASSERT_TRUE_MESSAGE(echoer_command_run("start", "null"), scripts_server_s_why);
+    TEST_ASSERT_TRUE_MESSAGE(echoer_command_run("opened", "null"), scripts_server_s_why);
+    why.at = 0ULL;
+    (void)EMBED_CALL(cli_servers_close, CliServersPathOutErrMsgFromToCfg, .path = path, .err_msg = &why);
+    TEST_ASSERT_EQUAL_STRING("1", scripts_server_s_answer);
+}
+
 // ---- each first suite's fixture, by the cases that came from it ----
 
 static const char *const s_fixture_scripts[] = {
@@ -567,7 +598,8 @@ static const char *const s_fixture_scripts[] = {
     NULL};
 static const char *const s_fixture_scripts_server[] = {
     "test_a_request_to_the_plugins_server_gets_a_response_with_its_result",
-    "test_the_plugin_sends_the_response_to_a_request_of_its_server", "test_a_stop_ends_the_plugins_server", NULL};
+    "test_the_plugin_sends_the_response_to_a_request_of_its_server", "test_a_stop_ends_the_plugins_server",
+    "test_a_file_that_the_editor_opened_before_the_plugins_server_started_reaches_the_server", NULL};
 
 // whether the case that runs is among `cases`
 static int fixture_holds(const char *const *cases)

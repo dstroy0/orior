@@ -120,12 +120,6 @@ EMBED_INLINE const char *plugins_by_name(const ServersPluginsCtx *args)
     return every ? args->language : NULL;
 }
 
-// A plugin server just started and the language each extension opens as, to hand it the files the editor has open
-typedef struct
-{
-    CliPluginServer *plugin;
-} CliPluginHanding;
-
 // What a plugin's server sends unprompted. Its diagnostics go to the servers' own receiver, and the servers store them.
 // Each other message goes to the window as the event `plugin-server`. A request's answer waits until the plugin
 // answers it through cli_servers_plugin_answer
@@ -364,6 +358,112 @@ static void plugins_placed_job(void *context)
     s_plugin[starting->at].used = (starting->lsp != NULL);
 }
 
+// The hand-over of the open files to a plugin's server that just started. It holds the start, and the files kept by
+// their paths with their texts
+typedef struct
+{
+    const PluginsStarting *starting;
+    CliKeyed opened;
+} PluginsHanding;
+
+// One look at the place of a server that just started: the place, its server and a file's language. Then the
+// protocol's name of the language copied out, empty where the server does not serve it
+typedef struct
+{
+    unsigned int at;
+    const CliLsp *lsp;
+    const char *language;
+    char name[CLI_NAME_MAX_LEN];
+} PluginsNamed;
+
+// a file that the editor has open, kept by its path with its text. The call runs in a job of the stores ring
+static void plugins_open_kept(const CliEachKeyedEntryCfg *args)
+{
+    // Explicit cast reads the context as the files kept
+    CliKeyed *const opened = (CliKeyed *)args->context;
+    // the store holds the path beside the key, after the key's end. A path past the bound of a path is not a file
+    // that the editor can open, and the hand-over leaves it out
+    char path[CLI_PATH_MAX_LEN];
+    if (args->entry.adjacent_size >= sizeof(path))
+    {
+        return;
+    }
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){.cell = args->entry.cell,
+                                                                 .offset = (embed_word)(args->entry.key_size + 1u),
+                                                                 .dst = path,
+                                                                 .bytes = (embed_word)args->entry.adjacent_size});
+    path[args->entry.adjacent_size] = '\0';
+    (void)EMBED_CALL(cli_keyed_key_adjacent.put, CliKeyedKeyAdjacentCfg, .keyed_out = opened, .key = path,
+                     .adjacent_value = "", .text_cell = args->entry.cell, .text_at = args->entry.text_at,
+                     .size_value = args->entry.text_size);
+}
+
+// each file that the editor has open kept, as a job of the stores ring
+static void plugins_open_kept_job(void *context)
+{
+    EMBED_CALL(cli_keyed_each_table.each, CliKeyedEachCfg, .keyed = &g_cli_servers_texts, .each = plugins_open_kept,
+               .context = context);
+}
+
+// the protocol's name of a language for the server in the place, copied out, as a job of the plugins ring
+static void plugins_named_job(void *context)
+{
+    // Explicit cast reads the context as the look
+    PluginsNamed *const named = (PluginsNamed *)context;
+    const char *const name = (s_plugin[named->at].lsp == named->lsp)
+                                 ? EMBED_CALL(plugins_by_name, ServersPluginsCtx, .plugin = &s_plugin[named->at],
+                                              .language = named->language)
+                                 : NULL;
+    (void)cellul.copy(
+        &(CatenaFinitaCfg){.dst = named->name, .src = (name != NULL) ? name : "", .cap = CLI_NAME_MAX_LEN});
+}
+
+// a file kept, opened in the server that just started where the server serves its language and does not have it open
+static void plugins_open_handed(const CliEachKeyedEntryCfg *args)
+{
+    // Explicit cast reads the context as the hand-over
+    const PluginsHanding *const handing = (const PluginsHanding *)args->context;
+    CliLsp *const lsp = handing->starting->lsp;
+    // the files kept hold only the paths within the bound of a path
+    char path[CLI_PATH_MAX_LEN];
+    (void)g_platform_guard->movable_buf_read(&(CarcerMovableCfg){
+        .cell = args->entry.cell, .offset = 0u, .dst = path, .bytes = (embed_word)args->entry.key_size});
+    path[args->entry.key_size] = '\0';
+    char language[CLI_NAME_MAX_LEN];
+    if (!EMBED_CALL(cli_plugins_languages_path.language_for, CliPluginsLanguagesPathCfg, .path = path,
+                    .id_out = language))
+    {
+        return;
+    }
+    PluginsNamed named = {handing->starting->at, lsp, language, {0}};
+    cli_plugins_run(plugins_named_job, &named);
+    if ((named.name[0] == '\0') || EMBED_CALL(cli_lsp_path_out.has, CliLspPathOutCfg, .lsp = lsp, .path = path))
+    {
+        return;
+    }
+    char ignored[256];
+    VerbaLinea quiet = {ignored, sizeof(ignored), 0ULL};
+    (void)EMBED_CALL(cli_lsp_err_msg_text.open, CliLspErrMsgTextCfg, .lsp = lsp, .path = path,
+                     .language_id = named.name, .cell = args->entry.cell, .at = args->entry.text_at,
+                     .length = args->entry.text_size, .err_msg = &quiet);
+}
+
+// The files that the editor has open, handed to the server that the start started. A job of the stores ring copies
+// them, and the sends come after the job. The server's reader puts what the server sends through that ring, and a
+// send in the job can wait on the reader
+static void plugins_handed(const PluginsStarting *starting)
+{
+    PluginsHanding handing;
+    memor.set(&(MemoriaCfg){.dst = &handing, .val = 0, .bytes = sizeof(handing)});
+    handing.starting = starting;
+    EMBED_CALL(cli_keyed_name.begin, CliKeyedNameCfg, .keyed_out = &handing.opened,
+               .name = "files to hand a plugin's server", .entries_max = g_cli_servers_texts.entries_max);
+    cli_servers_stores_run(plugins_open_kept_job, &handing.opened);
+    EMBED_CALL(cli_keyed_each_table.each, CliKeyedEachCfg, .keyed = &handing.opened, .each = plugins_open_handed,
+               .context = &handing);
+    EMBED_CALL(cli_keyed_name.clear, CliKeyedNameCfg, .keyed_out = &handing.opened);
+}
+
 int cli_servers_plugin_start(const CliServersRootSinkCfg *args)
 {
     // a place found in use is the plugin's own, whose server runs or starts
@@ -381,7 +481,17 @@ int cli_servers_plugin_start(const CliServersRootSinkCfg *args)
     PluginsStarting starting = {args, look.at, 0, NULL};
     (void)EMBED_CALL(cli_plugins_settings_of_table.of, CliPluginsSettingsOfCfg, .id = args->id, .each = plugins_started,
                      .context = &starting);
+    // the hand-over holds the server of its own, because a stop can take the place's hold once the server is there
+    if (starting.started)
+    {
+        EMBED_CALL(cli_lsp_context.ref, CliLspContextCfg, .lsp = starting.lsp);
+    }
     cli_plugins_run(plugins_placed_job, &starting);
+    if (starting.started)
+    {
+        plugins_handed(&starting);
+        EMBED_CALL(cli_lsp_context.unref, CliLspContextCfg, .lsp = starting.lsp);
+    }
     return starting.started;
 }
 
