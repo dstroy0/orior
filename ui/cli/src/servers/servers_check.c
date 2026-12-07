@@ -48,7 +48,8 @@ static void check_marked_job(void *context)
 {
     // Explicit cast reads the context as the place of the file
     const unsigned int file = *(const unsigned int *)context;
-    if ((file != CLI_SERVERS_NO_FILE) && (file < s_queue.file_at_max))
+    // a file's place comes from the walk of the tree's files, under their count, which never passes their room
+    if ((file != CLI_SERVERS_NO_FILE) && (file < s_queue.file_at_max)) // GCOVR_EXCL_BR_WITHOUT_HIT: 1/4
     {
         static const unsigned char s_idle = 0u;
         (void)g_platform_guard->movable_buf_write(&(CarcerMovableCfg){
