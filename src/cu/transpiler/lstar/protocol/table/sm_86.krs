@@ -4,6 +4,7 @@ form word_shr to from bits = ISHF.U32 {to}, {from}, {bits}\n
 form word_add to left right = IADD {to}, {left}, {right}, {lane_number}, {lane_number}\n
 form word_sub to left right = IADD {to}, -{right}, {left}\n
 form word_mul to left right = IMUL {to}, {left}, {right}\n
+form test_word_eq where left right = ISETP.EQ.AND {left}, {right}, {lane_number}, P1, {where}, PT\n
 form test_word_ne where left right = ISETP.NE.AND {left}, {right}, {index}, {where}, PT\n
 form test_word_lt where left right = ISETP.LT.U32.AND {left}, {right}, {where}\n
 form test_signed_word_lt where left right = ISETP.LT.AND {right}, {left}, {where}, PT\n
