@@ -174,8 +174,8 @@ static void ids_written(const unsigned int *ids, unsigned int count)
     EMBED_CALL(query_errors_internal.terminal_write, QueryErrorsCtx, .errors = 0, .text = text, .length = line.at);
 }
 
-// the head of a container: it starts a waiting program inside and one outside, reports their ids and ends: the
-// process's exit code
+// the head of a container. It starts a program that waits inside and one outside, reports their ids and ends. The
+// return is the exit code of the process
 static int head_code(void)
 {
     char why[256];

@@ -28,8 +28,8 @@ static CliPg *s_pg;
 
 static int s_done;
 
-// the connection the tests sign in as postgres on, in s_pg; the test ignored where no password is named or no server
-// answers
+// the connection of the tests, as the user postgres, in s_pg. The call ignores the test where no password exists or
+// no server answers
 static void server_required(void)
 {
     if (!EMBED_CALL(query_name_value_internal.environment_read, QueryNameValueCtx, .name = "ORIOR_PG_PASSWORD",

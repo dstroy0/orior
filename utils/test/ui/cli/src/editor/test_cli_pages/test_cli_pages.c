@@ -274,7 +274,7 @@ static void mixed_run_result(void)
     EMBED_CALL(cli_pages.release, CliPagesCfg, .key = "mixed");
 }
 
-// `text` copied into `out`, which is sized for `capacity`
+// `text` copied into `out`, with room for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text, unsigned long long size)
 {
     VerbaLinea line = {out, capacity, 0ULL};

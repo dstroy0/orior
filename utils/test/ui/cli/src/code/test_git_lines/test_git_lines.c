@@ -42,7 +42,7 @@ static int git_run_result(const char *root, const char *one, const char *two, co
     return run_result;
 }
 
-// a repository made at `root` on `branch`, its user `user`, `file` containing `text` committed as its first
+// a repository made at `root` on `branch`, its user `user`, and `file` with `text` as its first commit
 static void repository_started(const char *root, const char *branch, const char *user, const char *file,
                                const char *text)
 {
@@ -59,7 +59,7 @@ static void repository_started(const char *root, const char *branch, const char 
     }
 }
 
-// `text` copied into `out`, which is sized for `capacity`
+// `text` copied into `out`, with room for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
     VerbaLinea line = {out, capacity, 0ULL};

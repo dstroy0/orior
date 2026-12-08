@@ -103,7 +103,7 @@ static void script_read(const char *group)
                .group = group, .path = s_script);
 }
 
-// the catalog read from the tree, the test ignored where no tree is found
+// the catalog read from the tree. The call ignores the test where it finds no tree
 static void tree_read(void)
 {
     if (!EMBED_CALL(cli_tree_internal.tree_find, CliTreeCtx, .tree = s_root))

@@ -12,8 +12,8 @@
 #include "../../../../../ui/gui/src/changes.h"
 #include "../cli/cli_check.h"
 
-// the row `at` of the part's own rows read, its label, command and args copied into `text`, sized for
-// CLI_LABEL_MAX_LEN, CLI_LABEL_MAX_LEN and CLI_PATH_MAX_LEN, the three pointed into it: 1, or 0 past the rows
+// the row `at` of the part's own rows: its label, command and args in `text`, with room for
+// CLI_LABEL_MAX_LEN, CLI_LABEL_MAX_LEN and CLI_PATH_MAX_LEN, and the three pointers into it. 1, or 0 past the rows
 static int own_row(unsigned int at, CliItem *item, char *text)
 {
     if (!cli_menus_own_read(&(CliMenusCfg){.at = at, .item = item}))

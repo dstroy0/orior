@@ -355,7 +355,7 @@ static void diagnostics_counted(const CliServerDiagnosticsCfg *args)
     (void)mmgr_line_finish(&line);
 }
 
-// how far the tree's check has gone, as it last moved
+// the progress of the tree's check, at its last move
 static void check_counted(const CliServerCheckCfg *args)
 {
     s_check_moves += 1u;

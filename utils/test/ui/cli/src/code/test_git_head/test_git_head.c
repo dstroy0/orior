@@ -55,7 +55,7 @@ void tearDown(void)
 {
 }
 
-// a repository whose a.txt was committed as `first` and then as `second`
+// a repository with a.txt in a commit as `first`, and then in a commit as `second`
 static void two_commits_made(const char *name, const char *first, const char *second)
 {
     repository_created(name);

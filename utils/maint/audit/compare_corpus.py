@@ -39,8 +39,8 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-# Where the survey arms are written. Under build/, because they are intermediate data and not
-# authored files. Resolved against the repository so the default means the same thing from anywhere.
+# The place of the survey arms. Under build/, because they are intermediate data and not
+# authored files. The default resolves against the repository, and thus means the same from anywhere.
 ARM_DIR = os.path.join(ROOT, "build", "audit")
 
 

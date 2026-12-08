@@ -263,7 +263,7 @@ static void thousand_written(char *out)
     (void)mmgr_line_finish(&line);
 }
 
-// `text` copied into `out`, which is sized for `capacity`
+// `text` copied into `out`, with room for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
     VerbaLinea line = {out, capacity, 0ULL};

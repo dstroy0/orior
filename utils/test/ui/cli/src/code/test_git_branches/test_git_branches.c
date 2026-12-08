@@ -171,7 +171,7 @@ static int git_history_git_run_result(const char *root, const char *one, const c
     return run_result;
 }
 
-// a repository made at `root` on `branch`, its user `user`, `file` containing `text` committed as its first
+// a repository made at `root` on `branch`, its user `user`, and `file` with `text` as its first commit
 static void repository_started(const char *root, const char *branch, const char *user, const char *file,
                                const char *text)
 {
@@ -196,7 +196,7 @@ static int file_there(const char *root, const char *name)
     return EMBED_CALL(query_path_seconds_internal.is_file, QueryPathSecondsCtx, .path = path);
 }
 
-// `text` copied into `out`, which is sized for `capacity`
+// `text` copied into `out`, with room for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
     VerbaLinea line = {out, capacity, 0ULL};

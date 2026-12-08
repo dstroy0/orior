@@ -30,8 +30,8 @@ for _category in os.scandir(
 ):
     if _category.is_dir():
         sys.path.insert(0, _category.path)
-# The engine's instrument directory, found by walking up to the repository. orior lives in the
-# engine and not beside this file, and nothing on the path above reaches it.
+# The instrument directory of the engine, found by a walk up to the repository. The package orior
+# lives in the engine and not beside this file, and nothing on the path above reaches it.
 _at = os.path.dirname(os.path.abspath(__file__))
 while (_at != os.path.dirname(_at)) and not os.path.isdir(
     os.path.join(_at, "src", "cu", "engine")

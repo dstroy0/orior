@@ -115,7 +115,7 @@ static int points_check_path(char *path, size_t capacity, const char *set, const
     mmgr_line_put(&formed_line_1, suffix);
     (void)mmgr_line_finish(&formed_line_1);
     const int written = (int)formed_line_1.at;
-    // a non-negative length is compared whole against the capacity
+    // the compare takes a non-negative length whole against the capacity
     return (written > 0) && ((size_t)written < capacity);
 }
 

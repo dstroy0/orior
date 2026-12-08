@@ -168,7 +168,7 @@ static void git_tear_down(void)
 {
 }
 
-// a repository whose a.txt was committed as `first` and then as `second`
+// a repository with a.txt in a commit as `first`, and then in a commit as `second`
 static void two_commits_made(const char *name, const char *first, const char *second)
 {
     repository_created(name);
@@ -439,7 +439,7 @@ static int git_history_git_run_result(const char *root, const char *one, const c
     return run_result;
 }
 
-// a repository made at `root` on `branch`, its user `user`, `file` containing `text` committed as its first
+// a repository made at `root` on `branch`, its user `user`, and `file` with `text` as its first commit
 static void repository_started(const char *root, const char *branch, const char *user, const char *file,
                                const char *text)
 {
@@ -491,7 +491,7 @@ static int touched_contains(const char *required)
     return 0;
 }
 
-// `text` copied into `out`, which is sized for `capacity`
+// `text` copied into `out`, with room for `capacity`
 static void text_stored(char *out, unsigned long long capacity, const char *text)
 {
     VerbaLinea line = {out, capacity, 0ULL};
@@ -499,7 +499,7 @@ static void text_stored(char *out, unsigned long long capacity, const char *text
     (void)mmgr_line_finish(&line);
 }
 
-// a repository of two commits, the second renaming, removing and adding, made once for the process
+// a repository of two commits, made once for the process. The second renames, removes and adds
 static void graph_created(void)
 {
     if (s_graph_created)
