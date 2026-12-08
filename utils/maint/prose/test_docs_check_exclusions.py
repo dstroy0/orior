@@ -8,17 +8,17 @@
 #
 # Standalone unittest, no pytest dependency, same as the three suites beside it.
 #
-# WHAT THESE TESTS ARE FOR. Every exclusion in docs_check is a rule that makes the tool report LESS,
-# and a rule that makes a checker report less is the easiest type of rule to get wrong and the
-# hardest type to notice being wrong. A wrong exclusion reports a clean tree. So each one here is
-# asserted from both ends: what it silences and what it must NOT silence.
+# WHAT THESE TESTS ARE FOR. Each exclusion in docs_check is a rule that makes the tool report LESS. Such a
+# rule is the easiest type to get wrong, and the hardest
+# to see when it is wrong. A wrong exclusion reports a clean tree. Thus each test here asserts
+# one from both ends: what it silences, and what it must NOT silence.
 #
-# EVERY COUNT IS DERIVED AT RUN TIME AND NONE IS WRITTEN DOWN. The manifest row count, the British
-# convention cost, the legal block cost and the generated region membership are all measured from
-# the tree when the test runs, and the ref they were measured at is printed with its reachability.
-# Numbers hand-carried through this tree have been wrong repeatedly: the brief for this work said a
-# manifest held 2028 rows and a read pass said 2029, and both were describing the same file with the
-# header row counted differently.
+# THE RUN DERIVES EACH COUNT, AND THE FILE WRITES NONE DOWN. The test measures from the tree the
+# manifest row count, the British convention cost, the legal block cost and the generated region
+# membership. It prints the ref of the measurement with its reachability. Numbers carried by hand
+# through this tree went wrong again and again. The brief for this work said that a manifest had
+#  2028 rows, and a read pass said 2029. Both described the same file, with another count of the
+# header row.
 
 import os
 import subprocess
@@ -52,10 +52,10 @@ def findings_in(path, regions=None):
 
 
 class EveryExclusionErrorsAndSaysSo(unittest.TestCase):
-    """A skip that says nothing is the failure this whole section exists against.
+    """A silent skip is the failure that this whole section exists to stop.
 
-    A skip that prints nothing and a tree with nothing to skip look the same from outside, and a
-    run that read less than it should have passed for a clean one.
+    A skip that prints nothing and a tree with nothing to skip look the same from outside. A run
+    that read less than its share then passed for a clean one.
     """
 
 
@@ -84,11 +84,11 @@ class EveryExclusionErrorsAndSaysSo(unittest.TestCase):
 
 
 class VerbatimThirdPartyIsANamedConcept(unittest.TestCase):
-    """Somebody else's words, reproduced byte for byte.
+    """The words of somebody else, reproduced byte for byte.
 
-    Three instances were found independently, which is what makes this a concept. The test that
-    matters max is the marker one: a path list is a chore somebody has to remember to extend, and
-    the way a chore fails is that a fourth corpus arrives and nobody adds it.
+    Three separate finds made this a concept. The marker test matters the most. A path list is a
+    chore that somebody has to remember to extend. A chore fails when a fourth corpus arrives and
+    nobody adds it.
     """
 
     def test_a_directory_declares_itself_with_a_marker_and_no_list_is_touched(self):
@@ -157,20 +157,20 @@ class VerbatimThirdPartyIsANamedConcept(unittest.TestCase):
 
 
 class LegalBlocksAreBlankedPerBlockAndNotPerLine(unittest.TestCase):
-    """A GPL grant is fifteen lines and two of them hold anything a regex can find.
+    """A GPL grant is fifteen lines, and two of them hold anything that a regex can find.
 
-    Where the block ends is the whole rule, and getting it wrong in either direction has a cost that
-    was measured before this landed.
+    The end of the block is the rule. An error in either direction has a cost, and a measurement of
+    that cost came before this landed.
     """
 
 
     def test_a_bare_comment_marker_separates_two_blocks(self):
-        """The regression this rule was rewritten for, guarded by name.
+        """The regression that this rule came back for, with a guard by name.
 
-        A first attempt split blocks on blank SOURCE lines. A `#` alone on a line is not blank,
-        an entire comment header read as one block: 164 findings went quiet across this tree alone,
-        among them six hits in a file about orthography. Emptiness is measured on the MARKER-stripped
-        text instead, the same test runs() already makes.
+        A first attempt split blocks on blank SOURCE lines. A `#` alone on a line is not blank, and an
+        entire comment header read as one block. Thus 164 findings went quiet across this tree alone,
+        among them six hits in a file about orthography. The test of emptiness now takes the
+        MARKER-stripped text, the same test as runs() already makes.
         """
         said = [
             "#!/usr/bin/env python3",
@@ -184,10 +184,10 @@ class LegalBlocksAreBlankedPerBlockAndNotPerLine(unittest.TestCase):
         self.assertIn("crucial", retained[4], "and the prose under the separator stays")
 
     def test_a_doxygen_file_block_under_an_spdx_block_is_still_read(self):
-        """The comment standard puts the @file block directly under the SPDX block with no blank.
+        """The comment standard puts the @file block directly under the SPDX block, with no blank.
 
-        Without the comment-form and close tests the two read as one, and every @file brief in every
-        C file in every tree here would go unchecked.
+        Without the comment-form and close tests the two read as one. Then no check would reach the
+        @file brief of any C file in any tree here.
         """
         said = [
             "/* a project - Copyright (C) 2026 Somebody <nobody@example.com>",
@@ -235,11 +235,11 @@ class LegalBlocksAreBlankedPerBlockAndNotPerLine(unittest.TestCase):
         self.assertEqual(dc.legal_blank(said), said)
 
     def test_the_rule_silences_nothing_in_the_trees_on_disk(self):
-        """Derived at run time over a bounded scope, and re-derive it after any change here.
+        """Derived at run time over a bounded scope. Derive it again after any change here.
 
-        Zero is the outcome to want from a rule whose job is to protect an artifact and not to hide
-        a backlog. A block walker reaching too far reports the same zero on this test and 164
-        findings on the tree, and for that reason the two boundary tests above are asserted by shape.
+        Zero is the right outcome for a rule whose job is to protect an artifact, and not to hide a
+        backlog. A block walker that reaches too far reports the same zero on this test, and 164
+        findings on the tree. For that reason, the two boundary tests above assert by shape.
         """
         # utils/maint, where f74307cd6 moved maint. The old root no longer existed, and the test read 0 files and
         # passed while the header of every file went quiet
@@ -278,10 +278,10 @@ class LegalBlocksAreBlankedPerBlockAndNotPerLine(unittest.TestCase):
 
 
 class GeneratedRegionsAreAttributedAndNeverSuppressed(unittest.TestCase):
-    """The one decision here a reader is likely to want to reverse. It is tested hardest.
+    """The one decision here that a reader is likely to want to reverse. It has the hardest test.
 
-    A genuine structural finding can sit inside a generated region. Skipping marked regions
-    deletes that finding and reports the tree clean.
+    A genuine structural finding can sit inside a generated region. A skip of marked regions deletes
+    that finding, and reports the tree clean.
     """
 
     def test_both_marker_shapes_are_read(self):
@@ -348,9 +348,9 @@ class GeneratedRegionsAreAttributedAndNeverSuppressed(unittest.TestCase):
 
 
 class TheSubjectIsTheConvention(unittest.TestCase):
-    """A passage about a writing convention has to be able to write the word it is about.
+    """A passage about a writing convention has to be able to write the word of its subject.
 
-    Bounded to the alphabet tier and to the run, which is what retains it from being a bypass.
+    Bounded to the alphabet tier and to the run, which keeps it from a bypass.
     """
 
     def test_a_passage_about_the_convention_may_write_the_word(self):
@@ -408,8 +408,8 @@ class TheSubjectIsTheConvention(unittest.TestCase):
     def test_the_clause_silences_nothing_in_the_trees_on_disk(self):
         """Derived at run time. Nothing in any tree here writes about the convention today.
 
-        The rule is the objective's own clause written down before a document needs it, the
-        opposite of the usual order and is why the number is asserted and not described.
+        The rule is the objective's own clause, written down before a document needs it. That is the
+        opposite of the usual order, and the reason that the test asserts the number.
         """
         # utils/maint, where f74307cd6 moved maint. The old root no longer existed, and the test read 0 files
         roots = [os.path.join(dc.REPOSITORY, "utils", "maint")]
@@ -436,12 +436,12 @@ class TheSubjectIsTheConvention(unittest.TestCase):
         self.assertEqual(silenced, 0)
 
     def test_the_standards_rule_is_a_rewrite_error_and_not_a_scan_exemption(self):
-        """Measured out and not retained, and the measurement is the reason.
+        """Measured out and not kept, and the measurement is the reason.
 
-        Exempting a run for naming a standard silenced 1,733 findings in one tree unbounded and 20
-        bounded to the alphabet tier, and every one of the 20 was ordinary prose in a paragraph that
-        happened to cite an RFC. It bought nothing: the site it was written for, "Robustness
-        Variable" in an RFC 2236 brief, matches no pattern in LOCALE and produced no finding.
+        An exemption of a run that names a standard silenced 1,733 findings in one tree with no bound,
+        and 20 with a bound to the alphabet tier. Each one of the 20 was ordinary prose in a paragraph
+        that happened to cite an RFC. It bought nothing. Its target site, "Robustness Variable" in an
+        RFC 2236 brief, matches no pattern in LOCALE, and gave no finding.
         """
         said = [
             "# RFC 2236 section 8.1 describes the behaviour of the initialised timer."
@@ -457,7 +457,7 @@ class TheSubjectIsTheConvention(unittest.TestCase):
 
 
 # ============================================================================
-# 7. A BANNED HINGE IS DISSOLVED AND NEVER REPLACED
+# 7. A REWRITE DISSOLVES A BANNED HINGE, AND NEVER REPLACES IT
 # ============================================================================
 
 
@@ -465,8 +465,8 @@ class NothingIsRewrittenThatIsNotTokenForToken(unittest.TestCase):
     """Detection is mechanical. Substitution is where the judgement lives.
 
     A construction ban targets a rhetorical move and not a word. The nearest synonym preserves
-    the move and lands on another banned item. `rather` is banned at code-documentation:110 and the
-    X-not-Y shape that repairs it is banned at :146 of the same document.
+    the move and lands on another banned item. The rule code-documentation:110 bans `rather`, and
+    :146 of the same document bans the X-not-Y shape that repairs it.
     """
 
     def test_the_alphabet_tier_is_the_only_tier_a_rewrite_may_reach(self):
@@ -511,10 +511,10 @@ class NothingIsRewrittenThatIsNotTokenForToken(unittest.TestCase):
         )
 
     def test_the_source_states_the_limit_where_a_maintainer_will_look_for_it(self):
-        """A rule with no reason beside it is the type a later maintainer finishes.
+        """A rule with no reason beside it is the type that a later maintainer finishes.
 
-        This one reads as an unimplemented feature and is a permanent limit. The reasoning has to
-        sit at the constant a person would edit.
+        This one reads as an unimplemented feature, and is a permanent limit. The reason has to sit
+        at the constant that a person would edit.
         """
         with open(os.path.join(HERE, "docs_check", "fixes.py"), encoding="utf-8") as handle:
             body = handle.read()
@@ -532,8 +532,8 @@ class NothingIsRewrittenThatIsNotTokenForToken(unittest.TestCase):
 class TheReportSaysWhatItMeasured(unittest.TestCase):
     """Three lines, and each one prevented a real confusion.
 
-    A run reporting "0 findings" over two configured roots reads exactly like a clean tree, and that
-    is how a repository carrying dozens of British definitions reads as green.
+    A report of "0 findings" over two configured roots reads exactly like a clean tree. That
+    is how a repository with dozens of British definitions reads as green.
     """
 
     def run_on(self, *args):
@@ -585,8 +585,8 @@ class TheReportSaysWhatItMeasured(unittest.TestCase):
     def test_prose_still_never_fails_a_build(self):
         """Verbatim in both standards, in the sentence that names this tool, and unchanged here.
 
-        An exclusion layer is a place where an exit rule gets rewritten by accident. The run reads a
-        fixture carrying one banned phrase. This file is excluded as a gate self-test, and a run
+        An exclusion layer is a place where an exit rule can change by accident. The run reads a
+        fixture with one banned phrase. The check leaves this file out as a gate self-test, and a run
         over it reads nothing and exits 2 for that reason.
         """
         import tempfile
@@ -620,12 +620,12 @@ class TheReportSaysWhatItMeasured(unittest.TestCase):
 
 
 # ============================================================================
-# 9. THE WORK BESIDE THIS ONE IS UNTOUCHED
+# 9. THE WORK BESIDE THIS ONE STAYS AS IT WAS
 # ============================================================================
 
 
 class TheWorkBesideThisOneIsUntouched(unittest.TestCase):
-    """Four passes have landed in this file. Each one guards the three before it."""
+    """Four passes landed in this file. Each one guards the three before it."""
 
     def test_the_structural_gate_is_still_there(self):
         self.assertFalse(dc.path_candidate("@ref HTTP_10"))
@@ -647,13 +647,12 @@ class TheWorkBesideThisOneIsUntouched(unittest.TestCase):
         self.assertTrue(dc.checked_file("a/tree/.githooks/pre-commit"))
 
     def test_every_git_query_passes_off_the_callers_repository(self):
-        """Git EXPORTS GIT_DIR to a hook, and a rev-parse inheriting it answers about that
-        repository instead of the directory it was asked from.
+        """Git EXPORTS GIT_DIR to a hook, and a rev-parse that inherits it answers about that
+        repository, and not about the directory of the question.
 
-        The worktree repair that landed --git-common-dir was written against this and the clearing
-        did not come with it. A correct query retained giving a wrong answer under a hook. This pass
-        added it, and the reporting lines depend on it: every one of them asks git a question about
-        a directory it was passed.
+        The worktree repair that landed --git-common-dir had this in view, and the clear did not come
+        with it. A correct query still gave a wrong answer under a hook. This pass added it, and the
+        report lines rest on it: each one of them asks git a question about a directory that it got.
         """
         for one in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
             self.assertIn(one, dc.GIT_HANDOFF)
