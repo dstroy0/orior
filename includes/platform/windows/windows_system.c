@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// windows_system.c: what the command line requests of Windows itself: its randomness, the folder it uses for passing
-// files, an event a started process inherits, by which ipykernel is interrupted, when the machine started, and the
-// reader's log in
+// windows_system.c: what the command line asks of Windows itself. Its randomness and its folder for temporary files.
+// An event that a started process inherits, by which the call interrupts ipykernel. The time that the machine started,
+// and the log in of the user
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../ui/cli/src/text/text.h"
 

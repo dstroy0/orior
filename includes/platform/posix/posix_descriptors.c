@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_descriptors.c: what comes on a socket read, each descriptor that comes with the bytes queued in the order it
-// came, marked to close as a program starts, until it is taken; those never taken are closed with the rest
+// posix_descriptors.c: what comes on a socket read. Each descriptor that comes with the bytes waits in a queue in the
+// order it came, until a caller takes it. Each carries the mark to close as a program starts. Those that no caller
+// takes close with the rest
 #include "../../../ui/cli/src/comms/transfer.h"
 
 #if !defined(_WIN32)

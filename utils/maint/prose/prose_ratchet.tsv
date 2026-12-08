@@ -419,7 +419,6 @@ examples/source/4_measure/asm_idiom.py	4
 examples/source/4_measure/formal_layer.py	5
 examples/source/4_measure/layout_grid.py	3
 includes/codecs/ed25519/ed25519.c	1
-includes/codecs/ed25519/ed25519.h	3
 includes/codecs/zip/zip_archive.c	1
 includes/codecs/zip/zip_crc_tables.h	2
 includes/compositor/atlas.c	1
@@ -454,7 +453,6 @@ includes/file_defs/ksc/ksc.h	2
 includes/file_defs/ksg/ksa.c	2
 includes/file_defs/ksg/ksa.h	2
 includes/file_defs/ksg/ksg_approvals.c	1
-includes/file_defs/ksg/ksg_seal.c	3
 includes/file_defs/ksg/ksg_tool.h	2
 includes/file_defs/ksg/ksg_writing.c	2
 includes/file_defs/qry/qry.h	1
@@ -475,7 +473,6 @@ includes/parsers/who.h	2
 includes/platform/platform_carcer.c	1
 includes/platform/platform_pool.h	1
 includes/platform/platform_shared.c	2
-includes/platform/posix/linux/linux_clipboard.c	3
 includes/platform/posix/linux/linux_picker.c	2
 includes/platform/posix/linux/linux_processes.c	2
 includes/platform/posix/linux/linux_system.c	1
@@ -483,14 +480,11 @@ includes/platform/posix/linux/platform_linux_programs.c	2
 includes/platform/posix/macos/macos_processes.c	2
 includes/platform/posix/macos/macos_system.c	1
 includes/platform/posix/posix_clipboard.c	1
-includes/platform/posix/posix_descriptors.c	3
 includes/platform/posix/posix_executables.c	1
 includes/platform/posix/posix_system.c	1
 includes/platform/windows/windows_picker.c	1
-includes/platform/windows/windows_processes.c	3
 includes/platform/windows/windows_qry_run.c	2
 includes/platform/windows/windows_shells.c	1
-includes/platform/windows/windows_system.c	3
 includes/platform/windows/windows_tessera_run.c	1
 includes/regexp/platform/platform_regexp_cells.c	1
 includes/regexp/regexp.h	1
@@ -498,7 +492,6 @@ includes/regexp/regexp_atoms.c	1
 includes/regexp/regexp_base.h	1
 includes/regexp/regexp_characters.c	1
 includes/regexp/regexp_match_internal.h	1
-includes/regexp/regexp_read.c	3
 includes/regexp/regexp_walk.c	1
 includes/window/button.c	1
 includes/window/button.h	2

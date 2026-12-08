@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ed25519.h: Ed25519 signatures as RFC 8032 states them (section 5.1): a public key made from a 32-byte seed, a
-// message signed with the seed, and a signature verified against its public key and message. A signature whose S is not
-// below the group's order is refused, so no signature has a second form that also verifies
+// ed25519.h: Ed25519 signatures as RFC 8032 states them (section 5.1). A public key from a 32-byte seed, a message
+// signed with the seed, and a check of a signature against its public key and message. The check refuses a signature
+// whose S is not below the order of the group. Thus no signature has a second form that also passes
 #ifndef ED25519_H
 #define ED25519_H
 

@@ -1,8 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// regexp_read.c: a pattern read into nodes: alternation, sequence, quantifiers, escapes, classes and atoms, as
-// JavaScript's syntax writes them; and each alternation's first characters and each repeat's one way filled in once
-// the pattern is read. Each read takes a reader of its own from the cells, as patterns are read on many threads
+// regexp_read.c: a pattern read into nodes, as the syntax of JavaScript writes them. That is alternation, sequence,
+// quantifiers, escapes, classes and atoms. Once the read of the pattern ends, the call fills in the first characters of
+// each alternation and the one way of each repeat. Each read takes a reader of its own from the cells, because many
+// threads read patterns
 #include "regexp_match_internal.h"
 #include "regexp_read_internal.h"
 
