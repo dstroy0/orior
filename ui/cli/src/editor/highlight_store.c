@@ -300,9 +300,9 @@ EMBED_INLINE int cli_grammar_names_build(const HighlightStoreCtx *args)
 // holds the read of the table, the new table and the compare-and-swap of the word. Thus no store's drain gives the
 // table back while the swap compares against it.
 //
-// A swap that lands drains the passes before it. Then it gives back the
-// old table and the cells of the grammar that it took the place of. A swap that fails reads the new table again.
-// 1, or 0 where the table is full or the cellblock cannot meet it
+// A swap that lands drains the passes before it. Then it gives back the old table and the cells of the grammar that it
+// took the place of. A swap that fails reads the new table again. 1, or 0 where the table is full or the cellblock
+// cannot meet it
 static int cli_grammar_published(const CliGrammarEntry *grammar)
 {
     const unsigned long long bytes = (unsigned long long)CLI_GRAMMARS_MAX * sizeof(CliGrammarEntry);
