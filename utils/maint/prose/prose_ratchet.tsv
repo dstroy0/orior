@@ -710,7 +710,7 @@ utils/maint/prose/docs_check/readings.py	16
 utils/maint/prose/docs_check/refs.py	25
 utils/maint/prose/docs_check/repository.py	14
 utils/maint/prose/docs_check/sample.py	12
-utils/maint/prose/docs_check/scan.py	40
+utils/maint/prose/docs_check/scan.py	2
 utils/maint/prose/docs_check/ste.py	2
 utils/maint/prose/docs_check/tier.py	24
 utils/maint/prose/docs_check/verbatim.py	15
