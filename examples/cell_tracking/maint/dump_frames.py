@@ -2,10 +2,13 @@
 
 import argparse
 import os
+import re
 import struct
 import sys
 
 PART = ".part"
+# a sample names a file of its own, and no folder
+SAMPLE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -24,10 +27,19 @@ def main():
 
     import exact_track as exact
 
-    os.makedirs(args.out, exist_ok=True)
+    # the files go to a folder of the tree this tool works in, and each takes its name from its sample alone
+    workspace = os.path.realpath(os.path.dirname(ROOT))
+    out = os.path.realpath(args.out)
+    if os.path.commonpath([out, workspace]) != workspace:
+        sys.stderr.write("the folder %s is outside %s\n" % (out, workspace))
+        return 1
+    os.makedirs(out, exist_ok=True)
     for name in exact.sample_names(args, need_truth=True):
-        stack_path = os.path.join(args.out, name + ".stack")
-        truth_path = os.path.join(args.out, name + ".truth")
+        if not SAMPLE_NAME.fullmatch(name):
+            sys.stderr.write("the sample %r names no file of its own\n" % name)
+            return 1
+        stack_path = os.path.join(out, os.path.basename(name) + ".stack")
+        truth_path = os.path.join(out, os.path.basename(name) + ".truth")
         volume = exact.open_frames(args.root, args.split, name)
         depth, height, width = (int(value) for value in volume.shape[1:])
         count = min(args.frames, int(volume.shape[0]))

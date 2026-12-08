@@ -909,12 +909,13 @@
       return Number.isFinite(r) ? r : 0;
     }
 
-    // the two superformulas, each by its m, a, b and c, as the superformula itself names them
-    function superAt(u, v, m1, a1, b1, c1, m2, a2, b2, c2, scale) { // NOSONAR
+    // the point at u and v of two superformulas, `first` around and `second` up. Each has the m, n1, n2 and n3 of
+    // superRadius
+    function superAt(u, v, first, second, scale) {
       var theta = (v - 0.5) * TAU;
       var phi = (u - 0.5) * Math.PI;
-      var r1 = superRadius(theta, m1, a1, b1, c1);
-      var r2 = superRadius(phi, m2, a2, b2, c2);
+      var r1 = superRadius(theta, first.m, first.n1, first.n2, first.n3);
+      var r2 = superRadius(phi, second.m, second.n1, second.n2, second.n3);
       return [
         scale * r1 * Math.cos(theta) * r2 * Math.cos(phi),
         scale * r2 * Math.sin(phi),
@@ -1002,8 +1003,7 @@
         var du = [(alongU[0] - here[0]) * signU, (alongU[1] - here[1]) * signU, (alongU[2] - here[2]) * signU];
         var dv = [(alongV[0] - here[0]) * signV, (alongV[1] - here[1]) * signV, (alongV[2] - here[2]) * signV];
         var n = [du[1] * dv[2] - du[2] * dv[1], du[2] * dv[0] - du[0] * dv[2], du[0] * dv[1] - du[1] * dv[0]];
-        // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-        var len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); // NOSONAR
+        var len = Math.hypot(n[0], n[1], n[2]);
         if (!len || !Number.isFinite(len)) {
           return { p: here, n: [0, 1, 0] };
         }
@@ -1204,7 +1204,7 @@
         label: "Cube",
         note: "the superformula at high exponent: flat faces, sharp edges",
         at: surface(function (u, v) {
-          return superAt(u, v, 4, 12, 12, 12, 4, 12, 12, 12, 62);
+          return superAt(u, v, { m: 4, n1: 12, n2: 12, n3: 12 }, { m: 4, n1: 12, n2: 12, n3: 12 }, 62);
         }),
       },
 
@@ -1214,7 +1214,7 @@
         note: "Order sides, up to 4096, where a polygon is a circle to within a pixel",
         at: surface(function (u, v) {
           var sides = Math.max(3, Math.round(order()));
-          return superAt(u, v, sides, 34, 34, 34, sides, 34, 34, 34, 62);
+          return superAt(u, v, { m: sides, n1: 34, n2: 34, n3: 34 }, { m: sides, n1: 34, n2: 34, n3: 34 }, 62);
         }),
       },
 
@@ -1223,7 +1223,7 @@
         label: "Superellipsoid",
         note: "the squircle solid: corners rounded by a single exponent",
         at: surface(function (u, v) {
-          return superAt(u, v, 4, 2.6, 2.6, 2.6, 4, 2.6, 2.6, 2.6, 66);
+          return superAt(u, v, { m: 4, n1: 2.6, n2: 2.6, n3: 2.6 }, { m: 4, n1: 2.6, n2: 2.6, n3: 2.6 }, 66);
         }),
       },
 
@@ -1233,7 +1233,7 @@
         note: "superformula with Order points: sampling density is deliberately uneven",
         at: surface(function (u, v) {
           var m = Math.max(3, Math.round(order()));
-          return superAt(u, v, m, 0.3, 0.3, 0.3, 4, 6, 6, 6, 54);
+          return superAt(u, v, { m: m, n1: 0.3, n2: 0.3, n3: 0.3 }, { m: 4, n1: 6, n2: 6, n3: 6 }, 54);
         }),
       },
 
@@ -1243,7 +1243,7 @@
         note: "Order petals: lobes that fold the cut back over itself",
         at: surface(function (u, v) {
           var m = Math.max(3, Math.round(order()));
-          return superAt(u, v, m, 1.2, 1.6, 1.6, 6, 1.4, 1.2, 1.2, 58);
+          return superAt(u, v, { m: m, n1: 1.2, n2: 1.6, n3: 1.6 }, { m: 6, n1: 1.4, n2: 1.2, n3: 1.2 }, 58);
         }),
       },
 
@@ -1253,7 +1253,7 @@
         note: "low exponents, high symmetry: the shape thrown at a wall",
         at: surface(function (u, v) {
           var m = Math.max(3, Math.round(order()));
-          return superAt(u, v, m, 0.18, 1.7, 1.7, m, 0.4, 1.2, 1.2, 46);
+          return superAt(u, v, { m: m, n1: 0.18, n2: 1.7, n3: 1.7 }, { m: m, n1: 0.4, n2: 1.2, n3: 1.2 }, 46);
         }),
       },
 
@@ -1408,8 +1408,7 @@
     // for the shapes. A thing that a transform does not change is in the data. A thing that shows
     // under one is in the map.
     function unit(n) {
-      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-      var len = Math.sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]); // NOSONAR
+      var len = Math.hypot(n[0], n[1], n[2]);
       return len ? [n[0] / len, n[1] / len, n[2] / len] : [0, 1, 0];
     }
 
@@ -1470,8 +1469,7 @@
         label: "Log radius",
         note: "radius compressed: six decades of extent on one axis",
         go: function (p, n) {
-          // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-          var d = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]); // NOSONAR
+          var d = Math.hypot(p[0], p[1], p[2]);
           if (d < 0.0001) {
             return { p: p, n: n };
           }

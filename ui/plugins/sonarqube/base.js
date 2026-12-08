@@ -247,9 +247,25 @@ function tagsStripped(text) {
   let after = text;
   while (after !== before) {
     before = after;
-    after = before.replace(/<[^>]*>/g, "");
+    after = tagsOnce(before);
   }
   return after;
+}
+
+// The text with each tag of one pass taken out: a < and the text to the first > after it. A < that no > follows
+// stays, with the text after it. The walk reads each byte once.
+function tagsOnce(text) {
+  let kept = "";
+  let at = 0;
+  let open = text.indexOf("<");
+  let close = open < 0 ? -1 : text.indexOf(">", open + 1);
+  while (close >= 0) {
+    kept += text.slice(at, open);
+    at = close + 1;
+    open = text.indexOf("<", at);
+    close = open < 0 ? -1 : text.indexOf(">", open + 1);
+  }
+  return kept + text.slice(at);
 }
 
 // The rows of an HTML text, as the server describes a rule. A heading gives a heading row, a paragraph or an item of

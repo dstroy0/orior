@@ -78,7 +78,7 @@ int sass_cubin_same(SassProbe *probe, const SassMachine *machine, const char *na
 // An own lane of the interface, written into the cubin of the resident, and a check that the resident survived it.
 // What goes in is the own text of the kernel, which assembles and needs nothing of the launch. The test here is of the
 // cubin writer, not of the lane. The return is 1 where every instruction of the resident is still in the cubin after
-int sass_lane_written(SassProbe *probe)
+int sass_lane_written(const SassProbe *probe)
 {
     // A lane is a function that the resident calls, and a function ends where the call came from. A kernel body here
     // in place of this would be code that EXITs where the part expects a RET. The cubin writer refuses that, as it

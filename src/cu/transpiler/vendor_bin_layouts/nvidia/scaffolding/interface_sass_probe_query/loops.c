@@ -145,7 +145,7 @@ static int sass_loop_candidate(const SassForm *form, char *text, size_t room)
 
 // the cubin of the candidate, queried.cubin, run over a case whose first word is `count`, with the first word that it
 // answered through `word`. The return is 1, or 0 where it did not run
-static int sass_loop_answer(SassProbe *probe, unsigned int count, unsigned int *word)
+static int sass_loop_answer(const SassProbe *probe, unsigned int count, unsigned int *word)
 {
     char path[1024];
     {

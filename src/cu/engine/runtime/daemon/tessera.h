@@ -164,8 +164,8 @@ _Static_assert((offsetof(TesseraTicket, lost_path) % 8u) == 0u,
 
     // the own measure of an admitted job, where the daemon reads none from outside (the processors of the host, or a
     // device under WSL). The call reads into the ticket any growth that the daemon reported back
-    TESSERA_EXPORT long tessera_job_report(TesseraClient *client, TesseraTicket *ticket, unsigned long long measured,
-                                           EngineError *error);
+    TESSERA_EXPORT long tessera_job_report(const TesseraClient *client, TesseraTicket *ticket,
+                                           unsigned long long measured, EngineError *error);
 
     TESSERA_EXPORT long tessera_job_release(TesseraClient *client, TesseraTicket *ticket, EngineError *error);
 

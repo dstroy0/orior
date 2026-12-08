@@ -322,7 +322,7 @@ int program_main(int count, char **words)
     const char *const prefix = words[2];
     const char *const architecture = words[3];
     const char *const nvdisasm = words[4];
-    QryShared *const run = qry_member_run();
+    const QryShared *const run = qry_member_run();
     const unsigned char *list = NULL;
     unsigned long long list_size = 0ULL;
     const unsigned char *pattern = NULL;

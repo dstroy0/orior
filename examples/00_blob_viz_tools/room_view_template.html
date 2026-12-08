@@ -1378,8 +1378,7 @@
     var ux = seed[1] * dir.z - seed[2] * dir.y;
     var uy = seed[2] * dir.x - seed[0] * dir.z;
     var uz = seed[0] * dir.y - seed[1] * dir.x;
-    // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-    var un = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1; // NOSONAR
+    var un = Math.hypot(ux, uy, uz) || 1;
     ux /= un;
     uy /= un;
     uz /= un;
@@ -1700,12 +1699,7 @@
     // The draw puts a body at a depth between 0.12 and 0.82 of the unit ball. That depth chooses its
     // band, and the rest places it within the band. The population divides among the shells in the
     // proportion of the draw, and not by a rule from here.
-    // These squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-    var deep = Math.sqrt( // NOSONAR
-      thing.at[0] * thing.at[0] +
-        thing.at[1] * thing.at[1] +
-        thing.at[2] * thing.at[2],
-    );
+    var deep = Math.hypot(thing.at[0], thing.at[1], thing.at[2]);
     var part = Math.max(0, Math.min(0.9999, (deep - 0.12) / 0.7));
     var which = Math.floor(part * BANDS);
     var within = part * BANDS - which;
@@ -2545,8 +2539,7 @@
       var ax = atX[c] - atX[a],
         ay = atY[c] - atY[a],
         az = atZ[c] - atZ[a];
-      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-      var len = Math.sqrt(ax * ax + ay * ay + az * az) || 1; // NOSONAR
+      var len = Math.hypot(ax, ay, az) || 1;
       var lines = Math.abs((ax * dx + ay * dy + az * dz) / len);
       if (lines > bestDot) {
         bestDot = lines;
@@ -5638,8 +5631,7 @@
     if (type === "cone") {
       // Apex up, base down. The room at a height closes to nothing at the point. A light that heads for
       // the tip runs out of room, and does not reach it.
-      // These squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-      rho = Math.sqrt(x * x + z * z); // NOSONAR
+      rho = Math.hypot(x, z);
       allowed = Math.max(1e-4, (a * (b - y)) / (2 * b));
       var qSide = rho / allowed;
       var qFloor = -y / b;
@@ -5657,8 +5649,7 @@
     ax = x / a;
     ay = y / b;
     az = z / a;
-    // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-    q = Math.sqrt(ax * ax + ay * ay + az * az); // NOSONAR
+    q = Math.hypot(ax, ay, az);
     out.set(x / (a * a), y / (b * b), z / (a * a)).normalize();
     return q;
   }
@@ -5700,8 +5691,7 @@
     ) {
       atY[k] = Math.max(-b, Math.min(b * 0.98, atY[k]));
       var space = Math.max(1e-4, (a * (b - atY[k])) / (2 * b));
-      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-      var here = Math.sqrt(atX[k] * atX[k] + atZ[k] * atZ[k]); // NOSONAR
+      var here = Math.hypot(atX[k], atZ[k]);
       if (here > space) {
         atX[k] *= space / here;
         atZ[k] *= space / here;
@@ -6104,38 +6094,31 @@
     // each target below. The orientation test compares them as segments. A shared endpoint or a pair
     // that touches then does not read as a cross.
     return segmentsCross(
-      a.left + a.wide / 2,
-      a.top + a.high,
-      a.toX,
-      a.toY,
-      b.left + b.wide / 2,
-      b.top + b.high,
-      b.toX,
-      b.toY,
+      { x: a.left + a.wide / 2, y: a.top + a.high },
+      { x: a.toX, y: a.toY },
+      { x: b.left + b.wide / 2, y: b.top + b.high },
+      { x: b.toX, y: b.toY },
     );
   }
 
-  // Which side of the line through a and b the point c falls on: +1, -1, or 0 for on it.
+  // Which side of the line from `from` to `to` the point `point` falls on: +1, -1, or 0 for on it. Each is a point
+  // of x and y.
   //
   // The name is orientOf, and not side. There is a `var side = new THREE.Vector3()` a few thousand
   // lines above this, and both declarations live in the same script scope. Both names hoist. The
   // assignment then runs at load, and leaves a Vector3 where the function was. The first call throws,
   // and takes the frame loop with it.
-  function orientOf(ax, ay, bx, by, cx, cy) {
-    var swing = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  function orientOf(from, to, point) {
+    var swing = (to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x);
     if (swing > 1e-9) {
       return 1;
     }
     return swing < -1e-9 ? -1 : 0;
   }
 
-  // the two segments, each by the x and y of its two ends, as the test of a crossing names them
-  function segmentsCross(ax, ay, bx, by, cx, cy, dx, dy) { // NOSONAR
-    return (
-      orientOf(ax, ay, bx, by, cx, cy) * orientOf(ax, ay, bx, by, dx, dy) < 0 &&
-      // the ends of the first segment, each against the second, as the test of a crossing reads them
-      orientOf(cx, cy, dx, dy, ax, ay) * orientOf(cx, cy, dx, dy, bx, by) < 0 // NOSONAR
-    );
+  // whether the segment from a to b crosses the segment from c to d. The ends of each lie on both sides of the other
+  function segmentsCross(a, b, c, d) {
+    return orientOf(a, b, c) * orientOf(a, b, d) < 0 && orientOf(c, d, a) * orientOf(c, d, b) < 0;
   }
 
   function placeable(one, left) {
@@ -6514,7 +6497,7 @@
     var buttons = document.getElementById("menu").children;
     for (var button of buttons) {
       button.className =
-        button.getAttribute("data-show") === which ? "on" : "";
+        button.dataset.show === which ? "on" : "";
     }
     layoutPanels();
     if (CLOCK) {

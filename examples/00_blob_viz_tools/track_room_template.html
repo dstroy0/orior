@@ -184,8 +184,7 @@ function build(room) {
   for (let f = 0; f < F; f++) {
     const o = f * FRAME;
     times[f] = room.frames[o]; follows[f] = room.frames[o + 1];
-    // | 0 also turns undefined and NaN into 0, which Math.trunc does not
-    lags.push([room.frames[o + 2] | 0, room.frames[o + 3] | 0, room.frames[o + 4] | 0]); // NOSONAR
+    lags.push([whole(room.frames[o + 2]), whole(room.frames[o + 3]), whole(room.frames[o + 4])]);
     frameFirst[f] = room.frames[o + 5]; frameCells[f] = room.frames[o + 6];
   }
   const frameOfCell = new Uint32Array(C);
@@ -757,8 +756,8 @@ function refreshImage(frame) {
     let brightest = 1;
     for (let value of values) if (value > brightest) brightest = value;
     const levels = new Uint8Array(values.length);
-    // | 0 also turns undefined and NaN into 0, which Math.trunc does not
-    for (let k = 0; k < values.length; k++) levels[k] = (values[k] * 255 / brightest) | 0; // NOSONAR
+    // the bytes of a Uint8Array cut each level to its whole part, and a NaN to 0
+    for (let k = 0; k < values.length; k++) levels[k] = values[k] * 255 / brightest;
     image.loading = ""; image.key = key; image.width = width; image.height = height;
     const displayed = document.getElementById("liveImage");
     displayed.width = width; displayed.height = height;
@@ -903,16 +902,28 @@ async function load(sample) {
   history.replaceState(null, "", `?sample=${sample}`);
 }
 
+// a word of the room as a whole number, with 0 for a word past its end or not a number
+function whole(value) {
+  return Number.isFinite(value) ? Math.trunc(value) : 0;
+}
+
 const PARAMS = new URLSearchParams(location.search);
 const select = document.getElementById("sample");
 select.addEventListener("change", () => load(select.value));
-fetch("samples").then(response => response.json()).then(names => {
-  for (const name of names) { const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option); }
-  const opening = names.includes(PARAMS.get("sample")) ? PARAMS.get("sample") : names[0];
-  select.value = opening;
-  return load(opening);
-}).then(() => { if (PARAMS.has("failure")) focusFailure(Number.parseInt(PARAMS.get("failure"), 10)); })
-  .catch(error => { document.getElementById("status").textContent = error.message; }); // NOSONAR: a classic script has no top-level await
+// the samples listed, the one the address names or the first opened, and a failure the address names shown
+async function opened() {
+  try {
+    const names = await (await fetch("samples")).json();
+    for (const name of names) { const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option); }
+    const opening = names.includes(PARAMS.get("sample")) ? PARAMS.get("sample") : names[0];
+    select.value = opening;
+    await load(opening);
+    if (PARAMS.has("failure")) focusFailure(Number.parseInt(PARAMS.get("failure"), 10));
+  } catch (error) {
+    document.getElementById("status").textContent = error.message;
+  }
+}
+void opened();
 EV.watchLoop("track room", draw).wake();
 </script>
 </body>

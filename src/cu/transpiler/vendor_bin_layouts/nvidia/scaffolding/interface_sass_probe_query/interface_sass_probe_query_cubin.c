@@ -117,7 +117,7 @@ int sass_cubin_answer_first(const SassProbe *probe, const char *path, unsigned i
     return sass_cubin_safe(probe, path) && sass_cubin_run(probe, path, first, answered, room);
 }
 
-int sass_cubin_answer(SassProbe *probe, const char *path, char *answered, size_t room)
+int sass_cubin_answer(const SassProbe *probe, const char *path, char *answered, size_t room)
 {
     return sass_cubin_answer_first(probe, path, 0x0000000bu, answered, room);
 }

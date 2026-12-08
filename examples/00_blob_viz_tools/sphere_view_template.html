@@ -458,8 +458,7 @@
       var px = position.getX(i),
         py = position.getY(i),
         pz = position.getZ(i);
-      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-      var r = Math.sqrt(px * px + py * py + pz * pz) || 1; // NOSONAR
+      var r = Math.hypot(px, py, pz) || 1;
       var v = Math.acos(Math.max(-1, Math.min(1, py / r))) / Math.PI;
       var u = (Math.atan2(pz, px) + Math.PI) / TWO_PI;
       var raw = sampleGrid(u, v);

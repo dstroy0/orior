@@ -306,7 +306,7 @@ void run_channel_close(RunChannel *channel)
 // reports the command's processors each sweep until it ends. The last reading counts only when it spans half a sweep,
 // since a shorter one is mostly the clock's own step. Across the VM this job adds the child's last rate to its own. A
 // child not yet greeted gets a read, and stays alive, every RUN_GREETING_MICROSECONDS
-void run_wait(PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket,
+void run_wait(const PlatformProgram *child, RunChannel *channel, TesseraClient *client, TesseraTicket *ticket,
               EngineError *error)
 {
     const int across = channel->open && channel->across;

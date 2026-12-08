@@ -392,7 +392,8 @@ static void within_serve(void *context)
     // and the serve ends with its static end alone
     PlatformPoolPass pass;
     int goes_on = 1;
-    while (goes_on && ((request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming)) != NULL))
+    request = EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming);
+    while (goes_on && (request != NULL))
     {
         goes_on = platform_pool_pass_entered(&pass);
         if (!goes_on)
@@ -414,6 +415,8 @@ static void within_serve(void *context)
         g_platform_guard->buf_release(bytes, g_cli_debug_owner);
         (void)g_platform_guard->movable_buf_release(request, g_cli_debug_owner);
         platform_pool_pass_left(&pass);
+        // the next request waits only where the serve goes on
+        request = goes_on ? EMBED_CALL(within_pop, DapWithinCtx, .queue = &s_incoming) : NULL;
     }
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_incoming);
     EMBED_CALL(within_close, DapWithinCtx, .queue = &s_outgoing);

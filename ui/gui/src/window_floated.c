@@ -234,7 +234,10 @@ EMBED_INLINE void window_floated_terminal_draw(const GuiWindowCtx *args)
 {
     GuiWindow *const window = args->window;
     const GuiFrame *const frame = &window->floated_frame;
-    const char *const title = cli_message(g_gui_tools[window->floated_tool].label);
+    // the caller drew no floated tool below 0, and the read keeps the place inside the tools as window_floated_pane
+    // does
+    const unsigned int tool = (window->floated_tool >= 0) ? (unsigned int)window->floated_tool : 0u;
+    const char *const title = cli_message(g_gui_tools[tool].label);
     const int head =
         EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window, .pixels = GUI_PANE_SIDE_HEAD);
     const unsigned int size = (unsigned int)EMBED_CALL(window_floated_pixels, WindowFloatedCtx, .window_read = window,
@@ -262,6 +265,8 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
     {
         return;
     }
+    // the tool's place, read once past the test above
+    const unsigned int tool = (unsigned int)window->floated_tool;
     const GuiFrame *const frame = &window->floated_frame;
     const GuiPalette *const palette = window->palette;
     EMBED_CALL(gui_raster_rect_color.fill, GuiRasterRectColorCfg, .raster = &window->floated_raster,
@@ -275,7 +280,7 @@ static void window_floated_draw_called(const GuiWindowCfg *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = table,
                    .pane_read = EMBED_CALL(window_floated_pane, GuiWindowCtx, .window = window), .frame = frame,
                    .raster = &window->floated_raster, .glyphs = &window->glyphs, .icons = &window->icons,
-                   .palette = palette, .title = cli_message(g_gui_tools[window->floated_tool].label),
+                   .palette = palette, .title = cli_message(g_gui_tools[tool].label),
                    .tree = (window->title != NULL) ? window->title : "",
                    .cursor_line = (window->editor.frame != NULL) ? window->editor.frame->cursor.line : 0ULL);
     }

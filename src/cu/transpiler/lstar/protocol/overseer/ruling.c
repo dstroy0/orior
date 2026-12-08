@@ -78,7 +78,7 @@ int overseer_convened(QryShared *run, const char *identity, int other_way_put, O
     // the conference named in each row of it by the number of the question's identity
     const unsigned long long question = table_text(
         identity, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = identity, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, run, question);
+    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, question);
     // a panic on the line: every party's account of it received too, those the conference already contains received
     // once
     if (qry_member_panicked() != 0ULL)
@@ -86,7 +86,7 @@ int overseer_convened(QryShared *run, const char *identity, int other_way_put, O
         const unsigned long long call_size = qry_member_gathered(QRY_PANIC_CALL, s_call, sizeof(s_call));
         if (call_size != QRY_MEMBER_UNREAD)
         {
-            overseer_accounts_read(tally, s_call, call_size, conference, conference_size, run, question);
+            overseer_accounts_read(tally, s_call, call_size, conference, conference_size, question);
         }
     }
     ruling->accounts = tally->accounts;
@@ -271,7 +271,7 @@ int overseer_admission(QryShared *run, const char *identity, const char *encodin
     }
     const unsigned long long question = table_text(
         identity, EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = identity, .cap = PLATFORM_TEXT_TO_TERMINATOR));
-    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, run, question);
+    overseer_accounts_read(tally, conference, conference_size, NULL, 0ULL, question);
     ruling->accounts = tally->accounts;
     if (tally->accounts == 0u)
     {

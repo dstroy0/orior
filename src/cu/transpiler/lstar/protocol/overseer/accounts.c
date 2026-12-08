@@ -280,8 +280,7 @@ static void overseer_account_read(OverseerTally *tally, const char *line, const 
 // the conference `conference`. A line read before in this conference is the same account received twice. The account of
 // the carrier comes twice in that way, in its answer and on the panic line
 void overseer_accounts_read(OverseerTally *tally, const unsigned char *bytes, unsigned long long size,
-                            const unsigned char *before, unsigned long long before_size, QryShared *run,
-                            unsigned long long conference)
+                            const unsigned char *before, unsigned long long before_size, unsigned long long conference)
 {
     unsigned long long at = 0ULL;
     while (at < size)

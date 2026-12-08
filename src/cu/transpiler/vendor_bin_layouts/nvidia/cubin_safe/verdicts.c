@@ -114,7 +114,7 @@ int cubin_safe_verdict_load(const char *path)
     int whole = 1;
     // The loop ends on its condition, and each early end clears its flag.
     int going = 1;
-    while (going && (whole))
+    while (going && whole)
     {
         if (size == room)
         {

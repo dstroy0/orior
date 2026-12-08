@@ -93,12 +93,12 @@ int tessera_ledger_submit(TesseraLedger *ledger, const TesseraJobRequest *reques
     return tessera_core_submit(ledger, request, now, identity, event);
 }
 
-int tessera_ledger_override(TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
+int tessera_ledger_override(const TesseraLedger *ledger, unsigned long long identity, unsigned long long now)
 {
     return tessera_core_override(ledger, identity, now);
 }
 
-int tessera_ledger_measure(TesseraLedger *ledger, unsigned long long identity, unsigned long long used,
+int tessera_ledger_measure(const TesseraLedger *ledger, unsigned long long identity, unsigned long long used,
                            TesseraEvent *event)
 {
     return tessera_core_measure(ledger, identity, used, event);

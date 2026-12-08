@@ -491,8 +491,7 @@
       var px = positions.getX(v),
         py = positions.getY(v),
         pz = positions.getZ(v);
-      // these squares cannot overflow, and Math.hypot costs more on each call of the frame loop
-      var length = Math.sqrt(px * px + py * py + pz * pz) || 1; // NOSONAR
+      var length = Math.hypot(px, py, pz) || 1;
       unit[v * 3] = px / length;
       unit[v * 3 + 1] = py / length;
       unit[v * 3 + 2] = pz / length;

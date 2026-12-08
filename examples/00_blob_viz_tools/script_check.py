@@ -366,19 +366,19 @@ def _check():
     ok, _why = parses(filled(benign))
     expect("a template with only its slots unfilled parses once filled", ok is True)
     broken = "/*SCRIPT*/\nconst DATA = /*DATA*/;\nfunction go() { return DATA; ;;) }\n"
-    ok, why = parses(filled(broken))
+    ok, _why = parses(filled(broken))
     expect("a real syntax error survives the filling and still fails", ok is False)
 
     state, _found = loop_watch(LOOSE_LOOP)
     expect("a loop named spinOnce that schedules itself is unwatched: %s" % state, state == "unwatched")
-    state, found = loop_watch(WATCHED_LOOP)
+    state, _found = loop_watch(WATCHED_LOOP)
     expect("the same step under EV.watchLoop, the tool named, is watched: %s" % state, state == "watched")
-    state, found = loop_watch(UNTOOLED_LOOP)
+    state, _found = loop_watch(UNTOOLED_LOOP)
     expect("EV.watchLoop without core/watch on the page is unwatched: %s" % state, state == "unwatched")
-    state, found = loop_watch(BUILT_LOOP)
+    state, _found = loop_watch(BUILT_LOOP)
     expect("frames scheduled inside the toolbox's own pieces are the watch's, not the page's: %s" % state,
            state == "watched")
-    state, found = loop_watch("<script>\nvar x = 1;\n</script>\n")
+    state, _found = loop_watch("<script>\nvar x = 1;\n</script>\n")
     expect("a page with no loop has none to watch: %s" % state, state == "none")
 
     lines.append("")

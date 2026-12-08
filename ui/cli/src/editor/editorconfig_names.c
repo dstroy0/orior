@@ -186,8 +186,8 @@ EMBED_INLINE int cli_span_is_whole_word(const EditorconfigNamesCtx *args)
     {
         const unsigned int digit = args->at[step] - '0';
         // Explicit cast reads the byte as its code point
-        if (!(((args->at[step] < 0x80u) &&
-               ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->at[step]}))) ||
+        if (!((args->at[step] < 0x80u) &&
+              ascii.in(&(AsciiCfg){.type = MMGR_ASCII_NUM, .byte = (embed_u8)args->at[step]})) ||
             (size > ((max - digit) / 10ULL)))
         {
             return 0;

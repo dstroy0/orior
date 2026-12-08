@@ -155,7 +155,7 @@ CODEGEN_CORE void codegen_schedule_instr(MachineFunction *function, Schedule *sc
 
 // the schedule ended: the dispatch state, which sends an errored lane to its error's first state. The states are
 // schedule->state
-CODEGEN_CORE void codegen_schedule_close(MachineFunction *function, Schedule *schedule)
+CODEGEN_CORE void codegen_schedule_close(const MachineFunction *function, Schedule *schedule)
 {
     codegen_instr1(function, OPCODE_STATE_OPEN, codegen_number(SCHEDULE_STATE_DISPATCH));
     const unsigned int recorded =
