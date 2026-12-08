@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// rows.c: the rows: a number's halves, a number read, put and added, the hash, a row passed to the run with its who, a
-// record's row and a text's, the text slots grown, and a text taken
-#include "../../../platform/platform.h"
+// rows.c: the rows. The halves of a number, and the read, put and add of a number. The hash, and a row passed to the
+// run with its who. The row of a record and of a text, the growth of the text places, and a text taken
 #include "../../../parsers/who.h"
+#include "../../../platform/platform.h"
 #include "krep_records_internal.h"
 #include "memoria_operor/memoria_operor.h"
 

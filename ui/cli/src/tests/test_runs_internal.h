@@ -195,7 +195,7 @@ int cli_report_line(const CliTestRunsTextSizeCtx *args);
 // the last line of a text that is not blank, trimmed, as its start and size. Where `skip_rules`, the code passes over a
 // line of `---`. Returns 1, or 0 where every line is blank (test_reports.c)
 int cli_report_last_line(const CliTestRunsTextCtx *args);
-// a line that pytest prints in its verbose report when a test ends. That is the test's name, its start and size in the
+// a line that pytest prints in its verbose report when a test ends. It gives the test's name, its start and size in the
 // line, and its outcome. Returns 1, or 0 where the line is no such line (test_lines.c)
 int cli_test_pytest_line(const CliTestRunsSizeCtx *args);
 // a line that unittest prints so, `test_x (pkg.test_a.Case.test_x) ... ok`. The test's name as pytest gives it goes

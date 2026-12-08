@@ -1,9 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ksa.h: the approvals of a file's seal, stored beside it as `<file>.ksa`: a list, each approval one approver's
-// signature, by one of the schemes the table of schemes names, over KSA_CONTEXT and then the seal's trailer, which
-// contains the file's size, the max bytes of a leaf, the count of leaves and the root. An approver's keys are stored
-// as k-files too, the secret `KSA_SECRET_TYPE` and the public `KSA_PUBLIC_TYPE`, each the scheme's tag then its bytes.
+// ksa.h: the approvals of the seal of a file, beside it as `<file>.ksa`. That is a list, each approval the signature of
+// one approver, by one of the schemes that the table of schemes names. The signature is over KSA_CONTEXT and then the
+// trailer of the seal. The trailer holds the size of the file, the max bytes of a leaf, the count of leaves and the
+// root. The keys of an approver are k-files too: the secret `KSA_SECRET_TYPE` and the public `KSA_PUBLIC_TYPE`, each
+// the tag of the scheme then its bytes.
 //
 //     the k-file head (krep_head.h), type KSA_TYPE
 //     the count of approvals, one word, low byte first

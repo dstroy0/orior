@@ -459,8 +459,8 @@ EMBED_INLINE int query_named_before(const LeavesCtx *args)
 }
 
 // the file `what` as the run leaves it, the `after_size` bytes at `after`. The call shows it against the `before_size`
-// bytes at `before` that the tree has, NULL where it has none, and prints it to `context`. What it shows is in a cell
-// of the max it writes to, up to the max shown. A line that fills it holds what fit, and its 0
+// bytes at `before` that the tree has, NULL where it has none, and prints it to `context`. The text on show is in a
+// cell of the max that it writes to, up to the max shown. A line that fills it holds what fit, and its 0
 EMBED_INLINE void query_leaf_printed(const LeavesCtx *args)
 {
     const unsigned long long required =

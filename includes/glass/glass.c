@@ -1,10 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// glass.c: a pane of glass over the lattice. The grain is the page's fractal noise made in C: value noise on a grid
-// of GUI_GRAIN_FREQUENCY cells a pixel, each corner's value drawn from the seed and its place, the tile's edges
-// meeting as the page's stitched tile meets its own, the pixel's value blended from its cell's four corners on the
-// ease curve; GUI_GRAIN_OCTAVES octaves, each twice the cells and half the weight of the one before, summed and
-// scaled to 0 to 1, give the pixel's share of the grain's alpha
+// glass.c: a pane of glass over the lattice. The grain is the fractal noise of the page, made in C. It is value noise
+// on a grid of GUI_GRAIN_FREQUENCY cells a pixel. The value of each corner comes from the seed and its place. The edges
+// of the tile meet as the stitched tile of the page meets its own. The value of a pixel is a blend of the four corners
+// of its cell on the ease curve.
+//
+// GUI_GRAIN_OCTAVES octaves, each twice the cells and half the weight of the octave before, go into one sum. Scaled to
+// 0 to 1, the sum gives the share of the pixel in the alpha of the grain
 #include "glass.h"
 #include "../arith/arith.h"
 

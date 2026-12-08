@@ -1,10 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kqr_record_queries.c: a query and a sample as the record stores them: an answer's name, a query's identity read,
-// written, hashed and stored, the slot of an identity, a query's and a sample's words, a row put with its who, the
-// marks written, the record opened, and the queries indexed
-#include "../../../platform/platform.h"
+// kqr_record_queries.c: a query and a sample as the record stores them. The name of an answer, and the identity of a
+// query: its read, write, hash and store. The place of an identity, and the words of a query and of a sample. A row put
+// with its who, the marks written, the record opened, and the queries indexed
 #include "../../../parsers/who.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "kqr_internal.h"
 #include "memoria_operor/memoria_operor.h"
