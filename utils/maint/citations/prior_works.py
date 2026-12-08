@@ -2,45 +2,48 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Two questions about prior work, asked of the research papers before they are published.
+# Two questions about prior work, for the research papers before they go out.
 #
-#   python utils/maint/citations/prior_works.py                 report both
-#   python utils/maint/citations/prior_works.py --claims        priority claims only
-#   python utils/maint/citations/prior_works.py --quotations    quoted passages only
-#   python utils/maint/citations/prior_works.py <path> ...      named files or directories
+#   python utils/maint/citations/prior_works.py                 report both.
+#
+#   python utils/maint/citations/prior_works.py --claims        priority claims only.
+#
+#   python utils/maint/citations/prior_works.py --quotations    quoted passages only.
+#
+#   python utils/maint/citations/prior_works.py <path> ...      named files or directories.
 #
 # WHAT THIS ASKS
 #
-# Whether a source that IS named has been written down properly is one question. This asks the two
-# that survive it.
+# One question is whether a citation of a named source is correct. This asks the two questions past
+# that one.
 #
-#   1. A PRIORITY CLAIM WITH NOTHING BEHIND IT. A sentence saying something here is new, first,
-#      unprecedented, or absent from the literature is a claim about everybody else's work. This
-#      tree cannot check that type of claim on its own, because the evidence for it
-#      sits in journals nobody here read. Either a reference is near it, or the sentence
-#      says plainly that nobody here read it.
+#   1. A PRIORITY CLAIM WITH NOTHING BEHIND IT. A sentence can call something here new, first,
+#      unprecedented, or absent from the literature. That is a claim about the work of all others.
+#      This tree cannot check such a claim on its own: its evidence sits in journals
+#      that nobody here read. Either a reference is near it, or the sentence says plainly that
+#      nobody here read it.
 #
-#   2. A QUOTED PASSAGE WITH NO ATTRIBUTION. Somebody else's sentences, set in quotation marks,
-#      carried in a research paper that is about to be posted publicly under a license. Unattributed, it is
-#      either a copyright problem or a note that was filed in the wrong place. docs_check already
-#      finds these spans, to EXEMPT them from its own register checks. Nothing has been asking
-#      whether they are attributed.
+#   2. A QUOTED PASSAGE WITH NO ATTRIBUTION. The sentences of somebody else, in quotation marks, in a
+#      research paper about to go out publicly under a license. With no attribution, it is either a
+#      copyright problem or a note in the wrong place. The check docs_check already finds these
+#      spans, to EXEMPT them from its own register checks. Nothing asked whether they carry an
+#      attribution.
 #
 # THE MODEL FOR A GOOD PRIORITY CLAIM IS ALREADY IN THE TREE
 #
-# theory/theory/crystallography/chapters/chapter_whose_result.tex says an autocorrelation of density in a
-# crystal is very unlikely to be new, that the reasonable prior is that it has a name and a
-# literature behind it, and that nobody here has done the reading. That paragraph asserts no
-# priority and states its own gap. It needs no citation and passes. Every DISCLAIMER pattern
-# below was read off it.
+# The file theory/theory/crystallography/chapters/chapter_whose_result.tex says three things. An
+# autocorrelation of density in a crystal is very unlikely to be new. The reasonable prior is that it
+# has a name and a literature behind it. Nobody here did the reading. That paragraph asserts no
+# priority, states its own gap, and needs no citation. Each DISCLAIMER pattern below
+# comes from it.
 #
 # IT REPORTS. A PERSON DECIDES EACH SITE.
 #
-# No regex can tell a priority claim from a description of somebody else's priority. "no
-# narrowed-width formula was found in the literature" is a claim this work is making; "Handschuh
-# and Gilbert show" is a claim about theirs, and the second is what a citation looks like. The
-# finding names the line and the reader opens it. Exit status is the count. A pipeline can fail
-# on it without a flag, and nothing here errors on a commit on its own.
+# No regex can tell a priority claim from a description of the priority of somebody else. The text
+# "no narrowed-width formula was found in the literature" is a claim of this work. The text
+# "Handschuh and Gilbert show" is a claim about theirs, and the second is the look of a citation. The
+# finding names the line, and the reader opens it. The exit status is the count. A pipeline can fail
+# on it with no flag, and nothing here errors on a commit on its own.
 
 import io
 import os
@@ -99,20 +102,20 @@ def _repository_root():
 
 ROOT = _repository_root()
 
-# The research papers and the pages. src/ and utils/maint/ are excluded: a comment claiming a method is new is
-# worth catching too, but the first pass is aimed at what gets posted.
+# The research papers and the pages. The check leaves out src/ and utils/maint/. A comment that calls a
+# method new is worth a catch too, but the first pass aims at what goes out.
 DEFAULT_ROOTS = ("theory", "docs", "README.md")
 CHECKED = (".tex", ".md")
 SKIP_DIRS = (".git", "build", "site", "deps", "__pycache__", "fixtures")
 
-# How far from a claim a reference may sit and still count as supporting it. A citation in the
-# sentence before or after is supporting. One three paragraphs away is not, and counting it would
-# let a single reference clear a whole chapter.
+# How far from a claim a reference may sit and still count as support for it. A citation in the
+# sentence before or after is support. One three paragraphs away is not, and a count of it would let
+# a single reference clear a whole chapter.
 WINDOW = 2
 
-# Asserting that something here has not been done before. Each is bounded so it fires on the claim
-# and not on a description of somebody else's result: "is new" and never "renew", "first to" and
-# never "first, the".
+# A claim that nobody did something here before. Each has bounds, and fires on the claim and
+# not on the result of somebody else. Thus \"is new\" and never \"renew\", and \"first to\" and
+# never \"first, the\".
 CLAIMS = (
     (
         r"\b(is|are|was|were) (entirely |completely |genuinely |apparently )?new\b",
@@ -144,8 +147,8 @@ CLAIMS = (
     ),
 )
 
-# What makes a priority claim honest without a reference: saying nobody here read it.
-# These are read off the crystallography chapter, the worked example.
+# What makes a priority claim honest with no reference: a statement that nobody here read it.
+# These come from the crystallography chapter, the worked example.
 DISCLAIMERS = (
     r"\bhas not been done\b",
     r"\bnobody here has\b",
@@ -168,18 +171,17 @@ REFERENCES = (
     r"\b[A-Z][a-z]+(\s+(and|&)\s+[A-Z][a-z]+)?\s*\(?\b(1[89]\d{2}|20[0-5]\d)\b",
 )
 
-# A run of somebody else's sentences in quotation marks. The floor is high: a quoted
-# word or a scare quote is not a passage, and the register checks next door use the same shape at
-# the same floor.
+# A run of the sentences of somebody else in quotation marks. The floor is high: a quoted word or
+# a scare quote is not a passage. The register checks next door use the same shape at the same floor.
 PASSAGE = re.compile(r"[\"\u201c][^\"\u201c\u201d]{60,600}[\"\u201d]")
 
-# A quotation mark holding a path, an identifier, or a single term and not a sentence. A
-# passage has to read as prose. It needs whitespace and a finite verb somewhere in it.
+# A quotation mark around a path, an identifier, or a single term, and not a sentence. A passage
+# has to read as prose. It needs whitespace and a finite verb somewhere in it.
 LOOKS_LIKE_PROSE = re.compile(r"\s\w+\s")
 
 
 def texts(roots):
-    """Every checked file under the given roots, taking a file argument as itself."""
+    """Each checked file under the given roots, with a file argument as itself."""
     held = []
     for root in roots:
         full = root if os.path.isabs(root) else os.path.join(ROOT, root)
@@ -206,7 +208,7 @@ def near(lines, at, patterns):
 
 
 def priority_claims(path, lines):
-    """Every sentence asserting precedence with no reference and no disclaimer beside it."""
+    """Each sentence that asserts precedence with no reference and no disclaimer beside it."""
     found = []
     for at, line in enumerate(lines):
         if line.lstrip().startswith("%"):
@@ -230,7 +232,7 @@ def priority_claims(path, lines):
 
 
 def quotations(path, lines):
-    """Every quoted passage carrying no attribution within WINDOW lines."""
+    """Each quoted passage with no attribution within WINDOW lines."""
     found = []
     for at, line in enumerate(lines):
         if line.lstrip().startswith("%"):

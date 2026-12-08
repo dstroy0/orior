@@ -511,7 +511,7 @@ utils/maint/check/check_two_sources.py	3
 utils/maint/check/check_word_collapse.py	8
 utils/maint/check/check_word_pairs.py	7
 utils/maint/check/language_of_nature.py	19
-utils/maint/citations/prior_works.py	41
+utils/maint/citations/prior_works.py	1
 utils/maint/claims/claim_check.py	28
 utils/maint/data/fetch/chicago_probe.py	7
 utils/maint/data/fetch/estonian_probe.py	4
