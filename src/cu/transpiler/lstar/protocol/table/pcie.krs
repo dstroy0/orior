@@ -1,7 +1,7 @@
 krs 1
 # PCI Express configuration space, the bus that enumerates itself. The parts on it work all the time, and the root
-# learns where they are mostly as a listener. It reads an address: a part at work answers with its own identifier, and the
-# line reads all ones where no part answered. The root can still probe a silent part: it writes a word and reads what
+# learns where they are mostly as a listener. It reads an address: a part at work answers with its own identifier, and
+# the line reads all ones where no part answered. The root can still probe a silent part: it writes a word and reads what
 # comes back. A part at work does not need that. The one write that the common run makes is to the own base register
 # of a found part, sized once.
 #
@@ -42,8 +42,8 @@ form answered identity = a part is here where the identity {identity} read at of
 form initialising identity = a part is here but still starting where {identity} reads 0001ffff
 form silent identity = no part answered where {identity} reads ffffffff
 
-# probe, the fallback for a silent address: write a word to it and read what comes back. A part that is there answers the
-# write where it did not answer a read. A part at work never needs this
+# probe, the fallback for a silent address: write a word to it and read what comes back. A part that is there answers
+# the write where it did not answer a read. A part at work never needs this
 form probe_write bus device function = write a5a5a5a5 to bus {bus} device {device} function {function} offset 00
 form probed present read = a part is here, found by probe, where {read} is a word the part decided and not ffffffff
 
