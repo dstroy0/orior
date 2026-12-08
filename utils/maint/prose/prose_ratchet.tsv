@@ -693,7 +693,7 @@ utils/maint/prose/docs_check/grammar.py	9
 utils/maint/prose/docs_check/harmonics.py	31
 utils/maint/prose/docs_check/holes.py	8
 utils/maint/prose/docs_check/human_rate.py	8
-utils/maint/prose/docs_check/index.py	37
+utils/maint/prose/docs_check/index.py	1
 utils/maint/prose/docs_check/ledger.py	20
 utils/maint/prose/docs_check/legal.py	25
 utils/maint/prose/docs_check/locale.py	30
