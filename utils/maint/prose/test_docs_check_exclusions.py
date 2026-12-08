@@ -17,7 +17,7 @@
 # manifest row count, the British convention cost, the legal block cost and the generated region
 # membership. It prints the ref of the measurement with its reachability. Numbers carried by hand
 # through this tree went wrong again and again. The brief for this work said that a manifest had
-#  2028 rows, and a read pass said 2029. Both described the same file, with another count of the
+# 2028 rows, and a read pass said 2029. Both described the same file, with another count of the
 # header row.
 
 import os
