@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// cli_raster.c: the pages arranged as pixels, for a printer that takes no PDF: each drawn on white at a printer's
-// resolution with the system's monospace font, its own bold and italic where it has them and made from the regular
-// face where it does not. A page positioned on its side is turned onto the paper as it feeds
+// cli_raster.c: the pages as pixels, for a printer that takes no PDF. The call draws each on white at the printer's
+// resolution, in the system's monospace font. It uses the font's own bold and italic, or makes them from the regular
+// face. A page on its side turns onto the paper as it feeds
 #include "../../../../includes/arith/arith.h"
 #include "../../../../includes/regexp/regexp.h"
 #include "../../../includes/font/font.h"
@@ -16,13 +16,13 @@
 #define CLI_GLYPH_CACHE 8192u
 
 #define CLI_COVER_CACHE (1u << 23u)
-// the coverage floats a glyph is given work state for ahead of its drawing
+// the coverage floats of the work state of a glyph, before its draw
 #define CLI_COVER_MIN (1u << 18u)
 
 // the color of the line numbers
 static const unsigned char s_number_color[3] = {0x88u, 0x88u, 0x88u};
 
-// A glyph cached drawn: its face, glyph, whether it was made bolder or slanted, and its mask
+// A glyph in the cache: its face, its glyph, whether the call made it bolder or slanted, and its mask
 typedef struct
 {
     int used;
@@ -33,9 +33,9 @@ typedef struct
     FontMask mask_bits;
 } CliCachedGlyph;
 
-// The faces drawn with, a print's own: temporary cells taken as the faces are read and given back as the render ends,
-// or as the faces are read again before one. Regular, bold, italic and bold italic, each where the system has it, each
-// face's bytes a cell of its file's size; and the glyphs cached drawn with them and their coverage
+// The faces of a print, its own. The call takes temporary cells as it reads the faces, and gives them back as the
+// render ends or before the next read. Regular, bold, italic and bold italic, each where the system has it. The bytes
+// of each face take a cell of the size of its file. Also the glyphs in the cache and their coverage
 typedef struct
 {
     const unsigned char *face_data[4];
@@ -49,9 +49,9 @@ typedef struct
     unsigned long long cover_used;
 } CliTypefaces;
 
-// The work state one rendering takes, a cell taken as it starts and given back as it ends: the page's pixels, a cell of
-// their own sized to the page, a glyph's outline, the scratch a glyph is made bolder in, and the characters of a text
-// drawn
+// The work state of one render, a cell that it takes as it starts and gives back as it ends. The pixels of the page, in
+// a cell of their own with room for the page. The outline of a glyph, the scratch for a bolder glyph, and the
+// characters of a text
 typedef struct
 {
     unsigned char *page;
@@ -95,8 +95,8 @@ int cli_print_faces(const CliPrintJsonCfg *args)
     EMBED_CALL(cli_font_families.monospace, CliFontFamiliesCfg, .paths = paths);
     for (unsigned int face = 0u; face < 4u; face += 1u)
     {
-        // a face's file read whole and retained as long as the print draws from it, in a temporary cell of its size and
-        // the slack, a file past FONT_BYTES let go unread
+        // the whole file of a face, kept while the print draws from it, in a temporary cell of its size and the slack.
+        // The call lets a file past FONT_BYTES go unread
         unsigned long long size = 0ULL;
         unsigned char *data =
             ((paths[face][0] != '\0') &&
@@ -157,8 +157,8 @@ typedef struct
     float scale;
     float baseline;
 } RasterCtx;
-// Makes a glyph bolder by spreading its coverage `by` pixels to the right, into the scratch, which it is copied back
-// from: 1, or 0 where it would not fit
+// Makes a glyph bolder: its coverage spreads `by` pixels to the right into the scratch, and the call copies it back. 1,
+// or 0 where it does not fit
 EMBED_INLINE int cli_embolden(const RasterCtx *args)
 {
     const unsigned long long width = args->mask_bits->width + args->by;
@@ -199,8 +199,8 @@ static void cli_glyphs_forgotten(void)
     s_typefaces->cover_used = 0ULL;
 }
 
-// the coverage given work state for a glyph, CLI_COVER_MIN floats past those used: where it has none left the glyphs
-// are forgotten and the coverage begins again: 1, or 0 where no coverage can be had at all
+// work state of coverage for a glyph, CLI_COVER_MIN floats past those in use. Where it has none, the call forgets the
+// glyphs and the coverage begins again: 1, or 0 where it finds no coverage at all
 static int cli_cover_capacity(void)
 {
     if ((s_typefaces->cover_capacity - s_typefaces->cover_used) >= CLI_COVER_MIN)
@@ -211,7 +211,7 @@ static int cli_cover_capacity(void)
     return s_typefaces->cover_capacity >= CLI_COVER_MIN;
 }
 
-// the mask of a glyph of a face, made bolder or slanted, drawn once and cached: NULL where it cannot be drawn
+// the mask of a glyph of a face, bolder or slanted, drawn once and kept in the cache: NULL where the draw fails
 EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
 {
     const Font *font = args->font;
@@ -235,8 +235,8 @@ EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
             break;
         }
     }
-    // a table full is let go whole, every glyph drawn again as it is next requested; the coverage is given work state
-    // for the glyph, and where that forgets the glyphs the bucket is the first again
+    // the call lets a full table go whole, and draws each glyph again at its next request. The coverage takes work
+    // state for the glyph, and where that forgets the glyphs, the bucket is the first again
     if (s_typefaces->glyphs[bucket].used)
     {
         cli_glyphs_forgotten();
@@ -255,7 +255,7 @@ EMBED_INLINE const FontMask *cli_mask_get(const RasterCtx *args)
     EMBED_CALL(font_glyph_matrix.outline, FontGlyphMatrixCfg, .font = font, .glyph = glyph, .matrix = matrix,
                .depth = 0u, .out = &s_work_state->contours);
     CliCachedGlyph *const cached = &s_typefaces->glyphs[bucket];
-    // the edges lie in the work's scratch, which the bolder takes only after the glyph is drawn
+    // the edges lie in the scratch of the work, which the bolder takes only after the draw of the glyph
     EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = &s_work_state->contours,
                .mask_bits = &cached->mask_bits, .cover = s_typefaces->cover + s_typefaces->cover_used,
                .capacity = s_typefaces->cover_capacity - s_typefaces->cover_used, .scratch = s_work_state->scratch,
@@ -444,7 +444,7 @@ void cli_print_render(const CliPrintLayoutListingCfg *args)
     g_platform_guard->buf_release(s_work_state->page, g_cli_print_owner);
     g_platform_guard->buf_release(s_work_state, g_cli_print_owner);
     s_work_state = NULL;
-    // the print is drawn: its faces go back with its work state
+    // the print is complete: its faces go back with its work state
     raster_faces_release();
 }
 
