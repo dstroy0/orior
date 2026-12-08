@@ -9,8 +9,8 @@
 //   file;
 // - a hook git runs as it reads the tree's state, `core.fsmonitor` naming a program in the tree's `.git/config`.
 //
-// trust.json in orior's home keeps the user's answer by folder. The answer of a folder applies to each tree under it,
-// and the nearest folder's answer wins. A tree with code of its own and no trust runs none of that code. The tool
+// trust.json in orior's home keeps the user's answer by folder, and each tree takes the answer of the nearest folder
+// over it. A tree with code of its own and no trust runs none of that code. The tool
 // rust-analyzer starts with its build scripts, its procedural macros and its checks off. The checkers that the user
 // names do not run. Prettier does not format where the configuration of the tree is JavaScript, and git runs no
 // fsmonitor hook. The window never asks about a tree with no code of its own.

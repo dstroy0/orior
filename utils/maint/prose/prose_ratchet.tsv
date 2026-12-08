@@ -614,7 +614,6 @@ ui/cli/src/editor/highlight_store.c	1
 ui/cli/src/editor/vim_commands.c	2
 ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/machine/reach.h	5
-ui/cli/src/machine/trust.h	1
 ui/cli/src/plugins/validate_internal.h	1
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/cli_raster.c	21
