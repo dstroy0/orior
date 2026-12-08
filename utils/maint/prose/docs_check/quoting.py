@@ -11,10 +11,10 @@ import re
 
 EM_DASH = "—"
 
-# Definitions that are somebody's name and never this project's prose. The International Conference on
-# Salish and Neighbouring Languages defines its own name that way, and thirteen extraction scripts
-# cite it in their headers. Americanizing a title misquotes it. A hit inside one of these is
-# dropped before it is reported.
+# Definitions that are the name of somebody, and never the prose of this project. The International
+# Conference on Salish and Neighbouring Languages defines its own name that way, and thirteen
+# extraction scripts cite it in their headers. A title rewritten in American form misquotes it. The check
+# drops a hit inside one of these before the report.
 QUOTED = (
     re.compile(r"neighbouring languages", re.IGNORECASE),
     # The same title, wrapped across two comment lines by half the extraction headers.
@@ -25,54 +25,54 @@ QUOTED = (
     re.compile(r"\A\s*src:[\w-]+\s.{0,800}"),
 )
 
-# A span the writing sets off as a citation of a form. A token inside one is a NAME and not a USE,
-# and that is the same reasoning QUOTED already carries for a proper name: the document is pointing
-# at the token, not reaching for it.
+# A span that the text sets off as a citation of a form. A token inside one is a NAME. It is not a USE,
+# for the reason that QUOTED gives for a proper name. The document points at the token, and does
+# not reach for it.
 #
-# THIS IS THE HIGHEST-LEVERAGE PRECISION RULE HERE, and the way to see it is to run the checker
-# over the two documents that authorize it. The overwhelming majority of what it reports on them
-# sits inside one of these spans, and every one of those is the standard writing out a token it
-# bans so a reader can see which token is meant. A checker that reports a standard for naming its
-# own bans is reporting the wrong thing.
+# THIS IS THE STRONGEST PRECISION RULE HERE. To see it, run the checker over the two
+# documents that authorize it. The large majority of its report on them sits inside one of these
+# spans. Each of those is the standard as it writes out a token that it bans, to show a reader the
+# token. A checker that reports a standard for the names of its own bans reports the wrong thing.
 #
-# THREE MARKERS. The backtick span is the bulk of it. The italic run is how both standards quote a
-# banned shape too long to be a token: code-comments:161 writes *That is the difference between a
-# helper naming a step and a helper costing a call* to show what an aphoristic clause reads like.
-# The quoted span is the same device with quotes, and its floor is one character against PASSAGE's
-# sixteen, because the named forms are short: *"Certainly!"* is ten characters and *"load-bearing"*
-# is twelve, and both walk past PASSAGE.
+# THREE MARKERS, and the backtick span is the bulk of it. Both standards quote a banned shape too long for
+# a token in an italic run. To show an aphoristic clause, code-comments:161 writes *That is the
+# difference between a helper naming a step and a helper costing a call*. The quoted span is the
+# same device with quotes. Its floor is one character against the sixteen of PASSAGE, because the
+# named forms are short: *"Certainly!"* is ten characters and *"load-bearing"* is twelve. Both walk
+# past PASSAGE.
 #
-# BOLD IS NOT A FOURTH MARKER AND MUST NOT BE ADDED. Bold marks a heading here far more often than
-# it marks a citation, so the arm silences real TIER A findings sitting inside heading labels:
+# BOLD IS NOT A FOURTH MARKER, AND NOBODY MAY ADD IT. Here bold marks a heading far more often than a
+# citation. Thus the arm would silence real TIER A findings inside heading labels:
 # "**What survives from F1/F2:**", "**Why it is deferred rather than fixed:**". It is a net loss.
 #
-# The italic arm errors on a span holding a table cell separator, because two unrelated asterisks
-# in different cells pair across a row and swallow the text between them. A citation of a form does
-# not straddle a cell boundary.
+# The italic arm errors on a span with a table cell separator. Two unrelated asterisks in different
+# cells pair across a row and swallow the text between them. A citation of a form does not straddle a
+# cell boundary.
 #
-# WHAT THE ARM COSTS. On the two standards it removes findings in bulk, TIER A and TIER B both, and
-# every one is the document writing out the token it bans. On ordinary source it removes almost
-# nothing, and what it does remove is correct: `realm` in a fenced `on_http_auth(..., realm, ...)`
-# signature and in a `WWW-Authenticate: Basic realm="..."` header, which is an HTTP field name. NO
-# TIER A FINDING IS SILENCED ANYWHERE OUTSIDE THE STANDARDS. A banned word that happens to sit in
-# backticks anywhere goes quiet, the same trade QUOTED and PASSAGE already make. Bounded to
-# markdown alongside PASSAGE, except the backtick span, which reads the same way in a comment and is
-# where a comment names a symbol.
+# WHAT THE ARM COSTS. On the two standards it removes findings in bulk, TIER A and TIER B both.
+# Each one is the document as it writes out the token that it bans. On ordinary source it removes
+# almost nothing, and the removals are correct: `realm` in a fenced `on_http_auth(..., realm, ...)`
+# signature and in a `WWW-Authenticate: Basic realm="..."` header, an HTTP field name. THE ARM
+# SILENCES NO TIER A FINDING OUTSIDE THE STANDARDS. A banned word in backticks anywhere goes quiet,
+# the same trade as QUOTED and PASSAGE already make.
+#
+# The arm covers markdown, as PASSAGE does. The backtick span is the exception: it reads the same way
+# in a comment, and a comment names a symbol there.
 NAMED_SPAN = re.compile(r"`[^`\n]{1,300}`")
 NAMED_IN_MARKDOWN = (
-    # Italic, excluding a neighbouring asterisk so **bold** is not read as an italic span opening
-    # on its second asterisk, and excluding a cell separator for the reason above.
+    # Italic, with no asterisk next to it, so that **bold** does not read as an italic span that opens
+    # on its second asterisk. Also with no cell separator, for the reason above.
     re.compile(r"(?<!\*)\*[^*\n|]{1,300}\*(?!\*)"),
-    # The short quoted form. PASSAGE stays for the long quotation, which is a different thing: it
-    # exempts somebody else's words, and this exempts the document's own citation of a form.
+    # The short quoted form. PASSAGE stays for the long quotation, which is another thing. It exempts
+    # the words of somebody else, and this exempts the document's own citation of a form.
     re.compile(r"[\"“][^\"“”\n]{1,600}[\"”]"),
 )
 
 
 # Turns the scan off between the two markers, for the other files that have to quote a banned phrase
-# to explain it. Hyphenating one into is-what-makes would satisfy the regex and cost the reader the
-# phrase they came to see. The markers are explicit and a reader can see what is exempt and why,
-# where a silent per-file exemption shows them neither.
+# to explain it. Hyphens, as in is-what-makes, would satisfy the regex and cost the reader the phrase
+# that they came to see. The markers are explicit, and a reader can see the exemption and its reason.
+# A silent per-file exemption shows neither.
 QUIET_OPEN = "docs-check: quoting"
 QUIET_CLOSE = "docs-check: end quoting"
 
