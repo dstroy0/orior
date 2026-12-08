@@ -680,7 +680,7 @@ utils/maint/prose/docs_check/__main__.py	8
 utils/maint/prose/docs_check/bans.py	26
 utils/maint/prose/docs_check/bans_detected.py	9
 utils/maint/prose/docs_check/bans_outright.py	27
-utils/maint/prose/docs_check/bans_register.py	34
+utils/maint/prose/docs_check/bans_register.py	2
 utils/maint/prose/docs_check/bans_shapes.py	5
 utils/maint/prose/docs_check/bans_words.py	3
 utils/maint/prose/docs_check/changed.py	13
