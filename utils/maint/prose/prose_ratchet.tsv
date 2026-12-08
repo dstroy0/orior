@@ -515,14 +515,12 @@ includes/window/controls.h	1
 includes/window/dialog.c	1
 includes/window/dialog.h	1
 includes/window/docks.c	1
-includes/window/docks.h	5
 includes/window/glyphs.c	4
 includes/window/glyphs.h	1
 includes/window/icons.h	2
 includes/window/panel.c	1
 includes/window/panel.h	1
 includes/window/pointer.c	2
-includes/window/pointer.h	5
 includes/window/scrollbar.c	1
 includes/window/scrollbar.h	1
 includes/window/tip.c	1
@@ -592,7 +590,6 @@ ui/cli/src/code/symbols_internal.h	2
 ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1
-ui/cli/src/comms/interface_client.c	5
 ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/databases/db.h	1
 ui/cli/src/databases/db_children.c	4
@@ -605,7 +602,6 @@ ui/cli/src/editor/highlight_line.c	2
 ui/cli/src/editor/highlight_store.c	1
 ui/cli/src/editor/vim_commands.c	2
 ui/cli/src/editor/vim_motions.c	1
-ui/cli/src/machine/reach.h	5
 ui/cli/src/plugins/validate_internal.h	1
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/programs/disasm_verify_read.c	1
@@ -614,7 +610,6 @@ ui/cli/src/requests/requests_history.c	1
 ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/runner.c	2
 ui/cli/src/servers/servers_check_room.c	2
-ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/terminal/xterm.c	1
 ui/cli/src/tests/cargo_report.h	1
 ui/cli/src/tests/test_runs_internal.h	1

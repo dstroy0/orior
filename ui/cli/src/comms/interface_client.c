@@ -12,7 +12,7 @@
 // the bytes of an answer stored
 #define CLI_IPC_ANSWER (1u << 16u)
 // An end of the interface. The messages that come go on a ticket ring. The reader's thread takes a ticket and pushes
-// the entry of its slot. The thread that asks for the next pops them in the order of their tickets. The thread that
+// the entry of its place. The thread that asks for the next pops them in the order of their tickets. The thread that
 // holds the end alone writes the rest of it
 struct CliIpcClient
 {
@@ -69,7 +69,7 @@ EMBED_INLINE void client_recv(const InterfaceClientCtx *args)
     {
         return;
     }
-    // the slot of the next ticket granted, which fails while the entry of that slot is still queued. The entry is the
+    // the place of the next ticket granted, which fails while the entry of that place is still queued. The entry is the
     // reader's alone until the reader pushes it
     CliIpcClient *const client = args->client;
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), client->ticket);
@@ -147,7 +147,7 @@ static int client_popped(CliIpcClient *client, CliIpcEntry **entry_out, embed_wo
     return 1;
 }
 
-// a popped entry's slot released and the next ticket moved past it
+// the place of a popped entry released and the next ticket moved past it
 static void client_released(const InterfaceClientCtx *args)
 {
     embed_u64 seen = 0u;
@@ -267,7 +267,7 @@ CliIpcClient *cli_ipc_join(const CliIpcErrMsgAddressCfg *args)
     }
     client->wake = (CliWake)CLI_WAKE_INIT;
     memor.set(&(MemoriaCfg){.dst = &client->turnstiles, .val = 0, .bytes = sizeof(client->turnstiles)});
-    // the ring's slots, this client's run of the clients' part of the rings block
+    // the places of the ring, this client's run of the clients' part of the rings block
     EmbedTicketRingSlot *const slots =
         (EmbedTicketRingSlot *)(void *)(EMBED_CALL(cli_rings.part, CliRingsPartCfg,
                                                    .part = CLI_RINGS_INTERFACE_CLIENTS) +

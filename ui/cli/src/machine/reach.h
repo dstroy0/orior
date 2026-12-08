@@ -18,7 +18,7 @@
 #include "embed_dispatch_layout.h"
 #include "embed_ticket_ring.h"
 
-// the commands that wait at the interface at once, a two's power, and the bytes that their ring's slots take. That is
+// the commands that wait at the interface at once, a two's power, and the bytes of the places of their ring. That is
 // the interface's part of the rings block
 #define CLI_REACH_RING_SHIFT 6u
 #define CLI_REACH_RING_SLOTS (1u << CLI_REACH_RING_SHIFT)
@@ -28,8 +28,8 @@ typedef struct CliReachMenuCfg CliReachMenuCfg;
 typedef struct CliReachCfg CliReachCfg;
 
 // The fields before a command's words. Then the first byte of an answer: the command ran, or it did not. Or the window
-// holds its answer until a person answers in the window. A held command sends the held byte first, and its answer after
-// it. Last, what `run` returns for a command whose answer the window holds, and for a command that is none of the
+// holds its answer until a person answers in the window. A command on hold sends the hold byte first, and its answer
+// after it. Last, what `run` returns for a command whose answer the window holds, and for a command that is none of the
 // window's
 #define CLI_REACH_HEAD_FIELDS 3u
 #define CLI_REACH_DONE '1'
@@ -68,8 +68,8 @@ int cli_reach_open(const CliReachCfg *args);
 int cli_reach_take(const CliReachCfg *args);
 // the interface closed. Every command in the queue wakes with no run, and the call lets the interface's key go
 void cli_reach_close(void);
-// Where `run` returns CLI_REACH_HOLD, the interface sends the held byte, and keeps the command's thread asleep. This
-// call answers the held command later, `done` 1 with `text` or 0 for refused, and wakes its thread. It does nothing
+// Where `run` returns CLI_REACH_HOLD, the interface sends the hold byte, and keeps the command's thread asleep. This
+// call answers the command on hold later, `done` 1 with `text` or 0 for refused, and wakes its thread. It does nothing
 // where the window holds no command. The window holds one command at a time
 void cli_reach_held_answer(const CliReachCfg *args);
 
