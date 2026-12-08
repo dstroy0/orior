@@ -107,7 +107,7 @@ int cli_servers_check_queue_append(const CliServersQueueCtx *args)
         &(CarcerMovableCfg){.cell = job, .offset = sizeof(head) + size + 1u, .src = args->waiting->id, .bytes = named});
     (void)EMBED_ATOMIC_ADD_32(&ring->ticket, 1u);
     const embed_u64 stamp = EMBED_CALL(embed_ticket_stamp, EmbedTicketStampCfg, cli_ticket_epoch(), ticket);
-    // Explicit cast carries the cell's token as the pass's entry, and as the word the slot holds
+    // Explicit cast carries the cell's token as the pass's entry, and as the word in its place of the ring
     const embed_atomic_uptr_value address = (embed_atomic_uptr_value)(embed_word)job;
     embed_u64 seen = 0u;
     (void)EMBED_CALL(embed_ticket_ring_pass_grant, EmbedTicketRingPassGrantCfg, &ring->turnstiles, address, &ring->ring,

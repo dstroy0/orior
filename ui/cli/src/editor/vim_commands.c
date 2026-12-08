@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// vim_commands.c: Vim's operators and commands. That is what each does to the text through the view's own steps, and
+// vim_commands.c: Vim's operators and commands. That is the work of each on the text through the view's own steps, and
 // the registers that it fills and reads. Also insert mode entered and left, the search prompt opened, and the searches.
 // A text taken out of the view or written for an edit is in a cell of the command's own. The command takes it where it
 // runs and gives it back before it ends

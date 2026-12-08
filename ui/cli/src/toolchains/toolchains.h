@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// toolchains.h: the toolchains that impero and the tree use, as toolchains.json lists them. That is what each is for,
+// toolchains.h: the toolchains that impero and the tree use, as toolchains.json lists them. That is the use of each,
 // the programs that name it, the page to install it from on each system, and its usual install folders. The program
 // impero installs none of them. It finds them, opens their install pages, and puts their folders on the reader's PATH
 // on request. The file toolchains.c reads the manifest and its folders, and toolchains_added.c stores what the reader

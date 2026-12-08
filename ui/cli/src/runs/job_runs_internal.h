@@ -34,8 +34,8 @@
 // - a line's kept plain bytes, and the spans that one line carries.
 // - the plain bytes and the spans that one run's window of CLI_LINES_MAX lines holds. The oldest lines go as a new one
 //   needs the room.
-// - the reports on their way from the runs' threads to the view's thread at once. Also the slots of their ticket ring
-//   as a two's power. Also the bytes that the slots take, the reports' part of the rings block.
+// - the reports on their way from the runs' threads to the view's thread at once. Also the places of their ticket ring
+//   as a two's power. Also the bytes of the places, the reports' part of the rings block.
 #define CLI_JOB_RUNS_MAX 32u
 #define CLI_JOB_RUNS_PARAMS_MAX 64u
 #define CLI_JOB_RUNS_SECTIONS_MAX ((2u * CLI_LINE_JOBS) + 1u + (2u * CLI_JOB_RUNS_PARAMS_MAX) + (3u * CLI_JOB_RUNS_MAX))

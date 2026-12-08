@@ -120,7 +120,7 @@ void cli_lines_clear(const CliRunLinesCfg *args)
 void cli_lines_append(const CliRunnerLinesCfg *args)
 {
     CliRunLines *const lines = args->lines;
-    // the text ring retains one byte back, so a line fills it less that byte at max
+    // the text ring keeps one byte back. Thus a line fills it at max less that byte
     if (args->length >= CLI_LINES_TEXT)
     {
         return;

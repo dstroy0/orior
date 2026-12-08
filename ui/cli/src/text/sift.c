@@ -63,7 +63,7 @@ unsigned long long cli_sift_find_all(const CliSiftLengthCfg *args)
     {
         return 0ULL;
     }
-    // a start is any offset the whole needle fits at; the anchors look no further than the last one
+    // a start is any offset the whole needle fits at; the anchors stop at the last one
     const unsigned long long starts = args->length - needle_length + 1ULL;
     SiftAnchor one = {.val = args->needle[0]};
     SiftAnchor two = {.val = sift_first_other_case(args)};
@@ -83,7 +83,7 @@ unsigned long long cli_sift_find_all(const CliSiftLengthCfg *args)
         {
             break;
         }
-        // a hit is inside the text, so its distance from the start is not negative
+        // a hit is inside the text. Thus its distance from the start is not negative
         at = (unsigned long long)(hit - text);
         if (cellul.diff(&(CatenaFinitaCfg){.src = (const char *)text + at,
                                            .other = (const char *)args->needle,
