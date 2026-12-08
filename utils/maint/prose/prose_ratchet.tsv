@@ -743,7 +743,7 @@ utils/maint/radar/radar_assay.py	16
 utils/maint/radar/radar_receive.py	31
 utils/maint/radar/sei_round_constants.py	13
 utils/maint/repotools/docs/docs_maint/math_hazards.py	17
-utils/maint/repotools/docs/docs_maint/quotes.py	48
+utils/maint/repotools/docs/docs_maint/quotes.py	1
 utils/maint/repotools/media_tools/dataviz/toolbox/shapes/curve.js	1
 utils/maint/repotools/media_tools/dataviz/toolbox/shapes/field.js	2
 utils/maint/repotools/media_tools/dataviz/toolbox/shapes/mesh.js	4

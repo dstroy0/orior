@@ -1,65 +1,65 @@
 #!/usr/bin/env python3
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""Every quotation in src/, checked against the RFC text it says it came from.
+"""Each quotation in src/, checked against the RFC text that it names as its source.
 
-docs/learn/RFC/README.md states the rule this enforces: "Read the section, do not recall it." A
-comment that puts an RFC sentence in quotation marks makes a claim that can be settled, because
-the sentence is sitting in docs/learn/RFC. Nothing else in the tree settles it - a quotation drifts
-by a word and neither compiler, test nor reviewer reading the comment against the code will see it,
-because the comment still says something true about the code. What it stops being true about is the
-RFC.
+The file docs/learn/RFC/README.md states the rule of this tool: read the section, and do not recall
+it. A comment that puts an RFC sentence in quotation marks makes a claim that a check can settle:
+the sentence sits in docs/learn/RFC. Nothing else in the tree settles it. A quotation drifts by a
+word, and no compiler, test or reviewer that reads the comment against the code will see it. The
+comment still says something true about the code. It is no longer true about the RFC.
 
     python tools/dev_env/quotes.py            the report
     python tools/dev_env/quotes.py --check    exit nonzero when any quotation's words differ
     python tools/dev_env/quotes.py --list     also print the ones that matched, and how
 
-Three outcomes, and the difference between the first two is the whole design:
+Three outcomes, and the design rests on the difference between the first two:
 
-  verbatim   found in the RFC with only its typesetting undone - the [Page n] footer, the form feed
-             and the running header removed, and words rejoined across the 72-column wrap.
+  verbatim   found in the RFC with only its typesetting undone. The [Page n] footer, the form feed
+             and the running header go, and words join again across the 72-column wrap.
 
-  retyped    found once both sides are reduced to their words. This is what a faithful quotation
-             still differs by, and none of it is an error: a nested quotation has to turn " into ',
-             a reflowed list gains the commas the RFC wrote as line breaks, a sentence cut short
-             gains a period, and RFC 9293 numbers requirements inline - "An application MUST
-             (MUST-21) be able to" - which a quotation reasonably drops.
+  retyped    found once both sides become only their words. A faithful quotation still differs by
+             these, and none of them is an error. A nested quotation has to turn " into '. A
+             reflowed list gains the commas that the RFC wrote as line breaks. A sentence cut short
+             gains a period. RFC 9293 numbers requirements inline, as in "An application MUST
+             (MUST-21) be able to", and a quotation may drop the number.
 
-  differs    the words themselves are not the RFC's. Either the quotation is a paraphrase wearing
-             quotation marks, or it is quoted accurately from a different RFC than the one named.
+  differs    the words themselves are not the RFC's. Either the quotation is a paraphrase in
+             quotation marks, or it is an accurate quote from another RFC than the named one.
 
-Getting the first two apart from the third is the majority of the work, and every normalization here was
-put in after a correct quotation was reported as an invention:
+The split of the first two from the third is the majority of the work. Each normalization here came
+after the tool reported a correct quotation as an invention:
 
-  - Page furniture goes line by line. Taking the line either side of the form feed as well ate the
-    body text abutting a page break, and RFC 2236's report-suppression sentence - quoted correctly
-    in igmp.h - came back as a miss.
-  - A hyphen at the wrap is ambiguous and the text cannot settle it. RFC 8200 breaks
-    "first-arriving" where the hyphen IS the wrap; RFC 9293 breaks "option-length" where it belongs
-    to the word. Both readings are built and either may match. Reading every break as a wrap loses
-    the second type.
-  - A run of // lines is one comment. code_mask marks the newline ending a // comment as code.
-    Reading the mask alone gives one block per line and truncates
-    every quotation spanning two of them. That was hiding 591 quotations - two fifths of the total
-    - and every one of the odd quote-mark counts that made blocks unreadable.
-  - A block often cites a bare "sec 5.4.2" against the document the FILE is about and not the
-    last RFC it happened to name. dad.h quotes six RFC 4862 sections that way. The RFCs in the
-    file's own @file comment are tried as well, or those six read as inventions.
+  - Page furniture goes line by line. An earlier cut of the line on either side of the form feed
+    also ate the body text next to a page break. RFC 2236's report-suppression sentence, correct in
+    igmp.h, came back as a miss.
+  - A hyphen at the wrap is ambiguous, and the text cannot settle it. RFC 8200 breaks
+    "first-arriving" where the hyphen IS the wrap. RFC 9293 breaks "option-length" where it belongs
+    to the word. The tool builds both readings, and either may match. A read of each break as a wrap
+    loses the second type.
+  - A run of // lines is one comment. The function code_mask marks the newline at the end of a //
+    comment as code. A read of the mask alone gives one block per line, and cuts each quotation
+    across two of them. That hid 591 quotations, two fifths of the total, and each odd quote-mark
+    count that made blocks unreadable.
+  - A block often cites a bare "sec 5.4.2" against the subject document of the FILE, and not the
+    last RFC that it named. The file dad.h quotes six RFC 4862 sections that way. The tool also
+    tries the RFCs in the file's own @file comment, or those six read as inventions.
 
-  A comment block whose quote marks still do not pair after all that is skipped and not guessed
-  at, and the report says which. With an odd count every candidate after the stray mark is the gap
-  BETWEEN two quotations, and each would be reported as an invented sentence.
+  The tool skips a comment block whose quote marks still do not pair after all that, and does not
+  guess. The report names it. With an odd count, each candidate after the stray mark is the gap
+  BETWEEN two quotations, and the report would call each an invented sentence.
 
-WHAT THIS DOES NOT SETTLE. An RFC figure, state table or pseudo-code block is arranged in columns
-with rules through it, and a phrase quoted out of one does not appear as running text: RFC 2236's
-"send report, set flag, start timer" is three table cells. Those come back as differing and are not
-wrong. Neither is a quoted phrase that was never the RFC's - the title of another work, a field
-name, a label - which this cannot tell from a quotation. Read the differing list, do not act on its
-count.
+WHAT THIS DOES NOT SETTLE.
 
-Not a pass/fail gate by default, for the same reason harness.py deps and unwired.py are not: a
-paraphrase in quotation marks is a real defect but it is a documentation defect, and failing a
-build on one would put pressure on the wrong thing. --check is there for when you want it enforced.
+An RFC figure, state table or pseudo-code block lies in columns with rules through it. A phrase from
+one does not appear as running text. RFC 2236's "send report, set flag, start timer" is three table
+cells, and comes back as differs, with no error. Nor is a quoted phrase that was never the RFC's,
+such as the title of another work, a field name or a label. This tool cannot tell those from a
+quotation. Read the list of differs, and do not act on its count.
+
+Not a pass/fail gate by default, for the same reason as harness.py deps and unwired.py. A paraphrase
+in quotation marks is a real defect, but it is a documentation defect. A build that failed on one
+would put pressure on the wrong thing. The flag --check enforces it on request.
 """
 
 import argparse
@@ -109,7 +109,7 @@ def words(s):
 
 
 def corpus(num):
-    """((wrap-joined, wrap-retained), words) for an RFC, or None when it is not vendored."""
+    """((wrap-joined, wrap-retained), words) for an RFC, or None when the tree has no copy."""
     if num in _corpus:
         return _corpus[num]
     path = os.path.join(RFC_DIR, "rfc{}.txt".format(num))
@@ -137,12 +137,12 @@ def unwrap(block):
 
 
 def comment_blocks(text):
-    """Every comment in the file, as (line number, raw text).
+    """Each comment in the file, as (line number, raw text).
 
-    A run of // lines is ONE comment and has to be returned as one. code_mask marks the newline
-    that ends a // comment as code. Scanning the mask alone yields
-    one block per line and cuts every quotation that spans two of them - the majority of the long
-    ones. Adjacent // blocks are merged back together here.
+    A run of // lines is ONE comment, and the call has to return it as one. The function code_mask
+    marks the newline that ends a // comment as code. A scan of the mask alone yields one block per
+    line, and cuts each quotation across two of them: the majority of the long ones. The call merges
+    adjacent // blocks back together here.
     """
     mask = code_mask(text)
     raw, i, n = [], 0, len(text)
@@ -175,17 +175,17 @@ def comment_blocks(text):
 
 
 def fragments(quote):
-    """A quotation split at its elisions; each side has to be found on its own."""
+    """A quotation split at its elisions. The search has to find each side on its own."""
     parts = re.split(r"\s*\.\.\.\s*|\s*\[\.\.\.\]\s*", quote)
     return [norm(p) for p in parts if len(norm(p)) >= 12]
 
 
 def quote_line(block, block_start, quote):
-    """The line the quotation actually starts on, not the line its comment block starts on.
+    """The first line of the quotation itself, and not the first line of its comment block.
 
-    Reporting the block is no use for checking a claim: a file-level @brief can run eighty lines
-    and the reader has to hunt for which sentence was meant. The quotation is matched back into the
-    raw block through the comment leaders and the wrap, and the line it lands on is returned.
+    A report of the block is no use for a check of a claim. A file-level @brief can run eighty lines,
+    and the reader has to hunt for the sentence. The call matches the quotation back into the raw
+    block through the comment leaders and the wrap, and returns the line where it lands.
     """
     tokens = [re.escape(t) for t in quote.split()[:5] if t]
     if not tokens:
@@ -196,7 +196,7 @@ def quote_line(block, block_start, quote):
 
 
 def verdict(frags, num):
-    """'verbatim', 'retyped', 'differs', or None when the RFC is not vendored."""
+    """'verbatim', 'retyped', 'differs', or None when the tree has no copy of the RFC."""
     body = corpus(num)
     if body is None:
         return None
@@ -219,12 +219,12 @@ def sources():
 
 
 def file_context(blocks):
-    """The RFCs the file's own head comment names.
+    """The RFCs that the file's own head comment names.
 
-    A block often cites a bare "sec 5.4.2" and means the document the FILE is about - dad.h quotes
-    six RFC 4862 sections that way and never names 4862 again after its @file line. Taking only the
-    RFCs named in the same block reads those against whatever was mentioned last, which was RFC 4291,
-    and reports six correct quotations as inventions. The head comment is the missing context.
+    A block often cites a bare "sec 5.4.2" and means the subject document of the FILE. The file dad.h
+    quotes six RFC 4862 sections that way, and never names 4862 again after its @file line. A read of
+    only the RFCs in the same block checks those against the last mention, which was RFC 4291. It then
+    reports six correct quotations as inventions. The head comment is the absent context.
     """
     for lineno, block in blocks:
         if "@file" in block or "@brief" in block:
