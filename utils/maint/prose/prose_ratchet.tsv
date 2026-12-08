@@ -571,7 +571,6 @@ utils/maint/data/salishan/corpus_script_extraction/extract_nater_etymology.py	27
 utils/maint/data/salishan/corpus_script_extraction/extract_nater_voiceless.py	18
 utils/maint/data/salishan/corpus_script_extraction/extract_robertson.py	25
 utils/maint/data/salishan/corpus_script_extraction/extract_wolfe.py	30
-utils/maint/data/salishan/corpus_script_extraction/font_repair.py	42
 utils/maint/data/salishan/corpus_script_extraction/font_substitution.py	10
 utils/maint/data/salishan/corpus_script_extraction/glyph_names.py	16
 utils/maint/data/salishan/corpus_script_extraction/icsnl_fetch.py	6
