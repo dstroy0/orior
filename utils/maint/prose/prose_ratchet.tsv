@@ -655,7 +655,6 @@ utils/maint/engine/build_engine.ps1	20
 utils/maint/engine/build_engine.sh	37
 utils/maint/engine/build_gpu_raster.ps1	12
 utils/maint/engine/check_arm_families.py	9
-utils/maint/engine/check_exact_limbs.py	39
 utils/maint/engine/check_exact_widths.sh	4
 utils/maint/engine/clangd_database.py	7
 utils/maint/engine/digest_exact_emit.py	12

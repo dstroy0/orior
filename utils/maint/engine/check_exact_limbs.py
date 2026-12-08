@@ -4,42 +4,43 @@
 #
 # Check the C limb arithmetic against python integers, which know nothing about limbs.
 #
-#   python utils/maint/engine/check_exact_limbs.py                  build/engine_c/bench_exact is run
-#   python utils/maint/engine/check_exact_limbs.py <rows.txt>       rows already captured are read
+#   python utils/maint/engine/check_exact_limbs.py                  runs build/engine_c/bench_exact.
+#
+#   python utils/maint/engine/check_exact_limbs.py <rows.txt>       reads rows from an earlier run.
 #
 # WHY THE CHECK IS NOT INSIDE THE C
 #
-# A library cannot be its own oracle. A second routine in bench_exact.c saying what an addition
-# should come to would carry whatever the author believed about the answer. It would agree with
-# the first routine forever, including on the days both are wrong.
+# A library cannot be its own oracle. A second routine in bench_exact.c that says what an addition
+# should come to would carry the beliefs of its author about the answer. It would agree with the
+# first routine forever, also on the days when both are wrong.
 #
-# A python integer is arbitrary precision and is implemented by somebody else. It has no fixed
-# width, no limb, no carry the author of exact_integer_*.c wrote, and no shared line of code. Where the
-# two disagree the disagreement is real.
+# A python integer is arbitrary precision, and somebody else wrote it. It has no fixed width, no
+# limb, no carry by the author of exact_integer_*.c, and no shared line of code. Where the two
+# disagree, the disagreement is real.
 #
 # WHAT THIS CHECK CANNOT SEE
 #
-# Both sides read one contract, and that contract is exact_integer.h. Agreement here is evidence the
-# contract is unambiguous and that two implementations read it the same way. It is not evidence
+# Both sides read one contract, and that contract is exact_integer.h. Agreement here is evidence that
+# the contract is unambiguous, and that two implementations read it the same way. It is no evidence
 # that either reading matches a deposit.
 #
-# A CIF, or any third format, could define decimal text differently from the way this header does.
-# Both arms would then be wrong together and every row below would still come back green. That
-# failure is invisible from here and the only thing that finds it is a published number: the
-# crystallography oracle compares a recovered period against a cell edge somebody else measured,
-# That check has an answer from outside this tree, and this one does not.
+# A CIF, or any third format, could define decimal text in another way than this header does. Both
+# arms would then be wrong together, and each row below would still come back green. That failure is
+# invisible from here, and only a published number finds it. The crystallography oracle compares a
+# recovered period against a cell edge that somebody else measured. That check has an answer from
+# outside this tree, and this one does not.
 #
-# WHAT IS BEING COMPARED
+# WHAT THE CHECK COMPARES
 #
-# The C prints a sign, how many limbs the value uses, and those limbs in hex, least significant
-# first. This reassembles that into an integer and compares against the same operation done
-# directly. It also checks the errors: a value too wide for the fixed width has to come back
-# errored, since a fixed width is the only bound this representation carries and a silent wrap is
-# the worst failure available to it.
+# The C prints a sign, the count of limbs of the value, and those limbs in hex, least significant
+# first. This puts that back together into an integer, and compares it against the same operation,
+# done directly. It also checks the errors. A value too wide for the fixed width has to come back as
+# an error. A fixed width is the only bound of this representation, and a silent wrap is its worst
+# failure.
 #
-# The same rows are read at every width a build selects, 1 limb to 32768. The width comes from the
-# first row the driver prints and never from the header text, since the build that produced the
-# rows may have set it.
+# The check reads the same rows at each width that a build selects, 1 limb to 32768. The width comes
+# from the first row that the driver prints, and never from the header text. The build that made the
+# rows can set it.
 
 import io
 import os
@@ -47,9 +48,9 @@ import re
 import subprocess
 import sys
 
-# The subject built to overrun the width carries 315654 digits at 32768 limbs, and python errors instead of
-# converting a decimal string longer than 4300 digits unless told otherwise. The limit guards a server
-# parsing untrusted text in quadratic time. The text here is the driver's own.
+# The subject built to overrun the width carries 315654 digits at 32768 limbs. By default, python errors on
+# a decimal string longer than 4300 digits, and does not convert it. The limit guards a server that parses
+# untrusted text in quadratic time. The text here is the driver's own.
 sys.set_int_max_str_digits(0)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -107,14 +108,14 @@ DRIVER = os.path.join(ROOT, "build", "engine_c", "bench_exact.exe")
 if not os.path.isfile(DRIVER):
     DRIVER = os.path.join(ROOT, "build", "engine_c", "bench_exact")
 
-# Positions in the planted run the C builds, and the value located at each. Stated here as the plan
-# and built independently, the same way bench_lattice plants an occurrence instead of looking for
-# one. Nothing is read back from the C to construct it.
+# Positions in the planted run of the C, and the value at each. This file states the plan and builds
+# it on its own, as bench_lattice plants an occurrence and does not search for one. The build reads
+# nothing back from the C.
 RUN_PLACES = 64
 RUN_STEP = 4
 
-# The run with repeated positions, as bench_exact.c lists it: unsorted, with four positions listed
-# twice carrying two values. Built here from the plan, and counted with a dict, which retains the last
+# The run with repeated positions, as bench_exact.c lists it: unsorted, with four positions twice,
+# with two values. This file builds it from the plan and counts it with a dict, which keeps the last
 # value at a repeated position.
 REPEATED_POSITIONS = (
     "2.00",
@@ -146,11 +147,11 @@ GRAMMAR = re.compile(
 
 
 def constant(path, pattern):
-    """One constant read out of a source file as text, without importing or compiling it.
+    """One constant read out of a source file as text, with no import and no compile.
 
-    Read as text deliberately. Importing the python module would make this file the same
-    implementation it is supposed to be checking, and compiling the header would need a compiler
-    where a regular expression will do.
+    The read as text is by design. An import of the python module would make this file the same
+    implementation as its subject. A compile of the header would need a compiler, where a regular
+    expression does the job.
     """
     with io.open(
         os.path.join(ROOT, path), encoding="utf-8", errors="replace"
@@ -161,12 +162,12 @@ def constant(path, pattern):
 
 
 def version_lock(out):
-    """Whether the two arms are built against the same contract.
+    """Whether the two arms rest on the same contract.
 
-    The C carries a limb count and a declared digit floor; the python side carries the scale it
-    ingests at. They are separate declarations of one number, and nothing in either file refers to
-    the other. They can drift apart silently. A drift makes the two arms disagree about values
-    neither of them is wrong about individually. That is the hardest type of disagreement to read.
+    The C carries a limb count and a declared digit floor; the python side carries the scale of its
+    input. They are separate declarations of one number, and nothing in either file refers to the
+    other. They can drift apart silently. A drift makes the two arms disagree about values where
+    neither of them is wrong on its own. That is the hardest type of disagreement to read.
 
     Returns 1 where they agree, 0 where they do not.
     """
@@ -219,12 +220,12 @@ def value_of(sign, limbs):
 
 
 def integer_at(field, at, width_limbs):
-    """One printed integer out of a row, starting at field `at`: a sign, a limb count, those limbs.
+    """One printed integer out of a row, from field `at`: a sign, a limb count, those limbs.
 
-    Returns (value, where the next field starts), or (None, at) where the row is malformed. A count
-    past the width, a row cut short or a top limb of zero is malformed. The driver prints exactly
-    the limbs up to the highest nonzero one. Any of those three means the printing and the
-    arithmetic no longer describe one value.
+    Returns (value, start of the next field), or (None, at) for a malformed row. A count past
+    the width, a row cut short or a top limb of zero makes it malformed. The driver prints exactly the
+    limbs up to the highest nonzero one. Any of those three means that the print and the arithmetic
+    no longer describe one value.
     """
     if len(field) < at + 2:
         return None, at
@@ -239,11 +240,12 @@ def integer_at(field, at, width_limbs):
 def measured_of(text, places, width):
     """Decimal text as (status, value, uncertainty), done with python integers alone.
 
-    `status` is 0 where the C must accept the text, and otherwise the error status the C must
-    return: NOT_DECIMAL for text outside the grammar, WILL_NOT_FIT for a value or an uncertainty
-    needing more places than `places` or more bits than `width`. `uncertainty` is None where the
-    text carries no bracket. Written out here instead of imported, because this file is the second
-    implementation and an import would make it the same one.
+    The value `status` is 0 where the C must accept the text, and else the error status that the C
+    must return. That is NOT_DECIMAL for text outside the grammar. It is WILL_NOT_FIT for a value or
+    an uncertainty that needs more places than `places` or more bits than `width`. The value
+    `uncertainty` is None where the text carries no bracket. This file writes it out and does not
+    import it. This file is the second implementation, and an import would make it the same
+    one.
     """
     found = GRAMMAR.fullmatch(text)
     if (found is None) or not (found.group(2) or found.group(3)):
@@ -251,9 +253,9 @@ def measured_of(text, places, width):
     sign, whole, bracket = found.group(1), found.group(2), found.group(4)
     part = found.group(3) or ""
 
-    # Trailing zeros in the fraction are not places. 1.2300 and 1.23 are one number and a scale of
-    # two places holds both exactly. Counting the zeros errors on a value that needs no rounding.
-    # ".000" is zero, and trimming it to no digit at all must not make it text that is not decimal.
+    # Trailing zeros in the fraction are not places. 1.2300 and 1.23 are one number, and a scale of
+    # two places holds both exactly. A count of the zeros errors on a value that needs no round. The
+    # text ".000" is zero, and a trim of it to no digit at all must not make it text that is not decimal.
     trimmed = part.rstrip("0")
     if len(trimmed) > places:
         return WILL_NOT_FIT, None, None
@@ -275,7 +277,7 @@ def measured_of(text, places, width):
 
 
 def exact_of(text, places, width=1 << 20):
-    """Decimal text as an integer at `places`, or None where the C is required to error on it."""
+    """Decimal text as an integer at `places`, or None where the C has to error on it."""
     status, value, _uncertainty = measured_of(text, places, width)
     return value if status == 0 else None
 
@@ -351,8 +353,8 @@ def main():
             text = text_of(field[2])
             status, wanted, _uncertainty = measured_of(text, places, width)
             if field[3] == "errored":
-                # An error has to be the one the python side says is required, of the same type, or
-                # the C is erroring on values it should have read.
+                # An error has to be the one that the python side requires, of the same type. Else
+                # the C errors on values that it should read.
                 if int(field[4]) != status:
                     wrong.append(
                         "read %d %r: errored with %s, python says %d"
@@ -491,8 +493,8 @@ def main():
         % (checked, limbs, places, width)
     )
 
-    # Checked after the rows. A contract drift is then reported beside the disagreement it caused
-    # instead of in place of it. Both are failures and neither substitutes for the other.
+    # Checked after the rows. The report then puts a contract drift beside the disagreement that it
+    # caused, and not in its place. Both are failures, and neither stands in for the other.
     locked = version_lock(out)
 
     if wrong:
