@@ -6,26 +6,26 @@
 #
 #   Usage:  python maint/data/salishan/orior_algorithmic_extraction/boundary_check.py
 #
-# Lushootseed is not one dialect. The northern and southern varieties have known land and family
-# borders, and Mellesmoen and Kye's stress paper labels every form it cites with which one it came
-# from. The hand extraction copied that label into the who column. The border is on disk as a
-# fact from the paper.
+# Lushootseed is not one dialect. The northern and southern varieties have land and family borders
+# on record. Mellesmoen and Kye's stress paper labels each form that it cites with its variety. The
+# hand extraction copied that label into the who column. The border is on disk as a fact from the
+# paper.
 #
-# That makes it the only thing a test of this algorithm needs and almost never has: an answer that
-# did not come from the algorithm. Scoring the sift against a split the sift proposed proves
-# nothing and passes forever. Scoring it against a split a linguist published is a test.
+# That makes it what a test of this algorithm needs and almost never has: an answer
+# from outside the algorithm. A score of the sift against a split that the sift proposed proves
+# nothing and passes forever. A score against a split that a linguist published is a test.
 #
-# The measurement is blind. The labels are loaded, then set aside, then the forms are partitioned in
-# two by the sift with no label in sight, and only then are the two compared. The number reported is
-# how much of the published border the partition recovered.
+# The measurement is blind. The run loads the labels and sets them aside. The sift then cuts the
+# forms in two with no label in sight, and only then does the run compare the two. The reported
+# number is the share of the published border that the partition recovered.
 #
 # WHY THE WORD WEB IS IN HERE
 #
 # Section 3 of the method resolves at 6707 bytes. The northern forms are about a thousand bytes all
-# together, three orders below that. The byte pair distribution cannot be asked this question at
-# all and says so. The web is what can: a shape edge is a shared leading or trailing run of four
-# characters, and stress and vowel differences between the two varieties land in exactly those runs.
-# Both are measured here and the gap between them is the point.
+# together, three orders below that. The byte pair distribution cannot answer this question at all,
+# and says so. The web can. A shape edge is a shared leading or trailing run of four characters, and
+# stress and vowel differences between the two varieties land in those runs. The run
+# measures both, and the gap between them is the point.
 
 import collections
 import io
@@ -55,12 +55,12 @@ BORDER = ("Lushootseed northern", "Lushootseed southern")
 
 
 def shape_profile(forms):
-    """A set of forms as a distribution over the runs its morphology shares.
+    """A set of forms as a distribution over the runs that its morphology shares.
 
-    The web's shape edge asks whether two forms share a leading or trailing run. This asks the same
-    thing of a whole variety at once, and a distance can then be taken between two of them. The runs
-    are counted, not the edges, because an edge count squares with the number of forms and a variety
-    with more forms would win on size alone.
+    The shape edge of the web asks whether two forms share a leading or trailing run. This asks the
+    same of a whole variety at once, and then takes a distance between two of them. The count is of
+    the runs, not the edges, because an edge count squares with the number of forms. A variety with
+    more forms would then win on size alone.
     """
     counts = collections.Counter()
     for one in forms:
@@ -72,26 +72,26 @@ def shape_profile(forms):
     return {key: value / total for key, value in counts.items()}, total
 
 
-# The run widths the radix is looked for at. Two characters is a segment and a mark, four is about
-# a morpheme in these languages, and the widths between are where a stress difference lands.
+# The run widths of the radix. Two characters is a segment and a mark, and four is about a morpheme in
+# these languages. A stress difference lands in the widths between.
 RADIX_WIDTHS = (2, 3, 4)
 
-# How far a run has to sit from where the pooled counts put it before it is reported. Three standard
-# deviations under the null leaves about one run in 370 by chance, and the count expected by chance
-# is printed next to the count found so the two can be compared instead of trusted.
+# How far a run has to sit from the place of the pooled counts before the report names it. Three
+# standard deviations under the null leave about one run in 370 by chance. The report prints the
+# count by chance next to the count found, for a compare in place of trust.
 RADIX_DEVIATE = 3.0
 
-# How many random borders the published one is scored against. Two hundred puts the resolution of
-# the reported rate at half a percent, which is finer than the finding needs and cheap at this size.
+# The count of random borders against the published one. Two hundred puts the resolution of the
+# reported rate at half a percent, finer than the finding needs and cheap at this size.
 PERMUTATIONS = 200
 
 
 def runs(forms, width):
-    """Every character run of one width across a set of forms, counted.
+    """Each character run of one width across a set of forms, counted.
 
-    A run instead of a whole form. The whole form is what the distributions in this file could not
-    resolve: there are a few hundred of them and each is seen once. A run of three characters is
-    seen many times across many forms, and a count that repeats is a count that can be tested.
+    A run, and not a whole form. The distributions in this file could not resolve the whole form:
+    there are a few hundred of them, and each occurs once. A run of three characters occurs many times
+    across many forms, and a count that repeats is a count that a test can use.
     """
     counts = collections.Counter()
     for one in forms:
@@ -102,21 +102,19 @@ def runs(forms, width):
 
 
 def radix(north, south, width):
-    """The runs that sit either side of the border once the shared structure is flattened out.
+    """The runs on either side of the border, once the flat shared structure is out.
 
-    Both varieties are the same language. The majority of what a distribution over their runs measures is
-    what they have in common, and at this corpus size that shared mass swamps the difference. Raising
-    the pooled counts to max entropy is what takes it out: every run is weighed against where the
-    pooled total alone would have put it, and a run carrying no border information contributes
-    nothing however common it is, and what is left in a cell is the part one variety has and the
-    other does not.
+    Both varieties are the same language. The majority of what a distribution over their runs measures
+    is what they share, and at this corpus size that shared mass swamps the difference. A raise of the
+    pooled counts to max entropy takes it out. Each run weighs against the place of the pooled total
+    alone. A run with no border information adds nothing, however common it is. What stays in a cell
+    is the part that one variety has and the other does not.
 
-    Each run is then its own test instead of a term in one big one. The question can therefore be
-    asked at a size the distributions cannot be: a run needs enough of itself instead of enough of
-    the language.
+    Each run is then its own test, and not a term in one big test. The question thus works at a size
+    where the distributions fail: a run needs enough of itself, and not enough of the language.
 
-    Returns [(deviate, run, in north, in south), ...], largest first, and the number of runs that
-    would clear the threshold by chance alone.
+    Returns [(deviate, run, in north, in south), ...], largest first, and the count of runs that would
+    clear the threshold by chance alone.
     """
     first = runs(north, width)
     second = runs(south, width)
@@ -131,8 +129,8 @@ def radix(north, south, width):
         seen_first = first.get(run, 0)
         seen_second = second.get(run, 0)
         pooled = seen_first + seen_second
-        # A run seen once cannot separate anything and there are a great many of them. Letting
-        # them in would spend the whole chance budget on runs that carry nothing.
+        # A run that occurs once cannot separate anything, and there are a great many of them. With
+        # them in, the whole chance budget would go on runs that carry nothing.
         if pooled < 4:
             continue
         expected = pooled * share
@@ -146,16 +144,16 @@ def radix(north, south, width):
 
 
 def shared_concepts(grouped, marks):
-    """The forms of each variety that name a concept the other variety also names.
+    """The forms of each variety that name a concept that the other variety also names.
 
-    The radix above separates two sets of forms, and two sets of forms can differ because the
-    varieties differ or because different words were cited. Those are not the same finding and the
-    first is worthless if it is really the second.
+    The radix above separates two sets of forms. Two sets of forms can differ because the varieties
+    differ, or because the paper cited other words. Those are two findings, and the first is worthless
+    if it is really the second.
 
-    Holding the concept fixed tells them apart. A concept here is a content word of the
-    gloss, the word web's concept edge, and a run difference measured over forms that name
-    the same concept in both varieties is a difference in how the variety says it. Returns the two
-    filtered form lists and how many concepts they are on.
+    A fixed concept tells them apart. A concept here is a content word of the gloss, the concept edge
+    of the word web. A run difference over forms that name the same concept in both varieties is a
+    difference in how the variety says it. Returns the two filtered form lists and the count of their
+    concepts.
     """
     by_side = {}
     for name in BORDER:
@@ -177,11 +175,11 @@ def shared_concepts(grouped, marks):
 
 
 def halves(items):
-    """A group split in two by alternating, which samples it instead of cutting it in place.
+    """A group cut in two by turns, which samples it and does not cut it in place.
 
-    self_distance cuts a corpus at its midpoint, and a corpus written in paper order puts one paper
-    on each side of that cut. Alternating puts a mixture on both sides. What comes back is the
-    estimator's resolution and not the distance between whatever the midpoint separated.
+    The call self_distance cuts a corpus at its midpoint, and a corpus in paper order puts one paper on
+    each side of that cut. A cut by turns puts a mixture on both sides. What comes back is the
+    resolution of the estimator, and not the distance between the two halves at the midpoint.
     """
     return items[0::2], items[1::2]
 
@@ -195,12 +193,11 @@ def resolution(forms, profile):
 
 
 def bisect(forms, profile):
-    """Split a set of forms in two, using nothing but the distances between them.
+    """Split a set of forms in two, by nothing but the distances between them.
 
-    Each form is its own tiny distribution, which is far too small to read by itself. What carries
-    the split is the seed pair: the two forms furthest apart, taken as the two poles, with every
-    other form joined to whichever pole it is nearer. That is the entire method. There is no label
-    in it, no count of how many groups to expect, and no per-language term.
+    Each form is its own tiny distribution, far too small to read by itself. The seed pair carries the
+    split: the two forms furthest apart are the two poles, and each other form joins the nearer pole.
+    That is the entire method. It has no label, no count of groups to expect, and no per-language term.
     """
     held = sorted(forms)
     if len(held) < 4:
@@ -222,12 +219,12 @@ def bisect(forms, profile):
 
 
 def recovered(found, known):
-    """How much of the published border a blind partition recovered.
+    """The share of the published border that a blind partition recovered.
 
-    The partition's two groups arrive unnamed. Both ways of matching them to the two labels are
-    scored and the better one is reported. Chance is the rate a coin flip would reach on these group
-    sizes, and it is printed beside the result because a two way split of a lopsided set scores well
-    by doing nothing.
+    The two groups of the partition arrive with no names. The call scores both ways to match them to
+    the two labels, and reports the better one. Chance is the rate of a coin flip on these group sizes.
+    The report prints it beside the result, because a two-way split of a lopsided set scores well with
+    no work.
     """
     left, right = found
     north, south = known
