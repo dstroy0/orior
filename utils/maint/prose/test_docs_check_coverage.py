@@ -6,9 +6,9 @@
 #
 #   Usage:  python utils/maint/prose/test_docs_check_coverage.py
 #
-# Two rules in one file, because either one alone hides the other: a build file
-# such as CMakeLists.txt is opened by the extension list, and the alphabet stage reads the pattern
-# the standard states and not a list of literals.
+# Two rules in one file, because either one alone hides the other. The extension list opens a build
+# file such as CMakeLists.txt. The alphabet stage reads the pattern that the standard states, and not a
+# list of literals.
 #
 # A green run says the tool opens these files and sees these definitions. It does not say a hook runs
 # it anywhere, or that a repository's roots reach a given file.
@@ -28,12 +28,13 @@ import docs_check
 # GROUND TRUTH FOR THE ALPHABET STAGE
 # ============================================================================
 #
-# Plain literals, written by hand, sharing no code with the patterns under test. "The stage reaches
-# N of N" is then two independent enumerations agreeing, instead of a regex agreeing with itself.
+# Plain literals, written by hand, with no code shared with the patterns under test. The claim "The
+# stage reaches N of N" is then two independent lists in agreement, and not a regex that agrees with
+# itself.
 #
-# Held as a tuple of single-quoted strings, deliberately. A triple-quoted block here would be a
-# docstring, prose_only retains docstrings, and this tree's own run would then report every word in
-# the list as a British variant, against the file that tests for British variants.
+# A tuple of single-quoted strings, by design. A triple-quoted block here would be a docstring, and
+# prose_only keeps docstrings. The own run of this tree would then call each word in the list a
+# British variant, in the file that tests for them.
 BRITISH_FORMS = (
     "initialise",
     "initialised",
@@ -334,10 +335,10 @@ GROUND_TRUTH = re.compile(
 
 
 def forms_present(tree):
-    """Every ground-truth form that occurs in the prose view of a tree, with how many sites.
+    """Each ground-truth form in the prose view of a tree, with its count of sites.
 
-    Reads through docs_check's own extractor. A word inside code is then not counted, and the two
-    enumerations are measuring the same text.
+    Reads through the own extractor of docs_check. The count then leaves out a word inside code, and
+    the two lists measure the same text.
     """
     found = {}
     for path in docs_check.walk_markdown([tree]):
@@ -372,10 +373,10 @@ def definition_findings(path):
 
 
 class BuildFilesAreReadAtAll(unittest.TestCase):
-    """A build file is opened, and reading nothing is never reported as success.
+    """The tool opens a build file, and never reports a read of nothing as success.
 
-    A run that reads no file prints "0 file(s) checked" and exits 2, and that sentinel is the only
-    part of the output telling it apart from a clean run.
+    A run over no file prints "0 file(s) checked" and exits 2. That sentinel is the only part of
+    the output that tells it apart from a clean run.
     """
 
     def test_a_cmakelists_is_selected_by_its_name(self):
@@ -400,8 +401,8 @@ class BuildFilesAreReadAtAll(unittest.TestCase):
             self.assertTrue(docs_check.checked_file("build" + suffix), suffix)
 
     def test_the_default_run_reads_build_files(self):
-        # Asserted against the roots this repository actually scans. The selection rule is
-        # measured where it has to work and not only against a made-up path.
+        # Asserted against the roots that this repository actually scans. The test measures the
+        # selection rule where it has to work, and not only against a made-up path.
         roots = list(docs_check.DEFAULT_ROOTS)
         got = [
             one for one in docs_check.walk_markdown(roots) if docs_check.build_file(one)
@@ -463,9 +464,9 @@ class TheCommentExtractorForTheHashForm(unittest.TestCase):
         self.assertEqual(said[3], "")
 
     def test_the_extractor_is_reached_through_prose_only(self):
-        # The dispatch and not only the helper, because a caller that has to know which extractor to
-        # call is a caller that will get it wrong. submission_check.py imports CHECKED and
-        # prose_only and never asks what type of file it has.
+        # The dispatch and not only the helper. A caller that has to know which extractor to call will
+        # get it wrong. The script submission_check.py imports CHECKED and prose_only, and never asks
+        # the type of its file.
         said = docs_check.prose_only(
             "x/CMakeLists.txt", ["set(a 1)", "# undefined behaviour"]
         )
@@ -485,8 +486,8 @@ class TheAlphabetStageIsAPatternAndNotAList(unittest.TestCase):
 
     def test_the_stage_is_spliced_into_the_table_that_enforces_it(self):
         # LOCALE is the single copy of the definition patterns, spliced into BANNED. A pattern in
-        # LOCALE that BANNED does not hold reports nothing, and two copies can be edited apart with
-        # no signal at all.
+        # LOCALE that BANNED does not hold reports nothing, and edits can pull two copies apart with no
+        # signal at all.
         for pattern in docs_check.LOCALE:
             self.assertIn(
                 pattern,
@@ -497,10 +498,10 @@ class TheAlphabetStageIsAPatternAndNotAList(unittest.TestCase):
         self.assertEqual(len(set(docs_check.LOCALE)), len(docs_check.LOCALE))
 
     def test_the_first_ten_retain_their_human_rate_keys_character_for_character(self):
-        # Nine of the ten are keys in HUMAN_RATE, which is keyed by the pattern string itself.
-        # Rewriting one to fold it into a general arm takes a measured rate out of
-        # submission_check.py's table with nothing left to show the rate. `whilst` carries no rate,
-        # because it has no hit in the papers HUMAN_RATE is counted over.
+        # Nine of the ten are keys in HUMAN_RATE, whose key is the pattern string itself. A rewrite of
+        # one into a general arm takes a measured rate out of the table of submission_check.py, with
+        # nothing left to show the rate. `whilst` carries no rate, because it has no hit in the papers
+        # of the HUMAN_RATE count.
         first_ten = (
             r"\blabelled\b",
             r"\bmodelled\b",
@@ -525,8 +526,8 @@ class TheAlphabetStageIsAPatternAndNotAList(unittest.TestCase):
             self.assertNotIn(pattern, docs_check.AUTHORITY, pattern)
 
     def test_each_shape_the_standard_names_has_an_arm(self):
-        # The four shapes in that one sentence, each checked through a word the sentence does not
-        # itself contain. The arm is tested and not the literal.
+        # The four shapes in that one sentence, each checked through a word that the sentence does not
+        # itself contain. The test takes the arm, and not the literal.
         for word in (
             "categorising",
             "tokenisation",
@@ -537,8 +538,8 @@ class TheAlphabetStageIsAPatternAndNotAList(unittest.TestCase):
             self.assertTrue(stage_reaches(word), "no arm reaches %r" % word)
 
     def test_the_twelve_american_definitions_the_standard_names_are_left_alone(self):
-        # code-documentation:149 names these as the correct forms. A rule that reports one of them
-        # is a rule enforcing the opposite of what it cites.
+        # The rule code-documentation:149 names these as the correct forms. A rule that reports one
+        # of them enforces the opposite of its own citation.
         for word in (
             "initialize",
             "behavior",
@@ -560,7 +561,7 @@ class TheAlphabetStageIsAPatternAndNotAList(unittest.TestCase):
 
 
 class PrecisionOverRecall(unittest.TestCase):
-    """Each of these is named, and none of them is reported.
+    """The test names each of these, and the check reports none of them.
 
     A gate that reports everything and leaves a person to sort it gets switched off inside a week.
     """
@@ -608,8 +609,8 @@ class PrecisionOverRecall(unittest.TestCase):
             self.assertFalse(stage_reaches(word), "reported as British: %r" % word)
 
     def test_the_shapes_the_arm_errors_without_naming_them(self):
-        # The consonant class and the two-character floor carry these. None of them has to be
-        # written into a list that a later reader has to maintain.
+        # The consonant class and the two-character floor carry these. None of them has to go into
+        # a list that a later reader has to maintain.
         for word in (
             "noise",
             "raise",
@@ -652,9 +653,9 @@ class PrecisionOverRecall(unittest.TestCase):
             self.assertFalse(stage_reaches(word), "reported as British: %r" % word)
 
     def test_anis_and_mortis_are_not_safe_stems(self):
-        # These two must not be added. `anis` would exempt `organise`, which ends in those five
-        # characters, and `mortis` would exempt `amortise`, which ends in those six. A stem matched
-        # from the end has to be checked against the British words that end the same way.
+        # Nobody may add these two. `anis` would exempt `organise`, which ends in those five
+        # characters, and `mortis` would exempt `amortise`, which ends in those six. A stem that matches
+        # from the end needs a check against the British words that end the same way.
         self.assertTrue(stage_reaches("organise"))
         self.assertTrue(stage_reaches("amortise"))
         self.assertTrue(stage_reaches("amortised"))
@@ -721,16 +722,16 @@ class PrecisionOverRecall(unittest.TestCase):
             self.assertTrue(stage_reaches(word), "not reached: %r" % word)
 
     def test_the_single_l_arm_stops_at_the_word_boundary(self):
-        # `fulfilled` and `appalling` are defined the same on both sides of the Atlantic. Only the
-        # forms that differ are in the arm, and the word boundary retains the rest out.
+        # `fulfilled` and `appalling` have the same definition on both sides of the Atlantic. Only the
+        # forms that differ are in the arm, and the word boundary keeps the rest out.
         self.assertTrue(stage_reaches("fulfil"))
         self.assertTrue(stage_reaches("fulfilment"))
         self.assertFalse(stage_reaches("fulfilled"))
         self.assertFalse(stage_reaches("appalling"))
 
     def test_no_isable_arm(self):
-        # An -isable arm must not be added. It matches `controldisable` and every other compound
-        # ending in `disable`.
+        # Nobody may add an -isable arm. It matches `controldisable`, and each other compound that
+        # ends in `disable`.
         for word in (
             "disable",
             "disabled",
@@ -741,10 +742,10 @@ class PrecisionOverRecall(unittest.TestCase):
             self.assertFalse(stage_reaches(word), "reported as British: %r" % word)
 
     def test_the_stage_reports_nothing_in_either_standard(self):
-        # The governing test, in the alphabet stage's slice. A gate that flags the documents that
-        # authorize it is wrong by construction, and a new pattern arm is the likely way to
-        # break that. The standards write `initialise` and `behaviour` by name at :149 and :157,
-        # inside backticks. The document is naming a form there, and a name is not a use.
+        # The main test, in the slice of the alphabet stage. A gate that flags the documents that
+        # authorize it is wrong by construction, and a new pattern arm is the likely way to break that.
+        # The standards write `initialise` and `behaviour` by name at :149 and :157, inside backticks.
+        # The document names a form there, and a name is not a use.
         standards = {
             "code-documentation": os.environ.get("PROSE_STANDARD_DOCUMENTATION", ""),
             "code-comments": os.environ.get("PROSE_STANDARD_COMMENTS", ""),
@@ -761,7 +762,7 @@ class PrecisionOverRecall(unittest.TestCase):
 
 
 class TheOtherStagesAreUntouched(unittest.TestCase):
-    """Guards for the structural stage and the tiers. A rebuild drops them without deciding to."""
+    """Guards for the structural stage and the tiers. A rebuild drops them with no decision."""
 
     def test_the_structural_gate_errors_a_doxygen_reference(self):
         self.assertFalse(docs_check.path_candidate("@ref HTTP_10"))
@@ -775,9 +776,9 @@ class TheOtherStagesAreUntouched(unittest.TestCase):
         self.assertIn("code-documentation:110", docs_check.AUTHORITY[r"\brather\b"])
 
     def test_a_build_file_comment_fails_no_commit(self):
-        # The structural stage fails a commit, and a plain comment in a build file must not fail
-        # one. em_dashes is the only structural rule that runs on every extension, .py, .c and .h
-        # among them.
+        # The structural stage fails a commit, and a plain comment in a build file must not fail one.
+        # The call em_dashes is the only structural rule that runs on each extension, with .py, .c and
+        # .h among them.
         said = docs_check.prose_only("x/build.sh", ["# a plain comment", "echo hi"])
         self.assertEqual(docs_check.em_dashes(said), [])
         self.assertEqual(docs_check.em_dashes(["# " + chr(0x2014)]), [(1, "em dash")])

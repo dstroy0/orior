@@ -724,7 +724,6 @@ utils/maint/prose/session_prose.py	11
 utils/maint/prose/show_findings.py	9
 utils/maint/prose/ste_check.py	9
 utils/maint/prose/ste_names.txt	1
-utils/maint/prose/test_docs_check_coverage.py	32
 utils/maint/prose/test_docs_check_exclusions.py	1
 utils/maint/prose/test_docs_check_index.py	6
 utils/maint/prose/test_docs_check_structural.py	11
