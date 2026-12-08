@@ -1,15 +1,15 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-# measuring_stick.py: the measuring stick, every function of the CUDA language each in a kernel of its own, written to
-# one .cu file and a manifest. Each category is taken whole: every C++ operator on every type it applies to, every
-# conversion between two types, every statement, every memory space, every built-in variable, every way a device
-# function is called, and the integer, type casting, single and double precision intrinsics, the math library, the
-# atomics, the warp functions and the synchronization functions as the CUDA Math API and the CUDA C++ Programming
-# Guide list them. The kernels are numbered in the order the tables give them, and the manifest names each number's
-# function as its C text.
+# measuring_stick.py: the stick, each function of the CUDA language in a kernel of its own, in one .cu file and a
+# manifest. The script takes each category whole: each C++ operator on each type that it applies to, and each
+# conversion between two types. Also each statement, each memory space, each built-in variable and each way to call a
+# device function. Also the intrinsics for integers, type casts, and single and double precision, and the math library.
+# Also the atomics, the warp functions and the synchronization functions, as the CUDA Math API and the CUDA C++
+# Programming Guide list them.
 #
-# Every kernel has the one arity: `(const unsigned long long *in, unsigned long long *out, unsigned int count)`. A
-# thread past count returns. Each thread reads its operands as `in[4 . thread + k]`, each turned to its type as a cast
+# The script numbers the kernels in the order of the tables, and the manifest names the function of each number as its
+# C text. Every kernel has the one arity: `(const unsigned long long *in, unsigned long long *out, unsigned int count)`.
+# A thread past count returns. Each thread reads its operands as `in[4 . thread + k]`, each turned to its type as a cast
 # does. It writes its result to `out[thread]`, an integer widened and a floating value by its bits. The kernel around a
 # function is the same text in every kernel of the same types, and what differs between two kernels is the function.
 #
