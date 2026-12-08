@@ -124,7 +124,7 @@ All 118 elements are covered: 108 measured, 10 predicted. Of the measured, 88 ag
 | Cm  | 96  | 5f8     | 5f7 6d1      |
 | Lr  | 103 | 6d1     | 7p1          |
 
-Max agree, the positive control: a reading where nothing agreed would be broken instead of a table of exceptions. The disagreements are the transition metals that borrow an s electron for a fuller d shell, the lanthanides and actinides that seat an early d electron before the f shell fills, and lawrencium's 7p ground state. The ten predicted configurations follow the ideal order. Every exception is a measured one.
+The majority agree, the positive control: a reading where nothing agreed would be broken instead of a table of exceptions. The disagreements are the transition metals that borrow an s electron for a fuller d shell, the lanthanides and actinides that seat an early d electron before the f shell fills, and lawrencium's 7p ground state. The ten predicted configurations follow the ideal order. Every exception is a measured one.
 
 ## The particles, and the structure the exact numbers emit
 

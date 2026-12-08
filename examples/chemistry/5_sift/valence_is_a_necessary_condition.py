@@ -26,7 +26,7 @@
 #
 # The null is drawn instead of assumed. Retain the bond graph and the multiset of elements, and permute which
 # element sits at which atom with reference.shuffles.permuted. That deletes one property, the match
-# between an element and the degree its place carries, and retains the counts exactly. Max such
+# between an element and the degree its place carries, and retains the counts exactly. The majority of such
 # permutations put an element where its valence does not fit the degree. The octet errors on them.
 # The real assignment, the one the elements were dealt, sits above the band the shuffles occupy.
 # No distance here is a value; every one is a departure from that band.

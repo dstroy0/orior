@@ -78,7 +78,7 @@ z stops after floor 6, t after floor 7, and y and x reach one at floor 8. The dr
 
 ## 2. Compression: writing the residue down, reading it back
 
-The tower passes its coefficients on the device to whatever writes them, and it writes no stream itself. The entry passes them to the compression step. Max coefficients are small, because the prediction took what the program generates and left only the misses. The compression step writes each one in about as many bits as it needs, and every one comes back exactly.
+The tower passes its coefficients on the device to whatever writes them, and it writes no stream itself. The entry passes them to the compression step. The majority of coefficients are small, because the prediction took what the program generates and left only the misses. The compression step writes each one in about as many bits as it needs, and every one comes back exactly.
 
 ### 2.1 Zigzag: signed to natural, exactly
 

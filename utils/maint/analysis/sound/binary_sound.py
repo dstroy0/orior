@@ -37,7 +37,7 @@
 # uses, out of orior.py.
 #
 # The support figure retains the delta honest. A 24 bit field has 16.8 million states and a
-# twenty minute recording has 135 thousand frames. Max states are unreachable at this sample
+# twenty minute recording has 135 thousand frames. The majority of states are unreachable at this sample
 # size whatever the recording does. The delta against uniform is therefore near 1 on the wide field
 # by construction, and the entropy against the field width is the reading to take.
 #
