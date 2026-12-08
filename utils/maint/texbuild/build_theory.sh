@@ -1,25 +1,26 @@
 #!/usr/bin/env sh
-# Build every theory research paper under theory/ with XeLaTeX, into build/theory/<research_paper>/.
+# Build each theory research paper under theory/ with XeLaTeX, into build/theory/<research_paper>/.
 #
 #   Usage:  sh utils/maint/texbuild/build_theory.sh [<research_paper> ...]
 #
-# Two passes, because the table of contents is written on the first and read on the second. The
-# engine is xelatex and not pdflatex: these research papers quote Salishan orthography, IPA and Greek, and
-# pdflatex stops with a fatal error on the first Greek character it meets. It is xelatex and not
-# lualatex because arXiv runs xelatex and does not run lualatex, and a local build on a different
-# engine from the archive's proves nothing about the archive's.
+# Two passes, because the first pass writes the table of contents and the second reads it. The engine
+# is xelatex and not pdflatex. These research papers quote Salishan orthography, IPA and Greek, and
+# pdflatex stops with a fatal error on the first Greek character that it meets. It is xelatex and not
+# lualatex because arXiv runs xelatex and does not run lualatex. A local build on another engine than
+# the archive's proves nothing about the archive's.
 #
-# Every output lands under build/, and one file is written beside the source: a research paper that
-# builds clean has its PDF copied next to its main.tex, named after its directory. The PDF of
-# theory/theory/delta_null is theory/theory/delta_null/delta_null.pdf. A paper that fails, or that
-# drops a glyph, leaves the PDF beside its source as it was. A paper with a generate.sh beside its
-# main.tex has it run first, and the files it generates are written where it puts them. With
-# THEORY_GENERATE=0 no generate.sh runs and the paper is set from its files as they are. The
-# pre-commit hook calls this with THEORY_GENERATE=0.
+# Each output lands under build/, and one file goes beside the source. A research paper that builds
+# clean gets a copy of its PDF next to its main.tex, named after its directory. The PDF of
+# theory/theory/delta_null is theory/theory/delta_null/delta_null.pdf. A paper that fails, or that drops
+# a glyph, leaves the PDF beside its source as it was. A paper with a generate.sh beside its main.tex
+# runs it first, and its files go where it puts them.
 #
-# A missing glyph is reported by the engine as "Missing character" and is otherwise silent: the
-# character is dropped from the PDF and the run still succeeds. This script counts them and fails when
-# any research paper drops one, because a research paper about a language that drops a character of it is wrong.
+# With THEORY_GENERATE=0 no generate.sh runs, and the paper takes its files as they are. The pre-commit
+# hook calls this with THEORY_GENERATE=0.
+#
+# The engine reports an absent glyph as "Missing character", and is otherwise silent. The PDF loses the
+# character, and the run still succeeds. This script counts them, and fails when any research paper
+# drops one. A research paper about a language that drops a character of it is wrong.
 
 set -e
 
@@ -30,16 +31,16 @@ if [ -d "$MIKTEX" ]; then
     export PATH
 fi
 
-# Every directory under theory/ holding a main.tex. A new research paper builds by being created. The four
-# names were listed here once, and a research paper added after that line was written would not have built.
+# Each directory under theory/ with a main.tex. A new research paper builds once it exists. This list
+# once had four names, and a research paper added after that line would not build.
 if [ $# -gt 0 ]; then
     RESEARCH_PAPERS=$*
 else
-    # Two depths, because a research paper sits on a shelf and may sit under a subject directory too:
-    # theory/<shelf>/<research_paper>/ as max do, and theory/theory/<subject>/<research_paper>/ as the cryptography
-    # one does. The shelves are theory/, workbooks/ and thought_experiments/. The path below
-    # theory/ is retained, and not the basename, since the loop below joins that back onto
-    # $ROOT.
+    # Two depths, because a research paper sits on a shelf and may sit under a subject directory too.
+    # The majority sit at theory/<shelf>/<research_paper>/, and the cryptography one sits at
+    # theory/theory/<subject>/<research_paper>/. The shelves are theory/, workbooks/ and
+    # thought_experiments/. The loop keeps the path below theory/, and not the basename, since the loop
+    # below joins that back onto $ROOT.
     RESEARCH_PAPERS=$(for one in "$ROOT"/theory/*/*/main.tex "$ROOT"/theory/*/*/*/main.tex; do
         [ -f "$one" ] || continue
         one_dir=$(dirname "$one")
@@ -48,9 +49,9 @@ else
 fi
 STATUS=0
 
-# A research paper's chapters are written from the markdown beside them (theory_tex.py) before any paper is set,
-# THEORY_GENERATE or not: the markdown is the source, and a chapter that is not written from it is one the
-# markdown no longer says
+# The chapters of a research paper come from the markdown beside them (theory_tex.py) before any paper
+# goes to the engine, with THEORY_GENERATE or not. The markdown is the source, and a chapter not written from it
+# says what the markdown no longer says.
 if ! python "$ROOT/utils/maint/texbuild/theory_tex.py"; then
     echo "  theory_tex.py failed, and no chapter is written from its markdown"
     exit 1
@@ -67,16 +68,18 @@ for research_paper in $RESEARCH_PAPERS; do
     # \include writes each chapter's .aux under the output directory at the chapter's own path,
     # and xelatex does not make the directory.
     mkdir -p "$out/chapters" "$out/frontmatter"
-    # A PDF left from an earlier run would read as the output of this run and be copied as clean.
-    # A PDF another program holds open cannot be removed, and that fails this paper and no other.
+    # A PDF left from an earlier run would read as the output of this run, and the copy would call it
+    # clean. Nothing can remove a PDF that another program holds open, and that fails this paper and no
+    # other.
     if ! rm -f "$out/main.pdf"; then
         echo "  $research_paper: $out/main.pdf is held open and cannot be replaced"
         STATUS=1
         continue
     fi
-    # A paper whose figures are measured carries a generate.sh beside its main.tex, and it runs before
-    # the paper is set. The paper is then built from what the checks measure now. A generator prints
-    # "  wrote <path>" for each file it rewrites, displayed here. A generator that fails fails its paper.
+    # A paper with measured figures carries a generate.sh beside its main.tex, and it runs before the
+    # build of the paper. The paper then takes what the checks measure now. A generator prints
+    # "  wrote <path>" for each file that it rewrites, and this shows it. A generator that fails fails
+    # its paper.
     if [ -f "$src/generate.sh" ] && [ "${THEORY_GENERATE:-1}" != 0 ]; then
         if ! bash "$src/generate.sh" > "$out/generate.log" 2>&1; then
             echo "  $research_paper: generate.sh failed, see $out/generate.log"
@@ -104,8 +107,8 @@ for research_paper in $RESEARCH_PAPERS; do
         continue
     fi
 
-    # grep -c exits 1 when it counts nothing. The count is taken with the exit ignored. Piping
-    # through wc retains a single number even when the log is absent.
+    # grep -c exits 1 when it counts nothing. The count ignores the exit. A pipe through wc keeps a
+    # single number, even when the log is absent.
     dropped=$(grep -c "^Missing character" "$out/main.log" 2>/dev/null | head -n 1)
     dropped=${dropped:-0}
     bytes=$(wc -c < "$out/main.pdf")

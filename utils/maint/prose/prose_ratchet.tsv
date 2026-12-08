@@ -751,7 +751,7 @@ utils/maint/source/dedup.py	1
 utils/maint/source/same_code.py	6
 utils/maint/source/src2png.py	5
 utils/maint/source/strip_comments.py	32
-utils/maint/texbuild/build_theory.sh	32
+utils/maint/texbuild/build_theory.sh	1
 utils/maint/texbuild/dotmap_svg.py	24
 utils/maint/texbuild/ledger_toc.py	4
 utils/maint/texbuild/markdown_to_latex.py	10
