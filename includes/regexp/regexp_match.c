@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // regexp_match.c: a pattern that matches at one place. It backs up and tries again where a path fails. Each node takes
 // the text where it can. It passes the place where it stops to what comes after it, a chain of frames on the stack.
-// That is the rest of a sequence, the end of a group, the true of a lookahead, the next pass of a repetition, or the
-// end of the match.
+// That is: rest of a sequence, end of a group, true of a lookahead, next pass of a repetition, or end of the match.
 //
 // A repeat over a node that takes the text one way at a place, or not at all, steps along and goes no deeper. The ends
 // of its passes lie in the arena of the match, on its stack until they outgrow it. Then they move to a cell twice as

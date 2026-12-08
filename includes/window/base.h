@@ -1,18 +1,20 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// base.h: the frame's base, the pixels every frame starts from, composed in one pass: a map of layers over the
-// lattice, each a rectangle, the later over the earlier, nothing, the editor's ground, the side's, the tabs row's
-// surface, the glass sheet about the work or a pane's thinner tint, the sheet and a pane with the grain over them;
-// the map read into bands of rows and each band's runs of one layer as it is positioned, each layer at each grain level an
-// entry of the ink's lanes and the lattice's rest, and the frame's start one read of the lattice and one write
-// through the runs. The map is positioned for a layout and positioned again only as the layout, the claim's stage or the
-// palette changes (base.c)
+// base.h: the base of the frame, the pixels that each frame starts from, composed in one pass. A map of layers lies
+// over the lattice, each a rectangle, the later over the earlier. The layers are nothing, the ground of the editor, the
+// side's ground and the surface of the tabs row. Then the glass sheet about the work or the thinner tint of a pane.
+// Last, the sheet and a pane with the grain over them.
+//
+// The call reads the map into bands of rows, and the runs of one layer of each band as it lays them out. Each layer at
+// each grain level is an entry of the lanes of the ink and the rest of the lattice. The start of a frame is one read of
+// the lattice and one write through the runs. It lays out the map for a layout, and again only as the layout, the stage
+// of the claim or the palette changes (base.c)
 #ifndef GUI_BASE_H
 #define GUI_BASE_H
+#include "../glass/glass.h"
 #include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "palette.h"
-#include "../glass/glass.h"
 
 typedef struct GuiBaseRasterCfg GuiBaseRasterCfg;
 typedef struct GuiBaseFrameCfg GuiBaseFrameCfg;
@@ -44,8 +46,8 @@ typedef struct GuiBaseWidthCfg GuiBaseWidthCfg;
 #define GUI_BASE_PANE_PART (GUI_BASE_PANE + GUI_BASE_GRAIN_LEVELS)
 #define GUI_BASE_ENTRIES (GUI_BASE_PANE_PART + ((GUI_BASE_PARTS - 1u) * GUI_BASE_GRAIN_LEVELS))
 
-// An entry: the lanes of a layer over the lattice, red and blue in one word and green in another. Each lane is the share
-// of the layer of its color, with half of 255 in it. Then the rest of 255 that the pixel of the lattice keeps
+// An entry: the lanes of a layer over the lattice, red and blue in one word and green in another. Each lane is the
+// share of the layer of its color, with half of 255 in it. Then the rest of 255 that the pixel of the lattice keeps
 typedef struct
 {
     unsigned int red_blue;
@@ -124,8 +126,8 @@ typedef struct
 // the base made for a window `width` by `height`, with its tile tables in a cell of their own, and no layout yet. The
 // result is 1, or 0 where the call got no cell. Then its cell given back
 int gui_base_init(const GuiBaseWidthCfg *args);
-// the map of the base, sized to a window `width` by `height`, with its tile tables kept. It has no layout until the next
-// layout
+// the map of the base, sized to a window `width` by `height`, with its tile tables kept. It has no layout until the
+// next layout
 void gui_base_resize(const GuiBaseWidthCfg *args);
 // the map positioned for `frame` in the colors of `palette`, where the base does not already have that layout. Where
 // `controls_steady` is not 0, the pane of the controls gets a place as a pane. The result is 1 where the call made the

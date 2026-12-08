@@ -747,7 +747,7 @@ EMBED_INLINE int effect_sift_read(const EffectSiftCtx *args)
     CliEffect *const effect = args->effect;
     const char *const text = args->bytes;
     const unsigned long long size = args->size;
-    // the read holds no leaves until a lex fills it, so a read the cells refuse gives back nothing
+    // the read holds no leaves until a lex fills it. Thus a read that the cells refuse gives back nothing
     *args->read = (CliLeafRead){text, NULL, 0u, 0u, 0u, NULL, 0, NULL, NULL, 0};
     args->read->size = size;
     CliEffectSifted sifted;
@@ -1392,8 +1392,9 @@ EMBED_INLINE void cli_effect_line_met(const SymbolsEffectCtx *args)
     }
 }
 
-// the leaves of the branch, read in order to before line `upto`. A directive's line counts as one, and the code reads
-// every other line. It passes each line first to where its lines go, and the walk ends there where that refuses it
+// the leaves of the branch, read in order, to the line before `upto`. A directive's line counts as one, and the code
+// reads every other line. It passes each line first to where its lines go, and the walk ends there where that refuses
+// it
 EMBED_INLINE void cli_effect_leaves_walk(const SymbolsEffectCtx *args)
 {
     CliEffect *effect = args->effect;

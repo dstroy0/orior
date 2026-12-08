@@ -497,11 +497,9 @@ includes/regexp/regexp.h	1
 includes/regexp/regexp_atoms.c	1
 includes/regexp/regexp_base.h	1
 includes/regexp/regexp_characters.c	1
-includes/regexp/regexp_match.c	1
 includes/regexp/regexp_match_internal.h	1
 includes/regexp/regexp_read.c	3
 includes/regexp/regexp_walk.c	1
-includes/window/base.h	3
 includes/window/button.c	1
 includes/window/button.h	2
 includes/window/controls.c	1
@@ -518,7 +516,6 @@ includes/window/scrollbar.c	1
 includes/window/scrollbar.h	1
 includes/window/tip.c	1
 includes/window/tip.h	2
-includes/window/wordmark.c	3
 includes/window/work.c	1
 includes/window/work.h	2
 mkdocs.yml	2
@@ -526,7 +523,6 @@ repotools.toml	4
 sonar-project.properties	7
 src/cu/engine/engine_config_requests.h	1
 src/cu/engine/nbody/orior/orior_field.c	2
-src/cu/engine/nbody/orior/orior_steer.c	3
 src/cu/engine/rmc/precepts.h	1
 src/cu/engine/runtime/daemon/service/tessera.service	4
 src/cu/engine/runtime/daemon/service/tessera.socket	1
@@ -542,7 +538,7 @@ src/cu/transpiler/lstar/protocol/qry_run.sh	4
 src/cu/transpiler/lstar/protocol/table/sm_86.kdm	1
 src/cu/transpiler/lstar/protocol/table/vhdl.krs	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/elf64_nvidia.tsv	1
-src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/slot.c	3
+src/cu/transpiler/vendor_bin_layouts/nvidia/measuring_stick_query/slot.c	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/mnemonic_nvidia.tsv	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine.h	1
 src/cu/transpiler/vendor_bin_layouts/nvidia/sass_machine/tokens.c	1
@@ -566,7 +562,6 @@ theory/lng/Lng/matrix.lean	1
 theory/lng/LngLift.lean	1
 theory/theory/Salishan/generate.sh	3
 ui/ROADMAP.md	2
-ui/cli/src/builds/gradle.c	3
 ui/cli/src/builds/version_catalog_aliases.c	1
 ui/cli/src/builds/version_catalog_cells.c	2
 ui/cli/src/code/git.h	1
@@ -576,12 +571,10 @@ ui/cli/src/code/schema.h	1
 ui/cli/src/code/schema_complete.c	1
 ui/cli/src/code/shape.c	1
 ui/cli/src/code/structure.h	1
-ui/cli/src/code/symbols_effect.c	3
 ui/cli/src/code/symbols_internal.h	2
 ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1
-ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/databases/db.h	1
 ui/cli/src/debug/debug.h	1
 ui/cli/src/debug/debug_start.h	1
