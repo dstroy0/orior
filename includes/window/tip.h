@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tip.h: the tooltip: the label of the button the pointer rests on, and its keys where it has any, in a panel box
-// under the button, the label in the interface face and the keys after it in the quieter text. The pointer come onto
-// a button starts a rest; the tip shows as the rest ends and goes as the pointer leaves the button, presses or types
-// (tip.c)
+// tip.h: the tooltip. The label of the button that the pointer rests on, and its keys where it has any, in a panel box
+// under the button. The label is in the interface face and the keys come after it in the quieter text. A rest starts
+// as the pointer comes onto a button. The tip shows as the rest ends, and goes as the pointer leaves the button,
+// presses or types (tip.c)
 #ifndef GUI_WINDOW_TIP_H
 #define GUI_WINDOW_TIP_H
-#include "glyphs.h"
-#include "palette.h"
 #include "../raster/raster.h"
 #include "embed_dispatch_layout.h"
+#include "glyphs.h"
+#include "palette.h"
 
 typedef struct GuiTipRasterCfg GuiTipRasterCfg;
 typedef struct GuiTipPointCfg GuiTipPointCfg;
@@ -18,7 +18,8 @@ typedef struct GuiTipReadCfg GuiTipReadCfg;
 typedef struct GuiTipCfg GuiTipCfg;
 
 // the rest on a button before its tip shows, in milliseconds. Then the sizes in the pixels of the page. First the
-// padding of the box across and down, then the gap between the label and the keys. Last, how far the box is off the button
+// padding of the box across and down, then the gap between the label and the keys. Last, how far the box is off the
+// button
 #define GUI_TIP_REST_MS 600ULL
 #define GUI_TIP_PAD_X 8
 #define GUI_TIP_PAD_Y 4

@@ -1,16 +1,16 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// work.h: the one host of the views that are over the editor in its place, a compare, a merge, a review: one table
-// of hooks a view, one open at a time, drawn in the frame's editor rectangle in place of the editor, its map and the
-// problems' underline, and taking the presses, the wheel, the keys and the text there while it is open; Escape closes
-// it. The host's own state is the open table and the rows scrolled off its top (work.c)
+// work.h: the one host of the views that go over the editor in its place: a compare, a merge, a review. One table of
+// hooks for each view, one open at a time. It draws in the editor rectangle of the frame in place of the editor, its
+// map and the underline of the problems. While it is open it takes the presses, the wheel, the keys and the text
+// there, and Escape closes it. The own state of the host is the open table and the rows scrolled off its top (work.c)
 #ifndef GUI_WINDOW_WORK_H
 #define GUI_WINDOW_WORK_H
+#include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
 #include "icons.h"
 #include "palette.h"
-#include "embed_dispatch_layout.h"
 
 typedef struct GuiWorkCfg GuiWorkCfg;
 typedef struct GuiWorkTable GuiWorkTable;

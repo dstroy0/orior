@@ -31,8 +31,8 @@ unsigned int sass_cubin_queries(SassProbe *probe, const SassMachine *machine, un
         {"IABS R7, R0", 0x0000000bu},
         {"IADD3 R7, -R0, RZ, RZ", 0xfffffff5u},
         {"SEL R7, R0, R7, PT", 0x0000000bu},
-        // The three comparisons that no listing ever held. The widen round found them one bit from comparisons that a
-        // listing held (sass_machine_widen). The compiler read zero and below from the negations of NE and GE, and
+        // The three comparisons that no listing ever had. The widen round found them one bit from comparisons that a
+        // listing had (sass_machine_widen). The compiler read zero and below from the negations of NE and GE, and
         // nothing ran these before this point. The program queries each once where it must fire and once where it must
         // not. The answer is the first word of the case where the predicate was true, and zero where it was not
         {"ISETP.EQ.U32.AND P0, PT, R7, R7, PT\nSEL R7, R0, RZ, P0", 0x0000000bu},

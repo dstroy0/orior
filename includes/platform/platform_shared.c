@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_shared.c: the calls of the platform that are the same on every system. Each is built on the calls of the
+// platform_shared.c: the calls of the platform that are the same on each system. Each rests on the calls of the
 // system files (windows/platform_windows.c, posix/platform_posix.c) and their facts, and none calls the system itself.
-// It takes no cell of the pool, and so a program with a pool of its own links it too
+// It takes no cell of the pool. Thus a program with a pool of its own links it too
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "memoria_operor/memoria_operor.h"
 #include "platform_internal.h"

@@ -1,16 +1,18 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// button.h: a group of buttons as beads of water on the glass, the side menu's tools, the top menu's tools or the
-// window controls: their beads' atlas over a segment of the block's bead part, baked in the palette's bead colors
-// under the window's lights; each button's press, a slide the frame reads the bead's frame from; and the button held
-// pressed. A press sinks and flattens the button's own bead over GUI_BUTTONS_PRESS_MS, and the release springs it back
-// with a wobble over GUI_BUTTONS_RELEASE_MS (button.c)
+// button.h: a group of buttons as beads of water on the glass. It is the tools of the side menu, the tools of the top
+// menu, or the window controls. The atlas of their beads lies over a segment of the bead part of the block. The call
+// bakes it in the bead colors of the palette, under the lights of the window. Each button has its press, a slide from
+// which the frame reads the frame of the bead. Also the button that the user keeps pressed.
+//
+// A press sinks and flattens the own bead of the button over GUI_BUTTONS_PRESS_MS. The release springs it back with a
+// wobble over GUI_BUTTONS_RELEASE_MS (button.c)
 #ifndef GUI_WINDOW_BUTTON_H
 #define GUI_WINDOW_BUTTON_H
-#include "claim.h"
-#include "palette.h"
 #include "../glass/bead.h"
+#include "claim.h"
 #include "embed_dispatch_layout.h"
+#include "palette.h"
 
 typedef struct GuiButtonsCfg GuiButtonsCfg;
 typedef struct GuiButtonsBakeCfg GuiButtonsBakeCfg;

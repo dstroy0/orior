@@ -77,7 +77,8 @@ int sass_cubin_same(SassProbe *probe, const SassMachine *machine, const char *na
 
 // An own lane of the interface, written into the cubin of the resident, and a check that the resident survived it.
 // What goes in is the own text of the kernel, which assembles and needs nothing of the launch. The test here is of the
-// cubin writer, not of the lane. The return is 1 where every instruction of the resident is still in the cubin after
+// cubin writer. It does not test the lane. The return is 1 where every instruction of the resident is still in the
+// cubin after
 int sass_lane_written(const SassProbe *probe)
 {
     // A lane is a function that the resident calls, and a function ends where the call came from. A kernel body here
@@ -108,7 +109,7 @@ int sass_lane_written(const SassProbe *probe)
         }
         return 0;
     }
-    // every instruction that the cubin of the resident held, looked for in the cubin that the lane went into. The
+    // every instruction in the cubin of the resident, looked for in the cubin that the lane went into. The
     // function cycle_program is the bulk of both, and none of it can move. The empty cycle_lane that the build gave it
     // is two instructions, and the check expects the new cubin to lack those two
     unsigned int same_count = 0u;

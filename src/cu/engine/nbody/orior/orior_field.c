@@ -38,7 +38,7 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
     // NOT need a shared rank to imply agreement. The labels must be a superset of the relation, and
     // the smallest superset that is an equivalence is the transitive closure.
     //
-    // EVERY PAIR, NOT EVERY REPRESENTATIVE. A comparison of a position against one member of each
+    // ALL PAIRS, BECAUSE A REPRESENTATIVE IS NOT ENOUGH. A comparison of a position against one member of each
     // class is correct only where agreement is transitive. Over 0 1 2 3 4 at a tolerance of two,
     // position 3 agrees with 2 and not with 0. A comparison against the representative of class
     // zero opens a second class while 2 and 3 agree. Two positions that agree in different classes
@@ -96,8 +96,8 @@ static size_t field_number_classes(OriorSameAt same_in_field, const void *field,
         }
     }
 
-    // THE CLASS COUNT HAS NO BOUND, AND THE CLAMP TOUCHES ONLY THE OUTPUT RANK. That is why these
-    // buffers exist. The call puts the classes in rarity order across all of them, and applies the
+    // THE CLASS COUNT HAS NO BOUND, AND THE CLAMP TOUCHES ONLY THE OUTPUT RANK. These buffers exist for
+    // that reason. The call puts the classes in rarity order across all of them, and applies the
     // clamp when it labels them again. A field of a thousand classes keeps its 255 rarest apart,
     // and merges the most common into rank 255.
     //

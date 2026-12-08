@@ -1,9 +1,11 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // platform_linux_programs.c: the calls of the programs that Linux alone has (../platform_posix.h). A pipe closes on
-// exec from the call that makes it, a child takes its processors and the idle policy, a wait watches a descriptor of
-// the process, a pseudo-terminal comes from pty.h, and the tree of a program is read from /proc for its processor time
-// and its stop. A confined child takes a seccomp filter that refuses the network, and each new process where it has no
+// exec from the call that makes it. A child takes its processors and the idle policy. A wait watches a descriptor of
+// the process, and a pseudo-terminal comes from pty.h. The call reads the tree of a program from /proc for its
+// processor time and its stop.
+//
+// A confined child takes a seccomp filter that refuses the network, and each new process where it has no
 // box. A child with a box takes the box's Landlock rules. On a kernel with no Landlock it takes a root of its own from
 // namespaces, with the box's folders mounted in it
 #if defined(__linux__)
