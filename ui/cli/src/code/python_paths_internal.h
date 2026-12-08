@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// python_paths_internal.h: what the Python paths sources share: the expressions read from one script, their texts and
-// the values they may be, stored in the record of one reading
+// python_paths_internal.h: what the Python paths sources share. The record of one read holds the expressions of one
+// script, their texts, and the values that they may be
 #ifndef PYTHON_PATHS_INTERNAL_H
 #define PYTHON_PATHS_INTERNAL_H
 #include "../command_line/pool.h"
@@ -18,9 +18,9 @@ typedef struct CliPythonPathsAtCtx CliPythonPathsAtCtx;
 typedef struct CliPythonPathsTextTypeCtx CliPythonPathsTextTypeCtx;
 typedef struct CliPythonPathsFirstCtx CliPythonPathsFirstCtx;
 
-// the max expressions, list items, characters of one expression, bytes of texts, values and names one script's reading
-// contains; no expression; and the max values a pairing of two lists gives. A reading's own the majority of each is
-// sized to its script within these
+// the max expressions, list items, characters of one expression, bytes of texts, values and names of the read of one
+// script. Also no expression, and the max values of two lists in pairs. The read of a script takes room for its script,
+// within these maxima
 #define CLI_PY_EXPRS 16384u
 #define CLI_PY_ITEMS 16384u
 #define CLI_PY_CHARACTERS (1u << 20u)
@@ -30,8 +30,8 @@ typedef struct CliPythonPathsFirstCtx CliPythonPathsFirstCtx;
 #define CLI_PY_NONE 0xffffffffu
 #define CLI_PY_PAIRS 256u
 
-// the types of an expression: a name, a string, a whole number, a call, an attribute, an index, two joined by `/`,
-// two added by `+`, and a tuple or a list
+// the types of an expression: a name, a string, a whole number, a call, an attribute and an index. Also two that `/`
+// joins, two that `+` adds, and a tuple or a list
 enum
 {
     CLI_EXPR_NAME,
@@ -45,8 +45,8 @@ enum
     CLI_EXPR_MANY
 };
 
-// An expression: its type; its name or string in the texts; its number; the expression it is of, or the left of two;
-// the index, or the right of two; and its arguments or items, `count` of them from `first` in the items
+// An expression: its type, its name or string in the texts, and its number. Then the expression it is of, or the left
+// of two, and the index, or the right of two. Then `count` arguments or items, from `first` in the items
 typedef struct
 {
     unsigned int type;
@@ -85,11 +85,12 @@ typedef struct
     unsigned int lines_max;
 } CliPyLines;
 
-// One script's reading: its expressions, the items of their lists and the items of lists being read, the characters of
-// the expression being read and where the reading is, the texts, the values, the lists being joined into one, the
-// names set, the script's path, and what it puts on `sys.path`, as places in the texts. Its lists are one cell taken
-// for the script, each sized to it, and `read_state` names it: `exprs_max` expressions, `items_max` items, stacked
-// items and ranges, `characters_max` characters and `text_max` bytes of texts, and CLI_PY_VALUES values and found
+// The read of one script: its expressions, the items of their lists and of the lists that the read has open. Also the
+// characters of the expression at hand and the place of the read, the texts, the values, and the lists that the read
+// joins. Also the names that the script sets, its path, and what it puts on `sys.path`, as places in the texts. One
+// cell for the script holds its lists, each with room for it, and `read_state` names the cell. It holds `exprs_max`
+// expressions and `items_max` items, stacked items and ranges, `characters_max` characters, and `text_max` bytes of
+// texts. It also holds CLI_PY_VALUES values and found
 typedef struct CliPy
 {
     CliExpr *expr;
@@ -120,26 +121,26 @@ typedef struct CliPy
     CliPyLines lines;
 } CliPy;
 
-// the reading of a script of `size` bytes begun empty in a cell sized to it, the reading before given back: 1, or 0
-// where the cell is refused and the reading contains nothing; and the reading's cell given back once what it found is
-// read (python_paths.c)
+// a new, empty read of a script of `size` bytes, in a cell with room for it, and the read before it given back. 1, or
+// 0 where the pool refuses the cell and the read holds nothing. Also the cell of the read, given back once the caller
+// has what it found (python_paths.c)
 int cli_py_read_state_alloc(const CliPythonPathsSizeCtx *args);
 void cli_py_read_state_free(CliPy *py);
-// the logical lines of a script read into the reading's cell: `text_max` bytes of their text at `text`, and the start
-// and length of `lines_max` lines at `start` and `length`, none read yet (python_paths.c)
+// the logical lines of a script, in the cell of the read: `text_max` bytes of their text at `text`. Also the start
+// and length of `lines_max` lines at `start` and `length`, before the read of any (python_paths.c)
 void cli_py_lines_position(const CliPythonPathsTextTextMaxCtx *args);
 
-// `length` bytes of `text` put in the texts, a 0 after them: their place, or CLI_PY_NONE where they do not fit; the
-// text at a place; and the expression `length` bytes of `text` denote, read whole: its place, or CLI_PY_NONE where it
-// is not one the reading takes (python_paths_parse.c)
+// `length` bytes of `text` in the texts, with a 0 after them: their place, or CLI_PY_NONE where they do not fit. The
+// text at a place. The expression that the whole of `length` bytes of `text` writes: its place, or CLI_PY_NONE where
+// the read takes no such expression (python_paths_parse.c)
 unsigned int cli_py_text_append(const CliPythonPathsTextCtx *args);
 const char *cli_py_text(const CliPythonPathsAtCtx *args);
 unsigned int cli_py_parse(const CliPythonPathsTextCtx *args);
 
-// a text put after the values; the values from `first` to the end as a list; the dotted name an expression of names
-// and attributes writes, as `os.path.join`, into `out`: 1, or 0 where it writes none; what an expression may be, by
-// the names set, in the script; the folders in a folder, each a value a loop over its entries takes; and the folders
-// above a path, itself first, up to the top of its drive (python_paths_eval.c)
+// a text after the values, and the values from `first` to the end as a list. The dotted name, such as `os.path.join`,
+// that an expression of names and attributes writes into `out`: 1, or 0 where it writes none. What an expression may
+// be, by the names that the script sets. The folders in a folder, each a value of a loop over its entries. The folders
+// above a path, the path first, up to the top of its drive (python_paths_eval.c)
 void cli_py_value_append(const CliPythonPathsTextTypeCtx *args);
 CliValues cli_py_values_from(const CliPythonPathsFirstCtx *args);
 int cli_py_dot(const CliPythonPathsExprCtx *args);
@@ -149,9 +150,9 @@ CliValues cli_py_upward(const CliPythonPathsOutCtx *args);
 // the folder that contains `path`, as `os.path.dirname` gives it, written into `out` (python_paths_eval.c)
 void cli_py_parent(const CliPythonPathsOutCtx *args);
 
-// what the script at `file`, `size` bytes of `text`, puts on `sys.path`, as it may write them, read into the found,
-// the reading taken for it and released through buf_release once the found are read; none found where its
-// cell is refused (python_paths.c)
+// what the script at `file`, `size` bytes of `text`, puts on `sys.path`, in each form that it may write them, in the
+// found. The call takes a read for it, and buf_release gives it back once the caller has the found. The pool may
+// refuse its cell, and then the call finds none (python_paths.c)
 void cli_py_paths_in(const CliPythonPathsSizeCtx *args);
 
 struct CliPythonPathsTextTextMaxCtx
