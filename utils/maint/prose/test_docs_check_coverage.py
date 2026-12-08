@@ -782,6 +782,15 @@ class TheOtherStagesAreUntouched(unittest.TestCase):
         self.assertEqual(docs_check.em_dashes(said), [])
         self.assertEqual(docs_check.em_dashes(["# " + chr(0x2014)]), [(1, "em dash")])
 
+    def test_a_comment_that_names_a_triple_quote_opens_no_docstring(self):
+        # A comment of index.py named the docstring marker as three literal quotes. The marker count
+        # took it as the open of a docstring. It then read each code line after it as prose.
+        mark = '"' * 3
+        lines = ["# a docstring's own " + mark + " marker", "PASSAGE = compile(pattern)", "def run():",
+                 "    " + mark + "One line." + mark, "    return PASSAGE"]
+        said = docs_check.prose_only("x/index.py", lines)
+        self.assertEqual(said, [lines[0], "", "", lines[3], ""])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

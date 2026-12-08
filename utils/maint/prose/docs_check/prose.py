@@ -362,6 +362,13 @@ def prose_only(path, lines, ledger=None):
             # The check then read each code line after the first multi-line docstring in a file as
             # prose. The line EM_DASH = "-" then reported itself as an em dash, and a
             # `for row in summary` reported itself as the filler phrase.
+            #
+            # A comment line outside a docstring opens none, whatever its text names. A comment that
+            # names the marker as three literal quotes otherwise opened a block, and the check read
+            # the code after it as prose.
+            if not in_block and stripped.startswith("#"):
+                retained.append(line)
+                continue
             marks = stripped.count('"""') + stripped.count("'''")
             if marks:
                 retained.append(line)
