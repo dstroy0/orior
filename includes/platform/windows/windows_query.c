@@ -343,6 +343,10 @@ void query_terminal_write(const QueryErrorsCtx *args)
 // the words every program's link ends with: the library the address wait is in
 const char *const g_query_mmgr_link[] = {"-lsynchronization", NULL};
 
+// the link words of a static program with threads. The list is empty, because the system gives the threads and has no
+// POSIX threads library
+const char *const g_query_threads_link[] = {NULL};
+
 void query_nvcc_host(const QueryNvccCtx *args)
 {
     char cl[QUERY_PATH_MAX_LEN];

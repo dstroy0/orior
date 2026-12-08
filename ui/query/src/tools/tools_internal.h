@@ -57,6 +57,8 @@ extern const char *const g_query_file_defs_headers[];
 extern const char *const g_query_mmgr[];
 // the words every program's link ends with, after the tool's own
 extern const char *const g_query_mmgr_link[];
+// the link words of a static program with threads, from the platform's unit. The tool's own words hold them
+extern const char *const g_query_threads_link[];
 // every tool, the last one's name NULL
 extern const QueryTool g_query_tools[];
 

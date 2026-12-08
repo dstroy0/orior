@@ -6,10 +6,12 @@
 //
 // Its cases come from the first suite test_query_tools.
 //
-// test_query_tools.c: the query's builds: compiles pace as the interface's queue does, every pattern of every tool
-// reaches a file of the tree, paths given the compilers use forward slashes, no two sources of a tool share an object,
-// a tool is stale where its binary is missing or older than a source, a missing compiler is reported before any build,
-// and the writer builds and runs. The C compiler is the first of its names on the whole PATH, before the folder order
+// test_query_tools.c holds the builds of the query. The compiles keep the pace of the queue of the interface. Each
+// pattern of each tool names a file of the tree. The paths that the compilers get use forward slashes. No two sources
+// of a tool share an object. A tool is stale where its binary is not there or is older than a source.
+//
+// The report names a compiler that is not there before a build starts. The writer builds and runs. The C compiler is
+// the first of its names on the PATH, before the folder order. On Windows, no tool links a POSIX library
 #include "ascii_persona_bitorum/ascii_persona_bitorum.h"
 #include "embed_types.h"
 #include "ui/cli/src/text/text.h"
@@ -36,7 +38,7 @@ static void assert_reaches(const char *pattern)
     TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(0u, found, pattern);
 }
 
-// no program is found, each reported as the window reports it
+// the call finds no program, and it reports each as the window reports it
 static int no_program(const QueryEachRolePathCapacityErrMsgCfg *args)
 {
     QueryRole role = args->role;
@@ -171,6 +173,26 @@ void test_no_two_sources_of_a_tool_share_an_object(void)
         *(&g_query_objects) = (QueryPaths){NULL, 0u, 0u};
         TEST_ASSERT_TRUE_MESSAGE(apart, tool->name);
     }
+}
+
+// The link words of each tool on Windows. The system gives the threads and the loader, and it has no library of the
+// POSIX threads or of the POSIX loader. Thus no tool names -lpthread or -ldl
+void test_no_tool_links_a_posix_library_on_windows(void)
+{
+#if defined(_WIN32)
+    for (const QueryTool *tool = g_query_tools; tool->name != NULL; tool += 1)
+    {
+        for (unsigned int at = 0u; tool->link[at] != NULL; at += 1u)
+        {
+            const char *const word = tool->link[at];
+            const int posix = cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "-lpthread", .cap = CLI_POOL_BYTES}) ||
+                              cellul.eq(&(CatenaFinitaCfg){.src = word, .other = "-ldl", .cap = CLI_POOL_BYTES});
+            TEST_ASSERT_FALSE_MESSAGE(posix, tool->name);
+        }
+    }
+#else
+    TEST_IGNORE_MESSAGE("the link words of Windows only");
+#endif
 }
 
 void test_the_file_definitions_are_what_every_program_links(void)

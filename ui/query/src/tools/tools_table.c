@@ -347,8 +347,6 @@ static const char *const s_stick_engine_includes[] = {"src/cu/engine",
                                                       "src/cu/transpiler/lstar/interface",
                                                       NULL};
 
-static const char *const s_static_threads[] = {"-static", "-lpthread", NULL};
-
 static const char *const s_stick_engine_headers[] = {"utils/test/src/cu/transpiler/lstar/interface",
                                                      "src/cu/transpiler/lstar/interface", NULL};
 
@@ -530,6 +528,6 @@ const QueryTool g_query_tools[] = {
      s_stick_engine_includes,
      s_c11,
      s_cxx17_plain,
-     s_static_threads,
+     g_query_threads_link,
      s_stick_engine_headers},
     {NULL, {NULL}, {NULL}, NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL}};

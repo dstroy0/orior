@@ -309,6 +309,9 @@ const char *const g_query_mmgr_link[] = {"-nostdlib", "-static", NULL};
 const char *const g_query_mmgr_link[] = {"-lpthread", "-ldl", NULL};
 #endif
 
+// the link words of a static program with threads: the image is static, and the POSIX threads library links in
+const char *const g_query_threads_link[] = {"-static", "-lpthread", NULL};
+
 void query_nvcc_host(const QueryNvccCtx *args)
 {
     // nvcc takes the system's own host compiler

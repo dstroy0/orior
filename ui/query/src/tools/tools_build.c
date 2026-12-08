@@ -703,11 +703,12 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     }
     // a compile for each source, and the link's words: the compiler, its output, each object, the tool's own words, and
     // the NULL after them. They are in one cell of their count
-    unsigned int link_words = 0u;
-    while (tool->link[link_words] != NULL)
+    unsigned int tool_link_words = 0u;
+    while (tool->link[tool_link_words] != NULL)
     {
-        link_words += 1u;
+        tool_link_words += 1u;
     }
+    unsigned int link_words = tool_link_words;
     unsigned int shared_link_words = 0u;
     while (g_query_mmgr_link[shared_link_words] != NULL)
     {
@@ -798,7 +799,8 @@ EMBED_INLINE int query_tool_compile(const ToolsBuildCtx *args)
     {
         link[word_text++] = s_device_objects.path[at];
     }
-    for (unsigned int at = 0u; at < (link_words - shared_link_words); at += 1u)
+    // the tool's own words alone. The count of the link holds the device objects too
+    for (unsigned int at = 0u; at < tool_link_words; at += 1u)
     {
         link[word_text++] = tool->link[at];
     }
