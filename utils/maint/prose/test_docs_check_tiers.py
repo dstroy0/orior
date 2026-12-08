@@ -9,14 +9,14 @@
 #
 # THE FIRST TEST IN THIS FILE IS THE GOVERNING ONE. The two writing standards ARE the standard. A
 # gate that reports either of them on vocabulary is wrong by construction, whatever it found. That
-# one assertion catches the whole over-reach class without anybody enumerating it.
+# one assertion catches the whole over-reach class, with no list by anybody.
 #
-# Read the note above docs_check.AUTHORITY before changing anything here. The tier a pattern is in
-# is decided by the sentence in the standard and never by the shape of the regex.
+# Read the note above docs_check.AUTHORITY before any change here. The sentence in the standard
+# decides the tier of a pattern, and the shape of the regex never does.
 #
-# Every count asserted here is derived when the test runs. A constant is correct on the day it is
-# written and wrong on the day the tree moves. Where a fixture is pinned to a revision, the revision
-# is printed with whether it is reachable from anywhere but this machine.
+# The test derives each count that it asserts when it runs. A constant is correct on the day of its
+# write, and wrong on the day that the tree moves. Where a fixture has a pin to a revision, the test
+# prints the revision, and whether anywhere but this machine can reach it.
 
 import os
 import re
@@ -29,9 +29,9 @@ sys.path.insert(0, HERE)
 
 import docs_check
 
-# The two writing standards' files, each named by the environment and not by a path built here.
-# They live outside this repository and every test that reads them skips when they are absent, so a
-# clone with no copy of them still runs the suite.
+# The files of the two writing standards, each named by the environment, and not by a path built
+# here. They live outside this repository, and each test that reads them skips when they are absent.
+# Thus a clone with no copy of them still runs the suite.
 STANDARDS = {
     "code-documentation": os.environ.get("PROSE_STANDARD_DOCUMENTATION", ""),
     "code-comments": os.environ.get("PROSE_STANDARD_COMMENTS", ""),
@@ -59,7 +59,7 @@ def findings(path):
 
 
 def describe_ref(tree):
-    """The revision a measurement is taken at, and whether it is reachable anywhere but here."""
+    """The revision of a measurement, and whether anywhere but here can reach it."""
     try:
         head = (
             subprocess.check_output(
@@ -88,25 +88,24 @@ def describe_ref(tree):
 
 
 class StandardsPassTheCheckerTheyAuthorize(unittest.TestCase):
-    """THE GOVERNING TEST. Neither standard is reported on vocabulary by the gate it names.
+    """THE GOVERNING TEST. The gate that a standard names never reports it on vocabulary.
 
-    WHY VOCABULARY AND NOT EVERYTHING, because the boundary is what the test is for.
+    WHY VOCABULARY AND NOT EVERYTHING: the test exists for that boundary.
 
-    TIER B is vocabulary. A TIER B hit on one of these files is the checker telling the author of
-    the standard that his own word choice is machine prose, and the document he wrote is the thing
-    that decides what machine prose is. It is always wrong. That is asserted at zero.
+    TIER B is vocabulary. A TIER B hit on one of these files tells the author of
+    the standard that his own word choice is machine prose. His document decides what machine prose
+    is. The hit is always wrong, and the test asserts zero.
 
-    TIER A is a construction each document bans in a sentence. A TIER A hit on one of these files is
-    the document using a construction it bans, which is a real finding about real prose and is the
-    author's to decide. They are reported, not exempted, and
-    test_tier_a_findings_are_reported_and_named holds the line against anyone quieting them to make
-    this class green.
+    TIER A is a construction that each document bans in a sentence. A TIER A hit on one of these
+    files is the document in a construction that it bans. That is a real finding about real prose,
+    and the author decides it. The check reports them and does not exempt them. The test
+    test_tier_a_findings_are_reported_and_named holds the line against a quiet fix of this class.
 
-    THE EM DASHES ARE NOT THIS TEST'S TO SETTLE. Both files carry em dashes, and those are
-    STRUCTURAL findings from em_dashes() that do fail a build. code-documentation:109 bans the em
-    dash by name and hard. The checker is right and the documents violate their own rule. Fixing
-    them is a change to Douglas's standards and is his call. The count is asserted below only so
-    that a silent change to it is visible.
+    THE EM DASHES ARE NOT FOR THIS TEST TO SETTLE. Both files carry em dashes, and those are
+    STRUCTURAL findings from em_dashes() that do fail a build. The rule code-documentation:109 bans
+    the em dash by name, and hard. The checker is right, and the documents break their own rule. A
+    fix is a change to Douglas's standards, and his call. The test asserts the count below only to
+    make a silent change to it visible.
     """
 
     def setUp(self):
@@ -138,9 +137,9 @@ class StandardsPassTheCheckerTheyAuthorize(unittest.TestCase):
             self.assertEqual(got, [], "%s reported on definition: %s" % (name, got))
 
     def test_tier_a_findings_are_reported_and_named(self):
-        # The other half of the governing test, and the half that stops the first half being
-        # satisfied by turning the gate off. Every remaining finding on these two files is TIER A
-        # and carries the section that bans it, and a reader can go and read the sentence.
+        # The other half of the main test, the half that stops a pass of the first half by a
+        # gate turned off. Each finding left on these two files is TIER A, and carries the section
+        # that bans it. A reader can go and read the sentence.
         for name, path in STANDARDS.items():
             got = findings(path)
             self.assertTrue(
@@ -167,8 +166,8 @@ class StandardsPassTheCheckerTheyAuthorize(unittest.TestCase):
         )
 
     def test_em_dashes_are_the_standards_own_rule_and_are_not_quieted(self):
-        # Recorded, not argued here. em_dashes() is a different rule in a different stage and
-        # no tier touches it. If this number moves, either somebody edited the
+        # The test records this, and does not argue it here. The call em_dashes() is another rule in
+        # another stage, and no tier touches it. If this number moves, either somebody edited the
         # standards or somebody quieted the rule, and the two are not the same thing.
         counted = {
             name: len(docs_check.em_dashes(docs_check.prose_only(path, read(path))))
@@ -219,7 +218,7 @@ class TierIsDecidedByTheSentence(unittest.TestCase):
             self.assertNotIn(pattern, docs_check.AUTHORITY)
 
     def test_the_table_holds_no_pattern_twice(self):
-        # One rule in two places is two rules that can be edited apart.
+        # One rule in two places is two rules that edits can pull apart.
         seen = [
             one for one in set(docs_check.BANNED) if docs_check.BANNED.count(one) > 1
         ]
@@ -358,10 +357,10 @@ class EveryRuleAgainstTheSentenceThatStatesIt(unittest.TestCase):
         )
 
     def test_every_phrase_the_standards_name_is_tier_a(self):
-        # At least one TIER A pattern has to fire, not every pattern that fires. A carrier sentence
-        # can trip a house shape on the way past. The carrier for `what survives` also matches the
+        # At least one TIER A pattern has to fire, and not each pattern that fires. A carrier
+        # sentence can trip a house shape on its way. The carrier for `what survives` also matches the
         # unnamed that-is-what clause, and only the first has a sentence in a standard behind it.
-        # Both are reported, and the tier separates them.
+        # The check reports both, and the tier separates them.
         wrong = []
         for sentence, phrase, where in self.NAMED:
             tiers = {
@@ -399,7 +398,7 @@ class EveryRuleAgainstTheSentenceThatStatesIt(unittest.TestCase):
 
     def test_the_mid_sentence_appositive_is_left_alone(self):
         # Section 146 permits the contrast where a reader would otherwise land on the wrong one.
-        # The bare X-not-Y pattern is bounded to a whole short sentence. This is the boundary.
+        # The bare X-not-Y pattern has a bound to a whole short sentence. This is the boundary.
         said = [
             "The bound is read in the header, not in the .c, and the caller never sees it."
         ]
@@ -414,9 +413,9 @@ class EveryRuleAgainstTheSentenceThatStatesIt(unittest.TestCase):
 
 
 class TierBIsBoundedToConstructions(unittest.TestCase):
-    """Section 143: a word that reads as a tic in one construction is bounded to that construction.
+    """Section 143: a word that reads as a tic in one construction has a bound to that construction.
 
-    A bare ban of one of these words fires on the standards' own prose, and one or both standards
+    A bare ban of one of these words fires on the own prose of the standards. One or both standards
     use each of them as ordinary technical English in the documents that authorize this tool.
     """
 
@@ -500,7 +499,7 @@ class TierBIsBoundedToConstructions(unittest.TestCase):
             )
 
     def test_no_withdrawn_word_is_banned_bare(self):
-        # The shape that must not be added: a pattern that matches the word in any context at all.
+        # The shape that nobody may add: a pattern that matches the word in any context at all.
         for word in docs_check.WITHDRAWN:
             for pattern in docs_check.BANNED:
                 if re.fullmatch(
@@ -510,7 +509,7 @@ class TierBIsBoundedToConstructions(unittest.TestCase):
 
 
 class NamedSpansAreNamesAndNotUses(unittest.TestCase):
-    """A token a document sets off in backticks, italics or quotes is being NAMED, not used."""
+    """A token that a document sets off in backticks, italics or quotes is a NAME, and not a use."""
 
     def test_a_backticked_token_is_not_a_use(self):
         said = ["The list bans `rather` in every form."]
@@ -537,8 +536,8 @@ class NamedSpansAreNamesAndNotUses(unittest.TestCase):
         self.assertIn("so a", [one.lower() for one in hits])
 
     def test_bold_is_not_exempt(self):
-        # Bold marks a heading far more often than a citation here, and exempting it hides real
-        # TIER A findings inside heading labels. This holds the exemption out.
+        # Here bold marks a heading far more often than a citation, and an exemption of it hides
+        # real TIER A findings inside heading labels. This holds the exemption out.
         said = ["- **Why it is deferred rather than fixed:** the finding is in a tree we do not own."]
         hits = [
             token.lower()
@@ -574,7 +573,7 @@ class TheReportSaysWhatItMeasured(unittest.TestCase):
 
     def test_the_corpus_is_named_by_its_gated_english_size(self):
         # 759,815 is the papers after english_gate takes them down to English. 1,108,054 is the raw
-        # token count including Salishan orthography, glosses and IPA.
+        # token count, with the Salishan orthography, glosses and IPA in it.
         self.assertIn("759,815", docs_check.CORPUS)
         self.assertNotIn("1,108,054", docs_check.CORPUS)
         self.assertNotIn("1.1M", docs_check.CORPUS)
@@ -592,14 +591,14 @@ class TheReportSaysWhatItMeasured(unittest.TestCase):
 
 
 class ProseNeverFailsABuild(unittest.TestCase):
-    """Verbatim in both standards, in the same sentence that names this tool.
+    """In both standards, in the sentence that names this tool.
 
-    "A hit is a prose finding. It never fails a build, because a person has to decide each site: a
-    proper name, a quoted title, or a term of art is left located and reported as a false
-    positive."  code-documentation:145, and code-comments:208 says it again.
+    A hit is a prose finding, and it never fails a build. A person has to decide each site, because a
+    proper name, a quoted title or a term of art is a false positive there. That is
+    code-documentation:145, and code-comments:208 says it again.
 
-    Asserted by running the tool, not by reading main(), because the contract is about the exit
-    status a commit hook sees.
+    The test runs the tool, and does not read main(), because the contract is about the exit status
+    that a commit hook sees.
     """
 
     def run_tool(self, *where):
@@ -624,7 +623,7 @@ class ProseNeverFailsABuild(unittest.TestCase):
         self.assertEqual(status, 1, said)
 
     def test_orior_itself_is_held_to_the_same_contract(self):
-        # orior owns the checker and gets no stricter a setting than any repository it is pointed at.
+        # The tree owns the checker, and gets no stricter a setting than any repository that it checks.
         tier_a = [one for one in docs_check.BANNED if docs_check.tier_of(one) == "A"]
         self.assertTrue(tier_a)
         source = docs_check.source()
@@ -648,10 +647,10 @@ class TheStructuralStageIsUntouched(unittest.TestCase):
         self.assertTrue(docs_check.path_candidate("docs/README.md"))
 
     def test_locale_and_checked_are_not_this_tier_to_define(self):
-        # Neither the locale table nor the extension list belongs to TIER B, and this says so by
-        # asserting both are populated rather than by asserting their contents. It fails if a
-        # rebuild of the token table carries either of them back out.
-        # test_docs_check_coverage.py holds what those two are for.
+        # Neither the locale table nor the extension list belongs to TIER B. This says so with an
+        # assert that both have entries, and not with an assert of their contents. It fails if a new
+        # build of the token table carries either of them back out. The suite
+        # test_docs_check_coverage.py holds the purpose of those two.
         self.assertGreater(len(docs_check.LOCALE), 10)
         for one in (".md", ".py", ".c", ".h", ".tex"):
             self.assertIn(one, docs_check.CHECKED)

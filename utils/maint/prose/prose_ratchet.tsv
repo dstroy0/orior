@@ -732,7 +732,7 @@ utils/maint/prose/test_docs_check_coverage.py	32
 utils/maint/prose/test_docs_check_exclusions.py	1
 utils/maint/prose/test_docs_check_index.py	6
 utils/maint/prose/test_docs_check_structural.py	11
-utils/maint/prose/test_docs_check_tiers.py	52
+utils/maint/prose/test_docs_check_tiers.py	1
 utils/maint/prose/voice_count.py	10
 utils/maint/prose/voice_pdftotext.sh	10
 utils/maint/prose/voice_web.py	6
