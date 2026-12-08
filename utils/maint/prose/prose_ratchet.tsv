@@ -744,7 +744,6 @@ utils/maint/repotools/media_tools/dataviz/toolbox/shapes/mesh.js	4
 utils/maint/repotools/media_tools/dataviz/toolbox/shapes/surface.js	14
 utils/maint/repotools/media_tools/dataviz/toolbox/ui/bar.js	7
 utils/maint/repotools/media_tools/source_render/src2png.py	3
-utils/maint/signing/build_manifest.py	36
 utils/maint/signing/manifest.tsv	1
 utils/maint/signing/sign.ps1	8
 utils/maint/signing/verify.py	22
