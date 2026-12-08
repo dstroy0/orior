@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// schedule.c: the schedule. That is what an instruction waits on, the same operation, what is behind later or earlier,
+// schedule.c: the schedule. That is the wait of an instruction, the same operation, what is behind later or earlier,
 // an instruction followed, and the container read. Then the stalls, the operations by count, and the record written
 #include "../../../../../../../includes/file_defs/qry/writer/qry_member.h"
 #include "../../../../../../../includes/platform/platform.h"

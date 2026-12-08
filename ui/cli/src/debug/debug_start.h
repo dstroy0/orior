@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// debug_start.h: a session's start, as the call plans it and then carries it out. That is what it debugs and by which
+// debug_start.h: a session's start, as the call plans it and then carries it out. That is its target and its
 // adapter, and the request that it starts with (debug_start.c, debug_launch.c)
 #ifndef DEBUG_START_H
 #define DEBUG_START_H

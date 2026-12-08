@@ -202,7 +202,7 @@ void sass_instruction_read(const char *text, SassInstructionParts *parts)
 }
 
 // 1 where the two hold the same operation, and the same type and mark at every operand. They must also hold the same
-// text at every operand that the assembler cannot turn into a number. A system register has a name, not a count. Two
+// text at every operand that the assembler cannot turn into a number. A system register has a name and no count. Two
 // instructions that name different ones are two forms, each with the encoding that the probe saw it with
 int sass_form_same(const SassForm *form, const SassInstructionParts *parts)
 {

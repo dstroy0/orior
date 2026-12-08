@@ -122,7 +122,7 @@ typedef struct
     unsigned long long blur_eighths;
     // a light scale that the whole volume shares, with memory (row 10), off unless the caller sets scale_bits, 1 to 32.
     // Before the draw, the light of frame t goes times `(2^scale_bits + e_t) / 2^scale_bits`, rounded to the nearest.
-    // `e_t` is the sum of scale_octaves draws of variance scale_square, with that of octave o held for `2^o` frames
+    // `e_t` is the sum of scale_octaves draws of variance scale_square, with that of octave o kept for `2^o` frames
     unsigned long long scale_square;
     unsigned int scale_octaves;
     unsigned int scale_bits;

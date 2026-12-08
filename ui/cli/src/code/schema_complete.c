@@ -404,7 +404,7 @@ EMBED_INLINE void complete_branches_reached(const SchemaCompleteCtx *args)
 }
 
 // the schemas reached past the key step `at_u32` of `schema`. That is its property of the key's name and each of its
-// `patternProperties` that the name matches. Else it is its `additionalProperties`, where none of them names it
+// `patternProperties` that the name matches. Else, where they do not name it, it is its `additionalProperties`
 EMBED_INLINE void complete_key_reached(const SchemaCompleteCtx *args)
 {
     const CliJson *const json = &args->work->store.json;

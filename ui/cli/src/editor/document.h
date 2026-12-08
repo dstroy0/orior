@@ -146,7 +146,7 @@ int cli_document_find_in(const CliDocumentLinesOutCfg *args);
 typedef void (*CliFound3)(const CliFound3Cfg *args);
 int cli_document_find_each(const CliDocumentLinesCfg *args);
 
-// `size` bytes of `text`, stored under `key` in place of what the store held there, with its shape into `shape`. The
+// `size` bytes of `text`, stored under `key` in place of what the store had there, with its shape into `shape`. The
 // return is 1, or 0 where the store holds no more texts (document_store.c)
 int cli_document_store(const CliDocumentTextCfg *args);
 // the text under `key`, let go

@@ -99,8 +99,8 @@ int cli_debug_stack(const CliDebugOutErrMsgIdThreadCfg *args);
 int cli_debug_scopes(const CliDebugOutErrMsgCfg *args);
 // the variables of `reference`
 int cli_debug_variables(const CliDebugOutCfg *args);
-// what `expression` comes to in `frame`, or with no frame where `has_frame` is 0. That is as a watch evaluates it, as
-// the console does with `context` `"repl"`, or as the pointer on a name does with `"hover"`
+// what `expression` comes to in `frame`, or with no frame where `has_frame` is 0. It is the value that a watch gives,
+// as the console does with `context` `"repl"`, or as the pointer on a name does with `"hover"`
 int cli_debug_evaluate(const CliDebugOutErrMsgCfg *args);
 // the values that `name` of `frame` took through a recorded run, with each path written by `named`
 int cli_debug_history(const CliDebugOutErrMsgIdCfg *args);

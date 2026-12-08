@@ -392,7 +392,7 @@ EMBED_INLINE CliPosition motions_paragraph(const CliVimCtx *args)
     }
     if (line >= lines)
     {
-        // a text has a line at the least, so its last is not negative
+        // a text has a line at the least. Thus its last is not negative
         const unsigned long long last = (lines > 0LL) ? (unsigned long long)(lines - 1LL) : 0ULL;
         return (CliPosition){last, EMBED_CALL(motions_length, CliVimCtx, .key = args->key, .line = last)};
     }

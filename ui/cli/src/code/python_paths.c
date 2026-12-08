@@ -332,7 +332,7 @@ EMBED_INLINE void cli_calls_read(const PythonPathsCtx *args)
     }
 }
 
-// whether `target` is as a word in `value`
+// whether `value` holds `target` as a word
 EMBED_INLINE int cli_reads_itself(const PythonPathsCtx *args)
 {
     unsigned long long start = 0ULL;

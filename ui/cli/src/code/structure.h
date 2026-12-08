@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // structure.h: compare by structure (cli_structure.c, structure_compare.c). The call sets two texts side by side by
 // their tokens, the names, numbers, strings and signs of the code, and not by their characters. White space and line
-// breaks between tokens are layout. A line whose tokens did not change counts as reshaped, not changed.
+// breaks between tokens are layout. A line whose tokens did not change counts as reshaped. It does not count as
+// changed.
 //
 // The call compares the lines first, each as the tokens that it contains. A line taken out in one place and put in at
 // another with the same tokens, two of them at least, counts as moved. Then the call compares what remains of each

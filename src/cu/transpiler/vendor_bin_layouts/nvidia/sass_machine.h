@@ -214,7 +214,7 @@ enum SassSchedule
 int sass_barrier_set(unsigned long long high, unsigned int first);
 
 // the schedule of `operation`, with its modifiers, read from its name before the first dot. Through `soonest` goes the
-// fewest cycles between a fixed result and an instruction that reads it. That is the answer of the part for that
+// fewest cycles between a fixed result and an instruction that reads it. The part gave it for that
 // operation on the run channel, as `machine` holds it. An operation that the part did not answer for, a late result,
 // and a store leave SASS_STALL_MAX_LEN there
 unsigned int sass_operation_schedule(const SassMachine *machine, const char *operation, unsigned int *soonest);

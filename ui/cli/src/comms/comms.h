@@ -257,7 +257,7 @@ struct CliCommsPaneCfg
 // text goes to the system's clipboard writes it into `clipboard`. One that opens a file writes its path in the tree
 // into `open_out`.
 //
-// The run answers 1 where `name` is one of them. Else it answers 0 and writes nothing
+// The return is 1 where `name` is one of them. Else it is 0, and the run writes nothing
 int cli_comms_command_run(const CliCommsCommandCfg *args);
 
 // the layer's cells let go at the end: every part's grants, every channel's stored messages, the stored rings and the

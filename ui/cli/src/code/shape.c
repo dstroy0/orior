@@ -139,7 +139,7 @@ EMBED_INLINE void shape_holes_find(const ShapeCtx *args)
     }
 }
 
-// what the leaf `leaf` of `read` is as a token. That is a string, a number, or a name where it is a name, a keyword or
+// the token type of the leaf `leaf` of `read`. That is a string, a number, or a name where it is a name, a keyword or
 // a type. Else a mark
 EMBED_INLINE unsigned char shape_type_get(const ShapeCtx *args)
 {

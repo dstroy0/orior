@@ -37,8 +37,8 @@ typedef struct
 } CliPaths;
 
 // the files of `folder` whose names pass `filter`, or its folders where `filter` is NULL and `folders` is 1, into
-// `entries`, sorted by name. They go in a cell the size of the folder's count of them, with the cell that `entries`
-// held given back first
+// `entries`, sorted by name. They go in a cell the size of the folder's count of them, with the old cell of `entries`
+// given back first
 void cli_catalog_entries(const CliCatalogFolderCtx *args);
 // a list of names, its cell taken at the max that a list holds as the list is first made. 1 where `max` names fit, or 0
 // where they do not or the pool refuses the cell

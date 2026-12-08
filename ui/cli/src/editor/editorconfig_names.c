@@ -234,7 +234,7 @@ EMBED_INLINE int cli_brace_numbers(const EditorconfigNamesCtx *args)
 {
     for (unsigned long long count = 0ULL; count < CLI_SPREAD_MAX; count += 1ULL)
     {
-        // the count stays below the span from low to high, so the sum stays inside a long long
+        // the count stays below the span from low to high. Thus the sum stays inside a long long
         const long long number = args->low + (long long)count;
         char digits[24];
         VerbaLinea line = {digits, sizeof(digits), 0ULL};

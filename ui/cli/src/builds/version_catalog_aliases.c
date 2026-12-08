@@ -187,7 +187,7 @@ EMBED_INLINE int aliases_alloc(const VersionCatalogAliasesCtx *args)
     count = (count < CLI_VERSIONS_ALIASES) ? count : CLI_VERSIONS_ALIASES;
     const unsigned long long capacity =
         args->versions->parsed.used + (16ULL * count) + (2ULL * args->versions->parsed.items);
-    // the capacity is under CLI_VERSIONS_ALIASES_TEXT, so it fits an unsigned int
+    // the capacity is under CLI_VERSIONS_ALIASES_TEXT. Thus it fits an unsigned int
     aliases->capacity = (unsigned int)((capacity < CLI_VERSIONS_ALIASES_TEXT) ? capacity : CLI_VERSIONS_ALIASES_TEXT);
     aliases->alias =
         g_platform_guard->temporary_buf_alloc((count + 1ULL) * sizeof(CliVersionsAlias), g_cli_versions_owner);

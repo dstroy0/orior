@@ -128,7 +128,7 @@ unsigned int sass_machine_widen(SassMachine *machine, const char *architecture, 
     // Two things are wrong with a walk over all of it. First, it does not close near the 16384 forms that a machine
     // holds: the run ends in `refused` and reports nothing. Second, a form far out carries the operand bits of a chain
     // of unrelated forms. The PLOP3.LUT reading below is such a form: it decodes, and no operation can come from it.
-    // The bound is the measured field that the lane is short of. It is not a guess at how far is far enough
+    // The bound is the measured field that the lane is short of. No guess sets how far is far enough
     unsigned int done = 0u;
     while ((done < machine->forms) && (rounds < SASS_WIDEN_ROUNDS))
     {

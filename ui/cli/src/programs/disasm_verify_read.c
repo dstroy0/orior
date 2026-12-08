@@ -447,7 +447,7 @@ int cli_disasm_ghidra_read(const CliDisasmVerifySizeCfg *args)
     return found;
 }
 
-// One instruction's two spellings: LLVM's and Ghidra's, where they differ in characters alone
+// The two texts of one instruction: LLVM's and Ghidra's, where they differ in characters alone
 typedef struct
 {
     const char *llvm;

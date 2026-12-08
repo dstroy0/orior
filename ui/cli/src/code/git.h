@@ -90,7 +90,7 @@ typedef struct
     int located;
 } CliGitText;
 
-// the texts begun empty, for a list that held none before, or one released (git_run.c)
+// the texts begun empty, for a list that had none before, or one released (git_run.c)
 void cli_git_text_begin(const CliGitTextCfg *args);
 // `length` bytes of `from`, stored. The return is their place
 unsigned int cli_git_text_append(const CliGitTextCfg *args);
