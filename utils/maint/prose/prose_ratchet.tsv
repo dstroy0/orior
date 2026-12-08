@@ -605,7 +605,6 @@ utils/maint/data/salishan/extract/defects.py	6
 utils/maint/data/salishan/extract/draft_check.py	3
 utils/maint/data/salishan/extract/draft_oracle.py	5
 utils/maint/data/salishan/extract/escape_pua.py	1
-utils/maint/data/salishan/extract/finish.py	36
 utils/maint/data/salishan/extract/gap_census.py	3
 utils/maint/data/salishan/extract/gap_near.py	1
 utils/maint/data/salishan/extract/gap_of.py	1

@@ -2,17 +2,24 @@
 
 usage: python finish.py <stem>
 
-Reads <stem>.draft.tsv, written by paper_sift.py, and the closed corpus's finish/<stem>.py, the context a person read
-off the page: who and type for the names, places and languages the draft calls cited forms, rows to
-add (title, names, notations, symbol notes), and text to replace where the text layer broke a row.
+Reads <stem>.draft.tsv, which paper_sift.py writes. Also reads finish/<stem>.py of the closed corpus:
+the context that a person read off the page. That is the who and the type for the names, places and
+languages that the draft calls cited forms. Also rows to add (title, names, notations, symbol notes),
+and text to replace where the text layer broke a row.
 
-Generic steps, the same for every paper, after the rules a context file sets (WHO_RULES for whose a
-row is, TYPE_RULES for what it is):
-  - a note that is only the printed page number is dropped, and one the page number opens loses it
-  - a note opening with a footnote number moves to where "footnote N"
-  - a translation ending in a citation, a speaker tag or a bracketed label is split in two
-  - reference section notes become one reference row per entry
-  - cited form candidates are retained once per section
+Generic steps, the same for each paper, after the rules of a context file (WHO_RULES for the owner of
+a row, TYPE_RULES for its type):
+
+  - the step drops a note that is only the printed page number, and cuts the number off a note that
+    opens with one.
+
+  - a note that opens with a footnote number moves to the place of "footnote N".
+
+  - the step splits in two a translation that ends in a citation, a speaker tag or a bracketed label.
+
+  - reference section notes become one reference row per entry.
+
+  - the step keeps each cited form candidate once per section.
 """
 import importlib.util
 import os
@@ -23,14 +30,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from workdir import FINISH, ORACLES, WORK  # noqa: E402
 
-# What can close a translation's line: a source with its year, a speaker tag, a bracketed label,
-# or the text and lines a sentence comes from, (Sandro Botticelli: Primavera, lines 3–4), or the
-# code of a story and its line, (WSa.GE.357) or (MJJ 68), with a footnote mark after it.
-# A work in preparation is for its year, (Forbes et al. in prep.:HH: Before the people die).
-# A tag can open on what the speaker did, (volunteered HH) or (volunteered HH; accepted BS, JH) in
-# Hill and Matthewson. A disc recording and its time is for a source, (694 side 2,
-# 00:04:44.902 – 00:04:46.274) in the Joe Peter Chinook Transcription Project. A translation can
-# close on a straight quote, really full now.' (SF | KBG 15 Jun 2026) in Steiner and Matthewson.
+# What can close the line of a translation: a source with its year, a speaker tag, or a bracketed
+# label. Also the text and lines of the source of a sentence, as (Sandro Botticelli: Primavera,
+# lines 3–4). Also the code of a story and its line, as (WSa.GE.357) or (MJJ 68), with a footnote
+# mark after it. A work in preparation stands for its year, as (Forbes et al. in prep.:HH: Before
+# the people die).
+#
+# A tag can open on the act of the speaker, as (volunteered HH) or (volunteered HH; accepted BS, JH)
+# in Hill and Matthewson. In the Joe Peter Chinook Transcription Project a disc recording and its
+# time stand for a source: (694 side 2, 00:04:44.902 – 00:04:46.274). A translation can close on a
+# straight quote, as really full now.' (SF | KBG 15 Jun 2026) in Steiner and Matthewson.
 TRAILER = re.compile(r"^(.*?[’”.?!̓'])\s*((?:\[[^\]]*\]\s*)?\((?:vt|vf|sf|volunteered\b|accepted\b"
                      r"|\d+ side \d[^()]*"
                      r"|[A-Z][^()]*(?:\d{4}|in prep\.)[^()]*"
@@ -60,8 +69,8 @@ def main():
     context = load_context(stem)
     with open(os.path.join(WORK, stem + ".draft.tsv"), encoding="utf-8") as handle:
         rows = [line.rstrip("\n").split("\t") for line in handle][1:]
-    # A context that reads the rest of the paper off the page again retains the draft rows before
-    # that point, in Zenk the rows before §4, whose examples the text layer ran into the prose.
+    # A context that reads the rest of the paper off the page again keeps the draft rows before that
+    # point. In Zenk those are the rows before §4, whose examples the text layer ran into the prose.
     if getattr(context, "DRAFT_UNTIL", None) is not None:
         rows = rows[:context.DRAFT_UNTIL]
 
@@ -86,9 +95,9 @@ def main():
         at_example = re.match(r"^((?:§\S+ |footnote \S+ )?\([^)\s]+\))", where)
         return at_example.group(1) if at_example else ""
 
-    # Whose each example is, from its tag wherever it is, before or after a comment: (Name | VF)
-    # names the speaker first, and (SF | BP 22 May 2025) puts the elicitation code first and the
-    # speaker's initials after it.
+    # The owner of each example, from its tag wherever it is, before or after a comment. The tag
+    # (Name | VF) names the speaker first. The tag (SF | BP 22 May 2025) puts the elicitation code
+    # first, and the initials of the speaker after it.
     tag_names = {}
     for where, who, type, form, gloss in rows:
         example = example_of(where)
@@ -124,22 +133,22 @@ def main():
                 who = new_who
                 gloss = "%s, %s" % (gloss, rule_gloss) if rule_gloss else gloss
                 break
-        # A paper whose examples set a practical orthography over a phonemic line: the row holding
-        # a character only the phonemic alphabet has is the segmentation, and the row with none of
-        # them is the orthography, whatever the engine called it.
+        # A paper whose examples set a practical orthography over a phonemic line. The row with a
+        # character of the phonemic alphabet alone is the segmentation. The row with none of them is
+        # the orthography, whatever the engine called it.
         script = getattr(context, "TIER_SCRIPT", "")
         if script and where.startswith(("(", "§", "Table")) and " line " in where and \
                 type in ("transcription", "segmentation"):
             type = "segmentation" if any(one in script for one in form) else "transcription"
-        # A rule a person read off the page: the forms of these examples that match are this
-        # language's, the Salish analysis set beside a Dene word.
+        # A rule that a person read off the page. The forms of these examples that match belong to
+        # this language: the Salish analysis set beside a Dene word.
         for where_rule, type_rule, form_rule, rule_who, rule_gloss in getattr(context, "WHO_RULES", ()):
             if re.search(where_rule, where) and type == type_rule and re.search(form_rule, form):
                 who = rule_who
                 gloss = "%s, %s" % (gloss, rule_gloss) if rule_gloss else gloss
                 break
-        # A rule a person read off the page for what a row is: the lines of an example that hold a
-        # formula, λ⃗v.⃗v ∈ σ(α), are the author's denotation and not a tier of the language.
+        # A rule that a person read off the page for the type of a row. The lines of an example that
+        # hold a formula, as λ⃗v.⃗v ∈ σ(α), are the author's denotation, and not a tier of the language.
         for where_rule, type_rule, form_rule, new_type, new_who, rule_gloss in \
                 getattr(context, "TYPE_RULES", ()):
             if re.search(where_rule, where) and re.search(type_rule, type) and \
@@ -165,11 +174,11 @@ def main():
             if marker:
                 form = marker.group(1)
                 gloss = "%s, carries footnote %s, written here without its digit" % (gloss, marker.group(2))
-        # A tier word can carry the footnote mark itself, Indigenous-people7 or x̣ʷóx̣ʷstms8, where the
-        # paper has a footnote of that number. A gloss label puts its digits first, 3SG, and is left
-        # alone, and so is every orthography tier of a paper whose alphabet has a digit, Sḵwx̱wú7mesh.
-        # A tier whose own words write a digit as a character, s=7áts̓x or nká7=as in St’át’imcets, retains
-        # every digit it has, láti7 with them.
+        # A tier word can carry the footnote mark itself, as Indigenous-people7 or x̣ʷóx̣ʷstms8, where
+        # the paper has a footnote of that number. A gloss label puts its digits first, as 3SG, and the
+        # step leaves it alone. It also leaves each orthography tier of a paper whose alphabet has a
+        # digit, as Sḵwx̱wú7mesh. A tier whose own words write a digit as a character keeps each digit.
+        # Examples are s=7áts̓x, nká7=as and láti7 in St’át’imcets.
         own_digits = re.search(r"\d[^\W\d_]|[^\W\d_]\d[=\-]", form)
         if type == "gloss" or (type in ("transcription", "segmentation") and not digit_characters
                                and not own_digits):
@@ -213,8 +222,8 @@ def main():
                 gloss = "%s, carries footnote %s, written here without its digit" % (
                     gloss, " and ".join(marks))
         if where == "references" and type == "note":
-            # A line break inside an entry can end a note, Fieldwork DRAWL. URL: above its URL, and
-            # the URL joins the entry above it. So does a line saying where the work is found,
+            # A line break inside an entry can end a note, as Fieldwork DRAWL. URL: above its URL, and
+            # the URL joins the entry above it. So does a line that says where the work lives, as
             # Accessed via the Kinkade Collection under Kinkade 1989 in Davis and Nederveen.
             if out and out[-1][0] == "references" and out[-1][2] == "reference" and \
                     (form.startswith("http") or out[-1][3].endswith(":") or
@@ -222,9 +231,9 @@ def main():
                 form = out.pop()[3] + " " + form
             pieces = ENTRY.split(form)
             for number, entry in enumerate(pieces):
-                # A publisher and its place can look like an author and a name, GLSA, Amherst, MA.
-                # at the end of Matthewson and Todorovic 2018; a piece with no digit in it is the
-                # end of the entry before it.
+                # A publisher and its place can look like an author and a name. An example is GLSA,
+                # Amherst, MA. at the end of Matthewson and Todorovic 2018. A piece with no digit in
+                # it is the end of the entry before it.
                 if number and not re.search(r"\d", entry) and len(entry) < 40:
                     out[-1][3] += " " + entry.strip()
                     continue
@@ -241,7 +250,7 @@ def main():
                 type, who, gloss = context.FORMS[form]
             else:
                 gloss = gloss.replace("candidate, ", "")
-                # A root marked √ and an affix with its hyphen are named on their own.
+                # The step names on their own a root marked √ and an affix with its hyphen.
                 if form.startswith("√"):
                     type = "root"
                 # An optional segment can open one, (ʔa)kɬ-.
@@ -249,12 +258,12 @@ def main():
                     type = "cited affix"
         out.append([where, who, type, form, gloss])
 
-    # A row the text layer ran two things into, a display and the prose after it, [DepP DEP2 …] →
-    # monoclausal The second process..., is cut before the words that open the second. head and
-    # tail change the fields of each half, and None drops that half, which the context adds back
-    # whole where it belongs.
-    # Examples the page sets a word over its gloss, read off the page again where the engine ran
-    # them into the prose.
+    # A row into which the text layer ran two things: a display and the prose after it. An example
+    # is [DepP DEP2 …] → monoclausal The second process... The step cuts it before the words that
+    # open the second. The values head and tail change the fields of each half, and None drops that
+    # half, which the context adds back whole where it belongs.
+    # Examples where the page sets a word over its gloss, read off the page again where the engine
+    # ran them into the prose.
     import pairs
     pairs.apply(out, context, example_of)
     pairs.english(out, context, example_of)
@@ -265,10 +274,10 @@ def main():
     pairs.roots(out, context, example_of)
     pairs.words(out, context, example_of)
     pairs.wordlist(out, context, example_of)
-    # The rows read off the page again retain the footnote marks the page set on them, ‘Maybe.’8,
-    # EXCM19 or ♪ súwle ke teteʔ eʔsnúk̓ʷeʔ ♪11. The digit of a footnote the paper has comes off
+    # The rows read off the page again keep the footnote marks that the page set on them. Examples
+    # are ‘Maybe.’8, EXCM19 and ♪ súwle ke teteʔ eʔsnúk̓ʷeʔ ♪11. The digit of a footnote the paper has comes off
     # a word or a closing mark, and off a translation only at its end. A gloss label of one character
-    # and a digit, =D3 or =V2 in Kwak̕wala, retains it.
+    # and a digit, as =D3 or =V2 in Kwak̕wala, keeps it.
     for one in out:
         if not re.search(r"\bpairs\b", one[4]) or one[2] not in (
                 "transcription", "segmentation", "gloss", "translation"):
@@ -284,10 +293,11 @@ def main():
         if marks:
             one[4] = "%s, carries footnote %s, written here without its digit" % (
                 one[4], " and ".join(found.group(1) for found in marks))
-    # A comparative paper whose examples open on a code from its language key, (1) a. Lo čənúkʷ,
-    # b. Up čanúkʷ: the code names the language of the sub-example's form and gloss rows and is no
-    # part of the form, and the source the key gives the code is whose the translation is. A
-    # sub-example with no code of its own, (7a) ii., retains the language of the one before it.
+    # A comparative paper whose examples open on a code from its language key, as (1) a. Lo
+    # čənúkʷ, b. Up čanúkʷ. The code names the language of the form and gloss rows of the
+    # sub-example, and is no part of the form. The source that the key gives the code owns the
+    # translation. A sub-example with no code of its own, as (7a) ii., keeps the language of the one
+    # before it.
     codes = getattr(context, "CODES", {})
     if codes:
         pattern = re.compile(r"^((?:[ivx]+\.\s+)?)(%s)\s+(\S.*)$" % "|".join(
@@ -318,8 +328,8 @@ def main():
             elif language and one[2] not in ("translation", "citation", "note", "speaker comment"):
                 one[2] = "gloss"
                 one[1] = language
-    # Rows a pattern names, where, type and form each a regex, as the words of a story the engine
-    # offered one by one where a row holds the whole passage.
+    # Rows that a pattern names, with where, type and form each a regex. An example is the words of a
+    # story that the engine offered one by one, where a row holds the whole passage.
     for where_rule, type_rule, form_rule in getattr(context, "REMOVE_IF", ()):
         out = [one for one in out if not (re.search(where_rule, one[0]) and re.search(type_rule, one[2])
                                           and re.search(form_rule, one[3]))]
@@ -329,8 +339,9 @@ def main():
         for one in out:
             if re.search(where_rule, one[0]) and re.search(type_rule, one[2]):
                 one[0] = new_where
-    # A run of rows moved to another where, from the row holding the first form to the row holding
-    # the last: the cells of a table the engine offered as the section's cited forms.
+    # A run of rows moved to another where, from the row with the first form to the row with the
+    # last. An example is the cells of a table that the engine offered as the cited forms of the
+    # section.
     for where, first, last, new_where in getattr(context, "RANGE_WHERE", ()):
         start = next((at for at, one in enumerate(out) if one[0] == where and one[3] == first), None)
         end = next((at for at, one in enumerate(out) if start is not None and at >= start
@@ -340,16 +351,16 @@ def main():
         for one in out[start:end + 1]:
             if one[0] == where:
                 one[0] = new_where
-    # The language of the examples a where pattern names, given to their language rows: a paper
-    # comparing languages, each example headed or introduced by the language it is from.
+    # The language of the examples that a where pattern names, given to their language rows. That fits
+    # a paper that compares languages, with each example under the name of its language.
     for where_rule, language in getattr(context, "LANG_WHERE", ()):
         for one in out:
             if re.search(where_rule, one[0]) and one[2] in (
                     "transcription", "segmentation", "gloss", "phonemic", "practical orthography", "phonetic", "underlying", "surface",
                     "cited form", "cited affix"):
                 one[1] = language
-    # A who that is the initials of the speakers and the tag of the session, BP/KBG | sf | 09.29.2022,
-    # written out as the speakers' names, the tag retained in the gloss.
+    # A who that is the initials of the speakers and the tag of the session, as BP/KBG | sf |
+    # 09.29.2022. The step writes it out as the names of the speakers, and keeps the tag in the gloss.
     initials = getattr(context, "INITIALS", {})
     for one in out:
         tagged = re.match(r"^([A-Z]{2,3}(?:/[A-Z]{2,3})*)(\s*\|.*)?$", one[1])
@@ -358,7 +369,7 @@ def main():
             one[4] = "%s, %s" % (one[4], one[1]) if one[4] else one[1]
             one[1] = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
     # A conversation opens each turn on its speaker's initials, (1) KBG: xwúy̓ nke ʔiƛ̓ʔiƛ̓tis. The
-    # initials are parted from the line as a citation row of that speaker.
+    # step parts the initials from the line as a citation row of that speaker.
     if getattr(context, "TURNS", False):
         turned = []
         for one in out:
@@ -370,9 +381,9 @@ def main():
                 one[3] = turn.group(2)
             turned.append(one)
         out[:] = turned
-    # A translation or comment printed with its source in parentheses at its right, ‘The man is
-    # strong.’ (Delphine Derickson Armstrong), parted into the row and a citation row; the speakers
-    # the sources of an example name by their full names are whose its translations and comments are.
+    # A translation or comment printed with its source in parentheses at its right, as ‘The man is
+    # strong.’ (Delphine Derickson Armstrong). The step parts it into the row and a citation row. The
+    # translations and comments of an example belong to the speakers that its sources name in full.
     speakers = getattr(context, "SOURCE_SPEAKERS", ())
     if speakers:
         parted = []
@@ -435,8 +446,8 @@ def main():
                     and (one[1] in (context.AUTHORS, "sf", "vf", "Consultant", "Consultant’s")
                          or re.match(r"^[A-Z][A-Za-z]{1,3}[. ]\d", one[1])):
                 one[1] = speakers[example.group(1)]
-    # Sub-examples a single tag or source closes, (28a) to (28e) and (DL.10.22) under the last: a
-    # translation still the authors' takes the one who its siblings give theirs.
+    # Sub-examples that a single tag or source closes, as (28a) to (28e) and (DL.10.22) under the
+    # last. A translation still marked as the authors' takes the who of its siblings.
     if getattr(context, "SIBLINGS", False):
         def set_of(where):
             within = re.match(r"^((?:§\S+ |footnote \S+ )?\(\d+)[a-z]\)", where)
@@ -462,7 +473,7 @@ def main():
                 current = None
             elif current and one[0].startswith("§") and one[2] in ("cited form", "cited affix"):
                 one[1] = current
-    # A note of the prose that follows an example row straight on is that example's next line: the
+    # A note of the prose straight after an example row is the next line of that example. It is the
     # English of an interlinear text whose free translation the engine left in the section.
     for where_rule, new_type in getattr(context, "ABSORB", ()):
         for at in range(1, len(out)):
@@ -471,8 +482,8 @@ def main():
             if line and one[2] == "note" and re.search(where_rule, one[0]):
                 one[0] = "%s line %d" % (line.group(1), int(line.group(2)) + 1)
                 one[2] = new_type
-    # A type given by pattern after the moves above, the phonemic cells of a table so moved, and a
-    # who with it where the rule names one.
+    # A type by pattern after the moves above, as for the phonemic cells of a table that moved. Also
+    # a who with it, where the rule names one.
     for rule in getattr(context, "RETYPE", ()):
         where_rule, type_rule, form_rule, new_type = rule[:4]
         for one in out:
@@ -522,8 +533,9 @@ def main():
                     at = index + 1
         out.insert(at, list(row))
     # A form ending in ... names a long row by its opening words here too.
-    # A paragraph the engine broke, a reference list cut at a year that opens a line, (2006), joined
-    # again: the second row's form goes on after the first's, and the second row goes.
+    # A paragraph that the engine broke, joined again. An example is a reference list cut at a year
+    # that opens a line, (2006). The form of the second row goes on after the form of the first, and
+    # the second row goes.
     def named(one, where, form):
         return one[0] == where and (one[3] == form or (form.endswith("...") and one[3].startswith(form[:-3])))
 
