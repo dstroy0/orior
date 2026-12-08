@@ -1,11 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// klang.h: a block of another language in a file, `__<lang>__(` its text `)__<lang>__` (klang.oracle.tsv). A file is
-// read in the language its extension names; a block passes the text inside it to the parser of the language it names,
-// and that language's rules govern everything inside it. `)__<lang>__` has no other use than to end the block, so the
-// block's end is found by it alone, whatever the text inside contains; a block of a language inside a block of the same
-// language is counted, each `__<lang>__(` against each `)__<lang>__`. Plain C, every function inline, so that every
-// reader, the engine's among them, implements the one rule
+// klang.h: a block of another language in a file, `__<lang>__(` its text `)__<lang>__` (klang.oracle.tsv). The parser
+// reads a file in the language that its extension names. A block passes the text inside it to the parser of the
+// language that it names, and its rules govern all inside it. `)__<lang>__` has no use but the end of
+// the block. Only it finds the end of the block, whatever the text inside holds.
+//
+// The count of a block of a language inside a block of the same language matches each `__<lang>__(` against each
+// `)__<lang>__`. Plain C, with each function inline, because each reader, the engine's among them, must implement the
+// one rule
 #ifndef KLANG_H
 #define KLANG_H
 
