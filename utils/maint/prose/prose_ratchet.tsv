@@ -752,7 +752,7 @@ utils/maint/signing/manifest.tsv	1
 utils/maint/signing/sign.ps1	8
 utils/maint/signing/verify.py	22
 utils/maint/source/codemask.py	2
-utils/maint/source/dedup.py	40
+utils/maint/source/dedup.py	1
 utils/maint/source/readclean.py	35
 utils/maint/source/same_code.py	6
 utils/maint/source/src2png.py	5
