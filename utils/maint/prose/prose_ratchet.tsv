@@ -425,7 +425,6 @@ includes/codecs/zip/zip_crc_tables.h	2
 includes/compositor/atlas.c	1
 includes/compositor/atlas_internal.h	1
 includes/compositor/compositor.c	2
-includes/coverage/coverage.c	5
 includes/coverage/coverage.h	2
 includes/exact_types/integers/exact_integer_hash.c	2
 includes/file_defs/kernel_blob/forms_blob.h	1
@@ -506,7 +505,6 @@ includes/regexp/regexp_match_internal.h	1
 includes/regexp/regexp_read.c	3
 includes/regexp/regexp_walk.c	1
 includes/window/base.h	3
-includes/window/busy.c	4
 includes/window/button.c	1
 includes/window/button.h	2
 includes/window/controls.c	1
@@ -514,7 +512,6 @@ includes/window/controls.h	1
 includes/window/dialog.c	1
 includes/window/dialog.h	1
 includes/window/docks.c	1
-includes/window/glyphs.c	4
 includes/window/glyphs.h	1
 includes/window/icons.h	2
 includes/window/panel.c	1
@@ -589,7 +586,6 @@ ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1
 ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/databases/db.h	1
-ui/cli/src/databases/db_children.c	4
 ui/cli/src/debug/debug.h	1
 ui/cli/src/debug/debug_start.h	1
 ui/cli/src/editor/document.h	1

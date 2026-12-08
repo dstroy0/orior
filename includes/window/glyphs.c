@@ -1,14 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// glyphs.c: the window's text. A face's file is read whole through the caller's faces into its segment of the block and
-// its character map saved after it; a glyph is outlined at its pixel size, measured, rasterized as coverage in a cell
-// of its own size and saved as bytes in a entry found by its key, every entry let go together as they fill; a glyph in
-// a color is a cell of lanes positioned for the one blend, saved the same way, which the text is drawn through
+// glyphs.c: the text of the window. The call reads the whole file of a face through the caller's faces into its
+// segment of the block. Its character map goes after it. The call outlines a glyph at its pixel size, measures it, and
+// rasterizes it as coverage in a cell of its own size. It saves the glyph as bytes in an entry that its key finds, and
+// lets all entries go together as they fill. A color glyph is a cell of lanes laid out for the one blend, saved the
+// same way, and the text draws through it
 #include "glyphs.h"
 
+#include "../arith/arith.h"
 #include "block.h"
 #include "memoria_operor/memoria_operor.h"
-#include "../arith/arith.h"
 
 #include "../utf8/utf8.h"
 
@@ -46,7 +47,7 @@ EMBED_INLINE int glyphs_face_read(const GlyphsCtx *args)
     const unsigned long long ranges_bytes = (unsigned long long)FONT_RANGES * sizeof(unsigned int[3]);
     const unsigned long long data_bytes = (size + GLYPHS_FILE_SLACK + 7ULL) & ~7ULL;
     unsigned char *const data = EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_FACES,
-                                          .segment = args->face, .bytes = data_bytes + ranges_bytes);
+                                           .segment = args->face, .bytes = data_bytes + ranges_bytes);
     unsigned int (*const ranges)[3] = (unsigned int (*)[3])(void *)EMBED_CALL(
         gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_WORK, .bytes = ranges_bytes);
     if ((data == NULL) || (ranges == NULL) || !args->glyphs->faces->read(args->face, data, size))
@@ -410,8 +411,7 @@ EMBED_INLINE unsigned int glyphs_lift(const GlyphsCtx *args)
         for (unsigned int at = 0u; at < 256u; at += 1u)
         {
             // a share from 0 to 1 raised and scaled to 255, rounded, is a byte
-            s_lifted[at] =
-                (unsigned char)((arith_pow_f32((float)at / 255.0f, 1.0f / GUI_TEXT_GAMMA) * 255.0f) + 0.5f);
+            s_lifted[at] = (unsigned char)((arith_pow_f32((float)at / 255.0f, 1.0f / GUI_TEXT_GAMMA) * 255.0f) + 0.5f);
         }
         s_lifted_created = 1;
     }
@@ -439,8 +439,9 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
     // the coverage floats and the edges' scratch lie in the glyphs' work part of the block, one glyph's at a time
     const unsigned long long scratch_bytes =
         EMBED_CALL(font_contours.bytes, FontContoursCfg, .contours = args->glyphs_read->contours);
-    float *const floats = (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_WORK,
-                                                     .bytes = (capacity * sizeof(*floats)) + scratch_bytes);
+    float *const floats =
+        (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_WORK,
+                                    .bytes = (capacity * sizeof(*floats)) + scratch_bytes);
     // the cover comes from the masks ring. Where the ring has no room for it, the call first empties the ring, as it
     // empties the cache of its entries
     unsigned char *cover = EMBED_CALL(gui_block_part.take, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_MASKS,
@@ -456,9 +457,8 @@ EMBED_INLINE int glyphs_rasterize(const GlyphsCtx *args)
         return 0;
     }
     FontMask drawn;
-    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours,
-               .mask_bits = &drawn, .cover = floats, .capacity = capacity, .scratch = floats + capacity,
-               .scratch_bytes = scratch_bytes);
+    EMBED_CALL(font_contours.rasterize, FontContoursCfg, .contours = args->glyphs_read->contours, .mask_bits = &drawn,
+               .cover = floats, .capacity = capacity, .scratch = floats + capacity, .scratch_bytes = scratch_bytes);
     for (unsigned long long at = 0ULL; at < (drawn.width * drawn.height); at += 1ULL)
     {
         // a coverage from 0 to 1 by 255, rounded, is a byte
@@ -480,8 +480,7 @@ static void glyphs_found(GuiGlyphs *glyphs, unsigned int face, unsigned int char
                          unsigned int *glyph_out)
 {
     unsigned int had = EMBED_CALL(gui_glyphs_face.face_had, GuiGlyphsFaceCfg, .glyphs_read = glyphs, .face = face);
-    unsigned int glyph =
-        EMBED_CALL(font_character.glyph, FontCfg, .font = &glyphs->face[had], .character = character);
+    unsigned int glyph = EMBED_CALL(font_character.glyph, FontCfg, .font = &glyphs->face[had], .character = character);
     if ((glyph == 0u) && (character > 0x20u) && (had != GUI_FACE_SYMBOL) &&
         EMBED_CALL(glyphs_symbol_read, GlyphsCtx, .glyphs = glyphs))
     {
@@ -546,9 +545,9 @@ embed_u32 gui_glyph_bake(const GuiGlyphsBakeCfg *args)
 {
     GuiGlyphs *const glyphs = args->glyphs;
     const unsigned int phase = args->phase & 3u;
-    const embed_u32 found = EMBED_CALL(gui_compositor_atlas.find, GuiCompositorGlyphFindCfg,
-                                       .compositor_read = args->compositor, .face = args->face, .size = args->size,
-                                       .glyph = args->character, .phase = phase);
+    const embed_u32 found =
+        EMBED_CALL(gui_compositor_atlas.find, GuiCompositorGlyphFindCfg, .compositor_read = args->compositor,
+                   .face = args->face, .size = args->size, .glyph = args->character, .phase = phase);
     if (found != GUI_COMPOSITOR_NO_GLYPH)
     {
         return found;
@@ -580,11 +579,13 @@ embed_u32 gui_glyph_bake(const GuiGlyphsBakeCfg *args)
     }
     const unsigned long long pixels = measured.width * measured.height;
     const unsigned long long capacity = pixels + 4ULL;
-    const unsigned long long scratch_bytes = EMBED_CALL(font_contours.bytes, FontContoursCfg, .contours = glyphs->contours);
+    const unsigned long long scratch_bytes =
+        EMBED_CALL(font_contours.bytes, FontContoursCfg, .contours = glyphs->contours);
     // the coverage floats, the edges' scratch and the coverage bytes lie in the glyphs' work part, one glyph's at a
     // time
-    float *const floats = (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_WORK,
-                                                     .bytes = (capacity * sizeof(*floats)) + scratch_bytes + pixels);
+    float *const floats =
+        (float *)(void *)EMBED_CALL(gui_block_part.span, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_WORK,
+                                    .bytes = (capacity * sizeof(*floats)) + scratch_bytes + pixels);
     if (floats == NULL)
     {
         return GUI_COMPOSITOR_NO_GLYPH;
@@ -672,8 +673,9 @@ static const GuiGlyphCell *glyphs_cell_init(const GlyphsCtx *args)
     GuiGlyphCell made;
     memor.set(&(MemoriaCfg){.dst = &made, .val = 0, .bytes = sizeof(made)});
     GuiGlyphCell *const cell = &made;
-    const GuiMask *const mask_bits = EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = glyphs,
-                                                .face = had, .character = character, .size = size, .advance = advance);
+    const GuiMask *const mask_bits =
+        EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = glyphs, .face = had,
+                   .character = character, .size = size, .advance = advance);
     if (mask_bits == NULL)
     {
         return NULL;
@@ -695,9 +697,9 @@ static const GuiGlyphCell *glyphs_cell_init(const GlyphsCtx *args)
     {
         // the lanes come from the cells ring. Where the ring has no room for them, the call first empties the ring, as
         // it empties the cache of its cells. This cell is not among them yet
-        cell->red_blue = (unsigned int *)(void *)EMBED_CALL(gui_block_part.take, GuiBlockPartCfg,
-                                                            .part = GUI_BLOCK_GLYPH_CELLS, .cursor = &glyphs->cells_used,
-                                                            .bytes = 3ULL * pixels * sizeof(unsigned int));
+        cell->red_blue = (unsigned int *)(void *)EMBED_CALL(
+            gui_block_part.take, GuiBlockPartCfg, .part = GUI_BLOCK_GLYPH_CELLS, .cursor = &glyphs->cells_used,
+            .bytes = 3ULL * pixels * sizeof(unsigned int));
         if (cell->red_blue == NULL)
         {
             EMBED_CALL(glyphs_cells_clear, GlyphsCtx, .glyphs = glyphs);
@@ -816,7 +818,7 @@ float gui_text_draw(const GuiGlyphsFaceSizeCfg *args)
     {
         unsigned long long consumed = 0ULL;
         const unsigned int character = EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = args->text,
-                                               .size = args->length, .at = at, .length = &consumed);
+                                                  .size = args->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
         float advance = 0.0f;
         const GuiGlyphCell *const cell = EMBED_CALL(gui_glyphs_face_character.glyph_cell, GuiGlyphsFaceLetterCfg,
@@ -841,7 +843,7 @@ float gui_text_width(const GuiGlyphsFaceSizeCfg *args)
     {
         unsigned long long consumed = 0ULL;
         const unsigned int character = EMBED_CALL(utf8_at.character, Utf8AtCfg, .text = args->text,
-                                               .size = args->length, .at = at, .length = &consumed);
+                                                  .size = args->length, .at = at, .length = &consumed);
         at += (consumed != 0ULL) ? consumed : 1ULL;
         float advance = 0.0f;
         (void)EMBED_CALL(gui_glyphs_face_character.glyph, GuiGlyphsFaceLetterCfg, .glyphs = args->glyphs,

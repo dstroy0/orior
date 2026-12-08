@@ -1,13 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// coverage.c: the one rasterizer. All numbers are 16.16 fixed point. The edges are in a structure of arrays. The walk
-// takes the cover tile by tile, in x and y order. Inside a tile it takes the 16 pixels in Morton order. Each pixel maps
-// back into the outline's space, P' = M^-1 * P, as two lanes of one 64-bit word: v' in the high lane and u' in the low
-// lane. A pixel's share is the sum over the edges of d * H(u'). Here d is the signed height of the edge in the pixel's
-// row, and H is the mean of clamp(u' - x, 0, 1) over that part of the edge. This sum is the area each edge leaves to
-// its right in the row, so it gives the nonzero rule. Each tile tests each edge once. An edge wholly left of the tile
-// adds one number to each row. An edge wholly right of the tile adds nothing. Only an edge that crosses the tile goes
-// to each pixel
+// coverage.c: the one rasterizer. Each number is in 16.16 fixed point. The edges are in a structure of arrays. The
+// walk takes the cover tile by tile, in x and y order. Inside a tile it takes the 16 pixels in Morton order.
+//
+// Each pixel maps back into the space of the outline, P' = M^-1 * P, as two lanes of one 64-bit word. The high lane
+// holds v' and the low lane u'. The share of a pixel is the sum over the edges of d * H(u'). Here d is the signed
+// height of the edge in the row of the pixel. H is the mean of clamp(u' - x, 0, 1) over that part of the edge. This sum
+// is the area that each edge leaves to its right in the row, and thus it gives the nonzero rule.
+//
+// Each tile tests each edge once. An edge wholly left of the tile adds one number to each row. An edge wholly right of
+// the tile adds nothing. Only an edge that crosses the tile goes to each pixel
 #include "coverage.h"
 #include "../arith/arith.h"
 

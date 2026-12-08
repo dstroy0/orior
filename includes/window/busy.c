@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// busy.c: the busy circle. Its pictures are made in integers from the turn's table as it comes, a whole swirl in one
-// cell, and nothing is worked out for a frame: a stage is read by the clock's bits and positioned by the raster's one
-// blend, over the pixels saved from under the circle
+// busy.c: the busy circle. The call makes its pictures in integers from the table of the turn as it comes, a whole
+// swirl in one cell. A frame works nothing out. The bits of the clock pick a stage, and the one blend of the raster
+// puts it over the pixels saved from under the circle
 #include "busy.h"
 
 #include "memoria_operor/memoria_operor.h"

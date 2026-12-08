@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // db_children.c: the schema that a connection reads on its own link, a level at a time. That is the schemas or
 // databases at the top, and a schema's tables, views and routines under it. Also a table's columns, indexes, keys and
-// triggers under it, each as the catalogue of its database names them
+// triggers under it, each as the catalog of its database names them
 #include "../text/text.h"
 #include "db_internal.h"
 #include "sql.h"
@@ -27,7 +27,7 @@ typedef struct
     unsigned int count;
     CliDbChildren children;
 } CliDbLevel;
-// how the call writes a row of a catalogue's answer: a schema or a database at the top, or an object of a schema. Also
+// how the call writes a row of a catalog's answer: a schema or a database at the top, or an object of a schema. Also
 // a column of PostgreSQL's, MySQL's or SQLite's, and an index, a key or a trigger with its definition. Last, SQLite's
 // foreign key
 enum
@@ -165,7 +165,7 @@ EMBED_INLINE void children_node(const DbChildrenCtx *args)
     args->children->written += 1u;
 }
 
-// a row of a catalogue's answer written as the level's node
+// a row of a catalog's answer written as the level's node
 static int children_row(const CliDbRowCfg *args)
 {
     const CliDbValue *values = args->values;
@@ -289,7 +289,7 @@ static int children_row(const CliDbRowCfg *args)
     return 1;
 }
 
-// a question run against the catalogue, its rows written as `how`, of `type` where each row does not name its own
+// a question run against the catalog, its rows written as `how`, of `type` where each row does not name its own
 EMBED_INLINE int children_query(const DbChildrenCtx *args)
 {
     CliDbLink *link = args->link;
