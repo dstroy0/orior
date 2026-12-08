@@ -557,7 +557,7 @@ utils/maint/data/fetch/wals_fetch.py	12
 utils/maint/data/fetch/wiki_probe.py	9
 utils/maint/data/salishan/corpus_purity.py	16
 utils/maint/data/salishan/corpus_script_extraction/case_delta.py	10
-utils/maint/data/salishan/corpus_script_extraction/coverage_check.py	55
+utils/maint/data/salishan/corpus_script_extraction/coverage_check.py	1
 utils/maint/data/salishan/corpus_script_extraction/extract_alexander_davis.py	26
 utils/maint/data/salishan/corpus_script_extraction/extract_garcia.py	54
 utils/maint/data/salishan/corpus_script_extraction/extract_hall_ctr.py	31
