@@ -686,7 +686,7 @@ utils/maint/prose/docs_check/bans_register.py	34
 utils/maint/prose/docs_check/bans_shapes.py	5
 utils/maint/prose/docs_check/bans_words.py	3
 utils/maint/prose/docs_check/changed.py	13
-utils/maint/prose/docs_check/context.py	37
+utils/maint/prose/docs_check/context.py	2
 utils/maint/prose/docs_check/fixes.py	29
 utils/maint/prose/docs_check/generated.py	10
 utils/maint/prose/docs_check/grammar.py	9
