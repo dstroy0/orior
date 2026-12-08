@@ -6,3 +6,4 @@ import LuminanceCeiling.Refinement
 import LuminanceCeiling.ColorCheck
 import LuminanceCeiling.Cordic
 import LuminanceCeiling.CordicAngle
+import LuminanceCeiling.GainNear
