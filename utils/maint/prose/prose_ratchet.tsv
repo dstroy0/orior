@@ -587,7 +587,6 @@ utils/maint/data/salishan/corpus_script_extraction/pdf_fonts.py	6
 utils/maint/data/salishan/corpus_script_extraction/repairs.py	29
 utils/maint/data/salishan/corpus_script_extraction/salish_corpus.py	26
 utils/maint/data/salishan/corpus_script_extraction/salish_extract_all.py	11
-utils/maint/data/salishan/corpus_script_extraction/salish_marking.py	50
 utils/maint/data/salishan/corpus_script_extraction/salish_purity.py	19
 utils/maint/data/salishan/corpus_script_extraction/salish_unsorted.py	28
 utils/maint/data/salishan/corpus_script_extraction/space_repair.py	22
