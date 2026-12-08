@@ -707,7 +707,6 @@ utils/maint/prose/docs_check/oracle.py	29
 utils/maint/prose/docs_check/plain.py	20
 utils/maint/prose/docs_check/printed.py	21
 utils/maint/prose/docs_check/prose.py	38
-utils/maint/prose/docs_check/punctuation.py	49
 utils/maint/prose/docs_check/quoting.py	44
 utils/maint/prose/docs_check/rate.py	22
 utils/maint/prose/docs_check/readings.py	16
