@@ -2,32 +2,33 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# The word web: every form the hand extractions hold, joined to the forms it is related to.
+# The word web: each form of the hand extractions, joined to its related forms.
 #
 #   Usage:  python maint/data/salishan/word_web/word_web.py
 #           from word_web import web, concept_profile
 #
-# The orior squashes text to a distribution over byte pairs and asks how far two of those
-# distributions are apart. That works and it needs no per-language term, but it is the page as
-# bytes: it cannot see that cítxʷ and citxw are the same word written twice, and it cannot see that
-# a Nuxalk word and a Lushootseed word mean the same thing.
+# The orior squashes text to a distribution over byte pairs, and asks how far two of those
+# distributions are apart. That works and needs no per-language term. But it is the page as bytes:
+# it cannot see that cítxʷ and citxw are the same word written twice. It cannot see that a Nuxalk
+# word and a Lushootseed word mean the same thing.
 #
-# The web carries that. It has three types of edge and each is measured off the extraction
-# instead of listed by hand:
+# The web carries that. It has three types of edge, and the run measures each off the extraction,
+# with no list by hand:
 #
 #   concept    two forms whose glosses share a content word. This is the edge that crosses
-#              orthographies and dialects, because a concept is the only thing both papers wrote in
-#              English. It turns an anchor into a concept expressed as a distribution instead of
-#              a bag of characters.
-#   shape      two forms of one language sharing a leading or trailing run of at least SHAPE_RUN
-#              characters. Salish morphology is heavily affixed and reduplicating. A shared run
-#              is usually a shared root or a shared affix. It is a measurement instead of a parse.
-#   context    two forms written in the same section of the same paper by the same speaker. Words
-#              that turn up together in one telling are related by that telling.
+#              orthographies and dialects, because the English gloss is what both papers share.
+#              It turns an anchor into a concept as a distribution, and not a bag of characters.
 #
-# The web is per language and is written to build/corpora/<language>.web.tsv. Nothing here decides
-# what a language is: the who column of the extraction says, and where it says northern or southern,
-# the paper said so.
+#   shape      two forms of one language that share a leading or trailing run of at least
+#              SHAPE_RUN characters. Salish morphology has many affixes and much reduplication. A
+#              shared run is usually a shared root or a shared affix. It is a measurement, and not
+#              a parse.
+#
+#   context    two forms in the same section of the same paper by the same speaker. Words that
+#              turn up together in one story relate through that story.
+#
+# The web is per language, in build/corpora/<language>.web.tsv. Nothing here decides what a language
+# is: the who column of the extraction says. Where it says northern or southern, the paper said so.
 
 import collections
 import glob
@@ -109,9 +110,9 @@ CORPORA = os.path.join(ROOT, "build", "corpora")
 # that a shared run is a morpheme and short enough to catch the short roots.
 SHAPE_RUN = 4
 
-# English function words carry no concept. A gloss sharing one of these with another gloss is not
-# two forms meaning the same thing. This is the entire list and it is English instead of Salish:
-# nothing here is a claim about any of the languages being extracted.
+# English function words carry no concept. A gloss that shares one of these with another gloss does
+# not make two forms mean the same thing. This is the entire list, and it is English and not Salish:
+# nothing here is a claim about any of the languages of the extraction.
 EMPTY = frozenset(
     (
         "a",
@@ -179,11 +180,11 @@ EMPTY = frozenset(
 
 
 def tables():
-    """Every hand extraction on disk, as (stem, marks, rows).
+    """Each hand extraction on disk, as (stem, marks, rows).
 
-    papers.py is the table saying which extraction goes with which paper and what that paper
-    writes its language with. Reading it here retains the web on the same list the checks grade
-    against, and a paper cannot be in the web and outside the checks.
+    The table papers.py says which extraction goes with which paper, and the alphabet of the language
+    of that paper. A read of it here keeps the web on the list that the checks grade against. A paper
+    cannot be in the web and outside the checks.
     """
     held = []
     for name, stem, record, repair, marks, _line_joins in EVERY:
@@ -197,9 +198,9 @@ def tables():
                     continue
                 if not line.strip():
                     continue
-                # A row whose gloss is empty is written with no trailing tab. It arrives as four
-                # fields. That is the majority of them: 1401 of Lyon's 1417. Requiring five dropped every
-                # one and left the web reading sixteen rows of that paper.
+                # A row with an empty gloss has no trailing tab. It arrives as four fields. That is
+                # the majority of them: 1401 of Lyon's 1417. A rule of five fields dropped each one,
+                # and left the web with sixteen rows of that paper.
                 parts = line.rstrip("\n").split("\t")
                 if len(parts) == 4:
                     parts.append("")
@@ -232,15 +233,14 @@ def shapes(form):
 
 
 def web(rows, marks, language):
-    """One language's web: its forms, and the three types of edge joining them.
+    """The web of one language: its forms, and the three types of edge that join them.
 
-    Returns (forms, edges). forms is the distinct language forms, edges is a Counter keyed by the
-    joined pair and the type of edge, the thing a distribution gets taken over.
+    Returns (forms, edges). The forms are the distinct language forms. The edges are a Counter keyed by
+    the joined pair and the type of edge, the thing that a distribution covers.
 
-    A row's form is retained only where it is language under this paper's alphabet. The type column is
-    not consulted: a title and a transcription are told apart by whether the marks are in them,
-    the same test the checks use. The web cannot drift from what the checks call
-    language.
+    The call keeps the form of a row only where it is language under the alphabet of this paper. It
+    does not consult the type column. The marks tell a title from a transcription, the same test as
+    the checks use. The web cannot drift from what the checks call language.
     """
     forms = []
     by_concept = collections.defaultdict(set)
@@ -267,8 +267,8 @@ def web(rows, marks, language):
         for key, members in table.items():
             held = sorted(members)
             # A group of n forms is n*(n-1)/2 edges, and one section of a story can hold a hundred
-            # forms. The context groups are capped, which retains a single long section from
-            # outweighing every concept edge in the language.
+            # forms. The context groups have a cap, which keeps a single long section below the
+            # weight of the concept edges in the language.
             if (type == "context") and (len(held) > 24):
                 continue
             for first in range(len(held)):
@@ -278,11 +278,11 @@ def web(rows, marks, language):
 
 
 def concept_profile(edges):
-    """The web as a distribution, which the sift can be passed in place of byte pairs.
+    """The web as a distribution, which the sift can take in place of byte pairs.
 
-    Keyed on the concept and shape edges only. The context edges are a fact about one paper's
-    sections and do not transfer to a page nobody read. They are in the web for reading and
-    out of the profile for matching.
+    Keyed on the concept and shape edges only. The context edges are a fact about the sections of one
+    paper, and do not transfer to a page that nobody read. They are in the web for a reader, and out of
+    the profile for a match.
     """
     counts = collections.Counter()
     for (first, second, type), seen in edges.items():
@@ -295,12 +295,12 @@ def concept_profile(edges):
 
 
 def by_language():
-    """Every extraction's rows regrouped under the language its who column names.
+    """The rows of each extraction, grouped again under the language that its who column names.
 
-    A paper whose who column says northern and southern is two languages here, because the paper
-    says its forms are. The dialect border is not being discovered at this step and is not
-    being guessed at: it is being read off the extraction. Anything measured against it later is
-    measured against a label that came from the paper.
+    A paper whose who column says northern and southern is two languages here, because the paper says
+    that its forms are. This step does not discover the dialect border, and does not guess at it: it
+    reads it off the extraction. A later measurement against it is a measurement against a label from
+    the paper.
     """
     held = collections.defaultdict(list)
     marks = {}
