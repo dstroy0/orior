@@ -646,7 +646,6 @@ utils/maint/data/salishan/hand_extraction/papers.py	22
 utils/maint/data/salishan/hand_extraction/pure_corpus_index.py	10
 utils/maint/data/salishan/hand_extraction/tsv_tidy.py	6
 utils/maint/data/salishan/instrument_figures.py	22
-utils/maint/data/salishan/orior_algorithmic_extraction/boundary_check.py	1
 utils/maint/data/salishan/orior_algorithmic_extraction/corpus_admit.py	10
 utils/maint/data/salishan/orior_algorithmic_extraction/corpus_growth.py	8
 utils/maint/data/salishan/orior_algorithmic_extraction/language_check.py	19

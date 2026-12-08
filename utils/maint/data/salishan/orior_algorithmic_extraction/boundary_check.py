@@ -24,7 +24,7 @@
 # Section 3 of the method resolves at 6707 bytes. The northern forms are about a thousand bytes all
 # together, three orders below that. The byte pair distribution cannot answer this question at all,
 # and says so. The web can. A shape edge is a shared leading or trailing run of four characters, and
-# stress and vowel differences between the two varieties land in those runs. The run
+# the stress and vowel differences of the two varieties land there. The run
 # measures both, and the gap between them is the point.
 
 import collections
