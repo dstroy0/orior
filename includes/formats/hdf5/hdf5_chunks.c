@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// hdf5_chunks.c: decoding and placing chunks
+// hdf5_chunks.c: the decode and the place of chunks
 #include "../../platform/platform.h"
 #include "embed_types.h"
 #include "hdf5_internal.h"

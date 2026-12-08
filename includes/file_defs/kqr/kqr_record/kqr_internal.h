@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kqr_internal.h: what the modules of R, the .kqr's reader and writer, share: its includes, the bounds of the record,
-// the answers' names, and the functions one module reads from another (kqr.h)
+// kqr_internal.h: what the modules of R, the reader and writer of the .kqr, share. Its includes, the bounds of the
+// record, the names of the answers, and the functions that one module reads from another (kqr.h)
 #ifndef KQR_INTERNAL_H
 #define KQR_INTERNAL_H
 

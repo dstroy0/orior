@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// krep_records_internal.h: what the modules of the k-file of records share: its includes, the bounds of a number and a
-// row, the rows gathered from a run, and the functions one module reads from another (krep_records.h)
+// krep_records_internal.h: what the modules of the k-file of records share. Its includes, the bounds of a number and a
+// row, and the rows gathered from a run. Also the functions that one module reads from another (krep_records.h)
 #ifndef KREP_RECORDS_INTERNAL_H
 #define KREP_RECORDS_INTERNAL_H
 

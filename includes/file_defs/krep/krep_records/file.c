@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// file.c: the file: opened, read, filed in the run, written by a who and freed, a record put, added, dropped and set,
-// and the file tabled by a who
+// file.c: the file, opened, read, filed in the run, written by a who and freed. A record put, added, dropped and set.
+// Also the file tabled by a who
 #include "../../../../src/cu/transpiler/lstar/protocol/table_text.h"
 #include "../../../parsers/who.h"
 #include "../../../platform/platform.h"

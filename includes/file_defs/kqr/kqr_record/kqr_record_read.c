@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kqr_record_read.c: the record read: each line's type, a line read as a query, the text form read whole, the queries
-// read once each, the record read from its file, and the record viewed at a run's queries table
-#include "../../../platform/platform.h"
+// kqr_record_read.c: the read of the record. The type of each line, a line read as a query, and the whole text form.
+// The queries, each read once, the record from its file, and the record as a view at the queries table of a run
 #include "../../../parsers/line_read.h"
+#include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "kqr_internal.h"
 #include "memoria_operor/memoria_operor.h"

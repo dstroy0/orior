@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// macos_system.c: what the command line requests of macOS itself: when the machine started, from sysctl, the
-// reader's log in, which macOS does not name, the folders of its fonts, and its facts
+// macos_system.c: what the command line asks of macOS itself. The boot time, from sysctl, and the log in of the user,
+// which macOS does not name. Also the folders of its fonts, and its facts
 #if defined(__APPLE__)
 // sysctlbyname is the system's own, outside POSIX
 #define _DARWIN_C_SOURCE

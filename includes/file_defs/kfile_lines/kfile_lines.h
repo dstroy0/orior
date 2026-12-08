@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // kfile_lines.h: a k-file that people read and write, stored as its lines (kfile_lines.oracle.tsv). The code reads it
 // whole, as the run stores it (qry_member_file), each line without its end. It passes it back whole to the writer of
-// the run, which writes it in the place of the file (qry_member_filed), each line ended by a newline.
+// the run, which writes it in the place of the file (qry_member_filed). A newline ends each line.
 // Its reader turns what it reads into numbers once, as it reads it. The file stays the text that a person writes.
 //
 // What a run puts in it goes after a who line, `who <code>` (who.h, Who), where the who in force there is another. That

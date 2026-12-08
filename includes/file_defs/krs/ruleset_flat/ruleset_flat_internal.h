@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// ruleset_flat_internal.h: what the modules of the flat ruleset reader share: its includes, the state of the read, and
-// the functions one module reads from another (ruleset_flat.h)
+// ruleset_flat_internal.h: what the modules of the flat ruleset reader share. Its includes, the state of the read,
+// and the functions that one module reads from another (ruleset_flat.h)
 #ifndef RULESET_FLAT_INTERNAL_H
 #define RULESET_FLAT_INTERNAL_H
 

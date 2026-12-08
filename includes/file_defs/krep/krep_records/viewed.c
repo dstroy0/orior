@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// viewed.c: the file as a view: its rows viewed from a run's table, the rows gathered from a finished .qry, a text's
-// number and text, and the who at a row
+// viewed.c: the file as a view. Its rows from the table of a run, and the rows gathered from a finished .qry. The
+// number and text of a text, and the who at a row
 #include "../../../parsers/who.h"
 #include "../../../platform/platform.h"
 #include "../../qry/qry_read.h"

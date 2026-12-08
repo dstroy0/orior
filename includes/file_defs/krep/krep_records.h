@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// krep_records.h: a k-file of records (krep_records.oracle.tsv), every record numbers: the k-file head (krep_head.h),
-// its four-byte type, then its records, each a code, a count and that many numbers, every number written in as few
-// bytes as it takes, seven bits a byte, the low bits first and the top bit set on every byte but its last. In memory
+// krep_records.h: a k-file of records (krep_records.oracle.tsv), each record numbers. The k-file head (krep_head.h),
+// its four-byte type, then its records, each a code, a count and that many numbers. Each number takes as few bytes as
+// it needs: seven bits a byte, low bits first, the top bit on all but the last. In memory
 // each number is a 64-bit word, compared as one. A format's own records take the codes its oracle gives from
 // KREP_RECORD_FORMAT up; below them are the stream's own:
 //

@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// pieces.c: the pieces: a word and a run read, the pieces of the vendor's listing read, what a read contains, a piece's
-// reading and name, a form's name and text composed, and a form stored
+// pieces.c: the pieces. The read of a word and of a run, and of the pieces of the vendor's listing. What a read holds,
+// and the reading and name of a piece. The name and text of a form, put together, and a form stored
 #include "../../../platform/platform.h"
 #include "cellularum_laboro/cellularum_laboro.h"
 #include "khw_machine_write_internal.h"

@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// kernel_blob.h: the kernel the vendor's writer reads out of the container the system accepted, the blob of a record of
-// the run (kernel_blob.oracle.tsv): its head, then every place's encoding as the container stores it, sixteen bytes a
-// place
+// kernel_blob.h: the kernel that the vendor's writer reads out of the container that the system accepted. It is the
+// blob of a record of the run (kernel_blob.oracle.tsv). That is its head, then the encoding of each place as the
+// container stores it, sixteen bytes a place
 #ifndef KERNEL_BLOB_H
 #define KERNEL_BLOB_H
 

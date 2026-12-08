@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// posix_clipboard.c: the system's clipboard on the POSIX systems: the pages of the UTF-16 units that a copy takes and
-// a paste opens, and the text as UTF-8 that the system's clipboard takes made after them. The clipboard itself is the
-// system's (linux/linux_clipboard.c, macos/macos_clipboard.c)
+// posix_clipboard.c: the clipboard of the system on the POSIX systems. The pages of the UTF-16 units that a copy
+// takes and a paste opens. After them, the text as UTF-8 that the clipboard of the system takes. The clipboard itself
+// is the system's (linux/linux_clipboard.c, macos/macos_clipboard.c)
 #include "../../../ui/cli/src/command_line/callback_cfg.h"
 #include "../../../ui/cli/src/command_line/cli_internal.h"
 #include "../../../ui/cli/src/text/text.h"

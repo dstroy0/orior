@@ -1,6 +1,6 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// forms_blob.h: the forms of the machine file that answered a relation, the blob of a record of the run
+// forms_blob.h: the forms of the machine file that answered a relation. It is the blob of a record of the run
 // (forms_blob.oracle.tsv): one row a form, rows end to end
 #ifndef FORMS_BLOB_H
 #define FORMS_BLOB_H

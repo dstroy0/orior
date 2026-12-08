@@ -1,9 +1,9 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // atlas.c: the compositor's glyph atlas. Pages of coverage bytes, each packed by a skyline: a list of segments across
-// the page, each with the height the glyphs under it reach. A glyph goes where it sits lowest, then furthest left. A
-// glyph of a reserved range is found by its place in the range; any other by a hash of its key. A page with no room
-// lets the page drawn from least recently go, unless a range keeps it. The contrast tables lift a byte of coverage
+// the page, each with the height the glyphs under it reach. A glyph goes where it sits lowest, then furthest left. The
+// place of a glyph of a reserved range in the range finds it, and a hash of its key finds any other. A page with no
+// room lets the page drawn from least recently go, unless a range keeps it. The contrast tables lift a byte of coverage
 // more where the text's brightness is near its ground's
 #include "atlas_internal.h"
 

@@ -1,12 +1,12 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // ed25519.c: Ed25519 as RFC 8032 states it. A field element of GF(2^255 - 19) is sixteen limbs of 16 bits in signed
-// 64-bit words, the limbs carried as the curve's arithmetic needs; a point is its extended coordinates X, Y, Z and T.
-// A signed word shifted right preserves its sign, as every compiler the tree builds with shifts it. X25519 of RFC 7748
-// takes the same field, and its ladder is at the end (x25519.h)
+// 64-bit words. The carries follow the needs of the arithmetic of the curve. A point is its extended coordinates X, Y,
+// Z and T. A signed word shifted right preserves its sign, as every compiler the tree builds with shifts it. X25519 of
+// RFC 7748 takes the same field, and its ladder is at the end (x25519.h)
 #include "ed25519.h"
-#include "x25519.h"
 #include "memoria_operor/memoria_operor.h"
+#include "x25519.h"
 
 #include "../sha512/sha512.h"
 
@@ -533,4 +533,3 @@ void x25519_public_of(unsigned char out[X25519_BYTES], const unsigned char scala
     static const unsigned char s_base[X25519_BYTES] = {9u};
     x25519(out, scalar, s_base);
 }
-

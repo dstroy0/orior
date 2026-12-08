@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// platform_pool.h: the pool of the program as the C model above the boundary reaches it: the guard of its cellblock and
-// the owners that each take names (owners.h). platform_open of platform.h places the pool
+// platform_pool.h: the pool of the program as the C model above the boundary reaches it. The guard of its cellblock,
+// and the owners that each take names (owners.h). platform_open of platform.h places the pool
 #ifndef PLATFORM_POOL_H
 #define PLATFORM_POOL_H
 #include "owners.h"
