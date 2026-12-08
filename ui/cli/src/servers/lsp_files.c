@@ -1,20 +1,19 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// lsp_files.c: the files a language server has open, each by its URI with its version and the text it was last given,
-// that text stored in a file of orior's own in the system's folder for passing files, so a file's whole text is stored
-// on the disk and not in memory
+// lsp_files.c: the files that a language server has open, each by its URI, with its version and its last text. That
+// text lies in a file of orior's own in the system's temporary folder, on the disk and not in memory
 #include "../command_line/callback_cfg.h"
 #include "../command_line/job_ring.h"
 #include "../command_line/pool.h"
 #include "../messages/messages.h"
 #include "lsp_internal.h"
 
-// the max files every server has open at once, the places the table of them is taken with, and the longest URI of one
+// the max files that all servers have open at once, the places of the table of them, and the longest URI of one
 #define CLI_LSP_FILES 2048u
 #define CLI_LSP_URI 2048u
 
-// A file a server has open: whether its place is taken, the server, its URI in a movable cell of its bytes with their
-// end, how many bytes, and its version
+// A file that a server has open: whether its place is in use, and the server. Its URI in a movable cell of its bytes
+// with their end, the count of bytes, and its version
 typedef struct
 {
     int reserved;
@@ -24,8 +23,8 @@ typedef struct
     unsigned long long version;
 } CliLspFile;
 
-// the files open, by place, records in a movable cell at their max, read and written a record at a time; a place
-// retains its number while its file is open, the file its text is stored in named by it
+// the open files, by place, as records in a movable cell at their max, read and written a record at a time. A place
+// keeps its number while its file is open, and the number names the file that holds its text
 static const CarcerMovableEntry *s_files;
 static unsigned int s_files_capacity;
 
@@ -56,9 +55,10 @@ typedef struct
     unsigned long long version;
     VerbaLinea *err_msg;
 } LspFilesCtx;
-// the bytes of a text in a movable cell written to its file at a time
+// the bytes of a text in a movable cell that one write to its file takes
 #define LSP_FILES_WINDOW 4096u
-// the file the text of the open file at `place` is stored in, into `path`, sized for CLI_PATH_MAX_LEN, its folder made
+// the file that holds the text of the open file at `place`, in `path`, with room for CLI_PATH_MAX_LEN. The call makes
+// its folder
 EMBED_INLINE void files_saved_path(const LspFilesCtx *args)
 {
     char temporary[CLI_PATH_MAX_LEN];
@@ -144,8 +144,8 @@ EMBED_INLINE void files_let_go(const LspFilesCtx *args)
         &(CarcerMovableCfg){.cell = s_files, .offset = LSP_FILE_AT(args->at), .src = &file, .bytes = sizeof(file)});
 }
 
-// the place of the open file of `uri` the server has, taken for it where it has none, its version 1: CLI_LSP_FILES
-// where no place is left, the URI is too long or its cell is refused
+// the place of the open file of `uri` on the server, and a new place for it where it has none, with version 1.
+// CLI_LSP_FILES where no place is free, the URI is too long or the pool refuses its cell
 EMBED_INLINE unsigned int files_position_alloc(const LspFilesCtx *args)
 {
     unsigned int place = files_position(args);

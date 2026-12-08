@@ -1,19 +1,24 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 
-// Run by Ghidra's headless analyzer over a program imported with no analysis of its own: the analysis
-// is run here with the analyzers the reading needs, those that find functions and disassemble their
-// flow, and the rest off, as those that read DWARF, model the stack, find constant references and
-// recover parameters take minutes and give nothing to a reading of instructions. Then, for each
-// function named in the file the first argument gives, one a line, a line "== name" then one line a unit of the function,
-// written to the file the second argument gives. The function is the one whose entry carries the name,
-// as a function's name or as a label at it, so a local that link-time optimization renamed is found
-// by either name. Its units are every address from its entry up to the next function's entry, as the
-// disassembler reads a symbol up to the next, the gaps its flow left within the body and the bytes
-// after it among them: an instruction Ghidra disassembled as "address length MNEMONIC", and every
-// run of bytes Ghidra left undefined or took as data, which its flow never reached, raw as
-// "address length ? hexbytes", at max BYTES_A_RUN bytes a line, so that the reader reads those bytes
-// itself. A function Ghidra did not find is written as "== name" with no units.
+// Ghidra's headless analyzer runs this over a program that it imported with no analysis of its own.
+// The script runs the analysis here with only the analyzers that the read needs: those that find
+// functions and disassemble their flow. The rest stay off, because the analyzers that read DWARF,
+// model the stack, find constant references and recover parameters take minutes. They give nothing
+// to a read of instructions.
+//
+// For each function that the file of the first argument names, one a line, the script writes
+// "== name" to the file of the second argument. Then it writes one line for each unit of the
+// function. The script picks the function whose entry carries the name, as its name or as a label
+// at it. That way it finds a local that link-time optimization renamed by either name.
+//
+// The units of a function are each address from its entry up to the next entry, as the
+// disassembler reads a symbol. The gaps that its flow left in the body, and the bytes after it, are
+// among them. An instruction that Ghidra disassembled is "address length MNEMONIC". Its flow never
+// reached a run of bytes that Ghidra left undefined or took as data. Such a run is raw, at max
+// BYTES_A_RUN bytes a line: "address length ? hexbytes". The reader reads those bytes itself.
+//
+// A function that Ghidra did not find shows as "== name" alone.
 
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;

@@ -425,7 +425,6 @@ includes/codecs/zip/zip_crc_tables.h	2
 includes/compositor/atlas.c	1
 includes/compositor/atlas_internal.h	1
 includes/compositor/compositor.c	2
-includes/compositor/compositor.h	7
 includes/coverage/coverage.c	5
 includes/coverage/coverage.h	2
 includes/exact_types/integers/exact_integer_hash.c	2
@@ -618,7 +617,6 @@ ui/cli/src/programs/executables_cmake.c	1
 ui/cli/src/requests/requests_history.c	1
 ui/cli/src/runs/job_runs_internal.h	2
 ui/cli/src/runs/runner.c	2
-ui/cli/src/servers/lsp_files.c	15
 ui/cli/src/servers/servers_check_room.c	2
 ui/cli/src/servers/servers_jobs.c	5
 ui/cli/src/terminal/xterm.c	1
@@ -628,7 +626,6 @@ ui/cli/src/text/sift.c	2
 ui/cli/src/toolchains/toolchains.h	2
 ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/orior.rc	2
-ui/plugins/ghidra/FunctionsDisassembled.java	10
 ui/query/src/learn/tables_internal.h	1
 ui/query/src/runs/leaves.c	1
 ui/test/docker/windows/Dockerfile	3
