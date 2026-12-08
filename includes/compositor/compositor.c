@@ -874,7 +874,7 @@ EMBED_INLINE void compositor_layer_draw(const CompositorCtx *args)
         }
         else if (command->type == GUI_COMPOSITOR_GLYPH_RUN)
         {
-            EMBED_CALL(compositor_run_draw, CompositorCtx, .compositor = args->compositor, .layer = layer,
+            EMBED_CALL(compositor_run_draw, CompositorCtx, .compositor = args->compositor, .layer = args->layer,
                        .command = command, .target = args->target, .stride = args->stride, .rect = args->rect,
                        .left = left, .top = top, .right = right, .bottom = bottom);
         }
