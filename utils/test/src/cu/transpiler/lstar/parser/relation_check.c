@@ -27,6 +27,10 @@
 //              predicate takes the bit of the form. The call turns it once for each other tied run where the seed
 //              and the form differ. A tied run of the seed other than that bit stays as the seed has it.
 //
+//   untied     the registers pass puts again each classified predicate form of the working set with no tied run. A
+//              form with a tied run, a form of no predicate, a form not yet classified and a frame form stay out. A
+//              form that the list holds goes in once.
+//
 //   window     a question keeps its cases and its answers out of its record. A pooled question takes rows of the
 //              round at its own count, after the rows of the question before it. The round is full when its rows
 //              are, and an emptied round pools again from its first row.
@@ -120,6 +124,34 @@ static void window_checked(void)
     khw_round_emptied();
 }
 
+// A working set of five forms of the same relation. The first has the classified phase and no tied run. The second has
+// a tied run. The third is an add, the fourth has the turned phase and the fifth is a frame form. The list takes the
+// first only, and once
+static void untied_checked(void)
+{
+    static KhwAnswered *s_untied[KHW_FORMS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
+    for (unsigned int at = 0u; at < 5u; at += 1u)
+    {
+        s_named[at].phase = KHW_PHASE_CLASSIFIED;
+        s_named[at].frame = (unsigned int)FRAME_RELATION_COUNT;
+        s_named[at].anchor = (unsigned int)LADDER_SAME;
+        s_named[at].runs = 2u;
+        s_named[at].type[0] = KHW_TYPE_PREDICATE;
+        s_named[at].type[1] = KHW_TYPE_REGISTER;
+    }
+    s_named[1].type[1] = KHW_TYPE_TIED;
+    s_named[2].anchor = (unsigned int)LADDER_ADD;
+    s_named[3].phase = KHW_PHASE_TURNED;
+    s_named[4].frame = 0u;
+    s_names = 5u;
+    check_that((khw_forms_untied(s_untied, 0u) == 1u) && (s_untied[0] == &s_named[0]),
+               "untied: the classified predicate form with no tied run goes in, and no other");
+    check_that(khw_forms_untied(s_untied, 1u) == 1u, "untied: a form that the list holds goes in once");
+    s_names = 0u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_named, .bytes = 5u * sizeof(s_named[0]), .val = 0);
+}
+
 int program_main(int argc, char **argv)
 {
     static unsigned int s_plain_word[GATE_CASES][RUN_IN_WORDS];
@@ -133,6 +165,7 @@ int program_main(int argc, char **argv)
     khw_union_written();
     check_that(s_union_cases != 0u, "union: the union holds cases");
     window_checked();
+    untied_checked();
     s_plain.word = s_plain_word;
     s_plain.answered = s_plain_answered;
     s_guarded.word = s_guarded_word;
@@ -179,29 +212,32 @@ int program_main(int argc, char **argv)
 
     // The seeds of the guarded read. The forms of key 0x20c in the part's .khw write the predicate at bits 81 to 83, at
     // the place of the answer. They combine a predicate at bits 87 to 89, with no place, and that is PT in the first
-    // form. Bit 90 is a run of no printed operand
-    static const unsigned long long s_seed_low[5] = {0x000000070007720cULL, 0x000000070007820cULL,
+    // form. Bit 90 is a run of no printed operand. One form has bits 74 and 90 tied. NVIDIA's seeds
+    // `ISETP.EQ.AND P0, PT, R8, R3, !P3` and `ISETP.EQ.AND P1, PT, R0, R7, !P5` combine a predicate under AND, and that
+    // form puts them as P0 and PT
+    static const unsigned long long s_seed_low[6] = {0x000000070007720cULL, 0x000000070007820cULL,
                                                      0x000000070007720cULL, 0x000000070007720cULL,
-                                                     0x0000000700000fffULL};
-    static const unsigned long long s_seed_high[5] = {0x000fc80003f22270ULL, 0x000fc80003f22270ULL,
-                                                      0x000fc80000702270ULL, 0x000fda0006f22270ULL,
-                                                      0x000fc80003f22270ULL};
-    static const unsigned long long s_listed_high[5] = {0x000fc80003f02270ULL, 0x000fc80003f02270ULL,
-                                                        0x000fc80003f02270ULL, 0x000fda0007f02270ULL,
-                                                        0x000fc80003f22270ULL};
-    static const int s_listed[5] = {1, 1, 1, 1, 0};
-    static const char *const s_listed_what[5] = {
+                                                     0x000000070007720cULL, 0x0000000700000fffULL};
+    static const unsigned long long s_seed_high[6] = {0x000fc80003f22270ULL, 0x000fc80003f22270ULL,
+                                                      0x000fc80000702270ULL, 0x000fda0005f02270ULL,
+                                                      0x000fda0006f22270ULL, 0x000fc80003f22270ULL};
+    static const unsigned long long s_listed_high[6] = {0x000fc80003f02270ULL, 0x000fc80003f02270ULL,
+                                                        0x000fc80003f02270ULL, 0x000fda0003f02270ULL,
+                                                        0x000fda0003f02270ULL, 0x000fc80003f22270ULL};
+    static const int s_listed[6] = {1, 1, 1, 1, 1, 0};
+    static const char *const s_listed_what[6] = {
         "listed: a seed that writes P1 and combines PT writes P0 and combines PT",
         "listed: a seed with other bits of the key turned writes P0 and combines PT",
         "listed: a seed that writes P0 and combines P0 writes P0 and combines PT",
-        "listed: a seed that combines !P5 combines !PT, and bit 90 stays",
+        "listed: an AND seed that combines !P3 writes P0 and combines PT by the tied form",
+        "listed: an AND seed that writes P1 and combines !P5 writes P0 and combines PT by the tied form",
         "listed: a seed of a key that no form has stays as it was"};
     check_that(argc >= 2, "listed: the part's .khw is named on the command line");
     const unsigned char *machine = NULL;
     unsigned long long machine_size = 0ULL;
     if ((argc >= 2) && qry_member_file_blob(argv[1], &machine, &machine_size))
     {
-        for (unsigned int seed = 0u; seed < 5u; seed += 1u)
+        for (unsigned int seed = 0u; seed < 6u; seed += 1u)
         {
             unsigned long long low = s_seed_low[seed];
             unsigned long long high = s_seed_high[seed];
@@ -245,6 +281,24 @@ int program_main(int argc, char **argv)
                                           KHW_TURN_FIRST, &low, &high) == 1) &&
                        (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]),
                    s_tied_what[seed]);
+    }
+    // The two forms of key 0x20c that the part answered for. Each has a predicate run with no place at 77 and 78, and
+    // no tied run follows it. The second combines the predicate at 87 to 89, and its bit 74 ties to bit 90
+    static const char s_joined_machine[] =
+        "form ISETP.EQ.AND register,register,register,predicate,predicate,predicate 0x000000070007820c "
+        "0x000fc80003f02270 8:12-14:-;8:15-15:-;0:24-27:0;1:32-34:1;8:72-72:-;2:74-76:-;3:77-78:-;4:81-83:2;5:87-89:-;"
+        "8:90-90:- ladder.same 0 ISETP.EQ.AND R0, R7, R0, P1, P0, PT\n"
+        "form ISETP.EQ.AND predicate,predicate,register,register,predicate 0x000000070007720c 0x000fda0007f02670 "
+        "8:12-14:-;8:15-15:-;2:24-27:0;3:32-34:1;8:72-72:-;4:74-74:!;8:76-76:-;0:77-78:-;1:81-83:2;4:87-89:-;4:90-90:! "
+        "ladder.same 0 ISETP.EQ.AND P1, P0, R0, R7, PT\n";
+    for (unsigned int seed = 0u; seed < 3u; seed += 1u)
+    {
+        unsigned long long low = 0x000000070007720cULL;
+        unsigned long long high = s_tied_seed[seed];
+        check_that((khw_predicates_listed((const unsigned char *)s_joined_machine, sizeof(s_joined_machine) - 1u,
+                                          KHW_TURN_FIRST, &low, &high) == 1) &&
+                       (low == 0x000000070007720cULL) && (high == s_tied_listed[seed]),
+                   "joined: a predicate run with no place and no tied run past it is not the combined predicate");
     }
 
     {

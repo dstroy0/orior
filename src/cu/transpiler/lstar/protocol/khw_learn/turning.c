@@ -166,22 +166,22 @@ int khw_predicate_case(unsigned int anchor, int swapped, int signed_read, unsign
 unsigned int khw_tie_candidates(const KhwAnswered *form, unsigned int guard_first, unsigned int guard_bits,
                                 unsigned int *not_run, unsigned int *candidate)
 {
-    // the predicate that the form combines: the first predicate run with no place outside the guard field
-    unsigned int combined = form->runs;
-    for (unsigned int run = 0u; (run < form->runs) && (combined == form->runs); run += 1u)
-    {
-        const int guard = (form->first[run] >= guard_first) && (form->first[run] < (guard_first + guard_bits));
-        combined = ((form->type[run] == KHW_TYPE_PREDICATE) && (form->place[run] == KHW_PLACE_NONE) && !guard)
-                       ? run
-                       : combined;
-    }
+    // The predicate that the form combines is a predicate run with no place outside the guard field. A one-bit run with
+    // no place follows it, and that run is the not bit. The round takes the first such pair
     *not_run = form->runs;
-    for (unsigned int run = 0u; (combined != form->runs) && (run < form->runs); run += 1u)
+    for (unsigned int combined = 0u; (combined < form->runs) && (*not_run == form->runs); combined += 1u)
     {
-        *not_run = ((form->first[run] == (form->last[combined] + 1u)) && (form->last[run] == form->first[run]) &&
-                    (form->place[run] == KHW_PLACE_NONE))
-                       ? run
-                       : *not_run;
+        const int guard =
+            (form->first[combined] >= guard_first) && (form->first[combined] < (guard_first + guard_bits));
+        const int predicate =
+            (form->type[combined] == KHW_TYPE_PREDICATE) && (form->place[combined] == KHW_PLACE_NONE) && !guard;
+        for (unsigned int run = 0u; predicate && (run < form->runs); run += 1u)
+        {
+            *not_run = ((form->first[run] == (form->last[combined] + 1u)) && (form->last[run] == form->first[run]) &&
+                        (form->place[run] == KHW_PLACE_NONE))
+                           ? run
+                           : *not_run;
+        }
     }
     if (*not_run == form->runs)
     {

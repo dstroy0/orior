@@ -26,6 +26,21 @@ int khw_machine_kept(const char *path)
         s_machine_kept_size = 0ULL;
         return 0;
     }
+    // In a run, the found file goes to the run as KHW_FOUND_NAME, where the final mode of the writer of the vendor
+    // reads it
+    if ((qry_member_run() != NULL) &&
+        (qry_member_append(KHW_FOUND_NAME, s_machine_kept, s_machine_kept_size, QRY_ORDINARY) == 0ULL))
+    {
+        {
+            VerbaLinea *const output_line = platform_line_out();
+            mmgr_line_put(output_line, "  khw_write: the run did not take ");
+            mmgr_line_put(output_line, path);
+            mmgr_line_put(output_line, " as " KHW_FOUND_NAME);
+            mmgr_line_ch(output_line, '\n');
+            platform_line_out_ended();
+        }
+        return -1;
+    }
     return 1;
 }
 

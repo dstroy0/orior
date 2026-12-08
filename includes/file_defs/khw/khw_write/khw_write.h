@@ -71,6 +71,10 @@
 
 #define KHW_WORK_NAME "forms_work.txt"
 
+// the blob of the run that holds the machine file as the pass found it (khw_machine_kept). The final mode of the
+// writer of the vendor begins from its forms
+#define KHW_FOUND_NAME "machine_found.txt"
+
 // What the part answered of one form:
 //   - the relation that each case of it answered.
 //   - whether the part read the words of the case in the order of the host, or the other way round.
@@ -122,8 +126,9 @@ int khw_forms_work_written(void);
 int khw_vendor_run(const char *mode, const char *answers);
 unsigned int khw_forms_read(const char *name);
 
-// The machine file at `path` as the pass finds it, kept before the file of the gate takes its place. The result is 1,
-// or 0 where neither the run nor the disk holds it
+// The machine file at `path` as the pass finds it, kept before the file of the gate takes its place. In a run, the
+// call also appends it to the run as KHW_FOUND_NAME. The result is 1, or 0 where neither the run nor the disk holds
+// it. It is -1 where the run did not take the blob
 int khw_machine_kept(const char *path);
 
 // The probe of a guarded read, `low` and `high`, with the predicates of a form of the machine file that the pass keeps

@@ -188,6 +188,38 @@ unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count)
     return count;
 }
 
+// The classified predicate forms of the working set with no tied run, added to `forms` after its `count`. The tie round
+// of the registers pass reads the tied runs of the predicate forms that the pass gets (khw_fields_tied). A form that an
+// earlier pass classified does not come to the tie round of a later pass, and the call puts it in again.
+//
+// The first stage of a predicate form queries nothing. Thus the form costs only the questions of its tie round. A form
+// whose tie round tied nothing comes again in each registers pass. The return is the count with them
+unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count)
+{
+    const unsigned int listed = count;
+    for (unsigned int at = 0u; (at < s_names) && (count < KHW_FORMS); at += 1u)
+    {
+        KhwAnswered *const form = &s_named[at];
+        int tied = 0;
+        for (unsigned int run = 0u; run < form->runs; run += 1u)
+        {
+            tied = tied || (form->type[run] == KHW_TYPE_TIED);
+        }
+        int held = 0;
+        for (unsigned int each = 0u; each < listed; each += 1u)
+        {
+            held = held || (forms[each] == form);
+        }
+        if ((form->phase == KHW_PHASE_CLASSIFIED) && (form->frame == (unsigned int)FRAME_RELATION_COUNT) &&
+            ladder_predicate(form->anchor) && !tied && !held)
+        {
+            forms[count] = form;
+            count += 1u;
+        }
+    }
+    return count;
+}
+
 // the forms of `staged` from `first` to `count` whose turn cases the carried round answered as the host expected.
 // Each keeps the answer of the part as its base and goes on. The call leaves a form that the part answered otherwise,
 // or not at all, where it is. The return is the count that go on

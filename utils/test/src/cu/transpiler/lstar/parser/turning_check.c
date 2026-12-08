@@ -235,6 +235,29 @@ int program_main(int argc, char **argv)
     test.last[7] = 88u;
     check_that(khw_tie_candidates(&test, 12u, 3u, &not_run, candidate) == 0u,
                "tied: a form whose bit past the combined predicate is no one-bit run puts nothing");
+    // The form of the part, `ISETP.EQ.AND P1, P0, R0, R1, P0`. A predicate run with no place is at 77 and 78, and no
+    // one-bit run follows it. The combined predicate is at 87 to 89, and the bit past it is at 90
+    KhwAnswered joined;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &joined, .bytes = sizeof(joined), .val = 0);
+    const unsigned int joined_first[10] = {12u, 15u, 24u, 32u, 74u, 76u, 77u, 81u, 87u, 90u};
+    const unsigned int joined_last[10] = {14u, 15u, 27u, 34u, 74u, 76u, 78u, 83u, 89u, 90u};
+    const unsigned int joined_place[10] = {
+        KHW_PLACE_NONE, KHW_PLACE_NONE, 0u, 1u, KHW_PLACE_NONE, KHW_PLACE_NONE, KHW_PLACE_NONE, 2u,
+        KHW_PLACE_NONE, KHW_PLACE_NONE};
+    const unsigned int joined_type[10] = {KHW_TYPE_PREDICATE, KHW_TYPE_REGISTER, KHW_TYPE_REGISTER,  KHW_TYPE_REGISTER,
+                                          KHW_TYPE_REGISTER,  KHW_TYPE_REGISTER, KHW_TYPE_PREDICATE, KHW_TYPE_PREDICATE,
+                                          KHW_TYPE_PREDICATE, KHW_TYPE_REGISTER};
+    joined.runs = 10u;
+    for (unsigned int run = 0u; run < 10u; run += 1u)
+    {
+        joined.first[run] = joined_first[run];
+        joined.last[run] = joined_last[run];
+        joined.place[run] = joined_place[run];
+        joined.type[run] = joined_type[run];
+    }
+    check_that((khw_tie_candidates(&joined, 12u, 3u, &not_run, candidate) == 3u) && (not_run == 9u) &&
+                   (candidate[0] == 1u) && (candidate[1] == 4u) && (candidate[2] == 5u),
+               "tied: a predicate run with no place and no one-bit run past it is not the combined predicate");
     // a form is whole where its runs carry every place of its relation's tuple, the words and the answer
     const unsigned int whole[3] = {0u, 1u, 2u};
     const unsigned int short_of_one[4] = {2u, 0u, 2u, KHW_PLACE_NONE};

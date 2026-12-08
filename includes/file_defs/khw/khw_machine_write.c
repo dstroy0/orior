@@ -9,9 +9,9 @@
 //
 // Seven modes. `assemble` assembles the texts that the protocol passes, and passes them back (assembled.c).
 //
-// `krs`, `writings` and `kernel` write their output for the protocol to `answers`. `final` and `costs` read their input from the
-// protocol from `answers`. Where a writer of a run runs, that is the blob of that name in the run (qry_member.h).
-// Where none runs, it is the file.
+// `krs`, `writings` and `kernel` write their output for the protocol to `answers`. `final` and `costs` read their input
+// from the protocol from `answers`. Where a writer of a run runs, that is the blob of that name in the run
+// (qry_member.h). Where none runs, it is the file.
 //
 // In `krs`, the writer reads the file at `path.khw`. It gives each form that answered a relation, one a line:
 //   - the relation.
@@ -36,9 +36,12 @@
 // In `gate`, the file holds those same places, one form a place. The gate then reads each question of a round against
 // what the part ran before (cubin_safe.h).
 //
-// In `final`, the file holds the forms that the part answered for, read from `answers` as the protocol gave them. The
-// table of the vendor (mnemonic_nvidia.tsv) names each. Each goes out as the instruction that its runs make. A form
-// that the table does not name is no form of the file. The answers are one form a line:
+// In `final`, the file holds the forms of the machine file as the pass found it, from the blob KHW_FOUND_NAME of the
+// run. A form of the answers with the shape of a found form takes its place.
+//
+// The file then holds the forms that the part answered for, read from `answers` as the protocol gave them. The table
+// of the vendor (mnemonic_nvidia.tsv) names each. Each goes out as the instruction that its runs make. A form that the
+// table does not name is no form of the file. The answers are one form a line:
 //   - the relation that the protocol read.
 //   - whether it read a word as signed, and whether it queried.
 //   - the encoding, and how many runs its operands sit in.
@@ -204,6 +207,23 @@ int program_main(int count, char **word)
             platform_line_out_ended();
         }
         return 2;
+    }
+    // In `final`, the machine begins from the forms of the machine file as the pass found it. The learn appends that
+    // file to the run as KHW_FOUND_NAME. Where the pass found no machine file, the run holds no such blob, and the
+    // machine begins with no form
+    if (!gate && !costs)
+    {
+        const unsigned char *found = NULL;
+        unsigned long long found_size = 0ULL;
+        if (!qry_member_blob(KHW_FOUND_NAME, &found, &found_size, NULL))
+        {
+            found = NULL;
+            found_size = 0ULL;
+        }
+        if (!khw_machine_begun(&s_machine, found, found_size, part))
+        {
+            return 1;
+        }
     }
     // the kernel's places, one form a place, where the gate reads questions against them
     unsigned int kernel_forms = 0u;

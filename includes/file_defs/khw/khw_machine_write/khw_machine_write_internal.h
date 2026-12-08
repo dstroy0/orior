@@ -61,6 +61,9 @@
 
 #define KHW_TYPE_CHARACTERS "ranpct"
 
+// the blob of the run that holds the machine file as the pass found it. The final mode begins from its forms
+#define KHW_FOUND_NAME "machine_found.txt"
+
 // What the protocol answered of one form, read from the answers file:
 //   - the relation that each case of it answered.
 //   - whether the answers read a word as signed, and whether a case of the relation let the part answer so.
@@ -98,6 +101,10 @@ const char *khw_piece_reading(const char *type, const char *word);
 void khw_guard_field_set(unsigned int first, unsigned int bits);
 void khw_text_composed(const KhwForm *form, char *written, size_t room);
 int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text);
+// `machine` begun for the part `part` with the forms of the `size` bytes at `found`, the machine file as the pass found
+// it. These are the forms that the part answered for before the pass. Where `found` is NULL, the machine begins with
+// no form. The result is 1, or 0 where the bytes do not read as a machine file
+int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned long long size, const char *part);
 int khw_kernel_read(const char *path);
 unsigned int khw_kernel_forms_store(void);
 unsigned int khw_answers_read(const char *answers, KhwForm *form, unsigned int room);

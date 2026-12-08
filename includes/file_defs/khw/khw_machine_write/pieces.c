@@ -571,15 +571,25 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
         stored->run[stored->runs].tied = 0u;
         stored->runs += 1u;
     }
-    // A tied run goes under the operand of the predicate that the form combines. That predicate is the printed
-    // predicate run with no place. Where the form has no such run, the tied run keeps the mark of a flag
+    // A tied run goes under the operand of the predicate that the form combines. That predicate is the first printed
+    // predicate run with no place that a tied run follows. Where no tied run follows such a run, it is the first of
+    // them. Where the form has no such run, the tied run keeps the mark of a flag
     unsigned int combined = SASS_MACHINE_OPERANDS;
+    unsigned int followed = SASS_MACHINE_OPERANDS;
     for (unsigned int run = 0u; run < stored->runs; run += 1u)
     {
         const int printed = (form->type[run] == KHW_TYPE_PREDICATE) && !khw_guard(form, run) &&
                             (form->place[run] == SASS_RUN_NO_PLACE) && (operand_of[run] < SASS_MACHINE_OPERANDS);
         combined = (printed && (combined == SASS_MACHINE_OPERANDS)) ? operand_of[run] : combined;
+        for (unsigned int next = 0u; printed && (followed == SASS_MACHINE_OPERANDS) && (next < stored->runs);
+             next += 1u)
+        {
+            followed = ((form->type[next] == KHW_TYPE_TIED) && (form->first[next] == (form->last[run] + 1u)))
+                           ? operand_of[run]
+                           : followed;
+        }
     }
+    combined = (followed != SASS_MACHINE_OPERANDS) ? followed : combined;
     for (unsigned int run = 0u; run < stored->runs; run += 1u)
     {
         if (form->type[run] == KHW_TYPE_TIED)
@@ -587,6 +597,25 @@ int khw_form_store(SassMachine *machine, const KhwForm *form, const char *text)
             stored->run[run].operand = combined;
             stored->run[run].tied = 1u;
         }
+    }
+    return 1;
+}
+
+int khw_machine_begun(SassMachine *machine, const unsigned char *found, unsigned long long size, const char *part)
+{
+    if (found == NULL)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = machine, .bytes = sizeof(*machine), .val = 0);
+    }
+    else if (!sass_machine_bytes_read(machine, found, size, KHW_FOUND_NAME))
+    {
+        return 0;
+    }
+    // the part of the pass names the machine, and the field cuts a longer name to what it fits
+    {
+        VerbaLinea buffer_line = mmgr_line_over(machine->part, sizeof(machine->part));
+        mmgr_line_put_max(&buffer_line, part, (size_t)((int)(sizeof(machine->part) - 1u)));
+        (void)mmgr_line_finish(&buffer_line);
     }
     return 1;
 }

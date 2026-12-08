@@ -177,18 +177,21 @@ int khw_predicates_listed(const unsigned char *bytes, unsigned long long size, u
             {
                 answer = ((place[run] != KHW_PLACE_NONE) && (place[run] > answer)) ? place[run] : answer;
             }
+            // The combined predicate is the first predicate run with no place that a tied run follows. That tied run is
+            // the not bit. Where no tied run follows such a run, the combined predicate is the first of them
             int written = 0;
             unsigned int combined = count;
+            unsigned int not_run = count;
             for (unsigned int run = 0u; run < count; run += 1u)
             {
                 const int predicate = forms_operand_predicate(types, operand[run]) && (tied[run] == 0u);
                 written = written || (predicate && (place[run] == answer));
                 combined = (predicate && (place[run] == KHW_PLACE_NONE) && (combined == count)) ? run : combined;
-            }
-            unsigned int not_run = count;
-            for (unsigned int run = 0u; (combined != count) && (run < count); run += 1u)
-            {
-                not_run = ((tied[run] != 0u) && (first[run] == (last[combined] + 1u))) ? run : not_run;
+                for (unsigned int next = 0u;
+                     predicate && (place[run] == KHW_PLACE_NONE) && (not_run == count) && (next < count); next += 1u)
+                {
+                    not_run = ((tied[next] != 0u) && (first[next] == (last[run] + 1u))) ? next : not_run;
+                }
             }
             if (!written || (combined == count) || ((want_tied != 0u) && (not_run == count)))
             {

@@ -97,3 +97,4 @@ field pt 87 3
 field immediate 32 32
 field byte 72 8
 field stall 105 4
+field yield 109 1

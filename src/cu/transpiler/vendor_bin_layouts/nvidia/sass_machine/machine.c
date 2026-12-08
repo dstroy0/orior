@@ -625,7 +625,6 @@ int sass_machine_read(SassMachine *machine, const char *path)
     // The machine file as the run stores it (qry_member_file).
     const unsigned char *file_bytes = NULL;
     unsigned long long file_size = 0ULL;
-    unsigned long long file_at = 0ULL;
     if (!qry_member_file_blob(path, &file_bytes, &file_size))
     {
         {
@@ -638,6 +637,18 @@ int sass_machine_read(SassMachine *machine, const char *path)
         }
         return 0;
     }
+    if (!sass_machine_bytes_read(machine, file_bytes, file_size, path))
+    {
+        return 0;
+    }
+    sass_answers_read(machine, path);
+    return 1;
+}
+
+int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_bytes, unsigned long long file_size,
+                            const char *path)
+{
+    unsigned long long file_at = 0ULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = machine, .bytes = sizeof(*machine), .val = 0);
     char line[SASS_MACHINE_TEXT + (SASS_MACHINE_TOKEN * (SASS_MACHINE_OPERANDS + 4u))];
     unsigned int version = 0u;
@@ -747,6 +758,5 @@ int sass_machine_read(SassMachine *machine, const char *path)
         }
         return 0;
     }
-    sass_answers_read(machine, path);
     return 1;
 }

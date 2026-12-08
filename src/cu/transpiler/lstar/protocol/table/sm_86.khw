@@ -4,11 +4,11 @@ forms 2
 # that the probe first saw the form with, and the instruction that it saw it as. The format is the
 # comment at the head of sass_machine.h.
 part sm_86
-form IADD register,register,register 0x0000000700077210 0x004fca0007ffe0ff 0:12-14:2;0:15-15:2;0:16-16:2;0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:-;8:72-72:- ladder.add 0 IADD R1, R0, R7
-form IADD register,register,register,register,register 0x0000000700077210 0x004fca0007ffe4ff 0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:-;8:72-72:-;8:75-75:-;3:77-80:-;4:89-90:- ladder.add 0 IADD R1, R0, R7, R15, R15
+form IADD register,register,register 0x0000000700077210 0x004fca0007ffe0ff 0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:-;8:72-72:-;8:74-74:- ladder.add 0 IADD R1, R0, R7
+form IADD register,register,register,register,register 0x0000000700077210 0x004fca0007ffe4ff 0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:-;8:72-72:-;8:75-75:-;3:77-80:-;4:87-90:- ladder.add 0 IADD R1, R0, R7, R15, R15
 form IADD register 0x8000000700077210 0x004fca0007ffe0ff 0:18-18:2;8:72-72:- ladder.take 0 IADD R1
-form IADD register,register-,register 0x0000000700077210 0x004fca0007ffe1ff 0:12-14:2;0:15-15:2;0:16-16:2;0:18-18:2;1:24-27:1;2:32-34:0;8:72-72:-;8:74-74:- ladder.take 0 IADD R1, -R0, R7
-form IADD register,register,register- 0x8000010700077210 0x004fca0007ffe0ff 0:12-14:2;0:15-15:2;0:16-16:2;0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:-;0:74-74:2 ladder.take 0 IADD R1, R0, -R7
+form IADD register,register-,register 0x0000000700077210 0x004fca0007ffe1ff 0:12-14:2;0:15-15:2;0:16-16:2;0:18-18:2;1:24-27:1;2:32-34:0;8:72-72:- ladder.take 0 IADD R1, -R0, R7
+form IADD register,register,register- 0x8000010700077210 0x004fca0007ffe0ff 0:12-14:2;0:15-15:2;0:16-16:2;0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:- ladder.take 0 IADD R1, R0, -R7
 form IADD3 register,register,register- 0x8000020700077210 0x004fca0007ffe0ff 0:18-18:2;1:24-27:0;2:32-34:1;8:63-63:- ladder.take 0 IADD3 R1, R0, -R7
 form IADD3 register,register-,register 0x0000400700077210 0x004fca0007ffc1ff 0:18-18:2;1:24-27:1;2:32-34:0;8:72-72:- ladder.take 0 IADD3 R1, -R0, R7
 form IADD register 0x0020800700077210 0x004fca0007ffe2ff 0:12-12:2;0:18-18:2;8:63-63:-;8:72-72:-;8:74-74:- ladder.add 0 IADD R1
@@ -50,3 +50,7 @@ form ISETP.LE.AND register,register,register,predicate 0x000000070007720c 0x000f
 form ISETP.LE.AND register,register,predicate 0x000000070007720c 0x000fda0000704770 8:12-14:-;8:15-15:-;0:27-27:1;1:33-34:0;8:74-74:-;8:78-78:-;2:81-83:2 ladder.at_max 1 ISETP.LE.AND R0, R3, P0
 form ISETP.LT.U32.AND register,register,register,predicate 0x000000070007720c 0x000fda0000704470 8:12-14:-;8:15-15:-;0:27-27:1;1:33-34:0;2:73-74:-;8:78-78:-;3:81-83:2 ladder.less 0 ISETP.LT.U32.AND R0, R3, R2, P0
 form ISETP.LE.U32.AND register,register,register,predicate 0x000000070007720c 0x000fc60003701970 8:12-14:-;8:15-15:-;0:24-26:0;1:32-32:1;2:75-76:-;3:81-83:2;8:89-89:-;8:90-90:- ladder.at_max 0 ISETP.LE.U32.AND R0, R1, R3, P0
+form IADD register,register- 0x0000000700077210 0x004fca0007ffe9ff 0:12-14:2;0:15-15:2;0:16-16:2;0:18-18:2;1:24-27:1;8:32-32:-;8:72-72:-;1:74-74:1 ladder.take 0 IADD R7, -R0
+form ISETP.EQ.AND register,register,register,predicate,predicate,predicate 0x000000070007820c 0x000fc80003f02270 8:12-14:-;8:15-15:-;0:24-27:0;1:32-34:1;8:72-72:-;2:74-76:-;3:77-78:-;4:81-83:2;5:87-89:-;8:90-90:- ladder.same 0 ISETP.EQ.AND R0, R7, R0, P1, P0, PT
+form ISETP.EQ.AND predicate,predicate,register,register,predicate 0x000000070007720c 0x000fda0007f02670 8:12-14:-;8:15-15:-;2:24-27:0;3:32-34:1;8:72-72:-;4:74-74:!;8:76-76:-;0:77-78:-;1:81-83:2;4:87-89:-;4:90-90:! ladder.same 0 ISETP.EQ.AND P1, P0, R0, R7, PT
+form ISETP.LE.AND register,register,register,predicate,predicate,predicate 0x000000070007720c 0x000fda0007f036ff 8:15-15:-;0:24-27:1;1:32-34:0;2:73-76:-;3:77-78:-;4:81-83:2;5:87-89:-;8:90-90:- ladder.at_max 1 ISETP.LE.AND R0, R7, R6, P1, P0, PT

@@ -251,4 +251,9 @@ int sass_machine_write(const SassMachine *machine, const char *path);
 
 int sass_machine_read(SassMachine *machine, const char *path);
 
+// The machine read from the `file_size` bytes at `file_bytes`, the text of a machine file, with no .ksc. `path` names
+// the bytes in the reason for a refusal. The result is 1, or 0 with the reason printed
+int sass_machine_bytes_read(SassMachine *machine, const unsigned char *file_bytes, unsigned long long file_size,
+                            const char *path);
+
 #endif

@@ -17,7 +17,11 @@
 //            operand.
 //
 //   Tied     A tied run prints nothing. The machine stores it as tied, under the operand of the predicate that the
-//            form combines, with no place.
+//            form combines, with no place. That predicate is the predicate run with no place that a tied run
+//            follows. A predicate run with no place before it does not take the tied runs.
+//
+//   Final    The final mode begins from the forms of the machine file as the pass found it. A form of the pass
+//            goes in beside them. Where the pass found no machine file, the machine begins with no form.
 //
 //     naming_check <mnemonics>
 #include "../../../../../../../includes/file_defs/khw/khw_machine_write/khw_machine_write_internal.h"
@@ -259,6 +263,50 @@ int program_main(int count, char **words)
                    (form_tied->run[5].operand == form_tied->run[4].operand) &&
                    (form_tied->run[2].place == SASS_RUN_NO_PLACE) && (form_tied->run[5].place == SASS_RUN_NO_PLACE),
                "its tied runs are stored as tied under the combined predicate's operand, with no place");
+    // The form of the part, `ISETP.EQ.AND P1, P0, R0, R7, PT`. A predicate run with no place is at 77 and 78, and no
+    // tied run follows it. The form combines the predicate at 87 to 89, and its bit 74 ties to bit 90
+    const HandRun joined_runs[7] = {{24u, 27u, 0u, KHW_TYPE_REGISTER},
+                                    {32u, 34u, 1u, KHW_TYPE_REGISTER},
+                                    {74u, 74u, SASS_RUN_NO_PLACE, KHW_TYPE_TIED},
+                                    {77u, 78u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                    {81u, 83u, 2u, KHW_TYPE_PREDICATE},
+                                    {87u, 89u, SASS_RUN_NO_PLACE, KHW_TYPE_PREDICATE},
+                                    {90u, 90u, SASS_RUN_NO_PLACE, KHW_TYPE_TIED}};
+    KhwForm joined;
+    hand_form(&joined, "ladder.same", 0x000000070007720cULL, 0x000fda0007f02670ULL, joined_runs, 7u);
+    khw_text_composed(&joined, text, sizeof(text));
+    static SassMachine s_joined_machine;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_joined_machine, .bytes = sizeof(s_joined_machine), .val = 0);
+    check_that(khw_form_store(&s_joined_machine, &joined, text), "joined: the form is stored");
+    const SassForm *const form_joined = &s_joined_machine.form[0];
+    check_that((form_joined->runs == 7u) && form_joined->run[2].tied && form_joined->run[6].tied &&
+                   (form_joined->run[5].operand < SASS_MACHINE_OPERANDS) &&
+                   (form_joined->run[2].operand == form_joined->run[5].operand) &&
+                   (form_joined->run[6].operand == form_joined->run[5].operand) &&
+                   (form_joined->run[3].operand != form_joined->run[5].operand),
+               "joined: the tied runs are stored under the predicate at 87 to 89, the one that bit 90 follows");
+    // The final mode begins from the forms of the machine file at its path, the forms that the part answered for
+    // before the pass. A form that the pass answered for goes in beside them
+    static const char s_preverified[] =
+        "forms 2\npart sm_86\nform ISETP.NE.AND register,register,register,predicate,predicate 0x000000070007720c "
+        "0x000fc80003f05100 8:12-14:-;8:15-15:-;0:27-27:0;1:32-32:1;2:75-76:-;8:78-78:-;3:81-83:2;4:87-89:-;8:90-90:- "
+        "ladder.apart 0 ISETP.NE.AND R0, R1, R2, P0, PT\n";
+    static SassMachine s_final_machine;
+    check_that(khw_machine_begun(&s_final_machine, (const unsigned char *)s_preverified, sizeof(s_preverified) - 1u,
+                                 "sm_86") &&
+                   (s_final_machine.forms == 1u) && (s_final_machine.form[0].low == 0x000000070007720cULL) &&
+                   (s_final_machine.form[0].high == 0x000fc80003f05100ULL) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.form[0].relation,
+                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "ladder.apart", .ci = EMBED_FALSE)),
+               "final: the machine begins with the form of the machine file");
+    check_that(khw_form_store(&s_final_machine, &joined, text) && (s_final_machine.forms == 2u) &&
+                   (s_final_machine.form[0].high == 0x000fc80003f05100ULL) &&
+                   (s_final_machine.form[1].high == 0x000fda0007f02670ULL),
+               "final: the form of the pass goes in beside the form of the machine file");
+    check_that(khw_machine_begun(&s_final_machine, NULL, 0ULL, "sm_86") && (s_final_machine.forms == 0u) &&
+                   (EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = s_final_machine.part,
+                               .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = "sm_86", .ci = EMBED_FALSE)),
+               "final: where the pass found no machine file, the machine begins with no form, for the part");
     {
         VerbaLinea *const output_line = platform_line_out();
         mmgr_line_put(output_line, "naming_check: ");

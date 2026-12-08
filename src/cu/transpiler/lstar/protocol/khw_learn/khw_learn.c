@@ -164,8 +164,12 @@ static int khw_learn_run(int count, char **word)
     }
     // the file of the gate, written before the queries. The writer of the vendor sets out the places of the kernel, and
     // the carrier reads the questions of every round against them. The machine file that the pass finds is kept first.
-    // A pass that finds none writes the first one
-    (void)khw_machine_kept(s_path);
+    // A pass that finds none writes the first one. A pass whose run did not take the found file stops, because its
+    // final run would lose the forms of that file
+    if (khw_machine_kept(s_path) < 0)
+    {
+        return 1;
+    }
     if (!khw_vendor_run("gate", KHW_FORMS_NAME))
     {
         return 1;
@@ -467,16 +471,18 @@ static int khw_learn_run(int count, char **word)
         const unsigned int turned = khw_forms_in_phase(KHW_PHASE_TURNED, s_forms);
         // the program queries again a classified form with two runs that carry one place, over a turn case that reads
         // apart
-        const unsigned int placed = khw_forms_placed_twice(s_forms, turned);
-        if (placed != turned)
+        const unsigned int twice = khw_forms_placed_twice(s_forms, turned);
+        if (twice != turned)
         {
             VerbaLinea *const output_line = platform_line_out();
             mmgr_line_put(output_line, "  registers: ");
-            mmgr_line_decimal(output_line, placed - turned, 1u);
+            mmgr_line_decimal(output_line, twice - turned, 1u);
             mmgr_line_put(output_line, " classified form(s) with a place present twice queried again");
             mmgr_line_ch(output_line, '\n');
             platform_line_out_ended();
         }
+        // the program puts again each classified predicate form with no tied run, so that the tie round reads it
+        const unsigned int placed = khw_forms_untied(s_forms, twice);
         unsigned long long settings = 0ULL;
         for (unsigned int at = 0u; at < placed; at += 1u)
         {

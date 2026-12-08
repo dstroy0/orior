@@ -147,8 +147,9 @@ int khw_predicate_words(unsigned int anchor, int swapped, int signed_read, unsig
 int khw_predicate_case(unsigned int anchor, int swapped, int signed_read, unsigned int which, unsigned int word[2],
                        unsigned long long *expected);
 // The runs of `form` that a tie round turns, each with the bit past the predicate that the form combines. That
-// predicate is the first predicate run with no place outside the guard field, `guard_bits` bits at `guard_first`. Its
-// next bit is the run `*not_run`, which must be a one-bit run with no place.
+// predicate is the first predicate run with no place outside the guard field, `guard_bits` bits at `guard_first`, that
+// a one-bit run with no place follows. That one-bit run is the run `*not_run`. A predicate run that no such run
+// follows is not the combined predicate.
 //
 // The runs go into `candidate`, which has room for KHW_RUNS. They are the other one-bit runs with no place that are
 // no predicate. The return is their count, or 0 where the form has no such predicate or no such bit
@@ -166,6 +167,9 @@ int khw_form_is_for(const KhwAnswered *older, const KhwAnswered *newer);
 int khw_form_was_for(const KhwAnswered *forms, unsigned int count, const KhwAnswered *newer);
 unsigned int khw_forms_folded(KhwAnswered *forms, unsigned int count);
 unsigned int khw_forms_placed_twice(KhwAnswered **forms, unsigned int count);
+// The classified predicate forms of the working set with no tied run, added to `forms` after its `count`. A form that
+// `forms` holds already does not go in again. The return is the count with them
+unsigned int khw_forms_untied(KhwAnswered **forms, unsigned int count);
 unsigned int khw_comparisons_void(KhwAnswered **forms, unsigned int count);
 void khw_plan_passed(const char *pass, unsigned long long questions);
 unsigned int khw_fields_turns(KhwAnswered *const *forms, unsigned int count);
