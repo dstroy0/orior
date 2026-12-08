@@ -599,7 +599,6 @@ ui/cli/src/command_line/catalog_internal.h	1
 ui/cli/src/command_line/threads.c	2
 ui/cli/src/comms/comms.h	1
 ui/cli/src/comms/interface_client.c	5
-ui/cli/src/comms/interface_internal.h	24
 ui/cli/src/comms/interface_serve.h	3
 ui/cli/src/databases/db.h	1
 ui/cli/src/databases/db_children.c	4
@@ -617,7 +616,6 @@ ui/cli/src/editor/vim_commands.c	2
 ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/machine/reach.h	5
 ui/cli/src/machine/trust.h	22
-ui/cli/src/plugins/plugins_tables.c	22
 ui/cli/src/plugins/validate_internal.h	1
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/cli_raster.c	21
@@ -639,7 +637,6 @@ ui/cli/src/text/text.h	21
 ui/cli/src/toolchains/toolchains.h	2
 ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/orior.rc	2
-ui/gui/src/terminal.c	22
 ui/plugins/ghidra/FunctionsDisassembled.java	10
 ui/query/src/learn/tables_internal.h	1
 ui/query/src/runs/leaves.c	1

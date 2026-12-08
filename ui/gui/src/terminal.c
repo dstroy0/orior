@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// terminal.c: the terminal's panel drawn as the window last read it of the terminal's tabs (terminal.h). Its places are
-// whole pixels: each cell of a screen is at its column times the code face's cell, rounded once, and its row times
-// the row's height
+// terminal.c: the panel of the terminal, as the window last read it from the terminal's tabs (terminal.h). Its places
+// are whole pixels. Each cell of a screen is at its column times the cell of the code face, rounded once. Its row is at
+// the row times the height of a row
 #include "terminal.h"
 #include "embed_types.h"
 
@@ -48,8 +48,8 @@ typedef struct
     CliTerminalStyle *style_out;
 } TerminalCtx;
 
-// a mark the xterm grammar's tokens set: the word past `keyword.` that puts it on, the same with `.off` after it
-// taking it off
+// a mark that the tokens of the xterm grammar set: the word past `keyword.` that puts it on. The same word with `.off`
+// after it takes it off
 typedef struct
 {
     const char *name;
@@ -194,8 +194,8 @@ EMBED_INLINE GuiRect terminal_view(const TerminalCtx *args)
                               : (GuiRect){views.x + width + line, views.y, views.width - width - line, views.height};
 }
 
-// the row of the pane `view` the pixel at x, y is on and the column whose left edge it is nearest, into `row`
-// and `column`, each clamped to the pane's rows and columns
+// the row of the pane `view` that holds the pixel at x, y, and the column whose left edge is nearest it. Each goes into
+// `row` and `column`, within the rows and columns of the pane
 EMBED_INLINE void terminal_cell(const TerminalCtx *args)
 {
     const CliTerminalView *const displayed = &args->terminal_read->view[args->view];
@@ -279,8 +279,8 @@ unsigned int gui_terminal_hit(const GuiTerminalCfg *args)
     return CLI_HIT_TERMINAL_PANEL;
 }
 
-// the side_menu drawn inside `place`: each tab, the one displayed on the ground with the signal under it, and the two
-// tools, each color at the share of its alpha the panel has reached
+// the side_menu inside `place`: each tab, the tab on show on the ground with the signal under it, and the two tools.
+// Each color is at the share of its alpha that the panel reaches
 EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
 {
     const CliTerminalPanel *const panel = &args->terminal_read->panel;
@@ -344,7 +344,7 @@ EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
                          .color = GUI_FRAME_FADED(palette->text_3, share), .clip = on);
     }
     const int icon = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_ICON);
-    // each icon's lines on the 16 a side its paths are drawn on, from 3.5 to 12.5 across a box `icon` wide
+    // the lines of each icon on the 16 a side of its paths, from 3.5 to 12.5 across a box `icon` wide
     const int near = (icon * 7) / 32;
     const int far = (icon * 25) / 32;
     const int middle = icon / 2;
@@ -387,8 +387,8 @@ EMBED_INLINE void terminal_strip_draw(const TerminalCtx *args)
     }
 }
 
-// a terminal color `value`: one of the sixteen from the palette, the 6 by 6 by 6 cube with each part 0 or 55 and 40 a
-// step, the 24 grays from 8 by tens, or red, green and blue; `color` where it is the default
+// a terminal color `value`: one of the sixteen of the palette, or the 6 by 6 by 6 cube. Each part of the cube is 0, or
+// 55 and 40 a step. Or one of the 24 grays from 8 by tens, or red, green and blue. `color` where it is the default
 EMBED_INLINE GuiColor terminal_color(const TerminalCtx *args)
 {
     const unsigned int type = args->value & CLI_TERMINAL_COLOR_TYPE;
@@ -418,11 +418,11 @@ EMBED_INLINE GuiColor terminal_color(const TerminalCtx *args)
     return GUI_RGB(gray, gray, gray);
 }
 
-// the character `character` drawn in `box`, clipped to `place`, in the style `style` with `color` its foreground: its
-// ground where the style has one of its own, the selection's where it is `chosen` and the signal's where the cursor is
-// on it `solid`; the character in its color and face, dim at three fifths, inverse with its colors swapped, underlined
-// and struck through; and the cursor's outline where it is on it and is not solid; every color at the share of its
-// alpha the panel has reached as it arrives
+// the character `character` in `box`, within `place`, in the style `style`, with `color` its foreground. Its ground is
+// the style's own where it has one, the selection's where it is `chosen`, and the signal's under a `solid` cursor. Then
+// the character in its color and face: dim at three fifths, inverse with its colors swapped, with lines under and
+// through. Then the outline of a cursor on it that is not solid. Each color is at the share of its alpha that the panel
+// reaches as it arrives
 EMBED_INLINE void terminal_cell_draw(const TerminalCtx *args)
 {
     const GuiPalette *const palette = args->palette;
@@ -439,10 +439,10 @@ EMBED_INLINE void terminal_cell_draw(const TerminalCtx *args)
     ground = args->chosen ? palette->selection : ground;
     ground = (args->cursor && args->solid) ? palette->signal : ground;
     ink = (args->cursor && args->solid) ? palette->well : ink;
-    // a dim character is drawn at three fifths of its ink
+    // a dim character takes three fifths of its ink
     ink = ((style->marks & CLI_TERMINAL_DIM) != 0u) ? ((ink & 0x00ffffffu) | (((GUI_ALPHA_OF(ink) * 3u) / 5u) << 24u))
                                                     : ink;
-    // both at the share of their alpha the panel has reached as it arrives
+    // both at the share of their alpha that the panel reaches as it arrives
     ground = GUI_FRAME_FADED(ground, args->frame->terminal_share);
     ink = GUI_FRAME_FADED(ink, args->frame->terminal_share);
     const GuiRect on = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = box, .other = args->place);
@@ -520,12 +520,14 @@ EMBED_INLINE unsigned int terminal_run_number(const TerminalCtx *args)
     return number;
 }
 
-// `style_out` changed by the run of `size` bytes at `text` whose token is the `length` bytes at `token`: 1 where the
-// token is keyword or keyword.<what>, an escape sequence among the characters, which takes no column; else 0, nothing
-// changed. Past `keyword.`: reset is the plain style; a mark's word puts it on and the word with .off after it takes it
-// off, normal taking bold and dim off; foreground.<n> and background.<n> are the color n of the sixteen, .default the
-// default, .index the color of the 256 at the run's number, .direct red, green and blue at none, and .red, .green
-// and .blue each that part at the run's number, 255 at max
+// `style_out` as the run of `size` bytes at `text` changes it, where its token is the `length` bytes at `token`. 1
+// where the token is keyword or keyword.<what>, an escape sequence among the characters that takes no column. Else 0,
+// with no change.
+//
+// Past `keyword.`, reset is the plain style. The word of a mark puts it on, and the word with .off
+// after it takes it off; normal takes bold and dim off. The words foreground.<n> and background.<n> are the color n of
+// the sixteen. The word .default is the default, .index the color of the 256 at the number of the run, and .direct
+// red, green and blue at none. The words .red, .green and .blue are each that part at the number of the run, 255 at max
 EMBED_INLINE int terminal_token_read(const TerminalCtx *args)
 {
     static const char s_keyword[] = "keyword";
@@ -624,8 +626,8 @@ EMBED_INLINE int terminal_token_read(const TerminalCtx *args)
     return 1;
 }
 
-// the pane `view` drawn: its view's rows of the text, the xterm's cells over the rows from the line they start on, each
-// cell with the selection's ground where the view chose it, and the cursor
+// the pane `view`: the rows of the text of its view, and the cells of the xterm over the rows from their first line.
+// Each cell takes the ground of the selection where the view chose it. Then the cursor
 EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
 {
     const CliTerminalPanel *const panel = &args->terminal_read->panel;
@@ -633,8 +635,8 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
     const GuiPalette *const palette = args->palette;
     const GuiRect place = EMBED_CALL(terminal_view, TerminalCtx, .terminal_read = args->terminal_read,
                                      .frame = args->frame, .view = args->view);
-    // the pane's pixels inside `place`, the panel's as the work's inside cuts it, and its colors at the share of their
-    // alpha the panel has reached
+    // the pixels of the pane inside `place`, and the panel's within the inside of the work. Its colors are at the share
+    // of their alpha that the panel reaches
     const GuiRect inside =
         EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = place, .other = args->place);
     const int share = args->frame->terminal_share;
@@ -674,8 +676,8 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
         const unsigned long long line = frame->row[y].number;
         const char *const text = frame->bytes + frame->row[y].text;
         const unsigned long long length = frame->row[y].length;
-        // A line's runs are the document's: their count is read once, and each run's column and its token's place as
-        // the draw reaches it
+        // The runs of a line are the document's. The draw reads their count once, and the column of each run and the
+        // place of its token as it reaches the run
         const unsigned int runs = EMBED_CALL(cli_document_line_run_table.count, CliDocumentLineRunCfg,
                                              .key = frame->key, .line = line, .mirrored = 1);
         unsigned int next_column = 0u;
@@ -719,9 +721,9 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
                 const unsigned long long run_end = ((next + 1u) < runs) ? following : (units + (length - at));
                 const unsigned long long run_size = (run_end > units) ? (run_end - units) : 0ULL;
                 const unsigned long long within = (run_size < (length - at)) ? run_size : (length - at);
-                // a keyword is an escape sequence among the characters, a byte to each of its units: it takes no
-                // column, and its token changes the style of the characters after it; a run is far shorter than an
-                // unsigned int counts
+                // a keyword is an escape sequence among the characters, a byte to each of its units. It takes no
+                // column, and its token changes the style of the characters after it. An unsigned int counts far past
+                // the length of a run
                 sequence = EMBED_CALL(terminal_token_read, TerminalCtx, .token = token,
                                       .length = cellul.len(&(CatenaFinitaCfg){.src = token, .cap = 64ULL}),
                                       .text = text + at, .size = (unsigned int)within, .style_out = &style);
@@ -732,7 +734,7 @@ EMBED_INLINE void terminal_view_draw(const TerminalCtx *args)
             const unsigned int character = EMBED_CALL(cli_text_at.character, CliTextAtCfg, .text = text, .size = length,
                                                       .at = at, .length = &consumed);
             at += (consumed != 0ULL) ? consumed : 1ULL;
-            // a column is counted in the units of the text the view chooses in, a character past the basic plane two
+            // a column counts the units of the text that the view chooses in; a character past the basic plane is two
             const int chosen = on_chosen && (units >= chosen_from) && (units < chosen_to);
             units += (character >= 0x10000u) ? 2ULL : 1ULL;
             if (sequence)
@@ -773,8 +775,8 @@ void gui_terminal_draw(const GuiTerminalCfg *args)
     }
     const int line = EMBED_CALL(terminal_scaled, TerminalCtx, .frame = args->frame, .pixels = GUI_TERMINAL_LINE);
     const GuiRect side_menu = EMBED_CALL(terminal_strip, TerminalCtx, .frame = args->frame);
-    // the panel is drawn inside the work's inside, which cuts it off where it is below its place as it arrives, in
-    // its colors at the share of their alpha it has reached
+    // the panel goes inside the inside of the work, which cuts it off below its place as it arrives. Its colors are at
+    // the share of their alpha that it reaches
     const GuiRect inside =
         EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = place, .other = args->frame->inside);
     const GuiColor line_color = GUI_FRAME_FADED(args->palette->line, args->frame->terminal_share);
