@@ -1,6 +1,6 @@
 # Experimental
 
-**Purpose:** Hold work that has no walk through a corpus yet, retention it visible without being mistaken for a stage.
+**Purpose:** Hold work that has no walk through a corpus yet, and keep it visible where nobody takes it for a stage.
 **Scope:** `examples/0_experimental/`
 
 Twenty four. Six take a filter from another field and run it on this engine's terms. Seventeen carry

@@ -128,7 +128,7 @@ def mask_comments(text):
 
 
 def split_pp(text):
-    """Separate the preprocessor directives from the code, retention each directive whole.
+    """Separate the preprocessor directives from the code, with each directive whole.
 
     A directive is not a statement and its parenthesis is not a call: walking back from a `{` over
     `#define ORIOR_PROBED_N(count_) ...` finds a name that belongs to a macro and reads the struct behind

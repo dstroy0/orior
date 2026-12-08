@@ -528,7 +528,7 @@ def main():
         % (apart, unmirrored))
     say("   other side of the branch.")
     say()
-    say("Every finding above holds whatever a cost reading says. Retention the two files apart is")
+    say("Every finding above holds whatever a cost reading says. To keep the two files apart is")
     say("worth it for that property alone.")
     return 0
 

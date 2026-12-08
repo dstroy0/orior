@@ -12,7 +12,7 @@
 # reading is not resting on any particular character. That invites the opposite question: how much of a
 # writing system can be taken away before a relationship stops being visible at all.
 #
-# The alphabet is cut down by retention the commonest few symbols of each text and folding everything else
+# The alphabet is cut down: it keeps the commonest few symbols of each text and folds everything else
 # into one, a coarsening that deletes nothing: the positions stay, the text stays its own length,
 # and only the number of distinctions falls. Swept from thirty two down to two, where two is whether a
 # character is the commonest one or not.

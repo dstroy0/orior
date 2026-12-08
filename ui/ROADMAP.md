@@ -347,7 +347,7 @@ What the window does not do yet, by area. Each item says what it gives the reade
 10. **The system's title bar with orior's menu.** The system's title bar retains orior's menu bar once, its controls, and a tiling manager's edges.
     - With the system's bar the menu is gone, the setting is not honored on Linux, the menu shows twice, and resize cursors show under a tiling manager ([Cursor forum][434], [Cursor forum][435], [Cursor forum][436], [Cursor forum][437]).
 11. **A clean window that shows more as asked.** The window opens with the editor and the tree alone; every panel, toolbar and badge comes when asked; each feature says what it is where it is, in one pattern across orior and its plugins; and keys and commands stay as they are.
-    - Too many panels, toolbars, pop-ups, badges and nested menus, and more time spent retention the window than writing code.
+    - Too many panels, toolbars, pop-ups, badges and nested menus, and more time on the window than on code.
 
 ## Running and measuring
 

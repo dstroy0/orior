@@ -201,7 +201,7 @@ def vocabulary_beside(target):
 def prepared(line, repairs, vocabulary=None):
     """One source line put through the same transformation its extractor applied."""
     # Applied to every paper. A ligature is one codepoint for two characters and the readers take
-    # them out on the way in. A source retention them reports every repaired word as a hole.
+    # them out on the way in. A source that keeps them reports every repaired word as a hole.
     line = unligatured(line)
     if "font" in repairs:
         line = font_repaired(line)

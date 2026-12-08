@@ -118,7 +118,7 @@ def main():  # NOSONAR
         others = [apart("simplified", other) for other in
                   ("cantonese", "mandarin", "japanese", "korean") if other in held]
         out.write("\n    changing the characters costs %.4f\n" % script_change)
-        out.write("    retention them costs             %.4f\n" % same_script)
+        out.write("    to keep them costs               %.4f\n" % same_script)
         if others:
             out.write("    another language costs         %.4f on average\n"
                       % float(numpy.mean(others)))

@@ -15,7 +15,7 @@
 # channel away and then reports German as the max ambiguous language in the set, which is a fact about
 # the preprocessing and not about German.
 #
-# Retention the case lowers the count in every language, because a capitalized word at the start of a
+# A kept case lowers the count in every language, because a capitalized word at the start of a
 # sentence stops sharing a key with the lowercase word mid-sentence. That drop is not the thing being
 # tested. It is the baseline, and the seven other languages supply it.
 #
@@ -29,7 +29,7 @@
 # nothing mid-sentence has no channel to lose.
 #
 # There is a prediction about position attached to this. German neutralizes its own cue at the first word
-# of a sentence, where everything is capitalized whether it is a noun or not. So retention the case should
+# of a sentence, where everything is capitalized whether it is a noun or not. Thus a kept case should
 # make German's first place are out further above its own average, since the places after it gain a cue
 # the first place cannot have. The ratio of the first place to the profile average is printed both ways.
 #

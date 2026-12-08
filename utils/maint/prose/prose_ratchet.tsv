@@ -15,7 +15,7 @@ evidence/proofs/posits/proof_conservation.py	11
 evidence/proofs/posits/proof_constants_two_routes.py	19
 evidence/proofs/posits/proof_corpus_audit.py	6
 evidence/proofs/posits/proof_domain_boundaries.py	15
-evidence/proofs/posits/proof_group_law.py	14
+evidence/proofs/posits/proof_group_law.py	13
 evidence/proofs/posits/proof_invariance_survives_null.py	10
 evidence/proofs/posits/proof_many_routes.py	11
 evidence/proofs/posits/proof_null_property.py	10
@@ -245,7 +245,7 @@ examples/crystallography/3_reference/what_a_grid_invents.py	12
 examples/crystallography/4_measure/doping_after_symmetry_expansion.py	23
 examples/crystallography/4_measure/doping_from_shared_sites.py	46
 examples/crystallography/4_measure/period_from_the_difference_set.py	16
-examples/crystallography/5_sift/lattice_breaks_the_product_rule.py	16
+examples/crystallography/5_sift/lattice_breaks_the_product_rule.py	15
 examples/crystallography/6_oracle/doping_against_deposited_occupancy.py	32
 examples/crystallography/6_oracle/proof_positive_control.py	38
 examples/game_theory/1_represent/four_games_one_protocol.py	8
@@ -360,7 +360,7 @@ examples/proofing/bbp_search.py	19
 examples/proofing/bbp_sweep.py	26
 examples/proofing/device_engine.py	21
 examples/proofing/digit_engine.py	32
-examples/proofing/digit_reach.py	23
+examples/proofing/digit_reach.py	22
 examples/proofing/exact_harmonics.py	13
 examples/proofing/four_step.py	16
 examples/proofing/gpu_multiply.py	38
@@ -718,13 +718,13 @@ utils/maint/prose/docs_check/ste.py	2
 utils/maint/prose/docs_check/tier.py	24
 utils/maint/prose/docs_check/verbatim.py	15
 utils/maint/prose/english_gate.py	22
-utils/maint/prose/fix_prose.py	18
+utils/maint/prose/fix_prose.py	16
 utils/maint/prose/grade_tex.py	31
 utils/maint/prose/grade_unread.py	12
 utils/maint/prose/grammar_evidence.py	4
 utils/maint/prose/oracle_agreement.py	11
 utils/maint/prose/plan_fixes.py	13
-utils/maint/prose/prose_distance.py	23
+utils/maint/prose/prose_distance.py	22
 utils/maint/prose/prose_era.py	19
 utils/maint/prose/prose_fixes.tsv	3
 utils/maint/prose/session_prose.py	11

@@ -566,7 +566,7 @@ EMBED_INLINE void xterm_lines_put(const XtermCtx *args)
     }
 }
 
-// `lines` of the text's lines from `line` on taken out, the text retention one line at the least
+// `lines` of the text's lines from `line` on taken out, the text keeps one line at the least
 EMBED_INLINE void xterm_lines_take(const XtermCtx *args)
 {
     const unsigned long long lines = EMBED_CALL(xterm_text_lines, XtermCtx, .xterm_read = args->xterm);
