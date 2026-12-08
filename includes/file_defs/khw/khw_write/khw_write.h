@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// khw_write.h: the .khw written: the bounds of a form, how far it has been queried, its places and the
-// types of its operands, the names the forms are passed under, what the part answered of one form, and
-// the forms read and written for the vendor's writer to arrange
+// khw_write.h: the write of the .khw. The bounds of a form, how far the queries of it went, its places and the types of
+// its operands. The names that the forms go under, and what the part answered of one form. Also the forms that the call
+// reads and writes, for the writer of the vendor to arrange
 #ifndef KHW_WRITE_H
 #define KHW_WRITE_H
 

@@ -431,7 +431,6 @@ includes/file_defs/kernel_blob/forms_blob.h	1
 includes/file_defs/kernel_blob/kernel_blob.h	1
 includes/file_defs/kfile_lines/kfile_lines.h	1
 includes/file_defs/khw/khw_machine_write/pieces.c	1
-includes/file_defs/khw/khw_write/khw_write.h	4
 includes/file_defs/klq/query_trace.h	1
 includes/file_defs/kqr/kqr_record/kqr_internal.h	1
 includes/file_defs/kqr/kqr_record/kqr_record_queries.c	2
@@ -442,7 +441,6 @@ includes/file_defs/krep/krep_records/file.c	1
 includes/file_defs/krep/krep_records/krep_records_internal.h	1
 includes/file_defs/krep/krep_records/rows.c	2
 includes/file_defs/krep/krep_records/viewed.c	1
-includes/file_defs/krf/krf.h	4
 includes/file_defs/krs/krs_write/krs_write_internal.h	1
 includes/file_defs/krs/ruleset_core_relation.h	1
 includes/file_defs/krs/ruleset_core_relation_schema.h	2
@@ -488,7 +486,6 @@ includes/platform/posix/posix_clipboard.c	1
 includes/platform/posix/posix_descriptors.c	3
 includes/platform/posix/posix_executables.c	1
 includes/platform/posix/posix_system.c	1
-includes/platform/windows/windows_clipboard.c	4
 includes/platform/windows/windows_picker.c	1
 includes/platform/windows/windows_processes.c	3
 includes/platform/windows/windows_qry_run.c	2
@@ -500,7 +497,7 @@ includes/regexp/regexp.h	1
 includes/regexp/regexp_atoms.c	1
 includes/regexp/regexp_base.h	1
 includes/regexp/regexp_characters.c	1
-includes/regexp/regexp_match.c	4
+includes/regexp/regexp_match.c	1
 includes/regexp/regexp_match_internal.h	1
 includes/regexp/regexp_read.c	3
 includes/regexp/regexp_walk.c	1
