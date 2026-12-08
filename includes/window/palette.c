@@ -1447,6 +1447,11 @@ static void palette_helix_place(const GuiColor *dark, GuiColor *placed_color, un
     unsigned int rung[GUI_PALETTE_TOKENS];
     int first[GUI_PALETTE_TOKENS];
     const unsigned int placed = (count < GUI_PALETTE_TOKENS) ? count : GUI_PALETTE_TOKENS;
+    if (placed == 0u)
+    {
+        // no tokens: no helix ends to read, and nothing to place
+        return;
+    }
     embed_u64 most = 0u;
     for (unsigned int at = 0u; at < placed; at += 1u)
     {
