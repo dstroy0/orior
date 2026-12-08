@@ -687,7 +687,7 @@ utils/maint/prose/check_fixes.py	15
 utils/maint/prose/docs_check/__init__.py	29
 utils/maint/prose/docs_check/__main__.py	8
 utils/maint/prose/docs_check/bans.py	26
-utils/maint/prose/docs_check/bans_detected.py	56
+utils/maint/prose/docs_check/bans_detected.py	9
 utils/maint/prose/docs_check/bans_outright.py	27
 utils/maint/prose/docs_check/bans_probe.py	45
 utils/maint/prose/docs_check/bans_register.py	34
