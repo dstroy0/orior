@@ -3,11 +3,10 @@
 // dialog.c: the modal dialog. The window that owns it passes it the texts and reads its answer. This file holds no
 // setting and asks no module: it positions the parts out, draws them and turns each input into a change
 #include "dialog.h"
-#include "memoria_operor/memoria_operor.h"
 #include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 #include "../glass/glass.h"
-
 
 typedef struct
 {
@@ -303,7 +302,7 @@ EMBED_INLINE int dialog_close_at(const DialogCtx *args)
                       .x = args->x, .y = args->y);
 }
 
-// the dialog ended: no longer displayed, and no press held
+// the dialog ended: no longer on show, and no press down
 EMBED_INLINE void dialog_end(const DialogCtx *args)
 {
     args->dialog->displayed = 0;
@@ -457,9 +456,7 @@ EMBED_INLINE void dialog_button_draw(const DialogCtx *args)
     const GuiColor pointed_line = (args->at == dialog->pointed) ? palette->hover : palette->widget_line;
     // each button a pane of glass, the preferred one tinted as the displayed tab's ground
     EMBED_CALL(gui_glass_button.draw, GuiGlassButtonCfg, .raster = args->raster, .rect = box, .radius = radius,
-               .tint = (args->at == dialog->preferred)
-                           ? palette->tab_background
-                           : palette->button,
+               .tint = (args->at == dialog->preferred) ? palette->tab_background : palette->button,
                .grain = palette->grain, .lip = keyed ? palette->signal : pointed_line, .lip_width = one);
     const char *const label = dialog->label[args->at];
     const unsigned long long length = EMBED_CALL(dialog_length, DialogCtx, .text = label, .capacity = GUI_DIALOG_LABEL);

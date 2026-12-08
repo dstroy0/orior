@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// button.c: a group of buttons as beads: the atlas's pixels the caller's, its colors from the palette, and each
-// button's press a slide of the claim's, the press on the ease-out and the release on the bead's spring
+// button.c: a group of buttons as beads. The pixels of the atlas are the caller's, and its colors come from the
+// palette. The press of each button is a slide of the claim: the press on the ease-out, and the release on the spring
+// of the bead
 #include "button.h"
 
 // the rest of the press slide. The wobble of the release below rest then stays above 0
@@ -23,7 +24,8 @@ void gui_buttons_init(const GuiButtonsCfg *args)
     buttons->pressed = GUI_BEAD_TOOLS_MAX;
     for (unsigned int tool = 0u; tool < GUI_BEAD_TOOLS_MAX; tool += 1u)
     {
-        buttons->press[tool] = (GuiSlide){.from = BUTTONS_PRESS_REST, .to = BUTTONS_PRESS_REST, .curve = GUI_CURVE_BEAD};
+        buttons->press[tool] =
+            (GuiSlide){.from = BUTTONS_PRESS_REST, .to = BUTTONS_PRESS_REST, .curve = GUI_CURVE_BEAD};
     }
 }
 
@@ -37,11 +39,10 @@ int gui_buttons_bake(const GuiButtonsBakeCfg *args)
 {
     const GuiColor colors[GUI_BEAD_COLORS] = {args->palette->bead_glint, args->palette->bead_caustic,
                                               args->palette->bead_rim, args->palette->bead_shadow};
-    return EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &args->buttons->atlas,
-                      .pixels = args->pixels, .colors = colors, .width = args->width,
-                      .height = args->height, .shape = args->shape, .radius = args->radius, .pad = args->pad,
-                      .reach = args->reach, .cells = args->cells, .tools = args->tools, .lights = args->lights,
-                      .light_count = args->light_count);
+    return EMBED_CALL(gui_bead_bake_table.bake, GuiBeadBakeCfg, .atlas = &args->buttons->atlas, .pixels = args->pixels,
+                      .colors = colors, .width = args->width, .height = args->height, .shape = args->shape,
+                      .radius = args->radius, .pad = args->pad, .reach = args->reach, .cells = args->cells,
+                      .tools = args->tools, .lights = args->lights, .light_count = args->light_count);
 }
 
 // how long a press slide lasts: the press's time toward pressed and the release's back to rest
@@ -104,9 +105,9 @@ unsigned long long gui_buttons_end_ms(const GuiButtonsCfg *args)
     unsigned long long latest = 0ULL;
     for (unsigned int tool = 0u; tool < buttons->atlas.tools; tool += 1u)
     {
-        const unsigned long long end = EMBED_CALL(gui_autohide_slide.slide_end_ms, GuiAutohideSlideCfg,
-                                                  .slide = &buttons->press[tool], .time_ms = args->time_ms,
-                                                  .lasts_ms = buttons_press_lasts_ms(&buttons->press[tool]));
+        const unsigned long long end =
+            EMBED_CALL(gui_autohide_slide.slide_end_ms, GuiAutohideSlideCfg, .slide = &buttons->press[tool],
+                       .time_ms = args->time_ms, .lasts_ms = buttons_press_lasts_ms(&buttons->press[tool]));
         latest = (end > latest) ? end : latest;
     }
     return latest;
@@ -122,9 +123,9 @@ void gui_buttons_draw(const GuiButtonsDrawCfg *args)
     const GuiSlide *const press = &buttons->press[args->tool];
     const int pressed = EMBED_CALL(gui_autohide_slide.slide_at, GuiAutohideSlideCfg, .slide = press,
                                    .time_ms = args->time_ms, .lasts_ms = buttons_press_lasts_ms(press));
-    EMBED_CALL(gui_bead_blit_table.blit, GuiBeadBlitCfg, .atlas = &buttons->atlas, .raster = args->raster,
-               .x = args->x, .y = args->y, .tool = args->tool,
-               .frame = EMBED_CALL(gui_bead.frame, GuiBeadCfg, .press = pressed - BUTTONS_PRESS_REST,
-                                   .one = GUI_FIXED_ONE),
+    EMBED_CALL(gui_bead_blit_table.blit, GuiBeadBlitCfg, .atlas = &buttons->atlas, .raster = args->raster, .x = args->x,
+               .y = args->y, .tool = args->tool,
+               .frame =
+                   EMBED_CALL(gui_bead.frame, GuiBeadCfg, .press = pressed - BUTTONS_PRESS_REST, .one = GUI_FIXED_ONE),
                .opacity = (args->fade >= 255u) ? 0u : 255u - args->fade, .clip = args->clip);
 }

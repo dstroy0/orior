@@ -4,7 +4,7 @@
 #define YOSYS_SCRIPT_H
 
 // The synthesis by Yosys of a lane that GHDL wrote as Verilog, as a script that its ruleset yosys.krs writes. The
-// ruleset decides which passes run, not the caller. It writes no lane: the call program() is always empty, and the
+// ruleset decides which passes run. The caller does not. It writes no lane: the call program() is always empty, and the
 // call synthesis() writes the script
 
 #include "../engine/rmc/target.h"

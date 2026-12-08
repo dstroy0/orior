@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// tip.c: the tooltip under the button the pointer rests on: a panel box with the button's label in the interface face
-// and its keys after it in the quieter text, displayed as the rest on the button ends
+// tip.c: the tooltip under the button that the pointer rests on. A panel box holds the label of the button in the
+// interface face, and its keys after it in the quieter text. It shows as the rest on the button ends
 #include "tip.h"
 
 // the max bytes a tip holds, a label with its keys
 #define GUI_TIP_LABEL_MAX 256u
-#include "frame.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-#include "top_menu.h"
+#include "frame.h"
 #include "panel.h"
+#include "top_menu.h"
 
 typedef struct
 {
@@ -92,14 +92,14 @@ void gui_tip_draw(const GuiTipRasterCfg *args)
     const float label_width =
         EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg, .glyphs = args->glyphs, .face = GUI_FACE_HEAD,
                    .size = size, .text = tip->label, .length = label_length);
-    const float keys_width = (keys_length != 0ULL)
-                                 ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg,
-                                              .glyphs = args->glyphs, .face = GUI_FACE_HEAD, .size = size,
-                                              .text = tip->keys, .length = keys_length)
-                                 : 0.0f;
+    const float keys_width = (keys_length != 0ULL) ? EMBED_CALL(gui_glyphs_face_size.text_width, GuiGlyphsFaceSizeCfg,
+                                                                .glyphs = args->glyphs, .face = GUI_FACE_HEAD,
+                                                                .size = size, .text = tip->keys, .length = keys_length)
+                                                   : 0.0f;
     // the widths are pixels, a few hundred at max. The sum thus rounds up into an int
     const int text_width = (int)(label_width + ((keys_length != 0ULL) ? ((float)gap + keys_width) : 0.0f) + 0.5f);
-    const int line = EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_TEXT_LINE, .scale = scale);
+    const int line =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_PANEL_TEXT_LINE, .scale = scale);
     const int pixel_width = text_width + (2 * pad_x);
     const int pixel_height = line + (2 * pad_y);
     if (tip->beside)
@@ -133,11 +133,12 @@ void gui_tip_draw(const GuiTipRasterCfg *args)
     const int baseline =
         EMBED_CALL(gui_glyphs_face.baseline, GuiGlyphsFaceCfg, .glyphs_read = args->glyphs, .face = GUI_FACE_HEAD,
                    .size = size, .top = tip->rect.y + pad_y, .pixel_height = line);
-    const GuiRect clip = EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = tip->rect, .other = args->bounds);
-    const float after = EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,
-                                   .glyphs = args->glyphs, .face = GUI_FACE_HEAD, .size = size,
-                                   .x_f32 = (float)(tip->rect.x + pad_x), .y = baseline, .text = tip->label,
-                                   .length = label_length, .color = args->palette->text, .clip = clip);
+    const GuiRect clip =
+        EMBED_CALL(gui_raster_one.rect_intersect, GuiRasterOneCfg, .one = tip->rect, .other = args->bounds);
+    const float after =
+        EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster, .glyphs = args->glyphs,
+                   .face = GUI_FACE_HEAD, .size = size, .x_f32 = (float)(tip->rect.x + pad_x), .y = baseline,
+                   .text = tip->label, .length = label_length, .color = args->palette->text, .clip = clip);
     if (keys_length != 0ULL)
     {
         (void)EMBED_CALL(gui_glyphs_face_size.text_draw, GuiGlyphsFaceSizeCfg, .raster = args->raster,

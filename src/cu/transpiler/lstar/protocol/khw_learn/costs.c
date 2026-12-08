@@ -272,7 +272,7 @@ unsigned int khw_costs_queried(const char *path)
 // The operand fields of the part, written to the .ksc of the part at `path` as `field <name> <first> <bits>`. The
 // register walk and the predicate walk read them there (orior_klq_identity). They are every field row of the layout
 // table `s_fields` of the instruction word (sass_nvidia.tsv, container_layout.h), the places that the assembler fills.
-// The call lets go every `field` line that the file held, and keeps the rest. It passes the file whole to the writer
+// The call lets go every `field` line that the file had, and keeps the rest. It passes the file whole to the writer
 // of the run (ksc.h). A table that does not read leaves the file as it is
 void khw_fields_written(const char *path)
 {

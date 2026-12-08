@@ -284,7 +284,7 @@ unsigned int khw_seeds_queried(const char *name)
     const unsigned long long probe_low = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 0u);
     const unsigned long long probe_high = khw_word_read(&s_kernel_text[s_probe_place * KHW_INSTRUCTION], 8u);
     // the register fields of the layout of the instruction word. Each field is as wide as the last register that, as
-    // the part answers, the code can name. That is the answer of the walk in the .ksc (`register last`). Where the part
+    // the part answers, the code can name. The walk gives that answer in the .ksc (`register last`). Where the part
     // did not answer it, there are none, and the call uses the operand runs of the kernel. The turns found those runs
     // over two registers, and they reach only the bits that told the two apart
     static ContainerLayout s_container;

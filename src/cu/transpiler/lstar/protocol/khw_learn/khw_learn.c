@@ -270,7 +270,7 @@ int program_main(int count, char **word)
         }
         return 0;
     }
-    // the split: a discover pass widens the working set a round and keeps what it finds, not queried. A turns pass
+    // the split: a discover pass widens the working set a round and keeps what it finds, with no query. A turns pass
     // queries the turns of what a discover left, and a register pass queries the register-runs that the turns found.
     // A cross-check reads the questions of each round before the carry. The turns and register-runs of a form reach the
     // part only after the vendor read them. The working set is the blob KHW_WORK_NAME of the run, which the passes

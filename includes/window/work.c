@@ -1,11 +1,10 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// work.c: the host of the views over the editor: the open table reached for each draw and input in the frame's editor
-// rectangle, the map's taken with it so that nothing under the view moves, and the view closed by Escape or by its own
-// answer
+// work.c: the host of the views over the editor. Each draw and input in the editor rectangle of the frame reaches the
+// open table. The input of the map goes with it, and thus nothing under the view moves. Escape or the view's own
+// answer closes the view
 #include "work.h"
 #include "cellularum_laboro/cellularum_laboro.h"
-
 
 typedef struct
 {

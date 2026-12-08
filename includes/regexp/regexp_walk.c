@@ -1,7 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// regexp_walk.c: each node walked from a place in the text; the characters a node's match can start with; whether a
-// pass of a node takes the text one way or none, and where such a pass ends; and a match tried at one place
+// regexp_walk.c: the walk of each node from a place in the text, and the characters that the match of a node can start
+// with. Whether a pass of a node takes the text one way or none, and where such a pass ends. Also a match tried at one
+// place
 #include "regexp_match_internal.h"
 
 typedef struct

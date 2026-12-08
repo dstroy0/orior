@@ -1,15 +1,15 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // dialog.h: a modal dialog in a system window of its own, owned by the window that asks it. It lies on the glass
-// as Preferences does. A head band holds the title and the close mark, the body holds lines of text, and a foot row
+// as Preferences does. A head band holds the title and the close mark, and the body holds lines of text. A foot row
 // holds the buttons at its right. A press, Enter or Escape gives the answer as a change (dialog.c)
 #ifndef GUI_WINDOW_DIALOG_H
 #define GUI_WINDOW_DIALOG_H
+#include "../glass/glass.h"
+#include "embed_dispatch_layout.h"
 #include "frame.h"
 #include "glyphs.h"
 #include "palette.h"
-#include "embed_dispatch_layout.h"
-#include "../glass/glass.h"
 
 typedef struct GuiDialogCfg GuiDialogCfg;
 typedef struct GuiDialogAskCfg GuiDialogAskCfg;

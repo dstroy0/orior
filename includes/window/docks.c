@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// docks.c: a panel's arrival as a slide of the way it has left, from all of it to none over GUI_DOCKS_ARRIVING_MS on
-// the ease-out
+// docks.c: a panel's arrival, a slide of the way still to go, from all of it to none over GUI_DOCKS_ARRIVING_MS
+// on the ease-out
 #include "docks.h"
 
 void gui_docks_init(const GuiDocksCfg *args)

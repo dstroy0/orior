@@ -257,7 +257,7 @@ TESSERA_CORE unsigned long long tessera_core_wants(const TesseraLedger *ledger, 
     return (peak > total) ? peak : total;
 }
 
-// the bytes that a job which waits must still find on the device. That is what it wants, less what its process already
+// the bytes that a job which waits must still find on the device. That is its need, less what its process already
 // allocated there, which the measured use of the device counts
 TESSERA_CORE unsigned long long tessera_core_needs(const TesseraLedger *ledger, const TesseraJob *job)
 {

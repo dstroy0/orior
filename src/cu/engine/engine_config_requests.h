@@ -133,7 +133,7 @@ extern "C"
     } EngineProgramCommand;
 
     // where a program is: it runs, it yielded for a resume, it waits for its grant, or it is at one of its exits. The
-    // exits of a question are true, false, malformed (it built no lattice) and answered (the answer table held it). The
+    // exits of a question are true, false, malformed (it built no lattice) and answered (the answer table had it). The
     // exit of a sweep is complete, with its records written. The grant of a program that waits is more than the
     // scheduler has free, and it runs after the space frees
     typedef enum

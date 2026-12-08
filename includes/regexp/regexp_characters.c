@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// regexp_characters.c: a character's Unicode properties and its case, as the matcher reads them. ASCII matches exactly;
-// past it the blocks listed below match: the Latin, Greek, Cyrillic, Armenian, Georgian and fullwidth cases, and the
-// characters and numbers of the scripts named in the tables. A character of a block not listed has no property and no
+// regexp_characters.c: a character's Unicode properties and its case, as the matcher reads them. ASCII matches exactly.
+// Past it, the blocks below match: the Latin, Greek, Cyrillic, Armenian, Georgian and fullwidth cases. Also the
+// characters and numbers of the scripts in the tables. A character of a block not listed has no property and no
 // other case
 #include "regexp.h"
 
