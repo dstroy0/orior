@@ -162,11 +162,11 @@ def destination(where):
     if where is None:
         return None
     text = where.replace("\\", "/")
-    for name, is in ANCHOR.items():
-        text = text.replace("$" + name, is)
-    # Max tools find the root by walking up from __file__ into a local name. The target reads as
+    for name, target in ANCHOR.items():
+        text = text.replace("$" + name, target)
+    # Many tools find the root by a walk up from __file__ into a local name. The target reads as
     # $something/build/corpora. Anything behind a name and in front of a real top directory is that
-    # walk. Dropping it leaves a destination a reader can place.
+    # walk. Without it, a reader can place the destination.
     text = ROOTED.sub("", text)
     text = text.lstrip("/")
     if not text or text.startswith(("$", "<", "?")):
@@ -198,8 +198,8 @@ def module_names(tree):
             value = literal(node.value)
             if value is None:
                 continue
-            for name, is in held.items():
-                value = value.replace("$" + name, is)
+            for name, target in held.items():
+                value = value.replace("$" + name, target)
             held[node.targets[0].id] = value
     return held
 
@@ -219,8 +219,8 @@ def writes_in(path):
         value = literal(node)
         if value is None:
             return None
-        for name, is in known.items():
-            value = value.replace("$" + name, is)
+        for name, target in known.items():
+            value = value.replace("$" + name, target)
         return value
 
     found = []
