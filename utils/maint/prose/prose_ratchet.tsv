@@ -652,7 +652,6 @@ utils/maint/data/salishan/orior_algorithmic_extraction/symbol_sift.py	3
 utils/maint/data/salishan/paper_supervisor.py	23
 utils/maint/data/salishan/pdf2png.py	2
 utils/maint/engine/build_engine.ps1	20
-utils/maint/engine/build_engine.sh	37
 utils/maint/engine/build_gpu_raster.ps1	12
 utils/maint/engine/check_arm_families.py	9
 utils/maint/engine/check_exact_widths.sh	4
