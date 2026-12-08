@@ -581,7 +581,6 @@ theory/lng/Lng/matrix.lean	1
 theory/lng/LngLift.lean	1
 theory/theory/Salishan/generate.sh	3
 ui/ROADMAP.md	2
-ui/cli/src/builds/compile_db_internal.h	22
 ui/cli/src/builds/gradle.c	3
 ui/cli/src/builds/version_catalog_aliases.c	1
 ui/cli/src/builds/version_catalog_cells.c	2
@@ -615,7 +614,7 @@ ui/cli/src/editor/highlight_store.c	1
 ui/cli/src/editor/vim_commands.c	2
 ui/cli/src/editor/vim_motions.c	1
 ui/cli/src/machine/reach.h	5
-ui/cli/src/machine/trust.h	22
+ui/cli/src/machine/trust.h	1
 ui/cli/src/plugins/validate_internal.h	1
 ui/cli/src/preview/preview_markdown.c	1
 ui/cli/src/print/cli_raster.c	21
@@ -633,7 +632,6 @@ ui/cli/src/terminal/xterm.c	1
 ui/cli/src/tests/cargo_report.h	1
 ui/cli/src/tests/test_runs_internal.h	1
 ui/cli/src/text/sift.c	2
-ui/cli/src/text/text.h	21
 ui/cli/src/toolchains/toolchains.h	2
 ui/cli/src/toolchains/toolchains_path.c	1
 ui/gui/src/orior.rc	2
