@@ -2,30 +2,30 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 #
-# Extract the nɬeʔkepmxcín of Kʷəɬtəzétkʷu (Bernice Garcia) from ICSNL 59, following that paper's own
-# structure and its own glossing categories.
+# Extract the nɬeʔkepmxcín of Kʷəɬtəzétkʷu (Bernice Garcia) from ICSNL 59. The extract
+# follows the structure and the gloss categories of the paper.
 #
 #   Usage:  python maint/data/salishan/corpus_script_extraction/extract_garcia.py
 #
-# Written for one paper. Reading the whole paper first is what this file is an argument for: stories 1 and
-# 2 number their parts X.1 preamble, X.2 nɬeʔkepmxcín, X.3 English, X.4 gloss, and story 3 has no preamble
-# subsection. It runs 6.1, 6.2, 6.3 instead. A rule that assumed X.4 returned nothing for story 3 and
-# reported no error. A third of a paper left that way without anyone noticing.
+# Written for one paper. This file is an argument for a read of the whole paper first. Stories 1 and 2
+# number their parts X.1 preamble, X.2 nɬeʔkepmxcín, X.3 English, X.4 gloss, and story 3 has no preamble
+# subsection. It runs 6.1, 6.2, 6.3 in their place. A rule that assumed X.4 returned nothing for story 3
+# and reported no error. A third of a paper went that way, and nobody saw it.
 #
-# Kʷəɬtəzétkʷu moves between her languages inside her own telling, in the introduction and again inside
-# stories 2 and 3, and the paper glosses those English words as part of the sentence. A line she mixed is
-# retained whole and its spans are marked in place, because splitting it means deciding for each word which
-# language it belongs to, and us, te and kn are words in both.
+# Kʷəɬtəzétkʷu moves between her languages as she tells, in the introduction and again inside
+# stories 2 and 3. The paper glosses those English words as part of the sentence. The file keeps a line
+# that she mixed whole, and marks its spans in place. A split would decide the language of each word, and
+# us, te and kn are words in both.
 #
-# The gloss categories are the paper's own, taken from its footnote 1 and used unchanged. Renaming them
-# would make this file disagree with the source it came from.
+# The gloss categories are the paper's own, from its footnote 1, with no change. New names for them would
+# make this file disagree with its source.
 #
-# Two files come out. One holds everything found, marked. Nothing is lost and a reader can check it
-# against the paper. The other holds only what she said in the target language, with neither gloss,
-# segmentation, translation nor marks. That file is what gets ingested.
+# Two files come out. One holds all that the run found, marked. The run loses nothing, and a reader can
+# check it against the paper. The other holds only what she said in the target language, with no gloss,
+# segmentation, translation or marks. That file goes into the corpus.
 #
-# Bernice Garcia asked that it be acknowledged that she is a Kamloops Indian Residential School speaker
-# who is re-learning her language. That is recorded in the output because she asked for it.
+# Bernice Garcia asked for an acknowledgment that she is a Kamloops Indian Residential School speaker who
+# now learns her language again. The output records it because she asked for it.
 
 import io
 import os
@@ -45,8 +45,8 @@ from salish_marking import (
 from salish_unsorted import UNKNOWN_TYPE, covered_tokens, unreached, write_unsorted
 
 
-# Walk up to the tree that holds build/. Counting directories has been wrong twice now, once when
-# these moved into Salishan and again when they moved into categories.
+# Walk up to the tree that holds build/. A count of directories went wrong twice, once when these
+# moved into Salishan and again when they moved into categories.
 def _repository_root():
     """This repository, as git answers it, and not as a marker directory suggests.
 
@@ -110,21 +110,21 @@ PAGE = re.compile(r"^===== page \d+ =====$")
 HEADING = re.compile(r"^(\d+\.\d+)\s+(\S.*)$")
 
 # A sentence number can follow a closing quote with no space, as in `tékɬ!”18.` where 17 ends and 18
-# begins. Requiring whitespace before the number lost that sentence and reported only a total one
-# short, and the numbering gaps are checked at the end of this run for that reason.
+# begins. A rule of whitespace before the number lost that sentence and reported only a total one
+# short. For that reason the run checks the gaps in the numbers at its end.
 NUMBERED_INLINE = re.compile(r"(?:(?<=^)|(?<=\s)|(?<=[”\"'’.!?]))(\d{1,3})\.\s")
 NUMBERED_BLOCK = re.compile(r"^\((\d{1,3})\)\s*(.*)$")
 COMMENT = re.compile(r"^Comment:\s*(.*)$")
 
-# The free translation opens a line and this paper writes it with either quote. Narrowing this to
-# the single quote, as the two Lyon papers needed, cost seven translations here: this
-# paper does open a translation with a double quote. The convention is per paper and not a family.
+# The free translation opens a line, and this paper writes it with either quote. A narrower rule of
+# the single quote, as the two Lyon papers needed, cost seven translations here. This paper does open
+# a translation with a double quote. The convention is per paper and not per family.
 QUOTED = re.compile(r"^['‘“\"]")
 
 # A segmentation line writes each morpheme on its own and joins them with a hyphen or an equals
-# sign, the positive evidence that a line is one. Without this test the branch below filed
-# a line as segmentation because nothing else matched it, and a line nothing matched is
-# a line nobody looked at.
+# sign. That is the positive evidence of one. Without this test, the branch below filed a line
+# as segmentation because nothing else matched it. A line that nothing matched is a line that nobody
+# looked at.
 SEGMENTED = re.compile(r"[-=]")
 
 # The category labels the paper defines in its footnote 1 and uses on its gloss line
@@ -135,8 +135,8 @@ CATEGORIES = re.compile(
     r"1SG|2SG|3SG|1PL|2PL|3PL)\b"
 )
 
-# Section number, which story it belongs to, and what it holds. This paper numbers story 3
-# differently from stories 1 and 2. The mapping is written out instead of computed.
+# Section number, its story, and what it holds. This paper numbers story 3 in another way than
+# stories 1 and 2. The map is a table here, and no computation.
 SECTIONS = (
     ("3.1", "introduction", "target"),
     ("3.2", "introduction", "english"),
@@ -153,13 +153,14 @@ SECTIONS = (
     ("6.3", "story 3", "gloss"),
 )
 
-# Everything she said is spoken, including the translations, which the paper states she made
-# herself. The segmentation normalizes each morpheme to an underlying form and the gloss is written
-# in category labels. Neither is a record of anything uttered.
-# Her self-introduction sits in the acknowledgments footnote on the first page, ahead of every
-# numbered section. A reader that starts at the first heading never reaches it. It is the only
-# place in the paper where she gives her traditional name and says where her home is, in her own
-# language, and the coverage check found it missing along with fifteen other tokens from that page.
+# All that she said is speech, with the translations, which the paper states that she made herself.
+# The segmentation normalizes each morpheme to an underlying form, and the gloss uses category labels.
+# Neither is a record of an utterance.
+#
+# Her self-introduction sits in the acknowledgments footnote on the first page, ahead of each numbered
+# section. A reader that starts at the first heading never reaches it. Only there in the paper does she
+# give her traditional name and say where her home is, in her own language. The coverage check found it
+# absent, with fifteen other tokens from that page.
 INTRODUCES = re.compile(r"introduces herself thus:\s*(.+)$", re.IGNORECASE)
 
 LAYER = {
@@ -177,11 +178,11 @@ LAYER = {
 
 
 def sectioned(lines):
-    """Every X.N section of the paper, as its number and the lines under it.
+    """Each X.N section of the paper, as its number and the lines under it.
 
-    A dot is required in the number. Footnotes at the foot of these pages open with their marker and
-    then prose, which matches a bare number heading, and reading those as sections refiled everything
-    after each one and emptied story 3 entirely.
+    The number needs a dot. Footnotes at the foot of these pages open with their marker and then
+    prose, which matches a bare number heading. A read of those as sections filed again all that came
+    after each one, and emptied story 3 entirely.
     """
     held = {}
     current = None
@@ -216,8 +217,8 @@ def inline_sentences(lines):
 def gloss_blocks(lines):
     """Each numbered gloss block: the transcription, the analysis lines, and any comment.
 
-    The paper states that the transcription line "faithfully presents words as they were uttered,
-    with no such normalization". That line is what she said and the lines under it are analysis.
+    The paper states that the transcription line presents her words faithfully, as she said them,
+    with no normalization. That line is what she said, and the lines under it are analysis.
     """
     held = []
     number = None
@@ -263,8 +264,8 @@ def main():
         return 1
 
     # This PDF leaves a space after 856 of its glottalization marks, the max of any paper here.
-    # C̓ʔáq̓ʷ ‘wet’ arrives as three tokens and k̓ʷén̓s ‘she looked at it’ as two. Closed on the way
-    # in. The stress accents are left alone, for the reason inserted_space.py gives.
+    # C̓ʔáq̓ʷ ‘wet’ arrives as three tokens and k̓ʷén̓s ‘she looked at it’ as two. The read closes them on
+    # the way in. It leaves the stress accents alone, for the reason that inserted_space.py gives.
     with open(SOURCE, encoding="utf-8", errors="replace") as handle:
         lines = [closed_spaces(one) for one in handle.read().splitlines()]
 
@@ -272,9 +273,9 @@ def main():
     rows = []
     empty = []
 
-    # The self-introduction, taken from the front matter before any numbered section. It runs from
-    # the marker to the point where the English rendering of it opens in quotes, and it wraps
-    # across the lines of the page, and it is gathered from all of them.
+    # The self-introduction, from the front matter before any numbered section. It runs from the
+    # marker to the point where its English version opens in quotes. It wraps across the lines of the
+    # page, and the read gathers it from all of them.
     gathering = False
     said = []
     for line in lines:
@@ -330,8 +331,8 @@ def main():
             if said:
                 rows.append(("T", count, story, number, "transcription", said))
             for one in analysis:
-                # The translation is tested first. A translation can hold a word that matches a
-                # category label, and testing the categories first filed six of them as gloss.
+                # The translation test comes first. A translation can hold a word that matches a
+                # category label, and a test of the categories first filed six of them as gloss.
                 if QUOTED.match(one):
                     rows.append(("N", count, story, number, "translation", one))
                 elif CATEGORIES.search(one):
@@ -343,10 +344,10 @@ def main():
             if comment:
                 rows.append(("N", count, story, number, "speaker comment", comment))
 
-    # Every line of the paper no section reached, added to the record as unclassified. The marked
-    # file then holds every token of the language the paper printed. They are excluded from the
-    # pure stream and listed in the flag file. This
-    # makes the record complete without pretending anything has been classified.
+    # Each line of the paper that no section reached, added to the record as unclassified. The marked
+    # file then holds each token of the language that the paper printed. They stay out of the pure
+    # stream, and the flag file lists them. Thus the record is complete, and it makes no false claim
+    # of a class.
     missed = unreached(lines, covered_tokens(one[5] for one in rows))
     for page, where, reason, missing, text in missed:
         rows.append(("T", 0, "not reached", "page %d" % page, UNCLASSIFIED, text))
@@ -399,10 +400,10 @@ def main():
 
     # The ingestion stream: only what she said, only in the target language, nothing around it.
     #
-    # Each sentence is printed twice in this paper, once in the story section and again as the
-    # transcription line of its gloss block. Writing both would put every sentence into the stream
-    # twice and weight whatever happens to be glossed. A span already written is not written again,
-    # and the number skipped is reported.
+    # This paper prints each sentence twice, once in the story section and again as the transcription
+    # line of its gloss block. A write of both would put each sentence into the stream twice, and
+    # weight the sentences that have a gloss. The run writes a span once, and reports the count that
+    # it skipped.
     pure = TARGET[:-4] + ".pure.txt"
     retained = 0
     repeated = 0
@@ -422,9 +423,9 @@ def main():
                 handle.write("%s\n" % run)
                 retained += 1
 
-    # A file of its own for what the tool could not sort. Two types go in it: a gloss-block line
-    # none of the tests above typed, and a line no section of SECTIONS ever reached, which is where
-    # this paper's front matter and its prose discussion of particular words sit.
+    # A file of its own for what the tool could not sort. Two types go in it. One is a gloss-block line
+    # that no test above typed. The other is a line that no section of SECTIONS reached: the
+    # front matter of this paper and its prose about particular words.
     stuck = TARGET[:-4] + ".unclassifiable.tsv"
     flagged = [
         (0, "%s block %d" % (number, count), UNKNOWN_TYPE, "", text)
@@ -482,8 +483,8 @@ def main():
     for mark, count, story, number, type, text in rows:
         marks[mark] = marks.get(mark, 0) + 1
     # Counted over spoken lines only. A segmentation line is target-language material full of
-    # plain-character underlying forms. The span test fires on it and calling that a switch would
-    # report code-switching she did not do.
+    # plain-character underlying forms. The span test fires on it, and a switch there would be a code
+    # switch that she did not make.
     mixed = sum(
         1
         for row in rows

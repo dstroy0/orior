@@ -559,7 +559,6 @@ utils/maint/data/salishan/corpus_purity.py	16
 utils/maint/data/salishan/corpus_script_extraction/case_delta.py	4
 utils/maint/data/salishan/corpus_script_extraction/coverage_check.py	1
 utils/maint/data/salishan/corpus_script_extraction/extract_alexander_davis.py	19
-utils/maint/data/salishan/corpus_script_extraction/extract_garcia.py	48
 utils/maint/data/salishan/corpus_script_extraction/extract_hall_ctr.py	25
 utils/maint/data/salishan/corpus_script_extraction/extract_hall_phillips.py	31
 utils/maint/data/salishan/corpus_script_extraction/extract_kim_twana.py	6
