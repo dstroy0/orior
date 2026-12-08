@@ -92,7 +92,7 @@ that is a defect in the reading. This is a null in the sense the harness uses: a
 change the answer, whose measured residual is the reading's own grain. It is built, it holds, and
 the next section reports it.
 
-Drawing one thing several ways and retention the reading that holds is already the discipline in this
+Drawing one thing several ways and keeping the reading that holds is already the discipline in this
 work. Free arms extend it, because the reader can now be varied as well as the picture.
 
 ## The redraw, measured

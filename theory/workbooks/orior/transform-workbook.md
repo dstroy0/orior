@@ -807,7 +807,7 @@ survival
 from 2.23% to **21.25%**, a 9.5x per-round gain; setting it drives survival to zero. Against the
 real
 constants, **0.000000% across every construction** at 2,000,000 trials each.
-**Pull four, retention the delta. Supported.** Rotational-XOR: instead of demanding the delta be zero,
+**Pull four, keeping the delta. Supported.** Rotational-XOR: instead of demanding the delta be zero,
 which the constants defeat, track it. Against the real constant, 580,180 distinct deltas in
 4,000,000
 trials, the usual at **0.01805%** against 2.33e-08% uniform, a concentration of **775,000 over

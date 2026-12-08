@@ -24,7 +24,7 @@ them as govern the rest of the dimensions, and shape does not enter: a region ha
 that its geometry is a drawing convenience carrying nothing. The established table in
 `docs/boundary-counting.md` holds that as a measurement in its own right.
 
-Two properties do follow from choices, and it is worth retention them apart from the reading itself.
+Two properties do follow from choices, and they belong apart from the reading itself.
 Regions that tile without gap or overlap force the characters to add to one, which costs one degree of
 freedom. Regions that overlap carry no such constraint and can therefore hold one number each.
 

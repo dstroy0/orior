@@ -123,7 +123,7 @@ Legendre column per point, and the work grows as the lit count times `top` squar
 a few hundred lit points is immediate. A caller wanting a much higher degree should form the table
 once and hand it to both readings, the shape the module is already written in.
 
-`legendre_column` climbs the diagonal and then recurs in degree, retention every intermediate at unit
+`legendre_column` climbs the diagonal and then recurs in degree, with each intermediate kept at unit
 scale. Computing the same values from factorials overflows above degree about 150 and loses digits
 well before that, and it fails quietly: the low degrees stay right while the fine structure goes
 wrong. The recurrence is there to prevent a picture that looks plausible and is not.
