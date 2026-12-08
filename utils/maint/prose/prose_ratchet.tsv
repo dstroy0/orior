@@ -718,7 +718,6 @@ utils/maint/prose/docs_check/rate.py	22
 utils/maint/prose/docs_check/readings.py	16
 utils/maint/prose/docs_check/refs.py	25
 utils/maint/prose/docs_check/repository.py	14
-utils/maint/prose/docs_check/run.py	55
 utils/maint/prose/docs_check/sample.py	12
 utils/maint/prose/docs_check/scan.py	40
 utils/maint/prose/docs_check/ste.py	2
