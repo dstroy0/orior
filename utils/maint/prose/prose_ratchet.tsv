@@ -493,7 +493,6 @@ utils/maint/audit/sweep_phase.py	3
 utils/maint/audit/verify_renyi.py	8
 utils/maint/audit/walsh_bias.py	8
 utils/maint/audit/watchdog.py	25
-utils/maint/catalog/catalog.py	42
 utils/maint/catalog/catalog.tsv	2
 utils/maint/catalog/catalog_verify.py	25
 utils/maint/chain/check_2021.py	21
