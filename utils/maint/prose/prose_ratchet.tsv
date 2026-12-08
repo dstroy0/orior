@@ -664,7 +664,7 @@ utils/maint/engine/emit_crc_key.py	1
 utils/maint/engine/gnascor_measure.py	12
 utils/maint/engine/gnascor_read.py	23
 utils/maint/engine/krs_nop_err.sh	5
-utils/maint/engine/measure_check.py	39
+utils/maint/engine/measure_check.py	1
 utils/maint/engine/order_check.py	15
 utils/maint/engine/prose_fix.sh	2
 utils/maint/engine/prose_fix_plan.sh	2
