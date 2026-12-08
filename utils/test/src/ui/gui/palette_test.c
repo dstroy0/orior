@@ -105,6 +105,56 @@ static void scheme_helix_checked(GuiPaletteOwn *own, GuiColor dark_ground, int *
     kept[2] = spread;
 }
 
+// the linear light of the sRGB byte `byte`, in doubles, by the transfer of sRGB
+static double reference_linear_byte(unsigned int byte)
+{
+    const double encoded = (double)byte / 255.0;
+    return (encoded <= 0.04045) ? (encoded / 12.92) : arith_pow((encoded + 0.055) / 1.055, 2.4);
+}
+
+// the cube root of `value`, 0 or more, in doubles
+static double reference_cube_root(double value)
+{
+    return (value > 0.0) ? arith_pow(value, 1.0 / 3.0) : 0.0;
+}
+
+// The luminance of `color` with its lift by CIECAM97C at a hue factor of 1, in doubles. The XYZ of the color comes from
+// the sRGB matrix to four decimals, and each white is the sum of a row. CIELAB takes the cube root of each ratio. The
+// lift in units of depth is (1 - fy) C* / 300, as ColorCheck.lean states it. Without the lift, the answer is the
+// luminance
+static double reference_lifted(GuiColor color, int lifted)
+{
+    const double red = reference_linear_byte(GUI_RED_OF(color));
+    const double green = reference_linear_byte(GUI_GREEN_OF(color));
+    const double blue = reference_linear_byte(GUI_BLUE_OF(color));
+    const double root_x = reference_cube_root(((0.4124 * red) + (0.3576 * green) + (0.1805 * blue)) / 0.9505);
+    const double root_y = reference_cube_root((0.2126 * red) + (0.7152 * green) + (0.0722 * blue));
+    const double root_z = reference_cube_root(((0.0193 * red) + (0.1192 * green) + (0.9505 * blue)) / 1.089);
+    const double green_red = 500.0 * (root_x - root_y);
+    const double yellow_blue = 200.0 * (root_y - root_z);
+    const double chroma = arith_pow((green_red * green_red) + (yellow_blue * yellow_blue), 0.5);
+    const double depth = root_y + (lifted ? ((1.0 - root_y) * chroma / 300.0) : 0.0);
+    return depth * depth * depth;
+}
+
+// Whether each token of `own` has its luminance with its lift under the ceiling of its scheme. In the dark scheme the
+// ceiling is the glare cap, a contrast of 14 with the ground. In the light scheme it is the comfort threshold, a
+// contrast of 3 with the ground. The ceiling of palette.c is a depth to the nearest 2^-16, and the light ground is a
+// byte. Thus the bound has a margin of PALETTE_LIFT_MARGIN of a contrast
+#define PALETTE_LIFT_MARGIN 0.01
+static int lift_bounded(const GuiPaletteOwn *own, int light)
+{
+    const double ground = reference_lifted(own->colors.background_fill, 0) + 0.05;
+    int bounded = 1;
+    for (unsigned int at = 0u; at < TOKENS_DARK; at += 1u)
+    {
+        const double lifted = reference_lifted(own->token[at].color, 1) + 0.05;
+        bounded = bounded && (light ? ((ground / lifted) >= (3.0 - PALETTE_LIFT_MARGIN))
+                                    : ((lifted / ground) <= (14.0 + PALETTE_LIFT_MARGIN)));
+    }
+    return bounded;
+}
+
 // The helix of a concern (theory/luminance_ceiling/LuminanceCeiling/Helix.lean) in each scheme. In the light scheme the
 // strongest rung has the contrast of the least for text. No rung of it passes the comfort threshold, a contrast of 3
 // with the ground. In the dark scheme the strongest rung is at the glare cap, a contrast of 14 with the ground. No rung
@@ -120,6 +170,7 @@ static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
     cli_check(contrast_with(light->token[13].color, light->colors.background_fill) >= GUI_PALETTE_CONTRAST_MIN,
               "the light scheme's strongest rung has the contrast of the least for text");
     cli_check(bounds[0] >= 30u, "no rung of the light scheme passes the comfort threshold, a contrast of 3");
+    cli_check(lift_bounded(light, 1), "no rung of the light scheme with its lift passes the comfort threshold");
     static GuiPaletteOwn dark_own;
     EMBED_CALL(gui_palette_scheme.own_init, GuiPaletteCfg, .own = &dark_own, .scheme = GUI_SCHEME_DARK);
     scheme_helix_checked(&dark_own, dark->background_fill, kept, bounds);
@@ -130,6 +181,7 @@ static void helix_checked(const GuiPalette *dark, GuiPaletteOwn *light)
     cli_check((strongest >= 138u) && (strongest <= 140u), "the dark scheme's strongest rung is at the glare cap of 14");
     cli_check(bounds[1] <= 140u, "no rung of the dark scheme is past the glare cap, a contrast of 14");
     cli_check(bounds[0] >= 30u, "no rung of the dark scheme is under a contrast of 3");
+    cli_check(lift_bounded(&dark_own, 0), "no rung of the dark scheme with its lift is past the glare cap of 14");
 }
 
 // The linear red, green and blue of the OKLab color `lightness`, `across`, `down` into `linear`, in doubles. The

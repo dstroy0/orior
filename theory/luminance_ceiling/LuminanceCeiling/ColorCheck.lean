@@ -23,6 +23,9 @@ The theorems:
 - `chroma_le`. The brackets bound the chroma by `up / S`.
 - `check_sound`. Where the brackets are valid and the check passes, the effective luminance is at most the ceiling.
   This holds for each hue factor of 1 or less.
+- `black_passes`. Black passes under each ceiling.
+- `search_passes` and `checked_passes`. The searches of `palette_shell_checked` keep a color that passes. Thus the
+  answer passes where black passes.
 
 The examples show a check that passes and a check that fails.
 -/
@@ -169,6 +172,60 @@ theorem check_sound (xlo xhi ylo yhi zlo zhi up c nx ny nz dx dy dz : ℕ) (hdx 
       _ = (1 - fy) * chroma := by ring
       _ ≤ (((S : ℝ) - ylo) / S) * ((up : ℝ) / S) := mul_le_mul hone hchroma_le hc0 hgap
   exact final fy _ ylo yhi up c hyh hlift hcheck'
+
+/-- Black passes under each ceiling. Its three ratios are 0, and thus each bracket and the chroma bracket are 0. -/
+theorem black_passes (c : ℕ) : check 0 0 0 c := by
+  unfold check
+  simp
+
+/-- The binary search of `palette_shell_checked`. Each step tries the middle of `least` and `most`. A color that
+passes moves `least` up and becomes the best. A color that fails moves `most` down. The search ends where the two
+are one apart, or at the end of its fuel. -/
+def search {C : Type} (attempt : ℕ → C) (passes : C → Bool) : ℕ → ℕ → ℕ → C → C
+  | 0, _, _, best => best
+  | fuel + 1, least, most, best =>
+    if most - least ≤ 1 then best
+    else if passes (attempt ((least + most) / 2)) then
+      search attempt passes fuel ((least + most) / 2) most (attempt ((least + most) / 2))
+    else search attempt passes fuel least ((least + most) / 2) best
+
+/-- The search keeps a best color that passes. -/
+theorem search_passes {C : Type} (attempt : ℕ → C) (passes : C → Bool) :
+    ∀ (fuel least most : ℕ) (best : C), passes best = true →
+      passes (search attempt passes fuel least most best) = true := by
+  intro fuel
+  induction fuel with
+  | zero => intro least most best h; simpa [search] using h
+  | succ fuel ih =>
+    intro least most best h
+    simp only [search]
+    by_cases hgap : most - least ≤ 1
+    · simp only [hgap, ite_true]
+      exact h
+    · simp only [hgap, ite_false]
+      by_cases hmid : passes (attempt ((least + most) / 2)) = true
+      · simp only [hmid, ite_true]
+        exact ih _ _ _ hmid
+      · simp only [hmid]
+        exact ih _ _ _ h
+
+/-- The model of `palette_shell_checked`. `place depth room` is the color of the shell, and `passes` is the check under
+the ceiling. The color of the full room is the answer where it passes. Else the search of the room starts from the
+gray at room 0, where the gray passes. Else the search of the depth starts from black at depth 0. -/
+def checked {C : Type} (place : ℕ → ℕ → C) (passes : C → Bool) (depth room : ℕ) : C :=
+  if passes (place depth room) then place depth room
+  else if passes (place depth 0) then search (place depth) passes room 0 room (place depth 0)
+  else search (fun d => place d 0) passes depth 0 depth (place 0 0)
+
+/-- Where black at depth 0 passes, the answer of `palette_shell_checked` passes. With `black_passes` and
+`check_sound`, each placed color has an effective luminance at the ceiling or under it. -/
+theorem checked_passes {C : Type} (place : ℕ → ℕ → C) (passes : C → Bool) (depth room : ℕ)
+    (hblack : passes (place 0 0) = true) : passes (checked place passes depth room) = true := by
+  unfold checked
+  split_ifs with hfull hgray
+  · exact hfull
+  · exact search_passes _ _ _ _ _ _ hgray
+  · exact search_passes _ _ _ _ _ _ hblack
 
 /-- A dark gray passes under a ceiling of a half: depth 0.25 and chroma 0. -/
 example : check 262144 262144 0 32768 := by decide

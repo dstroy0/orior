@@ -11,7 +11,8 @@ The model has eight modules. \texttt{Helix} states the helix, the hue weight and
 \texttt{Inversion} states the contrast-kept relation, the effect of a preset and the witnesses.
 \texttt{Weight} proves the bound of the hue weight. \texttt{Gamut} proves the validity of the gamut
 reach. \texttt{Refinement} proves that the integer functions of the C source give the values of the
-model. \texttt{ColorCheck} proves an integer check of a placed color sound over the real numbers.
+model. \texttt{ColorCheck} proves an integer check of a placed color sound over the real numbers,
+and proves that the search of the C code places a color that passes.
 \texttt{Cordic} proves the magnitude of an integer CORDIC exact, and \texttt{CordicAngle} bounds the
 error of its angle. The first five modules use whole
 numbers and the core of Lean alone. No proof uses \texttt{sorry}.
@@ -44,6 +45,8 @@ Theorem & Statement \\
 \texttt{hue\_refines} & The C hue equals the model hue. \\
 \texttt{place\_ceiling} & The C helix meets the hypotheses of the ladder. \\
 \texttt{check\_sound} & A color that passes the check is under the ceiling. \\
+\texttt{black\_passes} & Black passes the check under each ceiling. \\
+\texttt{checked\_passes} & The color that the C search places passes the check. \\
 \texttt{run\_norm} & CORDIC multiplies the squared magnitude by the gain. \\
 \texttt{run\_quarter} & A quarter turn commutes with CORDIC. \\
 \texttt{gain\_not\_square} & The gain is not a square. \\
@@ -124,6 +127,13 @@ Theorem \texttt{check\_sound} works over the real numbers. Each bracket bounds i
 The brackets bound the difference of two roots, and thus the chroma. Where the test passes, the
 true effective luminance of the color is at most the ceiling. The proof uses no float value.
 
+The C code checks each color that it places. Where a color fails, a binary search of the room
+finds the most room whose color passes, from the gray of the same depth. Where that gray fails too,
+a binary search of the depth finds the most depth whose gray passes, from black. Black passes under
+each ceiling (\texttt{black\_passes}). Each search keeps a color that passes
+(\texttt{search\_passes}), and thus the answer passes (\texttt{checked\_passes}). With
+\texttt{check\_sound}, each placed color has an effective luminance at the ceiling or under it.
+
 \section{The direction of a hue}
 
 The direction of a hue comes from CORDIC~\cite{src:volder1959}. Step \(i\) of the exact form takes
@@ -177,25 +187,23 @@ of hue. The form that shifts right and cuts bits gives 0.005 of a unit of hue.
 
 \section{What the model does not prove}
 
-The model does not state the error of single-precision arithmetic. The in-gamut test of the C code
-accepts a channel past the edge by \(10^{-5}\) of the largest channel. The room, the shell and the
-final color are float values with no proof.
+The C code places each color in exact integers. The in-gamut test is \texttt{Gamut.inGamut} with
+no margin, and the direction of a hue is the exact CORDIC of \texttt{Cordic}. The model does not
+prove that the C functions of the shell, the room and the encoding compute the values of the model.
+Only the rise, the hue and the ends of the helix have proofs of refinement.
 
 Chapter~\ref{chap:helix} gives the gain of the Helmholtz--Kohlrausch term in units of depth as a
-measurement. The search finds a step where the ray leaves the gamut, but the proof does not make it
+measurement. The room uses that gain, and thus the size of the room has no proof. The exact check of
+each placed color does not use the gain, and thus each color that the editor draws is under the
+ceiling. The search finds a step where the ray leaves the gamut, but the proof does not make it
 the first such step. The scan in the next section finds no ray that leaves the gamut twice.
 
 \section{The gamut reach check}
 
 The check runs over a grid of 31 OKLab lightness values and 256 hue angles. On each ray the
-reference does a scan of 4096 steps and a bisection of 50 steps. The check passes when each reach is
-within \(10^{-4}\) of the reference.
-
-The in-gamut test of the search allows a margin past each linear channel. A fixed margin of
-\(10^{-4}\) is larger than the channels near black, and with it the reach can pass the gamut
-boundary by a factor of ten. At \(L = 0.03\) such a search gives 0.09 for a true reach of 0.005. The
-code thus uses a margin of \(10^{-5}\) times the largest channel. The largest round-trip error of
-OKLab in single precision over the sRGB cube is \(2.15 \times 10^{-6}\) of the largest channel.
+reference does a scan of 4096 steps and a bisection of 50 steps in double precision. The check
+passes when each exact reach is within \(10^{-4}\) of the reference. A step of the exact search is
+a chroma of \(\sqrt{G_{28}}\,2^{-400}\), near \(3.9 \times 10^{-7}\).
 
 A scan of 261{,}120 rays found no ray where the in-gamut part of the ray has a second segment. The
 corners of the sRGB cube agree with the reach, with one exception. The ray of blue, at the

@@ -871,6 +871,130 @@ static GuiColor palette_shell(unsigned int depth, unsigned int hue, embed_u64 sh
     return palette_encoded_color(channel, &shell.top, alpha_of);
 }
 
+// The scale of a bracket of a cube root, 2^20, as ColorCheck.S states it
+#define PALETTE_BRACKET_BITS 20u
+#define PALETTE_BRACKET_SCALE (1ULL << PALETTE_BRACKET_BITS)
+
+// The brackets of the cube root of the ratio `numerator` / `denominator`, 1 at the most, at the scale 2^20. The low
+// bracket is the most `low` with low^3 denominator <= numerator 2^60. The high bracket is `low` where that cube is
+// equal, and low + 1 where it is not. Thus the two meet ColorCheck.Bracket
+static void palette_bracket(embed_u64 numerator, embed_u64 denominator, embed_u64 *low, embed_u64 *high)
+{
+    OriorExactInteger bound;
+    OriorExactInteger side;
+    OriorExactInteger cube;
+    OriorExactInteger scaled;
+    orior_exact_from_i64((embed_i64)numerator, &bound);
+    palette_shifted(&bound, 3u * PALETTE_BRACKET_BITS);
+    orior_exact_from_i64((embed_i64)denominator, &scaled);
+    embed_u64 found = 0u;
+    for (embed_u64 bit = PALETTE_BRACKET_SCALE; bit != 0u; bit >>= 1u)
+    {
+        const embed_u64 tried = found + bit;
+        orior_exact_from_i64((embed_i64)tried, &side);
+        palette_times(&side, &side, &cube);
+        palette_times(&cube, &side, &cube);
+        palette_times(&cube, &scaled, &cube);
+        found = ((tried <= PALETTE_BRACKET_SCALE) && (orior_exact_compare(&cube, &bound) <= 0)) ? tried : found;
+    }
+    orior_exact_from_i64((embed_i64)found, &side);
+    palette_times(&side, &side, &cube);
+    palette_times(&cube, &side, &cube);
+    palette_times(&cube, &scaled, &cube);
+    *low = found;
+    *high = (orior_exact_compare(&cube, &bound) == 0) ? found : (found + 1u);
+}
+
+// the spread of two roots in their brackets, as ColorCheck.spread states it. It is 0 or more, as each bracket has its
+// low at its high or under it
+static embed_u64 palette_spread(embed_u64 one_low, embed_u64 one_high, embed_u64 two_low, embed_u64 two_high)
+{
+    // Explicit casts take each bracket, at most 2^20 + 1, as a signed word
+    const embed_i64 across = (embed_i64)one_high - (embed_i64)two_low;
+    const embed_i64 back = (embed_i64)two_high - (embed_i64)one_low;
+    // the larger of the two is 0 or more, and thus the cast keeps its value
+    return (embed_u64)((across > back) ? across : back);
+}
+
+// Whether the byte color `color` passes the check of ColorCheck.check under the ceiling `ceiling` in units of 2^-16.
+// The XYZ of the color comes from the sRGB matrix to four decimals, and each white is the sum of a row. The theorem
+// check_sound proves that a color that passes has an effective luminance at the ceiling or under it. That holds for
+// each hue factor of 1 or less, and the theorem unit_bounds gives that bound for CIECAM97C
+static int palette_lift_checked(GuiColor color, unsigned int ceiling)
+{
+    const embed_u64 red = s_linear[GUI_RED_OF(color)];
+    const embed_u64 green = s_linear[GUI_GREEN_OF(color)];
+    const embed_u64 blue = s_linear[GUI_BLUE_OF(color)];
+    embed_u64 x_low;
+    embed_u64 x_high;
+    embed_u64 y_low;
+    embed_u64 y_high;
+    embed_u64 z_low;
+    embed_u64 z_high;
+    palette_bracket((4124ULL * red) + (3576ULL * green) + (1805ULL * blue), 9505ULL * 65535ULL, &x_low, &x_high);
+    palette_bracket((2126ULL * red) + (7152ULL * green) + (722ULL * blue), 10000ULL * 65535ULL, &y_low, &y_high);
+    palette_bracket((193ULL * red) + (1192ULL * green) + (9505ULL * blue), 10890ULL * 65535ULL, &z_low, &z_high);
+    // Each spread is at most 2^20 + 1. Thus each square is under 2^59, and the sum fits in 64 bits
+    const embed_u64 green_red = 500u * palette_spread(x_low, x_high, y_low, y_high);
+    const embed_u64 yellow_blue = 200u * palette_spread(z_low, z_high, y_low, y_high);
+    const embed_u64 square = (green_red * green_red) + (yellow_blue * yellow_blue);
+    // the high bracket of the chroma: the least `up` with up^2 >= square
+    embed_u64 root = 0u;
+    for (embed_u64 bit = 1ULL << 31u; bit != 0u; bit >>= 1u)
+    {
+        const embed_u64 tried = root + bit;
+        root = ((tried * tried) <= square) ? tried : root;
+    }
+    const embed_u64 up = ((root * root) < square) ? (root + 1u) : root;
+    // The luminance is 1 at the most, and thus y_low is at most 2^20. Each side is under 2^50
+    const embed_u64 lifted = (y_high * 300u * PALETTE_BRACKET_SCALE) + ((PALETTE_BRACKET_SCALE - y_low) * up);
+    return lifted <= ((embed_u64)ceiling * 16u * 300u * PALETTE_BRACKET_SCALE);
+}
+
+// The color on the shell at the depth `depth` and the hue `hue` that passes the check under `ceiling`. The color of
+// palette_shell is the answer where it passes. Else a binary search of the room finds the most room that passes, from
+// the gray at room 0. Where the gray fails too, a binary search of the depth finds the most depth whose gray passes,
+// from black at depth 0. Black passes each ceiling. Thus the answer always passes the check
+static GuiColor palette_shell_checked(unsigned int depth, unsigned int hue, embed_u64 share_top, embed_u64 share_bottom,
+                                      unsigned int ceiling, GuiColor alpha_of)
+{
+    const unsigned int room = ceiling - depth;
+    GuiColor placed = palette_shell(depth, hue, share_top, share_bottom, room, alpha_of);
+    if (palette_lift_checked(placed, ceiling))
+    {
+        return placed;
+    }
+    GuiColor passed = palette_shell(depth, hue, share_top, share_bottom, 0u, alpha_of);
+    if (palette_lift_checked(passed, ceiling))
+    {
+        unsigned int least = 0u;
+        unsigned int most = room;
+        while ((most - least) > 1u)
+        {
+            const unsigned int middle = (least + most) / 2u;
+            placed = palette_shell(depth, hue, share_top, share_bottom, middle, alpha_of);
+            const int passes = palette_lift_checked(placed, ceiling);
+            passed = passes ? placed : passed;
+            least = passes ? middle : least;
+            most = passes ? most : middle;
+        }
+        return passed;
+    }
+    unsigned int least = 0u;
+    unsigned int most = depth;
+    passed = palette_shell(0u, hue, share_top, share_bottom, 0u, alpha_of);
+    while ((most - least) > 1u)
+    {
+        const unsigned int middle = (least + most) / 2u;
+        placed = palette_shell(middle, hue, share_top, share_bottom, 0u, alpha_of);
+        const int passes = palette_lift_checked(placed, ceiling);
+        passed = passes ? placed : passed;
+        least = passes ? middle : least;
+        most = passes ? most : middle;
+    }
+    return passed;
+}
+
 float gui_palette_reach(float lightness, float hue)
 {
     const double turns = (double)hue / 6.283185307179586;
@@ -1383,9 +1507,9 @@ static void palette_helix_place(const GuiColor *dark, GuiColor *placed_color, un
         const unsigned int hue = palette_helix_hue(&helix, rung[at]);
         // The room of the theorem luminance_ceiling: the chroma whose weighed lightness fills the depth to the ceiling.
         // The weight is a unit at each hue, and the theorem unit_bounds proves that a unit bounds the hue factor of
-        // CIECAM97C. The gain of that term is at most 0.838 of a unit of depth for each unit of OKLab chroma. That
-        // value is a measurement over the gamut at the depths of the rungs, and not a proof
-        placed_color[at] = palette_shell(depth, hue, share_top, share_bottom, ceiling - depth, dark[at]);
+        // CIECAM97C. The exact check of each placed color holds its effective luminance to the ceiling
+        // (check_sound)
+        placed_color[at] = palette_shell_checked(depth, hue, share_top, share_bottom, ceiling, dark[at]);
     }
 }
 
