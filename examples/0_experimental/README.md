@@ -3,19 +3,23 @@
 **Purpose:** Hold work that has no walk through a corpus yet, and keep it visible where nobody takes it for a stage.
 **Scope:** `examples/0_experimental/`
 
-Twenty four. Six take a filter from another field and run it on this engine's terms. Seventeen carry
-the exact arithmetic behind the precision work: the number theoretic transform's precision constants, a
-translation recovered by it, the identity spread that multiplies precision across the constants, a
-redundant residue code that detects uncertainty on exact integers, a ladder of checks each catching what
-the one below it misses, the last digit of pi at any floor, the transform's wave inversion at its
-boundary, the zeta values at the even integers, the symmetry group of the zeta zeros, the zeta zeros
-counted and placed by sign bits, the Gram points and the sign of Z at each, Z by the Riemann-Siegel
-formula with time represented as a real, what each wave lands in where it joins that formula's main sum, the
-Navier-Stokes equations on the unit torus with their sets run against the boundary function, the
-Navier-Stokes energy cascade and coefficient growth of one datum, the congruent number problem on
-Birch and Swinnerton-Dyer, and a descent bounding the rank of those curves. One carries a payload machine
-to machine as a vector of exact magnitudes read like a Turing-machine tape. None reads a corpus, and none
-sits at a subject stage.
+Twenty four. Six take a filter from another field, and run it on this engine's terms. One carries a
+payload machine to machine as a vector of exact magnitudes, read like a Turing-machine tape. Seventeen
+carry the exact arithmetic behind the precision work:
+- the number theoretic transform's precision constants, and a translation that it recovers;
+- the identity spread that multiplies precision across the constants;
+- a redundant residue code that detects uncertainty on exact integers;
+- a ladder of checks, each of which catches what the one below it misses;
+- the last digit of pi at any floor, and the transform's wave inversion at its boundary;
+- the zeta values at the even integers, and the symmetry group of the zeta zeros;
+- the zeta zeros counted and placed by sign bits, and the Gram points with the sign of Z at each;
+- Z by the Riemann-Siegel formula, with time represented as a real;
+- what each wave lands in where it joins that formula's main sum;
+- the Navier-Stokes equations on the unit torus, with their sets run against the boundary function;
+- the Navier-Stokes energy cascade, and the coefficient growth of one datum;
+- the congruent number problem on Birch and Swinnerton-Dyer, and a descent that bounds those ranks.
+
+None reads a corpus, and none sits at a subject stage.
 
 | file | field | what it shows |
 |---|---|---|
@@ -61,25 +65,27 @@ sits at a subject stage.
 | `magnitude_vector_transfer.py` | data transfer | a payload carried machine to machine as a vector of exact integer magnitudes read like a Turing-machine tape, where one small tape is for an output too large to hold and any byte of it is reached without building it, dense where the payload repeats and at source size where it does not |
 
 The robust-estimation pair, `invariant_consensus_rejects_outliers.py` and `theil_sen_robust_trend.py`,
-share a floor and it is the same floor. A necessary condition cannot error on a large enough accident:
-outliers that conspire into a consistent set bigger than the truth take the clique, and a conspiracy
-whose pairs outnumber the clean ones takes the median. Both files sweep that floor in place of quoting
-it, and both also sweep the benign case where the outliers merely scatter, because a method with two
-ways to fail has two floors and one figure is the wrong shape for that.
+share a floor and it is the same floor. A necessary condition cannot error on a large enough accident.
+Outliers that conspire into a consistent set bigger than the truth take the clique. A conspiracy whose
+pairs outnumber the clean ones takes the median.
+
+Both files sweep that floor, and do not just quote
+it. Both also sweep the benign case where the outliers merely scatter. A method with two ways to fail
+has two floors, and one figure is the wrong shape for that.
 
 Each carries a positive control, two routes displayed able to disagree, a drawn null, and a stated floor.
 A file earns a subject stage once it reads that subject's corpus; until then it earns this directory.
 
-Everything in `examples/` sits at `<subject>/<stage>/`, and a file only earns that path once it is clear which corpus it reads and where in the walk it sits. Something that reads no corpus in particular, or sits between two stages, or was written to try an idea that has not been placed yet, goes here until one of those is settled.
+All in `examples/` sits at `<subject>/<stage>/`. A file earns that path only once it is clear which corpus it reads, and where in the walk it sits. Three kinds come here until that is clear. One reads no corpus in particular. One sits between two stages. One tries an idea with no place yet.
 
 ## What belongs here
 
-A script that answers a question nobody assigned to a subject. A first attempt at a stage that does not exist for any subject yet. A reading whose corpus has not been fetched.
+A script that answers a question that nobody assigned to a subject. A first attempt at a stage that does not exist for any subject yet. A reading whose corpus nobody fetched yet.
 
 ## What does not
 
-**A failure does not belong here.** A stage that was tried and did not work is evidence and it stays in its subject beside the readings that came after it. The Dravidian family failing to appear under a codepoint reading sits in `language/4_measure`, next to the two readings that repaired it, because a reader who finds only the repair does not know what it repaired.
+**A failure does not belong here.** A stage that somebody tried, and that did not work, is evidence. It stays in its subject beside the readings that came after it. The Dravidian family did not appear under a codepoint reading. That reading sits in `language/4_measure`, next to the two readings that repaired it. A reader who finds only the repair does not know what it repaired.
 
-**A fetcher does not belong here.** Acquiring a corpus is not a stage of reading one. Those are in `utils/maint/data/fetch/`.
+**A fetcher does not belong here.** To get a corpus is not a stage of the read of one. Those are in `utils/maint/data/fetch/`.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
