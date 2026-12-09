@@ -4,7 +4,9 @@
 #include "unity.h"
 #include "includes/file_defs/qry/qry.h"
 #include "includes/file_defs/qry/qry_read.h"
+#include "includes/platform/platform.h"
 #include "ui/cli/src/editor/archive.h"
+#include "ui/cli/src/editor/code_page.h"
 #include "ui/cli/src/editor/document.h"
 #include "ui/cli/src/editor/files.h"
 #include "ui/cli/src/runs/runner.h"
@@ -32,6 +34,11 @@ extern void test_a_gzipped_tar_python_wrote_reads(void);
 extern void test_a_path_runs_into_an_archive(void);
 extern void test_a_plain_file_is_no_archive(void);
 extern void test_a_folder_is_no_archive(void);
+extern void test_a_zip_reads_its_names_in_the_page_a_charmap_gives(void);
+extern void test_a_file_in_a_zip_reads_by_the_name_its_page_gives(void);
+extern void test_a_zip_reads_its_names_in_the_page_a_windows_page_file_gives(void);
+extern void test_no_page_gives_the_zip_its_own_reading_back(void);
+extern void test_a_page_the_system_does_not_have_is_refused(void);
 extern void test_a_file_an_archive_does_not_contain_does_not_read(void);
 
 
@@ -142,6 +149,16 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_folder_is_no_archive");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_a_zip_reads_its_names_in_the_page_a_charmap_gives");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_file_in_a_zip_reads_by_the_name_its_page_gives");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_zip_reads_its_names_in_the_page_a_windows_page_file_gives");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_no_page_gives_the_zip_its_own_reading_back");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_page_the_system_does_not_have_is_refused");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_a_file_an_archive_does_not_contain_does_not_read");
       UNITY_PRINT_EOL();
       return 0;
@@ -150,27 +167,32 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/editor/test_archive_path/test_archive_path.c");
-  run_test(test_a_zip_opens_as_a_folder_a_dos_name_read_in_it, "test_a_zip_opens_as_a_folder_a_dos_name_read_in_it", 421);
-  run_test(test_a_name_not_in_utf8_stores_its_bytes, "test_a_name_not_in_utf8_stores_its_bytes", 428);
-  run_test(test_a_folder_in_a_zip_lists, "test_a_folder_in_a_zip_lists", 436);
-  run_test(test_a_file_in_a_zip_reads, "test_a_file_in_a_zip_reads", 444);
-  run_test(test_a_file_saved_back_in_a_zip_reads_as_saved_and_the_others_are_unchanged, "test_a_file_saved_back_in_a_zip_reads_as_saved_and_the_others_are_unchanged", 450);
-  run_test(test_a_runs_file_lists_a_name_with_slashes_in_folders_of_its_own, "test_a_runs_file_lists_a_name_with_slashes_in_folders_of_its_own", 463);
-  run_test(test_a_blob_of_a_runs_file_reads, "test_a_blob_of_a_runs_file_reads", 470);
-  run_test(test_each_names_blobs_are_joined_in_the_order_written, "test_each_names_blobs_are_joined_in_the_order_written", 476);
-  run_test(test_an_archive_inside_an_archive_is_a_folder_and_an_archive, "test_an_archive_inside_an_archive_is_a_folder_and_an_archive", 482);
-  run_test(test_an_archive_inside_an_archive_opens_and_its_file_reads, "test_an_archive_inside_an_archive_opens_and_its_file_reads", 489);
-  run_test(test_a_file_is_saved_back_through_both_archives, "test_a_file_is_saved_back_through_both_archives", 497);
-  run_test(test_a_gzipped_tar_opens, "test_a_gzipped_tar_opens", 504);
-  run_test(test_a_tar_member_named_by_a_long_name_or_a_pax_header_goes_by_that_name, "test_a_tar_member_named_by_a_long_name_or_a_pax_header_goes_by_that_name", 511);
-  run_test(test_a_gzipped_tar_saves_back_and_the_other_file_is_unchanged, "test_a_gzipped_tar_saves_back_and_the_other_file_is_unchanged", 520);
-  run_test(test_a_gzipped_file_opens_as_its_one_file_which_reads, "test_a_gzipped_file_opens_as_its_one_file_which_reads", 528);
-  run_test(test_a_zip_python_wrote_reads, "test_a_zip_python_wrote_reads", 536);
-  run_test(test_a_gzipped_tar_python_wrote_reads, "test_a_gzipped_tar_python_wrote_reads", 547);
-  run_test(test_a_path_runs_into_an_archive, "test_a_path_runs_into_an_archive", 553);
-  run_test(test_a_plain_file_is_no_archive, "test_a_plain_file_is_no_archive", 569);
-  run_test(test_a_folder_is_no_archive, "test_a_folder_is_no_archive", 578);
-  run_test(test_a_file_an_archive_does_not_contain_does_not_read, "test_a_file_an_archive_does_not_contain_does_not_read", 587);
+  run_test(test_a_zip_opens_as_a_folder_a_dos_name_read_in_it, "test_a_zip_opens_as_a_folder_a_dos_name_read_in_it", 423);
+  run_test(test_a_name_not_in_utf8_stores_its_bytes, "test_a_name_not_in_utf8_stores_its_bytes", 430);
+  run_test(test_a_folder_in_a_zip_lists, "test_a_folder_in_a_zip_lists", 438);
+  run_test(test_a_file_in_a_zip_reads, "test_a_file_in_a_zip_reads", 446);
+  run_test(test_a_file_saved_back_in_a_zip_reads_as_saved_and_the_others_are_unchanged, "test_a_file_saved_back_in_a_zip_reads_as_saved_and_the_others_are_unchanged", 452);
+  run_test(test_a_runs_file_lists_a_name_with_slashes_in_folders_of_its_own, "test_a_runs_file_lists_a_name_with_slashes_in_folders_of_its_own", 465);
+  run_test(test_a_blob_of_a_runs_file_reads, "test_a_blob_of_a_runs_file_reads", 472);
+  run_test(test_each_names_blobs_are_joined_in_the_order_written, "test_each_names_blobs_are_joined_in_the_order_written", 478);
+  run_test(test_an_archive_inside_an_archive_is_a_folder_and_an_archive, "test_an_archive_inside_an_archive_is_a_folder_and_an_archive", 484);
+  run_test(test_an_archive_inside_an_archive_opens_and_its_file_reads, "test_an_archive_inside_an_archive_opens_and_its_file_reads", 491);
+  run_test(test_a_file_is_saved_back_through_both_archives, "test_a_file_is_saved_back_through_both_archives", 499);
+  run_test(test_a_gzipped_tar_opens, "test_a_gzipped_tar_opens", 506);
+  run_test(test_a_tar_member_named_by_a_long_name_or_a_pax_header_goes_by_that_name, "test_a_tar_member_named_by_a_long_name_or_a_pax_header_goes_by_that_name", 513);
+  run_test(test_a_gzipped_tar_saves_back_and_the_other_file_is_unchanged, "test_a_gzipped_tar_saves_back_and_the_other_file_is_unchanged", 522);
+  run_test(test_a_gzipped_file_opens_as_its_one_file_which_reads, "test_a_gzipped_file_opens_as_its_one_file_which_reads", 530);
+  run_test(test_a_zip_python_wrote_reads, "test_a_zip_python_wrote_reads", 538);
+  run_test(test_a_gzipped_tar_python_wrote_reads, "test_a_gzipped_tar_python_wrote_reads", 549);
+  run_test(test_a_path_runs_into_an_archive, "test_a_path_runs_into_an_archive", 555);
+  run_test(test_a_plain_file_is_no_archive, "test_a_plain_file_is_no_archive", 571);
+  run_test(test_a_folder_is_no_archive, "test_a_folder_is_no_archive", 580);
+  run_test(test_a_zip_reads_its_names_in_the_page_a_charmap_gives, "test_a_zip_reads_its_names_in_the_page_a_charmap_gives", 655);
+  run_test(test_a_file_in_a_zip_reads_by_the_name_its_page_gives, "test_a_file_in_a_zip_reads_by_the_name_its_page_gives", 663);
+  run_test(test_a_zip_reads_its_names_in_the_page_a_windows_page_file_gives, "test_a_zip_reads_its_names_in_the_page_a_windows_page_file_gives", 670);
+  run_test(test_no_page_gives_the_zip_its_own_reading_back, "test_no_page_gives_the_zip_its_own_reading_back", 678);
+  run_test(test_a_page_the_system_does_not_have_is_refused, "test_a_page_the_system_does_not_have_is_refused", 687);
+  run_test(test_a_file_an_archive_does_not_contain_does_not_read, "test_a_file_an_archive_does_not_contain_does_not_read", 694);
 
   return UNITY_END();
 }

@@ -153,7 +153,8 @@ static int cli_members_get_with(const CliArchiveBytesSizeErrMsgCtx *args, CliMem
     if (args->type == CLI_ARCHIVE_ZIP)
     {
         return EMBED_CALL(cli_archive_bytes_size_err_msg_internal.zip_members, CliArchiveBytesSizeErrMsgCtx,
-                          .bytes = bytes, .size = size, .members = args->members, .err_msg = err_msg);
+                          .bytes = bytes, .size = size, .members = args->members, .err_msg = err_msg,
+                          .page = args->page);
     }
     if (args->type == CLI_ARCHIVE_TAR)
     {

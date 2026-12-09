@@ -20,6 +20,7 @@ typedef struct
     unsigned long long *size;
     VerbaLinea *err_msg;
     CliLevels *levels;
+    unsigned int page;
 } ArchiveWriteCtx;
 
 // The bytes of an archive of `type` named `name`, at `depth` among those that the path runs through. The member that
@@ -60,7 +61,8 @@ static int cli_replace(const ArchiveWriteCtx *args)
     EMBED_CALL(cli_archive_name_out_internal.gz_inner, CliArchiveNameOutCtx, .name = name, .out_capacity = inner);
     if (!EMBED_CALL(cli_archive_bytes_size_err_msg_internal.members_get, CliArchiveBytesSizeErrMsgCtx, .bytes = bytes,
                     .size = args->bytes_size, .type = type, .inner = inner, .members = &levels->members[args->depth],
-                    .unpacked = &levels->unpacked[args->depth], .unpacked_size = &unpacked, .err_msg = err_msg))
+                    .unpacked = &levels->unpacked[args->depth], .unpacked_size = &unpacked, .page = args->page,
+                    .err_msg = err_msg))
     {
         return 0;
     }
@@ -107,7 +109,7 @@ static int cli_replace(const ArchiveWriteCtx *args)
                 !EMBED_CALL(cli_replace, ArchiveWriteCtx, .depth = args->depth + 1u,
                             .bytes = levels->inner[args->depth].bytes, .bytes_size = nested_size, .type = nested,
                             .name = path, .parts = parts, .from = cut, .data = data, .data_size = data_size,
-                            .size = &changed_size, .err_msg = err_msg, .levels = levels))
+                            .size = &changed_size, .err_msg = err_msg, .levels = levels, .page = args->page))
             {
                 return 0;
             }
@@ -199,7 +201,8 @@ int cli_archive_write(const CliArchiveSizeDataCfg *args)
     unsigned long long written = 0ULL;
     int done = EMBED_CALL(cli_replace, ArchiveWriteCtx, .depth = 0u, .bytes = descent.bytes, .bytes_size = descent.size,
                           .type = descent.type, .name = descent.name, .parts = parts, .from = 0u, .data = args->data,
-                          .data_size = args->size, .size = &written, .err_msg = args->err_msg, .levels = levels);
+                          .data_size = args->size, .size = &written, .err_msg = args->err_msg, .levels = levels,
+                          .page = descent.page);
     g_platform_guard->buf_release((void *)(embed_word)descent.bytes, g_cli_editor_owner);
     // the archive written beside the old one as `.<name>.saving`, then put in its place
     char adjacent[CLI_PATH_MAX_LEN];

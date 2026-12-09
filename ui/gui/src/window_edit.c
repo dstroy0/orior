@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_edit.c: the runs of SQL, the actions of the language servers and the steps through the problems. Also the
 // macros, the status bar's layout, and the Edit and File menus' commands.
+#include "../../cli/src/editor/code_page.h"
 #include "../../cli/src/messages/messages.h"
 #include "window_internal.h"
 
@@ -1292,6 +1293,25 @@ int window_file_run(const GuiWindowCtx *args)
             return 0;
         }
         return EMBED_CALL(window_folder_window_open, GuiWindowCtx, .name = folder, .value = path);
+    }
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-names"))
+    {
+        // the zip's names read in the code page that the second word names, or in the zip's own reading without it
+        if (first[0] == '\0')
+        {
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+        }
+        if (!cli_archive_names_set(&(CliArchiveNamesCfg){.root = cli_command_line_root(),
+                                                         .path = first,
+                                                         .word = (args->count > 1u) ? args->words[1] : NULL,
+                                                         .err_msg = &err_msg}))
+        {
+            (void)mmgr_line_finish(&err_msg);
+            cli_notice_post(&(CliNoticesCfg){.text = why, .failed = 1});
+            return 0;
+        }
+        cli_files_explorer_refresh();
+        return 1;
     }
     if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "file-remove"))
     {

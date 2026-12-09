@@ -1,12 +1,13 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // archive_zip.c: a zip read and written. The call finds its directory at its end, zip64's among them. Then it reads
-// each central record and its member's name, in UTF-8 or the old DOS page. Also a member's bytes, stored or deflated,
-// and checked. Last, the zip written anew with one changed member
+// each central record and its member's name, in UTF-8, in the reader's code page, or else in the old DOS page.
+// Also a member's bytes, stored or deflated, and checked. Last, the zip written anew with one changed member
 #include "../command_line/pool.h"
 #include "../messages/messages.h"
 #include "../text/json_tree.h"
 #include "archive_internal.h"
+#include "code_page.h"
 
 // A zip's central record: its fields as the record and its zip64 extra give them
 typedef struct
@@ -242,6 +243,11 @@ int cli_zip_members(const CliArchiveBytesSizeErrMsgCtx *args)
         {
             EMBED_CALL(cli_json_tree_length_out.lossy, CliJsonTreeLengthOutCfg, .out = &line, .text_bytes = record.name,
                        .length = record.name_length);
+        }
+        else if (args->page != 0u)
+        {
+            cli_code_page_decode(&(CliCodePageTextCfg){
+                .page = args->page, .bytes = record.name, .size = record.name_length, .out = &line});
         }
         else
         {

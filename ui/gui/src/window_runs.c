@@ -1368,7 +1368,8 @@ void window_line_history_step(const GuiWindowCtx *args)
 // Whether `name` is one of the File menu's commands. They make a folder or a repository in the tree, and open a folder
 // or a cloned repository in a window of its own. They begin a project from a template, and keep the tree as one. Then
 // come the trust question, and auto save as a switch and setting. Then the plugins read again and the tree's
-// environment set. Last, a file or a folder from another place added beside the tree, or taken away
+// environment set. Last, a file or a folder from another place added beside the tree or taken away, and the code
+// page of a zip's names
 int window_file_is(const GuiWindowCtx *args)
 {
     static const char *const s_file_commands[] = {
@@ -1377,7 +1378,7 @@ int window_file_is(const GuiWindowCtx *args)
         "trust-tree",  "auto-save",          "auto-save-after",   "format-on-save",
         "trim",        "final-newline",      "reload-plugins",    "environment",
         "open-remote", "open-repository",    "add-file",          "add-folder",
-        "file-remove", "open-workspace"};
+        "file-remove", "open-workspace",     "file-names"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_file_commands,
                       .count = sizeof(s_file_commands) / sizeof(s_file_commands[0]));
 }
