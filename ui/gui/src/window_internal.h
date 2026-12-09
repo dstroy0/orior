@@ -71,6 +71,7 @@
 #include "quick.h"
 #include "run.h"
 #include "runs.h"
+#include "structure.h"
 #include "window.h"
 
 // orior's repository, which a press on the name opens. Then the keys in orior's folder for the settings, the

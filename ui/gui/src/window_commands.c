@@ -748,6 +748,31 @@ int window_command_run(const GuiWindowCtx *args)
         cli_servers_panels_signature_show();
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "outline-pin"))
+    {
+        // The Outline stays on a file: the file displayed without words, else the file named, which opens first. The
+        // word `none` ends the pin
+        if ((args->count != 0u) && EMBED_CALL(window_is, GuiWindowCtx, .name = args->words[0], .key = "none"))
+        {
+            gui_structure_pin(&(GuiPaneCfg){.path = NULL});
+        }
+        else
+        {
+            if (args->count != 0u)
+            {
+                EMBED_CALL(window_file_open, GuiWindowCtx, .window = window, .name = args->words[0], .place = NULL);
+            }
+            char path[CLI_PATH_MAX_LEN];
+            const int displayed = cli_view_displayed();
+            // the view displayed is among the views where it is not negative
+            ran = (displayed >= 0) && cli_view_path_at(&(CliViewAtCfg){.at = (unsigned int)displayed, .path_out = path});
+            if (ran)
+            {
+                gui_structure_pin(&(GuiPaneCfg){.path = path});
+            }
+        }
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_VIEW);
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "side-bar"))
     {
         // the side pane collapsed where it shows, else shown with the side tool it had, the explorer where it had none

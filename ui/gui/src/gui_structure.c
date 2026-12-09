@@ -29,6 +29,41 @@ typedef struct
     const char *type;
 } StructureCtx;
 
+// The file that the Outline stays on, its path as the views keep it. It is empty where the Outline follows the file
+// displayed. Then the key of the pinned file's view, as the last read found it
+static char s_structure_pinned[CLI_PATH_MAX_LEN];
+static char s_structure_pinned_key[CLI_NAME_MAX_LEN];
+
+// the place of the pinned file's view among the views, -1 where the Outline has no pin or no view holds the file
+static int structure_pinned_at(void)
+{
+    char path[CLI_PATH_MAX_LEN];
+    const unsigned int count = cli_view_count();
+    for (unsigned int at = 0u; (s_structure_pinned[0] != '\0') && (at < count); at += 1u)
+    {
+        if (cli_view_path_at(&(CliViewAtCfg){.at = at, .path_out = path}) &&
+            cellul.eq(&(CatenaFinitaCfg){.src = path, .other = s_structure_pinned, .cap = CLI_PATH_MAX_LEN}))
+        {
+            // the views are fewer than an int counts
+            return (int)at;
+        }
+    }
+    return -1;
+}
+
+void gui_structure_pin(const GuiPaneCfg *args)
+{
+    VerbaLinea line = {s_structure_pinned, sizeof(s_structure_pinned), 0ULL};
+    if (args->path != NULL)
+    {
+        mmgr_line_put(&line, args->path);
+    }
+    if (mmgr_line_finish(&line) == 0ULL)
+    {
+        s_structure_pinned[0] = '\0';
+    }
+}
+
 static const char *structure_title(const GuiPaneCfg *args)
 {
     (void)args;
@@ -41,10 +76,15 @@ static unsigned int structure_rows(const GuiPaneCfg *args)
     return EMBED_CALL(cli_outline.rows, CliOutlineCfg, .at = 0u);
 }
 
-// the row of the last declaration on or above the cursor's line
+// the row of the last declaration on or above the cursor's line. A pinned file that is not on display has none
 static int structure_current(const GuiPaneCfg *args)
 {
     int current = GUI_PANE_NONE;
+    const int pinned = structure_pinned_at();
+    if ((pinned >= 0) && (pinned != cli_view_displayed()))
+    {
+        return current;
+    }
     CliOutlineRow row;
     for (unsigned int at = 0u; EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = at, .row = &row); at += 1u)
     {
@@ -118,11 +158,12 @@ static void structure_row_draw(const GuiPaneCfg *args)
         .color = GUI_FRAME_FADED(lit ? args->palette->text : args->palette->text_2, frame->side_share), .clip = on);
 }
 
-// the row's declaration: the file displayed opened with the cursor on its line
+// the row's declaration: the pinned file, else the file displayed, opened with the cursor on its line
 static int structure_press(const GuiPaneCfg *args)
 {
     CliOutlineRow row;
-    const int displayed = cli_view_displayed();
+    const int pinned = structure_pinned_at();
+    const int displayed = (pinned >= 0) ? pinned : cli_view_displayed();
     if ((displayed < 0) || !EMBED_CALL(cli_outline.row, CliOutlineCfg, .at = args->row, .row = &row))
     {
         return 0;
@@ -137,13 +178,23 @@ static int structure_press(const GuiPaneCfg *args)
     return 1;
 }
 
-// the outline read anew of the displayed view as the pane shows, and as the reader displays or edits the view
+// The outline read anew as the pane shows, and as the reader displays or edits a view. It is of the pinned file while
+// a view holds it. A pin whose view closed ends, and the outline is of the displayed view again
 static void structure_read(const GuiPaneCfg *args)
 {
-    if ((args->event == GUI_PANE_DISPLAYED) || (args->event == GUI_PANE_VIEW))
+    if ((args->event != GUI_PANE_DISPLAYED) && (args->event != GUI_PANE_VIEW))
     {
-        EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = args->key, .path = args->path);
+        return;
     }
+    const int pinned = structure_pinned_at();
+    if ((pinned >= 0) &&
+        cli_view_key(&(CliViewAtCfg){.at = (unsigned int)pinned, .key_out = s_structure_pinned_key}))
+    {
+        EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = s_structure_pinned_key, .path = s_structure_pinned);
+        return;
+    }
+    s_structure_pinned[0] = '\0';
+    EMBED_CALL(cli_outline.read, CliOutlineCfg, .key = args->key, .path = args->path);
 }
 
 // Return the text of the row `row` and put its byte count into `length_out`. Return NULL if there is no such row.
