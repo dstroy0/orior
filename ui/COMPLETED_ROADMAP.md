@@ -1,310 +1,1105 @@
 # The orior app: completed roadmap
 
-What the window does that [the roadmap](ROADMAP.md) asked of it, by area. Each time given is measured with real keys on a file of 2,677 lines, from the key's press to the screen showing its answer.
+What the window does that [the roadmap](ROADMAP.md) asked of it, by area. Each time given comes from real keys on a file of 2,677 lines. It runs from the key's press to the screen's answer.
 
-## Getting set up to work
+## Set up for work
 
-1. **One compiler for the build, the code help and the debugger.** A tree that holds its own compilation database retains it; otherwise orior writes build/orior/compile_commands.json from the builds it configured: each CMake project's targets from CMake's file API, for every generator, Visual Studio's among them, and each Meson build's own database. clangd reads it, asks each compiler but MSVC's cl for its own headers and target, runs in Visual Studio's environment where the compiler is cl, and is started again when a build is configured anew. Debug on a C or C++ file of a CMake or Meson program builds its target with the build itself, from a configuration with debugging information where one is configured, and debugs the program the build makes, under gdb where GCC built it and lldb-dap where Clang or MSVC did. A file that needs its build's include folder and define, in a program of two files, is read by clangd with no error and stopped in at its breakpoint with the value both give: with MSVC through Visual Studio's generator on Windows, and with GCC through Makefiles and through Meson on Linux. Before, clangd read two errors in it and Debug did not find its header. A file no build holds is read by clangd's own default and built for Debug by the debugger's own compiler.
+1. **One compiler for the build, the code help and the debugger.** A tree that holds its own compilation database keeps it. Otherwise orior writes build/orior/compile_commands.json from the builds that it configured:
+   - the targets of each CMake project, from CMake's file API, for each generator, Visual Studio's among them;
+   - each Meson build's own database.
 
-## When it opens
+   The clangd server reads it, and asks each compiler but MSVC's cl for its own headers and target. It runs in Visual Studio's environment where the compiler is cl. It starts again when a build gets a new configuration.
 
-1. **Nothing in the way as it opens.** The window opens on the tree and the tabs left, with no page of welcome, of release notes, of walkthroughs or of plugins to try, and no plugin updates as it opens. Help, What's New shows what each release changed, from CHANGES.md, for the reader who asks. Silence, beside a notice on the status bar, puts that type of notice away for good, a number in it read as any, and the bell still retains it; Preferences, Notices, brings a type back.
+   Debug on a C or C++ file of a CMake or Meson program builds its target with the build itself. It uses a configuration with debug information where one exists. It debugs the program that the build makes: under gdb where GCC built it, and lldb-dap where Clang or MSVC did.
 
-2. **A tree put back as it was left, and only that tree.** The tabs, panes and window of the tree opened, on a screen there is. orior retains each tree's state with that tree, and a file gone since is left out without an error. The window's place is retained for each tree as it closes, and put back on a monitor there is, at a size that fits it. The tabs opened again as the tree starts leave the keys in a field the reader is typing in.
+   Take a file in a program of two files, which needs its build's include folder and define. The clangd server reads it with no error. Debug stops at its breakpoint, with the value that both give. That holds with MSVC through Visual Studio's generator on Windows, and with GCC through Makefiles and through Meson on Linux. Before, clangd read two errors in it, and Debug did not find its header. The clangd default reads a file that no build holds, and the debugger's own compiler builds it for Debug.
 
-3. **At work at once, with the reading behind.** Every key works from the first frame; what the tree is read for comes in behind and is never waited on. The tree's files and what they declare are read behind the window from the tree's opening. Go to File answers from the files opened lately until the tree's files are read, and the tree's symbols from what is read so far, each saying more may be found and asking again until the read ends. The status bar says what of the tree is not read yet.
+## At the start
 
-4. **Trust asked once, and retained.** A tree's own code runs only once the reader says so, and the answer holds for the tree and every tree under it. orior asks only when a tree holds code its tools run as they read it: a build script or a procedural macro rust-analyzer builds, a Prettier or ESLint configuration in JavaScript, or an fsmonitor hook in the tree's git configuration. Trust It, Trust Every Tree in the folder above, or Hold It Back is retained in trust.json in orior's home. Until the tree is trusted, rust-analyzer starts with its build scripts, procedural macros and checks off, the checkers do not run, Prettier does not run the tree's configuration, and git runs no fsmonitor hook; the status bar says the code is retained back, and a press there or File, Trust This Tree, asks again.
+1. **Nothing in the way at the start.** The window opens on the tree and the tabs that were open. It shows no page of welcome, release notes, walkthroughs or plugins to try. No plugin updates as it opens. Help, What's New shows what each release changed, from CHANGES.md, for the reader who asks.
 
-5. **Nothing sent before the reader is asked.** orior makes no request of the network as it opens, first launch or any other. Every address it reaches goes through one gate and is retained in network.jsonl, and the window reaches none as it opens. An error report files on its own only once the reader has said it may, and nothing files before they answer. orior has no update check.
+   Silence, beside a notice on the status bar, puts that type of notice away for good. A number in it reads as any number. The bell still keeps it. Preferences, Notices, brings a type back.
+
+2. **A tree put back as it was, and only that tree.** The tabs, panes and window of the tree come back, on a screen that exists. The app keeps each tree's state with that tree. It leaves out a file gone since, with no error. The window's place stays for each tree as it closes. It comes back on a monitor that exists, at a size that fits it. The tabs opened again as the tree starts leave the keys in the field where the reader types.
+
+3. **At work at once, with the read behind.** Each key works from the first frame. The read of the tree comes in behind, and nothing waits on it. The app reads the tree's files, and what they declare, behind the window from the tree's start.
+
+   Until that read ends, Go to File answers from the files opened lately. The tree's symbols answer from the read so far. Each says that more may come, and asks again until the read ends. The status bar says what part of the tree the app has not read yet.
+
+4. **Trust asked once, and kept.** A tree's own code runs only once the reader says so. The answer holds for the tree and each tree under it. The app asks only when a tree holds code that its tools run as they read it:
+   - a build script or a procedural macro that rust-analyzer builds;
+   - a Prettier or ESLint configuration in JavaScript;
+   - an fsmonitor hook in the tree's git configuration.
+
+   The answer, Trust It, Trust Every Tree in the folder above, or Hold It Back, stays in trust.json in orior's home. Until the reader trusts the tree:
+   - rust-analyzer starts with its build scripts, procedural macros and checks off;
+   - the checkers do not run, and Prettier does not run the tree's configuration;
+   - git runs no fsmonitor hook.
+
+   The status bar says that the code is on hold. A press there, or File, Trust This Tree, asks again.
+
+5. **Nothing sent before the app asks the reader.** The app makes no request of the network as it opens, on the first launch or any other. Each address that it reaches goes through one gate, and network.jsonl keeps it. The window reaches none as it opens. An error report files on its own only once the reader says that it may. Nothing files before they answer. The app has no update check.
 
 ## Responsiveness
 
-1. **Go to File puts the exact name first.** A file whose name is what was typed comes above a longer name that holds it, and a name that starts with it comes next.
+1. **Go to File puts the exact name first.** A file whose name matches the typed text comes above a longer name that holds it. A name that starts with it comes next.
 2. **No browser autofill.** Every field of the window refuses the web view's list of words typed before, and a search's results are clear.
-3. **Completion as you type.** The list opens on its own as a name is begun, as well as on Ctrl+Space. One question to the language server answers every character typed while it is out, and the list is about 0.85 s after the first character.
-4. **The minimap moves with the text.** A scroll or a jump redraws the minimap in the same frame as the code: a page down settles in about 110 ms, minimap and all.
-5. **A language server ready before it is asked.** The server for each tab a tree reopens starts as the tree opens, and a file passed to its server is read through at once. A language with no tab open starts no server, and a tree opened in place of another stops the servers the first started. Go to Definition three seconds after a file opens answers in about 135 ms, as quickly as the next one.
-6. **A tab back at its saved text shows no change.** Typing a character and taking it out again leaves the tab marked as saved.
-7. **A large file as quick as a small one.** A file of 50 MB and 870,025 lines opens in about 120 ms, goes to its end in about 170 ms, takes a character there in about 60 ms and pages in about 120 ms: each the time the file of 2,677 lines takes, and each settled as soon. The rest of the file is read in behind the view, by the page's clock 2.6 s from its top or 5.3 s from its end, and a row far down it is drawn as sharply as the first.
-8. **Smooth motion counted.** Counted frame by frame on a display that draws 120 frames a second: the lattice draws at about 114 a second and misses none of 60, and a burning fuse holds all 120. A fast scroll through a file of 2,677 lines or of 870,025 holds 60 a second, missing at max 4 frames in 4 s, and reaches 77 to 88 of the display's 120.
-9. **Start measured.** Launched cold from the release build, the window is drawn in about 0.96 s and its keys are bound in about 1.04 s: the middle of five launches, each read from the page's own clock against the moment of the launch. The page itself starts about 0.65 s in.
-10. **Go to File matched in Rust.** Go to File sends what is typed to files.rs, which holds the tree's files with their names in lower case, reads them again behind the search once they are four seconds old, and gives back the best 200 with the characters that matched, scored as the palette scores them. No list of the tree's files crosses to the page, where reading one took 119 ms on the window's own thread and was done again every 20 seconds. In the release build a keystroke's answer comes back in 1.9 to 3.6 ms over the 2,836 files of this repository, where matching them in the page took 0.7 to 4.8 ms, and the work grows with the tree in Rust and not in the page.
-11. **Start under a second.** Launched cold from the release build, the window has its page drawn in about 0.76 s and its keys bound in about 0.79 s, the middle of five launches and the slowest 0.85 s, each read from the page's own clock against the moment of the launch. The lattices start once the keys are bound: their first drawing sets up WebGL, and the menu bar's commands, read before the keys bind, no longer wait behind it.
-12. **The highlighter in Rust.** The colors of the editor's lines come from orior's own Rust: each grammar is passed to it once and retained, with a regular-expression engine of orior's own that reads the syntax the grammars write, and the lines an edit reaches, a screen's worth below it, are asked for as the edit is made, the answer coming before the frame that draws it where it can. Until it comes, a line retains the tokens it had, moved with its line. A jump into a large file colors there off the page's thread. Fifty thousand lines take about 0.12 s against 0.19 s in the page, and every bundled grammar colors as the page did, line for line, over 23,620 lines of the tree and of lines made from each grammar's words. A grammar holding what the engine does not read, lookbehind or a named group, is colored in the page as before, and so is the token at a place that editing asks for at once.
-13. **Memory retained down.** The memory reading counts each process with the one the app started it from, names a language server by its program and the web view as the web view, and shows on the bar beside the total the name of what holds the max. View, Memory Budget sets the megabytes the app is retained to, 2048 where none is set, retained with the settings; a press on the reading lists each part, sets the budget, and stops the servers no open tab needs. While the reading is over the budget it is marked, and the app stops the servers no open tab needs, then the one that holds the max and does not serve the tab displayed; each stopped server's tabs lose their diagnostics and are passed to a server again as each shows, and the bar says what was stopped. orior-engine open with its Python server holds about 300 MB in RAM.
-14. **Smooth and gliding scrolls.** A wheel's step over the text or the gutter, and Page Up and Page Down, glide on a critically damped spring that covers all but a twentieth of its way in about 190 ms, a step during a glide moving where it heads; a cursor retained in sight during a glide moves the glide's end and not the view. A touchpad's movement follows the fingers, and once they lift and no event comes for 50 ms, the system giving no run of its own, it runs on from its last speed and slows to rest; any wheel stops it. View, Smooth Scrolling and View, Flick Scrolling set each on or off, retained with the settings, both on where none is retained, and Smooth Scrolling off where the system asks for reduced motion.
-15. **A restart that loses nothing.** orior started again opens each tree with every tab it had, every change not yet saved in its text, each tab's cursor, and the split with its file and its way, which the tree's session now retains as it changes. The terminal retains its place: whether its panel is open, the folder its shell is in, which Git's bash is set to say before each prompt as OSC 7 and any shell that says it is heard, and its last 300 lines, retained a moment after the shell writes and as the window closes. Started again, the panel shows those lines and opens as it was, its shell in that folder.
-16. **Scrolling at the display's rate.** A fast scroll through a long file holds the display's own rate, every row in its one form, its keywords colored the whole way. The window retains direct composition, and its page is drawn on the GPU: drawn by the processor, a frame of 2560 by 1440 takes 15 to 17 ms in `SoftwareRenderer::DoDrawQuad` and holds the scroll to 48. A wheel's step glides on a critically damped spring, a new step moves where it heads, and every frame moves the text by the time since the one before. The rows in sight are drawn at once, and the rest out from them a slice at a time in the idle moments the view is not pressed in, below and above in turn and the way the view heads while it scrolls, as a large file is read: a scroll finds the rows it comes to drawn, and the text and the gutter's numbers each move on a layer of their own. A row is drawn across as far as the view reaches and a step past it, the rows are in blocks of four, and the Outline holds only the rows in its sight. A frame reads no size from the page after it writes the rows.
-   - A scroll that stutters while a language server answers, a check runs or a file saves: a test holds a fast scroll to the display's rate while files of 60 KB save beside it every half second, with no wait between two frames over 100 ms.
-   - An editor that draws 60 frames a second on a display of 120 or 144: the test reads the display's rate from the page's own frames at rest and holds the scroll to it, whatever the display's rate is.
-   - A scroll that judders: a test holds a steady wheel to at max 3% of frames missed past those missed at rest, at max two frames where the text is stationary, and steps within 0.3 of each other.
-   - The files people report other editors slow to scroll, checker.ts, sqlite3.c and large-file.json, and orior's own query runs: a test scrolls each the whole way under a fast wheel, with the window's trace and the browser's in a query run, and holds it to at max 3% of frames late past those late at rest, every line on screen in the colors it has at rest, and the text located within 400 ms of the last wheel step with no row written again.
+3. **Completion as you type.** The list opens on its own at the start of a name, and also on Ctrl+Space. One question to the language server answers each character typed while it is out. The list comes about 0.85 s after the first character.
+4. **The minimap moves with the text.** A scroll or a jump redraws the minimap in the same frame as the code. A page down settles in about 110 ms, minimap and all.
+5. **A language server ready before the ask.** The server for each tab that a tree opens again starts as the tree opens. The server reads a file passed to it through at once. A language with no open tab starts no server. A tree opened in place of another stops the servers that the first started. Go to Definition three seconds after a file opens answers in about 135 ms, as quickly as the next one.
+6. **A tab back at its saved text shows no change.** Type a character and take it out again, and the tab stays marked as saved.
+7. **A large file as quick as a small one.** Take a file of 50 MB and 870,025 lines:
+   - it opens in about 120 ms, and goes to its end in about 170 ms;
+   - it takes a character there in about 60 ms, and pages in about 120 ms.
+
+   Each is the time that the file of 2,677 lines takes, and each settles as soon. The app reads the rest of the file behind the view. By the page's clock, that takes 2.6 s from its top, or 5.3 s from its end. A row far down draws as sharply as the first.
+8. **Smooth motion counted.** The count is frame by frame, on a display that draws 120 frames a second. The lattice draws at about 114 a second, and misses none of 60. A fuse that burns holds all 120. A fast scroll through a file of 2,677 lines or of 870,025 holds 60 a second, and misses at most 4 frames in 4 s. It reaches 77 to 88 of the display's 120.
+9. **Start measured.** Launched cold from the release build, the window draws in about 0.96 s, and binds its keys in about 1.04 s. That is the middle of five launches. Each reads the page's own clock against the moment of the launch. The page itself starts about 0.65 s in.
+10. **Go to File matched in Rust.** Go to File sends the typed text to files.rs. That holds the tree's files, with their names in lower case. It reads them again behind the search once they are four seconds old. It gives back the best 200, with the characters that matched, scored as the palette scores them.
+
+   No list of the tree's files crosses to the page. There, a read of one took 119 ms on the window's own thread, and ran again each 20 seconds. In the release build, a keystroke's answer comes back in 1.9 to 3.6 ms over the 2,836 files of this repository. A match in the page took 0.7 to 4.8 ms. The work now grows with the tree in Rust, and not in the page.
+11. **Start under a second.** Launched cold from the release build, the window draws its page in about 0.76 s. It binds its keys in about 0.79 s. That is the middle of five launches, and the slowest is 0.85 s. Each reads the page's own clock against the moment of the launch. The lattices start once the keys bind. Their first draw sets up WebGL. The menu bar's commands, read before the keys bind, no longer wait behind it.
+12. **The highlighter in Rust.** The colors of the editor's lines come from orior's own Rust. Each grammar goes to it once, and it keeps it. A regular-expression engine of orior's own reads the syntax that the grammars write.
+
+   As the reader edits, the editor asks for the lines that the edit reaches, a screen's worth below it. Where it can, the answer comes before the frame that draws it. Until it comes, a line keeps its old tokens, which move with it. A jump into a large file colors there, off the page's thread.
+
+   Fifty thousand lines take about 0.12 s, against 0.19 s in the page. Each bundled grammar colors as the page did, line for line. The check covers 23,620 lines of the tree, and lines made from each grammar's words. A grammar with what the engine does not read, lookbehind or a named group, colors in the page as before. So does the token at a place where an edit asks for it at once.
+13. **Memory kept down.** The memory reading counts each process with the one that the app started it from.
+   - It names a language server by its program, and the web view as the web view.
+   - Beside the total on the bar, it shows the name of what holds the most.
+
+   View, Memory Budget sets the megabytes that the app keeps to, 2048 by default, kept with the settings. A press on the reading lists each part and sets the budget. It also stops the servers that no open tab needs.
+
+   While the reading is over the budget, it carries a mark. The app stops the servers that no open tab needs. Then it stops the one that holds the most and does not serve the tab on screen. The tabs of each stopped server lose their diagnostics. Each goes to a server again as it shows, and the bar says what stopped. The orior-engine tree, open with its Python server, holds about 300 MB in RAM.
+14. **Smooth scrolls that glide.** A wheel's step over the text or the gutter glides on a critically damped spring. So do Page Up and Page Down.
+   - The spring covers all but a twentieth of its way in about 190 ms.
+   - A step during a glide moves where the glide heads.
+   - A cursor kept in sight during a glide moves the glide's end, and not the view.
+
+   A touchpad's movement follows the fingers. They lift, and for 50 ms no event comes, and the system gives no run of its own. The view then runs on from its last speed, and slows to rest. Any wheel stops it.
+
+   View, Smooth Scrolling and View, Flick Scrolling set each on or off, kept with the settings. Both are on by default. Smooth Scrolling is off where the system asks for reduced motion.
+15. **A restart that loses nothing.** After a restart, the app opens each tree with:
+   - each tab that it had, and each change not yet saved in its text;
+   - each tab's cursor;
+   - the split, with its file and its way, which the tree's session now keeps as it changes.
+
+   The terminal keeps its place:
+   - whether its panel is open;
+   - the folder of its shell, which Git's bash says before each prompt as OSC 7, as any shell that says it does;
+   - its last 300 lines, kept a moment after the shell writes, and as the window closes.
+
+   After a restart, the panel shows those lines and opens as it was, with its shell in that folder.
+16. **Scrolls at the display's rate.** A fast scroll through a long file holds the display's own rate. Each row keeps its one form, and its keywords stay colored the whole way.
+
+   The window keeps direct composition, and the GPU draws its page. With the processor as the drawer, a frame of 2560 by 1440 takes 15 to 17 ms in `SoftwareRenderer::DoDrawQuad`, and holds the scroll to 48. A wheel's step glides on a critically damped spring, and a new step moves where it heads. Each frame moves the text by the time since the one before.
+
+   The rows in sight draw at once. The rest draw out from them a slice at a time, in the idle moments when no press comes. They go below and above in turn, and the way that the view heads while it scrolls, as the app reads a large file. A scroll finds the rows that it comes to already drawn. The text and the gutter's numbers each move on a layer of their own.
+
+   A row draws across as far as the view reaches, and a step past it. The rows are in blocks of four, and the Outline holds only the rows in its sight. A frame reads no size from the page after it writes the rows.
+   - A scroll that stutters while a language server answers, a check runs or a file saves. A test holds a fast scroll to the display's rate while files of 60 KB save beside it each half second. No wait between two frames passes 100 ms.
+   - An editor that draws 60 frames a second on a display of 120 or 144. The test reads the display's rate from the page's own frames at rest, and holds the scroll to it, whatever that rate is.
+   - A scroll that judders. A test holds a steady wheel to at most 3% of frames missed past those missed at rest. It allows at most two frames where the text does not move, and steps within 0.3 of each other.
+   - The files that people report other editors slow to scroll: checker.ts, sqlite3.c and large-file.json, and orior's own query runs. A test scrolls each the whole way under a fast wheel, with the window's trace and the browser's in a query run.
+     - It holds it to at most 3% of frames late past those late at rest.
+     - Each line on screen has the colors that it has at rest.
+     - The text comes to rest within 400 ms of the last wheel step, with no row written again.
    - Smooth scrolling starts off where the system asks for reduced motion, and the reader's own choice wins either way.
-17. **A key on the screen in the next frame.** A character typed is drawn in its own event, its row written before the frame after it begins. In the middle of a file of 250,000 lines the page's own work for a key is 2.3 ms in the middle and 3.4 ms at max, and inside a line of 20,000 characters 1.8 and 2.6, and the frame after each key comes on time, 30 keys of 30 in each. From the key's event to the display, as Chrome's own EventLatency reads it, a key takes 10 to 11 ms at 144 frames a second: the wait for the frame after it and that frame's own way to the display. With the page drawn on the GPU, the frame's commit takes about 2 ms.
-   - Typing that lags while a language server, a linter or a plugin works: what hears of each edit as it is made, the preview and the plugins among them, is told once the key has drawn it, and a test finds the character in its row as the first of them hears of the edit.
-   - Lag that grows with the file's length or a line's: a test types in the middle of 250,000 lines and inside a line of 20,000 characters, and holds each character to the frame after its key, the page's own work for it to 5 ms in the middle and 12 at max.
-18. **The page's slow modules in Rust, vectorized.** A text of 10,000 lines or more is retained on the Rust side as the page holds it: read there from its file, or given by the page in parts of 90,000 characters, each change the page's document writes sent after it, and let go as its tab closes. What a trace of the tests' long file of 250,000 lines measures as costing the page a frame runs there and passes back only its answer: the gutter's marks against the last commit, 195 ms on the page and 25 ms there, and find in a text of 100,000 lines or more, 12 ms on the page and 2 to 3 ms there once its lines are joined, the longest wait between two frames meanwhile 8 to 9 ms. Their inner loops are in `vector.rs`, in the processor's vector instructions through `std::arch`: a unit found, a run of units found with case and without, two runs compared, and how far two runs of line hashes agree, each on SSE2, on AVX2 where the machine has it, on NEON, and on a plain loop, the widest the machine runs chosen once. Sought through 8.9 million units, a run is found in 0.7 ms on AVX2, 0.8 on SSE2 and 18 on the plain loop. What the trace measures as costing less than a frame, or as running there already, stays as it is: a pattern, which the page's engine matches in 19 ms where this side takes 159; the minimap drawn whole, 3.9 ms; the fuzzy match, whose long lists Go to File reads on the Rust side; and the tokens, worked out on the Rust side in 6.4 ms for 2,000 lines where the page takes 24.
-   - Tokens, diffs and searches that hold the page's one thread on a large file: a test holds a text of 20,000 lines on the Rust side, finds it there line for line and unit for unit after characters typed, a line taken out and a line put in, and finds the gutter's marks from there the page's own, with the lines each change spans as the commit holds them; another finds there the page's own matches for words with case and without, whole words, `ſ` and the Kelvin sign folded, and text past the basic plane, and leaves a pattern and text outside ASCII without case to the page.
-   - A speedup on one machine that is a slowdown or a wrong answer on another: each vector path is tested beside the plain loop on the same inputs, on x86-64 here and on aarch64 in Docker, and gives the same answer.
+17. **A key on the screen in the next frame.** A typed character draws in its own event. The page writes its row before the next frame begins.
+   - In the middle of a file of 250,000 lines, the page's own work for a key is 2.3 ms in the middle and 3.4 ms at most.
+   - Inside a line of 20,000 characters, it is 1.8 and 2.6.
+   - The frame after each key comes on time, 30 keys of 30 in each.
 
-19. **Completion that retains up with fast keys.** The list is as soon as a name is begun, on the language's own words and the file's, and a language server's answer joins them as it comes; each character typed meanwhile filters the list. The list's work is done once the frame that draws the character is drawn, and a key that acts on the list first brings it up to the word as typed: no key typed fast is lost or out of order. A change is told to the tab's server as soon as its frame is drawn, with no wait of the window's own, and its marks show as soon as the server gives them.
+   From the key's event to the display, as Chrome's own EventLatency reads it, a key takes 10 to 11 ms at 144 frames a second. That is the wait for the next frame, and that frame's own way to the display. With the GPU as the drawer, the frame's commit takes about 2 ms.
+   - Keys that lag while a language server, a linter or a plugin works. The parts that hear of each edit, the preview and the plugins among them, hear of it once the key draws it. A test finds the character in its row as the first of them hears of the edit.
+   - Lag that grows with the length of the file or of a line. A test types in the middle of 250,000 lines, and inside a line of 20,000 characters. It holds each character to the frame after its key. It holds the page's own work for it to 5 ms in the middle, and 12 at most.
+18. **The page's slow modules in Rust, vectorized.** The Rust side keeps a text of 10,000 lines or more as the page holds it.
+   - It reads it from its file, or the page gives it in parts of 90,000 characters.
+   - Each change that the page's document writes goes after it.
+   - It lets the text go as its tab closes.
 
-20. **A large file retained in little memory.** A file of 64 MB or more is stored as pages: the Rust side holds the file, the lines written over it and an index of its lines read behind the window, and the page holds a window of at max 120,000 lines about the view, which moves as the view scrolls and goes at once to a line far down the file. An edit goes to the Rust side as it is made, and a save writes the file through a file beside it. A file of 300 MB opens in sight in under a second and a half, and the page takes less than 64 MB more for it. Its colors and outline are worked out in the window about the view, and a plugin reads a part of it through orior.editor.lines and is refused its whole text. A file dropped on the window from outside is copied behind it with a bar on the status bar, and not opened. The status bar shows the window's memory, and a closed tab's text is let go on the Rust side.
+   A trace of the tests' long file of 250,000 lines finds what costs the page a frame. That work runs on the Rust side, and passes back only its answer:
+   - the gutter's marks against the last commit: 195 ms on the page, and 25 ms there;
+   - find in a text of 100,000 lines or more: 12 ms on the page, and 2 to 3 ms there once its lines join.
 
-21. **A start no plugin can slow.** No plugin or shell profile is waited on before the window takes keys. Script plugins start once the frame being drawn is drawn, each on its own, none waiting for another's code to be read. On Linux and macOS the login shell's PATH is read on a thread of its own, given ten seconds, and its folders join the toolchains' once it is read.
+   The longest wait between two frames meanwhile is 8 to 9 ms.
 
-22. **The minimap goes where it is pressed.** A press on the minimap brings the line pressed to the middle of the view, a press on its strip goes to that part of the file, and the wheel over the map scrolls the text as it does over the text.
+   Their inner loops are in `vector.rs`, in the processor's vector instructions through `std::arch`. The loops find a unit, find a run of units with case and without, and compare two runs. They also find how far two runs of line hashes agree. Each runs on SSE2, on AVX2 where the machine has it, on NEON, and on a plain loop. The app chooses the widest that the machine runs, once. Through 8.9 million units, a run search takes 0.7 ms on AVX2, 0.8 on SSE2, and 18 on the plain loop.
 
-23. **A trackpad retained as smooth as a wheel.** Fingers retained on a trackpad move the text at the display's own rate, wrapped or not, and as far as the fingers go. View, Word Wrap, Alt+Z, wraps each line longer than the view after the last space that fits, its rows moved through by Up and Down, pressed on and selected as rows, the line's number on its first row alone, and the choice retained.
+   Work that the trace finds cheaper than a frame, or that already runs there, stays as it is:
+   - a pattern, which the page's engine matches in 19 ms where this side takes 159;
+   - the whole minimap draw, 3.9 ms;
+   - the fuzzy match, whose long lists Go to File reads on the Rust side;
+   - the tokens, which the Rust side works out in 6.4 ms for 2,000 lines, where the page takes 24.
+   - Tokens, diffs and searches that hold the page's one thread on a large file.
+     - A test holds a text of 20,000 lines on the Rust side. It finds it there line for line and unit for unit after typed characters, a line taken out, and a line put in.
+     - It finds that the gutter's marks from there equal the page's own, with the lines of each change as the commit holds them.
+     - Another test finds there the page's own matches for words with case and without, whole words, folded `ſ` and Kelvin sign, and text past the basic plane.
+     - It leaves a pattern, and text outside ASCII with no case, to the page.
+   - A speedup on one machine that is a slowdown or a wrong answer on another. A test runs each vector path beside the plain loop on the same inputs, on x86-64 here and on aarch64 in Docker. Each gives the same answer.
 
-24. **Go to File as the reader means it.** A file named as typed, with or without its extension, is above every looser match and above the files opened lately, and one whose name starts with it next. Go, Fuzzy Matching, turned off, has a file answer only where its path holds the text as typed, the part in its name first, and the choice is retained.
+19. **Completion that keeps up with fast keys.** The list comes at the start of a name, on the language's own words and the file's. A language server's answer joins them as it comes. Each character typed meanwhile filters the list.
 
-25. **Saved means saved, however one gets back.** A tab is marked changed while its text differs from what was saved, its lines retained against the saved lines, and not by the history it took to get there: a key taken back, an input method's character composed and taken back, and Vim's undo each leave the tab back at its saved text unmarked, and a composition left with nothing writes nothing.
+   The list does its work once the frame that draws the character is complete. A key that acts on the list first brings it up to the typed word. No fast key drops out or comes out of order. The tab's server hears of a change as soon as its frame draws, with no wait of the window's own. Its marks show as soon as the server gives them.
 
-26. **No window's changes lost.** Every window retains its changes not saved a moment after typing rests, and at once as it closes, is hidden or loses the keys, whichever window closes first. A file opened again in any window comes back with its changes, the tab marked changed, and a tab back at its saved text retains nothing.
+20. **A large file kept in little memory.** The app stores a file of 64 MB or more as pages.
+   - The Rust side holds the file, the lines written over it, and an index of its lines read behind the window.
+   - The page holds a window of at most 120,000 lines about the view.
+   - That window moves as the view scrolls, and goes at once to a line far down the file.
+
+   An edit goes to the Rust side at once. A save writes the file through a file beside it. A file of 300 MB opens in sight in under a second and a half. The page takes less than 64 MB more for it.
+
+   The app works out its colors and outline in the window about the view. A plugin reads a part of it through orior.editor.lines, and the app refuses it the whole text. A file dropped on the window from outside copies behind it, with a bar on the status bar, and does not open. The status bar shows the window's memory. The Rust side lets go of a closed tab's text.
+
+21. **A start that no plugin can slow.** The window waits on no plugin or shell profile before it takes keys. Script plugins start once the current frame is complete, each on its own. None waits for the read of another's code. On Linux and macOS, a thread of its own reads the login shell's PATH, with ten seconds to do it. Its folders join the toolchains' once the read ends.
+
+22. **The minimap goes to the press.** A press on the minimap brings that line to the middle of the view. A press on its strip goes to that part of the file. The wheel over the map scrolls the text as it does over the text.
+
+23. **A trackpad kept as smooth as a wheel.** Fingers on a trackpad move the text at the display's own rate, wrapped or not. It moves as far as the fingers go.
+
+   View, Word Wrap, Alt+Z, wraps each line longer than the view after the last space that fits.
+   - Up and Down move through its rows, and a press or a selection acts on rows.
+   - The line's number shows on its first row alone.
+   - The app keeps the choice.
+
+24. **Go to File as the reader means it.** A file named as typed, with or without its extension, comes first. It comes above each looser match, and above the files opened lately. One whose name starts with it comes next. With Go, Fuzzy Matching off, a file answers only where its path holds the typed text. The part in its name comes first. The app keeps the choice.
+
+25. **Saved means saved, however one gets back.** A tab carries the changed mark while its text differs from the saved text. The app compares its lines against the saved lines, and not by the history that led there.
+   - A key taken back leaves the tab back at its saved text, with no mark.
+   - So does an input method's character, composed and taken back.
+   - So does Vim's undo.
+   - A composition left with nothing writes nothing.
+
+26. **No window's changes lost.** Each window keeps its unsaved changes a moment after the keys rest. It keeps them at once as it closes, hides or loses the keys, whichever window closes first. A file opened again in any window comes back with its changes, and the tab shows the changed mark. A tab back at its saved text keeps nothing.
 
 ## The backend
 
-1. **One container, every process under it.** orior's window and its command line each put themselves at the head of a container as they start, and every process either starts, the language servers, kernels, debuggers, shells, database links and runs, and every process those start, is under it. On Windows the container is a job object, which lists its processes and ends every one of them with orior however orior ends; on Linux and macOS the container reads its descendants from the system's list and ends them as it ends. What orior opens for the reader to retain, a page in the browser, a folder in the file manager or another window of orior's, starts outside it and stays.
-   - The memory on the status bar is the container's whole: on Windows each process of the job, one whose parent has ended among them; on Linux each process's private pages; on macOS each process's physical footprint, as the system counts it.
-   - A language server that ends is started again the next time it is needed and given back every file it retained; one that ends a fourth time within a minute is left stopped, with the last line it wrote to its errors.
-2. **One comms layer: keys and channels.** Every part of orior's container speaks and listens through it, each message on a named channel: the server telling the window of its events, and each terminal's shell with every program run in it. A part registers and is given a key, drawn from the system's own source of secrets, that names the channels it may listen and speak on; a part grants the parts it starts only channels of its own, and a message on a channel its key does not name is refused and counted. A process joins at the interface, a named pipe that takes no one from another machine on Windows and elsewhere a socket in a folder only the reader can open, and the interface takes a key only from the process it was given to or a process under it, by the system's own word for who is at the other end; the key of a part of orior's own process opens nothing there.
-   - A run that `orior run start` or `orior run run-file` starts in a terminal of the window's is told to the window as it goes, on a channel of its own under runs: that it started, each line where orior reads them, and how it ended.
-   - The Comms window, from the tool strip or View, Comms, lists every part with its process, its grants and what it said and had refused, and every channel with its messages, bytes, refusals and listeners; a channel pressed shows its last 20 messages.
-3. **One transfer layer.** A body longer than 64 KiB goes between orior and a process of its container through memory they share, and the message carries only its length and the means to reach it. A region has no name another process could find. On Windows it is a section of the paging file whose handle orior makes in the other process itself, as Chromium's broker does, and the handle given reads the region and cannot write it. On Linux it is a memory file sealed against every change once written, and on macOS a file in the reader's own temporary folder, unlinked as it is made; either goes over the interface's socket with the frame that names it, and a region from another process is read only once its seals hold, or on macOS read out whole.
-   - A big answer that stalls every channel behind it: a body of any size up to a gigabyte crosses as a region, and the frame that names it is a few bytes; the Comms window counts each channel's bytes that went through the transfer layer.
+1. **One container, each process under it.** The app's window and its command line each put themselves at the head of a container as they start. Each process that either starts goes under it, and each process that those start. That covers the language servers, kernels, debuggers, shells, database links and runs.
+   - On Windows the container is a job object. It lists its processes, and ends each of them with orior, however orior ends.
+   - On Linux and macOS, the container reads its descendants from the system's list, and ends them as it ends.
+   - What orior opens for the reader to keep starts outside it, and stays. That is a page in the browser, a folder in the file manager, or another window of orior's.
+   - The memory on the status bar is the container's whole, as the system counts it:
+     - on Windows, each process of the job, one whose parent ended among them;
+     - on Linux, each process's private pages;
+     - on macOS, each process's physical footprint.
+   - A language server that ends starts again the next time something needs it. It gets back each file that it kept. One that ends a fourth time within a minute stays stopped, with the last line that it wrote to its errors.
+2. **One comms layer: keys and channels.** Each part of orior's container speaks and listens through it, with each message on a named channel. One example is the server that tells the window of its events. Another is each terminal's shell, with each program run in it.
 
-4. **No process left behind.** Every server, analyzer, kernel, debugger, shell and run orior starts is in its container and ends when orior does: on Windows a job ends them however orior ends, and on Linux and macOS orior ends them as it closes. orior serve, the window's server on a machine it reached, ends every process it started as soon as the window's link ends.
+   A part registers and gets a key, drawn from the system's own source of secrets. The key names the channels that the part may listen and speak on. A part grants the parts that it starts only channels of its own. The layer refuses and counts a message on a channel that its key does not name.
 
-5. **Large files over a link without stalls.** A file on another machine costs nothing until it is opened: the tree's side there reads what is read for the tree, its symbols, its tests and its inspections, only from files under their bounds, and a large file opened is read a window at a time, or stored as pages. Files dropped on a window whose tree is on another machine are read here and written there a part of a megabyte at a time, behind the window, each with its bar on the status bar, into a file beside the one it makes and moved over it once whole.
+   A process joins at the interface. On Windows that is a named pipe that takes no one from another machine. Elsewhere it is a socket in a folder that only the reader can open. The interface takes a key only from the process that got it, or a process under it. It asks the system who is at the other end. The key of a part of orior's own process opens nothing there.
+   - A run that `orior run start` or `orior run run-file` starts in a terminal of the window's tells the window as it goes. It uses a channel of its own under runs. It says that it started, each line where orior reads them, and how it ended.
+   - The Comms window, from the tool strip or View, Comms, lists each part and each channel.
+     - For a part, it shows its process, its grants, what it said, and what the layer refused it.
+     - For a channel, it shows its messages, bytes, refusals and listeners.
+     - A press on a channel shows its last 20 messages.
+3. **One transfer layer.** A body longer than 64 KiB goes between orior and a process of its container through shared memory. The message carries only its length and the means to reach it. A region has no name that another process could find.
+   - On Windows it is a section of the paging file. The app makes its handle in the other process itself, as Chromium's broker does. The handle reads the region, and cannot write it.
+   - On Linux it is a memory file, sealed against each change once written.
+   - On macOS it is a file in the reader's own temporary folder, unlinked as the app makes it.
+   - Either goes over the interface's socket with the frame that names it.
+   - The app reads a region from another process only once its seals hold, or on macOS reads it out whole.
+   - A big answer that stalls each channel behind it. A body of any size up to a gigabyte crosses as a region, and the frame that names it is a few bytes. The Comms window counts each channel's bytes that went through the transfer layer.
+
+4. **No process left behind.** Each server, analyzer, kernel, debugger, shell and run that orior starts is in its container. Each ends when orior does.
+   - On Windows, a job ends them however orior ends.
+   - On Linux and macOS, orior ends them as it closes.
+   - The command orior serve is the window's server on a machine that it reached. It ends each process that it started as soon as the window's link ends.
+
+5. **Large files over a link with no stalls.** A file on another machine costs nothing until the reader opens it. The tree's side there reads the tree's symbols, tests and inspections only from files under their bounds. The app reads a large file a window at a time, or stores it as pages.
+
+   Files dropped on a window whose tree is on another machine move a part of a megabyte at a time, behind the window. The app reads them here and writes them there, each with its bar on the status bar. Each goes into a file beside its target, and moves over it once whole.
 
 ## Perception
 
-1. **The lattice drawn at the rate it is seen.** A lattice draws a frame only where some point has moved by a whole pixel of the page since the frame before, no faster than one each 33 ms and only in a frame nothing else wants, and draws again at once in a new scheme or theme. Over its loop it draws about one frame in three of those offered, and none while it rests. No one follows its points one by one, and a frame that moves none of them by a pixel shows nothing a reader could see.
-2. **No animation below what can be seen.** As a transition starts, its whole change is measured in the display's own units, device pixels for a move or a size and levels of 255 for an opacity or a color. One that changes nothing by a whole unit, or would end within two frames, is not animated: its end is drawn at once. One that changes less than a unit in each of its frames is drawn in whole units, each frame it shows moving something by a pixel or a level, and the frames between show nothing new.
-   - Motion the eye cannot pursue, small and unpredictable, needs fewer frames than motion it can pursue, and is given fewer: a twisty's quarter turn of a few pixels is drawn in as many frames as it has pixels to move.
-3. **What is in view, and what the motion heads into, in the editor and the grid of rows.** The grid of rows reads the rows in view, as many more the way it scrolls as its speed carries it over two reads, each read timed as it comes, and a few the other way; it holds up to 600 rows and lets go those behind the motion first, the farthest first. The editor draws more rows past the edge it heads for the faster it goes, colors ahead of a view at rest as far as the speed it came to rest with carries it over two screens' coloring, and reads a large file a slice at a time the way it scrolls, and below and above in turn at rest.
-   - Motion says where the view goes next: among people watching video all around them, the view 200 ms later position the way the head was turning in 97% of cases.
-4. **What is in view, in the explorer and every list.** A row of the explorer's tree and panes, and of the jobs beside a run, is neither arranged nor painted while it is out of sight, and retains the height it had: the scroll is where it would. As a list scrolls, the rows past its edge the way it heads, as many as its speed carries it over two frames' drawing and never fewer than eight, are drawn ahead of it.
-   - A tree of thousands of files that arranges every row on each change: only the rows in sight are arranged and painted.
-5. **Detail as the motion allows.** While the editor scrolls fast, what the motion hides from the eye waits, more of it the faster the scroll: first the guides, the marks on the word under the cursor and the bracket pair; then the colors of lines not yet worked out, the fold marks, the find matches, the diagnostics and the gutter's marks, all but its numbers, breakpoints and paused line; then every color, the minimap's drawn in one. A frame that runs past its time drops a step whatever the speed. Once the view rests a frame draws everything, and the lines ahead of where it was heading are colored a slice at a time.
-   - A change made while the eye moves fast is seldom seen: shifts of up to 1.2 degrees went unnoticed during eye movements of 66 ms or more.
-6. **Motion the way the reader moves.** A menu grows out of the point it was opened from, a press's point or the edge of the item a submenu opened from, in a tenth of a second; a tool window comes in from the edge it docks at, the foot, the left or the right; and a pane collapses toward its own edge and comes back from it. None moves while the window is hidden or where the system asks for less motion.
+1. **The lattice drawn at the rate of sight.** A lattice draws a frame only where some point moved a whole pixel of the page since the last frame.
+   - It draws no faster than one each 33 ms, and only in a frame that nothing else wants.
+   - It draws again at once in a new scheme or theme.
+   - Over its loop it draws about one frame in three of those offered, and none while it rests.
+
+   No one follows its points one by one. A frame that moves none of them by a pixel shows nothing that a reader could see.
+2. **No animation below the visible.** As a transition starts, the app measures its whole change in the display's own units. Those are device pixels for a move or a size, and levels of 255 for an opacity or a color.
+   - One that changes nothing by a whole unit, or would end within two frames, gets no animation. Its end draws at once.
+   - One that changes less than a unit in each of its frames draws in whole units. Each frame that it shows moves something by a pixel or a level. The frames between show nothing new.
+   - Motion that the eye cannot pursue, small and unpredictable, needs fewer frames than motion that it can pursue. It gets fewer. A twisty's quarter turn of a few pixels draws in as many frames as it has pixels to move.
+3. **What is in view, and what the motion heads into, in the editor and the grid of rows.** The grid of rows reads the rows in view.
+   - It also reads more the way it scrolls, as many as its speed carries it over two reads. The app times each read as it comes.
+   - It reads a few the other way.
+   - It holds up to 600 rows, and lets go of those behind the motion first, the farthest first.
+
+   The faster the editor goes, the more rows it draws past the edge it heads for. It colors ahead of a view at rest, as far as its final speed carries it over two screens of color. It reads a large file a slice at a time the way it scrolls, and below and above in turn at rest.
+   - Motion says where the view goes next. Among people who watched video all around them, in 97% of cases the view 200 ms later lay the way the head turned.
+4. **What is in view, in the explorer and each list.** Take a row of the explorer's tree and panes, or of the jobs beside a run. Out of sight, it gets no layout and no paint, and keeps its old height. The scroll stays where it would be. As a list scrolls, the rows past its edge the way it heads draw ahead of it. Their count is what its speed carries over two frames of draw, and never fewer than eight.
+   - A tree of thousands of files that lays out each row on each change. Here, only the rows in sight get layout and paint.
+5. **Detail as the motion allows.** While the editor scrolls fast, what the motion hides from the eye waits. The faster the scroll, the more waits, in this order:
+   - the guides, the marks on the word under the cursor, and the bracket pair;
+   - the colors of lines not yet worked out, the fold marks, the find matches and the diagnostics;
+   - the gutter's marks, all but its numbers, breakpoints and paused line;
+   - each color, with the minimap drawn in one.
+
+   A frame that runs past its time drops a step, whatever the speed. Once the view rests, a frame draws all. The lines ahead of where it went get color a slice at a time.
+   - The eye seldom sees a change made while it moves fast. Shifts of up to 1.2 degrees went unnoticed during eye movements of 66 ms or more.
+6. **Motion the way the reader moves.**
+   - A menu grows out of the point of its open, in a tenth of a second. That is a press's point, or the edge of the item that a submenu opened from.
+   - A tool window comes in from the edge where it docks: the foot, the left or the right.
+   - A pane collapses toward its own edge, and comes back from it.
+
+   None moves while the window hides, or where the system asks for less motion.
    - The eye places a moving thing a little ahead along its path.
-7. **The three limits of a response.** Each call a press or a key makes is watched until it answers. Past a tenth of a second the pointer shows the window at work; past a second the status bar says what the window waits on and for how long, how far along the work is and the time it has left where the work tells, as an export of rows does row by row, and offers Stop, which stops the work where it has a stop of its own, a statement, an export, a run of tests or a profile, and the wait always. A hover's and a press's own marks are drawn by the page's styles in the frame the pointer moves.
-   - Within 0.1 s a person feels they act on the thing itself; within 1 s their thought goes on unbroken; past 10 s they turn to something else.
-   - A delay of the pointer under 50 ms goes unseen: every response to the pointer is pressed under it.
-8. **Waits that read as short.** A bar of progress, where the work tells its size, moves at one pace from one report to the next and never back, and faster toward its end: it draws the share done to the power 1.5, the words beside it saying the share as it is. Each file the editor reads a slice at a time shows one on the status bar, and so does a wait past ten seconds whose work tells its whole.
+7. **The three limits of a response.** The app watches each call that a press or a key makes until it answers.
+   - Past a tenth of a second, the pointer shows the window at work.
+   - Past a second, the status bar says what the window waits on, and for how long.
+   - Where the work tells, it also says how far along the work is, and the time left. An export of rows does that row by row.
+   - It offers Stop. Stop always ends the wait. It also stops the work where the work has a stop of its own: a statement, an export, a run of tests or a profile.
+
+   The page's styles draw a hover's and a press's own marks in the frame where the pointer moves.
+   - Within 0.1 s a person feels that they act on the thing itself. Within 1 s their thought goes on unbroken. Past 10 s they turn to something else.
+   - Nobody sees a delay of the pointer under 50 ms. Each response to the pointer stays under it.
+8. **Waits that read as short.** Where the work tells its size, a progress bar moves at one pace between reports, and never back. It moves faster toward its end: it draws the share done to the power 1.5. The words beside it say the true share. Each file that the editor reads a slice at a time shows one on the status bar. So does a wait past ten seconds whose work tells its whole.
    - A bar that slows or stops near its end reads as a longer wait than the same time spent steadily.
 
-9. **Every motion stilled when asked.** The system's reduced motion, or orior's own View, Reduce Motion, stills every animation and transition of the window, its own drawing and the editor's glide, and a plugin's panel is drawn with its animations ended.
+9. **Each motion stilled on request.** The system's reduced motion, or orior's own View, Reduce Motion, stills each animation and transition of the window. That covers its own draw and the editor's glide. A plugin's panel draws with its animations ended.
 
-10. **A caret that never trails a key.** The caret is past the character typed in the frame after its key, a character's width on, and no blink hides it while keys come. The test holds a key down, a press every 33 ms as the system's repeat sends them, in the middle of a file of 250,000 lines and inside a line of 20,000 characters, and checks the character and the caret in the frame after each press.
+10. **A caret that never trails a key.** In the frame after its key, the caret is past the typed character, a character's width on. No blink hides it while keys come.
 
-11. **A tree of any size that scrolls freely.** The explorer's tree puts on the page only the rows in sight and those its scroll heads into, never more than two screens of them, and retains the height every row would take. On Windows, in the build the tests run, a folder of 20,000 files opens in about 0.6 s with no frame over 45 ms, and a fast scroll through it holds 133 to 142 frames a second of the display's 144, no wait over 21 ms, with about 75 rows on the page. The keys step through every row, on the page or not, and characters typed find a row far below. The window is told of new files before the tree's check reads them, and files git leaves out, as a build's output is, show in the tree and are not checked.
+   The test holds a key down, with a press each 33 ms as the system's repeat sends them. It does this in the middle of a file of 250,000 lines, and inside a line of 20,000 characters. It checks the character and the caret in the frame after each press.
 
-12. **Every wait told: what, how far, and how long.** Past a tenth of a second the pointer shows the window at work; past a second the status bar says what the window waits on and for how long, how far along it is and the time it has left where the work tells, and offers Stop. The tree's reading of its symbols shows on the status bar with its bar, how many of its files it has read of how many and the time it has left, and Stop ends it, Go to Symbol answering from what it read. The tree's check says in Problems how many files it has checked of how many and the time it has left, and Stop lets the files waiting go, a file that changes after still checked as it changes. A file read behind the view shows its share and its time left. The time left is read from the pace so far, once a second of it has gone.
+11. **A tree of any size that scrolls freely.** The explorer's tree puts on the page only the rows in sight, and those that its scroll heads into. That is never more than two screens of them. It keeps the height that each row would take.
+   - On Windows, in the build of the tests, a folder of 20,000 files opens in about 0.6 s, with no frame over 45 ms.
+   - A fast scroll through it holds 133 to 142 frames a second of the display's 144, with no wait over 21 ms.
+   - About 75 rows are on the page.
+
+   The keys step through each row, on the page or not. Typed characters find a row far below. The window hears of new files before the tree's check reads them. Files that git leaves out, as a build's output is, show in the tree, and get no check.
+
+12. **Each wait told: what, how far, and how long.**
+   - Past a tenth of a second, the pointer shows the window at work.
+   - Past a second, the status bar says what the window waits on, and for how long. Where the work tells, it says how far along it is, and the time left. It offers Stop.
+
+   The read of the tree's symbols shows on the status bar with its bar. It says how many of its files it read, of how many, and the time left. Stop ends it, and Go to Symbol answers from the read so far.
+
+   The tree's check says in Problems how many files it checked, of how many, and the time left. Stop lets the files that wait go. A file that changes after that still gets its check as it changes. A file read behind the view shows its share and its time left. The app reads the time left from the pace so far, once a second of it passes.
 
 ## Tools
 
-1. **Databases.** The Database window, from the tool strip or View, Database, holds the connections the tree's databases.json names, PostgreSQL, MySQL or MariaDB, and SQLite, each made, changed or taken out from its sheet. orior speaks PostgreSQL's and MySQL's protocols itself, SCRAM, md5 and the clear for one and the native and SHA-2 sign-ins for the other, and reads SQLite through the sqlite3 of the tree's Python, with no driver and nothing fetched. A password goes to the system's keychain only where the reader asks, and never to a file. A connection through ssh goes through the system's ssh, or the one ORIOR_SSH names, with the reader's config, keys and agent, and a tunnel that drops is made again at the next statement.
-   - The schema is read a level at a time as each level is opened, a reading can be stopped from the bar, and a statement that makes, changes or drops an object reads again the level that holds it.
-   - Run Statement, Ctrl+Enter in an SQL file, runs the statement the cursor is in or the text selected, and nothing where the cursor is in no statement; Run SQL File runs each statement in turn and stops at the first that fails. A statement the server finds wrong puts the cursor where the server says, a character past the basic plane before it counted as one.
-   - Rows come a page at a time as the grid scrolls, the server holding them and the grid only those in view, and Stop stops a statement as it runs. Export writes the rows retained and reads the rest from the same run.
-   - A connection that matters opens read-only or asks before each statement that writes, and a write that reaches every row of what it names asks first on every connection, with the count of rows.
-   - Each statement commits on its own until the reader begins a transaction, and an open one shows on the status bar, which names the connection of the SQL file displayed and the zone its session reads times in, until Commit or Roll Back ends it.
-   - Each statement run is retained in its connection's history across restarts, and History runs one again.
-2. **Files in an archive.** A zip, and a jar, a wheel or any other zip by another name, a tar, a gzipped tar and a gzipped file open in the explorer as folders, with their files' icons, and their files are read without unpacking them; a path of the tree runs on into an archive past its file, and on into an archive inside it. A file changed in an archive is saved back into it: the archive is written anew beside the old one, every other file's bytes as they were, and put in the old one's place. Deflate, CRC-32, zip, zip64, tar and gzip are orior's own code, with nothing from outside, and Python's zipfile and tarfile read what it writes.
-   - Names that come out garbled: each name is read in the encoding the archive's flag gives, UTF-8 or the old DOS page, and the archive's menu, Names' Encoding, reads them in another, Shift_JIS, GBK, Big5, EUC-KR, Cyrillic or Western among them.
+1. **Databases.** The Database window, from the tool strip or View, Database, holds the connections that the tree's databases.json names. They are PostgreSQL, MySQL or MariaDB, and SQLite. The reader makes, changes or takes out each from its sheet.
+   - The app speaks PostgreSQL's and MySQL's protocols itself. For PostgreSQL that is SCRAM, md5 and the clear sign-in. For MySQL it is the native and SHA-2 sign-ins.
+   - It reads SQLite through the sqlite3 of the tree's Python, with no driver and nothing fetched.
+   - A password goes to the system's keychain only on the reader's request, and never to a file.
+   - A connection through ssh goes through the system's ssh, or the one that ORIOR_SSH names, with the reader's config, keys and agent. A tunnel that drops comes back at the next statement.
+   - The app reads the schema a level at a time, as the reader opens each level. The reader can stop a read from the bar. A statement that makes, changes or drops an object reads again the level that holds it.
+   - Run Statement, Ctrl+Enter in an SQL file, runs the statement that holds the cursor, or the selected text. It runs nothing where the cursor is in no statement. Run SQL File runs each statement in turn, and stops at the first that fails.
+   - A statement that the server finds wrong puts the cursor where the server says. A character past the basic plane before it counts as one.
+   - Rows come a page at a time as the grid scrolls. The server holds them, and the grid holds only those in view. Stop stops a statement as it runs. Export writes the rows kept, and reads the rest from the same run.
+   - A connection that matters opens read-only, or asks before each statement that writes. On each connection, a write that reaches each row of its target asks first, with the count of rows.
+   - Each statement commits on its own until the reader begins a transaction. An open one shows on the status bar until Commit or Roll Back ends it. The bar names the connection of the SQL file on screen, and the zone of its session's times.
+   - The connection's history keeps each statement run across restarts, and History runs one again.
+2. **Files in an archive.** These open in the explorer as folders, with their files' icons:
+   - a zip, and a jar, a wheel or any other zip by another name;
+   - a tar, a gzipped tar, and a gzipped file.
+
+   The app reads their files with no unpack. A path of the tree runs on into an archive past its file, and on into an archive inside it. A file changed in an archive saves back into it. The app writes the archive anew beside the old one, with the bytes of each other file as they were. It then puts it in the old one's place.
+
+   Deflate, CRC-32, zip, zip64, tar and gzip are orior's own code, with nothing from outside. Python's zipfile and tarfile read what it writes.
+   - Names that come out garbled. The app reads each name in the encoding that the archive's flag gives, UTF-8 or the old DOS page. The archive's menu, Names' Encoding, reads them in another. Shift_JIS, GBK, Big5, EUC-KR, Cyrillic and Western are among them.
    - An archive inside an archive: it opens as a folder too, and a file in it saves back through both.
    - Jars, wheels and tarballs that are archives too: a jar, a wheel, a tar and a gzipped tar open as a zip does.
-3. **A Markdown preview.** A Markdown file displayed as it reads, beside its text and scrolled with it, or alone in the editor's place, as the reader chooses once for every Markdown file: View, Preview (Ctrl+K V) and Preview Alone.
-   - A preview that jumps back to the top as the text is typed, or scrolls out of step with it: each block of the preview is tied to the line it came from, the two scroll by those lines, the one the reader scrolls leading, and the scroll the other makes to follow leads nothing in turn.
-   - A preview that differs from GitHub's: headings, lists and task lists, quotes and GitHub's five alerts, tables, footnotes numbered as they are cited, math between dollars and in math fences drawn as MathML from orior's own reading of TeX, and Mermaid's flowcharts, sequence diagrams and pies drawn as SVG by orior's own layout, in GitHub's colors; a diagram of another type shows as its text, its type named.
-   - Images by a path relative to the file that do not show: an image's path is taken from the file's own folder, and a link to another file of the tree opens it in the editor.
-   - A large file whose preview holds up the editor: the text is read again in time the page has free, a block whose HTML is as it was stays as drawn, one whose lines only moved is told its new lines, and only a block that changed is drawn again; a diagram is arranged again only when its own text changes.
-4. **Mermaid's other diagrams.** State diagrams, their starts, ends, choices and forks; class diagrams, each class a box of its fields and methods and each relation's type marked at its ends with its counts; entity-relationship diagrams, each entity a box of its attributes and each relation's counts at its ends; mind maps, each idea hung from the one it is indented under; Gantt charts, tasks as bars over a scale of days by section, those done, active, critical and milestones each marked; journeys, each task with its score and its actors; and git graphs, commits along their branches' lanes with merges and tags, all drawn by orior's own code as GitHub draws them.
-   - A diagram displayed as code in the preview and as a drawing on GitHub: `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `journey`, `gitGraph` and `mindmap` are drawn beside flowcharts, sequence diagrams and pies.
-5. **A live preview pane.** The preview shows, beside the text or alone, each type of file that sets how something looks and runs nothing, drawn as it is typed with the place the cursor is marked in it: Markdown; a page of HTML in a frame that runs none of its scripts, with the stylesheets it links; a CSS file over a page made from its own selectors, the elements of each selector holding its text; SVG; a Mermaid file as its diagram; and LaTeX as its pages, made by the TeX the toolchains give and drawn by pdftocairo. View, Preview (Ctrl+K V) and Preview Alone.
-   - A page reloaded whole on each change, its scroll, its form's fields and its state lost: a change is patched into the page where it changed, each node of the same type in the same place retained, and while a stylesheet the page links is edited in its own tab, the page stays displayed, the sheet swapped into it as it is typed, at the same scroll.
-   - LaTeX that takes seconds to show a change: the text in the editor is made, saved or not, one make at a time, the last pages staying until the next are drawn and the errors of a make that failed listed over them, each taking the editor to its line; SyncTeX's boxes, read by orior's own code, mark on the pages the line the cursor is on, and a press on a page takes the editor to the line set there.
-   - A diagram drawn again on every key: a diagram is drawn again only when its own block changes, and a move of the cursor draws nothing again.
-6. **Requests.** A file of HTTP requests, `.http` or `.rest`, written as JetBrains' HTTP Client writes them and colored as it is written: Ctrl+Enter, or Send over the answers, sends the request the cursor is in, and its answer shows beside it in the preview, its status, how long each part took, its headers, what was sent, and its body, JSON arranged and an image as itself. Variables come from the file and from the environment chosen, read from http-client.env.json and the reader's http-client.private.env.json. Run, Send Request, Copy as curl and Private Environment File.
-   - A sign-in and a cloud account to send a request: none; requests are `.http` files in the tree, plain text retained with git.
-   - Secrets in a file that gets committed: each environment's private values come from the reader's http-client.private.env.json, which Private Environment File makes beside the file and names in the tree's .gitignore as it makes it.
-   - Answers lost once the next is sent: each request retains its last ten answers, the last first, and two of them checked are compared side by side.
-   - Requests copied from a browser or a terminal: a curl line pasted into the file becomes a request, one copied for cmd as well, and Copy as curl gives the request back as a curl line.
-   - A client that holds a gigabyte to send text: requests go out from the window's own process over orior's own HTTP/1.1, and HTTPS through the system's own TLS, Schannel, Secure Transport or libssl, the certificate checked against the system's roots and the host's name.
-7. **Runs watched as they run.** Every run a script starts, from the command line or anywhere else, shows in the window's Runs, on the tool strip, while it runs: each is found as its .qry file appears in a folder of the tree and is live while its writer runs, its blobs read from the run's shared buffer as they are written, a panic displayed the moment it lands, each conference's accounts displayed as the experts give them with the overseer's ruling, and the run's table of contents read once it ends, each blob checked against its sum. The Rust side maps the run's buffer to read alone, by the name `qry_buffer.c` gives it, and reads it while its writer runs. A test starts the writer of src/cu apart from the window, passes it blobs, a conference in two parts and a panic, and finds each in the window as it is passed, the panic within 3 s, and the run read again from its table once its writer stops.
-   - A run started from a terminal that the window never hears of: the window finds each run by its file and its writer, wherever it was started; the tree is walked again every 10 s, and each folder of runs read again at each look.
-   - A fault in the middle of a long run seen only at its end: a panic in the shared buffer shows in the window as it is written, is said on the status bar, and marks the strip's Runs while its run is live.
-   - A ruling seen without what led to it: a conference, the blob `conference_` followed by its question's identity with each space written as an underscore, shows each line `<expert>: <account>` as it is written, and the line that starts `overseer:` as the ruling; the lessons in `overseer.txt`, one `lesson <cause> <carrier or *> <stand-in>` a line, show beside the runs.
+3. **A Markdown preview.** A Markdown file shows as it reads. It shows beside its text and scrolls with it, or alone in the editor's place. The reader chooses once for each Markdown file: View, Preview (Ctrl+K V) and Preview Alone.
+   - A preview that jumps back to the top as the reader types, or scrolls out of step. Here, each block of the preview ties to its source line, and the two scroll by those lines. The one that the reader scrolls leads. The follow scroll of the other leads nothing in turn.
+   - A preview that differs from GitHub's. The preview draws, in GitHub's colors:
+     - headings, lists and task lists, quotes, and GitHub's five alerts;
+     - tables, and footnotes numbered in the order of their citation;
+     - math between dollars and in math fences, as MathML from orior's own read of TeX;
+     - Mermaid's flowcharts, sequence diagrams and pies, as SVG by orior's own layout.
+
+     A diagram of another type shows as its text, with its type named.
+   - Images by a path relative to the file that do not show. Here, an image's path starts from the file's own folder. A link to another file of the tree opens it in the editor.
+   - A large file whose preview holds up the editor. Here, the app reads the text again in the page's free time.
+     - A block whose HTML did not change stays as drawn.
+     - One whose lines only moved learns its new lines.
+     - Only a block that changed draws again.
+     - A diagram gets a new layout only when its own text changes.
+4. **Mermaid's other diagrams.** The app's own code draws these as GitHub draws them:
+   - state diagrams, with their starts, ends, choices and forks;
+   - class diagrams: each class a box of its fields and methods, with each relation's type and counts at its ends;
+   - entity-relationship diagrams: each entity a box of its attributes, with each relation's counts at its ends;
+   - mind maps, with each idea hung from the one above its indent;
+   - Gantt charts: tasks as bars over a scale of days by section, with done, active, critical and milestone marks;
+   - journeys, with each task's score and actors;
+   - git graphs: commits along their branches' lanes, with merges and tags.
+   - A diagram that shows as code in the preview, and as a drawing on GitHub. Here, the preview draws `classDiagram`, `stateDiagram`, `erDiagram`, `gantt`, `journey`, `gitGraph` and `mindmap`, beside flowcharts, sequence diagrams and pies.
+5. **A live preview pane.** The preview shows each type of file that sets how something looks and runs nothing. It shows it beside the text or alone. It draws it as the reader types, with a mark at the cursor's place. The types are:
+   - Markdown;
+   - a page of HTML, in a frame that runs none of its scripts, with the stylesheets that it links;
+   - a CSS file, over a page made from its own selectors, with the elements of each selector that hold its text;
+   - SVG, and a Mermaid file as its diagram;
+   - LaTeX as its pages: the TeX of the toolchains makes them, and pdftocairo draws them.
+
+   The commands are View, Preview (Ctrl+K V) and Preview Alone.
+   - A page that reloads whole on each change, and loses its scroll, its form's fields and its state. Here, the app patches a change into the page where it changed. It keeps each node of the same type in the same place. While the reader edits a linked stylesheet in its own tab, the page stays on screen. The sheet swaps into it during the edit, at the same scroll.
+   - LaTeX that takes seconds to show a change. Here, the app makes the text in the editor, saved or not, one make at a time.
+     - The last pages stay until the next draw.
+     - The errors of a failed make list over them, and each takes the editor to its line.
+     - The app reads SyncTeX's boxes with its own code. They mark the cursor's line on the pages.
+     - A press on a page takes the editor to the line set there.
+   - A diagram drawn again on each key. Here, a diagram draws again only when its own block changes. A move of the cursor draws nothing again.
+6. **Requests.** A file of HTTP requests, `.http` or `.rest`, in the form of JetBrains' HTTP Client, with colors as the reader types. Ctrl+Enter, or Send over the answers, sends the request that holds the cursor. Its answer shows beside it in the preview:
+   - its status, and how long each part took;
+   - its headers, and what went out;
+   - its body, with JSON laid out, and an image as itself.
+
+   Variables come from the file, and from the chosen environment. The app reads them from http-client.env.json and the reader's http-client.private.env.json. Its commands: Run, Send Request, Copy as curl and Private Environment File.
+   - A sign-in and a cloud account to send a request. Here, there is none. Requests are `.http` files in the tree, plain text kept with git.
+   - Secrets in a file that gets committed. Here, each environment's private values come from the reader's http-client.private.env.json. Private Environment File makes it beside the file, and names it in the tree's .gitignore as it makes it.
+   - Answers lost once the next one goes. Here, each request keeps its last ten answers, the last first. The reader checks two of them, and compares them side by side.
+   - Requests copied from a browser or a terminal. Here, a curl line pasted into the file becomes a request, and so does one copied for cmd. Copy as curl gives the request back as a curl line.
+   - A client that holds a gigabyte to send text. Here, requests go out from the window's own process over orior's own HTTP/1.1. HTTPS goes through the system's own TLS: Schannel, Secure Transport or libssl. The certificate gets a check against the system's roots and the host's name.
+7. **Runs watched as they run.** Each run that a script starts shows in the window's Runs on the tool strip while it runs. That holds for a start from the command line, or from anywhere else.
+   - The window finds each as its .qry file appears in a folder of the tree. It is live while its writer runs.
+   - The window reads its blobs from the run's shared buffer as the writer writes them.
+   - A panic shows the moment that it lands.
+   - Each conference's accounts show as the experts give them, with the overseer's ruling.
+   - The window reads the run's table of contents once it ends, and checks each blob against its sum.
+
+   The Rust side maps the run's buffer read-only, by the name that `qry_buffer.c` gives it, and reads it while its writer runs. A test starts the writer of src/cu apart from the window. It passes it blobs, a conference in two parts and a panic. It finds each in the window as it passes, the panic within 3 s. It finds the run read again from its table once its writer stops.
+   - A run started from a terminal that the window never hears of. Here, the window finds each run by its file and its writer, wherever it started. It walks the tree again each 10 s, and reads each folder of runs again at each look.
+   - A fault in the middle of a long run, seen only at its end. Here, a panic in the shared buffer shows in the window as the writer writes it. The status bar says it, and it marks the strip's Runs while its run is live.
+   - A ruling seen with no view of what led to it. Here, a conference shows each line `<expert>: <account>` as the expert writes it.
+     - Its blob is `conference_`, then its question's identity, with each space written as an underscore.
+     - The line that starts `overseer:` shows as the ruling.
+     - The lessons in `overseer.txt` show beside the runs, one `lesson <cause> <carrier or *> <stand-in>` a line.
 
 ## How developers work
 
-1. **Menus that stay where they are, and their keys in sight.** No menu orders itself by use: an item is where it was learned, and only a search ranks what it finds. Holding Ctrl or Alt alone for half a second shows, over each button in sight that has keys, the keys that press it, from the keys it names or the keys its title ends with, and over each menu's title its Alt character; letting go, another key, a press, a wheel or the window going to the back takes them away.
-   - How fast an item is chosen depends on its place staying the same.
-   - Many people never learn an item's keys unless the keys are displayed where they already look.
-2. **Code seen without going to it.** Peek Definition (Alt+F12, Ctrl+Shift+I), Peek Usages (Ctrl+Alt+F7) and Peek Callers show the places the language server finds over the editor under the cursor's line, in an editor of their own: a file a tab holds shows its live text, changes not saved and all, and takes edits as the tab does, and one no tab holds shows as it was read. No tab opens, several places are in a list the arrows go through, and Escape closes the peek. Enter, or Open, opens the place in a tab that is a preview, its name in italics, until it is edited or its tab pressed twice; the next preview opened takes its place.
-   - Developers spent 35% of their time on the mechanics of moving between code, and a fifth of it reading code in one fixed view.
-3. **What a file is for, before it is opened.** The pointer resting on a file in the explorer for half a second shows a card beside it: what the file's first comment says, read past a first line of `#!` and past a comment of copyright or license, a Python module's docstring and a Markdown file's first paragraph counting as one, and then the files of the tree that use it, each opening at a press. A file uses another where it names the other's file name, as an import, an include, a link or a stylesheet does, or where a line that imports, uses, includes or inputs names it without its extension; the tree's files are read on every core the machine has. The card goes when the pointer leaves the file and the card, at a key, and when the explorer scrolls.
-   - Without cues before opening, developers open file after file to judge each one.
-4. **The task's code in one place.** Gather Lines (Ctrl+Alt+G) adds to the task the lines selected, or, with none selected, the declaration the cursor is in down to the next at its depth; Gathered Lines (Ctrl+Alt+Shift+G) shows the task's pieces side by side over the editor, each in an editor of its own of its file's text, and a piece's name opens its file at its lines. A file a tab holds shows as the tab has it, changes not saved and all, and takes edits as the tab does. Each piece retains the text of its first line and is found again by it where lines come or go above it. Tasks are named, one is the task gathered into, and each retains its pieces with the tree from one run to the next.
-   - Developers retained what they found in memory, in notes, or in tabs that closed, and went back to find it again.
-5. **Notices at the reader's breaks.** A notice that answers what the reader did, within a second and a half of a press or of a key that gives a command, shows at once; any other needs nothing done and waits for a break in the work: a save, a commit, a run's end, or the keys at rest for two seconds, the last of those retained on the bar and each of them in the bell. No notice takes the keys. View, Focus holds every notice until it ends, the bar saying how many it holds, and a press there ends it.
-   - Suggestions offered at such a break were taken up 52% of the time; those offered in the middle of a task were mostly dismissed.
-   - An interruption on the screen that demands attention slows the reading of code.
-6. **A change reviewed by its structure.** Git, Review Changes by Structure shows the tree's change against its last commit, or a commit's against its first parent, as the declarations it touches across its files and not file by file: each piece its declaration's lines, those taken out and those put in marked, and one added or taken out whole said to be. The pieces that call one another are together in a row, each caller before what it calls, and the names a piece calls go to those pieces; a piece's name opens its file at its line. A commit is named with who made it; authors stay off everywhere else until the reader turns them on.
-   - In about 40% of pull requests more than half the changed functions call each other, and the function a caller needs is often in another file.
-   - A function moved shows as one move, not as lines taken out of one file and lines put into another: one taken out of a place and put in at another, in the same file or another, by its name and type and with the majority of its lines retained, is one piece, named with where it was.
-7. **The debugger as simple as print.** Run, Print Here (Ctrl+Alt+P) puts on the cursor's line a message breakpoint that writes the line's values each time it runs under the debugger, the file itself unchanged: the expression selected, or each name the line reads with its value. The print statements a change added, in each language's own form, from Python's print( and JavaScript's console.log( to Rust's dbg! and C's printf, are in the Commit window, each opening at its line, and Take Them Out takes every one of them out in one step: from a tab that holds its file as one edit undo takes back, and from a file no tab holds as it is written.
-   - Max developers never start a debugger, use only its plainest parts, and print values instead.
+1. **Menus that stay where they are, and their keys in sight.** No menu orders itself by use. An item stays where the reader learned it, and only a search ranks what it finds.
+
+   Hold Ctrl or Alt alone for half a second. Over each button in sight that has keys, the keys that press it show. They come from the keys that it names, or the keys at the end of its title. Over each menu's title, its Alt character shows. A release, another key, a press, a wheel, or the window's move to the back takes them away.
+   - The speed of a choice depends on an item's place, when that place stays the same.
+   - Many people never learn an item's keys unless the keys show where they already look.
+2. **Code seen with no move to it.** Peek Definition (Alt+F12, Ctrl+Shift+I) shows what the language server finds. So do Peek Usages (Ctrl+Alt+F7) and Peek Callers. They show it over the editor under the cursor's line, in an editor of their own.
+   - A file that a tab holds shows its live text, with unsaved changes, and takes edits as the tab does.
+   - One that no tab holds shows as the app read it.
+   - No tab opens. Several places are in a list that the arrows go through. Escape closes the peek.
+
+   Enter, or Open, opens the place in a preview tab, with its name in italics. It stays a preview until an edit, or a double press on its tab. The next preview opened takes its place.
+   - Developers spent 35% of their time on the mechanics of moves between code. They spent a fifth of it to read code in one fixed view.
+3. **What a file is for, before the reader opens it.** Rest the pointer on a file in the explorer for half a second. A card shows beside it with:
+   - what the file's first comment says, read past a first line of `#!`, and past a comment of copyright or license;
+   - a Python module's docstring, or a Markdown file's first paragraph, which count as that comment;
+   - the files of the tree that use it, each of which opens at a press.
+
+   A file uses another where it names the other's file name, as an import, an include, a link or a stylesheet does. It also uses it where a line that imports, uses, includes or inputs names it with no extension. The app reads the tree's files on each core of the machine. The card goes when the pointer leaves the file and the card, at a key, and when the explorer scrolls.
+   - With no cues before an open, developers open file after file to judge each one.
+4. **The task's code in one place.** Gather Lines (Ctrl+Alt+G) adds the selected lines to the task. With none selected, it adds the declaration that holds the cursor, down to the next at its depth.
+
+   Gathered Lines (Ctrl+Alt+Shift+G) shows the task's pieces side by side over the editor. Each is in an editor of its own, with its file's text. A piece's name opens its file at its lines.
+   - A file that a tab holds shows as the tab has it, with unsaved changes. It takes edits as the tab does.
+   - Each piece keeps the text of its first line. The app finds it again by that text, where lines come or go above it.
+   - Tasks have names, and one is the task that gets new lines. Each keeps its pieces with the tree from one run to the next.
+   - Developers kept what they found in memory, in notes, or in tabs that closed. They went back to find it again.
+5. **Notices at the reader's breaks.** Take a notice that answers what the reader did. It comes within a second and a half of a press, or of a key that gives a command. It shows at once. Any other needs no action, and waits for a break in the work:
+   - a save, a commit, or a run's end;
+   - the keys at rest for two seconds.
+
+   The bar keeps the last of those, and the bell keeps each of them. No notice takes the keys. View, Focus holds each notice until it ends, and the bar says how many it holds. A press there ends it.
+   - Readers took up suggestions offered at such a break 52% of the time. They mostly dismissed those offered in the middle of a task.
+   - An interruption on the screen that demands attention slows the read of code.
+6. **A change reviewed by its structure.** Git, Review Changes by Structure shows the tree's change against its last commit, or a commit's against its first parent. It shows it as the declarations that it touches across its files, and not file by file.
+   - Each piece is its declaration's lines, with marks on those taken out and those put in.
+   - The view says so for one added or taken out whole.
+   - The pieces that call one another sit together in a row, each caller before what it calls.
+   - The names that a piece calls go to those pieces, and a piece's name opens its file at its line.
+
+   A commit shows who made it. Authors stay off everywhere else, until the reader turns them on.
+   - In about 40% of pull requests, more than half the changed functions call each other. The function that a caller needs is often in another file.
+   - A moved function shows as one move, and not as lines out of one file and into another. Take one taken out of a place and put in at another, in the same file or another. If its name and type match, and most of its lines stay, it is one piece. Its label gives its old place.
+7. **The debugger as simple as print.** Run, Print Here (Ctrl+Alt+P) puts a message breakpoint on the cursor's line. Each time the line runs under the debugger, it writes the line's values, and the file stays as it was. The values are the selected expression, or each name that the line reads, with its value.
+
+   The Commit window lists the print statements that a change added, in each language's own form, and each opens at its line. The forms run from Python's print( and JavaScript's console.log( to Rust's dbg! and C's printf. Take Them Out takes each of them out in one step. In a tab that holds its file, that is one edit that undo takes back. In a file that no tab holds, the app writes the file.
+   - Most developers never start a debugger. They use only its plainest parts, and print values instead.
    - Print statements left in by mistake are a common part of commits.
 
 ## Plugins
 
-1. **Plugins that draw.** A plugin of type `script` runs code of its own and draws through orior's calls, `orior` in its worker: it positions marks on a file's lines, each a dot in the gutter in the color of its type with a word after the line's end; positions an overlay of text under a line; shows panels of its own down the window's right side, each its HTML in a frame that runs none of its scripts; sets the label of a file's tab; reads the theme's colors; and changes the window's chrome, a badge on the top bar and the color of its signal. It hears when a file opens, changes and saves and when the cursor moves, and reads and writes the tree's files.
-   - Plugins that reach into the editor's own parts and break when it changes: a plugin draws through the calls alone, and names the form of the calls it was written for, `api` in its plugin.json; orior retains each form it has given, and a plugin of an older form gets that form's calls, each answered as it was.
-2. **Plugins off the editor's thread.** Each script plugin runs in a worker of its own, apart from the editor and from every other plugin, and one that is slow or stuck holds up neither the keys nor the others.
-   - One plugin's slowness that freezes all the others: each plugin has a worker of its own; each is asked every second whether it is there, and one that has not answered for two seconds is named on the status bar with how long, and Stop there ends it.
-   - A window slowed by a plugin the reader cannot name: View, Find the Slow Plugin turns half of the plugins on off at a time, asking each time whether the window is still slow, until one is left, names it, and sets each plugin back as it was.
-3. **Plugins that write files with care.** A plugin's write the system refuses is not left to fail: the reader is asked, the plugin named, whether to write the file with the rights it needs; on Write with Rights the system asks for the rights in its own way and the file is written, and on Leave It the file stays as it was and the plugin is told the system refused.
+1. **Plugins that draw.** A plugin of type `script` runs code of its own, and draws through orior's calls, `orior` in its worker. It can:
+   - put marks on a file's lines, each a dot in the gutter in the color of its type, with a word after the line's end;
+   - put an overlay of text under a line;
+   - show panels of its own down the window's right side, each its HTML in a frame that runs none of its scripts;
+   - set the label of a file's tab, and read the theme's colors;
+   - change the window's chrome: a badge on the top bar, and the color of its signal.
+
+   It hears when a file opens, changes and saves, and when the cursor moves. It reads and writes the tree's files.
+   - Plugins that reach into the editor's own parts, and break when it changes. Here, a plugin draws through the calls alone. It names the form of the calls that it targets, `api` in its plugin.json. The app keeps each form that it gave. A plugin of an older form gets that form's calls, each with its old answer.
+2. **Plugins off the editor's thread.** Each script plugin runs in a worker of its own, apart from the editor and from each other plugin. One that is slow or stuck holds up neither the keys nor the others.
+   - One plugin's slowness that freezes all the others. Here, each plugin has a worker of its own. The app asks each one, each second, whether it is there. The status bar names one that gives no answer for two seconds, with how long. Stop there ends it.
+   - A window slowed by a plugin that the reader cannot name. Here, View, Find the Slow Plugin turns off half of the active plugins at a time. Each time, it asks whether the window is still slow. When one stays, it names it, and sets each plugin back as it was.
+3. **Plugins that write files with care.** A plugin's write that the system refuses does not simply fail. The app names the plugin, and asks the reader whether to write the file with the rights that it needs.
+   - On Write with Rights, the system asks for the rights in its own way, and the app writes the file.
+   - On Leave It, the file stays as it was, and the plugin learns that the system refused.
 
 ## Settings
 
-1. **Saving where rights are needed.** A file the reader may not write is saved after the system asks for the rights: a save the system refuses asks the reader first, and on Write with Rights the text is staged in a file of orior's own and copied over the file with the rights.
-   - A save with raised rights that fails, or offers no way to raise them: on Windows the system's own prompt raises orior's own program, run again as `orior write-raised`, which writes that one file and ends; on Linux pkexec runs cp; on macOS the system's authorization does; a reader who declines leaves the file as it was.
-2. **Keys.** Preferences, Keys sets any command's keys by pressing them, two at max for a command, each a press, two presses, a button of the mouse past its first three, or the wheel turned with a key pressed; each is taken off by its cross, and Reset gives a command back the keys of the set. Keys from chooses orior's own keys or JetBrains', and the mouse's back and forward buttons go back and forward as Alt+Left and Alt+Right do. A command's keys show where the reader reaches it, in the menus, the palette and the toolbar, and change there as they change in Preferences.
-   - Keys that do the wrong thing on AZERTY, QWERTZ and the like, as Undo closing a tab: a character or a digit is bound by the character it types or by its place on the board, as the reader sets, and on a layout that types none of the Latin alphabet, as a Greek or a Cyrillic one does, by its place.
-   - Two commands on one key, found only when one of them fails: Preferences lists each key that more than one command holds, with those commands, and each set of keys holds no key twice but where the commands act in different places.
-3. **Settings by tree and by system.** A tree's `.orior/settings.json` is over the reader's own settings as the tree opens and each time the file changes, and a setting the reader changes where it is retains the file's value, the status bar naming the file. A settings file is JSON with comments: `takes` names another settings file whose settings it changes, `windows`, `linux` and `macos` hold settings for that system alone, `[type]` gives the files of a language the theme of each scheme, and text in a value names another setting's value, a variable of the system's environment, the home folder, the tree's folder and the system. The editor shows a file of a type with a theme of its own in that theme's colors, the rest in the window's. A tree's file does not set the settings that run programs or name the reader's own.
-   - A setting whose value the reader cannot account for: Preferences, Settings in force, shows each setting a file sets, its value, the file and the part of it the value comes from, the files it is over, and what a file could not say; a press on a file opens it.
-4. **Themes that reach further.** A theme positions an image behind the editor's text at a share it sets, read from a picture the reader chooses in Preferences and retained in the theme as a data address; sets a color for any type of token a grammar names, the palette listing every type each grammar names, with each type that no theme colors kept in the color of the type that it is part of; and gives files icons by patterns of their names, the first pattern a name matches giving its mark and color in the explorer. A theme copied out and read back retains its image, its icons and its colors of types of token.
-   - A theme whose text is hard to read on its own background: Preferences, Colors, marks each color of text whose contrast with the color under it is under 4.5:1, the level WCAG 2 asks of text, with the ratio and the color under it, and lists them over the palette.
-5. **Settings on every machine.** Preferences, Settings on Every Machine, sends the reader's settings, keys, themes, plugins, menus and stylesheet to a file, or to a folder of the reader's arranged as orior's own folder, a repository's commit made and pushed, and takes them in from one on another machine, a repository pulled first. The page takes in what a taking writes at once, each part of the window that read a setting displayed again and the plugins, the stylesheet and the menus read again.
-   - One machine's settings written over another's without a question: what a taking would change shows first, a file at a time and settings.json a setting at a time, each chosen or not, and nothing is written until the reader takes the chosen; each file a taking writes over is retained in `carried/` and the taking undone from Preferences; `machine` in settings.json, the signing, the trees' environments, the memory budget and the file or folder carried through stay on the machine that set them.
-   - Plugins' own settings that do not travel: a script plugin of the calls' second form retains settings of its own, `orior.settings.read()` and `orior.settings.write(values)`, in `plugin_settings/`, which travels with the plugins.
-6. **Nothing from the network unasked.** orior reaches an address off this machine only for what the reader asked of it, each reach asked for in one place first: a request sent, a database connected, a debug adapter joined, a command run over ssh, a repository cloned, pulled or pushed, settings carried, and an error report the reader let file on its own. Help, Off the Network, retained as the setting `network`, holds it off the network entirely, each reach refused with what it was for, the error reports retained with it; a tree's settings file does not set it. This machine's own addresses and folders are no part of the network.
-   - Editors that still call home with their telemetry off, through experiments, recommendations or plugins: orior sends nothing about the reader, and Help, Network… lists every address it has reached, when and what for, retained in `network.jsonl` in orior's own folder.
-7. **A plugin catalog.** File, Plugins reads a catalog of plugins others publish, at an address the reader names on the web or on this machine, retained as a setting, and lists the plugins the search finds by name, each with what it reads, writes and reaches; Install fetches the plugin's package, a JSON file of its files, where its hash and its version are those the catalog gives, and writes it to the reader's plugins folder. Each plugin is set on or off by its box, retained in settings.json as `plugins.off`, which a tree's settings file sets as well.
-   - Plugins in a catalog that carry malware and run with all of the reader's rights: a script plugin's plugin.json says what it reads and writes, as patterns of the tree's files, and the hosts it reaches, through the calls' third form; it runs only once the reader lets it, Install letting it as the catalog showed it, and each call is retained to what it asked for, a file or a host it did not ask for refused. What each was let is retained as `plugins.allowed`, which a tree's settings file does not set, and an update that asks for more waits for Let It Run.
-   - Plugins that update themselves unasked: nothing is read from a catalog nor installed but when the reader asks, and a plugin is updated only by Update.
-8. **Other languages and other scripts.** The window shows in the reader's language where a language file in orior's own folder gives it, `languages/<tag>.json`, each of the window's English texts with the reader's for it: the language the setting `language` names, chosen in Preferences, or the system's. Each text drawn, then and later, is displayed in the file's words, a menu's title with its key's character underlined where the words hold it, and each title and placeholder too; a text the file does not give stays in English, and the editor's text, the terminal's and the files' names and paths are never changed. orior holds no language file of its own: a file is the reader's or a translator's, and carried to another machine with the reader's settings.
-   - A cursor that jumps the wrong way, or words drawn in reverse, where Arabic or Hebrew meets text that runs left to right: the line is drawn in the order it is read, the arrows move by that order, and the caret, a press and a selection land where the page draws each character, a character of a script that runs right to left placed by its right edge; the word keys stop at the words of either script, a character's marks counted as part of its word.
-9. **Packages for Linux.** orior builds as a Flatpak and as a snap from `packaging/linux/`: the Flatpak's manifest, `com.dstroy0.orior.yml`, builds the window and the command line offline against GNOME's runtime with the crates `cargo_sources.py` lists from the two Cargo.locks, with its desktop file and its metadata; the snap's `snapcraft.yaml` builds them on core24 with classic confinement, as an IDE's snap is. `check_flatpak.sh` checks the manifest, the desktop file, the metadata and the crates' list in a small container, and fetches no runtime: Flathub builds the Flatpak from the manifest.
-   - An editor from Flathub that cannot reach the machine's compilers, SDKs and tools from inside its sandbox: inside the sandbox orior gives each program on the machine's PATH a stand-in that runs it on the machine through `flatpak-spawn --host`, in the folder it was started in, and puts their folder first on its PATH as it starts: the tree's jobs and tools, the language servers, git and the terminal's shell run on the machine itself.
+1. **A save where it needs rights.** The app saves a file that the reader may not write after the system asks for the rights. A save that the system refuses asks the reader first. On Write with Rights, the app stages the text in a file of its own. It copies it over the file with the rights.
+   - A save with raised rights that fails, or offers no way to raise them. Here:
+     - on Windows, the system's own prompt raises orior's own program, run again as `orior write-raised`, which writes that one file and ends;
+     - on Linux, pkexec runs cp;
+     - on macOS, the system's authorization does;
+     - a reader who declines leaves the file as it was.
+2. **Keys.** Preferences, Keys sets any command's keys when the reader presses them. A command takes two at most. Each is a press, two presses, or a mouse button past its first three. It can also be the wheel turned with a key down. Its cross takes each off, and Reset gives a command back the keys of the set.
+
+   Keys from chooses orior's own keys or JetBrains'. The mouse's back and forward buttons go back and forward, as Alt+Left and Alt+Right do. A command's keys show where the reader reaches it: in the menus, the palette and the toolbar. They change there as they change in Preferences.
+   - Keys that do the wrong thing on AZERTY, QWERTZ and the like, as an Undo that closes a tab. Here, the reader sets how a character or a digit binds: by the character that it types, or by its place on the board. On a layout that types none of the Latin alphabet, as a Greek or a Cyrillic one, it binds by its place.
+   - Two commands on one key, found only when one of them fails. Here, Preferences lists each key that more than one command holds, with those commands. Each set of keys holds no key twice, except where the commands act in different places.
+3. **Settings by tree and by system.** A tree's `.orior/settings.json` is over the reader's own settings as the tree opens, and each time the file changes. A setting that the reader changes, where the file sets it, keeps the file's value. The status bar names the file. A settings file is JSON with comments:
+   - `takes` names another settings file, whose settings it changes;
+   - `windows`, `linux` and `macos` hold settings for that system alone;
+   - `[type]` gives the files of a language the theme of each scheme;
+   - text in a value names another setting's value, a variable of the system's environment, the home folder, the tree's folder and the system.
+
+   The editor shows a file of a type with a theme of its own in that theme's colors, and the rest in the window's. A tree's file does not set the settings that run programs or name the reader's own.
+   - A setting whose value the reader cannot account for. Here, Preferences, Settings in force, shows each setting that a file sets, with:
+     - its value, and the file and part of it that the value comes from;
+     - the files that it is over, and what a file could not say.
+
+     A press on a file opens it.
+4. **Themes that reach further.** A theme can:
+   - put an image behind the editor's text, at a share that it sets. The image comes from a picture that the reader chooses in Preferences, kept in the theme as a data address.
+   - set a color for any type of token that a grammar names. The palette lists each type that each grammar names. A type that no theme colors keeps the color of the type that it is part of.
+   - give files icons by patterns of their names. The first pattern that a name matches gives its mark and color in the explorer.
+
+   A theme copied out and read back keeps its image, its icons, and its colors of types of token.
+   - A theme whose text is hard to read on its own background. Here, Preferences, Colors, marks each text color whose contrast with the color under it is under 4.5:1. That is the level that WCAG 2 asks of text. It shows the ratio and the color under it, and lists them over the palette.
+5. **Settings on each machine.** Preferences, Settings on Every Machine, sends the reader's settings, keys, themes, plugins, menus and stylesheet. It sends them to a file, or to a folder of the reader's laid out as orior's own folder. The folder can be a repository, with a commit made and pushed. It takes them in from one on another machine, after a pull of the repository.
+
+   The page takes in what an intake writes at once. Each part of the window that read a setting shows again. The app reads the plugins, the stylesheet and the menus again.
+   - One machine's settings written over another's with no question. Here, what an intake would change shows first. It shows a file at a time, and settings.json a setting at a time, each chosen or not.
+     - Nothing goes to disk until the reader takes the chosen part.
+     - `carried/` keeps each file that an intake writes over, and Preferences undoes the intake.
+     - Some things stay on the machine that set them: `machine` in settings.json, the signing, the trees' environments, the memory budget, and the carried file or folder.
+   - Plugins' own settings that do not travel. Here, a script plugin of the calls' second form keeps settings of its own in `plugin_settings/`, which travels with the plugins. The calls are `orior.settings.read()` and `orior.settings.write(values)`.
+6. **Nothing from the network unasked.** The app reaches an address off this machine only for what the reader asked of it. Each reach needs an ask in one place first:
+   - a request sent, or a database connected;
+   - a debug adapter joined, or a command run over ssh;
+   - a repository cloned, pulled or pushed, or settings carried;
+   - an error report that the reader let file on its own.
+
+   Help, Off the Network, kept as the setting `network`, holds it off the network entirely. It refuses each reach, with what it was for, and keeps the error reports with it. A tree's settings file does not set it. This machine's own addresses and folders are no part of the network.
+   - Editors that still call home with their telemetry off, through experiments, recommendations or plugins. Here, orior sends nothing about the reader. Help, Network… lists each address that it reached, when and what for. `network.jsonl` in orior's own folder keeps the list.
+7. **A plugin catalog.** File, Plugins reads a catalog of plugins that others publish. It is at an address that the reader names on the web or on this machine, kept as a setting. The window lists the plugins that the search finds by name. Each shows what it reads, writes and reaches.
+
+   Install fetches the plugin's package, a JSON file of its files. Its hash and its version must be those that the catalog gives. Install writes it to the reader's plugins folder. Its box sets each plugin on or off, kept in settings.json as `plugins.off`. A tree's settings file sets that as well.
+   - Plugins in a catalog that carry malware, and run with all of the reader's rights. Here, a script plugin's plugin.json says what it reads and writes, as patterns of the tree's files. It also says the hosts that it reaches, through the calls' third form.
+     - It runs only once the reader lets it, and Install lets it as the catalog showed it.
+     - Each call stays inside what it asked for, and the app refuses a file or a host outside that.
+     - `plugins.allowed` keeps what the reader let each one do. A tree's settings file does not set it.
+     - An update that asks for more waits for Let It Run.
+   - Plugins that update themselves unasked. Here, the app reads nothing from a catalog, and installs nothing, until the reader asks. Only Update updates a plugin.
+8. **Other languages and other scripts.** The window shows in the reader's language where a language file in orior's own folder gives it. The file is `languages/<tag>.json`: each of the window's English texts, with the reader's for it. The setting `language` names the language, chosen in Preferences, or the system gives it.
+
+   Each text drawn, then and later, shows in the file's words. A menu's title underlines its key's character where the words hold it. Each title and placeholder changes too. A text that the file does not give stays in English. The editor's text, the terminal's, and the files' names and paths never change.
+
+   The app holds no language file of its own. A file is the reader's or a translator's, and goes to another machine with the reader's settings.
+   - A cursor that jumps the wrong way, or words drawn in reverse, where Arabic or Hebrew meets left-to-right text. Here:
+     - the line draws in the order of a read, and the arrows move by that order;
+     - the caret, a press and a selection land where the page draws each character;
+     - the app places a character of a right-to-left script by its right edge;
+     - the word keys stop at the words of either script, and count a character's marks as part of its word.
+9. **Packages for Linux.** The app builds as a Flatpak and as a snap from `packaging/linux/`.
+   - The Flatpak's manifest, `com.dstroy0.orior.yml`, builds the window and the command line offline against GNOME's runtime. It uses the crates that `cargo_sources.py` lists from the two Cargo.locks, with its desktop file and its metadata.
+   - The snap's `snapcraft.yaml` builds them on core24 with classic confinement, as an IDE's snap has.
+   - `check_flatpak.sh` checks the manifest, the desktop file, the metadata and the crates' list in a small container. It fetches no runtime. Flathub builds the Flatpak from the manifest.
+   - An editor from Flathub that cannot reach the machine's compilers, SDKs and tools from inside its sandbox. Here, inside the sandbox, orior gives each program on the machine's PATH a stand-in. The stand-in runs it on the machine through `flatpak-spawn --host`, in the folder of its start. The app puts their folder first on its PATH as it starts. The tree's jobs and tools, the language servers, git and the terminal's shell then run on the machine itself.
 
 ## Code intelligence
 
-1. **Symbols of the whole tree.** Go to Symbol in Tree, Ctrl+T or `#` in Go to File, and Search Everywhere find a declaration in any file of the tree, from an index of what each file declares, read by the line as the outline reads the open file. A file is read again once it changes. The whole of this repository is read in about 1.1 s, behind the window, and a search answers in about 70 ms.
-2. **Refactorings of orior's own.** Extract Variable, Ctrl+Alt+V, and Extract Constant, Ctrl+Alt+C, put the expression selected into a variable above its statement or a constant at the head of the file, and leave the new name selected in both places for the name typed next. Inline Variable, Ctrl+Alt+N, puts a variable's value where it is used and takes its declaration out, and refuses where the variable is given another value. Each is one change undo takes back, in Python, JavaScript, Rust, the C family, Ruby, R, MATLAB, Octave and PowerShell, from the Edit menu's Refactor group and the editor's own menu.
-3. **Extract Function.** Ctrl+Alt+M puts the lines selected, or an expression on one line, into a function of its own after the definition that holds them, in Python and JavaScript. It takes as parameters what the selection reads that its function set before it, and gives back what the selection sets that its function reads after it, several of them in Python as a tuple. A selection that returns, or that leaves a loop it does not hold, stays where it is. Each Python result tried runs and prints what the code it came from prints.
-4. **Extract Function in Rust and the C family.** The same key in Rust, C, C++ and CUDA types each parameter and what the function gives back from the language server's hover, and an expression's type from the server's hover on a declaration of it displayed to the server for that question alone. In Rust a value read again after the selection goes by reference, or by a mutable reference where it is declared `mut` and the selection reaches into it, several values come back as a tuple, and a selection that reads `self` becomes a method of its impl. In the C family the function goes above the one that holds the selection, as C needs, and a field out of reach or more than one value to give back is said and not written. Each Rust and C result tried builds and prints what the code it came from prints.
-5. **More refactorings of orior's own.** Change Signature, Ctrl+F6, changes a function's parameters in its declaration and at every call of it in the tree, in JavaScript, Python, Rust and the C family. A sheet lists its parameters as written, each to write anew, move up or down, or take out, and a parameter added is given the value each call passes for it. Each call's arguments move as their parameters moved, a gap takes a parameter's default, and Python's keyword arguments take a parameter's new name. Move, from the Refactor menu, puts the declaration on the cursor's line, with the decorators and comments above it, at the end of another file of the tree, made where it is not there. In JavaScript it is exported there and imported where the file it left still names it, and in Python the file it left imports it from the new file's module. Each is one step that undo takes back in every file it changed, from any of them, where no language server offers it; a file Move made stays after an undo, empty.
-6. **Problems of the whole tree.** Problems lists what is wrong in every file of the tree, and not only in the files open. Once Problems shows, every file the editor does not have open is passed to its language's server, six at a time, and let go once the server has said what is wrong in it, by its answer where it answers a question about a file and by its own word where it does not; rust-analyzer checks each crate whole with cargo check. The pane says how far the check has gone, and a file's row opens and closes its problems, those of a file open in the editor open from the start. A file that changes on the disk is checked again with the files whose includes or imports name it, a file the editor holds is read again against a header that changed under it, a file taken out loses its rows, and a file closed in the editor retains its problems as the disk holds it. While the check goes on, the memory budget stops no server. The whole of this repository, 1451 files of C, CUDA and Python and two crates, is checked in about four minutes, and the pane draws its 768 files in about 17 ms.
-7. **Inspections.** Checks of orior's own over the tree's Python and JavaScript, in Rust, run as files change on the disk and in the editor, each listed in Problems beside the servers' diagnostics and drawn under the text, with Quick Fix, Ctrl+., offering a finding's fix in any tab, one no server serves too. An import that leads back round to the file that makes it is named with the files it passes through. A name a function sets and never reads is found, and its fix takes it out, and keeps its value where the value calls something. Code no path reaches after a return, a raise, a throw, a break or a continue is found, and its fix takes it out. A docstring out of PEP 257's form is found in its quotes, its lines, its period, its blank line and its closing quotes, max with a fix. An attribute a method reads of `self` is found where neither its class, a class it comes from, nor a class that comes from it sets it: a method a mixin class supplies is taken as found, and pyright's report that the mixin has no such method is not passed on. The whole of this repository, 783 files, is read in about 0.6 s.
-8. **Call hierarchy.** Go, Call Hierarchy, Ctrl+Alt+H, shows the functions that call the one at the cursor and those it calls in the Call Hierarchy pane, each a tree that opens a level at a time by its arrow or the list's keys, a press on a function going to its call. A language server that answers for calls, as clangd, pyright and rust-analyzer do, gives them; where none does, orior's own index of the tree's Python and JavaScript functions finds them, a call of a name reaching the functions of that name in its file, or in the tree where its file declares none.
-9. **Types written in the text.** The types a language server infers for names and the names of the parameters an argument meets, as rust-analyzer and clangd give them, are drawn in the line in a smaller face and are not part of it: a type after the name, a parameter's name before its argument. The caret, a press, a selection and the marks under the text each allow for them, and a hint stays with its line as lines are added or taken out around it, asked for again for the lines displayed once typing and scrolling rest. View, Inferred Types and View, Parameter Names set each type on or off.
-10. **Diagnostics in their own form.** A diagnostic whose server writes it in Markdown shows in the hover as written: its code as code, its links as links and its lists as lists, under a heading that names its severity, who said it and its code, the code a link to the page that tells of it where the server names one. orior's own findings are written so, a name as code, an import's way back round as a numbered list of its files, and a PEP 257 finding linked to PEP 257. Problems sets a finding's code as code in its row. A press on a link opens the page in the browser, an https page only, and the window stays where it was.
-11. **Highlighting from a parse.** A Python or JavaScript file is colored from orior's own parse of it, in Rust, read whole as it changes and not from patterns over a line at a time: every name by what it is, a function's, a class's, a parameter's, an attribute's or a module's, each a color of the theme's that Preferences sets. A file a language server serves takes the server's semantic tokens over its patterns, as rust-analyzer gives them. The regions that fold come from the same parse, or from the server's folding ranges, and Expand Selection steps through the parse's spans, a string, the inside of its brackets, the brackets, the statement and the block, or through the server's selection ranges. A line typed retains its colors until typing rests and the parse reads it again. The largest file of this repository, 3425 lines, is parsed in 7.5 ms.
-12. **Structural search and replace.** Edit, Search Structurally finds code by its shape in the file open or in every file of the tree in its language, read as the editor holds it, in Rust: a pattern is code with placeholders, `$x$` for an expression, `$x:name$` for one name and `$x:stmt$` for statements, read as tokens past spaces, line breaks and comments, a placeholder named twice matching the same code both times. Each match is listed under the sheet's fields, a press going to it. Replace All writes every match again from a template that uses what the placeholders took, every file's changes one step that undo takes back. The last pattern and template are retained, by language.
-13. **Code written for the reader.** Edit, Write Docstring draws up a docstring for the function the cursor is in from its parameters and their annotations, what it returns or yields and what it raises, in Rust, and leaves the cursor on its summary line: for Python in the form Edit, Docstring Form chooses, Google's, NumPy's, reStructuredText's fields or a summary line alone, and for JavaScript as JSDoc. Edit, Sort Methods by Name sorts the methods of the class the cursor is in, Python's or JavaScript's, each with the comments and decorators over it, the class's other members and its blank lines staying where they are. Each is one change undo takes back. File, Create, Project from Template begins a project in a folder chosen as a copy of one of the reader's templates, the folders in `templates/` in orior's own folder, `{{name}}` written as the project's name in every file's name and text, and opens it; File, Retain Tree as Template retains the tree open as one.
-14. **Regions in Structure.** The regions a file's comments mark, as `# region Name` and `# endregion`, `//#region`, `#pragma region` and `<!-- #region -->` write them, show in the Outline as nodes that hold what is in them, a region inside a class under the class, each opened and closed by its arrow or the list's keys; a line of code that names a region is none. The Outline's menu pins it to the file displayed, its head naming the file, and it stays on that file while another is open, a press on a symbol going to it, until it is unpinned or the file closes.
-15. **What the pointer rests on stays.** What the editor shows of a name the pointer rests on stays open while the pointer is on the name or a character's step either side of it, crosses the gap toward the box, or rests in the box, and no other name under the pointer is asked about meanwhile. Once the pointer has left all of them, it goes 300 ms after, or what the pointer rests on next takes its place; a place with nothing to show closes nothing at once. A test rests the pointer on a name a plugin's hovers tell of, steps it off onto the space after it, moves it between the name and the box and into the box, back onto the name, and away to words with nothing to show, and finds it open at each step but the last, where it goes a moment after.
+1. **Symbols of the whole tree.** Go to Symbol in Tree finds a declaration in any file of the tree, and so does Search Everywhere. The keys are Ctrl+T, or `#` in Go to File. They use an index of what each file declares. The app reads it by the line, as the outline reads the open file. It reads a file again once it changes. The read of the whole of this repository takes about 1.1 s, behind the window. A search answers in about 70 ms.
+2. **Refactorings of orior's own.**
+   - Extract Variable, Ctrl+Alt+V, puts the selected expression into a variable above its statement.
+   - Extract Constant, Ctrl+Alt+C, puts it into a constant at the head of the file.
+   - Both leave the new name selected in both places, for the next typed name.
+   - Inline Variable, Ctrl+Alt+N, puts a variable's value at each use, and takes its declaration out. It refuses where the code gives the variable another value.
+
+   Each is one change that undo takes back. They work in Python, JavaScript, Rust, the C family, Ruby, R, MATLAB, Octave and PowerShell. They are in the Edit menu's Refactor group, and the editor's own menu.
+3. **Extract Function.** In Python and JavaScript, Ctrl+Alt+M puts the selected lines into a function of its own. It does the same for an expression on one line. The function goes after the definition that holds them.
+   - Its parameters are what the selection reads that its function set before it.
+   - It gives back what the selection sets that its function reads after it. In Python, several come back as a tuple.
+   - A selection that returns, or that leaves a loop that it does not hold, stays where it is.
+
+   Each Python result tried runs, and prints what its source code prints.
+4. **Extract Function in Rust and the C family.** In Rust, C, C++ and CUDA, the same key types each parameter and the return value. It takes them from the language server's hover. It gets an expression's type from the server's hover on a declaration of it. The app shows that declaration to the server for that question alone.
+   - In Rust, a value read again after the selection goes by reference. It goes by a mutable reference where its declaration says `mut` and the selection reaches into it.
+   - In Rust, several values come back as a tuple. A selection that reads `self` becomes a method of its impl.
+   - In the C family, the function goes above the one that holds the selection, as C needs.
+   - In the C family, the app says so, and writes nothing, for a field out of reach, or more than one return value.
+
+   Each Rust and C result tried builds, and prints what its source code prints.
+5. **More refactorings of orior's own.** In JavaScript, Python, Rust and the C family, Change Signature, Ctrl+F6, changes a function's parameters. It changes them in its declaration, and at each call of it in the tree.
+   - A sheet lists its parameters as written. The reader can write each anew, move it up or down, or take it out.
+   - An added parameter gets the value that each call passes for it.
+   - Each call's arguments move as their parameters moved, and a gap takes a parameter's default.
+   - Python's keyword arguments take a parameter's new name.
+
+   Move, from the Refactor menu, puts the declaration on the cursor's line at the end of another file of the tree. The decorators and comments above it go with it. The app makes the file where it does not exist.
+   - In JavaScript, the app exports it there, and imports it where the old file still names it.
+   - In Python, the old file imports it from the new file's module.
+
+   Where no language server offers these, each is one step that undo takes back in each file it changed, from any of them. A file that Move made stays after an undo, empty.
+6. **Problems of the whole tree.** Problems lists what is wrong in each file of the tree, and not only in the open files. Once Problems shows, each file that is not open in the editor goes to its server, six at a time. The app lets it go once the server says what is wrong in it.
+   - The server says it by its answer, where it answers a question about a file.
+   - Where it does not, it says it by its own report.
+   - rust-analyzer checks each crate whole with cargo check.
+
+   The pane says how far the check went. A file's row opens and closes its problems. Those of a file open in the editor are open from the start.
+   - A file that changes on the disk gets a new check, with the files whose includes or imports name it.
+   - The app reads a file that the editor holds again, against a header that changed under it.
+   - A file taken out loses its rows.
+   - A file closed in the editor keeps its problems as the disk holds it.
+
+   While the check goes on, the memory budget stops no server. The check of the whole of this repository takes about four minutes: 1451 files of C, CUDA and Python, and two crates. The pane draws its 768 files in about 17 ms.
+7. **Inspections.** Checks of orior's own, in Rust, run over the tree's Python and JavaScript. They run as files change on the disk and in the editor. Problems lists each one beside the servers' diagnostics, and it draws under the text. Quick Fix, Ctrl+., offers a finding's fix in any tab, also one that no server serves. The checks find:
+   - an import that leads back round to the file that makes it, named with the files that it passes through;
+   - a name that a function sets and never reads. Its fix takes it out, and keeps its value where the value calls something.
+   - code that no path reaches after a return, a raise, a throw, a break or a continue. Its fix takes it out.
+   - a docstring out of PEP 257's form: in its quotes, its lines, its period, its blank line and its closing quotes, most with a fix;
+   - an attribute that a method reads of `self`, where no class in its line sets it.
+
+   A method that a mixin class supplies counts as found. The app does not pass on pyright's report that the mixin has no such method. The read of the whole of this repository, 783 files, takes about 0.6 s.
+8. **Call hierarchy.** Go, Call Hierarchy, Ctrl+Alt+H, shows the callers of the function at the cursor, and its callees. They show in the Call Hierarchy pane. Each is a tree that opens a level at a time, by its arrow or the list's keys. A press on a function goes to its call.
+   - A language server that answers for calls gives them, as clangd, pyright and rust-analyzer do.
+   - Where none does, orior's own index of the tree's Python and JavaScript functions finds them.
+   - A call of a name reaches the functions of that name in its file. Where its file declares none, it reaches those in the tree.
+9. **Types written in the text.** The window draws two hints in the line, in a smaller face, and they are not part of it:
+   - the types that a language server infers for names, after the name;
+   - the names of the parameters that an argument meets, before the argument.
+
+   rust-analyzer and clangd give them. The caret, a press, a selection and the marks under the text each allow for them. A hint stays with its line as lines come in or go out around it. The app asks for them again for the lines on screen once the keys and the scroll rest. View, Inferred Types and View, Parameter Names set each type on or off.
+10. **Diagnostics in their own form.** A diagnostic whose server writes it in Markdown shows in the hover as written. Its code shows as code, its links as links, and its lists as lists. A heading names its severity, its source and its code. Where the server names a page about the code, the code is a link to it.
+
+   The app writes its own findings so. A name shows as code, and an import's way back round as a numbered list of its files. A PEP 257 finding links to PEP 257. Problems sets a finding's code as code in its row. A press on a link opens the page in the browser, an https page only, and the window stays where it was.
+11. **Colors from a parse.** A Python or JavaScript file gets its colors from orior's own parse of it, in Rust. The parse reads it whole as it changes, and not from patterns over a line at a time. Each name gets a color by what it is: a function's, a class's, a parameter's, an attribute's or a module's. Each is a color of the theme that Preferences sets.
+   - A file that a language server serves takes the server's semantic tokens over its patterns, as rust-analyzer gives them.
+   - The regions that fold come from the same parse, or from the server's folding ranges.
+   - Expand Selection steps through the parse's spans: a string, the inside of its brackets, the brackets, the statement and the block. It can also step through the server's selection ranges.
+   - A typed line keeps its colors until the keys rest, and the parse reads it again.
+
+   The parse of the largest file of this repository, 3425 lines, takes 7.5 ms.
+12. **Structural search and replace.** Edit, Search Structurally finds code by its shape, in Rust. It searches the open file, or each file of the tree in its language, as the editor holds it. A pattern is code with placeholders:
+   - `$x$` for an expression;
+   - `$x:name$` for one name;
+   - `$x:stmt$` for statements.
+
+   The search reads the pattern as tokens, past spaces, line breaks and comments. A placeholder named twice matches the same code both times. The sheet lists each match under its fields, and a press goes to it. Replace All writes each match again from a template that uses what the placeholders took. The changes to each file are one step that undo takes back. The app keeps the last pattern and template, by language.
+13. **Code written for the reader.** Edit, Write Docstring draws up a docstring for the function at the cursor, in Rust. It uses the function's parameters and their annotations, what it returns or yields, and what it raises. It leaves the cursor on the summary line.
+   - For Python, it uses the form that Edit, Docstring Form chooses: Google's, NumPy's, reStructuredText's fields, or a summary line alone.
+   - For JavaScript, it writes JSDoc.
+
+   Edit, Sort Methods by Name sorts the methods of the class at the cursor, Python's or JavaScript's. Each keeps the comments and decorators over it. The class's other members and its blank lines stay where they are. Each is one change that undo takes back.
+
+   File, Create, Project from Template begins a project in a chosen folder, as a copy of one of the reader's templates. The templates are the folders in `templates/` in orior's own folder. The app writes the project's name for `{{name}}` in each file's name and text, and opens it. File, Save Project as Template… keeps the open tree as one.
+14. **Regions in Structure.** A file's comments mark regions, in forms such as `# region Name` and `# endregion`, `//#region`, `#pragma region` and `<!-- #region -->`.
+   - The regions show in the Outline as nodes that hold their contents.
+   - A region inside a class shows under the class.
+   - Its arrow or the list's keys open and close each one.
+   - A line of code that names a region is not one.
+
+   The Outline's menu pins it to the file on screen, and its head names the file. It stays on that file while another is open, until an unpin or the file's close. A press on a symbol goes to it.
+15. **The hover stays.** What the editor shows of a name under the pointer stays open while the pointer:
+   - is on the name, or a character's step either side of it;
+   - crosses the gap toward the box;
+   - rests in the box.
+
+   Meanwhile the app asks about no other name under the pointer. Once the pointer leaves all of them, the hover goes 300 ms after. Or the next thing under the pointer takes its place. A place with nothing to show closes nothing at once.
+
+   A test rests the pointer on a name that a plugin's hovers tell of. It steps it off onto the space after it, and moves it between the name and the box. It moves it into the box, back onto the name, and away to words with nothing to show. It finds the hover open at each step but the last, where it goes a moment after.
 
 ## Languages and formatting
 
-1. **The formatter's own settings, and its width drawn.** Format Document and Format on Save run Black for Python, rustfmt for Rust, clang-format for the C family and Prettier for the web's languages, each reading the project's own settings. rustfmt formats by the edition the crate's Cargo.toml names. A line down the editor marks the width the formatter retains lines to: Black's `line-length` in a pyproject.toml, rustfmt's `max_width`, clang-format's `ColumnLimit` and Prettier's `printWidth`, or the formatter's own where the project sets none, 88 for Black.
-2. **Typing as Black writes.** Enter after a bracket the line leaves open, outside its strings and comments, puts the new line one step in, as Black, rustfmt and Prettier arrange a call that runs past one line, and where the cursor is before that bracket's close, the close goes down to a line of its own at the first line's depth. A closing bracket typed at the start of a line steps back to the depth of the line that opened it.
-3. **Type checkers and linters in the editor.** View, Checkers names the checkers to run, ruff, flake8, mypy, Pylint, ESLint and ShellCheck among the toolchains, each found as any toolchain is and needing nothing set up past its name. Each checks a file as it opens; one that reads a file on its input, as ruff, flake8, ESLint and ShellCheck do, checks it again as it is typed, and every one checks it as it changes on the disk, mypy and the rest over the tree whole with the tree's check. Their findings are drawn under the text and listed in Problems beside the language server's and orior's own, each named by its checker, and a fix a checker gives, as ruff does, is offered by Quick Fix. A name no checker answers to is said.
-4. **The tree's environments.** File, Tree Environment lists the environments the tree holds at any depth, each by its folder in the tree: a virtual environment, a folder holding `pyvenv.cfg`; a Pipfile's folder, whose environment Pipenv is asked for; and a folder with `shell.nix`, `flake.nix` or `default.nix`, whose development shell Nix is asked for its PATH. Each is listed with the packages the `setup.cfg`, Pipfile or `requirements.txt` beside it requires, and one chosen says which it has not installed. The environment chosen is retained for the tree by its folder in it, and moves with the tree; it is taken up again as the tree opens, its folders come first on the PATH of every job, terminal, checker and server orior starts, its Python is the tree's Python, and pyright is told of it. Pipenv or Nix not found is said, and the toolchains' own Python comes back with a press.
-5. **Formatting of the reader's.** Edit, Formatting, Continuation Indent sets the columns a new line inside a bracket is indented by apart for each place the bracket is, a call's arguments, a declaration's parameters and any other bracket, one step of the indent where none is set. With Operator Sign on the Next Line, Enter after a binary operator inside brackets takes the operator to the head of the new line. Documentation Margin sets a column apart for documentation, drawn as a dashed line beside the code's, and Edit, Fill Paragraph fills the paragraph of a comment, a Python docstring or plain text the cursor is in to it, in Rust, a docstring's quotes retained where they are. In a `/** */` comment, Fill Paragraph lines up each run of tags of one type, the types, the names and the descriptions each starting in one column, a description past the margin going on under its first word.
-6. **Build files read.** A Gradle script, in Groovy or Kotlin, is checked as it is written: a brace left open, a configuration neither Gradle nor the script declares, `compile` and the other configurations Gradle 7 has no more, a dependency's string that is no `group:name:version`, and each name a version catalog's accessor leads, `libs.groovy.core` and the rest, that the catalog does not hold, each with its fix where a near name is. It completes the words of the block it is in, a `dependencies` block's configurations among them, and a catalog's aliases after its accessor. A version catalog is checked against itself, its `version.ref`s and its bundles' libraries, and completes its sections, its tables' keys and its aliases. A POM is checked as XML and as a POM: its elements against the POM's own, each property it names against those it, its parents and Maven set, and its dependencies' versions, scopes and repeats, and its executions' phases. It completes an element's children after `<`, a property after `${`, the values an element takes, and the local repository's groups, artifacts and versions. File, Maven Settings shows the compiler's settings the POM gives, its release, source, target and encoding, and Maven's own from `settings.xml`, the local repository and working offline among them, each set from the sheet. An SConstruct or an SConscript opens as Python, SCons's names passed over where Python's server reports them undefined; each SConscript it reads is found, each name it imports is one a file of the tree exports, and SCons's names, an environment's methods and its construction variables complete. A dependency whose version is a snapshot is noted, its note offering the line that fetches its newest build, run in the terminal, and Run, Update Snapshots runs Maven's or Gradle's update for the whole build in one press.
-7. **More languages.** Zig, Mojo, Quarto's `.qmd`, Org, Jenkins pipelines, Ansible, API Blueprint, RAML and StringTemplate come with orior as language plugins, each colored by its grammar and outlined by its own rules: Zig's functions, types and tests, Mojo's structs, traits and functions, a pipeline's stages, a playbook's plays and tasks, RAML's resources and methods, a template group's templates. A plugin names the files it opens by their whole names, as `Jenkinsfile`, and by patterns of their paths, as a playbook under `playbooks/` or a role's tasks; it marks its headings, which fold each section to the next heading of its level and outline it by its level, Org's `*` and Quarto's and API Blueprint's `#` among them, and the blocks that fold whole, a Quarto chunk, an Org `#+BEGIN_` block and a template's `<< >>`, the lines of a fenced block never taken for headings. ZLS serves Zig, `mojo-lsp-server` Mojo and the Ansible language server a playbook, where each is found. A fold the parse gives ends on the line before its closing bracket and takes that line in where it holds closing brackets alone, and the lines the parse gives no fold fold by their indentation.
-8. **JSON by its schema.** A JSON file is read with the place of each of its values, its faults found as it is typed: a value missing or misspelt, a member or an item with no `,`, a `,` that nothing follows, a key above it written again, a bracket left open, a comment passed over. It is checked against the schema its `$schema` names, beside it by its path or by its URL, or the one its name is known by, `package.json`, `tsconfig.json` and the rest: each keyword of drafts 4 to 2020-12 that says what a value is, `$ref` within a schema and across files, an `enum`'s near value and a property the schema gives in place of one it does not offered as fixes, a deprecated key noted. Keys complete from the schema of the object the cursor is in, the keys it holds left out, and values from the schema's `enum`, `const`, `default` and `examples`. A schema is checked and completed against its own: the meta-schemas of drafts 4, 6 and 7, 2019-09 and 2020-12 come with orior. A schema named by a URL orior does not hold is noted, and the note offers the line that fetches it with curl into `schemas/` of orior's folder, run in the terminal, nothing fetched without that press. The tree's check reads each JSON file and each build file of the tree.
-9. **Python, fast and whole.** Python's server answers as quickly as any language's: warm, pyright gives a hover in about 4 ms, a definition in about 4 ms and a completion in about 13 ms, as rust-analyzer does, and its first hover after the tree opens comes in about 2 s, where rust-analyzer's takes about 12. Recursive type hints resolve, one written with `Union` and quoted names and one with `type`, each displayed by its name on hover. A file's imports are found with no setup: a package under `src/`, and each folder the tree's scripts put on `sys.path` as they run, read from their text by `__file__`, `os.path` and `pathlib` calls, a name walked up a folder at a time until a folder is there, and each folder a `for` takes from a tuple, a list or a folder's entries, passed to pyright as its search paths. A tree with no environment chosen takes its own virtual environment, the one nearest its top, and a choice of the toolchains' own Python is retained as a choice. The tree's tests are found as pytest and unittest find them, by their names, or by the rules a `pytest.ini`, `pyproject.toml`, `tox.ini` or `setup.cfg` gives pytest; Run, Find Tests lists them in the quick open, each opened with Enter, and `orior run tests` lists them at a terminal.
+1. **The formatter's own settings, and its width drawn.** Format Document and Format on Save run one formatter for each language, and each reads the project's own settings:
+   - Black for Python, and rustfmt for Rust;
+   - clang-format for the C family, and Prettier for the web's languages.
 
-10. **Rust without the wait.** In a tree whose code runs, rust-analyzer's check on save is `cargo build --workspace --all-targets` in the target folder the reader's build uses: the build, a run and the tests after a save find their work done, and a build asked for while the check runs waits only for work the two share. On orior's own command-line crate, after an edit to one file, a build alone took 6.2 s, and 9.1 s pressed half a second into `cargo check` as it ran, waiting on Cargo's lock; pressed into the check that builds it took 5.6 s, and after that check 0.24 s, the tests' build 0.2 s. The check's first warning comes at 2.6 s, 0.35 s after `cargo check`'s. Rust's tests are found in each package's library, binaries and tests, listed in Tests beside Python's, run with cargo test with the words rust-analyzer gives an editor, each marked beside its line, a failure with the line it panicked at, and debugged under lldb-dap from the program cargo test builds. The harness's report in JSON is not asked for: it needs RUSTC_BOOTSTRAP, for which Cargo builds every crate again, and again for the next build without it.
+   The rustfmt format follows the edition that the crate's Cargo.toml names. A line down the editor marks the width that the formatter keeps lines to. That is Black's `line-length` in a pyproject.toml, rustfmt's `max_width`, clang-format's `ColumnLimit` or Prettier's `printWidth`. Where the project sets none, it is the formatter's own, 88 for Black.
+2. **Keys that type as Black writes.** Take a bracket that the line leaves open, outside its strings and comments. Enter after it puts the new line one step in. That is how Black, rustfmt and Prettier lay out a call that runs past one line. Where the cursor is before that bracket's close, the close goes down to a line of its own. It sits at the first line's depth. A close bracket typed at the start of a line steps back to the depth of its open line.
+3. **Type checkers and linters in the editor.** View, Checkers names the checkers to run: ruff, flake8, mypy, Pylint, ESLint and ShellCheck among the toolchains. The app finds each as it finds any toolchain. Each needs no setup past its name.
+   - Each checks a file as it opens.
+   - One that reads a file on its input checks it again as the reader types, as ruff, flake8, ESLint and ShellCheck do.
+   - Each checks it as it changes on the disk. mypy and the rest check the whole tree with the tree's check.
+
+   Their findings draw under the text, and Problems lists them beside the language server's and orior's own. Each shows its checker. Quick Fix offers a fix that a checker gives, as ruff does. The app says so for a name that no checker answers to.
+4. **The tree's environments.** File, Tree Environment lists the environments that the tree holds at any depth, each by its folder in the tree:
+   - a virtual environment: a folder with `pyvenv.cfg`;
+   - a Pipfile's folder, whose environment the app asks Pipenv for;
+   - a folder with `shell.nix`, `flake.nix` or `default.nix`, whose development shell's PATH the app asks Nix for.
+
+   The list shows each with the packages that the `setup.cfg`, Pipfile or `requirements.txt` beside it requires. A chosen one says which it has not installed. The app keeps the chosen environment for the tree, by its folder in it, and it moves with the tree. As the tree opens:
+   - the app takes it up again;
+   - its folders come first on the PATH of each job, terminal, checker and server that orior starts;
+   - its Python is the tree's Python, and pyright learns of it.
+
+   The app says so when it cannot find Pipenv or Nix. A press brings back the toolchains' own Python.
+5. **A format of the reader's own.** Edit, Formatting, Continuation Indent sets the indent of a new line inside a bracket. It sets a separate indent for each place of the bracket. That is a call's arguments, a declaration's parameters, or any other bracket. The default is one step of the indent.
+   - With Operator Sign on the Next Line, Enter after a binary operator inside brackets takes the operator to the head of the new line.
+   - Documentation Margin sets a column apart for documentation, drawn as a dashed line beside the code's.
+   - Edit, Fill Paragraph fills the paragraph at the cursor to it, in Rust. That is a comment, a Python docstring or plain text. A docstring's quotes stay where they are.
+   - In a `/** */` comment, Fill Paragraph lines up each run of tags of one type. The types, the names and the descriptions each start in one column. A description past the margin goes on under its first word.
+6. **Build files read.** The app checks a Gradle script, in Groovy or Kotlin, during the edit. It finds:
+   - a brace left open, or a configuration that neither Gradle nor the script declares;
+   - `compile`, and the other configurations that Gradle 7 no longer has;
+   - a dependency's string that is no `group:name:version`;
+   - each name after a version catalog's accessor that the catalog does not hold, as `libs.groovy.core`.
+
+   Each comes with its fix where a near name exists. It completes the words of its block, a `dependencies` block's configurations among them. It completes a catalog's aliases after its accessor.
+
+   The app checks a version catalog against itself: its `version.ref`s, and its bundles' libraries. It completes its sections, its tables' keys and its aliases.
+
+   The app checks a POM as XML and as a POM:
+   - its elements against the POM's own;
+   - each property that it names, against those that it, its parents and Maven set;
+   - its dependencies' versions, scopes and repeats, and its executions' phases.
+
+   It completes an element's children after `<`, and a property after `${`. It also completes the values that an element takes, and the local repository's groups, artifacts and versions.
+
+   File, Maven Settings shows the compiler's settings that the POM gives: its release, source, target and encoding. It also shows Maven's own from `settings.xml`, the local repository and offline work among them. The reader sets each from the sheet.
+
+   An SConstruct or an SConscript opens as Python. The app passes over SCons's names where Python's server reports them undefined. It finds each SConscript that it reads. Each name that it imports must be one that a file of the tree exports. SCons's names, an environment's methods and its construction variables complete.
+
+   The app notes a dependency whose version is a snapshot. The note offers the line that fetches its newest build, run in the terminal. Run, Update Snapshots runs Maven's or Gradle's update for the whole build in one press.
+7. **More languages.** These come with orior as language plugins: Zig, Mojo, Quarto's `.qmd`, Org, Jenkins pipelines, Ansible, API Blueprint, RAML and StringTemplate. Each gets colors from its grammar, and an outline from its own rules:
+   - Zig's functions, types and tests, and Mojo's structs, traits and functions;
+   - a pipeline's stages, and a playbook's plays and tasks;
+   - RAML's resources and methods, and a template group's templates.
+
+   A plugin names the files that it opens by their whole names, as `Jenkinsfile`. It also names them by patterns of their paths, as a playbook under `playbooks/` or a role's tasks.
+   - It marks its headings, Org's `*` and Quarto's and API Blueprint's `#` among them. Each folds its section to the next heading of its level, and outlines it by its level.
+   - It marks the blocks that fold whole: a Quarto chunk, an Org `#+BEGIN_` block, and a template's `<< >>`.
+   - The lines of a fenced block are never headings.
+
+   Where the app finds them, ZLS serves Zig, `mojo-lsp-server` serves Mojo, and the Ansible language server serves a playbook. A fold from the parse ends on the line before its close bracket. It takes that line in where it holds close brackets alone. Lines with no fold from the parse fold by their indent.
+8. **JSON by its schema.** The app reads a JSON file with the place of each of its values. It finds its faults during the edit:
+   - a value that is absent or misspelt;
+   - a member or an item with no `,`, or a `,` that nothing follows;
+   - a key above it written again, or a bracket left open;
+   - a comment, which it passes over.
+
+   It checks the file against the schema that its `$schema` names, beside it by its path, or by its URL. Or it uses the schema for its name, as for `package.json`, `tsconfig.json` and the rest.
+   - It checks each keyword of drafts 4 to 2020-12 that says what a value is.
+   - It follows `$ref` within a schema, and across files.
+   - It offers fixes: an `enum`'s near value, and a property that the schema gives in place of one that it does not.
+   - It notes a deprecated key.
+
+   Keys complete from the schema of the object at the cursor, without the keys that it already holds. Values complete from the schema's `enum`, `const`, `default` and `examples`. A schema gets its check and completion against its own. The meta-schemas of drafts 4, 6 and 7, 2019-09 and 2020-12 come with orior.
+
+   The app notes a schema at a URL that it does not hold. The note offers the line that fetches it with curl into `schemas/` of orior's folder, run in the terminal. Nothing comes without that press. The tree's check reads each JSON file and each build file of the tree.
+9. **Python, fast and whole.** Python's server answers as quickly as any language's, as rust-analyzer does. Warm, pyright gives:
+   - a hover in about 4 ms, and a definition in about 4 ms;
+   - a completion in about 13 ms.
+
+   Its first hover after the tree opens comes in about 2 s, where rust-analyzer's takes about 12. Recursive type hints resolve: one written with `Union` and quoted names, and one with `type`. Each shows by its name on hover.
+
+   The app finds a file's imports with no setup, and passes them to pyright as its search paths:
+   - a package under `src/`;
+   - each folder that the tree's scripts put on `sys.path` as they run, read from their text;
+   - those calls are `__file__`, `os.path` and `pathlib`. A name walks up a folder at a time until a folder is there.
+   - each folder that a `for` takes from a tuple, a list or a folder's entries.
+
+   A tree with no chosen environment takes its own virtual environment, the one nearest its top. A choice of the toolchains' own Python stays a choice.
+
+   The app finds the tree's tests as pytest and unittest find them: by their names, or by the rules that a `pytest.ini`, `pyproject.toml`, `tox.ini` or `setup.cfg` gives pytest. Run, Find Tests lists them in the quick open, and Enter opens each. `orior run tests` lists them at a terminal.
+
+10. **Rust with no wait.** In a tree whose code runs, rust-analyzer's check on save is `cargo build --workspace --all-targets`. It runs in the target folder of the reader's build. The build, a run and the tests after a save find their work done. A build asked for while the check runs waits only for work that the two share.
+
+   On orior's own command-line crate, after an edit to one file:
+   - a build alone took 6.2 s;
+   - pressed half a second into a running `cargo check`, it took 9.1 s, as it waited on Cargo's lock;
+   - pressed into the check that builds, it took 5.6 s, and 0.24 s after that check;
+   - the tests' build took 0.2 s.
+
+   The check's first warning comes at 2.6 s, 0.35 s after `cargo check`'s.
+
+   The app finds Rust's tests in each package's library, binaries and tests, and Tests lists them beside Python's.
+   - They run with cargo test, with the words that rust-analyzer gives an editor.
+   - Each gets a mark beside its line, and a failure shows the line of its panic.
+   - They debug under lldb-dap from the program that cargo test builds.
+
+   The app does not ask for the harness's report in JSON. It needs RUSTC_BOOTSTRAP. For that, Cargo builds each crate again, and again for the next build without it.
 
 ## Explorer and files
 
-1. **Type to search in the explorer.** Characters typed while a row of the explorer, or of the jobs, holds the keys find the rows in sight whose names match them, as Go to File matches a name. The first match from that row on takes the keys, each match's characters are marked, Up and Down step from match to match, and Backspace takes the last character back. What was typed shows over the list's top right, in the fail color where nothing matches. Escape, a click in the list, a key that opens or closes a row, or the keys leaving the list ends the search.
-2. **Files between windows and the system.** Cut and Copy in the explorer's menu, or Ctrl+X and Ctrl+C on a row, put the file or folder on the system clipboard as the system's file manager puts its own, and Paste, or Ctrl+V, puts the files on the clipboard into the row's folder. Another window of orior and the file manager paste what orior put there, and orior pastes what they put there. Files cut are moved when pasted, the file manager's own cut among them, and the clipboard is cleared after. A name the folder holds already is numbered, and nothing is written over. The tab of a file moved follows it. On Windows the file manager reads orior's cut as a cut; elsewhere a cut is a move only in the window it was made in.
-3. **Every file but some.** Preferences, under Files, holds a list of patterns for each of the explorer, the search and the watching of files, one to a line, each read as a `.gitignore` line is: `*` any characters of a name, `**` any folders, a trailing `/` folders only, and a name alone matching wherever it is. A pattern starting with `!` retains the files it names and hides every other: `!src/**` alone retains the explorer, or the search, to the files under src. The explorer and its filter leave out what their list hides. Find in Files passes its list to git as pathspecs, and Go to File leaves out the same files. The window watches the tree: on Windows the system tells of each change as it is made, and elsewhere the tree's files are read every two seconds. A file or folder made, moved or taken out outside the window shows in the explorer within a second. A tab with no changes of its own takes its file's new text as one change undo takes back, and a tab with changes retains them while the status bar says the file changed. Git's marks are read again when its index, HEAD or a file it tracks changes. The watching leaves out what its own list hides.
-4. **Search in a set of files.** Preferences, under Files, retains sets of files by name: a name ending in `:` on a line of its own, and under it the patterns that name the set's files, one starting with `!` taking files out. While any set is named, the Search pane offers the whole tree or each set under its field, and the one chosen is retained for the next start. A search in a set passes git the set's patterns as pathspecs, with the search's own patterns as well.
-5. **Breadcrumbs that go somewhere.** A press on a folder's crumb, or the file's, opens over the status bar the list of the files and folders in the folder that holds it, with it chosen. A file in the list opens at a press, and a folder opens its own list beside it, as many levels down as the reader goes, each folder read only as it opens. A press on a symbol's crumb lists the symbols beside it, and the one chosen is gone to.
-6. **orior's own files in one place.** Its settings, its themes, its plugins, its stylesheet, the toolchains added, its retained state, the text of each tab with changes not saved, Local History and the repositories it clones are in orior's own folder, arranged as the README's "orior's own folder" says. The window writes each entry there a moment after it changes and reads the folder back as it starts, which takes in an edit made while it was closed. `settings.json` and `state.json` hold each entry under its own key as JSON, each theme is a file in `themes/`, and each tab's changes not saved a file in `backups/`.
+1. **Type to search in the explorer.** Typed characters find the rows in sight whose names match. That holds while a row of the explorer, or of the jobs, has the keys. They match as Go to File matches a name.
+   - The first match from that row on takes the keys, and each match's characters get a mark.
+   - Up and Down step from match to match, and Backspace takes the last character back.
+   - The typed text shows over the list's top right, in the fail color where nothing matches.
+
+   The search ends on Escape, a click in the list, a key that opens or closes a row, or when the keys leave the list.
+2. **Files between windows and the system.** Cut and Copy in the explorer's menu put the file or folder on the system clipboard. So do Ctrl+X and Ctrl+C on a row. They put it there as the system's file manager puts its own. Paste, or Ctrl+V, puts the files on the clipboard into the row's folder.
+   - Another window of orior, and the file manager, paste what orior put there. The app pastes what they put there.
+   - A paste moves cut files, the file manager's own cut among them, and then clears the clipboard.
+   - A name that the folder already holds gets a number, and nothing goes over a file.
+   - The tab of a moved file follows it.
+
+   On Windows the file manager reads orior's cut as a cut. Elsewhere a cut is a move only in the window of the cut.
+3. **Each file but some.** Preferences, under Files, holds a list of patterns for each of the explorer, the search and the file watch. Each is one to a line, and reads as a `.gitignore` line does:
+   - `*` is any characters of a name, and `**` is any folders;
+   - a trailing `/` means folders only;
+   - a name alone matches wherever it is.
+
+   A pattern that starts with `!` keeps the files that it names, and hides each other one. `!src/**` alone keeps the explorer, or the search, to the files under src.
+   - The explorer and its filter leave out what their list hides.
+   - Find in Files passes its list to git as pathspecs, and Go to File leaves out the same files.
+
+   The window watches the tree. On Windows the system tells of each change at once. Elsewhere the app reads the tree's files each two seconds.
+   - A file or folder made, moved or taken out outside the window shows in the explorer within a second.
+   - A tab with no changes of its own takes its file's new text as one change that undo takes back.
+   - A tab with changes keeps them, while the status bar says that the file changed.
+   - The app reads git's marks again when its index, HEAD, or a file that it tracks changes.
+   - The watch leaves out what its own list hides.
+4. **Search in a set of files.** Preferences, under Files, keeps sets of files by name.
+   - A name ends in `:` on a line of its own.
+   - Under it are the patterns that name the set's files. One that starts with `!` takes files out.
+
+   While any set has a name, the Search pane offers the whole tree, or each set, under its field. The app keeps the chosen one for the next start. A search in a set passes git the set's patterns as pathspecs, with the search's own patterns as well.
+5. **Breadcrumbs that go somewhere.** A press on a folder's crumb, or the file's, opens a list over the status bar. It lists the files and folders in the folder that holds it, with it chosen.
+   - A file in the list opens at a press.
+   - A folder opens its own list beside it, as many levels down as the reader goes. The app reads each folder only as it opens.
+   - A press on a symbol's crumb lists the symbols beside it. The editor goes to the chosen one.
+6. **The app's own files in one place.** These are in orior's own folder, laid out as the README's "orior's own folder" says:
+   - its settings, themes, plugins and stylesheet;
+   - the added toolchains, and its kept state;
+   - the text of each tab with unsaved changes;
+   - Local History, and the repositories that it clones.
+
+   The window writes each entry there a moment after it changes. It reads the folder back as it starts, and that takes in an edit from while it was not open. `settings.json` and `state.json` hold each entry under its own key, as JSON. Each theme is a file in `themes/`. Each tab's unsaved changes are a file in `backups/`.
 
 ## Editing
 
-1. **Macros.** Edit, Macros, Record Macro records what the editor's keys do and the text typed, each cut, copy and paste among them, until it is chosen again, and the status bar says how many steps it took. Play Back Last Macro plays it, as many times as its first word on the command line says, and Retain Last Macro retains it under a name. Each retained macro is listed under them, to play once or many times, to forget, or to bind keys to by pressing them, and its keys play it in the editor. The palette lists the retained macros, and `settings.json` retains them. A macro playing starts no other.
-2. **A history of undo that branches.** The text's undo history is a tree of every state it has been in since it opened. Undo goes to the state before and redo to the state undo last left, as they did; an edit made after an undo starts a branch, and the states undone stay in the tree beside it. Undo History, beside Outline and under Edit, lists the states from the first, each by when it was made and the line it changed, a branch a level in under the state it was made from, the state the text is in marked. A press on a row takes the text to that state, undoing back to the state it shares with the one it is in and redoing on to it.
-3. **Jump to any place on the screen.** Go, Jump to a Place, on Ctrl+;, takes a character or two and looks for them in the lines in sight, case aside, and marks each place they are with a character of its own, the nearest the cursor first. Typing a mark's character puts the cursor there. After one character typed, no mark takes a character that follows a place found, which leaves that character free to look for two. Escape, a press, a scroll, or any other key ends it.
-4. **Vim's keys.** Preferences sets Vim's keys on or off, retained in `settings.json`, and the status bar shows the mode first, NORMAL, INSERT, VISUAL or VISUAL LINE, with the keys of a command typed so far. Normal mode takes a count and a register before a command; the motions h j k l, w b e and W B E, 0 ^ $, gg and G, f F t T and ; , to a character, %, { }, n N, and Ctrl+D and Ctrl+U; the operators d c y > < on a motion, on a text object (iw aw iW aW, and i or a before a quote or a bracket), or doubled on whole lines; x X D C Y s S J ~ r, p P, u and Ctrl+R, i a I A o O, v V, / ? * #, and `.`, which does the last change again with the text typed after it in insert mode. Visual and visual line mode move an end by the motions, take a text object, swap the ends with o, and act on what is chosen. Outside insert mode the caret is a block over its character, and every key pressed with Ctrl that Vim gives nothing to stays the editor's.
-5. **What is not drawn.** View, Show Whitespace positions a faint dot over each space, an arrow over each tab and a mark after each line's end, none of them moving a character. View, Hide Comments, on Ctrl+Alt+/, stops drawing comments and takes the lines that hold a comment alone out of sight as a fold does, by the language's own comment marks, and the same keys show them again. Both are retained in `settings.json`.
-6. **Folds that retain the close.** A folded block takes in the line after it where that line holds closing brackets alone, with any commas and semicolons after them, at the depth of the line that opens the block, and draws them after the fold's mark on its first line: `function one() {⋯}`, `const list = [⋯];`. A line that closes the block and opens another, as `} else {`, stays a line of its own, as does the close of an outer block; and the cursor going to a fold's closing line opens the fold.
-7. **Print.** File, Print sends the file open, or the lines the selection takes, to the system's print dialog: each line with its number, a long line going on under itself, the tokens in the light scheme's colors on white paper whatever scheme the window is in, and the file's path as the page's title.
-8. **Colors from the text.** A file with color codes in it, as a log or a run's output retains, opens in the colors and weight its codes set, the codes taken out of the text and a color carried on from one line to the next, read as the terminal reads them: the sixteen colors, the 256, any as red, green and blue, bold, dim, italic, underlined and struck through. The tab is read-only while it shows its colors, and its lock gives back the text with its codes as written, to edit.
-9. **Columns past the end of a line.** With View, Cursor Past Line Ends on, retained in `settings.json`, Right goes on past a line's end, a press past it puts the cursor where it was pressed, up and down retain a cursor's column over short lines, and Backspace there steps back a column; the status bar counts the columns past the end. A press with Alt pressed that then moves selects a column, as Alt with Shift does, and the cursors it puts on short lines are in the same column past their ends whatever the setting. Text typed or pasted at a cursor past its line's end fills the line out with spaces to it first.
-10. **Indentation by file.** A file opens with the indentation read from its own lines, then whatever `.editorconfig` files over it set, the nearer over the farther up to one that says `root = true`, each section's pattern read as EditorConfig reads it, and over both a mode line among its first or last five lines, as Vim (`vim: set sw=2 et:`) or Emacs (`-*- indent-tabs-mode: nil; tab-width: 4 -*-`) writes one. The status bar shows what the file indents with.
+1. **Macros.** Edit, Macros, Record Macro records what the editor's keys do, and the typed text. Each cut, copy and paste counts. It records until the reader chooses it again. The status bar says how many steps it took.
+   - Play Back Last Macro plays it as many times as its first word on the command line says.
+   - Retain Last Macro keeps it under a name.
+   - Each kept macro shows in a list under them. The reader can play it once or many times, forget it, or press keys to bind them to it.
+   - Its keys play it in the editor.
+
+   The palette lists the kept macros, and `settings.json` keeps them. A macro that plays starts no other.
+2. **A history of undo that branches.** The text's undo history is a tree of each state since it opened. Undo goes to the state before, and redo to the state that undo last left, as before. An edit after an undo starts a branch. The undone states stay in the tree beside it.
+
+   Undo History, beside Outline and under Edit, lists the states from the first. It shows each by its time and the line that it changed. A branch sits a level in, under its parent state. The current state has a mark. A press on a row takes the text to that state. The app undoes back to the state that it shares with the current one, and redoes on to it.
+3. **Jump to any place on the screen.** Go, Jump to a Place, on Ctrl+;, takes a character or two. It looks for them in the lines in sight, with case aside. It marks each place with a character of its own, the nearest to the cursor first.
+   - A mark's character, typed, puts the cursor there.
+   - After one typed character, no mark takes a character that follows a found place. That leaves the character free for a search of two.
+   - Escape, a press, a scroll, or any other key ends it.
+4. **Vim's keys.** Preferences sets Vim's keys on or off, kept in `settings.json`. The status bar shows the mode first: NORMAL, INSERT, VISUAL or VISUAL LINE. The keys of the command so far follow. Normal mode takes a count and a register before a command. It takes:
+   - the motions h j k l, w b e and W B E, 0 ^ $, gg and G;
+   - f F t T and ; , to a character, then %, { }, n N, and Ctrl+D and Ctrl+U;
+   - the operators d c y > < on a motion, or doubled on whole lines;
+   - those operators on a text object: iw aw iW aW, and i or a before a quote or a bracket;
+   - x X D C Y s S J ~ r, p P, u and Ctrl+R, i a I A o O, v V, and / ? * #;
+   - `.`, which does the last change again, with the text typed after it in insert mode.
+
+   Visual and visual line mode move an end by the motions, take a text object, swap the ends with o, and act on the selection. Outside insert mode, the caret is a block over its character. Each key with Ctrl that Vim gives nothing to stays the editor's.
+5. **What the editor does not draw.** View, Show Whitespace puts a faint dot over each space, and an arrow over each tab. It puts a mark after each line's end. No mark moves a character. View, Hide Comments, on Ctrl+Alt+/, stops the draw of comments, by the language's own comment marks. It takes the lines with only a comment out of sight, as a fold does. The same keys show them again. `settings.json` keeps both.
+6. **Folds that keep the close.** A folded block takes in the line after it where that line holds close brackets alone. Commas and semicolons after them count. The line must sit at the depth of the block's open line. The fold draws them after its mark on its first line: `function one() {⋯}`, `const list = [⋯];`.
+   - A line that closes the block and opens another, as `} else {`, stays a line of its own.
+   - So does the close of an outer block.
+   - A cursor move to a fold's close line opens the fold.
+7. **Print.** File, Print sends the open file, or the selected lines, to the system's print dialog.
+   - Each line goes with its number, and a long line goes on under itself.
+   - The tokens print in the light scheme's colors on white paper, whatever the window's scheme.
+   - The file's path is the page's title.
+8. **Colors from the text.** A file with color codes in it opens in the colors and weight that its codes set. A log or a run's output keeps such codes. The app takes the codes out of the text, and carries a color on from one line to the next. It reads them as the terminal reads them:
+   - the sixteen colors, the 256, and any color as red, green and blue;
+   - bold, dim, italic, underlined and struck through.
+
+   The tab is read-only while it shows its colors. Its lock gives back the text with its codes as written, for an edit.
+9. **Columns past the end of a line.** With View, Cursor Past Line Ends on, kept in `settings.json`:
+   - Right goes on past a line's end, and a press past it puts the cursor at the press;
+   - Up and Down keep a cursor's column over short lines;
+   - Backspace there steps back a column;
+   - the status bar counts the columns past the end.
+
+   A press with Alt down that then moves selects a column, as Alt with Shift does. Whatever the setting, the cursors that it puts on short lines sit in the same column past their ends. Text typed or pasted at a cursor past its line's end first fills the line out to it with spaces.
+10. **Indent by file.** A file opens with the indent read from its own lines. Then come the settings of the `.editorconfig` files over it.
+   - The nearer is over the farther, up to one that says `root = true`.
+   - The app reads each section's pattern as EditorConfig reads it.
+   - Over both comes a mode line among its first or last five lines.
+   - That is a line as Vim (`vim: set sw=2 et:`) or Emacs (`-*- indent-tabs-mode: nil; tab-width: 4 -*-`) writes it.
+
+   The status bar shows the file's indent.
 
 ## Version control
 
-1. **Branches.** A Git menu holds Commit, Push, Pull, Branches and New Branch. Branches, or a press on the branch in the top bar, lists every local branch and then every remote one, newest commit first, the one open checked. Each opens a list of its own: Switch, a remote branch made a local one that follows it; Merge into the branch open; Rebase the branch open onto it; and for a local branch Rename and Delete, a branch with commits no other holds deleted only after a yes. New Branch makes a branch from the one open and goes on it. What git says shows on the status bar, its own words where it refuses, and the tree's changes are read again after.
-2. **Conflicts.** A file a merge left in conflict opens from Git, Resolve Conflicts, or from its row in the Commit window, in a window of three panes over the editor: the branch open's text on the left, the result in the middle, and the text the merge brought in on the right, each stretch the three share level across them and each side named as git named it. Each conflict takes its lines in the middle from Yours, from Theirs, from Both one after the other, or as written by hand in Edit, its open result striped until then. Once none is left open, Mark Resolved writes the result, stages the file as resolved, and gives an open tab of it the result. F7 and Shift+F7 step from conflict to conflict.
-3. **Part of a file in a commit.** A changed or new file's arrow in the Commit window opens its changes under it, each change with a box of its own and each line taken out or added with one, the file's own box half filled while it is taken in part. The commit takes of the file only the lines whose boxes are checked, made from an index of its own so that nothing else staged goes with it, and the lines left out stay changes of the file for a later commit. A file that changed since its changes were opened is refused until they are opened again.
-4. **Compare.** A revision in the Timeline opens beside the file as it is, or beside another revision from its own list, the older on the left. Select for Compare on one file in the explorer and Compare with it on another puts the two side by side, and Compare with Clipboard in the Edit menu puts the clipboard beside the open file. A box over the changes sets changes to white space aside, which then show as the same, and the choice is retained.
-5. **The commit graph.** The Git pane draws every branch's commits as a graph, the newest first, each in its column with a line to its parents, a merge's dot hollow, and the branches and tags at it, its subject and its date. A press on a commit, or Right, opens the files it changed under it, and a press on one of those sets the file as the commit left it beside the file as the commit before it did, the bar naming who made the commit. The field over the graph searches the whole history by subject, id or branch. Git, Authors puts each commit's author beside it and in the search, and is off until the reader turns it on. The graph is arranged in the app's Rust side, two thousand commits at max.
-6. **Line history.** Git, Line History puts a column in the gutter beside the line numbers with the date of the commit that last changed each line, and its author where Git, Authors is on, on the first line of each run of lines one commit left, the commit's id and subject under the pointer. It reads the text as the editor holds it: a line typed in and not yet committed has no mark, the lines after it retain theirs, and the column is read again as the text or the file's last commit changes. A press on a line's mark sets the file as that commit left it beside the file as the commit before it did.
-7. **Stash and cherry-pick.** Git, Stash Changes puts every change aside, new files with them, under a message, and Git, Stashes lists each stash, the newest first, to apply and retain, pop, or drop. Git, Cherry-Pick lists the commits of other branches the branch open does not hold, merges aside, and applies the one chosen as a commit of its own; a commit already applied under another id is left out, known by its author, the time its author made it and its message. A commit's menu in the Git pane cherry-picks it too. Where a change does not fit, its files stay in conflict for Resolve Conflicts, and a commit after finishes it.
-8. **More than one repository in a tree.** A tree's repositories are found under it, the one it is in and each folder up to four deep that holds one of its own. The Commit window lists each one's changed files under a row that names it, its branch and how many files differ; a commit goes to each repository that holds a file taken, and Commit and Push pushes each. The branch on the status bar is the repository open's, the one that holds the file displayed, named with it, and the Git menu's branches, stashes, cherry-pick, pull and push act on that repository. The Git pane chooses whose graph it shows. A file's last commit, Timeline, Line History and roll back are read from the repository that holds the file.
-9. **Compare by structure.** The changes view's Compare by structure box compares two texts by their tokens, names, numbers, strings and signs, in the app's Rust side, and the choice is retained. A line whose tokens did not change is reshaped and not changed: a call spread over lines or a line indented anew reads as layout; a line taken out in one place and put in at another with the same tokens is moved, the lines beside it going with it; a name changed to one other name everywhere it changed is renamed; and every other token taken out or put in is marked where it is. The bar's second line says what was renamed, in how many places, and how many lines moved and were reshaped.
-10. **Review comments.** A press on a right line's number in a file's changes leaves a comment on that line, under its row, as a pull request's review leaves one; Ctrl+Enter or Comment retains it and Escape drops it. Each comment is retained with the tree by the file's path, the line's number and the line's text, and is at the line holding that text nearest its number as the file moves on, dashed where no line holds it. Its buttons resolve it, open it again and delete it. The Review pane of the Commit group lists every comment under its file, open ones first with each file's count of them; a press opens the file at the comment's line, and its menu shows the file's changes, resolves, deletes or copies it.
+1. **Branches.** A Git menu holds Commit, Push, Pull, Branches and New Branch. Branches, or a press on the branch in the top bar, lists each local branch, then each remote one. The newest commit comes first, and the open one has a check. Each opens a list of its own:
+   - Switch: a remote branch becomes a local one that follows it;
+   - Merge into the open branch;
+   - Rebase the open branch onto it;
+   - for a local branch, Rename and Delete. A branch with commits that no other holds goes only after a yes.
+
+   New Branch makes a branch from the open one, and goes on it. What git says shows on the status bar, in its own words where it refuses. The app reads the tree's changes again after.
+2. **Conflicts.** A file that a merge left in conflict opens from Git, Resolve Conflicts. It also opens from its row in the Commit window. It opens in a window of three panes over the editor:
+   - the open branch's text on the left;
+   - the result in the middle;
+   - the text that the merge brought in on the right.
+
+   Each stretch that the three share sits level across them, and each side has git's name for it. Each conflict takes its lines in the middle from Yours, from Theirs, or from Both, one after the other. Or the reader writes them by hand in Edit. Its open result has stripes until then.
+
+   Once none stays open, Mark Resolved writes the result, and stages the file as resolved. An open tab of it gets the result. F7 and Shift+F7 step from conflict to conflict.
+3. **Part of a file in a commit.** A changed or new file's arrow in the Commit window opens its changes under it.
+   - Each change has a box of its own, and so does each line taken out or added.
+   - The file's own box is half filled while the commit takes part of it.
+
+   The commit takes only the lines of the file with checked boxes. It comes from an index of its own, and so nothing else staged goes with it. The lines left out stay as changes of the file, for a later commit. The app refuses a file that changed after the reader opened its changes, until the reader opens them again.
+4. **Compare.** A revision in the Timeline opens beside the file as it is, or beside another revision from its own list. The older is on the left.
+   - Select for Compare on one file in the explorer, and Compare with it on another, put the two side by side.
+   - Compare with Clipboard in the Edit menu puts the clipboard beside the open file.
+   - A box over the changes sets aside changes to white space, which then show as the same. The app keeps the choice.
+5. **The commit graph.** The Git pane draws each branch's commits as a graph, the newest first.
+   - Each sits in its column, with a line to its parents. A merge's dot is hollow.
+   - Each shows the branches and tags at it, its subject and its date.
+
+   A press on a commit, or Right, opens the files that it changed under it. A press on one of those sets the file as the commit left it, beside the file as the commit before it left it. The bar names the commit's author.
+
+   The field over the graph searches the whole history by subject, id or branch. Git, Authors puts each commit's author beside it and in the search. It is off until the reader turns it on. The app's Rust side lays out the graph, two thousand commits at most.
+6. **Line history.** Git, Line History puts a column in the gutter beside the line numbers. It shows the date of the commit that last changed each line, and its author where Git, Authors is on. The mark sits on the first line of each run of lines from one commit. The commit's id and subject show under the pointer.
+
+   It reads the text as the editor holds it.
+   - A typed line, not yet committed, has no mark. The lines after it keep theirs.
+   - The app reads the column again as the text, or the file's last commit, changes.
+   - A press on a line's mark sets the file as that commit left it, beside the file as the commit before it left it.
+7. **Stash and cherry-pick.** Git, Stash Changes puts each change aside under a message, with new files. Git, Stashes lists each stash, the newest first, to apply and keep, pop, or drop.
+
+   Git, Cherry-Pick lists the commits of other branches that the open branch does not hold, with merges aside. It applies the chosen one as a commit of its own. It leaves out a commit already applied under another id. It knows it by its author, its author's time, and its message. A commit's menu in the Git pane cherry-picks it too. Where a change does not fit, its files stay in conflict for Resolve Conflicts, and a commit after that finishes it.
+8. **More than one repository in a tree.** The app finds a tree's repositories under it. They are the one that holds it, and each folder up to four deep that holds one of its own.
+   - The Commit window lists each one's changed files under a row with its name, its branch, and the count of files that differ.
+   - A commit goes to each repository that holds a file taken, and Commit and Push pushes each.
+   - The branch on the status bar is the open repository's, the one that holds the file on screen, with its name.
+   - The Git menu's branches, stashes, cherry-pick, pull and push act on that repository.
+   - The Git pane chooses whose graph it shows.
+
+   The app reads a file's last commit, Timeline, Line History and roll back from the repository that holds the file.
+9. **Compare by structure.** The changes view's Compare by structure box compares two texts by their tokens, in the app's Rust side. The tokens are names, numbers, strings and signs. The app keeps the choice. A line whose tokens did not change has a new shape, and not a change:
+   - a call spread over lines, or a line with a new indent, reads as layout;
+   - a line taken out in one place and put in at another, with the same tokens, is a move;
+   - the lines beside a moved line go with it;
+   - a name changed to one other name at each change is a rename;
+   - each other token taken out or put in gets a mark where it is.
+
+   The bar's second line says what changed its name, in how many places, and how many lines moved and took a new shape.
+10. **Review comments.** A press on a right line's number in a file's changes leaves a comment on that line, under its row. It leaves it as a pull request's review does. Ctrl+Enter or Comment keeps it, and Escape drops it.
+   - The tree keeps each comment by the file's path, the line's number and the line's text.
+   - As the file moves on, the comment sits at the line with that text that is nearest its number.
+   - It shows dashed where no line holds it.
+   - Its buttons resolve it, open it again, and delete it.
+
+   The Review pane of the Commit group lists each comment under its file, open ones first, with each file's count of them. A press opens the file at the comment's line. Its menu shows the file's changes, or resolves, deletes or copies it.
 
 ## Testing
 
-1. **A test runner.** The Tests window, on the tool strip, and Run, Run All Tests run the tree's Python tests with pytest, or with unittest where the tree's Python has no pytest, and list them in a tree of their own, by file and by test, each marked passed, failed, skipped or running as its run says, a failure's message under it and each test's time beside it. A failed test opens at the line it failed on, any other where it is written, and Run Failed runs again the tests that failed, in one press. Run, Find Tests and `orior run tests` list them as found.
-2. **Tests from the gutter.** A mark beside each test in the editor, colored by its last result, opens its menu: run it, run it with coverage, or debug it, pytest running it under debugpy with the breakpoints set.
-3. **Coverage.** A run with coverage, by Run, Run All Tests with Coverage or a test's own menu, runs pytest under orior's shim, which marks each line of the tree's files that runs by `sys.monitoring`, or by `sys.settrace` where Python has no `sys.monitoring`. The gutter marks each line that ran and each that could run and did not, and the Tests window lists each file's share of its lines that ran, under the run's whole share.
-4. **Tests in parallel.** A run spreads its files over the machine's cores, a process of pytest to each share, the files of max tests first, each to the share that holds the fewest; each test's result comes in as its process prints it, and each failure's details as its process ends. Run, Run Tests in Parallel, or the window's Parallel, retains a run to one process where it is off.
+1. **A test runner.** The Tests window on the tool strip, and Run, Run All Tests, run the tree's Python tests with pytest. Where the tree's Python has no pytest, they use unittest. They list the tests in a tree of their own, by file and by test.
+   - Each gets a mark, passed, failed, skipped or running, as its run says.
+   - A failure's message shows under it, and each test's time beside it.
+   - A failed test opens at the line of its failure, and any other at its own line.
+   - Run Failed runs the failed tests again, in one press.
+
+   Run, Find Tests and `orior run tests` list them as the app finds them.
+2. **Tests from the gutter.** A mark beside each test in the editor, in the color of its last result, opens its menu. The reader can run it, run it with coverage, or debug it. A debug runs it in pytest under debugpy, with the breakpoints set.
+3. **Coverage.** A run with coverage runs pytest under orior's shim. It starts from Run, Run All Tests with Coverage, or a test's own menu. The shim marks each line of the tree's files that runs, by `sys.monitoring`. Where Python has no `sys.monitoring`, it uses `sys.settrace`. The gutter marks each line that ran, and each that could run and did not. The Tests window lists each file's share of its lines that ran, under the run's whole share.
+4. **Tests in parallel.** A run spreads its files over the machine's cores, with a process of pytest to each share.
+   - The files with the most tests go first, each to the share that holds the fewest.
+   - Each test's result comes in as its process prints it.
+   - Each failure's details come as its process ends.
+
+   Run, Run Tests in Parallel, or the window's Parallel, keeps a run to one process where it is off.
 
 ## Debugging
 
-1. **Breakpoints with conditions.** A press with the other button on the gutter's breakpoint strip opens the breakpoint's menu: Add or Edit Breakpoint, Add Message Breakpoint and Remove Breakpoint. Its sheet sets the expression it stops only where it holds, the count of hits it stops at, and the message it writes to the console in place of stopping, `{name}` in the message writing the value of `name`. The gutter draws a breakpoint that holds a condition or a count with a bar across it, and one that writes a message as a diamond.
-2. **Stop on exceptions.** The debug bar's Exceptions lists the exceptions the session's debugger can stop on, by its own names, Python's raised and uncaught among them, each set on or off as the session runs and retained for its language; a Python session stops where nothing catches an exception until it is set otherwise. A stop on an exception says what was thrown and its message, writes its stack to the console, and Continue carries on past it.
-3. **Values under the pointer.** While a program is stopped, the pointer resting on a name in the editor shows its value in the frame chosen, as a tree that opens a level at a time where the value holds more.
-4. **Breakpoints and watches retained.** Run, Export Breakpoints writes the tree's breakpoints, with their conditions, counts and messages, and the watches to a file chosen, and Run, Import Breakpoints takes them in beside the tree's own. A variable's menu retains its value as it is, three levels deep, and Compare with Retained sets a value retained beside the same value read now, field by field, each field that differs marked and counted.
-5. **Attach.** Run, Attach to Process lists the machine's processes, read from the system's own list in milliseconds, each by its name and the line it was started with, and debugs the one chosen in its language. Run, Attach to Address reaches a Python program that debugpy runs listening at a host and a port, as one in a container with its port published, the folder its files are at there taken as the tree. A program attached to runs on when its session ends, and can be attached to again.
-6. **Two programs at once.** More than one session runs at once, each with its own threads, frames and variables; the debug bar's chooser picks the session the steps act on, and a stop in any session chooses it. A process a Python program starts is debugged with it, with the breakpoints set, and stopping a session stops the sessions it started.
-7. **Stepping of the tree's own.** Run, Stepping sets for each tree whether a step retains to the tree's own code, the modules, paths and functions a step passes over, by debugpy's rules for Python and lldb's patterns for C and Rust, and the patterns of the frames a stop hides, a note under the frames counting those hidden.
-8. **Memory and machine code.** A variable's menu shows the memory it is in, sixteen bytes a row as hex and as text, paged on and back, and Run, Show Memory reads it at any address. A frame's menu shows a Python frame's bytecode, by `dis`, or a native frame's instructions about where it stopped, the line's own marked. Stop When It Changes, on a variable's menu, and Run, Stop When Memory Changes stop the program where the bytes change. On Windows, where lldb-dap ends at a watchpoint's stop, the watchpoint is lldb's own and a script of orior's stops the program at the next instruction it runs.
-9. **Across languages.** Run, Debug File with Its C starts the Python file under debugpy, stopped before its first line, attaches lldb to the same process as a session of its own beside it, and lets the program run; breakpoints in the tree's C, C++ and Cython files stop it in the native session. Step Into on a Python line that calls the tree's own native code stops at the first line of it that runs, by a breakpoint of one stop on each line of the tree's files in the modules the process loaded, a Cython file's lines among them by the `#line` its C names them with; Step Out of the C the Python called comes back to the Python at the next line it runs.
-10. **Back in time.** Run, Record and Debug File runs the Python file under orior's recorder, which retains each line of the tree's own code the run runs with the values its frame's names retained, by `sys.monitoring`, or `sys.settrace` where Python has none. Once the run ends, an adapter in orior itself steps through the recording: Continue, Step Over, Into and Out go forward, Step Back and Run Backward go back, to the frame's line before or the last breakpoint, and a variable's menu lists the values the name took through the run, each with the line that gave it, a press on one going to that line as it ran.
+1. **Breakpoints with conditions.** A press with the other button on the gutter's breakpoint strip opens the breakpoint's menu. It holds Add or Edit Breakpoint, Add Message Breakpoint and Remove Breakpoint. Its sheet sets:
+   - the expression that must hold for a stop;
+   - the count of hits at which it stops;
+   - the message that it writes to the console in place of a stop. `{name}` in the message writes the value of `name`.
+
+   The gutter draws a breakpoint with a condition or a count with a bar across it. It draws one that writes a message as a diamond.
+2. **Stop on exceptions.** The debug bar's Exceptions lists the exceptions that the session's debugger can stop on, by its own names. Python's raised and uncaught are among them. The reader sets each on or off as the session runs, and the app keeps it for its language. By default, a Python session stops where nothing catches an exception. A stop on an exception gives its type and its message, and writes its stack to the console. Continue carries on past it.
+3. **Values under the pointer.** While a program stops, the pointer at rest on a name in the editor shows its value. It shows it in the chosen frame. It shows it as a tree that opens a level at a time, where the value holds more.
+4. **Breakpoints and watches kept.** Run, Export Breakpoints writes the tree's breakpoints and the watches to a chosen file. The breakpoints keep their conditions, counts and messages. Run, Import Breakpoints takes them in beside the tree's own. A variable's menu keeps its value as it is, three levels deep. Compare with Retained sets a kept value beside the same value read now, field by field. Each field that differs gets a mark and a count.
+5. **Attach.** Run, Attach to Process lists the machine's processes, read from the system's own list in milliseconds. It shows each by its name and its start line. It debugs the chosen one in its language.
+
+   Run, Attach to Address reaches a Python program that debugpy runs, with a listener at a host and a port. One example is a program in a container, with its port published. The folder of its files there counts as the tree. An attached program runs on when its session ends, and the reader can attach to it again.
+6. **Two programs at once.** More than one session runs at once, each with its own threads, frames and variables. The debug bar's chooser picks the session that the steps act on. A stop in any session chooses it. A process that a Python program starts gets its debug with it, with the breakpoints set. A stop of a session stops the sessions that it started.
+7. **Steps through the tree's own code.** Run, Stepping sets for each tree:
+   - whether a step keeps to the tree's own code;
+   - the modules, paths and functions that a step passes over, by debugpy's rules for Python, and lldb's patterns for C and Rust;
+   - the patterns of the frames that a stop hides.
+
+   A note under the frames counts those hidden.
+8. **Memory and machine code.** A variable's menu shows its memory, sixteen bytes a row as hex and as text, with pages on and back. Run, Show Memory reads it at any address. A frame's menu shows a Python frame's bytecode, by `dis`. For a native frame, it shows the instructions about its stop, with a mark on the line's own.
+
+   Stop When It Changes, on a variable's menu, and Run, Stop When Memory Changes stop the program where the bytes change. On Windows, lldb-dap ends at a watchpoint's stop. There the watchpoint is lldb's own, and a script of orior's stops the program at its next instruction.
+9. **Across languages.** Run, Debug File with Its C starts the Python file under debugpy, stopped before its first line. It attaches lldb to the same process, as a session of its own beside it. It then lets the program run. Breakpoints in the tree's C, C++ and Cython files stop it in the native session.
+
+   Step Into on a Python line that calls the tree's own native code stops at its first line that runs. It sets a one-stop breakpoint on each line of the tree's files in the modules that the process loaded. A Cython file's lines are among them, by the `#line` that its C names them with. Step Out of the C that the Python called comes back to the Python at its next line.
+10. **Back in time.** Run, Record and Debug File runs the Python file under orior's recorder. The recorder keeps each line of the tree's own code that runs. It keeps the values of its frame's names. It uses `sys.monitoring`, or `sys.settrace` where Python has none. Once the run ends, an adapter in orior itself steps through the record:
+   - Continue, Step Over, Into and Out go forward.
+   - Step Back and Run Backward go back, to the frame's line before, or the last breakpoint.
+   - A variable's menu lists the values that the name took through the run, each with the line that gave it.
+   - A press on one goes to that line as it ran.
 
 ## Layout
 
-1. **Groups of tabs.** Each side of a split holds tabs of its own, any file in either side or both, a file in both showing the same text with the selections, folds and place each its own. A file opened, from the tree, Go to File or anywhere else, opens on the side last pressed in, and Save, Format, Run File, Close and Debug act on that side's file. View, Move to Next Split, Ctrl+Alt+Right, carries the file displayed to the other side, making a split where there is none, and Open in Next Split, from the menus, a tab's menu or the tree's, opens a file there. Unsplit takes the split's files back to the first side, closing the split's last tab closes it, and the split comes back with its tabs as the tree opens again.
-2. **Tool windows anywhere.** Debug and Terminal dock at the left, the right or the foot of the work, and the explorer, the definitions and the jobs at the left, the right or the foot of their view, by dragging the window's icon on the strip onto the side its place lights, or from the icon's menu or View, Tool Windows. A sash on each window's inner edge drags its width, or at the foot its height, and each side's size is retained for each window. View, Open Tool Window in a Window opens the terminal, the explorer or the jobs alone in a window of its own, the terminal with a shell of its own, and a file opened from the explorer there opens in the window it came from. An icon's menu takes it off the strip, its window closed, until Tool Windows brings it back.
-3. **More than one window.** Each window is a program of its own on one tree, with its own tabs, terminals, servers and debugger: File, New Window opens another on the same tree, and Open Folder in New Window one on another. A tab dragged out of the window, or its menu's Open in New Window, opens its file in a new window with its changes not saved, and leaves this one. View, Move Window to Next Display moves the window to the next of the machine's displays, maximized there where it was here.
-4. **Terminals side by side.** The terminal panel holds a shell in each tab of its strip, each named by the folder it is in. Terminal, New Terminal, Ctrl+Shift+`, opens another, Split Terminal, Ctrl+Shift+5, shows two side by side, and the keys go to the one last pressed in, marked at its top. A tab's × ends its shell and closes it. Each shell's folder and last lines, the tab displayed and the one beside it come back with the window. Text typed into a shell as it starts, or a line run in it, waits until the shell's prompt is up.
-5. **Tabs down the side.** View, Tabs Down the Side sets the first side's tabs in a column beside the editor in place of a row above it, with a split beside or under the editor as before. A tab's menu puts it in a group named by the reader, and each group is under a header with its count that folds it, its menu renaming it, letting its tabs go or closing them; the groups come back with the tree. Go, Marked Files, Mark File, Ctrl+Shift+0, marks the file displayed, nine at max, each opened by Ctrl and its number; its number shows on its tab, the column lists the marked files first, and Marked Files opens, moves or lets go of each.
-6. **A status bar of the reader's.** Each item of the status bar, and each part of the editor's line on it, is displayed or hidden from the bar's menu or View, Status Bar, moved by the menu's Move Left and Move Right or by dragging it along the bar, and retained; Reset the Status Bar puts it back. View, Hide Tool Strip Until Its Edge hides the tool strip, the work taking its room, until the pointer reaches the window's left edge, where the strip slides out over the work and back a moment after the pointer leaves it.
-7. **Menus and a toolbar of the reader's.** File, Menus and Toolbar opens menus.json in orior's own folder, made with a note on its parts where it is not there, and the window reads it again each time it comes back to the front. Each item names a command, under the reader's label where it gives one, or a line, or a list under a label of its own; an item naming no command is drawn and cannot be chosen. A menu named as one of orior's is in its place, the others are before Help, and hide takes orior's away by name, every command with its keys kept. The toolbar's items arrange a row of buttons under the menus, each with the icon it names or its label's first character, displayed or hidden by View, Toolbar. A menus.json that is no JSON is said on the status bar, and orior's menus are.
-8. **More than one tree in a window.** File, Add Folder to Window and Add File to Window mount a folder or a single file from another place beside the tree, under its own name, each with its own place in the explorer after the tree's own; a file opened from outside the tree is mounted on its own. Its files open, save, and reach the language servers, the debugger and runs as the tree's do, the mounts come back with the tree, and a mount's menu takes it out of the window with its tabs. File, Open, Workspace opens a .code-workspace file as such a window: the first of its folders as the tree, and the rest mounted beside it.
-9. **Focus that follows the pointer.** View, Focus Follows the Pointer, retained, gives the keys to the editor, to the shell of the terminal under the pointer, or to the row under the pointer of the explorer's, the jobs' or the debugger's lists, once the pointer has rested on it a moment. The keys stay where they are while a menu, a sheet or Go to File is open, while a field is being typed in, and while a button of the pointer is pressed.
-10. **The system's title bar.** View, System Title Bar draws the window with the system's own title bar and controls, the bar's own controls located down and the system's bar moving the window; the choice is retained in settings.json, and the window reads it as it opens, before it shows.
+1. **Groups of tabs.** Each side of a split holds tabs of its own, with any file in either side or both. A file in both shows the same text, with its own selections, folds and place on each side.
+   - A file opened from the tree, Go to File or anywhere else opens on the side of the last press.
+   - Save, Format, Run File, Close and Debug act on that side's file.
+   - View, Move to Next Split, Ctrl+Alt+Right, carries the file on screen to the other side. It makes a split where there is none.
+   - Open in Next Split, from the menus, a tab's menu or the tree's, opens a file there.
+
+   Unsplit takes the split's files back to the first side. A close of the split's last tab closes it. The split comes back with its tabs as the tree opens again.
+2. **Tool windows anywhere.** Debug and Terminal dock at the left, the right or the foot of the work. The explorer, the definitions and the jobs dock at the left, the right or the foot of their view.
+   - A drag of the window's icon on the strip onto the lit side docks it there.
+   - The icon's menu, or View, Tool Windows, does the same.
+   - A sash on each window's inner edge drags its width, or at the foot its height. The app keeps each side's size for each window.
+
+   View, Open Tool Window in a Window opens the terminal, the explorer or the jobs alone, in a window of its own. The terminal gets a shell of its own. A file opened from the explorer there opens in its source window. An icon's menu takes it off the strip, with its window closed, until Tool Windows brings it back.
+3. **More than one window.** Each window is a program of its own on one tree, with its own tabs, terminals, servers and debugger.
+   - File, New Window opens another on the same tree. Open Folder in New Window opens one on another tree.
+   - A tab dragged out of the window, or its menu's Open in New Window, opens its file in a new window. It takes its unsaved changes, and leaves this one.
+   - View, Move Window to Next Display moves the window to the next of the machine's displays. It fills the screen there if it did here.
+4. **Terminals side by side.** The terminal panel holds a shell in each tab of its strip, each named by its folder.
+   - Terminal, New Terminal, Ctrl+Shift+`, opens another.
+   - Split Terminal, Ctrl+Shift+5, shows two side by side. The keys go to the one of the last press, with a mark at its top.
+   - A tab's × ends its shell, and closes it.
+
+   Each shell's folder and last lines, the tab on screen and the one beside it come back with the window. Text typed into a shell as it starts, or a line run in it, waits until the shell's prompt is up.
+5. **Tabs down the side.** View, Tabs Down the Side sets the first side's tabs in a column beside the editor. They replace the row above it. A split sits beside or under the editor, as before.
+   - A tab's menu puts it in a group that the reader names.
+   - Each group sits under a header with its count, which folds it.
+   - The header's menu gives the group a new name, lets its tabs go, or closes them.
+   - The groups come back with the tree.
+
+   Go, Marked Files, Mark File, Ctrl+Shift+0, marks the file on screen, nine at most. Ctrl and its number open each. Its number shows on its tab, and the column lists the marked files first. Marked Files opens, moves or lets go of each.
+6. **A status bar of the reader's.** The reader controls each item of the status bar, and each part of the editor's line on it.
+   - The bar's menu, or View, Status Bar, shows or hides it.
+   - The menu's Move Left and Move Right move it, and so does a drag along the bar.
+   - The app keeps the choice, and Reset the Status Bar puts it back.
+
+   View, Hide Tool Strip Until Its Edge hides the tool strip, and the work takes its room. When the pointer reaches the window's left edge, the strip slides out over the work. It slides back a moment after the pointer leaves it.
+7. **Menus and a toolbar of the reader's.** File, Menus and Toolbar opens menus.json in orior's own folder. Where it does not exist, the app makes it, with a note on its parts. The window reads it again each time it comes back to the front.
+   - Each item names a command, under the reader's label where it gives one. Or it is a line, or a list under a label of its own.
+   - An item that names no command draws, and nobody can choose it.
+   - A menu with the name of one of orior's sits in its place. The others come before Help.
+   - `hide` takes orior's away by name. Each command keeps its keys.
+
+   The toolbar's items lay out a row of buttons under the menus. Each has the icon that it names, or its label's first character. View, Toolbar shows or hides them. The status bar says so for a menus.json that is no JSON, and orior's menus stay.
+8. **More than one tree in a window.** File, Add Folder to Window mounts a folder from another place beside the tree. Add File to Window mounts a single file. Each has its own name, and its own place in the explorer after the tree's own. The app mounts a file opened from outside the tree on its own.
+   - Its files open, save, and reach the language servers, the debugger and runs as the tree's do.
+   - The mounts come back with the tree.
+   - A mount's menu takes it out of the window, with its tabs.
+
+   File, Open, Workspace opens a .code-workspace file as such a window. The first of its folders is the tree, and the rest mount beside it.
+9. **Focus that follows the pointer.** View, Focus Follows the Pointer, kept, gives the keys to the part under the pointer. It does so once the pointer rests on it a moment. The part can be the editor or the terminal's shell. It can also be a row of the explorer's, the jobs' or the debugger's lists. The keys stay where they are:
+   - while a menu, a sheet or Go to File is open;
+   - while the reader types in a field;
+   - while a button of the pointer is down.
+10. **The system's title bar.** View, System Title Bar draws the window with the system's own title bar and controls. The bar's own controls hide, and the system's bar moves the window. settings.json keeps the choice. The window reads it as it opens, before it shows.
 
 ## Running and measuring
 
-1. **A profiler.** Run, Profile File runs the Python file displayed under a profiler and opens the Profile panel, where a flame graph of the run's time by function grows as it goes, and Memory shows the process's own memory as it grew, by the functions running then; the program runs at its own speed under it. A bar's width is its share, the pointer resting on it says its function, where it is written, its share and its time or memory, a press opens the function there, and its menu zooms the graph to it, out again, or back to the whole run. Output holds the program's own lines. Profile File on Another Machine… runs it on a machine reached by ssh, named as user@host:folder, by the same path there, and Stop Profiling ends a run.
-2. **Runs on another machine.** File, Open, Folder on Another Machine… opens a window on a tree at an address: user@host:folder over ssh, its keys and agent its way in; docker:container:folder in a running container; or wsl:distribution:folder in WSL. File, Open in Dev Container brings up the tree's own container as its .devcontainer/devcontainer.json describes it, from its image, its Dockerfile or its Compose service, with its environment, mounts, run arguments and commands, finds it again the next time, and opens the tree in it. orior sends the machine its own server, built with Rust's target for a Linux machine, and the editor, the explorer, the terminal's shells, the jobs and the debugger work there; a file saved in a container is the tree's own file through the mount. The status bar names the machine and how the link to it is. A link that drops is made again, each open tab passed to its server there again, and a run that was going when it dropped goes on there and is read again from its first line.
-3. **Containers.** View, Containers opens a window of the machine's containers. Docker lists each container under its Compose project and service with its state, and Kubernetes each pod of the cluster kubectl names under its namespace with how many of its containers are ready; each list is read again every few seconds while the window shows, and a list that cannot be read says why. A press on a row reads its last 500 lines of logs beside the list, and a pod's menu reads each of its containers'. A container's menu starts, stops or restarts it, runs a command in it with the output beside the list, opens a terminal in it, or opens a folder of it in a window of its own, where the editor, the jobs and the debugger work in it; a pod's menu opens a terminal in it.
-4. **Executables.** Any folder opens as a tree, and each program its build scripts make is a job of the executable group, built by the build's own tool with its lines as the job's output: Cargo's binaries, the executables of a CMake or a Meson project, Go's main packages, .NET's programs, the executables of a build.zig, the program a PyInstaller spec freezes, and a package.json's bin, built by Node's own single executable, Bun or Deno; orior adds the blob to a copy of Node itself where Node is older than 25.5. A build's end names the file it made, to run in the terminal, to build and run again in the job as orior runs it or as the system runs a program opened on its own, to copy beside it the libraries it loads through a PATH, or to copy its path. The end says each library the program loads from outside its own folder and the system's, one found nowhere, Visual Studio's debug runtime and the Visual C++ Redistributable, a Linux program's run paths of the machine that built it and the newest glibc it asks for, a .NET program's runtime that a program opened on its own does not find, and each module a frozen Python program lacks, with what sets it right; a run says its time to its first line, and a Windows code that means a DLL did not load. Go and Rust build for another system and processor, with zig cc for their C and rust-lld for Rust's musl targets; .NET publishes one self-contained file; Meson sets up Visual Studio's environment itself; a program is signed with the certificate settings.json names; the tree's own tools come first on the PATH; a run takes the folder chosen and the tree's .env; and each build of a commit is compared with the last build of it, byte for byte, the commit's time set as SOURCE_DATE_EPOCH and the tree's folder mapped out of release builds.
-5. **Deployments.** A build's files go to the places a tree names in deploy.json, to several at once, each deployment a job of Build that previews, sends or rolls back. A place is a machine orior reaches, over ssh with the keys the system's agent holds, in a container or in WSL, or a folder on this machine. The preview lists every file that goes and where, each file left out with the pattern that leaves it out, a file changed at a place since it was last sent there with its differences, to retain or to replace, and each file a place holds that the tree no longer does, to retain or to delete. The files go as a tar stream, which retains each file's bytes, line ends and all, and the mode git's index gives it. A machine takes each deployment as a new release beside the one it runs, the files it retains carried into it, and every machine is turned to the new release only once all of them hold it: a place that fails leaves each on the release it had. Each machine retains its last releases, and Roll Back turns every one to the release before. orior retains no key and no password, and a machine that asks for a password is told how a key reaches it.
-6. **The build window.** When we build something, the window switches to our build window, and it by default outputs verbose tracing of what is happening. The developer remains connected to what the toolchain flow is after setting it up conceptually. A build started from anywhere, a build script of the tree's or an executable's build, shows in the run view with its job chosen and its run in the job's console. Each build's trace is verbose where its form leaves it be and quiet where the reader chooses: a build script runs with SHELLOPTS=xtrace, bash saying each command as it runs it and giving the option to every script the build runs, and each executable's build tool runs with its own verbose words: cargo -vv, CMake --log-level=VERBOSE and --verbose, Meson --verbose, go -v -x, dotnet -v detailed, zig --verbose, PyInstaller --log-level DEBUG and deno --log-level=debug.
-   - A build that shows a bar and a count and hides the commands it runs: each command shows in the build window as the toolchain runs it, until the reader asks for quiet.
+1. **A profiler.** Run, Profile File runs the Python file on screen under a profiler, and opens the Profile panel.
+   - A flame graph of the run's time by function grows as the run goes.
+   - Memory shows the process's own memory as it grew, by the functions that ran then.
+   - The program runs at its own speed under it.
+
+   A bar's width is its share. The pointer at rest on it says its function, the function's place, its share, and its time or memory. A press opens the function there. Its menu zooms the graph to it, out again, or back to the whole run. Output holds the program's own lines.
+
+   Profile File on Another Machine… runs it on a machine reached by ssh, named as user@host:folder, by the same path there. Stop Profiling ends a run.
+2. **Runs on another machine.** File, Open, Folder on Another Machine… opens a window on a tree at an address:
+   - user@host:folder over ssh, with its keys and agent as its way in;
+   - docker:container:folder in a running container;
+   - wsl:distribution:folder in WSL.
+
+   File, Open in Dev Container brings up the tree's own container, as its .devcontainer/devcontainer.json describes it. It builds it from its image, its Dockerfile or its Compose service, with its environment, mounts, run arguments and commands. It finds it again the next time, and opens the tree in it.
+
+   The app sends the machine its own server, built with Rust's target for a Linux machine. The editor, the explorer, the terminal's shells, the jobs and the debugger work there. A file saved in a container is the tree's own file, through the mount.
+
+   The status bar names the machine, and the state of the link to it. A link that drops comes back, and each open tab goes to its server there again. A run that was in progress when it dropped goes on there. The app reads it again from its first line.
+3. **Containers.** View, Containers opens a window of the machine's containers.
+   - Docker lists each container under its Compose project and service, with its state.
+   - Kubernetes lists each pod of the cluster that kubectl names, under its namespace. It shows how many of its containers are ready.
+   - The app reads each list again each few seconds while the window shows. A list that it cannot read says why.
+
+   A press on a row reads its last 500 lines of logs beside the list. A pod's menu reads each of its containers' logs. A container's menu can:
+   - start, stop or restart it;
+   - run a command in it, with the output beside the list;
+   - open a terminal in it;
+   - open a folder of it in a window of its own, where the editor, the jobs and the debugger work in it.
+
+   A pod's menu opens a terminal in it.
+4. **Executables.** Any folder opens as a tree. Each program that its build scripts make is a job of the executable group. The build's own tool builds it, and its lines are the job's output. The programs are:
+   - Cargo's binaries, and the executables of a CMake or a Meson project;
+   - Go's main packages, .NET's programs, and the executables of a build.zig;
+   - the program that a PyInstaller spec freezes;
+   - a package.json's bin, built by Node's own single executable, Bun or Deno.
+
+   Where Node is older than 25.5, the app adds the blob to a copy of Node itself. A build's end names the file that it made. From there the reader can:
+   - run it in the terminal;
+   - build and run it again in the job, as orior runs it, or as the system runs a program opened on its own;
+   - copy beside it the libraries that it loads through a PATH, or copy its path.
+
+   The end says each of these, with what sets it right:
+   - each library that the program loads from outside its own folder and the system's, and one found nowhere;
+   - Visual Studio's debug runtime, and the Visual C++ Redistributable;
+   - a Linux program's run paths of the build machine, and the newest glibc that it asks for;
+   - a .NET program's runtime that a program opened on its own does not find;
+   - each module that a frozen Python program lacks.
+
+   A run says its time to its first line, and a Windows code that means a DLL did not load.
+   - Go and Rust build for another system and processor, with zig cc for their C, and rust-lld for Rust's musl targets.
+   - .NET publishes one self-contained file, and Meson sets up Visual Studio's environment itself.
+   - The app signs a program with the certificate that settings.json names.
+   - The tree's own tools come first on the PATH. A run takes the chosen folder and the tree's .env.
+   - The app compares each build of a commit with its last build, byte for byte.
+   - It sets the commit's time as SOURCE_DATE_EPOCH, and maps the tree's folder out of release builds.
+5. **Deployments.** A build's files go to the places that a tree names in deploy.json, to several at once. Each deployment is a job of Build that previews, sends or rolls back. A place is a machine that orior reaches:
+   - over ssh, with the keys that the system's agent holds;
+   - in a container, or in WSL;
+   - or a folder on this machine.
+
+   The preview lists:
+   - each file that goes, and where;
+   - each file left out, with the pattern that leaves it out;
+   - a file changed at a place after the last send, with its differences, to keep or to replace;
+   - each file that a place holds and the tree no longer does, to keep or to delete.
+
+   The files go as a tar stream. It keeps each file's bytes, line ends and all, and the mode that git's index gives it. A machine takes each deployment as a new release beside the one that it runs, with the files that it keeps carried into it.
+
+   Each machine turns to the new release only once all of them hold it. A place that fails leaves each on its old release. Each machine keeps its last releases, and Roll Back turns each one to the release before. The app keeps no key and no password. A machine that asks for a password learns how a key reaches it.
+6. **The build window.** When we build something, the window switches to our build window. By default it shows a verbose trace of each step. The developer stays connected to the toolchain flow, after the setup of its concept.
+
+   A build started from anywhere shows in the run view. The view chooses its job, and its run is in the job's console. That is a build script of the tree's, or an executable's build.
+
+   Each build's trace is verbose where its form allows, and quiet where the reader chooses.
+   - A build script runs with SHELLOPTS=xtrace. Bash says each command as it runs it, and gives the option to each script that the build runs.
+   - Each executable's build tool runs with its own verbose words:
+     - cargo -vv, CMake --log-level=VERBOSE and --verbose, Meson --verbose;
+     - go -v -x, dotnet -v detailed, zig --verbose;
+     - PyInstaller --log-level DEBUG and deno --log-level=debug.
+   - A build that shows a bar and a count, and hides the commands that it runs. Here, each command shows in the build window as the toolchain runs it, until the reader asks for quiet.
 
 ## Notebooks
 
-1. **Notebooks.** A Jupyter notebook opens as cells, and so does a script of `# %%` cells; each opens as its text again from its tab's menu. A code cell runs on its own on the notebook's kernel, Shift+Enter going on to the next, and its output shows under it: printed lines, values, images, Markdown, and HTML in a frame of its own with no reach into the window; an output of more than 200 lines shows its first and last 40, the whole a press away. A Markdown cell shows as it reads. The kernels are those whose specs Jupyter retains and each Python orior finds, the tree's environment first, and a Python without ipykernel is listed with the line that installs it, run in the terminal with a press. Each cell shows when it ran in the kernel's order, and a cell whose output is on a cell changed, run again or deleted since is marked out of date, naming those cells. Run All, Restart and Run All, Interrupt, Restart and Stop are each one press, and Stop ends the kernel's process where the kernel does not answer; Check from the Top runs every code cell from the first in a kernel of its own and says the first that fails. A line `name = value  #@param` draws a field, a list or a slider, as Colab writes it, and a map beside the cells shows each as a block colored by its type and its state. Debug, from a Python cell's menu, stops the cell at the breakpoints set in its gutter, or at its first line where it has none, its variables in the Debug window, and the debugger lets go of the kernel once the cell has run. A notebook saves as Jupyter writes it. Its diff shows its cells' sources and outputs, its run counts, ids and metadata aside; a commit can leave its outputs and run counts out while its file retains them; and a merge in conflict is resolved cell by cell, each cell one side changed taken from it, and each cell both sides changed displayed from both to take one.
+1. **Notebooks.** A Jupyter notebook opens as cells, and so does a script of `# %%` cells. Each opens as its text again from its tab's menu.
+   - A code cell runs on its own on the notebook's kernel, and Shift+Enter goes on to the next.
+   - Its output shows under it: printed lines, values, images, Markdown, and HTML in a frame of its own with no reach into the window.
+   - An output of more than 200 lines shows its first and last 40, with the whole a press away.
+   - A Markdown cell shows as it reads.
+
+   The kernels are those whose specs Jupyter keeps, and each Python that orior finds, the tree's environment first. The list shows a Python with no ipykernel with the line that installs it. A press runs that line in the terminal.
+
+   Each cell shows when it ran, in the kernel's order. A cell whose output depends on a cell changed, run again or deleted since gets an out-of-date mark. The mark names those cells.
+   - Run All, Restart and Run All, Interrupt, Restart and Stop are each one press.
+   - Stop ends the kernel's process where the kernel does not answer.
+   - Check from the Top runs each code cell from the first in a kernel of its own, and says the first that fails.
+
+   A line `name = value  #@param` draws a field, a list or a slider, as Colab writes it. A map beside the cells shows each as a block, colored by its type and its state.
+
+   Debug, from a Python cell's menu, stops the cell at the breakpoints in its gutter, or at its first line where it has none. Its variables show in the Debug window. The debugger lets go of the kernel once the cell runs.
+
+   A notebook saves as Jupyter writes it.
+   - Its diff shows its cells' sources and outputs, with its run counts, ids and metadata aside.
+   - A commit can leave its outputs and run counts out, while its file keeps them.
+   - A merge in conflict resolves cell by cell. A cell that one side changed comes from that side. A cell that both sides changed shows from both, for the reader to take one.
