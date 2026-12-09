@@ -100,6 +100,10 @@ class Window:
     def alive(self):
         return self.process.poll() is None
 
+    def dialog_shown(self):
+        """Whether the window shows a window of its own past its main window, as its dialog or Preferences."""
+        return self.alive() and len(harness_window.screen().windows_of(self.process.pid)) > 1
+
     def keys(self, *names):
         """The keys named sent to the window as real input, in order."""
         if self.alive():

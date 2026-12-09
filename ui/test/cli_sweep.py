@@ -78,6 +78,8 @@ VALUE = "sweep"
 MENU_LEVELS = 4
 MACRO_STEPS = 64
 REST_S = 1.5
+# The seconds past its settle that a form may wait before the sweep dismisses a dialog that it showed
+DIALOG_WAIT_S = 4.0
 
 # The forms not run, by the word that marks them, and why
 BLOCKED = {
@@ -389,15 +391,28 @@ class CliSweeper:
             record["blocked"] = blocked
             return record
         began = time.time()
+        process = subprocess.Popen([str(CLI)] + words, cwd=self.window.tree, env=self.window.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
         try:
-            done = subprocess.run([str(CLI)] + words, cwd=self.window.tree, env=self.window.env, capture_output=True, timeout=self.options.wait, stdin=subprocess.DEVNULL)
-            record["code"] = done.returncode
-            record["out"] = done.stdout.decode("utf-8", "replace")[-600:]
-            record["err"] = done.stderr.decode("utf-8", "replace")[-600:]
-        except subprocess.TimeoutExpired as late:
-            record["code"] = None
-            record["late"] = True
-            record["err"] = (late.stderr or b"").decode("utf-8", "replace")[-600:]
+            out, err = process.communicate(timeout=self.options.settle + DIALOG_WAIT_S)
+        except subprocess.TimeoutExpired:
+            # A form that asks the reader waits until a person answers the window's dialog. A person dismisses it, and
+            # the sweep does too, once the form has had its settle and a dialog of the window shows
+            if self.window.dialog_shown():
+                record["dismissed"] = True
+                self.window.escaped()
+            try:
+                out, err = process.communicate(timeout=max(0.0, self.options.wait - (time.time() - began)))
+            except subprocess.TimeoutExpired:
+                process.kill()
+                out, err = process.communicate()
+                record["code"] = None
+                record["late"] = True
+                record["err"] = err.decode("utf-8", "replace")[-600:]
+                record["ms"] = round((time.time() - began) * 1000)
+                return record
+        record["code"] = process.returncode
+        record["out"] = out.decode("utf-8", "replace")[-600:]
+        record["err"] = err.decode("utf-8", "replace")[-600:]
         record["ms"] = round((time.time() - began) * 1000)
         return record
 

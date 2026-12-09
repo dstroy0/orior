@@ -604,16 +604,24 @@ def keys_sent(handle, names):
 
 
 def chars_sent(handle, text):
-    """Each character of `text` typed into the window with no key of the keyboard pressed for it. The character's
-    keysym goes onto a spare keycode, one that holds no keysym, for as long as its press takes. Then the keycode is
-    spare again. The window reads the keyboard again after the MappingNotify that each change brings."""
+    """Each character of `text` typed into the window. A character that a key of the keyboard types, alone or with
+    Shift, goes on that key, as a person types it. Any other goes on a spare keycode, one that holds no keysym. It
+    stays there for as long as its press takes, and the keycode is spare again after. The window reads the keyboard again after the
+    MappingNotify that each change brings."""
     x = _x()
-    per, table, _bits = _keyboard()
-    spare = next((code for code, syms in sorted(table.items(), reverse=True) if not any(syms)), 0)
-    if not spare:
-        raise SystemExit("the keyboard holds no spare keycode to type a character with")
+    per, table, bits = _keyboard()
+    spare = 0
     for character in text:
         keysym = _keysym_of(character)
+        keycode, shifted = _keycode(table, keysym)
+        if keycode:
+            shift = _keycode(table, 0xFFE1)[0]
+            _pressed(handle, [(shift, bits.get(shift, SHIFT_MASK))] if shifted else [], keycode, 0)
+            time.sleep(0.005)
+            continue
+        spare = spare or next((code for code, syms in sorted(table.items(), reverse=True) if not any(syms)), 0)
+        if not spare:
+            raise SystemExit("the keyboard holds no spare keycode to type a character with")
         x.request(CHANGE_KEYBOARD_MAPPING, 1, struct.pack("<BBxx", spare, per) +
                   struct.pack("<%dI" % per, *([keysym, keysym] + [0] * (per - 2))), reply=False)
         x.synced()
@@ -621,10 +629,27 @@ def chars_sent(handle, text):
         time.sleep(0.05)
         _pressed(handle, [], spare, 0)
         time.sleep(0.05)
-    x.request(CHANGE_KEYBOARD_MAPPING, 1, struct.pack("<BBxx", spare, per) + struct.pack("<%dI" % per, *([0] * per)),
-              reply=False)
-    x.synced()
+    if spare:
+        x.request(CHANGE_KEYBOARD_MAPPING, 1, struct.pack("<BBxx", spare, per) +
+                  struct.pack("<%dI" % per, *([0] * per)), reply=False)
+        x.synced()
     return True
+
+
+def client_size(handle):
+    """(width, height) of a window, which draws its own frame."""
+    geometry = _x().request(GET_GEOMETRY, 0, struct.pack("<I", handle))
+    return struct.unpack_from("<HH", geometry, 16)
+
+
+def mouse_reported(handle, x, y):
+    """One report of a mouse over x, y of the window, sent to its queue as a motion. The window does its own hit test
+    on X11. The system's cursor does not move."""
+    pointer_moved(handle, [(x, y)], 0.0)
+
+
+# each key that the harness presses by name, with its keysym, as harness_win32's KEY_NAMES holds its virtual keys
+KEY_NAMES = {name: (keysym, 0) for name, keysym in KEYSYMS.items()}
 
 
 def processes():
@@ -692,3 +717,300 @@ def _zombie(process_id):
         return text[text.rindex(")") + 2] == "Z"
     except OSError:
         return False
+
+
+# the pointer's events, by their codes, and the buttons by their numbers: the wheel is buttons 4 to 7, a notch a press
+BUTTON_PRESS, BUTTON_RELEASE, MOTION_NOTIFY = 4, 5, 6
+BUTTONS = {"left": (1, 0x100), "middle": (2, 0x200), "right": (3, 0x400)}
+WHEEL_DELTA = 120
+# the units of a notch that the wheel turned short of a whole one, by window and direction, kept for the next turn
+_wheel_kept = {}
+
+
+def _pointer_event(kind, window, x, y, state, button=0):
+    """A pointer event at x, y of `window`, its place on the screen with it."""
+    d = _x()
+    answer = d.request(TRANSLATE_COORDINATES, 0, struct.pack("<IIhh", window, d.root, x, y))
+    root_x, root_y = struct.unpack_from("<hh", answer, 12)
+    return struct.pack("<BBHIIIIhhhhHBx", kind, button, 0, 0, d.root, window, 0, root_x, root_y, x, y, state, 1)
+
+
+def pointer_sent(handle, x, y, down, up, moved=(), button="left"):
+    """A press of `button`, left, right or middle, at x, y of the window, sent to its queue where `down`. Then the moves
+    `moved` with the button down, and the release where `up`."""
+    d = _x()
+    number, held = BUTTONS[button]
+    if down:
+        d.send(handle, _pointer_event(BUTTON_PRESS, handle, x, y, 0, number))
+    for to_x, to_y in moved:
+        time.sleep(0.02)
+        d.send(handle, _pointer_event(MOTION_NOTIFY, handle, to_x, to_y, held))
+        x, y = to_x, to_y
+    if up:
+        time.sleep(0.02)
+        d.send(handle, _pointer_event(BUTTON_RELEASE, handle, x, y, held, number))
+    d.synced()
+
+
+def pointer_moved(handle, places, pause):
+    """The pointer moved over the window through `places`, with no button down, `pause` seconds between one and the
+    next."""
+    d = _x()
+    for at, (x, y) in enumerate(places):
+        if at:
+            time.sleep(pause)
+        d.send(handle, _pointer_event(MOTION_NOTIFY, handle, x, y, 0))
+    d.synced()
+
+
+def _notches(handle, x, y, count, button):
+    d = _x()
+    for _ in range(count):
+        d.send(handle, _pointer_event(BUTTON_PRESS, handle, x, y, 0, button))
+        d.send(handle, _pointer_event(BUTTON_RELEASE, handle, x, y, 0, button))
+    d.synced()
+
+
+def wheel_sent(handle, x, y, rows):
+    """The wheel turned at x, y of the window by `rows` notches, toward the reader where positive. On X11 that is
+    buttons 5 and 4, a press and a release a notch."""
+    _notches(handle, x, y, abs(rows), 5 if rows > 0 else 4)
+    return True
+
+
+def wheel_units_sent(handle, x, y, units, across=False):
+    """The wheel turned at x, y of the window by `units` of WHEEL_DELTA's 120 a notch, toward the reader where
+    positive. X11's core protocol carries the wheel in whole notches alone. Thus a part of a notch waits with the
+    window's units. The turns that follow make a whole one, as a free wheel's notches come on X11. `across` turns
+    the sideways wheel, to the right where positive: buttons 7 and 6."""
+    key = (handle, across)
+    total = _wheel_kept.get(key, 0) + units
+    whole = int(total / WHEEL_DELTA)
+    _wheel_kept[key] = total - whole * WHEEL_DELTA
+    if across:
+        _notches(handle, x, y, abs(whole), 7 if whole > 0 else 6)
+    else:
+        _notches(handle, x, y, abs(whole), 5 if whole > 0 else 4)
+    return True
+
+
+def _xtest(kind, detail, x=0, y=0):
+    """One input of the system's own devices through XTEST, as a person's mouse gives it. That is a motion to x, y of
+    the screen (relative where `detail` is 1), or a button's press or release."""
+    d = _x()
+    major = d.extension("XTEST")
+    if not major:
+        raise SystemExit("the X server has no XTEST extension, which moves the system's own pointer")
+    # a place on the screen is whole pixels: a hand's path computes it in fractions
+    d.request(major, 2, struct.pack("<BBxxIIxxxxxxxxhhxxxxxxxB", kind, detail, 0, d.root if kind == MOTION_NOTIFY else 0,
+                                    int(round(x)), int(round(y)), 0), reply=False)
+    d.synced()
+
+
+def cursor_set(x, y):
+    """The system's own cursor moved to the screen point x, y, as a person's mouse moves it."""
+    _xtest(MOTION_NOTIFY, 0, x, y)
+
+
+def mouse_nudged(dx, dy):
+    """The system's mouse moved by dx, dy, as the device sends a motion: XTEST's relative motion."""
+    _xtest(MOTION_NOTIFY, 1, dx, dy)
+
+
+def cursor_click(x, y):
+    """The system's own cursor moved to the screen point x, y, and its left button pressed and let go there, as the
+    mouse does. The input goes to the window under the cursor."""
+    cursor_set(x, y)
+    _xtest(BUTTON_PRESS, 1)
+    _xtest(BUTTON_RELEASE, 1)
+
+
+def process_tree(root_id):
+    """The process and every process under it, ids, the root first."""
+    every = processes()
+    tree = [root_id]
+    at = 0
+    while at < len(tree):
+        tree.extend(child for child, parent, _ in every if parent == tree[at] and child != tree[at] and child not in tree)
+        at += 1
+    return tree
+
+
+def _stat(process_id):
+    """The fields of /proc/<id>/stat after the program's name, or None."""
+    try:
+        with open("/proc/%d/stat" % process_id, encoding="latin-1") as stat:
+            text = stat.read()
+    except OSError:
+        return None
+    return text[text.rindex(")") + 2 :].split()
+
+
+def processor_seconds(process_id):
+    """The processor time that a process used, user and kernel, in seconds. None where the system does not answer for
+    the process."""
+    fields = _stat(process_id)
+    if fields is None:
+        return None
+    # utime and stime, the 14th and 15th fields of stat, the 12th and 13th after the name and the state
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+def thread_count(process_id):
+    """The threads a process runs; 0 where it runs none."""
+    fields = _stat(process_id)
+    return int(fields[17]) if fields else 0
+
+
+def handle_count(process_id):
+    """The files a process holds open, the counterpart of Windows' handles. None where the system does not answer for
+    the process."""
+    try:
+        return len(os.listdir("/proc/%d/fd" % process_id))
+    except OSError:
+        return None
+
+
+def system_times():
+    """(idle, kernel, user) seconds every processor of the system spent; the kernel time holds the idle time, as
+    Windows counts it."""
+    with open("/proc/stat", encoding="latin-1") as stat:
+        fields = [int(word) for word in stat.readline().split()[1:]]
+    tick = os.sysconf("SC_CLK_TCK")
+    user, nice, system, idle, iowait, irq, softirq = fields[:7]
+    return (idle + iowait) / tick, (system + irq + softirq + idle + iowait) / tick, (user + nice) / tick
+
+
+def in_job(process_id):
+    """(asked, in a job) for a process. On POSIX the counterpart of a job is the process group that a start makes.
+    A detached program gets one. The process then sits in a group other than its parent's."""
+    try:
+        parent = int(_stat(process_id)[1])
+        return True, os.getpgid(process_id) != os.getpgid(parent)
+    except (OSError, TypeError, ValueError):
+        return False, False
+
+
+PAGE_BYTES = os.sysconf("SC_PAGE_SIZE")
+# a region's state and type by Windows' numbers, as the window's commands read them. A region with no access keeps
+# address space alone. It is the counterpart of a reserved one
+MEM_COMMIT, MEM_RESERVE = 0x1000, 0x2000
+MEM_PRIVATE, MEM_MAPPED, MEM_IMAGE = 0x20000, 0x40000, 0x1000000
+
+
+def _maps(process_id):
+    """Each line of /proc/<id>/maps: (start, end, permissions, path)."""
+    found = []
+    try:
+        with open("/proc/%d/maps" % process_id, encoding="latin-1") as maps:
+            for line in maps:
+                parts = line.split(None, 5)
+                start, end = (int(one, 16) for one in parts[0].split("-"))
+                found.append((start, end, parts[1], parts[5].strip() if len(parts) > 5 else ""))
+    except OSError:
+        return []
+    return found
+
+
+def regions(process_id):
+    """Every region of a process's address space: (base, allocation base, bytes, state, type, protect), as
+    harness_win32.regions gives them. A file with execute rights in some region is an image. Each other file is a
+    mapped file, and the rest is private. A file's regions share the allocation base of its first region. The protect is the
+    region's permissions as /proc writes them."""
+    lines = _maps(process_id)
+    images = {path for _, _, perms, path in lines if path.startswith("/") and "x" in perms}
+    first = {}
+    found = []
+    for start, end, perms, path in lines:
+        filed = path.startswith("/")
+        kind = MEM_IMAGE if path in images else MEM_MAPPED if filed else MEM_PRIVATE
+        base = first.setdefault(path, start) if filed else start
+        state = MEM_RESERVE if perms.startswith("---") else MEM_COMMIT
+        found.append((start, base, end - start, state, kind, perms))
+    return found
+
+
+def mapped_names(process_id, addresses):
+    """{address: the path of the file mapped there}, for each of `addresses` that a file backs."""
+    named = {}
+    for start, end, _perms, path in _maps(process_id):
+        for address in addresses:
+            if start <= address < end and path.startswith("/"):
+                named[address] = path
+    return named
+
+
+def memory(process_id):
+    """(private resident bytes, resident bytes, private bytes charged) of a process. They are the counterparts of
+    Windows' private working set, working set and commit. smaps_rollup sums them: Private_Clean and Private_Dirty, Rss,
+    and Anonymous with Swap. None where the system does not answer for the process."""
+    fields = {}
+    try:
+        with open("/proc/%d/smaps_rollup" % process_id, encoding="latin-1") as rollup:
+            for line in rollup:
+                parts = line.split()
+                if len(parts) >= 2 and parts[0].endswith(":") and parts[1].isdigit():
+                    fields[parts[0][:-1]] = int(parts[1]) * 1024
+    except OSError:
+        return None
+    private = fields.get("Private_Clean", 0) + fields.get("Private_Dirty", 0)
+    return private, fields.get("Rss", 0), fields.get("Anonymous", 0) + fields.get("Swap", 0)
+
+
+def resident_pages(process_id):
+    """The virtual addresses of every page that a process holds resident, from bit 63 of each page's word in
+    /proc/<id>/pagemap. The owner may read that bit with no further rights. Empty where the system does not answer."""
+    pages = []
+    try:
+        with open("/proc/%d/pagemap" % process_id, "rb") as pagemap:
+            for start, end, perms, _path in _maps(process_id):
+                if perms.startswith("---"):
+                    continue
+                pagemap.seek((start // PAGE_BYTES) * 8)
+                words = pagemap.read(((end - start) // PAGE_BYTES) * 8)
+                for at in range(len(words) // 8):
+                    if words[at * 8 + 7] & 0x80:
+                        pages.append(start + at * PAGE_BYTES)
+    except OSError:
+        return []
+    return pages
+
+
+def gpu_engine_seconds(process_id):
+    """The seconds that the GPU's 3D engine spent on a process's work. Its driver counts them for each open file of
+    the GPU: drm-engine-render in /proc/<id>/fdinfo. That is the counterpart of Windows' GPU Engine counters of the 3D
+    engine. The sum takes each client once, by its drm-client-id. None where the process holds no such file."""
+    clients = {}
+    try:
+        names = os.listdir("/proc/%d/fdinfo" % process_id)
+    except OSError:
+        return None
+    for name in names:
+        try:
+            with open("/proc/%d/fdinfo/%s" % (process_id, name), encoding="latin-1") as info:
+                fields = dict(line.split(":", 1) for line in info if ":" in line)
+        except OSError:
+            continue
+        if "drm-engine-render" in fields and "drm-client-id" in fields:
+            clients[fields["drm-client-id"].strip()] = int(fields["drm-engine-render"].split()[0])
+    return sum(clients.values()) / 1e9 if clients else None
+
+
+def thread_seconds(process_id):
+    """{thread id: (its name, the processor seconds it used)} of every thread of a process, from /proc/<id>/task."""
+    found = {}
+    try:
+        tasks = os.listdir("/proc/%d/task" % process_id)
+    except OSError:
+        return found
+    tick = os.sysconf("SC_CLK_TCK")
+    for task in tasks:
+        try:
+            with open("/proc/%d/task/%s/stat" % (process_id, task), encoding="latin-1") as stat:
+                text = stat.read()
+        except OSError:
+            continue
+        name = text[text.index("(") + 1 : text.rindex(")")]
+        fields = text[text.rindex(")") + 2 :].split()
+        found[int(task)] = (name, (int(fields[11]) + int(fields[12])) / tick)
+    return found

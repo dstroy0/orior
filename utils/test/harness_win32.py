@@ -784,6 +784,26 @@ def chars_sent(handle, text):
     return True
 
 
+def client_size(handle):
+    """(width, height) of a window's client."""
+    client = wintypes.RECT()
+    user32.GetClientRect(handle, ctypes.byref(client))
+    return client.right - client.left, client.bottom - client.top
+
+
+WM_NCHITTEST, WM_SETCURSOR, HTCLIENT = 0x0084, 0x0020, 1
+
+
+def mouse_reported(handle, x, y):
+    """One report of a mouse over x, y of the window's client, posted as the system posts it. The system asks the hit
+    test and sets the cursor before each move, and both go to the window first. The system's cursor does not move."""
+    origin = wintypes.POINT(0, 0)
+    user32.ClientToScreen(handle, ctypes.byref(origin))
+    user32.PostMessageW(handle, WM_NCHITTEST, 0, ((origin.y + y) << 16) | ((origin.x + x) & 0xFFFF))
+    user32.PostMessageW(handle, WM_SETCURSOR, handle, (WM_MOUSEMOVE << 16) | HTCLIENT)
+    user32.PostMessageW(handle, WM_MOUSEMOVE, 0, (y << 16) | (x & 0xFFFF))
+
+
 def wheel_sent(handle, x, y, rows):
     """The wheel turned at x, y of the window's client by `rows` notches, toward the reader where positive. The message
     goes as the system sends it, with its delta in the high word and the place on the screen."""

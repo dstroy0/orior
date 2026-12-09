@@ -109,6 +109,16 @@
       "install": {"windows": "https://learn.microsoft.com/windows-hardware/drivers/debugger/"}
     },
     {
+      "id": "gdb",
+      "name": "GDB",
+      "group": "C, C++ and CUDA",
+      "for": "gdb, which writes the window's stacks for the harness on Linux: where it faults, its crash dump, its busiest thread, and its cellblock's record",
+      "programs": ["gdb"],
+      "version": ["--version"],
+      "only": "linux",
+      "install": {"linux": "https://www.sourceware.org/gdb/download/"}
+    },
+    {
       "id": "gcc",
       "name": "GCC",
       "group": "C, C++ and CUDA",
