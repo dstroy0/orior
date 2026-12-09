@@ -448,7 +448,6 @@ theory/lng/Lng/lift_code.lean	3
 theory/lng/Lng/matrix.lean	1
 theory/lng/LngLift.lean	1
 theory/theory/Salishan/generate.sh	3
-ui/ROADMAP.md	2
 ui/cli/src/code/git_written.c	1
 ui/gui/src/orior.rc	2
 ui/test/docker/windows/Dockerfile	3
