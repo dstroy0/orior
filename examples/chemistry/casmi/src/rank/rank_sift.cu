@@ -2193,6 +2193,21 @@ static void rank_sift_changes_put(SimResults *results, RankGraphChange *changes,
 #define RANK_SIFT_WEIGH_JOBS 16384u
 #define RANK_SIFT_WEIGH_DOCUMENTS (RANK_GRAPH_POOL_MAX + 1u)
 
+// The frames of the collision energy that the pairs of one instrument take: the energy in the laboratory, the energy in
+// the centre of mass, E · g / (g + M), with nitrogen and with argon at rest, and the precursor's m/z, which a method
+// often sets the energy by
+#define RANK_SIFT_FRAME_LAB 0u
+#define RANK_SIFT_FRAME_NITROGEN 1u
+#define RANK_SIFT_FRAME_ARGON 2u
+#define RANK_SIFT_FRAME_PRECURSOR 3u
+#define RANK_SIFT_FRAMES 4u
+
+// The masses of the gas molecules in units of 1 / RANK_SIFT_GAS_SCALE Da, from the NIST table of isotopes: 14N at
+// 14.00307400443 Da, twice, and 40Ar at 39.9623831237 Da
+#define RANK_SIFT_NITROGEN 2800614800886LL
+#define RANK_SIFT_ARGON 3996238312370LL
+#define RANK_SIFT_GAS_SCALE 100000000000LL
+
 // What the weight measures: the queries weighed and the jobs cut; the jobs whose query passed the peak bits and the
 // queries whose L passed the width; of the answers in the list, their count, their reciprocal places and firsts by the
 // list's order, by the weight, and by the list's order with the weight inside each tie run, and those whose tie run
@@ -2216,7 +2231,69 @@ typedef struct
     unsigned long long against_neighbor[3];
     unsigned long long cut_microseconds;
     unsigned long long weigh_microseconds;
+    unsigned long long energies[3];
+    unsigned long long points[RANK_GRAPH_CUT_MEASURES];
+    unsigned long long points_past[RANK_GRAPH_CUT_MEASURES];
+    unsigned long long pairs[RANK_GRAPH_CUT_MEASURES][4];
+    unsigned long long frame_pairs[RANK_SIFT_FRAMES][RANK_GRAPH_CUT_MEASURES][4];
+    unsigned long long frame_points_out;
+    unsigned long long frame_pairs_out;
+    unsigned long long molecule_pairs[RANK_SIFT_FRAMES][RANK_GRAPH_CUT_MEASURES][4];
+    unsigned long long molecule_points;
 } RankSiftWeighed;
+
+// A query of one collision energy against its answer's cut: the stored bits of the energy and of the precursor's m/z,
+// the text ids of the instrument and of the answer's InChIKey14, and each measure of the cut over the answer's
+// explained peaks, its sum and the count of peaks that it takes
+typedef struct
+{
+    unsigned long long energy_bits;
+    unsigned long long precursor_bits;
+    unsigned long long sum[RANK_GRAPH_CUT_MEASURES];
+    unsigned int peaks[RANK_GRAPH_CUT_MEASURES];
+    unsigned int instrument;
+    unsigned int molecule;
+} RankSiftEnergyPoint;
+
+// The double of stored bits `bits`, at least 0, times 2^1075 as an exact integer in `out`. The answer is 1 where it fits
+static int rank_sift_double_exact(unsigned long long bits, OriorExactInteger *out)
+{
+    unsigned long long mantissa = 0ULL;
+    unsigned int exponent = 0u;
+    rank_double(bits, &mantissa, &exponent);
+    // the mantissa is below 2^53, inside a signed 64-bit number
+    orior_exact_from_i64((long long)mantissa, out);
+    return orior_exact_shift_left(out, exponent) == ORIOR_EXACT_OK;
+}
+
+// The centre-of-mass form of a point: its energy E times 2^1075 in `energy`, and for each gas of mass g its
+// (g + M) times 2^1075 times RANK_SIFT_GAS_SCALE in `nitrogen` and `argon`, M the ion's mass. Each adduct of the
+// competition is of one charge, and so M is the precursor's m/z. The answer is 1 where each fits
+static int rank_sift_frame_exact(const RankSiftEnergyPoint *point, OriorExactInteger *energy,
+                                 OriorExactInteger *nitrogen, OriorExactInteger *argon)
+{
+    OriorExactInteger mass;
+    OriorExactInteger scale;
+    OriorExactInteger gas;
+    orior_exact_from_i64(RANK_SIFT_GAS_SCALE, &scale);
+    int fits = ((point->energy_bits >> RANK_SIGN_BIT) == 0ULL) && ((point->precursor_bits >> RANK_SIGN_BIT) == 0ULL) &&
+               rank_sift_double_exact(point->energy_bits, energy) &&
+               rank_sift_double_exact(point->precursor_bits, &mass) &&
+               (orior_exact_multiply(&mass, &scale, &mass) == ORIOR_EXACT_OK);
+    const long long gases[2] = {RANK_SIFT_NITROGEN, RANK_SIFT_ARGON};
+    OriorExactInteger *const out[2] = {nitrogen, argon};
+    for (unsigned int each = 0u; fits && (each < 2u); each += 1u)
+    {
+        orior_exact_from_i64(gases[each], &gas);
+        fits = (orior_exact_shift_left(&gas, RANK_UNIT_EXPONENT) == ORIOR_EXACT_OK) &&
+               (orior_exact_add(&gas, &mass, out[each]) == ORIOR_EXACT_OK);
+    }
+    return fits;
+}
+
+// The most peaks of a point that a measure takes. Each sum of a measure is at most 4 times 1072 times
+// RANK_GRAPH_CUT_SCALE times its count, below 2^16 times its count. So each cross product of two points is below 2^62
+#define RANK_SIFT_POINT_PEAKS (1ULL << 23u)
 
 // the holders of each peak of a query, the units L over each count of holders, and each document's weight
 static unsigned short s_rank_sift_holders[RANK_GRAPH_PEAK_BITS];
@@ -2330,6 +2407,122 @@ static unsigned int rank_sift_weighed_place(unsigned int documents, unsigned int
     return place;
 }
 
+// The order of the means of a measure on two points: -1, 0 or 1, and 2 where either point does not take the measure.
+// A point takes a measure where its count is above 0 and below RANK_SIFT_POINT_PEAKS. The means compare by their
+// cross products
+static int rank_sift_cut_order(const RankSiftEnergyPoint *left, const RankSiftEnergyPoint *right, unsigned int measure)
+{
+    if ((left->peaks[measure] == 0u) || (left->peaks[measure] >= RANK_SIFT_POINT_PEAKS) ||
+        (right->peaks[measure] == 0u) || (right->peaks[measure] >= RANK_SIFT_POINT_PEAKS))
+    {
+        return 2;
+    }
+    const unsigned long long left_cross = left->sum[measure] * right->peaks[measure];
+    const unsigned long long right_cross = right->sum[measure] * left->peaks[measure];
+    return (left_cross < right_cross) ? -1 : (int)(left_cross > right_cross);
+}
+
+// For each pair of points of one instrument, each frame of the energy against each measure of the cut, into
+// out->frame_pairs: concordant, discordant, of one frame value, of one mean. A point of no instrument, or whose
+// doubles have no exact form, takes no pair and counts in out->frame_points_out. A pair whose products do not fit
+// counts in out->frame_pairs_out. The pairs of one answer's molecule count again in out->molecule_pairs, and the points
+// in such a pair in out->molecule_points: the molecule is then the same, and only the spectrum's energy and adduct
+// differ. The points of each instrument are written on one line. 0 where a cell is refused
+static int rank_sift_frames_counted(SimResults *results, const RankSet *set, const RankSiftEnergyPoint *points,
+                                    unsigned long long point_count, RankSiftWeighed *out)
+{
+    const unsigned int instruments = set->strings[RANK_INSTRUMENT].count;
+    // each point's energy and its two sums of gas and mass, and each instrument's count of points
+    OriorExactInteger *const exact = (OriorExactInteger *)rank_cell((point_count * 3ULL) + 1ULL,
+                                                                    sizeof(OriorExactInteger), 1);
+    unsigned int *const exact_fits = (unsigned int *)rank_cell(point_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned long long *const by_instrument =
+        (unsigned long long *)rank_cell(instruments + 1ULL, sizeof(unsigned long long), 1);
+    // 1 where a point pairs with another of its answer's molecule
+    unsigned int *const molecule_paired = (unsigned int *)rank_cell(point_count + 1ULL, sizeof(unsigned int), 1);
+    if (rank_cells_refused(results))
+    {
+        return 0;
+    }
+    for (unsigned long long one = 0ULL; one < point_count; one += 1ULL)
+    {
+        const RankSiftEnergyPoint *const point = &points[one];
+        exact_fits[one] = (point->instrument != RANK_ABSENT) &&
+                          rank_sift_frame_exact(point, &exact[3ULL * one], &exact[(3ULL * one) + 1ULL],
+                                                &exact[(3ULL * one) + 2ULL]);
+        out->frame_points_out += exact_fits[one] ? 0ULL : 1ULL;
+        by_instrument[exact_fits[one] ? point->instrument : instruments] += 1ULL;
+    }
+    OriorExactInteger left_product;
+    OriorExactInteger right_product;
+    for (unsigned long long one = 0ULL; one < point_count; one += 1ULL)
+    {
+        for (unsigned long long other = one + 1ULL; exact_fits[one] && (other < point_count); other += 1ULL)
+        {
+            const RankSiftEnergyPoint *const left = &points[one];
+            const RankSiftEnergyPoint *const right = &points[other];
+            if (!exact_fits[other] || (left->instrument != right->instrument))
+            {
+                continue;
+            }
+            // each frame's order of the two points: each double is at least 0, and so its stored bits order as its
+            // value; each centre-of-mass energy E · g / (g + M) by E1 · (g + M2) against E2 · (g + M1)
+            int by_frame[RANK_SIFT_FRAMES];
+            by_frame[RANK_SIFT_FRAME_LAB] =
+                (left->energy_bits < right->energy_bits) ? -1 : (int)(left->energy_bits > right->energy_bits);
+            by_frame[RANK_SIFT_FRAME_PRECURSOR] =
+                (left->precursor_bits < right->precursor_bits) ? -1 : (int)(left->precursor_bits > right->precursor_bits);
+            int fits = 1;
+            for (unsigned int gas = 1u; gas <= 2u; gas += 1u)
+            {
+                fits = fits &&
+                       (orior_exact_multiply(&exact[3ULL * one], &exact[(3ULL * other) + gas], &left_product) ==
+                        ORIOR_EXACT_OK) &&
+                       (orior_exact_multiply(&exact[3ULL * other], &exact[(3ULL * one) + gas], &right_product) ==
+                        ORIOR_EXACT_OK);
+                by_frame[gas] = fits ? orior_exact_compare(&left_product, &right_product) : 0;
+            }
+            out->frame_pairs_out += fits ? 0ULL : 1ULL;
+            const unsigned int same_molecule =
+                (fits && (left->molecule != RANK_ABSENT) && (left->molecule == right->molecule)) ? 1u : 0u;
+            for (unsigned int measure = 0u; fits && (measure < RANK_GRAPH_CUT_MEASURES); measure += 1u)
+            {
+                const int by_cut = rank_sift_cut_order(left, right, measure);
+                for (unsigned int frame = 0u; (by_cut != 2) && (frame < RANK_SIFT_FRAMES); frame += 1u)
+                {
+                    const unsigned int kind =
+                        (by_frame[frame] == 0) ? 2u : ((by_cut == 0) ? 3u : ((by_frame[frame] == by_cut) ? 0u : 1u));
+                    out->frame_pairs[frame][measure][kind] += 1ULL;
+                    out->molecule_pairs[frame][measure][kind] += same_molecule ? 1ULL : 0ULL;
+                }
+            }
+            molecule_paired[one] |= same_molecule;
+            molecule_paired[other] |= same_molecule;
+        }
+    }
+    for (unsigned long long one = 0ULL; one < point_count; one += 1ULL)
+    {
+        out->molecule_points += molecule_paired[one];
+    }
+    mmgr_line_put(&results->line, "  graph: queries of one energy by instrument:");
+    for (unsigned int instrument = 0u; instrument < instruments; instrument += 1u)
+    {
+        if (by_instrument[instrument] != 0ULL)
+        {
+            mmgr_line_put(&results->line, " ");
+            mmgr_line_put(&results->line, rank_string(set, RANK_INSTRUMENT, instrument));
+            rank_line_decimal(results, " ", by_instrument[instrument]);
+        }
+    }
+    rank_line_decimal(results, "; of none, or with no exact form ", by_instrument[instruments]);
+    rank_line_end(results);
+    rank_cell_released(molecule_paired);
+    rank_cell_released(by_instrument);
+    rank_cell_released(exact_fits);
+    rank_cell_released(exact);
+    return 1;
+}
+
 // The weights of the lists' candidates and the answers, into *out. `answer_list` holds each query's answer's place in
 // its list, RANK_ABSENT where the list does not hold it; `list_run` each list entry's tie run in the graph's order;
 // `voted` and `jobs` are the cut of the neighbors, for each query's first neighbor. 0 where a cell or the cut failed
@@ -2352,11 +2545,15 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
         (unsigned long long *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(unsigned long long), 1);
     unsigned int *const batch_first = (unsigned int *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(unsigned int), 1);
     unsigned int *const batch_count = (unsigned int *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(unsigned int), 1);
+    // each query of one collision energy whose answer explains a peak: its energy and its answer's sum and count
+    RankSiftEnergyPoint *const points =
+        (RankSiftEnergyPoint *)rank_cell(run->query_count + 1ULL, sizeof(RankSiftEnergyPoint), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
-    void *const cells[] = {batch_count, batch_first, batch_query, mass_room, voted, job_neighbor};
+    void *const cells[] = {points, batch_count, batch_first, batch_query, mass_room, voted, job_neighbor};
+    unsigned long long point_count = 0ULL;
     const char *const list_bytes = platform_text_bytes(lists->smiles);
     // each query's first neighbor's cut, for the answer's peaks against it
     unsigned int neighbor_job = 0u;
@@ -2439,6 +2636,25 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
                 out->width_past += 1ULL;
                 continue;
             }
+            // the query's collision energies, and the answer's measures of the cut where it has one
+            const unsigned int spectrum = run->query[query];
+            const unsigned long long energies =
+                set->energy.row_start[spectrum + 1ULL] - set->energy.row_start[spectrum];
+            out->energies[(energies < 2ULL) ? energies : 2ULL] += 1ULL;
+            if ((energies == 1ULL) && (first_voted[answer].cut_peaks[RANK_GRAPH_CUT_LEAST] != 0u))
+            {
+                RankSiftEnergyPoint *const point = &points[point_count];
+                point->energy_bits = rank_value(&set->energy, set->energy.row_start[spectrum]);
+                point->precursor_bits = rank_value(&set->precursor, set->precursor.row_start[spectrum]);
+                point->instrument = set->text[RANK_INSTRUMENT][spectrum];
+                point->molecule = set->text[RANK_KEY][spectrum];
+                for (unsigned int measure = 0u; measure < RANK_GRAPH_CUT_MEASURES; measure += 1u)
+                {
+                    point->sum[measure] = first_voted[answer].cut_sum[measure];
+                    point->peaks[measure] = first_voted[answer].cut_peaks[measure];
+                }
+                point_count += 1ULL;
+            }
             const unsigned int place = rank_sift_weighed_place(documents, answer, listed);
             const unsigned long long reciprocal = (place <= RANK_LIST_MAX) ? (RANK_SIFT_PICO / place) : 0ULL;
             if (listed)
@@ -2492,6 +2708,44 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
         }
         out->weigh_microseconds += engine_clock_microseconds() - weigh_started;
     }
+    // For each measure, over each pair of points that it takes: concordant where the higher collision energy has the
+    // higher mean, discordant where it has the lower, and tied where either is equal. A point takes a measure where its
+    // count is above 0 and below RANK_SIFT_POINT_PEAKS. A collision energy is a double at least 0, and so its stored
+    // bits order as its value. Each mean is a sum over a count, and the means compare by their cross products
+    for (unsigned int measure = 0u; measure < RANK_GRAPH_CUT_MEASURES; measure += 1u)
+    {
+        for (unsigned long long one = 0ULL; one < point_count; one += 1ULL)
+        {
+            const RankSiftEnergyPoint *const left = &points[one];
+            if (left->peaks[measure] == 0u)
+            {
+                continue;
+            }
+            if (left->peaks[measure] >= RANK_SIFT_POINT_PEAKS)
+            {
+                out->points_past[measure] += 1ULL;
+                continue;
+            }
+            out->points[measure] += 1ULL;
+            for (unsigned long long other = one + 1ULL; other < point_count; other += 1ULL)
+            {
+                const RankSiftEnergyPoint *const right = &points[other];
+                if ((right->peaks[measure] == 0u) || (right->peaks[measure] >= RANK_SIFT_POINT_PEAKS))
+                {
+                    continue;
+                }
+                const int by_energy =
+                    (left->energy_bits < right->energy_bits) ? -1 : (left->energy_bits > right->energy_bits);
+                const unsigned long long left_cross = left->sum[measure] * right->peaks[measure];
+                const unsigned long long right_cross = right->sum[measure] * left->peaks[measure];
+                const int by_cut = (left_cross < right_cross) ? -1 : (left_cross > right_cross);
+                out->pairs[measure][(by_energy == 0) ? 2u
+                                                     : ((by_cut == 0) ? 3u : ((by_energy == by_cut) ? 0u : 1u))] +=
+                    1ULL;
+            }
+        }
+    }
+    ok = ok && rank_sift_frames_counted(results, set, points, point_count, out);
     for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(cells) / sizeof(cells[0])); cell += 1u)
     {
         rank_cell_released(cells[cell]);
@@ -3009,6 +3263,66 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
                                                      : 0ULL);
         rank_line_decimal(results, "; first ", weighed.unlisted_first);
         rank_line_decimal(results, ", in the first 25 ", weighed.unlisted_inside);
+        rank_line_end(results);
+        rank_line_decimal(results, "  graph: queries of no collision energy ", weighed.energies[0]);
+        rank_line_decimal(results, ", of one ", weighed.energies[1]);
+        rank_line_decimal(results, ", of more ", weighed.energies[2]);
+        rank_line_end(results);
+        // each measure of the cut, as the report names it
+        static const char *const measure_name[RANK_GRAPH_CUT_MEASURES] = {
+            "the least energy cut", "the fewest bonds cut", "the least energy per bond of the fewest bonds, times 12",
+            "the energy of one bond, where one bond explains the peak"};
+        for (unsigned int measure = 0u; measure < RANK_GRAPH_CUT_MEASURES; measure += 1u)
+        {
+            mmgr_line_put(&results->line, "  graph: the collision energy against the answer's mean of ");
+            mmgr_line_put(&results->line, measure_name[measure]);
+            rank_line_decimal(results, ": queries of one energy that it takes ", weighed.points[measure]);
+            rank_line_decimal(results, ", past the bound ", weighed.points_past[measure]);
+            rank_line_decimal(results, "; pairs concordant ", weighed.pairs[measure][0]);
+            rank_line_decimal(results, ", discordant ", weighed.pairs[measure][1]);
+            rank_line_decimal(results, ", of one collision energy ", weighed.pairs[measure][2]);
+            rank_line_decimal(results, ", of one mean ", weighed.pairs[measure][3]);
+            rank_line_end(results);
+        }
+        // each frame of the energy against each measure, over the pairs of one instrument
+        static const char *const frame_name[RANK_SIFT_FRAMES] = {
+            "the collision energy", "the centre-of-mass energy with nitrogen",
+            "the centre-of-mass energy with argon", "the precursor's m/z"};
+        for (unsigned int frame = 0u; frame < RANK_SIFT_FRAMES; frame += 1u)
+        {
+            for (unsigned int measure = 0u; measure < RANK_GRAPH_CUT_MEASURES; measure += 1u)
+            {
+                mmgr_line_put(&results->line, "  graph: inside one instrument, ");
+                mmgr_line_put(&results->line, frame_name[frame]);
+                mmgr_line_put(&results->line, " against the answer's mean of ");
+                mmgr_line_put(&results->line, measure_name[measure]);
+                rank_line_decimal(results, ": pairs concordant ", weighed.frame_pairs[frame][measure][0]);
+                rank_line_decimal(results, ", discordant ", weighed.frame_pairs[frame][measure][1]);
+                rank_line_decimal(results, ", of one value ", weighed.frame_pairs[frame][measure][2]);
+                rank_line_decimal(results, ", of one mean ", weighed.frame_pairs[frame][measure][3]);
+                rank_line_end(results);
+            }
+        }
+        rank_line_decimal(results, "  graph: queries of one energy that pair with another of their answer's molecule ",
+                          weighed.molecule_points);
+        rank_line_end(results);
+        for (unsigned int frame = 0u; frame < RANK_SIFT_FRAMES; frame += 1u)
+        {
+            for (unsigned int measure = 0u; measure < RANK_GRAPH_CUT_MEASURES; measure += 1u)
+            {
+                mmgr_line_put(&results->line, "  graph: inside one molecule, ");
+                mmgr_line_put(&results->line, frame_name[frame]);
+                mmgr_line_put(&results->line, " against the answer's mean of ");
+                mmgr_line_put(&results->line, measure_name[measure]);
+                rank_line_decimal(results, ": pairs concordant ", weighed.molecule_pairs[frame][measure][0]);
+                rank_line_decimal(results, ", discordant ", weighed.molecule_pairs[frame][measure][1]);
+                rank_line_decimal(results, ", of one value ", weighed.molecule_pairs[frame][measure][2]);
+                rank_line_decimal(results, ", of one mean ", weighed.molecule_pairs[frame][measure][3]);
+                rank_line_end(results);
+            }
+        }
+        rank_line_decimal(results, "  graph: points out of the frames ", weighed.frame_points_out);
+        rank_line_decimal(results, ", pairs whose products do not fit ", weighed.frame_pairs_out);
         rank_line_end(results);
         rank_line_decimal(results, "  graph: answers that explain more peaks than their first neighbor ",
                           weighed.against_neighbor[0]);

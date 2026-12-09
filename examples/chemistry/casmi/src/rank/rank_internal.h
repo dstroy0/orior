@@ -39,7 +39,7 @@
 #define RANK_MANTISSA_FIELD_BITS 53u
 
 // the text columns the ranker reads
-#define RANK_TEXTS 7u
+#define RANK_TEXTS 8u
 #define RANK_LIBRARY 0u
 #define RANK_MODE 1u
 #define RANK_ADDUCT 2u
@@ -47,6 +47,7 @@
 #define RANK_KEY 4u
 #define RANK_SMILES 5u
 #define RANK_MOLECULE 6u
+#define RANK_INSTRUMENT 7u
 
 // the places of a molecule's list
 #define RANK_LIST_MAX 25u
@@ -107,8 +108,9 @@ static inline unsigned long long rank_value(const RankColumn *column, unsigned l
 }
 
 // The spectra of every file read. Each spectrum's text ids, one a text column and RANK_ABSENT where the row has none,
-// and the three double columns. Each text column's distinct strings over every row group of every file. The spectra
-// of file f end at file_spectra[f]
+// and the four double columns: the precursor, the m/z, the intensities and the collision energies in eV, none or more
+// a spectrum. Each text column's distinct strings over every row group of every file. The spectra of file f end at
+// file_spectra[f]
 typedef struct
 {
     unsigned long long spectra;
@@ -118,6 +120,7 @@ typedef struct
     RankColumn precursor;
     RankColumn mz;
     RankColumn intensity;
+    RankColumn energy;
     unsigned int row_groups;
 } RankSet;
 
@@ -447,9 +450,23 @@ typedef struct
 } RankGraphPair;
 
 // The bits of the query's peaks that a neighbor's fragments explain, as an ion or as a loss, a bit a peak: at most
-// RANK_GRAPH_PEAK_BITS peaks. `peaks_past` is 1 where the query has more, and the bits then hold none of them
+// RANK_GRAPH_PEAK_BITS peaks. `peaks_past` is 1 where the query has more, and the bits then hold none of them. Each
+// measure of the cut over the explained peaks: `cut_sum` sums it and `cut_peaks` counts the peaks that it takes
 #define RANK_GRAPH_PEAK_BITS 4096u
 #define RANK_GRAPH_PEAK_WORDS (RANK_GRAPH_PEAK_BITS / 32u)
+
+// The measures of the cut of each explained peak. RANK_GRAPH_CUT_LEAST: the least energy in kJ/mol of the bonds cut to
+// explain it, over each peak. RANK_GRAPH_CUT_FEWEST: the fewest bonds cut to explain it, over each peak.
+// RANK_GRAPH_CUT_PER_BOND: of the cuts of the fewest bonds, the least energy over the count of bonds, times
+// RANK_GRAPH_CUT_SCALE, over each peak of one bond or more. RANK_GRAPH_CUT_ONE: the least energy of one bond cut, over
+// each peak that one bond explains and none fewer
+#define RANK_GRAPH_CUT_LEAST 0u
+#define RANK_GRAPH_CUT_FEWEST 1u
+#define RANK_GRAPH_CUT_PER_BOND 2u
+#define RANK_GRAPH_CUT_ONE 3u
+#define RANK_GRAPH_CUT_MEASURES 4u
+// a cut breaks 1 to 4 bonds, and 12 divides by each of them
+#define RANK_GRAPH_CUT_SCALE 12u
 
 typedef struct
 {
@@ -460,7 +477,9 @@ typedef struct
     unsigned int moved_peaks;
     unsigned int pairs;
     unsigned int peaks_past;
+    unsigned int cut_peaks[RANK_GRAPH_CUT_MEASURES];
     unsigned int unused;
+    unsigned long long cut_sum[RANK_GRAPH_CUT_MEASURES];
     unsigned long long fragments;
     unsigned int votes[RANK_GRAPH_ATOMS];
     unsigned int decoy[RANK_GRAPH_ATOMS];

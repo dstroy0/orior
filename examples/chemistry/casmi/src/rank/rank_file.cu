@@ -15,8 +15,13 @@
 static const char *const RANK_PRECURSOR_PATH = "precursor_mz";
 static const char *const RANK_MZ_PATH = "ms2_mzs.list.element";
 static const char *const RANK_INTENSITY_PATH = "ms2_normalized_intensities.list.element";
+static const char *const RANK_ENERGY_PATH = "collision_energy_ev.list.element";
+
+// the double columns: the precursor, the m/z, the intensities and the collision energies
+#define RANK_DOUBLES 4u
 static const char *const RANK_TEXT_PATH[RANK_TEXTS] = {
-    "ingest_lib", "ionization_mode", "adduct", "molecular_formula", "inchikey14", "normalized_smiles", "molecule_id"};
+    "ingest_lib", "ionization_mode",   "adduct",      "molecular_formula",
+    "inchikey14", "normalized_smiles", "molecule_id", "instrument_type"};
 
 static CasmiParquetFooter s_footer;
 
@@ -162,7 +167,7 @@ typedef struct
 typedef struct
 {
     unsigned long long rows;
-    unsigned long long values[3];
+    unsigned long long values[RANK_DOUBLES];
     unsigned long long bytes[RANK_TEXTS];
 } RankBounds;
 
@@ -232,7 +237,8 @@ static int rank_footer_read(SimResults *results, const char *path)
 // the first pass: each file's footer read and its row groups' rooms summed. 0 where a footer did not read
 static int rank_set_bounded(SimResults *results, const char *const *paths, unsigned int files, RankBounds *bounds)
 {
-    static const char *const s_double_path[3] = {RANK_PRECURSOR_PATH, RANK_MZ_PATH, RANK_INTENSITY_PATH};
+    static const char *const s_double_path[RANK_DOUBLES] = {RANK_PRECURSOR_PATH, RANK_MZ_PATH, RANK_INTENSITY_PATH,
+                                                            RANK_ENERGY_PATH};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = bounds, .bytes = sizeof(*bounds), .val = 0);
     for (unsigned int file = 0u; file < files; file += 1u)
     {
@@ -243,7 +249,7 @@ static int rank_set_bounded(SimResults *results, const char *const *paths, unsig
         for (unsigned int group = 0u; group < s_footer.row_group_count; group += 1u)
         {
             bounds->rows += s_footer.row_group[group].rows;
-            for (unsigned int column = 0u; column < 3u; column += 1u)
+            for (unsigned int column = 0u; column < RANK_DOUBLES; column += 1u)
             {
                 const long long leaf = rank_leaf_of(s_double_path[column], CASMI_PARQUET_DOUBLE);
                 bounds->values[column] +=
@@ -473,6 +479,21 @@ static int rank_file_filled(SimResults *results, const char *path, RankLoad *loa
                   (out->intensity.row_start[row + 1ULL] - out->intensity.row_start[row]));
             s_load_reason = ok ? s_load_reason : "a row is not one precursor and as many intensities as m/z";
         }
+        // Each row's collision energies, none or more. A file with no such leaf gives each row none
+        if (ok && (rank_leaf_of(RANK_ENERGY_PATH, CASMI_PARQUET_DOUBLE) < 0LL))
+        {
+            for (unsigned long long row = 0ULL; (row < rows) && ((out->energy.rows + 1ULL) <= out->energy.rows_room);
+                 row += 1ULL)
+            {
+                out->energy.row_start[out->energy.rows + 1ULL] = out->energy.values;
+                out->energy.rows += 1ULL;
+            }
+        }
+        else if (ok)
+        {
+            unsigned long long energy_rows = 0ULL;
+            ok = rank_double_load(path, group, RANK_ENERGY_PATH, &out->energy, &energy_rows) && (energy_rows == rows);
+        }
         for (unsigned int text = 0u; ok && (text < RANK_TEXTS); text += 1u)
         {
             ok = rank_text_load(path, group, text, first, rows, load, out);
@@ -502,8 +523,8 @@ int rank_set_load(SimResults *results, const char *const *paths, unsigned int fi
         return 0;
     }
     // the set's cells on the persistent tier, which the process keeps; the load's work on the temporary tier
-    RankColumn *const column[3] = {&out->precursor, &out->mz, &out->intensity};
-    for (unsigned int each = 0u; each < 3u; each += 1u)
+    RankColumn *const column[RANK_DOUBLES] = {&out->precursor, &out->mz, &out->intensity, &out->energy};
+    for (unsigned int each = 0u; each < RANK_DOUBLES; each += 1u)
     {
         column[each]->values_room = bounds.values[each];
         column[each]->rows_room = bounds.rows;
