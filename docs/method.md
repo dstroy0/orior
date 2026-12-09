@@ -2,7 +2,7 @@
 
 Measure how far something sits from the max disordered arrangement of its own parts. (This is Shannon's information entropy.)
 
-That is the basic idea, and everything else is built from it.
+That is the basic idea, and all else rests on it.
 
 Every subject asks that same question. What changes is what counts as a part:
 
@@ -11,9 +11,9 @@ Every subject asks that same question. What changes is what counts as a part:
 - bytes in a file
 - coordinates in a board layout
 
-The reference is built from the object's own parts. Nothing is estimated in advance. No training set, model or neural network is in for the subject.
+The reference comes from the object's own parts. Nothing is an estimate in advance. No training set, model or neural network is in for the subject.
 
-Building the reference this way, by making entropy as high as the object's own constraints allow, is Jaynes's principle. How far the object sits from that reference is the free energy above equilibrium.
+To build the reference this way, with entropy as high as the object's own constraints allow, is Jaynes's principle. How far the object sits from that reference is the free energy above equilibrium.
 
 ## The six parts
 
@@ -35,7 +35,7 @@ The sift and the oracle sit on either side. The sift throws out candidates, and 
 | `sift`           | the sound filter, a necessary condition over any index set                                         |
 | `oracle`         | agreement with ground truth that somebody else published                                           |
 
-Each part is a name you can import. They are listed in [`archive/src/python/manifest.tsv`](https://github.com/dstroy0/orior/blob/main/archive/src/python/manifest.tsv), along with `instrument` and `render`. Each row gives the name a program imports and the path under `archive/src/python/` that provides it. A program adds `archive/src/python/` to its path and imports `manifest` first.
+Each part is a name you can import. The file [`archive/src/python/manifest.tsv`](https://github.com/dstroy0/orior/blob/main/archive/src/python/manifest.tsv) lists them, along with `instrument` and `render`. Each row gives the name a program imports and the path under `archive/src/python/` that provides it. A program adds `archive/src/python/` to its path and imports `manifest` first.
 
 Only `representation` knows what the object is. Everything after it sees just points and values, and one instrument reads every subject. Seven subjects have their own directories under `representation`: `atom`, `game`, `particle`, `picture`, `sound`, `structure` and `text`. `representation.constants` works out the natural constants, each one two different ways that have to agree.
 
@@ -43,14 +43,14 @@ Only `representation` knows what the object is. Everything after it sees just po
 
 ## No cutoff, no tuning
 
-The method never picks a tolerance, a threshold or a setting by judgment. Picking a cutoff to make a result come out the way you expected is the mistake this work is built to avoid, and it isn't allowed anywhere in it.
+The method never picks a tolerance, a threshold or a setting by judgment. A cutoff chosen to make a result come out the way you expected is the mistake that this work avoids. Nothing in it permits one.
 
 - **Every comparison uses exact whole number arithmetic.** The engine holds no floating-point values, and that leaves no rounding to hide a chosen cutoff in.
 - **The baseline comes from a shuffle of the object's own parts.** It is never worked out from a formula that someone could tune.
-- **Where a reading seems to need a cutoff, every cutoff is tried.** The result is reported across the whole range, as a curve.
+- **Where a reading seems to need a cutoff, the work tries each cutoff.** The report gives the result across the whole range, as a curve.
 - **Every negative result has a positive control running next to it.** A negative result with no positive control hasn't measured anything.
 
-A number picked to make a result come out right is not a measurement. This work contains none, and a contribution that adds one won't be accepted.
+A number picked to make a result come out right is not a measurement. This work contains none, and I will not accept a contribution that adds one.
 
 ## The detector and the measure are not the same reading
 
@@ -61,13 +61,13 @@ The engine has many readers, one per file under [`archive/src/python/engine/anal
 
 A number from one is not a number from the other.
 
-The workbook records, row by row, what each reader has and hasn't been displayed to do, including the rows that failed. Read it before you quote any reading. Only one reading has been checked against an answer from outside this work: the crystal cell edge, described under [Areas of research](research.md).
+The workbook records, row by row, what each reader showed it can and cannot do, with the rows that failed. Read it before you quote any reading. Only one reading had a check against an answer from outside this work: the crystal cell edge, described under [Areas of research](research.md).
 
 ## What it knows
 
 Nothing. There is no model, no training, no set of examples to learn from, and nothing assumed in advance. It knows nothing about language, chemistry or images, and it never learns anything. It computes one distance, and every result comes from that.
 
-It runs in human time: seconds on a laptop, against a database someone else published. It can be pointed at anything, because it assumes nothing about the subject. All it needs is an object that isn't already at max entropy. Every single reading has a limit, and each one comes with a stated floor. If a reading doesn't clear its floor, the honest answer is that nothing was found. [Reading the result](usage.md#reading-the-result) explains what a floor is.
+It runs in human time: seconds on a laptop, against a database someone else published. You can point it at anything, because it assumes nothing about the subject. All it needs is an object that isn't already at max entropy. Every single reading has a limit, and each one comes with a stated floor. If a reading doesn't clear its floor, the honest answer is that it found nothing. [Reading the result](usage.md#reading-the-result) explains what a floor is.
 
 ## Terms borrowed from physics
 
