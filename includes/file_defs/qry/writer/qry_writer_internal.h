@@ -21,7 +21,7 @@
 #define QRY_WRITER_RUN_DEFAULT (1ULL << 30u)
 
 // The own steps of the host, the fastest that its sweeps of timings found, are in qry_host.h beside this file. That
-// file exists where a sweep wrote one (`orior protocol sweep`), and it sets the steps that it names. The rest take the
+// file exists where a sweep wrote one (`imp protocol sweep`), and it sets the steps that it names. The rest take the
 // values below
 #if defined(__has_include)
 #if __has_include("qry_host.h")

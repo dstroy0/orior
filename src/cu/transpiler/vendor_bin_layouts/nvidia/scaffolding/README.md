@@ -59,7 +59,7 @@ Give `mmio_read_check` a hex offset and a word count to read any registers: `mmi
 
 To remove the service: `pwsh -File install_bar0.ps1 -Remove`.
 
-The protocol finds the timer register of the part through this driver. `orior protocol learn clock [<from> [<words>]]`
+The protocol finds the timer register of the part through this driver. `imp protocol learn clock [<from> [<words>]]`
 puts the ADVANCES qualifier at each register of a span of BAR0. It keeps the address of the first that advances in the
 `.ksc` of the part, as `run answers <address> clock address` (`bus_clock.c`, beside the carrier). The carrier then reads
 that register before and after each launch that it times. Where the service does not run, the command names the install

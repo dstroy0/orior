@@ -64,5 +64,5 @@ theory/*/*/*/main.pdf
 .DS_Store
 Thumbs.db
 
-# A host's own sweep of timings for the run's buffer, written by `orior protocol sweep` for that host alone.
+# A host's own sweep of timings for the run's buffer, written by `imp protocol sweep` for that host alone.
 src/cu/transpiler/lstar/protocol/qry_host.h
