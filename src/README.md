@@ -444,13 +444,25 @@ never touch the device, and they submit nothing.
 
 ## The exact integer, and the arms that read it
 
-`arithmetic/no_rounding/exact_integer.h`, `arithmetic/no_rounding/exact_integer_*.c` holds an exact integer as a fixed width array of 32 bit limbs. The directory name states what the arithmetic is for. It removes rounding, and a comparison is then exact. It is the same value orior's `archive/src/python/types/integers/exact.py` ingests, in a different transform: Python carries the arbitrary precision form, this carries the fixed width form, and a GPU carries the same fixed width form one warp to a number. No arm gets its own arithmetic doctrine.
+`arithmetic/no_rounding/exact_integer.h`, `arithmetic/no_rounding/exact_integer_*.c` holds an exact integer as a fixed width array of 32 bit limbs. The directory name states what the arithmetic is for. It removes rounding, and a comparison is then exact.
 
-Fixed width is the only bound the representation has, and it is declared instead of discovered. The default is 128 limbs, 4096 bits, holding the 1024 decimal digits the Python side ingests at (`arithmetic/no_rounding/exact_integer.h`, `ORIOR_EXACT_LIMBS`). This tree's build fits it to 256 limbs, from `ENGINE_RECORD_LIMBS_MAX`. A build selects any power of two from 1 limb up, given in limbs or in bits (`ORIOR_EXACT_BITS`), with no ceiling, and the header errors on any other width at compile time. Every arm is graded from 1 limb to 32768 by `check_exact_widths.sh`, and the portable reference to 4,194,304 bits by `utils/test/src/cu/types/integers/exact_transform_test.sh`. A power of two retains the top magnitude bit at one fixed position as the width doubles. The sign is stored apart from the limbs. A value that will not fit returns `ORIOR_EXACT_WILL_NOT_FIT` instead of wrapping.
+It is the same value that orior's `archive/src/python/types/integers/exact.py` ingests, in a different transform. Python carries the arbitrary precision form. This carries the fixed width form, and a GPU carries the same fixed width form one warp to a number. No arm gets its own arithmetic doctrine.
 
-In this tree's copy the width has no ceiling. A build names it in bits (`ORIOR_EXACT_BITS`) or in 32-bit limbs (`ORIOR_EXACT_LIMBS`): any power of two from 32 bits up. The one not given follows from the other, and static asserts error on a width that is not a power of two, is below 32 bits, or where the two names disagree. `ORIOR_EXACT_DIGITS`, when not given, is the max decimal digits the width holds, up to the 1024 the Python side ingests at. The default 4096-bit build is unchanged. A call's width-sized working copies are one room, placed at compile time: on the stack up to `ORIOR_EXACT_STACK_LIMBS` (4096 limbs), and from the heap beyond it. A room that cannot be allocated returns `ORIOR_EXACT_WILL_NOT_FIT`. No width is bounded by a stack. The caller still holds its own values; at widths past the stack it holds them from the heap.
+Fixed width is the only bound of the representation, and a build declares it instead of a discovery. The default is 128 limbs, 4096 bits. That holds the 1024 decimal digits at which the Python side ingests (`arithmetic/no_rounding/exact_integer.h`, `ORIOR_EXACT_LIMBS`). The build of this tree fits it to 256 limbs, from `ENGINE_RECORD_LIMBS_MAX`.
 
-Multiplication is a ladder. Long multiplication runs below `ORIOR_EXACT_KARATSUBA_LIMBS`. Karatsuba runs from there: three half products, with unbalanced operands cut into slices of the shorter. Once both operands reach `ORIOR_EXACT_TRANSFORM_LIMBS`, the Schönhage–Strassen transform takes over. It works in the ring 2^n + 1, where 2 is a root of unity. Every twiddle of the transform is then a shift, and nothing is rounded. The pieces are weighted by ψ = 2^(n′/2^k), whose 2^k-th power is −1, which turns the cyclic transform into the negacyclic product the ring needs. The pointwise products recurse. The depth of each split is chosen by an integer cost model, which falls back to Karatsuba when that is cheaper. `orior_exact_multiply_transform` runs the transform at any size, for tests and timing. The rungs are measured in `utils/test/src/cu/types/integers/exact_transform_test.sh`, balanced operands on this host (x86-64, MSVC -O2), seconds per product:
+A build selects any power of two from 1 limb up, given in limbs or in bits (`ORIOR_EXACT_BITS`), with no ceiling. The header errors on any other width at compile time. `check_exact_widths.sh` grades each arm from 1 limb to 32768. `utils/test/src/cu/types/integers/exact_transform_test.sh` grades the portable reference to 4,194,304 bits.
+
+A power of two keeps the top magnitude bit at one fixed position as the width doubles. The sign lies apart from the limbs. A value that will not fit returns `ORIOR_EXACT_WILL_NOT_FIT` instead of a wrap.
+
+In this tree's copy the width has no ceiling. A build names it in bits (`ORIOR_EXACT_BITS`) or in 32-bit limbs (`ORIOR_EXACT_LIMBS`): any power of two from 32 bits up.
+
+The one not given follows from the other. Static asserts error on a width that is not a power of two or is below 32 bits. They also error where the two names disagree. `ORIOR_EXACT_DIGITS`, when not given, is the max decimal digits that the width holds, up to the 1024 at which the Python side ingests. The default 4096-bit build has no change.
+
+The working copies of a call, each the size of the width, are one room, placed at compile time. It is on the stack up to `ORIOR_EXACT_STACK_LIMBS` (4096 limbs), and from the heap beyond it. A room that the heap cannot give returns `ORIOR_EXACT_WILL_NOT_FIT`. No stack bounds a width. The caller still holds its own values; at widths past the stack it holds them from the heap.
+
+Multiplication is a ladder. Long multiplication runs below `ORIOR_EXACT_KARATSUBA_LIMBS`. Karatsuba runs from there: three half products, with unbalanced operands cut into slices of the shorter. Once both operands reach `ORIOR_EXACT_TRANSFORM_LIMBS`, the Schönhage–Strassen transform takes over. It works in the ring 2^n + 1, where 2 is a root of unity. Each twiddle of the transform is then a shift, and nothing rounds.
+
+The weight of the pieces is ψ = 2^(n′/2^k), whose 2^k-th power is −1. That turns the cyclic transform into the negacyclic product that the ring needs. The pointwise products recurse. An integer cost model chooses the depth of each split, and falls back to Karatsuba when that is cheaper. `orior_exact_multiply_transform` runs the transform at any size, for tests and timings. `utils/test/src/cu/types/integers/exact_transform_test.sh` measures the rungs, balanced operands on this host (x86-64, MSVC -O2), seconds per product:
 
 | limbs | long | Karatsuba | transform |
 |---|---|---|---|
@@ -464,7 +476,17 @@ Multiplication is a ladder. Long multiplication runs below `ORIOR_EXACT_KARATSUB
 
 Karatsuba beats long multiplication from 64 limbs, and it is 6.6× faster at 8192. The transform meets Karatsuba near 8192 limbs, which is `ORIOR_EXACT_TRANSFORM_LIMBS`'s default, and it leads by 1.85× at 65,536. At a 4M-bit width a call on small operands costs about 1e-4 s, because each call touches the whole fixed width. Static asserts hold Karatsuba's rung at 4 limbs or more and the transform's at or above it.
 
-Division is as exact as multiplication. `orior_exact_divide` is Knuth's algorithm D in base 2^32. It returns the quotient rounded toward zero and a remainder carrying the numerator's sign, and numerator = quotient · divisor + remainder holds. `orior_exact_divide_exact` handles a division known to leave no remainder. It shifts the divisor's twos out, multiplies by the inverse of its odd part modulo 2^(32·limbs), and masks. The inverse comes from Newton's step x(2 − dx), which doubles the bits that are right. Each step works only to the doubled precision, on the ladder; 2 − t is t's two's complement plus two. The quotient is multiplied back, and a remainder errors as `ORIOR_EXACT_NOT_EXACT`. `orior_exact_gcd` is Lehmer's (Knuth's algorithm L). The leading 32 bits run Euclid's steps in words while the quotient is certain, and their cofactors then advance both values in one pass, about thirty bits at a time; the last two words finish in a word. It returns a status. A zero divisor returns `ORIOR_EXACT_BY_ZERO`. The sims' rationals (`src/sims/cu/sim_rational.h`) use the gcd and the exact division to retain every value in lowest terms at any width. Once the divisor and the quotient both reach `ORIOR_EXACT_NEWTON_LIMBS` (8192), division switches to Newton's reciprocal. The reciprocal is grown at half precision, taken one Newton step and corrected exactly, and the quotient is then one product on the ladder. On the Karatsuba ladder alone, long division leads up to 4096 limbs, and Newton is 1.21× ahead at 8192, 1.06× at 16384, 1.81× at 32768 and 2.44× at 65536. The same four divisions are key primitives of the record machine (`ENGINE_RECORD_QUOTIENT`, `_REMAINDER`, `_GCD`, `_EXACT_QUOTIENT`). The device runs them on the register arrays with scratch that only a program that divides carries.
+Division is as exact as multiplication. `orior_exact_divide` is Knuth's algorithm D in base 2^32. It returns the quotient rounded toward zero, and a remainder with the sign of the numerator. numerator = quotient · divisor + remainder holds.
+
+`orior_exact_divide_exact` handles a division known to leave no remainder. It shifts the twos of the divisor out, multiplies by the inverse of its odd part modulo 2^(32·limbs), and masks. The inverse comes from Newton's step x(2 − dx), which doubles the bits that are right. Each step works only to the doubled precision, on the ladder; 2 − t is the two's complement of t plus two. The step multiplies the quotient back, and a remainder errors as `ORIOR_EXACT_NOT_EXACT`.
+
+`orior_exact_gcd` is Lehmer's (Knuth's algorithm L). The leading 32 bits run Euclid's steps in words while the quotient is certain. Their cofactors then advance both values in one pass, about thirty bits at a time. The last two words finish in a word.
+
+It returns a status. A zero divisor returns `ORIOR_EXACT_BY_ZERO`. The rationals of the sims (`src/sims/cu/sim_rational.h`) use the gcd and the exact division to keep each value in lowest terms at any width.
+
+Once the divisor and the quotient both reach `ORIOR_EXACT_NEWTON_LIMBS` (8192), division switches to Newton's reciprocal. The reciprocal grows at half precision, takes one Newton step, and gets an exact correction. The quotient is then one product on the ladder. On the Karatsuba ladder alone, long division leads up to 4096 limbs. Newton is 1.21× ahead at 8192, 1.06× at 16384, 1.81× at 32768 and 2.44× at 65536.
+
+The same four divisions are key primitives of the record machine (`ENGINE_RECORD_QUOTIENT`, `_REMAINDER`, `_GCD`, `_EXACT_QUOTIENT`). The device runs them on the register arrays, with scratch that only a program that divides carries.
 
 ```
 cmake -S src/cu -B build/engine_c -G Ninja -DORIOR_EXACT_LIMBS=32768
@@ -473,7 +495,9 @@ bash utils/maint/engine/check_exact_widths.sh
 bash utils/maint/engine/check_exact_widths.sh --gpu
 ```
 
-A width below 4096 bits cannot hold the 1024 digit floor. A narrower build names the floor it does hold, 38 digits at 128 bits. The engine needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and `nbody/orior/orior_internal.h:28-44` errors on a narrower width by name. The exact integer and every arm build and grade down to 1 limb. `check_exact_widths.sh` builds each width in its own tree under `build/exact_widths/` and grades it three ways: the rows of `bench_exact` against Python integers, every host arm against portable, and `test_steer` from 8 limbs up. `--gpu` adds the CUDA arm through `build_gpu_arm.sh`, which prints whether the device itself answered as well as whether the arm agreed.
+A width below 4096 bits cannot hold the 1024 digit floor. A narrower build names the floor it does hold, 38 digits at 128 bits. The engine needs 8 limbs. Its dispatch rule reaches 143 bits on a 64 bit census, and `nbody/orior/orior_internal.h:28-44` errors on a narrower width by name. The exact integer and each arm build and grade down to 1 limb.
+
+`check_exact_widths.sh` builds each width in its own tree under `build/exact_widths/`, and grades it three ways. They are the rows of `bench_exact` against Python integers, each host arm against portable, and `test_steer` from 8 limbs up. `--gpu` adds the CUDA arm through `build_gpu_arm.sh`, which prints whether the device itself answered as well as whether the arm agreed.
 
 The run shrinks as the width grows, from 4096 positions at 128 limbs and below to 64 from 8192 limbs up. At the widest width one position is 128 KiB on the host and twice that on the device.
 
@@ -490,11 +514,13 @@ Every arm is one file in `arithmetic/no_rounding/`, named for its instruction se
 | `arithmetic/no_rounding/arm_sve.c`      | `sve-unrun`                | `whilelo`, `cmpne`, whatever length the part has    |
 | `includes/exact_types/integers/arm.cu`    | `cuda`                     | one position per thread, not one limb per lane      |
 
-The AVX2 arm is one file for every x86 build. It carries both detection paths, MSVC's `cpuid` and the builtin GCC and Clang share, and reports the operating system in its own name so two builds running the same instructions are still told apart in a row. Every arm asks the processor at run time before it is used, because the build machine and the running machine are not the same machine.
+The AVX2 arm is one file for each x86 build. It carries both detection paths: MSVC's `cpuid`, and the builtin that GCC and Clang share. It reports the operating system in its own name. Thus a row still tells apart two builds that run the same instructions. Each arm asks the processor at run time before its first use, because the build machine and the run machine are not the same machine.
 
 ### Three grades, and they are never interchanged
 
-**agrees** means the arm was run on real hardware and compared against portable item by item. **builds** means it compiled for a target and real machine code was confirmed generated. **emits** means the object file was disassembled and the instructions it was written to use were confirmed present.
+- **agrees**: the arm ran on real hardware, and matched portable item by item.
+- **builds**: the arm compiled for a target, and a check confirmed real machine code.
+- **emits**: a disassembly of the object file confirmed the instructions that the arm exists to use.
 
 ```
 bash utils/maint/engine/verify_arm_asm.sh     what each arm emits
@@ -502,21 +528,21 @@ bash utils/maint/engine/verify_gpu_arch.sh    what the CUDA arm generates, per a
 ./build/engine_c/bench_exact_arms 8192  what each arm answers, against portable
 ```
 
-Reading emitted instructions rules out a header that silently fell back to scalar code, an intrinsic the compiler emulated instead of issuing, and a flag that was accepted and ignored. It says nothing about behavior. AVX-512 and SVE have no hardware in this project and carry `unrun` in their own names for that reason. A row of results then cannot show one beside a run arm without the difference being visible.
+A read of the emitted instructions rules out a header that silently fell back to scalar code. It also rules out an intrinsic that the compiler emulated instead of an issue, and a flag that the compiler accepted and ignored. It says nothing about behavior. AVX-512 and SVE have no hardware in this project, and thus carry `unrun` in their own names. A row of results then always shows the difference when it puts one beside an arm that ran.
 
 The SVE row expects `whilelo`: `svwhilelt_b32` on unsigned operands emits `whilelo`, since `WHILELT` is the signed form.
 
 ### Every arm runs one algorithm
 
-The measure asks the set for membership: is there a point exactly one lag away carrying the same value. That is a hash lookup, and `orior_exact_agreement_using` is the only implementation of it in the tree. An arm supplies its equality test and contributes nothing further.
+The measure asks the set for membership: is there a point exactly one lag away with the same value. That is a hash lookup, and `orior_exact_agreement_using` is the only implementation of it in the tree. An arm supplies its equality test and contributes nothing further.
 
 With every arm on the hash, AVX2 reads **1.19x** over portable, the only figure where the sole difference is the instruction.
 
-A vector arm timed against a reference doing work the problem never asked for measures its own speedup at a benchmark.
+Time a vector arm against a reference that does work the problem never asked for, and it measures its own speedup at a benchmark.
 
 ### What was measured
 
-Run against portable, agreeing on every lag at every size:
+Each ran against portable, and agreed on each lag at each size:
 
 | arm          | machine                    | 1,024     | 8,192          | 65,536 |
 | ------------ | -------------------------- | --------- | -------------- | ------ |
@@ -528,15 +554,17 @@ Run against portable, agreeing on every lag at every size:
 
 Widening the comparison is worth ten to forty percent. It cannot reach three times, because the comparison is not the majority of the work: the hash probe and the memory it touches are.
 
-**These are host clock timings and the host is not quiet.** `clock()` on this platform measures wall time. Anything else running on the machine moves the numbers. Other processor work ran in bursts through the afternoon. Every CUDA figure above is a median of five runs taken on an idle card. The spread across those five is 0.29 to 0.45 at a thousand positions and 7.82 to 9.13 at sixty five thousand. A lone run is worth about ten percent either way. The gcc-14 row is a median of five for the same reason, taken after one run read 0.89x, an outright loss.
+**These are host clock times, and the host is not quiet.** `clock()` on this platform measures wall time. Anything else that runs on the machine moves the numbers. Other processor work ran in bursts through the afternoon. Each CUDA figure above is a median of five runs on an idle card.
 
-Device side timing through CUDA events would be immune to this and the host arms would still not be. Both arms of a ratio run back to back in one process. Load moves them together and mostly cancels. The medians landed within ten percent of the single runs they replaced for that reason.
+The spread across those five is 0.29 to 0.45 at a thousand positions, and 7.82 to 9.13 at sixty five thousand. A lone run is worth about ten percent either way. The gcc-14 row is a median of five for the same reason, after one run read 0.89x, an outright loss.
 
-**Read the CUDA row from the left.** It **runs slower at a thousand positions**, breaks even near four thousand, and runs eight times faster at sixty five thousand. The bus sets the crossover. This arm copies the whole run to the device before it computes anything. The loss at small sizes is a property of the transfer and travels with the arm wherever it goes. Sizing a workload from the 8.63x alone would put it where the arm is three times slower than doing nothing special.
+Device side times through CUDA events would be immune to this, and the host arms would still not be. Both arms of a ratio run back to back in one process. Load moves them together and mostly cancels. The medians landed within ten percent of the single runs they replaced for that reason.
 
-A ratio holds only against the portable arm in **that same build**. The CUDA driver is compiled by MSVC and the CMake one by MinGW, and their portable arms are not the same object. A number in one row therefore does not compare to a number in another.
+**Read the CUDA row from the left.** It **runs slower at a thousand positions**, breaks even near four thousand, and runs eight times faster at sixty five thousand. The bus sets the crossover. This arm copies the whole run to the device before it computes anything. The loss at small sizes is a property of the transfer and travels with the arm wherever it goes. A workload sized from the 8.63x alone would land where the arm is three times slower than no special step at all.
 
-The CUDA arm generates real SASS for ten architectures, Turing through every Blackwell target and Hopper's HBM3 part. Only compute 8.6 has hardware here and only it is run.
+A ratio holds only against the portable arm in **that same build**. MSVC compiles the CUDA driver and MinGW the CMake one, and their portable arms are not the same object. A number in one row therefore does not compare to a number in another.
+
+The CUDA arm generates real SASS for ten architectures, Turing through every Blackwell target and Hopper's HBM3 part. Only compute 8.6 has hardware here, and only it runs.
 
 ## What is here
 
