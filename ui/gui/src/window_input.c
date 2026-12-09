@@ -1404,6 +1404,24 @@ EMBED_INLINE int window_tab_menu(const GuiWindowCtx *args)
     return cli_menus_popup(&(CliMenusCfg){.word = "tab", .item_args = key});
 }
 
+// The side_menu's menu built as the menus' own rows from the catalog's items. On the tool `at`, these are Dock a Tool
+// Window, An Icon on the Strip and Open a Pane, each run with the tool's name. Off the tools, An Icon on the Strip asks
+// for a tool's name, and so brings back an icon that the strip hides
+EMBED_INLINE int window_strip_menu(const GuiWindowCtx *args)
+{
+    static const char *const s_items[] = {"tool-dock", "strip-icon", "pane-open"};
+    cli_menus_own_begin();
+    if (args->at >= g_gui_tools_count)
+    {
+        return cli_menus_own_named(&(CliMenusCfg){.command = "strip-icon", .item_args = ""});
+    }
+    for (unsigned int each = 0u; each < sizeof(s_items) / sizeof(s_items[0]); each += 1u)
+    {
+        (void)cli_menus_own_named(&(CliMenusCfg){.command = s_items[each], .item_args = g_gui_tools[args->at].name});
+    }
+    return 1;
+}
+
 // The editor's menu built as the menus' own rows from the catalog's items. First Go to Definition, Peek Definition,
 // Find Usages, Rename Symbol, Select All Occurrences, Quick Fix and Format Document. Then a line, and Cut, Copy and
 // Paste. Then a line, and Select All, Find, Replace and Go to Line. Then a line, and Save and the Command Palette.
@@ -1449,8 +1467,8 @@ int window_editor_menu(const GuiWindowCtx *args)
 }
 
 // The system's gesture for a menu. The open menus close first, and the menu of what is at the pointer opens there. No
-// menu opens on an open menu. The terminal's panel gives its own for every place on it. Then a tab's, the editor's,
-// and the displayed pane's table's for a row of it or for the pane off its rows
+// menu opens on an open menu. The terminal's panel gives its own for every place on it. Then a tab's, the side_menu's,
+// the editor's, and the displayed pane's table's for a row of it or for the pane off its rows
 static void window_menu(const GuiInputHandlerCfg *args)
 {
     GuiWindow *const window = args->window;
@@ -1477,6 +1495,15 @@ static void window_menu(const GuiInputHandlerCfg *args)
     if ((asked.hit == CLI_HIT_TAB) || (asked.hit == CLI_HIT_TAB_CLOSE))
     {
         built = EMBED_CALL(window_tab_menu, GuiWindowCtx, .at = asked.index);
+    }
+    else if (asked.hit == CLI_HIT_TOOL)
+    {
+        built = EMBED_CALL(window_strip_menu, GuiWindowCtx, .at = asked.index);
+    }
+    else if ((asked.hit == CLI_HIT_NONE) &&
+             EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.side_menu, .x = x, .y = y))
+    {
+        built = EMBED_CALL(window_strip_menu, GuiWindowCtx, .at = g_gui_tools_count);
     }
     else if ((asked.hit == CLI_HIT_EDITOR) || (asked.hit == CLI_HIT_GUTTER))
     {

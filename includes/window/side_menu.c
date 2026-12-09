@@ -44,6 +44,7 @@ const GuiTool g_gui_tools[] = {
 const unsigned int g_gui_tools_count = sizeof(g_gui_tools) / sizeof(g_gui_tools[0]);
 _Static_assert(sizeof(g_gui_tools) / sizeof(g_gui_tools[0]) <= GUI_BEAD_TOOLS_MAX, "the bead's atlas holds frames a tool");
 _Static_assert(sizeof(g_gui_tools) / sizeof(g_gui_tools[0]) <= GUI_SIDE_MENU_TOOLS_MAX, "the side menu holds its tools");
+_Static_assert(GUI_SIDE_MENU_TOOLS_MAX <= 32u, "the frame's mask of hidden icons holds a bit for each tool");
 
 void gui_side_menu_init(const GuiSideMenuInitCfg *args)
 {
@@ -57,14 +58,23 @@ void gui_side_menu_init(const GuiSideMenuInitCfg *args)
     EMBED_CALL(gui_buttons.init, GuiButtonsCfg, .buttons = &args->side_menu->buttons);
 }
 
-// the bead's cell top left for the tool `at`: the button's, the margin out
+// whether the frame hides the icon of the tool `at`
+EMBED_INLINE int side_menu_hidden(const SideMenuCtx *args)
+{
+    return (args->frame->strip_hidden & (1u << args->at)) != 0u;
+}
+
+// the bead's cell top left for the tool `at`: the button's, the margin out. The cell keeps the button's side while the
+// frame hides the tool, and the bake keeps its frames
 EMBED_INLINE GuiRect side_menu_bead_cell(const SideMenuCtx *args)
 {
     const GuiRect button =
         EMBED_CALL(gui_side_menu.button, GuiSideMenuCfg, .frame = args->frame, .strip = args->strip, .at = args->at);
     const int pad =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_BEAD_PAD, .scale = args->frame->scale);
-    return (GuiRect){button.x - pad, button.y - pad, button.width, button.height};
+    const int side =
+        EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SIDE_MENU_BUTTON, .scale = args->frame->scale);
+    return (GuiRect){button.x - pad, button.y - pad, side, side};
 }
 
 GuiRect gui_side_menu_button(const GuiSideMenuCfg *args)
@@ -77,24 +87,32 @@ GuiRect gui_side_menu_button(const GuiSideMenuCfg *args)
     // the strip that holds the button: the strip that the caller passes, else that of the frame
     const GuiRect strip = (args->strip != NULL) ? *args->strip : args->frame->side_menu;
     const int x = strip.x + ((strip.width - side) / 2);
-    const GuiTool *const tool = &g_gui_tools[(args->at < g_gui_tools_count) ? args->at : 0u];
-    if (tool->group == GUI_TOOL_TOP)
+    const unsigned int at = (args->at < g_gui_tools_count) ? args->at : 0u;
+    // a hidden tool's button has no width and no height, and holds no pixel
+    const int shown = !EMBED_CALL(side_menu_hidden, SideMenuCtx, .frame = args->frame, .at = at) ? side : 0;
+    if (g_gui_tools[at].group == GUI_TOOL_TOP)
     {
         unsigned int before = 0u;
-        for (unsigned int each = 0u; each < args->at; each += 1u)
+        for (unsigned int each = 0u; each < at; each += 1u)
         {
-            before += (g_gui_tools[each].group == GUI_TOOL_TOP) ? 1u : 0u;
+            before += ((g_gui_tools[each].group == GUI_TOOL_TOP) &&
+                       !EMBED_CALL(side_menu_hidden, SideMenuCtx, .frame = args->frame, .at = each))
+                          ? 1u
+                          : 0u;
         }
         // the tools before are far fewer than an int counts
-        return (GuiRect){x, strip.y + pad + ((int)before * pitch), side, side};
+        return (GuiRect){x, strip.y + pad + ((int)before * pitch), shown, shown};
     }
     unsigned int after = 0u;
-    for (unsigned int each = args->at + 1u; each < g_gui_tools_count; each += 1u)
+    for (unsigned int each = at + 1u; each < g_gui_tools_count; each += 1u)
     {
-        after += (g_gui_tools[each].group == GUI_TOOL_FOOTER) ? 1u : 0u;
+        after += ((g_gui_tools[each].group == GUI_TOOL_FOOTER) &&
+                  !EMBED_CALL(side_menu_hidden, SideMenuCtx, .frame = args->frame, .at = each))
+                     ? 1u
+                     : 0u;
     }
     // the tools after are far fewer than an int counts
-    return (GuiRect){x, strip.y + strip.height - pad - side - ((int)after * pitch), side, side};
+    return (GuiRect){x, strip.y + strip.height - pad - side - ((int)after * pitch), shown, shown};
 }
 
 int gui_side_menu_hit(const GuiSideMenuFrameCfg *args)

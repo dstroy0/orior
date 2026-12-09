@@ -1415,6 +1415,16 @@ void window_setting_apply(const GuiWindowCtx *args)
     {
         EMBED_CALL(window_color_apply, GuiWindowCtx, .window = window, .key = args->key, .value = args->value);
     }
+    else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_STRIP_ICON_KEY, .cap = 64ULL}))
+    {
+        // a name that no tool has changes nothing
+        const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx,
+                                             .name = args->key + sizeof(GUI_WINDOW_STRIP_ICON_KEY) - 1u);
+        const unsigned int bit = (tool < g_gui_tools_count) ? (1u << tool) : 0u;
+        window->frame.strip_hidden = EMBED_CALL(window_setting_on, GuiWindowCtx, .value = args->value)
+                                         ? (window->frame.strip_hidden & ~bit)
+                                         : (window->frame.strip_hidden | bit);
+    }
     else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_KEYS_KEY, .cap = 64ULL}))
     {
         cli_commands_keys_own(
@@ -1435,6 +1445,7 @@ void window_settings_read(const GuiWindowCtx *args)
     window->scroll_smooth = 1;
     window->autohide_wanted = 1;
     window->strip_edge = 0;
+    window->frame.strip_hidden = 0u;
     window->scheme_chosen = GUI_SCHEME_DARK;
     window->scheme_follows = 0;
     window->type_hints = 0;

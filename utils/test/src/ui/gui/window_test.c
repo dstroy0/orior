@@ -97,6 +97,13 @@ static void window_ask_run(void *context)
     ask->requested = EMBED_CALL(cli_reach_menu.request, CliReachMenuCfg, .root = cli_command_line_root(),
                                 .menu = "window", .command = ask->command, .request = ask->words, .count = ask->count,
                                 .answer = &ask->answer, .err_msg = &err_msg);
+    // an ask that did not reach the window keeps the reason in place of the answer, for the note of the refusal
+    if ((ask->requested <= 0) && (mmgr_line_finish(&err_msg) != 0ULL))
+    {
+        VerbaLinea text = {ask->answer.text, sizeof(ask->answer.text), 0ULL};
+        mmgr_line_put(&text, why);
+        (void)mmgr_line_finish(&text);
+    }
     EMBED_ATOMIC_STORE(&ask->done, 1u);
 }
 
@@ -1928,10 +1935,11 @@ static void pointer_checked(void)
               "the pointer command queues a move to its place, the window's own pointer on");
     const char *const click[2] = {"click", "right"};
     cli_check(asked_words("pointer", click, 2u) && (s_window.driven_count == 3u) &&
-                  (s_window.driven[1].type == GUI_INPUT_DOWN) && (s_window.driven[2].type == GUI_INPUT_UP) &&
+                  (s_window.driven[1].type == GUI_INPUT_DOWN) && (s_window.driven[2].type == GUI_INPUT_MENU) &&
                   (s_window.driven[1].button == GUI_BUTTON_RIGHT) && (s_window.driven[1].x == 300) &&
                   (s_window.driven[1].y == 260),
-              "a click queues a press and a release of its button where the queued move puts the pointer");
+              "a right click queues a press, then the menu's gesture as its release, where the queued move puts the "
+              "pointer");
     s_window.driven_count = 1u;
     driven_taken();
     cli_check(s_window.pointer.shown && (s_window.pointer.x == 300) && (s_window.pointer.y == 260),

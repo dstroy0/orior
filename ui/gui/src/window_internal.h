@@ -110,6 +110,8 @@
 #define GUI_WINDOW_TOOLBAR_KEY "toolbar"
 // the View menu's switch of the side_menu kept away until its edge, as a setting
 #define GUI_WINDOW_STRIP_EDGE_KEY "strip-edge"
+// the start of the setting that shows or hides a tool's icon on the side_menu. The tool's name follows it
+#define GUI_WINDOW_STRIP_ICON_KEY "strip-icon."
 // The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
 // the setting that names the theme of each scheme
 #define GUI_WINDOW_SCHEME_KEY "scheme"

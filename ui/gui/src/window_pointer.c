@@ -453,8 +453,10 @@ int window_pointer_drive(const GuiWindowCtx *args)
         }
         if (!press)
         {
+            // the release of the right button is the menu's gesture, as each system's window gives it
+            const unsigned int type = (button == GUI_BUTTON_RIGHT) ? GUI_INPUT_MENU : GUI_INPUT_UP;
             (void)EMBED_CALL(window_driven_put, GuiWindowCtx, .window = window, .hand = hand,
-                             .input = &(GuiInput){.type = GUI_INPUT_UP, .x = x, .y = y, .button = button});
+                             .input = &(GuiInput){.type = type, .x = x, .y = y, .button = button});
         }
         return 1;
     }

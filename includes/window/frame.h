@@ -195,6 +195,8 @@ typedef struct
 //   - whether the definitions show, with the rectangle of their column at the right of the inside. The column has no
 //     width while they do not show.
 //   - whether the frame hides the bar's tools. Hidden tools have no width, and the tree's name ends at the controls.
+//   - the side_menu's tools whose icons the frame hides, one bit for each tool at its place. A hidden tool's button has
+//     no width, and the buttons after it close up.
 //   - the part that takes the whole inside, one of GUI_FRAME_SOLO_*.
 //   - the two scrollbars of the editor, one down its right side and one along its foot. Each takes the width of a
 //     scrollbar from the own rectangle of the editor. There are none where the editor has no room for them.
@@ -215,6 +217,7 @@ typedef struct
     int definitions_displayed;
     GuiRect definitions;
     int toolbar_hidden;
+    unsigned int strip_hidden;
     int solo;
     GuiAutohideNumbers claim;
     GuiRect top_menu;
