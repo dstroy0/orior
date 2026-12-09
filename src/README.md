@@ -1,8 +1,8 @@
 # The engine
 
-**Purpose:** how to use the engine: its calls and errors, one body on one lattice, n bodies across frames, the record
-machine with its programs and its config, and the daemon that shares a device among processes. Every name, limit and
-file below is read from this tree. The file table and the text from "The exact integer" on are orior's: its
+**Purpose:** how to use the engine. That is its calls and errors, one body on one lattice, and n bodies across
+frames. It is also the record machine with its programs and its config, and the daemon that shares a device among
+processes. Each name, limit and file below comes from this tree. The file table and the text from "The exact integer" on are orior's: its
 commands and its `src/`, `utils/maint/`, `docs/` and `build/` paths are in orior's tree.
 
 **Scope:** `engine/`. What calls the engine lives outside it, and this file names such a caller only where the engine
@@ -24,13 +24,13 @@ itself depends on it.
 A module's place depends on whether its request carries a body count. The folders below `nbody/` never see a body.
 The engine's folders are under `c/engine/`, with the device code of each under the same name in `cu/engine/`:
 
-- `analysis/` holds the measures of the lattice itself: the tower, the residual, the period, compression, the entropy
-  history, shift agreement, the noise detector and the rest, and the record compiler's keymath, key_schedule and
-  cycle machine.
+- `analysis/` holds the measures of the lattice itself. They are the tower, the residual, the period, compression,
+  the entropy history, shift agreement, the noise detector and the rest. It also holds the keymath, key_schedule and
+  cycle machine of the record compiler.
 - `runtime/` holds the seal (`obsignatio/`), the device pool, the scheduler, the radix keys, and tessera,
   the one daemon per device that admits every process's device jobs
   ([runtime/daemon/README.md](cu/engine/runtime/daemon/README.md)).
-- `nbody/` is defined over n ≥ 1 bodies, n = 1 being its base case. There is no single-body folder, because one body
+- `nbody/` holds over n ≥ 1 bodies, and n = 1 is its base case. There is no single-body folder, because one body
   is the case n = 1 instead of a separate machine.
 - `prg_sch/` holds the programs and schedules that compose the two: the cfgs and the n-body program.
   [prg_sch/README.md](cu/engine/prg_sch/README.md) is how to write a program for the machine. The tracker's run programs and
@@ -39,14 +39,14 @@ The engine's folders are under `c/engine/`, with the device code of each under t
 
 What the engine reads, writes and computes with is outside `c/engine/`:
 
-- `c/includes/formats/` reads and writes the source and stored formats (zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
-  the stack, cfg_json), and `c/includes/codecs/` holds their compressors and the CRC. krep, which
+- `c/includes/formats/` reads and writes the source and stored formats: zarr, tiff, hdf5, nifti, nrrd, dicom, npy,
+  the stack and cfg_json. `c/includes/codecs/` holds their compressors and the CRC. krep, which
   frames every file the engine writes, and the other file types are in `includes/file_defs/`.
 - `c/types/integers/` holds exact arithmetic, and `c/types/integerfloats/` the exact decimal and double fields.
 - `cu/transpiler/` asks and writes down the rules it learns: the rulesets, each language's map and the bridge between
   languages, in `lstar/`. `cu/transpiler/vendor_bin_layouts/` is the vendors' folder: each vendor's binary layouts.
 - `includes/parsers/` reads the rulesets.
-- `sims/` holds the simulations. Each builds a lattice whose answer is known and grades a measurement against it, on
+- `sims/` holds the simulations. Each builds a lattice with a known answer, and grades a measurement against it, on
   the device, in exact integers.
 
 `cu/engine/engine_*.cu`, `c/engine/engine.h` and `c/engine/engine_config.h` sit at the top. `engine_*.cu` is the entry
@@ -131,11 +131,11 @@ are `formats/zarr`, `zip`, `tiff`, `hdf5`, `npy`, `nrrd`, `nifti`, `dicom` and `
 
 `engine_source_read` reads one source whole into 16-bit lanes in t z y x order:
 
-- **Axes.** The source's axes are named by its metadata, or by the request's `axes` string (the `.cfg`'s `input.axes`),
-  one character per axis. The characters are `t`, `z`, `y` and `x`, each used at max once. One `c` may also be there, and the lanes
-  are read at the request's `channel` on it (the `.cfg`'s `input.channel`, 0 when unnamed), which must lie inside it. A
-  missing axis has extent 1.
-- **Elements.** 8-bit and 16-bit integers are read. A float errors. A signed element is offset by 2^15 exactly, and
+- **Axes.** The metadata of the source names its axes, or the `axes` string of the request does (the `.cfg`'s
+  `input.axes`), one character per axis. The characters are `t`, `z`, `y` and `x`, each used at max once. One `c`
+  may also be there. The read then takes the lanes at the `channel` of the request on it (the `.cfg`'s
+  `input.channel`, 0 when unnamed), which must lie inside it. An axis that is not there has extent 1.
+- **Elements.** The read takes 8-bit and 16-bit integers. A float errors. The read offsets a signed element by 2^15 exactly, and
   `lane_offset` returns 0x8000.
 - **Side bytes.** Everything the source holds besides the voxels comes back in `EngineSideBytes`: each member's name,
   bytes, CRC and length, and where its pixels lie.
@@ -162,23 +162,23 @@ For each sample, in the order named, `engine_ingest_set`:
 1. reads the source (`engine_source_read`) and packs the side bytes (`codecs/deflate`);
 2. lifts the lanes on the device through the tower (`tower_lift`) and codes the coefficients (`compression_encode`)
    into the stored stream;
-3. seals it (`runtime/obsignatio`, keyed BLAKE3 at every level): a node per row, plane, volume and lane, a leaf per
-   stored chunk, then the stream, the side bytes stored and inflated, the members, and the sample's root over all of
-   them;
-4. writes the crystal (`krep_crystal_write`), reads it back, checks every chunk and root against the seal, lowers it
-   (`tower_lower`), and compares every rebuilt lane with the lanes it lifted;
+3. seals it (`runtime/obsignatio`, keyed BLAKE3 at each level). That is a node per row, plane, volume and lane,
+   and a leaf per stored chunk. Then the stream, the side bytes stored and inflated, and the members. Last, the
+   root of the sample over all of them;
+4. writes the crystal (`krep_crystal_write`), reads it back, and checks each chunk and root against the seal.
+   It then lowers it (`tower_lower`), and compares each rebuilt lane with the lanes that it lifted;
 5. reads the source again and compares every pixel with the rebuilt lanes.
 
 A sample that fails any step has its file removed, and the ingest stops there. The set's root is the keyed signum over
 every sample's root, in the order named, and it exists only when every sample passed. `EngineSampleRecord` says how far
-each sample got (`placed`, `source_read`, `crystal_written`, `crystal_read`, `held`), its floors, its bytes against
-the raw 16-bit bytes, its root, and what differed if the check failed: voxels, pixels, rows and the first row, chunks
-and the first chunk, roots, shape.
+each sample got (`placed`, `source_read`, `crystal_written`, `crystal_read`, `held`). It also gives its floors, its
+bytes against the raw 16-bit bytes, and its root. If the check failed, it says what differed: voxels, pixels, rows
+and the first row, chunks and the first chunk, roots, shape.
 
 The tower can position reversible lookup edges between its floors (`TowerEdge`: a permutation of a coefficient's low bits,
 up to 20 bits), which `tower_lower` undoes in reverse order. The ingest positions none.
 
-**Proving and loading.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
+**Proof and load.** `engine_iapx_prove_set` checks a set's crystals without the source. For each sample it
 re-hashes every chunk and root, lowers the lattice, and re-seals the rebuilt lanes against the stored seal. It carries
 on past a sample that fails and reports every sample, and it errors if any failed. `engine_iapx_load` does
 the same for one sample and returns its lanes, extent, root and side bytes. `engine_iapx_head` reads only the head: the
@@ -199,7 +199,7 @@ smoothed lattice times 2^(sum of background orders), minus its background-smooth
 `ENGINE_RESIDUAL_LIMBS` (9) 32-bit limbs.
 
 An order n's window starts floor((n + 1) / 2) voxels before the voxel. A background order must be even, so that both
-terms are centerd on one point. A smooth order may be odd. On an axis where it is odd, both terms, and the residual
+terms share one center. A smooth order may be odd. On an axis where it is odd, both terms, and the residual
 with them, sit half a voxel before the voxel of the lane's index. `offset_halves` receives that place per axis in half
 voxels: -1 where the smooth order is odd, 0 where it is even. A request with an odd smooth order and no
 `offset_halves` errors.
@@ -216,26 +216,26 @@ engine_residual(&residual, &device_residual);   // one frame: depth × height ×
 
 - `ENGINE_RESIDUAL_BY_UNIT_SWEEP` (0): `analysis/unit_sweep` applies the unit steps directly.
 - `ENGINE_RESIDUAL_BY_KEY` (1): the imprinted key runs on `compiler/cycle`.
-- `ENGINE_RESIDUAL_BOTH_PROVED` (2): both run, and every lane is compared. A frame whose lanes differ errors as a
-  logic error.
+- `ENGINE_RESIDUAL_BOTH_PROVED` (2): both run, and the engine compares each lane. A frame whose lanes differ errors
+  as a logic error.
 
-The key is imprinted once and retained while the orders stay the same. The device buffers are retained while the voxel count
-stays the same. The returned pointer is the engine's, valid until the next call. A frame may hold at max
-2^32 − 1 lanes divided by 9. `engine_residual_results` returns the frames run, proved and differing, and the time spent
-in each route.
+The engine imprints the key once, and keeps it while the orders stay the same. It keeps the device buffers while the
+voxel count stays the same. The returned pointer belongs to the engine, valid until the next call. A frame may hold at
+max 2^32 − 1 lanes divided by 9. `engine_residual_results` returns the frames run, proved and with a difference, and
+the time spent in each route.
 
 ## One frame's bodies
 
 `engine_frame_bodies` runs the residual, then cuts it into bodies:
 
-1. `max_tree_objects` (device) ranks every voxel's residual value, contracts the lattice by those ranks, and picks the
-   cut level: the lowest level at which the count of components is largest. Each connected component above the cut is
-   one body. It fills at max `room` `EngineBody` records, erroring on more, plus a label per voxel (`labels`) and one bit
-   per admitted voxel (`positive_words`, (voxels + 63) / 64 words).
+1. `max_tree_objects` (device) ranks the residual value of each voxel, and contracts the lattice by those ranks.
+   It then picks the cut level: the lowest level with the largest count of components. Each connected component
+   above the cut is one body. It fills at max `room` `EngineBody` records, and errors on more. It also fills a label
+   per voxel (`labels`), and one bit per admitted voxel (`positive_words`, (voxels + 63) / 64 words).
 2. `grow_leaves` makes the bodies into `EngineLeaves`: each leaf's peak, size, sums, moments and touches.
 
 It returns the body count. An `EngineBody` carries the moments (6), the coordinate sums (3), its residual level
-(9 limbs), `peak`, `mass` and `touches`. It also carries the fields the relating steps fill: `code`, `sample`,
+(9 limbs), `peak`, `mass` and `touches`. It also carries the fields that the steps of relation fill: `code`, `sample`,
 `frame`, `id`, `state`, `parent`, `forward`, `backward` and `velocity`. `engine_group_voxels` lists the voxels of each
 leaf by the labels, in leaf order. `engine_bodies_results` returns the frames, bodies and levels seen.
 
@@ -249,8 +249,8 @@ leaf by the labels, in leaf order. `engine_bodies_results` returns the frames, b
 
 `engine_entropy_set` loads each crystal through its proof and projects the history
 (`analysis/entropy_history`). Each voxel's flips must retain parity with its net change, or the sample errors ("entropy
-not conserved"). It then writes the history, reads it back and compares. With `retain` set, a sample whose history was
-made from the crystal's current root is skipped. `engine_entropy_cloud` reads only the cloud.
+not conserved"). It then writes the history, reads it back and compares. With `retain` set, the step skips a sample whose
+history came from the current root of the crystal. `engine_entropy_cloud` reads only the cloud.
 
 `engine_bodies_write` writes the table, reads it back and compares, and removes the file if anything differs.
 
@@ -288,8 +288,8 @@ imprints and sweeps (next section):
 | `nbody/fingerprint` | `fingerprint_program`: a body's print from its mass, sums and moments | one |
 | `nbody/print_pair` | `print_pair_program`: two prints compared over 7 bands | one |
 
-`max_tree_layout` sets the record's fields (`MAX_TREE_FIELD_*`: 6 moments, 3 sums, peak, touches, mass, level, frame,
-sample), each as wide as the lattice's extents need, and `max_tree_pack` packs a frame's bodies into those records on
+`max_tree_layout` sets the fields of the record, each as wide as the extents of the lattice need. They are
+`MAX_TREE_FIELD_*`: 6 moments, 3 sums, peak, touches, mass, level, frame and sample. `max_tree_pack` packs the bodies of a frame into those records on
 the device. `flatten_set` stores a set's packed records, and `flatten_read` reads them back.
 
 The tracker's own modules (`bodies`, `group_objects`, `link_objects`, `relate_frames`) live in its tree instead of this one.
@@ -302,8 +302,9 @@ The tracker's own modules (`bodies`, `group_objects`, `link_objects`, `relate_fr
   `ENGINE_SCALE_SUBTRACT`) and imprints them into one exact key over the lattice's three axes. The residual is its
   program.
 - **The record machine** (`engine_record_encode`, `engine_record_sweep`, `engine_record_host`) runs a straight-line
-  program of exact integer steps over up to 3 members' records, one lane per output record, on the device or on the
-  host. The host run uses the exact integer library, and a program is proved by the two agreeing word for word.
+  program of exact integer steps. It runs over the records of up to 3 members, one lane per output record, on the
+  device or on the host. The host run uses the exact integer library. A program proves itself when the two agree
+  word for word.
 
 [prg_sch/README.md](cu/engine/prg_sch/README.md) is the guide to writing a program: the operations, the fields, the outputs,
 the index, the tables, a worked example, and the machine's limits:
@@ -314,14 +315,14 @@ the index, the tables, a worked example, and the machine's limits:
 The step count has no limit. Floors of steps stack in one program, and with register reuse a lane runs the whole
 stack in one launch.
 
-Every step is imprinted by `compiler/keymath`, arranged by `compiler/key_schedule` and run by `compiler/cycle`. The
-device arranges every program and writes every lane, from one source with the host's (`keymath_core.h`,
-`key_schedule_core.h`, `codegen_core.h`). The host's layout and lane are the check: the device's are loaded where they
-are the host's word for word, and a program whose layout or lane differs is an error.
+`compiler/keymath` imprints each step, `compiler/key_schedule` arranges it, and `compiler/cycle` runs it. The
+device arranges each program and writes each lane, from one source with the host's (`keymath_core.h`,
+`key_schedule_core.h`, `codegen_core.h`). The layout and lane of the host are the check. The load takes those of the
+device where they are the host's word for word. A program whose layout or lane differs is an error.
 
 ## The config (`.cfg`)
 
-A run is configured by one JSON object (the tracker's `run_cfg`, parsed by `formats/cfg_json`). Examples are in `prg_sch/cfg/`.
+One JSON object configures a run (the tracker's `run_cfg`, parsed by `formats/cfg_json`). Examples are in `prg_sch/cfg/`.
 `apply_cfg` errors on anything it does not know and names the line and column.
 
 | key | holds |
@@ -334,11 +335,11 @@ A run is configured by one JSON object (the tracker's `run_cfg`, parsed by `form
 | `output` | each a path or null. `edges`, `coherence`, `pool` and `nodes` are TSV files, opened with their header rows. `export` and `object` are directories. `vis` is a directory, and the run writes an `index.html` in it |
 | `view` | the renderer's settings, retained as written |
 
-`write_cfg` writes the effective config back in the same form, leaving out `arms`. `input.set`'s error message still says `.iapx`; the set holds `.kcr`.
+`write_cfg` writes the effective config back in the same form, without `arms`. `input.set`'s error message still says `.iapx`; the set holds `.kcr`.
 
 The tracker's `run_log` names the run log and records each run's rules. Its `answer_key` holds a truth graph's nodes
 and edges sorted for lookup. `runtime/schedule`'s `schedule_program` measures the device's free memory and plans against two
-thirds of it. It splits each sample's frames into chunks that fit, with consecutive chunks sharing one frame. It then
+thirds of it. It splits the frames of each sample into chunks that fit, and consecutive chunks share one frame. It then
 writes each chunk as a stage, with the bytes it needs, as JSON to the path the caller sets in `g_schedule_path`
 (`nbody_program/program.json` in [prg_sch/README.md](cu/engine/prg_sch/README.md)). Nothing reads that plan back yet.
 
