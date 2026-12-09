@@ -1,16 +1,16 @@
 # Setup
 
-You don't need a GPU, a service or a network connection for any of this. The one exception is the fetch scripts, which are listed below.
+You don't need a GPU, a service or a network connection for any of this. The one exception is the fetch scripts, in the list below.
 
 ## Python
 
-You need Python 3.9 or newer. It was developed on 3.14.
+You need Python 3.9 or newer. Its development ran on 3.14.
 
 ```sh
 python -m pip install numpy
 ```
 
-That is all you need for the measure, the reference, and every example that reads a text collection you already have. Other tools need one more package each, and each one tells you when it is missing:
+That is all you need for the measure, the reference, and every example that reads a text collection you already have. Other tools need one more package each, and each one tells you when that package is absent:
 
 | package      | what needs it                                                     |
 | ------------ | ----------------------------------------------------------------- |
@@ -61,7 +61,7 @@ You need XeLaTeX, from TeX Live or MiKTeX.
 
 - The build runs XeLaTeX twice for each research paper. The first pass writes the table of contents and the second reads it.
 - It uses XeLaTeX and not LuaLaTeX because arXiv runs XeLaTeX and does not run LuaLaTeX.
-- The fonts are Charis SIL, DejaVu and TeX Gyre Termes Math. All are named by file, and all ship with TeX Live 2025.
+- The fonts are Charis SIL, DejaVu and TeX Gyre Termes Math. The build names each by file, and all ship with TeX Live 2025.
 
 To build every research paper:
 
@@ -75,7 +75,7 @@ The PDFs go to `build/theory/<research_paper>/main.pdf`. To build just one:
 sh utils/maint/texbuild/build_theory.sh workbook
 ```
 
-The build fails if a research paper misses a character. These papers print Salishan orthography, and a missing character would leave a page wrong without any warning.
+The build fails if a research paper misses a character. These papers print Salishan orthography, and a lost character would leave a page wrong with no warning.
 
 To package a research paper for arXiv:
 
@@ -104,7 +104,7 @@ The Salishan papers come from the ICSNL archive:
 python utils/maint/data/salishan/get_papers.py
 ```
 
-You can't fetch the hand extractions. They are copied by hand out of published papers and are not included here, as [What is not here](research.md#what-is-not-here) explains. Everything that doesn't read a paper or one of those tables runs without them.
+You can't fetch the hand extractions. They are hand copies out of published papers, and the tree leaves them out, as [What is not here](research.md#what-is-not-here) explains. Everything that doesn't read a paper or one of those tables runs without them.
 
 ## The command line's tests
 
