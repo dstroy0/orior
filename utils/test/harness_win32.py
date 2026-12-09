@@ -813,6 +813,13 @@ def window_moved(handle, left, top):
         user32.ShowWindow(handle, SW_SHOWMAXIMIZED)
 
 
+def window_topmost(handle):
+    """The window put above every other window, and it stays above them until it ends. The window that has the focus
+    keeps it."""
+    flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE
+    user32.SetWindowPos(handle, wintypes.HWND(HWND_TOPMOST), 0, 0, 0, 0, flags)
+
+
 def window_raised(handle):
     """The window put above every other window that is not topmost. The window that has the focus keeps it. Windows
     keeps a background process from the foreground, and a topmost turn and its end raise the window instead."""

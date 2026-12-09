@@ -124,8 +124,8 @@ def windows_ended():
 
 
 def window_placed(process_id, display):
-    """The process's window waited for, moved onto the display's working area and raised above the windows there;
-    True once it is there."""
+    """The process's window waited for and moved onto the display's working area. It stays above every other window
+    there, the telemetry's windows too. True once it is there."""
     import harness_win32 as win
 
     areas = win.displays()
@@ -143,7 +143,7 @@ def window_placed(process_id, display):
         centre_x = (rect[0] + rect[2]) // 2
         centre_y = (rect[1] + rect[3]) // 2
         if left <= centre_x < right and top <= centre_y < bottom:
-            win.window_raised(handle)
+            win.window_topmost(handle)
             print("window %d on %s at %d,%d" % (process_id, display, rect[0], rect[1]))
             return True
         win.window_moved(handle, left, top)
