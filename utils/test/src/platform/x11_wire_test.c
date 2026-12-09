@@ -5,33 +5,90 @@
 //
 // `connect` prints the screen of DISPLAY, one field a line.
 // `keys` prints every keycode in every state of the list, as x11_key_lookup translates it.
-// `window W H` puts a pattern in a window of W by H and prints its id. The window stays open until stdin ends.
+// `window W H` puts a pattern in a window of W by H, prints its id, and keeps the window open until stdin ends.
 // `calls` checks each request with a reply against what the server answers.
 // `events W H` opens a window and prints each event until stdin ends.
+// `case` prints the case of every keysym, with no server.
+//
+// The program links no C library, as every program of the tree. Its lines match those of x11_xlib_keys.c and
+// x11_xlib_case.c, which print through printf, byte for byte. Thus each number goes out as printf's own form writes it
+#include "../../../../includes/platform/platform.h"
 #include "../../../../includes/platform/posix/linux/x11_wire.h"
 #include "../../../../includes/platform/posix/posix_kernel.h"
-
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-
-extern char **environ;
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
 
 // the states that the keys mode translates each keycode in: none, Shift, Lock, Control, Mod1, Mod2, Mod5, and pairs
 static const unsigned int s_states[] = {0x00u, 0x01u, 0x02u, 0x04u, 0x08u, 0x10u, 0x80u,
                                         0x03u, 0x05u, 0x11u, 0x12u, 0x13u, 0x81u, 0x90u};
 
-// the pixel of the pattern at `x`, `y`, which x11_wire_test.sh computes again from what xwd reads
+// the pixel of the pattern at `x`, `y`, which x11_wire_test.py computes again from what xwd reads
 static unsigned int pattern(unsigned int x, unsigned int y)
 {
     return ((x & 0xffu) << 16u) | ((y & 0xffu) << 8u) | ((x + y) & 0xffu);
 }
 
+static void put(const char *text)
+{
+    mmgr_line_put(platform_line_out(), text);
+}
+
+static void decimal(unsigned long long value)
+{
+    mmgr_line_decimal(platform_line_out(), value, 1u);
+}
+
+static void decimal_signed(long long value)
+{
+    mmgr_line_decimal_signed(platform_line_out(), value);
+}
+
+// `value` as printf's %#x writes it: 0 alone, else 0x and the digits
+static void hex_marked(unsigned long long value)
+{
+    if (value != 0ULL)
+    {
+        put("0x");
+    }
+    mmgr_line_hex(platform_line_out(), value, 1u);
+}
+
+// `value` as printf's %x writes it, with `digits_least` digits at least, as %02x for 2
+static void hex(unsigned long long value, unsigned int digits_least)
+{
+    mmgr_line_hex(platform_line_out(), value, digits_least);
+}
+
+// the end of a line of output
+static void ended(void)
+{
+    mmgr_line_ch(platform_line_out(), '\n');
+    platform_line_out_ended();
+}
+
 static int fail(const char *what)
 {
-    printf("FAIL %s\n", what);
+    put("FAIL ");
+    put(what);
+    ended();
     return 1;
+}
+
+static int same(const char *text, const char *other)
+{
+    return cellul.eq(&(CatenaFinitaCfg){.src = text, .other = other, .cap = PLATFORM_TEXT_TO_TERMINATOR});
+}
+
+// The digits of `text` read as a count, and 0 for a text with no digit first. The test asks for sides of a few
+// thousand, and so no count here goes past 32 bits
+static unsigned int count_read(const char *text)
+{
+    unsigned int value = 0u;
+    for (const char *at = text; (*at >= '0') && (*at <= '9'); at += 1)
+    {
+        value = (value * 10u) + (unsigned int)(*at - '0');
+    }
+    return value;
 }
 
 // a window of `width` by `height` on the root, mapped, with the events of the window's own mask
@@ -82,7 +139,7 @@ static int window_shown(X11Wire *wire, X11Id window)
 static void stdin_ended(void)
 {
     char drained[64];
-    while (read(0, drained, sizeof(drained)) > 0)
+    while (kernel_read(0, drained, sizeof(drained)) > 0)
     {
     }
 }
@@ -90,10 +147,32 @@ static void stdin_ended(void)
 static int mode_connect(X11Wire *wire)
 {
     const X11Screen *const screen = x11_wire_screen(wire);
-    printf("root %u\nwidth %u\nheight %u\nwidth_mm %u\nheight_mm %u\nroot_depth %u\nvisual_32 %s\n", screen->root,
-           screen->width, screen->height, screen->width_mm, screen->height_mm, screen->root_depth,
-           (screen->visual_32 != X11_NONE) ? "yes" : "no");
+    put("root ");
+    decimal(screen->root);
+    put("\nwidth ");
+    decimal(screen->width);
+    put("\nheight ");
+    decimal(screen->height);
+    put("\nwidth_mm ");
+    decimal(screen->width_mm);
+    put("\nheight_mm ");
+    decimal(screen->height_mm);
+    put("\nroot_depth ");
+    decimal(screen->root_depth);
+    put("\nvisual_32 ");
+    put((screen->visual_32 != X11_NONE) ? "yes" : "no");
+    ended();
     return x11_wire_sync(wire) ? 0 : fail("sync");
+}
+
+// the bytes of a key's text, each as " %02x"
+static void text_put(const char *text, unsigned int length)
+{
+    for (unsigned int each = 0u; each < length; each += 1u)
+    {
+        put(" ");
+        hex((unsigned char)text[each], 2u);
+    }
 }
 
 static int mode_keys(X11Wire *wire)
@@ -105,12 +184,15 @@ static int mode_keys(X11Wire *wire)
             embed_u32 keysym = 0u;
             char text[8];
             const unsigned int length = x11_key_lookup(wire, keycode, s_states[at], &keysym, text, sizeof(text));
-            printf("%u %#x %#x %u", keycode, s_states[at], keysym, length);
-            for (unsigned int each = 0u; each < length; each += 1u)
-            {
-                printf(" %02x", (unsigned char)text[each]);
-            }
-            printf("\n");
+            decimal(keycode);
+            put(" ");
+            hex_marked(s_states[at]);
+            put(" ");
+            hex_marked(keysym);
+            put(" ");
+            decimal(length);
+            text_put(text, length);
+            ended();
         }
     }
     return 0;
@@ -153,8 +235,9 @@ static int mode_window(X11Wire *wire, unsigned int width, unsigned int height)
     {
         return fail("put image");
     }
-    printf("window %#x\n", window);
-    fflush(stdout);
+    put("window ");
+    hex_marked(window);
+    ended();
     stdin_ended();
     return 0;
 }
@@ -167,7 +250,13 @@ static int mode_calls(X11Wire *wire)
     const X11Id first = x11_intern_atom(wire, "ORIOR_TEST_ATOM", 0);
     const X11Id again = x11_intern_atom(wire, "ORIOR_TEST_ATOM", 0);
     const X11Id none = x11_intern_atom(wire, "ORIOR_TEST_ATOM_NOT_THERE_31337", 1);
-    printf("atom %u %u %u\n", first, again, none);
+    put("atom ");
+    decimal(first);
+    put(" ");
+    decimal(again);
+    put(" ");
+    decimal(none);
+    ended();
     failed |= (first == X11_NONE) || (first != again) || (none != X11_NONE);
     const X11Id window = window_made(wire, 320u, 200u);
     failed |= !window_shown(wire, window);
@@ -178,20 +267,39 @@ static int mode_calls(X11Wire *wire)
     X11Property property = {.out = read_text, .capacity = sizeof(read_text)};
     failed |= !x11_get_property(wire, window, first, X11_NONE, &property) || (property.format != 8u) ||
               (property.type != X11_ATOM_STRING) || (property.bytes != sizeof(s_text) - 1u) ||
-              (memcmp(read_text, s_text, sizeof(s_text) - 1u) != 0) || (property.after != 0u);
-    printf("property8 %u %llu %llu\n", property.format, property.bytes, property.after);
+              (memor.cmp(&(MemoriaCfg){.src = read_text, .other = s_text, .bytes = sizeof(s_text) - 1u}) != 0) ||
+              (property.after != 0u);
+    put("property8 ");
+    decimal(property.format);
+    put(" ");
+    decimal(property.bytes);
+    put(" ");
+    decimal(property.after);
+    ended();
     const embed_u32 words[3] = {1u, 0x12345678u, 0xffffffffu};
     x11_change_property(wire, window, first, X11_ATOM_CARDINAL, 32u, words, 3u);
     embed_u32 read_words[3] = {0u, 0u, 0u};
     property = (X11Property){.out = read_words, .capacity = sizeof(read_words)};
     failed |= !x11_get_property(wire, window, first, X11_ATOM_CARDINAL, &property) || (property.format != 32u) ||
-              (property.bytes != 12u) || (memcmp(read_words, words, 12u) != 0);
-    printf("property32 %u %llu %#x %#x %#x\n", property.format, property.bytes, read_words[0], read_words[1],
-           read_words[2]);
+              (property.bytes != 12u) || (memor.cmp(&(MemoriaCfg){.src = read_words, .other = words, .bytes = 12u}) != 0);
+    put("property32 ");
+    decimal(property.format);
+    put(" ");
+    decimal(property.bytes);
+    for (unsigned int at = 0u; at < 3u; at += 1u)
+    {
+        put(" ");
+        hex_marked(read_words[at]);
+    }
+    ended();
     property = (X11Property){.out = read_words, .capacity = 8u};
     failed |= !x11_get_property(wire, window, first, X11_ATOM_CARDINAL, &property) || (property.bytes != 8u) ||
               (property.after != 4u);
-    printf("property32 part %llu %llu\n", property.bytes, property.after);
+    put("property32 part ");
+    decimal(property.bytes);
+    put(" ");
+    decimal(property.after);
+    ended();
     // the geometry and the place on the root of the window
     unsigned int width = 0u;
     unsigned int height = 0u;
@@ -199,11 +307,21 @@ static int mode_calls(X11Wire *wire)
     int y = -1;
     failed |= !x11_get_geometry(wire, window, &width, &height) || (width != 320u) || (height != 200u);
     failed |= !x11_translate(wire, window, screen->root, 5, 7, &x, &y);
-    printf("geometry %u %u translate %d %d\n", width, height, x, y);
+    put("geometry ");
+    decimal(width);
+    put(" ");
+    decimal(height);
+    put(" translate ");
+    decimal_signed(x);
+    put(" ");
+    decimal_signed(y);
+    ended();
     // an error on a request with a reply fails that call alone, and the connection goes on
     failed |= x11_get_geometry(wire, 0x1u, &width, &height);
     failed |= !x11_wire_sync(wire);
-    printf("error isolated %s\n", x11_wire_sync(wire) ? "yes" : "no");
+    put("error isolated ");
+    put(x11_wire_sync(wire) ? "yes" : "no");
+    ended();
     // the extensions that the window uses
     unsigned int opcode = 0u;
     unsigned int event_base = 0u;
@@ -212,7 +330,15 @@ static int mode_calls(X11Wire *wire)
     unsigned int major = 0u;
     unsigned int minor = 0u;
     const int version = input && x11_xi_query_version(wire, opcode, 2u, 0u, &major, &minor);
-    printf("xinput %d version %d %u.%u\n", input, version, major, minor);
+    put("xinput ");
+    decimal_signed(input);
+    put(" version ");
+    decimal_signed(version);
+    put(" ");
+    decimal(major);
+    put(".");
+    decimal(minor);
+    ended();
     failed |= !version;
     if (version)
     {
@@ -221,7 +347,9 @@ static int mode_calls(X11Wire *wire)
     }
     unsigned int shape = 0u;
     const int shaped = x11_query_extension(wire, "SHAPE", &shape, &event_base, &error_base);
-    printf("shape %d\n", shaped);
+    put("shape ");
+    decimal_signed(shaped);
+    ended();
     failed |= !shaped;
     // the pointer's surface: a window of depth 32 with its colormap, its pixmap and an empty input region
     if (screen->visual_32 != X11_NONE)
@@ -278,28 +406,41 @@ static int mode_calls(X11Wire *wire)
     const int grabbed = x11_grab_pointer(wire, window, 1, X11_BUTTON_PRESS_MASK | X11_POINTER_MOTION_MASK, window);
     x11_warp_pointer(wire, window, 160, 100);
     x11_ungrab_pointer(wire);
-    printf("grab %d\n", grabbed);
+    put("grab ");
+    decimal_signed(grabbed);
+    ended();
     failed |= grabbed != (int)X11_GRAB_SUCCESS;
     x11_configure_window(wire, window, X11_CONFIG_X | X11_CONFIG_Y | X11_CONFIG_WIDTH | X11_CONFIG_HEIGHT, 3, 4, 300u,
                          180u);
     failed |= !x11_get_geometry(wire, window, &width, &height) || (width != 300u) || (height != 180u);
-    printf("configured %u %u\n", width, height);
+    put("configured ");
+    decimal(width);
+    put(" ");
+    decimal(height);
+    ended();
     x11_clear_area(wire, window, 0, 0, 0u, 0u);
     x11_unmap_window(wire, window);
     x11_destroy_window(wire, window);
     failed |= !x11_wire_sync(wire);
     // every request with no reply took: the server sent no error that no call waited for
-    printf("errors %llu dropped %llu\n", x11_wire_errors(wire), x11_wire_dropped(wire));
+    put("errors ");
+    decimal(x11_wire_errors(wire));
+    put(" dropped ");
+    decimal(x11_wire_dropped(wire));
+    ended();
     failed |= (x11_wire_errors(wire) != 0ULL) || (x11_wire_dropped(wire) != 0ULL);
-    printf("calls %s\n", failed ? "FAIL" : "ok");
+    put("calls ");
+    put(failed ? "FAIL" : "ok");
+    ended();
     return failed;
 }
 
 static int mode_events(X11Wire *wire, unsigned int width, unsigned int height)
 {
     const X11Id window = window_made(wire, width, height);
-    printf("window %#x\n", window);
-    fflush(stdout);
+    put("window ");
+    hex_marked(window);
+    ended();
     KernelWait waits[2] = {{0, KERNEL_POLLIN, 0}, {x11_wire_descriptor(wire), KERNEL_POLLIN, 0}};
     for (;;)
     {
@@ -310,22 +451,30 @@ static int mode_events(X11Wire *wire, unsigned int width, unsigned int height)
             {
                 return fail("next");
             }
-            printf("event %u detail %u window %#x x %d y %d state %#x", event.code, event.detail, event.window, event.x,
-                   event.y, event.state);
+            put("event ");
+            decimal(event.code);
+            put(" detail ");
+            decimal(event.detail);
+            put(" window ");
+            hex_marked(event.window);
+            put(" x ");
+            decimal_signed(event.x);
+            put(" y ");
+            decimal_signed(event.y);
+            put(" state ");
+            hex_marked(event.state);
             if ((event.code == X11_KEY_PRESS) || (event.code == X11_KEY_RELEASE))
             {
                 embed_u32 keysym = 0u;
                 char text[8];
                 const unsigned int length =
                     x11_key_lookup(wire, event.detail, event.state, &keysym, text, sizeof(text));
-                printf(" keysym %#x text", keysym);
-                for (unsigned int at = 0u; at < length; at += 1u)
-                {
-                    printf(" %02x", (unsigned char)text[at]);
-                }
+                put(" keysym ");
+                hex_marked(keysym);
+                put(" text");
+                text_put(text, length);
             }
-            printf("\n");
-            fflush(stdout);
+            ended();
         }
         waits[0].revents = 0;
         waits[1].revents = 0;
@@ -336,7 +485,7 @@ static int mode_events(X11Wire *wire, unsigned int width, unsigned int height)
         if (waits[0].revents != 0)
         {
             char drained[64];
-            if (read(0, drained, sizeof(drained)) <= 0)
+            if (kernel_read(0, drained, sizeof(drained)) <= 0)
             {
                 return 0;
             }
@@ -356,48 +505,55 @@ static int mode_case(void)
         embed_u32 lower = 0u;
         embed_u32 upper = 0u;
         x11_keysym_case(keysym, &lower, &upper);
-        printf("%x %x %x\n", keysym, lower, upper);
+        hex(keysym, 1u);
+        put(" ");
+        hex(lower, 1u);
+        put(" ");
+        hex(upper, 1u);
+        ended();
     }
     return 0;
 }
 
-int main(int count, char **words)
+int program_main(int count, char **words)
 {
-    kernel_environment_started(environ);
     if (count < 2)
     {
         return fail("no mode");
     }
-    if (strcmp(words[1], "case") == 0)
+    if (same(words[1], "case"))
     {
         return mode_case();
     }
+    // x11_wire_test.py reads the window's id and each event as they come, while the program runs
+    platform_line_out_every_write();
     X11Wire *const wire = x11_wire_open();
     if (wire == NULL)
     {
-        printf("open refused\n");
+        put("open refused");
+        ended();
         return 2;
     }
     int code = 1;
-    if (strcmp(words[1], "connect") == 0)
+    if (same(words[1], "connect"))
     {
         code = mode_connect(wire);
     }
-    else if (strcmp(words[1], "keys") == 0)
+    else if (same(words[1], "keys"))
     {
         code = mode_keys(wire);
     }
-    else if ((strcmp(words[1], "window") == 0) && (count == 4))
+    else if (same(words[1], "window") && (count == 4))
     {
-        code = mode_window(wire, (unsigned int)atoi(words[2]), (unsigned int)atoi(words[3]));
+        code = mode_window(wire, count_read(words[2]), count_read(words[3]));
     }
-    else if (strcmp(words[1], "calls") == 0)
+    else if (same(words[1], "calls"))
     {
         code = mode_calls(wire);
     }
-    else if ((strcmp(words[1], "events") == 0) && (count == 4))
+    else if (same(words[1], "events") && (count == 4))
     {
-        code = mode_events(wire, (unsigned int)atoi(words[2]), (unsigned int)atoi(words[3]));
+        code = mode_events(wire, count_read(words[2]), count_read(words[3]));
     }
     x11_wire_close(wire);
     return code;

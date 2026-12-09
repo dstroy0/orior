@@ -5,7 +5,8 @@
     python3 -I utils/test/src/platform/x11_wire_test.py <x11_wire_test> <x11_xlib_keys> <x11_xlib_case> <keysymdef.h>
 
 The last argument is keysymdef.h of the commit of xorgproto that utils/maint/engine/ucs_case_tables.py names. That
-script fetches it into build/xorgproto.
+script fetches it into build/xorgproto. The script x11_wire_test.sh builds the three programs, fetches the file and
+runs this script. The env x11_wire of test_matrix.json runs x11_wire_test.sh.
 
 The script starts Xvfb on the first free display from :90, with a cookie file of its own, and listens on TCP too.
 Each tool gets that display in its environment, and no tool reads the DISPLAY of the caller. Thus no window opens on
@@ -14,7 +15,7 @@ the screen of the person who runs the test.
 The script checks each form of DISPLAY that libxcb parses, against what xdpyinfo does with it. It checks a refused
 cookie, and the screen against xdpyinfo. It checks every key against Xlib's XLookupString with XKB off, and the pixels
 of PutImage through xwd. Last, it checks the requests that have a reply, and real keys and buttons through xdotool.
-The script prints one line a check and exits 1 where any check fails.
+The script prints one line a check, then the count of checks and of failures, and exits 1 where any check fails.
 """
 
 import os
@@ -29,11 +30,13 @@ import tempfile
 import time
 
 FAILURES = []
+CHECKS = []
 
 
 def check(name, passed, detail=""):
     """One check reported, and its failure counted."""
     print("%s %s%s" % ("ok  " if passed else "FAIL", name, (": " + detail) if detail else ""))
+    CHECKS.append(name)
     if not passed:
         FAILURES.append(name)
 
@@ -277,7 +280,8 @@ def main():
         server.send_signal(signal.SIGTERM)
         server.wait(timeout=10)
         shutil.rmtree(folder, ignore_errors=True)
-    print("%d checks failed" % len(FAILURES))
+    # the line that harness.py run counts the checks of a suite from
+    print("%d checks, %d failed" % (len(CHECKS), len(FAILURES)))
     sys.exit(1 if FAILURES else 0)
 
 

@@ -208,6 +208,18 @@
         "src/platform"
       ]
     },
+    "x11_wire": {
+      "desc": "The X11 client with no C library against a headless Xvfb of its own and Xlib: every form of DISPLAY as xdpyinfo opens it, a refused cookie, the screen, every key in 14 states and the case of every keysym as Xlib translates them, PutImage read back through xwd, each request with a reply, and keys, motion and buttons sent through XTEST.",
+      "script": "utils/test/src/platform/x11_wire_test.sh",
+      "src": [
+        "+<../includes/platform/posix/linux/x11_wire*>",
+        "+<../includes/platform/posix/linux/x11_case_tables.h>"
+      ],
+      "tests": [
+        "src/platform"
+      ],
+      "wsl": true
+    },
     "double_fields": {
       "desc": "double_fields' ribosome, its four functions as one record program swept on the device and run on the host, held 1:1 against double_fields.c on the edges of a double and 4096 drawn words.",
       "script": "utils/test/src/cu/types/integerfloats/double_fields/double_fields_test.sh",

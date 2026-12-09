@@ -17,3 +17,9 @@ pdflatex	texlive-latex-base	texlive-latex	texlive-core	texlive	texlive-latex	-	-
 pdftocairo	poppler-utils	poppler-utils	poppler	poppler-utils	poppler-tools	-	-
 gdb	gdb	gdb	gdb	gdb	gdb	-	-
 lldb-dap	lldb	lldb	lldb	lldb	lldb	-	-
+Xvfb	xvfb	xorg-x11-server-Xvfb	xorg-server-xvfb	xvfb	xorg-x11-server-Xvfb	-	-
+xauth	xauth	xorg-x11-xauth	xorg-xauth	xauth	xauth	-	-
+xdpyinfo	x11-utils	xdpyinfo	xorg-xdpyinfo	xdpyinfo	xdpyinfo	-	-
+xwd	x11-apps	xwd	xorg-xwd	xwd	xwd	-	-
+xdotool	xdotool	xdotool	xdotool	xdotool	xdotool	-	-
+X11/Xlib.h	libx11-dev	libX11-devel	libx11	libx11-dev	libX11-devel	-	-
