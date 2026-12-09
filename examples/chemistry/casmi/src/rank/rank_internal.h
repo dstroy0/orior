@@ -419,7 +419,6 @@ typedef struct
     unsigned int answer_paired;
     unsigned int answer_weighted[4];
     unsigned int canon_refused;
-    unsigned int canon_disagreed;
     unsigned int weight_past;
     unsigned long long edit_microseconds;
     unsigned long long close_microseconds;
@@ -447,6 +446,11 @@ typedef struct
     int score;
 } RankGraphPair;
 
+// The bits of the query's peaks that a neighbor's fragments explain, as an ion or as a loss, a bit a peak: at most
+// RANK_GRAPH_PEAK_BITS peaks. `peaks_past` is 1 where the query has more, and the bits then hold none of them
+#define RANK_GRAPH_PEAK_BITS 4096u
+#define RANK_GRAPH_PEAK_WORDS (RANK_GRAPH_PEAK_BITS / 32u)
+
 typedef struct
 {
     unsigned int query;
@@ -455,9 +459,12 @@ typedef struct
     unsigned int stayed_peaks;
     unsigned int moved_peaks;
     unsigned int pairs;
+    unsigned int peaks_past;
+    unsigned int unused;
     unsigned long long fragments;
     unsigned int votes[RANK_GRAPH_ATOMS];
     unsigned int decoy[RANK_GRAPH_ATOMS];
+    unsigned int peak_bits[RANK_GRAPH_PEAK_WORDS];
     RankGraphPair pair[RANK_GRAPH_PAIRS];
 } RankGraphVoted;
 
@@ -526,6 +533,13 @@ const char *rank_graph_invariant_name(unsigned int invariant);
 // the colour refinement's first round that tells them apart, 0 where none does. 0 where the two do not share a
 // formula or no answer read
 int rank_graph_invariants_compared(unsigned int *differing, unsigned int *round);
+
+// the time of the run's invariants into microseconds[0] to [3]: the tables, the polynomials, the colour round and the
+// canonical certificates
+void rank_graph_invariant_microseconds_read(unsigned long long *microseconds);
+
+// over the run, the second moves of two that pass the sift, and their time in the test against the answer
+void rank_graph_two_tests_read(unsigned long long *tested, unsigned long long *microseconds);
 
 // The search of two moves of M1 and M2 from each neighbor of the last close, the first at the least atom of its orbit
 // and inside the bound of what one move changes. Bit 2 a + b where a first move of kind a and a second of kind b make

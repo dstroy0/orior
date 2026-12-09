@@ -4,10 +4,13 @@
 
     python notebook_built.py OUT.ipynb
 
+OUT.ipynb must be the current directory or a place in it.
+
 The notebook holds the ranker whole in one cell, and a second cell runs it in test mode. That cell finds
 train.parquet and test.parquet under /kaggle/input and writes /kaggle/working/submission.csv.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -41,7 +44,17 @@ def cell(kind, text):
     return body
 
 
+def inside_current_directory(path):
+    """The path, resolved. A ValueError where the resolved path is not the current directory or a place in it."""
+    resolved = os.path.realpath(path)
+    base = os.path.realpath(os.getcwd())
+    if resolved != base and not resolved.startswith(base + os.sep):
+        raise ValueError(f"the path is out of the current directory: {path}")
+    return resolved
+
+
 def main(out):
+    resolved = inside_current_directory(out)
     source = (Path(__file__).parent / "casmi_rank.py").read_text(encoding="utf-8")
     ranker = source.replace('if __name__ == "__main__":\n    sys.exit(main(sys.argv[1:]))\n', "")
     notebook = {
@@ -51,8 +64,8 @@ def main(out):
         "nbformat": 4,
         "nbformat_minor": 4,
     }
-    Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(json.dumps(notebook, indent=1) + "\n", encoding="utf-8")
+    Path(resolved).parent.mkdir(parents=True, exist_ok=True)
+    Path(resolved).write_text(json.dumps(notebook, indent=1) + "\n", encoding="utf-8")
     print(f"  notebook {out}: {len(notebook['cells'])} cells")
 
 

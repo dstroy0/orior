@@ -1192,6 +1192,8 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
             voted[each].votes[atom] = votes;
             voted[each].decoy[atom] = decoy;
         }
+        // each explained peak's bit, where the query's peaks fit the bits
+        const int peaks_fit = query.peaks <= RANK_GRAPH_PEAK_BITS;
         for (unsigned int peak = threadIdx.x; peak < query.peaks; peak += blockDim.x)
         {
             const unsigned int mark = block.explained[peak];
@@ -1203,6 +1205,14 @@ __device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, u
             {
                 atomicAdd(&moved_peaks, 1u);
             }
+            if (peaks_fit && (mark != 0u))
+            {
+                atomicOr(&voted[each].peak_bits[peak / 32u], 1u << (peak % 32u));
+            }
+        }
+        if (threadIdx.x == 0u)
+        {
+            voted[each].peaks_past = peaks_fit ? 0u : 1u;
         }
         __syncthreads();
         if (threadIdx.x == 0u)
@@ -3459,10 +3469,8 @@ static OriorExactInteger s_rank_graph_weight_bottom[RANK_GRAPH_CANDIDATES];
 static unsigned long long s_rank_graph_certificate_one[RANK_GRAPH_CANON_CERTIFICATE];
 static unsigned long long s_rank_graph_certificate_other[RANK_GRAPH_CANON_CERTIFICATE];
 
-// the closes' counts: the searches that passed a bound, the pairs whose canonical verdict differs from that of
-// rank_graph_same, and the sums of fractions that passed the width
+// the closes' counts: the searches that passed a bound, and the sums of fractions that passed the width
 static unsigned int s_rank_graph_canon_refusals;
-static unsigned int s_rank_graph_canon_disagreed;
 static unsigned int s_rank_graph_weight_past;
 
 // 1 where the canonical certificates of candidate graphs `one` and `other` are equal
@@ -3537,15 +3545,13 @@ static unsigned int rank_graph_deduplicated(unsigned int made)
             {
                 continue;
             }
-            // The canonical certificates decide where both searches held their bounds, and rank_graph_same where
-            // either did not. Each pair that both decide is counted where the two verdicts differ
+            // The canonical certificates decide where both searches held their bounds, and the full test of
+            // rank_graph_same where either did not
             const unsigned int earlier_graph = s_rank_graph_candidates[earlier].graph;
             const unsigned int place_graph = s_rank_graph_candidates[place].graph;
-            const int same = rank_graph_same(&s_rank_graph_made[earlier_graph], &s_rank_graph_made[place_graph]);
             const int both = !s_rank_graph_candidate_refused[earlier_graph] && !s_rank_graph_candidate_refused[place_graph];
-            const int canonical = both && rank_graph_canon_same(earlier_graph, place_graph);
-            s_rank_graph_canon_disagreed += (both && (canonical != same)) ? 1u : 0u;
-            seen = both ? canonical : same;
+            seen = both ? rank_graph_canon_same(earlier_graph, place_graph)
+                        : rank_graph_same(&s_rank_graph_made[earlier_graph], &s_rank_graph_made[place_graph]);
             // the candidate that stays takes the neighbors, the makings and the weight of the one that drops
             s_rank_graph_candidates[earlier].neighbors |= seen ? s_rank_graph_candidates[place].neighbors : 0u;
             s_rank_graph_candidates[earlier].makings += seen ? s_rank_graph_candidates[place].makings : 0u;
@@ -3571,8 +3577,13 @@ static unsigned int rank_graph_deduplicated(unsigned int made)
     return kept;
 }
 
+static int rank_graph_weight_against(const RankGraphCandidate *one, const RankGraphCandidate *other, unsigned int kind,
+                                     int *past);
+
 // The order of the kept candidates: those of at most one edit before those of two, then the count of neighbors that
-// made the graph, the most first, then the count of makings, the most first, then the place before, in `made`
+// made the graph, the most first, then the orbit makings, the most first, then the place before, in `made`. The orbit
+// makings count each distinct making once, however many automorphic sites of its neighbor make it. A product past
+// the width leaves the order to the place made
 static int rank_graph_agreed_order(const void *left, const void *right)
 {
     const RankGraphCandidate *const one = (const RankGraphCandidate *)left;
@@ -3587,9 +3598,11 @@ static int rank_graph_agreed_order(const void *left, const void *right)
     {
         return (one_count > other_count) ? -1 : 1;
     }
-    if (one->makings != other->makings)
+    int past = 0;
+    const int against = rank_graph_weight_against(one, other, 1u, &past);
+    if (against != 0)
     {
-        return (one->makings > other->makings) ? -1 : 1;
+        return (against > 0) ? -1 : 1;
     }
     return (one->made < other->made) ? -1 : ((one->made > other->made) ? 1 : 0);
 }
@@ -3665,11 +3678,9 @@ unsigned int rank_graph_closed(const RankGraphNeighbor *query, const char *answe
                .scratch = s_rank_graph_candidate_room, .count = made, .order = rank_graph_candidate_order);
     // a candidate of the same graph as one before it does not enter
     s_rank_graph_canon_refusals = 0u;
-    s_rank_graph_canon_disagreed = 0u;
     s_rank_graph_weight_past = 0u;
     const unsigned int kept = rank_graph_deduplicated(made);
     found->canon_refused += s_rank_graph_canon_refusals;
-    found->canon_disagreed += s_rank_graph_canon_disagreed;
     found->weight_past += s_rank_graph_weight_past;
     // Then the graphs that the most neighbors made first: each neighbor that makes a graph by its own edit is a test
     // of it apart from the others. Those of two edits stay after the rest, and the order before stays inside a count
@@ -4285,6 +4296,10 @@ static unsigned int rank_graph_colour_round(const RankGraph *one, const RankGrap
     return 0u;
 }
 
+// the time of each part of the invariants over the run: the tables, the polynomials, the colour round and the
+// canonical certificates
+static unsigned long long s_rank_graph_invariant_microseconds[4];
+
 int rank_graph_invariants_compared(unsigned int *differing, unsigned int *round)
 {
     *differing = 0u;
@@ -4298,10 +4313,13 @@ int rank_graph_invariants_compared(unsigned int *differing, unsigned int *round)
         rank_graph_primes_put();
     }
     const RankGraph *const side[2] = {&s_rank_graph_answer, &s_rank_graph_neighbor_kept[s_rank_graph_change_nearest]};
+    const unsigned long long tables_started = engine_clock_microseconds();
     for (unsigned int at = 0u; at < 2u; at += 1u)
     {
         rank_graph_tables_built(side[at], at, &s_rank_graph_tables[at]);
     }
+    const unsigned long long polynomials_started = engine_clock_microseconds();
+    s_rank_graph_invariant_microseconds[0] += polynomials_started - tables_started;
     const RankGraphInvariantTables *const one = &s_rank_graph_tables[0];
     const RankGraphInvariantTables *const other = &s_rank_graph_tables[1];
     // the tables, each against its other side's, a bit each in the order of the names
@@ -4327,43 +4345,49 @@ int rank_graph_invariants_compared(unsigned int *differing, unsigned int *round)
                       : 0u;
     // the polynomials, modulo each prime that the bound needs; the two sides have one count of atoms, as they share a
     // formula
+    // A kind goes prime by prime and stops at the first prime where each of its bits differs: one residue that differs
+    // proves that the integers differ. Only a kind whose residues agree takes every prime that the bound needs, and
+    // that proves them equal. The bits: adjacency 7, Laplacian 8, bond order 11, signless Laplacian 14; of the
+    // Laplacian also the spanning trees 9 by the coefficient of x, and the Kirchhoff index 10 by the cross products of
+    // the coefficients of x^2 and x
     const unsigned int atoms = side[0]->atoms;
     const unsigned int primes = rank_graph_primes_needed(atoms);
+    static const unsigned int s_kind_bit[RANK_GRAPH_MATRICES] = {7u, 8u, 11u, 14u};
     for (unsigned int kind = 0u; kind < RANK_GRAPH_MATRICES; kind += 1u)
     {
-        for (unsigned int prime_at = 0u; prime_at < primes; prime_at += 1u)
+        const unsigned int bits = (1u << s_kind_bit[kind]) |
+                                  ((kind == 1u) ? (((atoms > 1u) ? (1u << 9u) : 0u) | ((atoms > 2u) ? (1u << 10u) : 0u))
+                                                : 0u);
+        for (unsigned int prime_at = 0u; ((*differing & bits) != bits) && (prime_at < primes); prime_at += 1u)
         {
+            const unsigned long long prime = s_rank_graph_prime[prime_at];
             for (unsigned int at = 0u; at < 2u; at += 1u)
             {
                 rank_graph_matrix_put(side[at], kind, s_rank_graph_prime[prime_at]);
                 rank_graph_polynomial_put(atoms, s_rank_graph_prime[prime_at],
                                           s_rank_graph_coefficient[at][kind][prime_at]);
             }
-        }
-    }
-    // the bits of the polynomials: adjacency 7, Laplacian 8, bond order 11, signless Laplacian 14; the spanning trees 9
-    // by the coefficient of x, and the Kirchhoff index 10 by the cross products of the coefficients of x^2 and x
-    static const unsigned int s_kind_bit[RANK_GRAPH_MATRICES] = {7u, 8u, 11u, 14u};
-    for (unsigned int prime_at = 0u; prime_at < primes; prime_at += 1u)
-    {
-        const unsigned long long prime = s_rank_graph_prime[prime_at];
-        for (unsigned int kind = 0u; kind < RANK_GRAPH_MATRICES; kind += 1u)
-        {
-            *differing |= (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rank_graph_coefficient[0][kind][prime_at],
-                                      .other = s_rank_graph_coefficient[1][kind][prime_at],
+            const unsigned int *const one = s_rank_graph_coefficient[0][kind][prime_at];
+            const unsigned int *const other = s_rank_graph_coefficient[1][kind][prime_at];
+            *differing |= (EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other,
                                       .bytes = (atoms + 1u) * sizeof(unsigned int)) != 0)
                               ? (1u << s_kind_bit[kind])
                               : 0u;
+            if (kind == 1u)
+            {
+                *differing |= ((atoms > 1u) && (one[1] != other[1])) ? (1u << 9u) : 0u;
+                const unsigned long long left = ((unsigned long long)one[2] * other[1]) % prime;
+                const unsigned long long right = ((unsigned long long)other[2] * one[1]) % prime;
+                *differing |= ((atoms > 2u) && (left != right)) ? (1u << 10u) : 0u;
+            }
         }
-        const unsigned int *const laplacian_one = s_rank_graph_coefficient[0][1][prime_at];
-        const unsigned int *const laplacian_other = s_rank_graph_coefficient[1][1][prime_at];
-        *differing |= ((atoms > 1u) && (laplacian_one[1] != laplacian_other[1])) ? (1u << 9u) : 0u;
-        const unsigned long long left = ((unsigned long long)laplacian_one[2] * laplacian_other[1]) % prime;
-        const unsigned long long right = ((unsigned long long)laplacian_other[2] * laplacian_one[1]) % prime;
-        *differing |= ((atoms > 2u) && (left != right)) ? (1u << 10u) : 0u;
     }
+    const unsigned long long colour_started = engine_clock_microseconds();
+    s_rank_graph_invariant_microseconds[1] += colour_started - polynomials_started;
     *round = rank_graph_colour_round(side[0], side[1]);
     *differing |= (*round != 0u) ? (1u << 13u) : 0u;
+    const unsigned long long canonical_started = engine_clock_microseconds();
+    s_rank_graph_invariant_microseconds[2] += canonical_started - colour_started;
     // The canonical certificates, bit 15. Two graphs of one certificate are one graph, and so a pair that no
     // invariant separates differs only in what the graph does not hold. A search past its bound sets the bit of 16
     unsigned char label[2][RANK_GRAPH_ATOMS];
@@ -4379,7 +4403,14 @@ int rank_graph_invariants_compared(unsigned int *differing, unsigned int *round)
                       ? 0u
                       : (1u << 15u);
     *differing |= canonical ? 0u : (1u << 16u);
+    s_rank_graph_invariant_microseconds[3] += engine_clock_microseconds() - canonical_started;
     return 1;
+}
+
+void rank_graph_invariant_microseconds_read(unsigned long long *microseconds)
+{
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = microseconds, .src = s_rank_graph_invariant_microseconds,
+               .bytes = sizeof(s_rank_graph_invariant_microseconds));
 }
 
 // a signed count written with its sign, then its name
@@ -4617,10 +4648,20 @@ static int rank_graph_connected(const RankGraph *graph)
     return rank_graph_parts(graph) == 1u;
 }
 
+// over the run, the second moves of two that pass the sift and their time in the test against the answer
+static unsigned long long s_rank_graph_two_tested;
+static unsigned long long s_rank_graph_two_test_microseconds;
+
 // 1 where the built graph settles, is whole and is the answer's graph
 static int rank_graph_move_answer(RankGraph *out)
 {
     return rank_graph_settled(out) && rank_graph_connected(out) && rank_graph_same(out, &s_rank_graph_answer);
+}
+
+void rank_graph_two_tests_read(unsigned long long *tested, unsigned long long *microseconds)
+{
+    *tested = s_rank_graph_two_tested;
+    *microseconds = s_rank_graph_two_test_microseconds;
 }
 
 // the atom of bond `bond` that is not `atom`
@@ -4747,7 +4788,16 @@ static int rank_graph_move_finished(RankGraph *out, RankGraphMoveSift *sift)
 {
     if (!s_rank_graph_move_first)
     {
-        return rank_graph_move_answer(out);
+        // a second move of two is a move whose sift has a mark of a first move under it
+        if (sift->base == 0u)
+        {
+            return rank_graph_move_answer(out);
+        }
+        const unsigned long long started = engine_clock_microseconds();
+        const int answer = rank_graph_move_answer(out);
+        s_rank_graph_two_tested += 1ULL;
+        s_rank_graph_two_test_microseconds += engine_clock_microseconds() - started;
+        return answer;
     }
     if (!rank_graph_settled(out))
     {

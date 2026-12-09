@@ -9,7 +9,10 @@ byte for byte.
 
     python casmi_rank.py validate TRAIN.parquet
     python casmi_rank.py test TRAIN.parquet TEST.parquet SUBMISSION.csv
+
+SUBMISSION.csv must be the current directory or a place in it.
 """
+import os
 import sys
 import time
 from bisect import bisect_left, bisect_right
@@ -157,16 +160,9 @@ def formula_read(text):
     return counts
 
 
-def adduct_read(text):
-    """An adduct such as [M+H]+, [2M+Na]+ or [M-H2O+H]+ as (molecules, charge, terms), or None where it does not
-    read. The terms are each symbol's signed count."""
-    length = len(text)
-    if length < 4 or text[0] != "[":
-        return None
-    molecules, at = count_read(text, length, 1)
-    if molecules is None or at >= length or text[at] != "M":
-        return None
-    at += 1
+def adduct_terms_read(text, at, length):
+    """The terms of an adduct from `at` to its "]", as (terms, the place of the "]"). The terms are each symbol's
+    signed count. None where a term does not read, or where no "]" ends the terms."""
     terms = {}
     while at < length and text[at] != "]":
         if text[at] == "+":
@@ -185,21 +181,52 @@ def adduct_read(text):
             return None
     if at >= length:
         return None
+    return terms, at
+
+
+def adduct_charge_read(text, at, length):
+    """The signed charge after the "]" at `at`, such as + or 2-. The sign is the last character of the text. None
+    where the charge does not read."""
     charge, at = count_read(text, length, at + 1)
     if charge is None or at + 1 != length:
         return None
     if text[at] == "-":
-        charge = -charge
-    elif text[at] != "+":
-        return None
+        return -charge
+    if text[at] == "+":
+        return charge
+    return None
+
+
+def adduct_terms_bounded(terms):
+    """True where each term's mass and each running sum of the terms stay inside MASS_LIMIT, as the driver
+    requires."""
     total = 0
     for symbol, count in terms.items():
         mass = MONOISOTOPE_FEMTODALTONS[symbol]
         if count != 0 and mass > MASS_LIMIT // abs(count):
-            return None
+            return False
         total += count * mass
         if abs(total) > MASS_LIMIT:
-            return None
+            return False
+    return True
+
+
+def adduct_read(text):
+    """An adduct such as [M+H]+, [2M+Na]+ or [M-H2O+H]+ as (molecules, charge, terms), or None where it does not
+    read. The terms are each symbol's signed count."""
+    length = len(text)
+    if length < 4 or text[0] != "[":
+        return None
+    molecules, at = count_read(text, length, 1)
+    if molecules is None or at >= length or text[at] != "M":
+        return None
+    read = adduct_terms_read(text, at + 1, length)
+    if read is None:
+        return None
+    terms, at = read
+    charge = adduct_charge_read(text, at, length)
+    if charge is None or not adduct_terms_bounded(terms):
+        return None
     return molecules, charge, terms
 
 
@@ -226,6 +253,19 @@ def items_of(first, items, picks):
     return places if items is None else items[places]
 
 
+def peaks_read(table, name, path, values):
+    """The flat values of the list column `name`, put onto `values` one array a chunk, and each row's count of them.
+    A ValueError where a value is absent."""
+    row_lengths = []
+    for chunk in table.column(name).chunks:
+        flat = chunk.flatten()
+        if flat.null_count != 0:
+            raise ValueError(f"a peak has no value: {name}, {path}")
+        values.append(flat.to_numpy())
+        row_lengths.append(pc.list_value_length(chunk).fill_null(0).to_numpy().astype(np.int64))
+    return np.concatenate(row_lengths)
+
+
 class SpectrumSet:
     """The spectra of every file, the train file first. Each spectrum's text ids, -1 where the row has none, its
     precursor, and its peaks' m/z and intensities. Spectrum s's peaks go from row_start[s] up to row_start[s + 1].
@@ -235,33 +275,7 @@ class SpectrumSet:
         precursors, lengths, mzs, intensities, texts = [], [], [], [], [[] for _ in TEXT_COLUMNS]
         self.file_spectra = []
         for path in paths:
-            names = pq.ParquetFile(path).schema_arrow.names
-            columns = [PRECURSOR_COLUMN, MZ_COLUMN, INTENSITY_COLUMN] + [n for n in TEXT_COLUMNS if n in names]
-            table = pq.read_table(path, columns=columns)
-            rows = table.num_rows
-            precursor = table.column(PRECURSOR_COLUMN)
-            if precursor.null_count != 0:
-                raise ValueError(f"a row has no precursor: {path}")
-            precursors.append(precursor.to_numpy())
-            mz_lengths = []
-            intensity_lengths = []
-            for name, values, row_lengths in ((MZ_COLUMN, mzs, mz_lengths),
-                                              (INTENSITY_COLUMN, intensities, intensity_lengths)):
-                for chunk in table.column(name).chunks:
-                    flat = chunk.flatten()
-                    if flat.null_count != 0:
-                        raise ValueError(f"a peak has no value: {name}, {path}")
-                    values.append(flat.to_numpy())
-                    row_lengths.append(pc.list_value_length(chunk).fill_null(0).to_numpy().astype(np.int64))
-            mz_lengths = np.concatenate(mz_lengths)
-            if not np.array_equal(mz_lengths, np.concatenate(intensity_lengths)):
-                raise ValueError(f"a row is not as many intensities as m/z: {path}")
-            lengths.append(mz_lengths)
-            for text, name in enumerate(TEXT_COLUMNS):
-                texts[text].append(table.column(name).cast(pa.large_string()).to_numpy(zero_copy_only=False)
-                                   if name in names else np.full(rows, None, dtype=object))
-            self.file_spectra.append(rows)
-            del table
+            self.file_read(path, precursors, lengths, (mzs, intensities), texts)
         self.spectra = sum(self.file_spectra)
         self.precursor = np.concatenate(precursors)
         self.mz = np.concatenate(mzs)
@@ -279,6 +293,28 @@ class SpectrumSet:
             self.strings.append([str(each) for each in strings])
         del texts
         self.bounds_checked()
+
+    def file_read(self, path, precursors, lengths, peak_values, texts):
+        """One file's precursors, peak counts, peaks and text columns, each put onto its list. peak_values is the
+        list of the m/z and the list of the intensities. A text column that the file does not hold gives None for
+        each row."""
+        mzs, intensities = peak_values
+        names = pq.ParquetFile(path).schema_arrow.names
+        columns = [PRECURSOR_COLUMN, MZ_COLUMN, INTENSITY_COLUMN] + [n for n in TEXT_COLUMNS if n in names]
+        table = pq.read_table(path, columns=columns)
+        rows = table.num_rows
+        precursor = table.column(PRECURSOR_COLUMN)
+        if precursor.null_count != 0:
+            raise ValueError(f"a row has no precursor: {path}")
+        precursors.append(precursor.to_numpy())
+        mz_lengths = peaks_read(table, MZ_COLUMN, path, mzs)
+        if not np.array_equal(mz_lengths, peaks_read(table, INTENSITY_COLUMN, path, intensities)):
+            raise ValueError(f"a row is not as many intensities as m/z: {path}")
+        lengths.append(mz_lengths)
+        for text, name in enumerate(TEXT_COLUMNS):
+            texts[text].append(table.column(name).cast(pa.large_string()).to_numpy(zero_copy_only=False)
+                               if name in names else np.full(rows, None, dtype=object))
+        self.file_spectra.append(rows)
 
     def bounds_checked(self):
         """Every value is 0 or above, and every precursor and m/z is below 2^53, as the driver requires."""
@@ -591,7 +627,6 @@ class Ranker:
 
 def validated(ranker):
     """Each answer's place in its molecule's list, and the MRR@25 in parts per million, floored."""
-    s = ranker.set
     places = [0] * (LIST_MAX + 1)
     unscored = 0
     for molecule, (listed, best, candidates) in enumerate(ranker.listed):
@@ -617,17 +652,27 @@ def gcd(one, other):
     return one
 
 
+def inside_current_directory(path):
+    """The path, resolved. A ValueError where the resolved path is not the current directory or a place in it."""
+    resolved = os.path.realpath(path)
+    base = os.path.realpath(os.getcwd())
+    if resolved != base and not resolved.startswith(base + os.sep):
+        raise ValueError(f"the path is out of the current directory: {path}")
+    return resolved
+
+
 def submitted(ranker, path):
     """The submission: each molecule's id, then its list's SMILES joined by ';', or C where it lists none. A
     structure's SMILES is that of its first reference spectrum that names one. A test molecule with no query of a
-    known mode follows, given C."""
+    known mode follows, given C. The path must be the current directory or a place in it."""
+    resolved = inside_current_directory(path)
     s = ranker.set
     named = np.nonzero(ranker.reference & (s.text[SMILES] >= 0))[0]
     keys, first = np.unique(s.text[KEY][named], return_index=True)
     smiles_of = dict(zip(keys.tolist(), s.text[SMILES][named[first]].tolist()))
     written = set()
     given_none = 0
-    with open(path, "w", encoding="utf-8", newline="") as out:
+    with open(resolved, "w", encoding="utf-8", newline="") as out:
         out.write("molecule_id,smiles\n")
         for molecule, (listed, _, _) in enumerate(ranker.listed):
             name = int(ranker.molecule_name[molecule])

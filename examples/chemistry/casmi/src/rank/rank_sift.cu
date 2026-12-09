@@ -2183,6 +2183,301 @@ static void rank_sift_changes_put(SimResults *results, RankGraphChange *changes,
 // in it. The cut of every neighbor goes first, on the device, and then each query's edits and list on the host. Each
 // line printed, and MRR@25 over every query. Each query's list into run->lists where it is not NULL. 0 where a cell,
 // the cut or the text of the lists failed
+// ---- the weight of a peak by its holders (W4) ----
+
+// The candidates of each query of the lists, and its answer, through the cut of the device, a batch of queries at a
+// time of at most RANK_SIFT_WEIGH_JOBS jobs. Each peak that some candidate explains weighs 1 over its holders: the
+// candidates whose fragments explain it, as an ion or as a loss. A candidate's weight is the sum over its peaks. With
+// L the least common multiple of the counts of holders, each weight is the whole sum of L over each peak's holders,
+// and so the weights compare as exact integers
+#define RANK_SIFT_WEIGH_JOBS 16384u
+#define RANK_SIFT_WEIGH_DOCUMENTS (RANK_GRAPH_POOL_MAX + 1u)
+
+// What the weight measures: the queries weighed and the jobs cut; the jobs whose query passed the peak bits and the
+// queries whose L passed the width; of the answers in the list, their count and their reciprocal places and firsts by
+// the list's order and by the weight; of the answers out of the list, their count, their reciprocal places by the
+// weight, and those first and in the first 25; the answers that explain more, as many and fewer peaks than their
+// query's first neighbor; and the time of the cut and of the weights
+typedef struct
+{
+    unsigned long long queries;
+    unsigned long long jobs;
+    unsigned long long peaks_past;
+    unsigned long long width_past;
+    unsigned long long listed;
+    unsigned long long listed_reciprocal[2];
+    unsigned long long listed_first[2];
+    unsigned long long unlisted;
+    unsigned long long unlisted_reciprocal;
+    unsigned long long unlisted_first;
+    unsigned long long unlisted_inside;
+    unsigned long long against_neighbor[3];
+    unsigned long long cut_microseconds;
+    unsigned long long weigh_microseconds;
+} RankSiftWeighed;
+
+// the holders of each peak of a query, the units L over each count of holders, and each document's weight
+static unsigned short s_rank_sift_holders[RANK_GRAPH_PEAK_BITS];
+static OriorExactInteger s_rank_sift_unit[RANK_SIFT_WEIGH_DOCUMENTS + 1u];
+static unsigned char s_rank_sift_unit_used[RANK_SIFT_WEIGH_DOCUMENTS + 1u];
+static OriorExactInteger s_rank_sift_weight[RANK_SIFT_WEIGH_DOCUMENTS];
+
+// the count of the set bits of a cut's peaks
+static unsigned int rank_sift_peaks_counted(const RankGraphVoted *voted)
+{
+    unsigned int count = 0u;
+    for (unsigned int word = 0u; word < RANK_GRAPH_PEAK_WORDS; word += 1u)
+    {
+        for (unsigned int bits = voted->peak_bits[word]; bits != 0u; bits &= bits - 1u)
+        {
+            count += 1u;
+        }
+    }
+    return count;
+}
+
+// The weights of the documents of one query: `documents` cuts from voted[0], over `peaks` peaks. 0 where L passes the
+// width
+static int rank_sift_weights_put(const RankGraphVoted *voted, unsigned int documents, unsigned int peaks)
+{
+    const unsigned int words = (peaks + 31u) / 32u;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rank_sift_holders, .bytes = sizeof(s_rank_sift_holders), .val = 0);
+    for (unsigned int document = 0u; document < documents; document += 1u)
+    {
+        for (unsigned int word = 0u; word < words; word += 1u)
+        {
+            for (unsigned int bits = voted[document].peak_bits[word]; bits != 0u; bits &= bits - 1u)
+            {
+                const unsigned int low = bits & (~bits + 1u);
+                unsigned int bit = 0u;
+                while ((low >> bit) != 1u)
+                {
+                    bit += 1u;
+                }
+                s_rank_sift_holders[(word * 32u) + bit] += 1u;
+            }
+        }
+    }
+    // L, the least common multiple of the counts of holders that a peak has
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = s_rank_sift_unit_used, .bytes = sizeof(s_rank_sift_unit_used), .val = 0);
+    for (unsigned int peak = 0u; peak < peaks; peak += 1u)
+    {
+        s_rank_sift_unit_used[s_rank_sift_holders[peak]] = 1u;
+    }
+    OriorExactInteger multiple;
+    orior_exact_from_i64(1LL, &multiple);
+    int fits = 1;
+    for (unsigned int holders = 2u; fits && (holders <= documents); holders += 1u)
+    {
+        if (!s_rank_sift_unit_used[holders])
+        {
+            continue;
+        }
+        OriorExactInteger count;
+        OriorExactInteger common;
+        orior_exact_from_i64((long long)holders, &count);
+        fits = (orior_exact_gcd(&multiple, &count, &common) == ORIOR_EXACT_OK) &&
+               (orior_exact_divide_exact(&count, &common, &count) == ORIOR_EXACT_OK) &&
+               (orior_exact_multiply(&multiple, &count, &multiple) == ORIOR_EXACT_OK);
+    }
+    for (unsigned int holders = 1u; fits && (holders <= documents); holders += 1u)
+    {
+        if (s_rank_sift_unit_used[holders])
+        {
+            OriorExactInteger count;
+            orior_exact_from_i64((long long)holders, &count);
+            fits = orior_exact_divide_exact(&multiple, &count, &s_rank_sift_unit[holders]) == ORIOR_EXACT_OK;
+        }
+    }
+    for (unsigned int document = 0u; fits && (document < documents); document += 1u)
+    {
+        OriorExactInteger *const weight = &s_rank_sift_weight[document];
+        orior_exact_zero(weight);
+        for (unsigned int word = 0u; fits && (word < words); word += 1u)
+        {
+            for (unsigned int bits = voted[document].peak_bits[word]; fits && (bits != 0u); bits &= bits - 1u)
+            {
+                const unsigned int low = bits & (~bits + 1u);
+                unsigned int bit = 0u;
+                while ((low >> bit) != 1u)
+                {
+                    bit += 1u;
+                }
+                fits = orior_exact_add(weight, &s_rank_sift_unit[s_rank_sift_holders[(word * 32u) + bit]], weight) ==
+                       ORIOR_EXACT_OK;
+            }
+        }
+    }
+    return fits;
+}
+
+// The answer's place among the documents by weight: 1 and the documents above it, and those of its weight before it in
+// the list where the answer is document `answer` of the list, or all of them where it is not
+static unsigned int rank_sift_weighed_place(unsigned int documents, unsigned int answer, int listed)
+{
+    unsigned int place = 1u;
+    for (unsigned int document = 0u; document < documents; document += 1u)
+    {
+        if (document == answer)
+        {
+            continue;
+        }
+        const int against = orior_exact_compare(&s_rank_sift_weight[document], &s_rank_sift_weight[answer]);
+        place += ((against > 0) || ((against == 0) && (!listed || (document < answer)))) ? 1u : 0u;
+    }
+    return place;
+}
+
+// The weights of the lists' candidates and the answers, into *out. `answer_list` holds each query's answer's place in
+// its list, RANK_ABSENT where the list does not hold it; `voted` and `jobs` are the cut of the neighbors, for each
+// query's first neighbor. 0 where a cell or the cut failed
+static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, const RankSiftOverlapRun *from,
+                                   RankSiftNeighbor *neighbors, const unsigned int *answer_list,
+                                   const RankGraphVoted *neighbor_voted, unsigned int neighbor_jobs,
+                                   RankSiftWeighed *out)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    RankGraphLists *const lists = run->lists;
+    const RankSet *const set = run->set;
+    RankGraphNeighbor *const job_neighbor =
+        (RankGraphNeighbor *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(RankGraphNeighbor), 1);
+    RankGraphVoted *const voted = (RankGraphVoted *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(RankGraphVoted), 1);
+    unsigned int *const mass_room =
+        (unsigned int *)rank_cell((unsigned long long)RANK_GRAPH_HOST_MASSES * from->limbs, sizeof(unsigned int), 1);
+    // each query of a batch, its first job and its candidates' count, and 1 where its answer has a job of its own
+    unsigned long long *const batch_query =
+        (unsigned long long *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(unsigned long long), 1);
+    unsigned int *const batch_first = (unsigned int *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const batch_count = (unsigned int *)rank_cell(RANK_SIFT_WEIGH_JOBS + 1ULL, sizeof(unsigned int), 1);
+    if (rank_cells_refused(results))
+    {
+        return 0;
+    }
+    void *const cells[] = {batch_count, batch_first, batch_query, mass_room, voted, job_neighbor};
+    const char *const list_bytes = platform_text_bytes(lists->smiles);
+    // each query's first neighbor's cut, for the answer's peaks against it
+    unsigned int neighbor_job = 0u;
+    int ok = 1;
+    unsigned long long each = 0ULL;
+    while (ok && (each < run->query_count))
+    {
+        // a batch: the queries whose candidates and answer fit the jobs
+        unsigned int jobs = 0u;
+        unsigned int batch = 0u;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = voted, .bytes = (size_t)RANK_SIFT_WEIGH_JOBS * sizeof(RankGraphVoted),
+                   .val = 0);
+        for (; each < run->query_count; each += 1ULL)
+        {
+            RankSiftNeighbor *const row = &neighbors[each * RANK_SIFT_NEIGHBORS];
+            const unsigned int count = lists->count[each];
+            const unsigned int spectrum = run->query[each];
+            const unsigned int answer_id = set->text[RANK_SMILES][spectrum];
+            if (!rank_sift_graph_taken(from, row, each) || (count == 0u) || (answer_id == RANK_ABSENT))
+            {
+                continue;
+            }
+            if ((jobs + count + 1u) > RANK_SIFT_WEIGH_JOBS)
+            {
+                break;
+            }
+            batch_query[batch] = each;
+            batch_first[batch] = jobs;
+            batch_count[batch] = count;
+            batch += 1u;
+            for (unsigned int candidate = 0u; candidate <= count; candidate += 1u)
+            {
+                RankGraphNeighbor *const job = &job_neighbor[jobs];
+                rank_sift_query_neighbor(run, from, each, mass_room, job);
+                if (candidate < count)
+                {
+                    const char *const smiles =
+                        &list_bytes[lists->offset[(each * RANK_GRAPH_POOL_MAX) + candidate]];
+                    job->smiles = smiles;
+                    // a SMILES of the list is below RANK_GRAPH_SMILES_BYTES and ends at its terminator
+                    job->smiles_length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = smiles,
+                                                                  .cap = RANK_GRAPH_SMILES_BYTES);
+                }
+                else
+                {
+                    job->smiles = rank_sift_text(set, RANK_SMILES, answer_id, &job->smiles_length);
+                }
+                // the query's number is below 2^32, as the run's records count them
+                voted[jobs].query = (unsigned int)each;
+                jobs += 1u;
+            }
+        }
+        if (jobs == 0u)
+        {
+            break;
+        }
+        unsigned long long pair_microseconds = 0ULL;
+        ok = rank_graph_cut(results, job_neighbor, voted, jobs, &out->cut_microseconds, &pair_microseconds);
+        out->jobs += jobs;
+        const unsigned long long weigh_started = engine_clock_microseconds();
+        for (unsigned int at = 0u; ok && (at < batch); at += 1u)
+        {
+            const unsigned long long query = batch_query[at];
+            const RankGraphVoted *const first_voted = &voted[batch_first[at]];
+            const unsigned int count = batch_count[at];
+            const unsigned int listed_place = answer_list[query];
+            const int listed = listed_place != RANK_ABSENT;
+            // the documents: the candidates, and the answer's own cut where the list does not hold it
+            const unsigned int documents = count + (listed ? 0u : 1u);
+            const unsigned int answer = listed ? listed_place : count;
+            const unsigned int peaks = job_neighbor[batch_first[at]].peaks;
+            out->queries += 1ULL;
+            if (first_voted[0].peaks_past)
+            {
+                out->peaks_past += (unsigned long long)count + 1ULL;
+                continue;
+            }
+            if (!rank_sift_weights_put(first_voted, documents, peaks))
+            {
+                out->width_past += 1ULL;
+                continue;
+            }
+            const unsigned int place = rank_sift_weighed_place(documents, answer, listed);
+            const unsigned long long reciprocal = (place <= RANK_LIST_MAX) ? (RANK_SIFT_PICO / place) : 0ULL;
+            if (listed)
+            {
+                const unsigned int list_place = listed_place + 1u;
+                out->listed += 1ULL;
+                out->listed_reciprocal[0] += (list_place <= RANK_LIST_MAX) ? (RANK_SIFT_PICO / list_place) : 0ULL;
+                out->listed_reciprocal[1] += reciprocal;
+                out->listed_first[0] += (list_place == 1u) ? 1ULL : 0ULL;
+                out->listed_first[1] += (place == 1u) ? 1ULL : 0ULL;
+            }
+            else
+            {
+                out->unlisted += 1ULL;
+                out->unlisted_reciprocal += reciprocal;
+                out->unlisted_first += (place == 1u) ? 1ULL : 0ULL;
+                out->unlisted_inside += (place <= RANK_LIST_MAX) ? 1ULL : 0ULL;
+            }
+            // the answer's explained peaks against its query's first neighbor's
+            while ((neighbor_job < neighbor_jobs) && (neighbor_voted[neighbor_job].query < query))
+            {
+                neighbor_job += 1u;
+            }
+            if ((neighbor_job < neighbor_jobs) && (neighbor_voted[neighbor_job].query == query) &&
+                !neighbor_voted[neighbor_job].peaks_past)
+            {
+                const unsigned int answer_peaks = rank_sift_peaks_counted(&first_voted[count]);
+                const unsigned int neighbor_peaks = rank_sift_peaks_counted(&neighbor_voted[neighbor_job]);
+                out->against_neighbor[(answer_peaks > neighbor_peaks) ? 0u
+                                                                       : ((answer_peaks == neighbor_peaks) ? 1u : 2u)] +=
+                    1ULL;
+            }
+        }
+        out->weigh_microseconds += engine_clock_microseconds() - weigh_started;
+    }
+    for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(cells) / sizeof(cells[0])); cell += 1u)
+    {
+        rank_cell_released(cells[cell]);
+    }
+    return ok;
+}
+
 static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const RankSiftOverlapRun *from,
                            RankSiftNeighbor *neighbors, unsigned long long *spread, unsigned long long *spread_room)
 {
@@ -2203,6 +2498,8 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         (RankGraphChange *)rank_cell(run->query_count + 1ULL, sizeof(RankGraphChange), 1);
     RankGraphChange *const change_room =
         (RankGraphChange *)rank_cell(run->query_count + 1ULL, sizeof(RankGraphChange), 1);
+    // each query's answer's place in its list, RANK_ABSENT where the list does not hold it
+    unsigned int *const answer_list = (unsigned int *)rank_cell(run->query_count + 1ULL, sizeof(unsigned int), 1);
     if (rank_cells_refused(results))
     {
         return 0;
@@ -2212,6 +2509,8 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     unsigned long long moved[RANK_GRAPH_MOVE_KINDS + 1u];
     unsigned long long two_moved[5] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long two_opened = 0ULL;
+    // the time over the lost answers of the one-move test, the invariants and the two-move search
+    unsigned long long lost_microseconds[3] = {0ULL, 0ULL, 0ULL};
     EMBED_CALL(memor.set, MemoriaCfg, .dst = moved, .bytes = sizeof(moved), .val = 0);
     // the leftovers' table, a text on the movable tier as it grows over the queries, and its rows
     PlatformText leftovers;
@@ -2259,6 +2558,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     {
         platform_text_ended(&unseparated);
         platform_text_ended(&leftovers);
+        rank_cell_released(answer_list);
         rank_cell_released(change_room);
         rank_cell_released(changes);
         rank_cell_released(mass_room);
@@ -2281,7 +2581,6 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     unsigned long long weighted_reciprocal[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long weighted_first[4] = {0ULL, 0ULL, 0ULL, 0ULL};
     unsigned long long canon_refused = 0ULL;
-    unsigned long long canon_disagreed = 0ULL;
     unsigned long long weight_past = 0ULL;
     unsigned long long stayed_peaks = 0ULL;
     unsigned long long moved_peaks = 0ULL;
@@ -2341,6 +2640,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         const unsigned long long written_started = engine_clock_microseconds();
         // The list takes the candidates of at most one edit. Those of two come after them, and in the molecule's list
         // they push down the structures that the matching list gives
+        answer_list[each] = RANK_ABSENT;
         for (unsigned int place = 0u; (lists != NULL) && (place < kept); place += 1u)
         {
             unsigned int length = 0u;
@@ -2348,6 +2648,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
             {
                 continue;
             }
+            answer_list[each] = ((place + 1u) == found.answer_place) ? lists->count[each] : answer_list[each];
             lists->offset[(each * RANK_GRAPH_POOL_MAX) + lists->count[each]] = platform_text_size(lists->smiles);
             lists_whole = lists_whole && (mmgr_line_put_n(&lists->smiles->line, written, (size_t)length + 1u) ==
                                           ((size_t)length + 1u));
@@ -2384,7 +2685,9 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
             mmgr_line_put_n(&results->line, key, key_length);
             rank_line_decimal(results, ": reach ", found.answer_reach);
             rank_line_decimal(results, ", neighbor ", changes[change_count].neighbor + 1u);
+            const unsigned long long moves_started = engine_clock_microseconds();
             const unsigned int moves = rank_graph_moves_reached();
+            lost_microseconds[0] += engine_clock_microseconds() - moves_started;
             for (unsigned int kind = 0u; kind < RANK_GRAPH_MOVE_KINDS; kind += 1u)
             {
                 if ((moves >> kind) & 1u)
@@ -2402,7 +2705,10 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
             // over those of one shape too
             unsigned int differing = 0u;
             unsigned int round = 0u;
-            if (rank_graph_invariants_compared(&differing, &round))
+            const unsigned long long invariants_started = engine_clock_microseconds();
+            const int invariants_read = rank_graph_invariants_compared(&differing, &round);
+            lost_microseconds[1] += engine_clock_microseconds() - invariants_started;
+            if (invariants_read)
             {
                 int shape_same = 1;
                 for (unsigned int count = 0u; count < RANK_GRAPH_CHANGE_WORDS; count += 1u)
@@ -2432,7 +2738,9 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
             }
             // A leftover, which no move makes in one step, goes to the search of two moves of M1 and M2
             unsigned long long opened = 0ULL;
+            const unsigned long long two_started = engine_clock_microseconds();
             const unsigned int two = (moves == 0u) ? rank_graph_two_moves_reached(&opened) : 0u;
+            lost_microseconds[2] += engine_clock_microseconds() - two_started;
             for (unsigned int pair = 0u; pair < 4u; pair += 1u)
             {
                 two_moved[pair] += ((two >> pair) & 1u) ? 1ULL : 0ULL;
@@ -2486,7 +2794,6 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
             weighted_first[kind] += (weighted == 1u) ? 1ULL : 0ULL;
         }
         canon_refused += found.canon_refused;
-        canon_disagreed += found.canon_disagreed;
         weight_past += found.weight_past;
         spread[spread_count] = found.candidates;
         spread_count += 1ULL;
@@ -2558,6 +2865,22 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     rank_line_decimal(results, ", some pair ", two_moved[4]);
     rank_line_decimal(results, "; first moves inside the bound ", two_opened);
     rank_line_end(results);
+    unsigned long long invariant_microseconds[4];
+    rank_graph_invariant_microseconds_read(invariant_microseconds);
+    rank_line_decimal(results, "  graph: time over the lost answers, one move ", lost_microseconds[0]);
+    rank_line_decimal(results, " us, invariants ", lost_microseconds[1]);
+    rank_line_decimal(results, " us (tables ", invariant_microseconds[0]);
+    rank_line_decimal(results, ", polynomials ", invariant_microseconds[1]);
+    rank_line_decimal(results, ", colour round ", invariant_microseconds[2]);
+    rank_line_decimal(results, ", canonical ", invariant_microseconds[3]);
+    rank_line_decimal(results, "), two moves ", lost_microseconds[2]);
+    unsigned long long two_tested = 0ULL;
+    unsigned long long two_test_microseconds = 0ULL;
+    rank_graph_two_tests_read(&two_tested, &two_test_microseconds);
+    rank_line_decimal(results, " us (second moves tested against the answer ", two_tested);
+    rank_line_decimal(results, ", in ", two_test_microseconds);
+    mmgr_line_put(&results->line, " us)");
+    rank_line_end(results);
     rank_line_decimal(results, "  graph: leftovers, which no move makes in one step, key | neighbor | answer | change: ",
                       leftover_count);
     rank_line_end(results);
@@ -2609,7 +2932,6 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     rank_line_decimal(results, " ", weighted_first[3]);
     rank_line_end(results);
     rank_line_decimal(results, "  graph: canonical searches past their bound ", canon_refused);
-    rank_line_decimal(results, ", pairs whose canonical verdict differs from the full test ", canon_disagreed);
     rank_line_decimal(results, ", fractions past the width ", weight_past);
     rank_line_end(results);
     if (!lists_whole)
@@ -2617,12 +2939,51 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         mmgr_line_put(&results->line, "  graph: the text of the lists refused a SMILES");
         rank_line_end(results);
     }
+    // the weight of each candidate by the holders of its peaks, where the lists hold the candidates
+    RankSiftWeighed weighed;
+    const int weighed_whole =
+        (lists != NULL) && lists_whole &&
+        rank_sift_graph_weighed(results, run, from, neighbors, answer_list, voted, jobs, &weighed);
+    if (weighed_whole)
+    {
+        rank_line_decimal(results, "  graph: peaks weighed by their holders, queries ", weighed.queries);
+        rank_line_decimal(results, ", cuts ", weighed.jobs);
+        rank_line_decimal(results, ", cuts past the peak bits ", weighed.peaks_past);
+        rank_line_decimal(results, ", queries past the width ", weighed.width_past);
+        rank_line_decimal(results, "; cut ", weighed.cut_microseconds);
+        rank_line_decimal(results, " us, weights ", weighed.weigh_microseconds);
+        mmgr_line_put(&results->line, " us");
+        rank_line_end(results);
+        rank_line_decimal(results, "  graph: answers in the list ", weighed.listed);
+        rank_line_decimal(results, ", MRR@25 ppm by the list ",
+                          (weighed.listed != 0ULL) ? ((weighed.listed_reciprocal[0] / weighed.listed) / 1000000ULL)
+                                                   : 0ULL);
+        rank_line_decimal(results, ", by the weight ",
+                          (weighed.listed != 0ULL) ? ((weighed.listed_reciprocal[1] / weighed.listed) / 1000000ULL)
+                                                   : 0ULL);
+        rank_line_decimal(results, "; first by the list ", weighed.listed_first[0]);
+        rank_line_decimal(results, ", by the weight ", weighed.listed_first[1]);
+        rank_line_end(results);
+        rank_line_decimal(results, "  graph: answers out of the list ", weighed.unlisted);
+        rank_line_decimal(results, ", MRR@25 ppm by the weight among the list ",
+                          (weighed.unlisted != 0ULL) ? ((weighed.unlisted_reciprocal / weighed.unlisted) / 1000000ULL)
+                                                     : 0ULL);
+        rank_line_decimal(results, "; first ", weighed.unlisted_first);
+        rank_line_decimal(results, ", in the first 25 ", weighed.unlisted_inside);
+        rank_line_end(results);
+        rank_line_decimal(results, "  graph: answers that explain more peaks than their first neighbor ",
+                          weighed.against_neighbor[0]);
+        rank_line_decimal(results, ", as many ", weighed.against_neighbor[1]);
+        rank_line_decimal(results, ", fewer ", weighed.against_neighbor[2]);
+        rank_line_end(results);
+    }
+    rank_cell_released(answer_list);
     rank_cell_released(change_room);
     rank_cell_released(changes);
     rank_cell_released(mass_room);
     rank_cell_released(voted);
     rank_cell_released(job_neighbor);
-    return lists_whole;
+    return lists_whole && ((lists == NULL) || weighed_whole);
 }
 
 // The first piece read again on the host. Each lane's ends come from the exact reader, then the lit test and the drop
