@@ -40,7 +40,9 @@ The tessera daemon must be running. The driver submits one job to it and declare
 
 ## The memory
 
-The driver takes its memory through MMgr, as the tiers of the platform give it. The set that the run reads once is on the persistent tier for the life of the process. A table of a stage is one cell at a count known before it fills, on the temporary tier, and the stage gives it back newest first. A list that grows by the device's verdicts and outlasts its stage is a text on the movable tier. The run reads it through a copy on the temporary tier. Each device cell is on the temporary tier of the device pool, taken once at its bound, and goes back newest first. A reference spectrum whose lanes pass the chunk of the match runs alone, in slices of the query's peaks.
+The driver takes its memory through MMgr, as the tiers of the platform give it. The set that the run reads once is on the persistent tier for the life of the process. A table of a stage is one cell at a count known before it fills, on the temporary tier. The stage gives it back newest first. A list that grows by the device's verdicts and outlasts its stage is a text on the movable tier. The run reads it through a copy on the temporary tier.
+
+Each device cell is on the temporary tier of the device pool, taken once at its bound, and goes back newest first. A reference spectrum whose lanes pass the chunk of the match runs alone, in slices of the query's peaks.
 
 ## The algorithm
 

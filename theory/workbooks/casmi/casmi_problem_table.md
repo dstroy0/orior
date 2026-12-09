@@ -5,7 +5,7 @@
 
 ## The problem
 
-CASMI 2026 on Kaggle gives the tandem mass spectrum of each query molecule and asks for up to 25 structures of it, written as SMILES. A molecule is scored on its InChIKey14, the first fourteen characters of its InChIKey, which name the skeleton. The score is the mean reciprocal rank at 25 (MRR@25): a molecule whose true skeleton is the r-th distinct skeleton in its list of 25 earns 1/r, and 0 where none of the 25 matches. The run's score is the mean over the query molecules, reported here in parts per million, floored.
+CASMI 2026 on Kaggle gives the tandem mass spectrum of each query molecule and asks for up to 25 structures of it, written as SMILES. A molecule is scored on its InChIKey14, the first fourteen characters of its InChIKey, which name the skeleton. The score is the mean reciprocal rank at 25 (MRR@25). A molecule whose true skeleton is the r-th distinct skeleton in its list of 25 earns 1/r, and 0 where none of the 25 matches. The run's score is the mean over the query molecules, reported here in parts per million, floored.
 
 The competition takes a submission only from a Kaggle notebook, with no internet and at most 9 h of run time. The `test.parquet` given is rows of the train file; Kaggle puts the hidden test in its place as it runs the notebook. The hidden test is about 1,500 spectra of about 400 molecules, 1 to 16 spectra a molecule, all from a Bruker timsTOF, each under one of ten adducts: `[M+H]+`, `[M+NH4]+`, `[M-H2O+H]+`, `[M-2H2O+H]+`, `[M+Na]+`, `[M+K]+`, `[M-H]-`, `[M-H2O-H]-`, `[M+CH2O2-H]-`, `[M+Cl]-`. Each molecule is in one of three classes, and the competition does not give the share of each:
 
@@ -17,7 +17,7 @@ The competition takes a submission only from a Kaggle notebook, with no internet
 
 The driver is the reference, run on the device as a job on the tessera daemon, and every measurement here is its. The notebook Kaggle runs is a Python form of the same algorithm. A validate on the train file reads class 1 alone: an answer of class 2 or 3 has no reference spectrum, and the ranker never lists it.
 
-A spectrum is a set of peaks, each a mass-to-charge value (m/z) and an intensity. The train file holds reference spectra whose structure is known; the test file holds the query spectra. A query's candidates are the known structures whose molecular formula fits the query's precursor mass under its adduct and ionization mode, and a candidate is ranked by how near its reference spectra are to the query's spectrum.
+A spectrum is a set of peaks, each a mass-to-charge value (m/z) and an intensity. The train file holds reference spectra whose structure is known; the test file holds the query spectra. A query's candidates are the known structures whose molecular formula fits the query's precursor mass under its adduct and ionization mode. A candidate is ranked by how near its reference spectra are to the query's spectrum.
 
 Everything is exact. Every value read from a file is read as the bits the file stores it in, and no number is chosen or rounded. Every verdict is a sign the device returned from an integer, and the ranking is an order of exact integers.
 
@@ -83,7 +83,7 @@ What the program wants next to raise MRR@25, in the order the measurements say. 
 
 ### W6, stage by stage
 
-Each stage reads the query's spectra through physics and chemistry. The train file is the oracle: a stage asks it a question about a mass or a formula, and takes the exact count it gives back. No train structure is a candidate because the train file holds it. The validate of W6 is W1's: the oracle does not hold the answer's structure, as it does not hold the hidden test's.
+Each stage reads the query's spectra through physics and chemistry. The train file is the oracle. A stage asks it a question about a mass or a formula, and takes the exact count it gives back. No train structure is a candidate because the train file holds it. The validate of W6 is W1's: the oracle does not hold the answer's structure, as it does not hold the hidden test's.
 
 | stage | what it does | the physics and chemistry it answers to | what it asks the oracle | status |
 |---|---|---|---|---|
@@ -116,11 +116,11 @@ A zero is m = 0 at E = 1075, denominator 1. The ranker reads m and E from the st
 
 ### The m/z and the denominator
 
-A peak's m/z is m · 2^(E − 1075). Its denominator is 2^(1075 − E), computed in a program as `exact_record_two_to(difference(1075, E), two_bits)`, with two_bits the bit length of the largest 1075 − E on the data (59 on the slice, 63 on the full train).
+A peak's m/z is m · 2^(E − 1075). Its denominator is 2^(1075 − E), computed in a program as `exact_record_two_to(difference(1075, E), two_bits)`. The bit length of the largest 1075 − E on the data is two_bits (59 on the slice, 63 on the full train).
 
 ### The intensity on its row's least power of two
 
-Each intensity in a row is m · 2^s, s its exponent above the row's least nonzero exponent. The row's common power of two cancels in the cosine: it is dropped and only s is retained. shift_bits holds the largest s (28 on the slice, 41 on the full train).
+Each intensity in a row is m · 2^s, s its exponent above the row's least nonzero exponent. The row's common power of two cancels in the cosine. It is dropped and only s is retained. shift_bits holds the largest s (28 on the slice, 41 on the full train).
 
 ### The match weight and the norm
 
@@ -148,7 +148,7 @@ A candidate structure's score is the largest cos² over its reference spectra; a
 
 ### The masses of the sift and the graph stage
 
-A mass is a two's complement integer of n limbs of 32 bits, the lowest limb first (`src/rank/rank_mass.h`). n is the limbs of the wider of the bound program's two range fields, and one limb more, at least 5: a mass of 64 bits times a count of 64 bits is 128 bits, a sum over a formula's elements adds fewer than 32, and the sign takes one. The range fields of the full train are 235 and 232 bits, and n is 9. No mass is clamped, and a run of any n holds. A kernel built for each n from 5 to 16 keeps each thread's masses in registers; a wider n takes a kernel that reads n at run time.
+A mass is a two's complement integer of n limbs of 32 bits, the lowest limb first (`src/rank/rank_mass.h`). n is the limbs of the wider of the bound program's two range fields, and one limb more, at least 5: a mass of 64 bits times a count of 64 bits is 128 bits, a sum over a formula's elements adds fewer than 32, and the sign takes one. The range fields of the full train are 235 and 232 bits, and n is 9. No mass is clamped, and a run of any n holds. A kernel built for each n from 5 to 16 keeps each thread's masses in registers. A wider n takes a kernel that reads n at run time.
 
 **Measured** on `train.parquet`: the overlap, `unseen` and `validate` of 9 limbs give the lists of 64-bit masses, lane for lane. The cut of the graph stage takes 0.49 µs a fragment with a kernel built for 9 limbs, 0.86 µs with n read at run time, and 0.23 µs with 64-bit masses.
 
