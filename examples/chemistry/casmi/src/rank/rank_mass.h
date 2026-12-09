@@ -221,8 +221,8 @@ static inline unsigned int rank_mass_limbs(RankField least, RankField most)
 
 // value / divisor rounded down, or rounded up where `up` is 1, into out. The divisor is above 0 and below 2^63. The
 // division takes the magnitude a bit at a time from the top, and the rest stays below the divisor
-static inline void rank_mass_quotient(const unsigned int *value, long long divisor, int up, unsigned int *out,
-                                      unsigned int limbs)
+EMBED_HOST_DEVICE static inline void rank_mass_quotient(const unsigned int *value, long long divisor, int up,
+                                                        unsigned int *out, unsigned int limbs)
 {
     const int negative = rank_mass_negative(value, limbs);
     if (negative)

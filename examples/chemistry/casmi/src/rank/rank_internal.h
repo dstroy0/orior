@@ -340,6 +340,7 @@ typedef struct
     const CasmiFormula *formula;
     unsigned long long formula_count;
     const unsigned int *formula_text_of_structure;
+    const unsigned int *formula_of_structure;
     const unsigned int *inside;
     const unsigned long long *inside_first;
     const unsigned long long *inside_count;
@@ -416,6 +417,10 @@ typedef struct
     unsigned int answer_reach;
     unsigned int paired;
     unsigned int answer_paired;
+    unsigned int answer_weighted[4];
+    unsigned int canon_refused;
+    unsigned int canon_disagreed;
+    unsigned int weight_past;
     unsigned long long edit_microseconds;
     unsigned long long close_microseconds;
 } RankGraphFound;
@@ -481,6 +486,55 @@ int rank_graph_candidate_smiles(unsigned int place, char *bytes, unsigned int *l
 
 // the count of edits of the candidate at `place` from 0, 0 to 2
 unsigned int rank_graph_candidate_edits(unsigned int place);
+
+// The change from a neighbor to the answer: the answer's count less the neighbor's, first for each element of the
+// formula with the hydrogens, then for each count of the graph's shape. The shape counts the atoms by element and
+// hydrogens, the aromatic atoms, the bonds by order, the atoms by element and degree, the cycle rank, and the bonds by
+// pair of elements and order. The neighbor's place, and the queries of the change
+#define RANK_GRAPH_CHANGE_WORDS 1468u
+
+typedef struct
+{
+    int count[RANK_GRAPH_CHANGE_WORDS];
+    unsigned int neighbor;
+    unsigned int queries;
+} RankGraphChange;
+
+// The answer of the last close against the nearest neighbor of its query: the least formula change, then the least
+// shape change, each summed over the absolute counts. 0 where the answer did not read or no neighbor read
+int rank_graph_change_read(RankGraphChange *change);
+
+// a change written into `line`: each element's signed count, then '|', then each shape count that is not 0
+void rank_graph_change_put(VerbaLinea *line, const RankGraphChange *change);
+
+// The moves that keep each atom's valence, a bit each: M1 moves a bond from one atom to another, M2 moves a hydrogen
+// over a double bond, M3 trades a double bond for a ring bond, M4 bonds two atoms, M5 breaks a single bond, and M6
+// puts another element at an atom
+#define RANK_GRAPH_MOVE_KINDS 6u
+
+// The invariants that the answer of the last read change is set against its nearest neighbor by, where the two share
+// a formula: degrees, Zagreb sums, distances, eccentricities, distance degrees, shortest cycles, blocks, the
+// polynomials of the adjacency and the Laplacian, spanning trees, the Kirchhoff index, the polynomial of the bond
+// orders, element distances, the colour refinement, the polynomial of the signless Laplacian, the canonical
+// certificate, and the searches past their bound
+#define RANK_GRAPH_INVARIANTS 17u
+
+// the name of invariant `invariant`, below RANK_GRAPH_INVARIANTS
+const char *rank_graph_invariant_name(unsigned int invariant);
+
+// Bit k of *differing for each invariant k that differs between the answer and its nearest neighbor, and into *round
+// the colour refinement's first round that tells them apart, 0 where none does. 0 where the two do not share a
+// formula or no answer read
+int rank_graph_invariants_compared(unsigned int *differing, unsigned int *round);
+
+// The search of two moves of M1 and M2 from each neighbor of the last close, the first at the least atom of its orbit
+// and inside the bound of what one move changes. Bit 2 a + b where a first move of kind a and a second of kind b make
+// the answer, 0 for M1 and 1 for M2; 0 where none do. The first moves that passed the bound into *opened
+unsigned int rank_graph_two_moves_reached(unsigned long long *opened);
+
+// The moves that make the answer of the last close from one of its query's neighbors in one step, bit k for move
+// M(k + 1). Only a move whose change of formula and shape is the answer's change from that neighbor is built
+unsigned int rank_graph_moves_reached(void);
 
 // A molecule's pool: the structures of its lists, each graph once. A structure in the matching list comes from the
 // ranker, and a candidate from the graph stage of one of the molecule's queries, at its place in that query's list

@@ -1495,6 +1495,7 @@ int rank_run(SimResults *results, int count, char **arguments)
                                       formula,
                                       formula_count,
                                       formula_text_of_structure,
+                                      formula_of_structure,
                                       sift_inside,
                                       inside_first,
                                       inside_count,

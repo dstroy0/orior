@@ -101,12 +101,12 @@ typedef struct
 // ---- host integers ----
 
 // the larger and the smaller of two counts
-static long long rank_sift_larger(long long one, long long other)
+EMBED_HOST_DEVICE static long long rank_sift_larger(long long one, long long other)
 {
     return (one > other) ? one : other;
 }
 
-static long long rank_sift_smaller(long long one, long long other)
+EMBED_HOST_DEVICE static long long rank_sift_smaller(long long one, long long other)
 {
     return (one < other) ? one : other;
 }
@@ -184,9 +184,10 @@ static int rank_sift_counts_added(const RankSiftTable *table, const CasmiFormula
 }
 
 // signed counts as a formula; 0 where a count is below 0 or above 2^31
-static int rank_sift_counts_of(const long long *count, RankSiftCounts *out)
+EMBED_HOST_DEVICE static int rank_sift_counts_of(const long long *count, RankSiftCounts *out)
 {
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+    const RankSiftCounts cleared = {0u, {0u}};
+    *out = cleared;
     for (unsigned int element = 0u; element < RANK_SIFT_ELEMENTS; element += 1u)
     {
         if ((count[element] < 0LL) || (count[element] > (1LL << 31)))
@@ -215,20 +216,47 @@ static void rank_sift_mass(const RankSiftTable *table, const RankSiftCounts *cou
     }
 }
 
+// the least and the highest valence of each element, as the walks read them on the host and on the device
+typedef struct
+{
+    unsigned int least[RANK_SIFT_ELEMENTS];
+    unsigned int most[RANK_SIFT_ELEMENTS];
+} RankSiftValences;
+
+static void rank_sift_valences_read(RankSiftValences *out)
+{
+    for (unsigned int element = 0u; element < RANK_SIFT_ELEMENTS; element += 1u)
+    {
+        out->least[element] = s_rank_sift_valence[element].least;
+        out->most[element] = s_rank_sift_valence[element].most;
+    }
+}
+
 // The two valence conditions of a closed-shell molecule. The least valences sum to an even count. The highest
 // valences reach 2 (atoms - 1), the bonds of a tree over the atoms
-static int rank_sift_valence_passed(const RankSiftCounts *counts)
+EMBED_HOST_DEVICE static int rank_sift_valence_passed(const RankSiftCounts *counts, const RankSiftValences *valence)
 {
     unsigned long long least = 0ULL;
     unsigned long long most = 0ULL;
     unsigned long long atoms = 0ULL;
     for (unsigned int element = 0u; element < RANK_SIFT_ELEMENTS; element += 1u)
     {
-        least += (unsigned long long)counts->count[element] * s_rank_sift_valence[element].least;
-        most += (unsigned long long)counts->count[element] * s_rank_sift_valence[element].most;
+        least += (unsigned long long)counts->count[element] * valence->least[element];
+        most += (unsigned long long)counts->count[element] * valence->most[element];
         atoms += counts->count[element];
     }
     return ((least % 2ULL) == 0ULL) && ((most + 2ULL) >= (2ULL * atoms));
+}
+
+// 1 where two formulas hold the same counts
+EMBED_HOST_DEVICE static int rank_sift_counts_equal(const RankSiftCounts *one, const RankSiftCounts *other)
+{
+    int equal = one->mask == other->mask;
+    for (unsigned int element = 0u; equal && (element < RANK_SIFT_ELEMENTS); element += 1u)
+    {
+        equal = one->count[element] == other->count[element];
+    }
+    return equal;
 }
 
 static int rank_sift_same(const RankSiftCounts *one, const RankSiftCounts *other)
@@ -244,6 +272,14 @@ static int rank_sift_mask_order(const void *left, const void *right)
     return (one < other) ? -1 : ((one > other) ? 1 : 0);
 }
 
+// the order of two keys of 64 bits, for memor.sort
+static int rank_sift_key_order(const void *left, const void *right)
+{
+    const unsigned long long one = *(const unsigned long long *)left;
+    const unsigned long long other = *(const unsigned long long *)right;
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
 // ---- the sift ----
 
 // The masses of a walk's room: the mass grown at each level of the elements, then the element's mass, the mass with
@@ -256,9 +292,10 @@ static int rank_sift_mask_order(const void *left, const void *right)
 // The counts of hydrogen that put a formula of mass `grown` with them inside [low, high]: from the larger of `least`
 // and the least count that reaches `low`, to the smaller of `most` and the most count that stays at `high` or below.
 // 1 where the counts are not empty, and the two ends into *from and *to. Room holds three masses
-static int rank_sift_hydrogen_span(const unsigned int *low, const unsigned int *high, const unsigned int *grown,
-                                   long long hydrogen, long long least, long long most, unsigned int *room,
-                                   unsigned int limbs, long long *from, long long *to)
+EMBED_HOST_DEVICE static int rank_sift_hydrogen_span(const unsigned int *low, const unsigned int *high,
+                                                     const unsigned int *grown, long long hydrogen, long long least,
+                                                     long long most, unsigned int *room, unsigned int limbs,
+                                                     long long *from, long long *to)
 {
     unsigned int *const lower = room;
     unsigned int *const upper = &room[limbs];
@@ -282,11 +319,13 @@ static int rank_sift_hydrogen_span(const unsigned int *low, const unsigned int *
 }
 
 // One element set's formulas of mass inside [low, high]. Each element of the set from 1 to its most, carbon and
-// hydrogen last, hydrogen solved from the mass. `visit` takes each formula that passes valence. The room holds
-// RANK_SIFT_WALK_MASSES masses
+// hydrogen last, hydrogen solved from the mass. Each formula that passes valence is counted, and put at out[used]
+// where `out` is not NULL. answer_at takes the count before the formula that equals `answer`, where it is not NULL.
+// The room holds RANK_SIFT_WALK_MASSES masses
 typedef struct
 {
-    const RankSiftTable *table;
+    const long long *mass;
+    const RankSiftValences *valence;
     unsigned int other[RANK_SIFT_ELEMENTS];
     unsigned int others;
     const unsigned int *most;
@@ -294,33 +333,42 @@ typedef struct
     const unsigned int *high;
     unsigned int *room;
     unsigned int limbs;
-    void (*visit)(void *context, const RankSiftCounts *counts);
-    void *context;
+    const RankSiftCounts *answer;
+    RankSiftCounts *out;
+    unsigned long long used;
+    unsigned long long answer_at;
 } RankSiftWalk;
 
-static void rank_sift_hydrogens(const RankSiftWalk *walk, const unsigned int *mass, RankSiftCounts *counts)
+EMBED_HOST_DEVICE static void rank_sift_hydrogens(RankSiftWalk *walk, const unsigned int *mass,
+                                                  RankSiftCounts *counts)
 {
     const unsigned int limbs = walk->limbs;
     unsigned int *const each = &walk->room[RANK_SIFT_WALK_EACH * limbs];
     unsigned int *const grown = &walk->room[RANK_SIFT_WALK_GROWN * limbs];
-    rank_mass_of(walk->table->mass[RANK_SIFT_CARBON], each, limbs);
+    rank_mass_of(walk->mass[RANK_SIFT_CARBON], each, limbs);
     rank_mass_sum(mass, each, grown, limbs);
     for (unsigned int carbons = 1u;
          (carbons <= walk->most[RANK_SIFT_CARBON]) && (rank_mass_compare(grown, walk->high, limbs) <= 0); carbons += 1u)
     {
         long long least = 0LL;
         long long most = 0LL;
-        const int spanned = rank_sift_hydrogen_span(walk->low, walk->high, grown, walk->table->mass[RANK_SIFT_HYDROGEN],
-                                                    1LL, (long long)walk->most[RANK_SIFT_HYDROGEN],
+        const int spanned = rank_sift_hydrogen_span(walk->low, walk->high, grown, walk->mass[RANK_SIFT_HYDROGEN], 1LL,
+                                                    (long long)walk->most[RANK_SIFT_HYDROGEN],
                                                     &walk->room[RANK_SIFT_WALK_SPAN * limbs], limbs, &least, &most);
         counts->count[RANK_SIFT_CARBON] = carbons;
         for (long long hydrogens = least; spanned && (hydrogens <= most); hydrogens += 1LL)
         {
             // hydrogens is in [1, the set's most], and so it fits unsigned int
             counts->count[RANK_SIFT_HYDROGEN] = (unsigned int)hydrogens;
-            if (rank_sift_valence_passed(counts))
+            if (rank_sift_valence_passed(counts, walk->valence))
             {
-                walk->visit(walk->context, counts);
+                const int same = (walk->answer != NULL) && rank_sift_counts_equal(counts, walk->answer);
+                walk->answer_at = same ? walk->used : walk->answer_at;
+                if (walk->out != NULL)
+                {
+                    walk->out[walk->used] = *counts;
+                }
+                walk->used += 1ULL;
             }
         }
         rank_mass_sum(grown, each, grown, limbs);
@@ -331,8 +379,8 @@ static void rank_sift_hydrogens(const RankSiftWalk *walk, const unsigned int *ma
 
 // the walk at one level of the elements, from the mass of the levels before it. Level l grows its mass in mass l + 1
 // of the room
-static void rank_sift_others(const RankSiftWalk *walk, unsigned int level, const unsigned int *mass,
-                             RankSiftCounts *counts)
+EMBED_HOST_DEVICE static void rank_sift_others(RankSiftWalk *walk, unsigned int level, const unsigned int *mass,
+                                               RankSiftCounts *counts)
 {
     if (level == walk->others)
     {
@@ -343,73 +391,41 @@ static void rank_sift_others(const RankSiftWalk *walk, unsigned int level, const
     const unsigned int element = walk->other[level];
     unsigned int *const each = &walk->room[RANK_SIFT_WALK_EACH * limbs];
     unsigned int *const grown = &walk->room[(level + 1u) * limbs];
-    rank_mass_of(walk->table->mass[element], each, limbs);
+    rank_mass_of(walk->mass[element], each, limbs);
     rank_mass_sum(mass, each, grown, limbs);
     for (unsigned int count = 1u; (count <= walk->most[element]) && (rank_mass_compare(grown, walk->high, limbs) <= 0);
          count += 1u)
     {
         counts->count[element] = count;
         rank_sift_others(walk, level + 1u, grown, counts);
-        rank_mass_of(walk->table->mass[element], each, limbs);
+        rank_mass_of(walk->mass[element], each, limbs);
         rank_mass_sum(grown, each, grown, limbs);
     }
     counts->count[element] = 0u;
 }
 
-// one set's formulas of mass inside [low, high], each passed to visit. The room holds RANK_SIFT_WALK_MASSES masses
-static void rank_sift_set_walked(const RankSiftTable *table, unsigned int set, const unsigned int *low,
-                                 const unsigned int *high, unsigned int *room, unsigned int limbs,
-                                 void (*visit)(void *context, const RankSiftCounts *counts), void *context)
+// One set's formulas of mass inside [low, high], from a walk whose mass, valence, room, limbs, answer and out are put.
+// The walk's count, its answer's place and its other elements start again
+EMBED_HOST_DEVICE static void rank_sift_set_walked(const RankSiftSet *set, const unsigned int *low,
+                                                   const unsigned int *high, RankSiftWalk *walk)
 {
-    RankSiftWalk walk;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk, .bytes = sizeof(walk), .val = 0);
-    walk.table = table;
-    walk.most = s_rank_sift_sets[set].most;
-    walk.low = low;
-    walk.high = high;
-    walk.room = room;
-    walk.limbs = limbs;
-    walk.visit = visit;
-    walk.context = context;
+    walk->most = set->most;
+    walk->low = low;
+    walk->high = high;
+    walk->used = 0ULL;
+    walk->answer_at = ~0ULL;
+    walk->others = 0u;
     for (unsigned int element = RANK_SIFT_HYDROGEN + 1u; element < RANK_SIFT_ELEMENTS; element += 1u)
     {
-        if ((s_rank_sift_sets[set].mask >> element) & 1u)
+        if ((set->mask >> element) & 1u)
         {
-            walk.other[walk.others] = element;
-            walk.others += 1u;
+            walk->other[walk->others] = element;
+            walk->others += 1u;
         }
     }
-    RankSiftCounts counts;
-    EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
-    counts.mask = s_rank_sift_sets[set].mask;
-    rank_mass_of(0LL, room, limbs);
-    rank_sift_others(&walk, 0u, room, &counts);
-}
-
-// every set's formulas of mass inside [low, high], each passed to visit
-static void rank_sift_walked(const RankSiftTable *table, unsigned int set_count, const unsigned int *low,
-                             const unsigned int *high, unsigned int *room, unsigned int limbs,
-                             void (*visit)(void *context, const RankSiftCounts *counts), void *context)
-{
-    for (unsigned int set = 0u; set < set_count; set += 1u)
-    {
-        rank_sift_set_walked(table, set, low, high, room, limbs, visit, context);
-    }
-}
-
-// the formulas of a query's sift, counted, and 1 in `kept` where the answer is among them
-typedef struct
-{
-    unsigned long long found;
-    const RankSiftCounts *answer;
-    int kept;
-} RankSiftTally;
-
-static void rank_sift_counted(void *context, const RankSiftCounts *counts)
-{
-    RankSiftTally *const tally = (RankSiftTally *)context;
-    tally->found += 1ULL;
-    tally->kept = tally->kept || ((tally->answer != NULL) && rank_sift_same(counts, tally->answer));
+    RankSiftCounts counts = {set->mask, {0u}};
+    rank_mass_of(0LL, walk->room, walk->limbs);
+    rank_sift_others(walk, 0u, walk->room, &counts);
 }
 
 // ---- the pieces ----
@@ -421,7 +437,8 @@ static void rank_sift_counted(void *context, const RankSiftCounts *counts)
 // holds RANK_SIFT_WALK_MASSES masses
 typedef struct
 {
-    const RankSiftTable *table;
+    const long long *mass;
+    const RankSiftValences *valence;
     unsigned int other[RANK_SIFT_ELEMENTS];
     unsigned int others;
     const unsigned int *bound;
@@ -435,13 +452,13 @@ typedef struct
 
 // a fragment of `atoms` atoms other than carbon and hydrogen, of highest valences `most` and of mass `mass`, with
 // each count of carbon and hydrogen that puts it inside the range
-static void rank_sift_fragment_hydrogens(RankSiftFragmentWalk *walk, const unsigned int *mass, long long atoms,
-                                         long long most, RankSiftCounts *counts)
+EMBED_HOST_DEVICE static void rank_sift_fragment_hydrogens(RankSiftFragmentWalk *walk, const unsigned int *mass,
+                                                           long long atoms, long long most, RankSiftCounts *counts)
 {
     const unsigned int limbs = walk->limbs;
     unsigned int *const each = &walk->room[RANK_SIFT_WALK_EACH * limbs];
     unsigned int *const grown = &walk->room[RANK_SIFT_WALK_GROWN * limbs];
-    rank_mass_of(walk->table->mass[RANK_SIFT_CARBON], each, limbs);
+    rank_mass_of(walk->mass[RANK_SIFT_CARBON], each, limbs);
     rank_mass_copy(mass, grown, limbs);
     for (long long carbons = 0LL;
          (carbons <= (long long)walk->bound[RANK_SIFT_CARBON]) && (rank_mass_compare(grown, walk->high, limbs) <= 0);
@@ -454,7 +471,7 @@ static void rank_sift_fragment_hydrogens(RankSiftFragmentWalk *walk, const unsig
         long long highest = 0LL;
         const int spanned =
             (top >= empty) &&
-            rank_sift_hydrogen_span(walk->low, walk->high, grown, walk->table->mass[RANK_SIFT_HYDROGEN], empty, top,
+            rank_sift_hydrogen_span(walk->low, walk->high, grown, walk->mass[RANK_SIFT_HYDROGEN], empty, top,
                                     &walk->room[RANK_SIFT_WALK_SPAN * limbs], limbs, &least, &highest);
         for (long long hydrogens = least; spanned && (hydrogens <= highest); hydrogens += 1LL)
         {
@@ -474,8 +491,9 @@ static void rank_sift_fragment_hydrogens(RankSiftFragmentWalk *walk, const unsig
 }
 
 // the fragment walk at one level of the elements. Level l grows its mass in mass l + 1 of the room
-static void rank_sift_fragment_others(RankSiftFragmentWalk *walk, unsigned int level, const unsigned int *mass,
-                                      long long atoms, long long most, RankSiftCounts *counts)
+EMBED_HOST_DEVICE static void rank_sift_fragment_others(RankSiftFragmentWalk *walk, unsigned int level,
+                                                        const unsigned int *mass, long long atoms, long long most,
+                                                        RankSiftCounts *counts)
 {
     if (level == walk->others)
     {
@@ -484,7 +502,7 @@ static void rank_sift_fragment_others(RankSiftFragmentWalk *walk, unsigned int l
     }
     const unsigned int limbs = walk->limbs;
     const unsigned int element = walk->other[level];
-    const long long valence = (long long)s_rank_sift_valence[element].most;
+    const long long valence = (long long)walk->valence->most[element];
     unsigned int *const each = &walk->room[RANK_SIFT_WALK_EACH * limbs];
     unsigned int *const grown = &walk->room[(level + 1u) * limbs];
     rank_mass_copy(mass, grown, limbs);
@@ -494,22 +512,39 @@ static void rank_sift_fragment_others(RankSiftFragmentWalk *walk, unsigned int l
         // the count is at most its bound, below 2^31
         counts->count[element] = (unsigned int)count;
         rank_sift_fragment_others(walk, level + 1u, grown, atoms + count, most + (count * valence), counts);
-        rank_mass_of(walk->table->mass[element], each, limbs);
+        rank_mass_of(walk->mass[element], each, limbs);
         rank_mass_sum(grown, each, grown, limbs);
     }
     counts->count[element] = 0u;
 }
 
 // the fragments of one peak's range, from no atom at all
-static void rank_sift_fragments_walked(RankSiftFragmentWalk *walk, RankSiftCounts *counts)
+EMBED_HOST_DEVICE static void rank_sift_fragments_walked(RankSiftFragmentWalk *walk)
 {
+    RankSiftCounts counts = {0u, {0u}};
     rank_mass_of(0LL, walk->room, walk->limbs);
-    rank_sift_fragment_others(walk, 0u, walk->room, 0LL, 0LL, counts);
+    rank_sift_fragment_others(walk, 0u, walk->room, 0LL, 0LL, &counts);
 }
 
+// ---- the walks and the cover on the device ----
+
+// The blocks and the threads of the walks, each thread a walk at a time with its own room. The blocks and the threads
+// of the cover, each block a formula at a time
+#define RANK_SIFT_WALK_BLOCKS 368u
+#define RANK_SIFT_WALK_THREADS 128u
+#define RANK_SIFT_COVER_BLOCKS 512u
+#define RANK_SIFT_COVER_THREADS 128u
+
+// each element's mass and valences, as the walks read them on the device
+typedef struct
+{
+    long long mass[RANK_SIFT_ELEMENTS];
+    RankSiftValences valence;
+} RankSiftFacts;
+
 // 1 where each count of the fragment is at most the parent's over the listed elements: the fragment is a piece of it
-static int rank_sift_piece_of(const RankSiftCounts *fragment, const RankSiftCounts *parent, const unsigned int *element,
-                              unsigned int elements)
+EMBED_HOST_DEVICE static int rank_sift_piece_of(const RankSiftCounts *fragment, const RankSiftCounts *parent,
+                                                const unsigned int *element, unsigned int elements)
 {
     for (unsigned int at = 0u; at < elements; at += 1u)
     {
@@ -521,123 +556,348 @@ static int rank_sift_piece_of(const RankSiftCounts *fragment, const RankSiftCoun
     return 1;
 }
 
-// 1 where `parent` less `fragment` is a neutral molecule: each count 0 or more, and the two valence conditions of a
-// closed shell. An even-electron ion less a neutral molecule is an even-electron ion. An empty loss is the parent
-static int rank_sift_loss_neutral(const RankSiftCounts *parent, const RankSiftCounts *fragment)
+// 1 where `parent` less `fragment` is a neutral molecule: each count from 0 to 2^31, and the two valence conditions of
+// a closed shell. An even-electron ion less a neutral molecule is an even-electron ion. An empty loss is the parent
+EMBED_HOST_DEVICE static int rank_sift_loss_neutral(const RankSiftCounts *parent, const RankSiftCounts *fragment,
+                                                    const RankSiftValences *valence)
 {
-    long long count[RANK_SIFT_ELEMENTS];
+    unsigned long long least = 0ULL;
+    unsigned long long most = 0ULL;
+    unsigned long long atoms = 0ULL;
     for (unsigned int element = 0u; element < RANK_SIFT_ELEMENTS; element += 1u)
     {
-        count[element] = (long long)parent->count[element] - (long long)fragment->count[element];
+        const long long loss = (long long)parent->count[element] - (long long)fragment->count[element];
+        if ((loss < 0LL) || (loss > (1LL << 31)))
+        {
+            return 0;
+        }
+        // the loss is in [0, 2^31], and so it reads as an unsigned count
+        least += (unsigned long long)loss * valence->least[element];
+        most += (unsigned long long)loss * valence->most[element];
+        atoms += (unsigned long long)loss;
     }
-    RankSiftCounts loss;
-    return rank_sift_counts_of(count, &loss) && rank_sift_valence_passed(&loss);
+    return ((least % 2ULL) == 0ULL) && ((most + 2ULL) >= (2ULL * atoms));
 }
 
-// What the pick puts for each formula of a query's sift: the group of its explained peaks, and the answer's group.
-// The tree: each fragment of a peak that the ion's formula holds joins where the loss from the ion to it is a neutral
-// molecule, or the loss to it from a heavier fragment of the tree is one. Two neutral losses in turn can sum to a loss
-// that is not one, as two of water do. The peaks go from the heaviest, and `tree` holds the joined fragments. A peak
-// with a joined fragment is a peak of the tree
+// The formulas of each pair of a query and a set counted, one thread a pair at a time: each pair's count of formulas
+// and its answer's place, ~0 where none. A query whose range is empty has none
 typedef struct
 {
-    const RankSiftTable *table;
+    const RankSiftFacts *facts;
+    const RankSiftSet *sets;
+    unsigned int set_count;
+    const unsigned int *query_low;
+    const unsigned int *query_high;
+    const RankSiftCounts *answer;
+    const unsigned char *answer_read;
+    unsigned long long pairs;
+    unsigned int limbs;
+    unsigned int *room;
+    unsigned long long *found;
+    unsigned long long *answer_at;
+} RankSiftFormulaLaunch;
+
+PLATFORM_DEVICE_KERNEL(rank_sift_formula_kernel, RankSiftFormulaLaunch launch)
+#if defined(__CUDACC__)
+{
+    const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
+    const unsigned long long threads = (unsigned long long)gridDim.x * blockDim.x;
+    const unsigned int limbs = launch.limbs;
+    RankSiftWalk walk = {};
+    walk.mass = launch.facts->mass;
+    walk.valence = &launch.facts->valence;
+    walk.room = &launch.room[thread * RANK_SIFT_WALK_MASSES * limbs];
+    walk.limbs = limbs;
+    for (unsigned long long pair = thread; pair < launch.pairs; pair += threads)
+    {
+        const unsigned long long query = pair / launch.set_count;
+        const unsigned long long set = pair % launch.set_count;
+        const unsigned int *const low = &launch.query_low[query * limbs];
+        const unsigned int *const high = &launch.query_high[query * limbs];
+        if (rank_mass_compare(low, high, limbs) > 0)
+        {
+            launch.found[pair] = 0ULL;
+            launch.answer_at[pair] = ~0ULL;
+            continue;
+        }
+        walk.answer = launch.answer_read[query] ? &launch.answer[query] : NULL;
+        rank_sift_set_walked(&launch.sets[set], low, high, &walk);
+        launch.found[pair] = walk.used;
+        launch.answer_at[pair] = walk.answer_at;
+    }
+}
+#endif
+
+// A formula's ion: molecules times the formula plus the adduct's terms. 1 where its counts read, and then the elements
+// that it holds past carbon and hydrogen into `other`, and those with carbon and hydrogen first into `element`
+EMBED_HOST_DEVICE static int rank_sift_ion_of(const RankSiftCounts *formula, long long molecules, const long long *term,
+                                              int terms_read, RankSiftCounts *whole, unsigned int *element,
+                                              unsigned int *elements, unsigned int *other, unsigned int *others)
+{
+    long long count[RANK_SIFT_ELEMENTS];
+    for (unsigned int each = 0u; each < RANK_SIFT_ELEMENTS; each += 1u)
+    {
+        count[each] = (molecules * (long long)formula->count[each]) + term[each];
+    }
+    const int read = terms_read && rank_sift_counts_of(count, whole);
+    *elements = 0u;
+    *others = 0u;
+    for (unsigned int each = 0u; read && (each < RANK_SIFT_ELEMENTS); each += 1u)
+    {
+        if ((whole->count[each] != 0u) || (each <= RANK_SIFT_HYDROGEN))
+        {
+            element[*elements] = each;
+            *elements += 1u;
+        }
+        if ((whole->count[each] != 0u) && (each > RANK_SIFT_HYDROGEN))
+        {
+            other[*others] = each;
+            *others += 1u;
+        }
+    }
+    return read;
+}
+
+// The fragments of each pair of a formula and a peak of one query, one thread a pair at a time. A formula's fragments
+// are the pieces of its ion: each count at most the ion's. The count pass puts each pair's count. The fill pass, where
+// `first` is not NULL, puts each pair's fragments at out[first[pair]]. A peak that is not lit, or whose range is
+// empty, has none, as has a formula whose ion does not read
+typedef struct
+{
+    const RankSiftFacts *facts;
+    const RankSiftCounts *formula;
+    unsigned int formulas;
     long long molecules;
     long long term[RANK_SIFT_ELEMENTS];
     int terms_read;
-    const RankSiftCounts *answer;
-    const RankSiftCounts *fragment;
-    const unsigned long long *fragment_first;
-    unsigned int element[RANK_SIFT_ELEMENTS];
-    unsigned int elements;
+    const unsigned char *lit;
+    const unsigned int *peak_low;
+    const unsigned int *peak_high;
     unsigned long long peak_first;
     unsigned long long peaks;
-    PlatformText *entries;
-    unsigned long long entry_used;
-    unsigned long long *group_first;
-    unsigned long long *group_count;
+    unsigned int limbs;
+    unsigned int *room;
+    unsigned long long *count;
+    const unsigned long long *first;
+    RankSiftCounts *out;
+} RankSiftFragmentLaunch;
+
+PLATFORM_DEVICE_KERNEL(rank_sift_fragment_kernel, RankSiftFragmentLaunch launch)
+#if defined(__CUDACC__)
+{
+    const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
+    const unsigned long long threads = (unsigned long long)gridDim.x * blockDim.x;
+    const unsigned int limbs = launch.limbs;
+    const unsigned long long items = (unsigned long long)launch.formulas * launch.peaks;
+    RankSiftCounts whole;
+    unsigned int element[RANK_SIFT_ELEMENTS];
+    unsigned int elements = 0u;
+    RankSiftFragmentWalk walk = {};
+    walk.mass = launch.facts->mass;
+    walk.valence = &launch.facts->valence;
+    walk.bound = whole.count;
+    walk.room = &launch.room[thread * RANK_SIFT_WALK_MASSES * limbs];
+    walk.limbs = limbs;
+    for (unsigned long long item = thread; item < items; item += threads)
+    {
+        const unsigned long long formula = item / launch.peaks;
+        const unsigned long long named = launch.peak_first + (item % launch.peaks);
+        walk.used = 0ULL;
+        walk.out = (launch.first != NULL) ? &launch.out[launch.first[item]] : NULL;
+        const int read = rank_sift_ion_of(&launch.formula[formula], launch.molecules, launch.term, launch.terms_read,
+                                          &whole, element, &elements, walk.other, &walk.others);
+        if (read && launch.lit[named] &&
+            (rank_mass_compare(&launch.peak_low[named * limbs], &launch.peak_high[named * limbs], limbs) <= 0))
+        {
+            walk.low = &launch.peak_low[named * limbs];
+            walk.high = &launch.peak_high[named * limbs];
+            rank_sift_fragments_walked(&walk);
+        }
+        if (launch.first == NULL)
+        {
+            launch.count[item] = walk.used;
+        }
+    }
+}
+#endif
+
+// The cover of one query's formulas, each over its own fragments. The tree: each fragment of a peak joins where the
+// loss from the ion to it is a neutral molecule, or the loss to it from a heavier fragment of the tree is one. Two
+// neutral losses in turn can sum to a loss that is not one, as two of water do. The peaks go from the heaviest. A peak
+// with a fragment is explained, and a peak with a joined fragment is a peak of the tree. Each formula gives 1 in
+// `read` where its ion's formula reads, its explained peaks, heaviest first, at entries[formula * peaks], their count,
+// its peaks of the tree and its fragments joined through the tree alone. Each block holds `tree_room` fragments
+typedef struct
+{
+    const RankSiftFacts *facts;
+    const RankSiftCounts *formula;
+    unsigned int formulas;
+    long long molecules;
+    long long term[RANK_SIFT_ELEMENTS];
+    int terms_read;
+    const RankSiftCounts *fragment;
+    const unsigned long long *fragment_first;
+    unsigned long long peaks;
+    unsigned long long peak_first;
+    unsigned int *tree;
+    unsigned long long tree_room;
+    unsigned int *entries;
+    unsigned int *read;
+    unsigned int *explained;
+    unsigned int *held;
+    unsigned int *chained;
+} RankSiftCoverLaunch;
+
+// One block a formula. Each thread reads the fragments of a peak in their order, and so the block agrees on each of
+// them. The threads test the fragments of the tree in turn, and the block joins a fragment where any of them reaches
+// it. The tree's order and each count are those of one thread in turn
+PLATFORM_DEVICE_KERNEL(rank_sift_cover_kernel, RankSiftCoverLaunch launch)
+#if defined(__CUDACC__)
+{
+    unsigned int *const tree = &launch.tree[(unsigned long long)blockIdx.x * launch.tree_room];
+    const RankSiftValences *const valence = &launch.facts->valence;
+    for (unsigned int formula = blockIdx.x; formula < launch.formulas; formula += gridDim.x)
+    {
+        RankSiftCounts whole;
+        unsigned int element[RANK_SIFT_ELEMENTS];
+        unsigned int elements = 0u;
+        unsigned int other[RANK_SIFT_ELEMENTS];
+        unsigned int others = 0u;
+        const int read = rank_sift_ion_of(&launch.formula[formula], launch.molecules, launch.term, launch.terms_read,
+                                          &whole, element, &elements, other, &others);
+        unsigned int explained_count = 0u;
+        unsigned int held_count = 0u;
+        unsigned int chained_count = 0u;
+        const unsigned long long *const first = &launch.fragment_first[(unsigned long long)formula * launch.peaks];
+        unsigned long long size = 0ULL;
+        for (unsigned long long back = read ? launch.peaks : 0ULL; back != 0ULL; back -= 1ULL)
+        {
+            const unsigned long long peak = back - 1ULL;
+            int held = 0;
+            for (unsigned long long at = first[peak]; at < first[peak + 1ULL]; at += 1ULL)
+            {
+                const RankSiftCounts *const fragment = &launch.fragment[at];
+                const int direct = rank_sift_loss_neutral(&whole, fragment, valence);
+                int reached = 0;
+                if (!direct)
+                {
+                    for (unsigned long long step = threadIdx.x; (reached == 0) && (step < size); step += blockDim.x)
+                    {
+                        const RankSiftCounts *const parent = &launch.fragment[tree[step]];
+                        reached = rank_sift_piece_of(fragment, parent, element, elements) &&
+                                  rank_sift_loss_neutral(parent, fragment, valence);
+                    }
+                    reached = __syncthreads_or(reached);
+                }
+                chained_count += ((reached != 0) && !direct) ? 1u : 0u;
+                if (direct || (reached != 0))
+                {
+                    if (threadIdx.x == 0u)
+                    {
+                        // the fragment's number is below the query's fragments, which the host holds below 2^32
+                        tree[size] = (unsigned int)at;
+                    }
+                    size += 1ULL;
+                    held = 1;
+                    __syncthreads();
+                }
+            }
+            held_count += held ? 1u : 0u;
+            if (first[peak + 1ULL] != first[peak])
+            {
+                if (threadIdx.x == 0u)
+                {
+                    // the peak's number among every query peak, below 2^32 as the run's records count them
+                    launch.entries[((unsigned long long)formula * launch.peaks) + explained_count] =
+                        (unsigned int)(launch.peak_first + peak);
+                }
+                explained_count += 1u;
+            }
+        }
+        if (threadIdx.x == 0u)
+        {
+            launch.read[formula] = read ? 1u : 0u;
+            launch.explained[formula] = explained_count;
+            launch.held[formula] = held_count;
+            launch.chained[formula] = chained_count;
+        }
+        __syncthreads();
+    }
+}
+#endif
+
+// What the pick puts over every query: the formulas' groups so far, the explained peaks, the ions whose formula did
+// not read, the peaks of the trees and the fragments joined through the tree alone
+typedef struct
+{
     unsigned long long group_at;
-    unsigned long long answer_group;
+    unsigned long long entry_used;
     unsigned long long parent_refused;
-    unsigned long long *tree;
-    unsigned long long *tree_count;
     unsigned long long tree_used;
     unsigned long long chained;
     int ok;
 } RankSiftCover;
 
-// 1 where a fragment of the tree's first `size` holds `fragment` and the loss between them is a neutral molecule
-static int rank_sift_tree_reached(const RankSiftCover *cover, unsigned long long size, const RankSiftCounts *fragment)
+// The device's cells of the sift and the pick, each with its room. The facts, the sets, the queries and the peaks go
+// in once. The rooms of the walks, the pairs' counts, answers and places, and every formula of the sift. Then the
+// pick's cells of one query at a time: its slots, its fragments and their places, the trees, its explained peaks and
+// each formula's four counts
+typedef struct
 {
-    for (unsigned long long at = 0ULL; at < size; at += 1ULL)
-    {
-        const RankSiftCounts *const parent = &cover->fragment[cover->tree[at]];
-        if (rank_sift_piece_of(fragment, parent, cover->element, cover->elements) &&
-            rank_sift_loss_neutral(parent, fragment))
-        {
-            return 1;
-        }
-    }
-    return 0;
-}
+    RankSiftFacts *facts;
+    size_t facts_room;
+    RankSiftSet *sets;
+    size_t sets_room;
+    unsigned int *query_low;
+    size_t query_low_room;
+    unsigned int *query_high;
+    size_t query_high_room;
+    RankSiftCounts *answer;
+    size_t answer_room;
+    unsigned char *answer_read;
+    size_t answer_read_room;
+    unsigned char *lit;
+    size_t lit_room;
+    unsigned int *peak_low;
+    size_t peak_low_room;
+    unsigned int *peak_high;
+    size_t peak_high_room;
+    unsigned int *room;
+    size_t room_room;
+    unsigned long long *found;
+    size_t found_room;
+    unsigned long long *answer_at;
+    size_t answer_at_room;
+    RankSiftCounts *formula;
+    size_t formula_room;
+    unsigned long long *fragment_count;
+    size_t fragment_count_room;
+    unsigned long long *fragment_first;
+    size_t fragment_first_room;
+    RankSiftCounts *fragment;
+    size_t fragment_room;
+    unsigned int *tree;
+    size_t tree_room;
+    unsigned int *entries;
+    size_t entries_room;
+    unsigned int *counts;
+    size_t counts_room;
+} RankSiftWalkDevice;
 
-static void rank_sift_covered(void *context, const RankSiftCounts *counts)
+// the device's cells of the sift and the pick given back, the newest first
+static void rank_sift_walk_given(RankSiftWalkDevice *device)
 {
-    RankSiftCover *const cover = (RankSiftCover *)context;
-    const unsigned long long group = cover->group_at;
-    cover->group_first[group] = cover->entry_used;
-    cover->group_count[group] = 0ULL;
-    cover->answer_group = rank_sift_same(counts, cover->answer) ? group : cover->answer_group;
-    cover->group_at += 1ULL;
-    long long count[RANK_SIFT_ELEMENTS];
-    for (unsigned int element = 0u; element < RANK_SIFT_ELEMENTS; element += 1u)
+    void *const cells[] = {device->counts,         device->entries,        device->tree,       device->fragment,
+                           device->fragment_first, device->fragment_count,
+                           device->formula,        device->answer_at,      device->found,
+                           device->room,           device->peak_high,      device->peak_low,   device->lit,
+                           device->answer_read,    device->answer,         device->query_high, device->query_low,
+                           device->sets,           device->facts};
+    for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(cells) / sizeof(cells[0])); cell += 1u)
     {
-        count[element] = (cover->molecules * (long long)counts->count[element]) + cover->term[element];
+        platform_device_given(cells[cell], platform_place_g_program_owner);
     }
-    RankSiftCounts whole;
-    if (!cover->terms_read || !rank_sift_counts_of(count, &whole))
-    {
-        cover->parent_refused += 1ULL;
-        return;
-    }
-    cover->tree_count[group] = 0ULL;
-    unsigned long long size = 0ULL;
-    for (unsigned long long back = cover->peaks; cover->ok && (back != 0ULL); back -= 1ULL)
-    {
-        const unsigned long long peak = back - 1ULL;
-        int explained = 0;
-        int held = 0;
-        for (unsigned long long at = cover->fragment_first[peak]; at < cover->fragment_first[peak + 1ULL]; at += 1ULL)
-        {
-            const RankSiftCounts *const fragment = &cover->fragment[at];
-            if (!rank_sift_piece_of(fragment, &whole, cover->element, cover->elements))
-            {
-                continue;
-            }
-            explained = 1;
-            const int direct = rank_sift_loss_neutral(&whole, fragment);
-            const int joined = direct || rank_sift_tree_reached(cover, size, fragment);
-            cover->chained += (joined && !direct) ? 1ULL : 0ULL;
-            if (joined)
-            {
-                cover->tree[size] = at;
-                size += 1ULL;
-                held = 1;
-            }
-        }
-        cover->tree_count[group] += held ? 1ULL : 0ULL;
-        cover->tree_used += held ? 1ULL : 0ULL;
-        if (!explained)
-        {
-            continue;
-        }
-        // the peak's number among every query peak, below 2^32 as the run's records count them
-        const unsigned int named = (unsigned int)(cover->peak_first + peak);
-        // Explicit cast reads the peak's number as the bytes of the text
-        cover->ok = mmgr_line_put_n(&cover->entries->line, (const char *)&named, sizeof(named)) == sizeof(named);
-        cover->entry_used += cover->ok ? 1ULL : 0ULL;
-        cover->group_count[group] += cover->ok ? 1ULL : 0ULL;
-    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
 }
 
 // ---- the programs ----
@@ -1185,6 +1445,13 @@ typedef struct
 } RankSiftStreamLaunch;
 
 #if defined(__CUDACC__)
+// 1 where the structure is a candidate of the query: its bit of the pass is set
+__device__ static int rank_sift_device_candidate(const RankSiftSums *sums, unsigned int query, unsigned int structure)
+{
+    const unsigned long long bit = ((unsigned long long)query * sums->structures) + structure;
+    return (structure != RANK_ABSENT) && (((sums->candidates[bit >> 5u] >> (bit & 31u)) & 1u) != 0u);
+}
+
 template <unsigned int LIMBS> __device__ static void rank_sift_device_stream(const RankSiftStreamLaunch *launch)
 {
     const RankSiftStreamed *const streamed = launch->streamed;
@@ -1208,7 +1475,6 @@ template <unsigned int LIMBS> __device__ static void rank_sift_device_stream(con
     const unsigned int limbs = (LIMBS != 0u) ? LIMBS : launch->limbs;
     extern __shared__ unsigned int counts[];
     __shared__ unsigned int touched_count;
-    __shared__ unsigned long long pair_first;
     unsigned int *const touched = touched_room + ((unsigned long long)blockIdx.x * query_count);
     for (unsigned int query = threadIdx.x; query < query_count; query += blockDim.x)
     {
@@ -1258,8 +1524,12 @@ template <unsigned int LIMBS> __device__ static void rank_sift_device_stream(con
                     continue;
                 }
                 const unsigned int bin_peak = bin[RANK_SIFT_BIN_PEAK];
-                atomicAdd(&stayed_census[bin_peak], (unsigned long long)sums.census);
                 const unsigned int query = query_of_peak[bin_peak];
+                if (!rank_sift_device_candidate(&sums, query, one.structure))
+                {
+                    continue;
+                }
+                atomicAdd(&stayed_census[bin_peak], (unsigned long long)sums.census);
                 if (atomicAdd(&counts[query], 1u) == 0u)
                 {
                     touched[atomicAdd(&touched_count, 1u)] = query;
@@ -1286,8 +1556,12 @@ template <unsigned int LIMBS> __device__ static void rank_sift_device_stream(con
                     continue;
                 }
                 const unsigned int bin_peak = bin[RANK_SIFT_BIN_PEAK];
-                atomicAdd(&moved_census[bin_peak], (unsigned long long)sums.census);
                 const unsigned int query = query_of_peak[bin_peak];
+                if (!rank_sift_device_candidate(&sums, query, one.structure))
+                {
+                    continue;
+                }
+                atomicAdd(&moved_census[bin_peak], (unsigned long long)sums.census);
                 if (rank_sift_device_overlapped(own, one.count, &peak_low[(unsigned long long)bin_peak * limbs],
                                                 &peak_high[(unsigned long long)bin_peak * limbs], limbs))
                 {
@@ -1300,38 +1574,23 @@ template <unsigned int LIMBS> __device__ static void rank_sift_device_stream(con
             }
         }
         __syncthreads();
-        // In the first pass, the spectrum's number to its structure's first, and the first thread takes the places of
-        // the spectrum's pairs. The second pass takes a place for each pair of a candidate
+        // In the first pass, the spectrum's number to its structure's first. Each pass takes a place for each pair of
+        // a candidate: in the first pass a structure of the query's sift, and in the second a structure at its bar
         const unsigned int touched_end = touched_count;
-        if (threadIdx.x == 0u)
+        if ((threadIdx.x == 0u) && sums.census && (one.structure != RANK_ABSENT))
         {
-            pair_first = 0ULL;
-            if (sums.census && (one.structure != RANK_ABSENT))
-            {
-                atomicMin(&sums.first_spectrum[one.structure], one.spectrum);
-                pair_first = atomicAdd(sums.pair_count, (unsigned long long)touched_end);
-            }
+            atomicMin(&sums.first_spectrum[one.structure], one.spectrum);
         }
-        __syncthreads();
         for (unsigned int at = threadIdx.x; at < touched_end; at += blockDim.x)
         {
             const unsigned int query = touched[at];
             const unsigned int count = counts[query];
             counts[query] = 0u;
-            if (one.structure == RANK_ABSENT)
+            if (!rank_sift_device_candidate(&sums, query, one.structure))
             {
                 continue;
             }
-            unsigned long long place = pair_first + at;
-            if (!sums.census)
-            {
-                const unsigned long long bit = ((unsigned long long)query * sums.structures) + one.structure;
-                if (((sums.candidates[bit >> 5u] >> (bit & 31u)) & 1u) == 0u)
-                {
-                    continue;
-                }
-                place = atomicAdd(sums.pair_count, 1ULL);
-            }
+            const unsigned long long place = atomicAdd(sums.pair_count, 1ULL);
             // the pair of the query and the spectrum: the query, the spectrum's place in the piece, and its counts
             unsigned int *const pair = &sums.pairs[place * RANK_SIFT_PAIR_WORDS];
             pair[RANK_SIFT_PAIR_QUERY] = query;
@@ -1625,13 +1884,15 @@ typedef struct
     unsigned int count;
 } RankSiftPiece;
 
-// The facts that a piece's build reads: the set, the run, each mode's count of queries and the pairs' capacity
+// The facts that a piece's build reads: the set, the run, each mode's count of queries, the pairs' capacity, and 1 for
+// each structure that is a candidate of a query
 typedef struct
 {
     const RankSet *set;
     const RankSiftRun *run;
     const unsigned long long *mode_queries;
     unsigned long long pair_capacity;
+    const unsigned char *wanted;
 } RankSiftPieceFacts;
 
 // The next piece from spectrum `next`: each reference spectrum of a mode whose intensity row is as long as its m/z row,
@@ -1667,7 +1928,9 @@ static void rank_sift_piece_built(const RankSiftPieceFacts *facts, unsigned long
             const unsigned long long peaks = set->mz.row_start[next + 1ULL] - set->mz.row_start[next];
             const int rows_same = (set->intensity.row_start[next + 1ULL] - set->intensity.row_start[next]) == peaks;
             *rows_differing += rows_same ? 0ULL : 1ULL;
-            if (run->reference[next] && (spectrum_mode != RANK_ABSENT) && rows_same)
+            const unsigned int structure = set->text[RANK_KEY][next];
+            const int wanted = (structure != RANK_ABSENT) && facts->wanted[structure];
+            if (run->reference[next] && (spectrum_mode != RANK_ABSENT) && rows_same && wanted)
             {
                 pair_bound += pairs_most;
                 // the lanes and the values of a piece and the spectrum's number are below 2^32, as the set counts them
@@ -1799,6 +2062,7 @@ typedef struct
     const RankSiftCounts *answer;
     const unsigned char *answer_read;
     unsigned int limbs;
+    unsigned int set_count;
 } RankSiftOverlapRun;
 
 // The text of string `id` of a text column, and its length into *length
@@ -1838,6 +2102,83 @@ static int rank_sift_graph_taken(const RankSiftOverlapRun *from, const RankSiftN
                               from->limbs) <= 0);
 }
 
+// the colour rounds that the report counts, the last of them all rounds from it on
+#define RANK_SIFT_ROUNDS 12u
+
+// Each row of a table, ended by a new line, as a line of the results, from row end to row end
+static void rank_sift_table_put(SimResults *results, PlatformText *table)
+{
+    const size_t bytes = (size_t)platform_text_size(table);
+    const char *const text = (bytes != 0u) ? platform_text_bytes(table) : NULL;
+    size_t row_at = 0u;
+    while (row_at < bytes)
+    {
+        const char *const row_end =
+            EMBED_CALL(cellul.chr, CatenaFinitaCfg, .src = &text[row_at], .cap = bytes - row_at, .byte = '\n');
+        const size_t row_bytes = (row_end != NULL) ? (size_t)(row_end - &text[row_at]) : (bytes - row_at);
+        mmgr_line_put_n(&results->line, &text[row_at], row_bytes);
+        rank_line_end(results);
+        row_at += row_bytes + 1u;
+    }
+}
+
+// the order of two changes by their counts, for memor.sort
+static int rank_sift_change_order(const void *left, const void *right)
+{
+    const RankGraphChange *const one = (const RankGraphChange *)left;
+    const RankGraphChange *const other = (const RankGraphChange *)right;
+    for (unsigned int count = 0u; count < RANK_GRAPH_CHANGE_WORDS; count += 1u)
+    {
+        if (one->count[count] != other->count[count])
+        {
+            return (one->count[count] < other->count[count]) ? -1 : 1;
+        }
+    }
+    return 0;
+}
+
+// the order of two changes by their queries, the most first, for memor.sort
+static int rank_sift_change_queries_order(const void *left, const void *right)
+{
+    const RankGraphChange *const one = (const RankGraphChange *)left;
+    const RankGraphChange *const other = (const RankGraphChange *)right;
+    return (one->queries > other->queries) ? -1
+                                           : ((one->queries < other->queries) ? 1 : rank_sift_change_order(left, right));
+}
+
+// The changes of the lost answers, `count` of them, as distinct changes, the commonest first, each printed with its
+// queries. `room` holds `count` changes
+static void rank_sift_changes_put(SimResults *results, RankGraphChange *changes, RankGraphChange *room,
+                                  unsigned long long count)
+{
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = changes, .bytes = sizeof(RankGraphChange), .scratch = room,
+               .count = count, .order = rank_sift_change_order);
+    unsigned long long distinct = 0ULL;
+    for (unsigned long long at = 0ULL; at < count; at += 1ULL)
+    {
+        if ((distinct != 0ULL) && (rank_sift_change_order(&changes[distinct - 1ULL], &changes[at]) == 0))
+        {
+            changes[distinct - 1ULL].queries += 1u;
+            continue;
+        }
+        changes[distinct] = changes[at];
+        changes[distinct].queries = 1u;
+        distinct += 1ULL;
+    }
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = changes, .bytes = sizeof(RankGraphChange), .scratch = room,
+               .count = distinct, .order = rank_sift_change_queries_order);
+    mmgr_line_put(&results->line, "  graph: changes from the nearest neighbor to the lost answer, formula | shape:");
+    rank_line_decimal(results, " distinct ", distinct);
+    rank_line_end(results);
+    for (unsigned long long at = 0ULL; at < distinct; at += 1ULL)
+    {
+        rank_line_decimal(results, "    queries ", changes[at].queries);
+        mmgr_line_put(&results->line, ":");
+        rank_graph_change_put(&results->line, &changes[at]);
+        rank_line_end(results);
+    }
+}
+
 // A8 on each query's neighbors in their row's order: their candidates in one list, and the place of the answer
 // in it. The cut of every neighbor goes first, on the device, and then each query's edits and list on the host. Each
 // line printed, and MRR@25 over every query. Each query's list into run->lists where it is not NULL. 0 where a cell,
@@ -1857,10 +2198,36 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     RankGraphVoted *const voted = (RankGraphVoted *)rank_cell(jobs_most, sizeof(RankGraphVoted), 1);
     unsigned int *const mass_room =
         (unsigned int *)rank_cell((unsigned long long)RANK_GRAPH_HOST_MASSES * from->limbs, sizeof(unsigned int), 1);
+    // each lost answer's change from its nearest neighbor, and the room of their sort
+    RankGraphChange *const changes =
+        (RankGraphChange *)rank_cell(run->query_count + 1ULL, sizeof(RankGraphChange), 1);
+    RankGraphChange *const change_room =
+        (RankGraphChange *)rank_cell(run->query_count + 1ULL, sizeof(RankGraphChange), 1);
     if (rank_cells_refused(results))
     {
         return 0;
     }
+    unsigned long long change_count = 0ULL;
+    // the lost answers that each kind of move makes in one step, and those that some kind makes
+    unsigned long long moved[RANK_GRAPH_MOVE_KINDS + 1u];
+    unsigned long long two_moved[5] = {0ULL, 0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long two_opened = 0ULL;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = moved, .bytes = sizeof(moved), .val = 0);
+    // the leftovers' table, a text on the movable tier as it grows over the queries, and its rows
+    PlatformText leftovers;
+    platform_text_begun(&leftovers, RANK_LIST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    unsigned long long leftover_count = 0ULL;
+    // The invariants over the lost answers of their nearest neighbor's formula: the pairs each separates, of all and of
+    // those of one shape, the pairs compared of each, the first colour round that separates them, and the table of the
+    // pairs that no invariant separates
+    unsigned long long separated[RANK_GRAPH_INVARIANTS][2];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = separated, .bytes = sizeof(separated), .val = 0);
+    unsigned long long compared[2] = {0ULL, 0ULL};
+    unsigned long long rounds[RANK_SIFT_ROUNDS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = rounds, .bytes = sizeof(rounds), .val = 0);
+    PlatformText unseparated;
+    platform_text_begun(&unseparated, RANK_LIST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    unsigned long long unseparated_count = 0ULL;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = voted, .bytes = (size_t)(jobs_most * sizeof(RankGraphVoted)), .val = 0);
     unsigned int jobs = 0u;
     for (unsigned long long each = 0ULL; each < run->query_count; each += 1ULL)
@@ -1890,6 +2257,10 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     unsigned long long pair_microseconds = 0ULL;
     if (!rank_graph_cut(results, job_neighbor, voted, jobs, &cut_microseconds, &pair_microseconds))
     {
+        platform_text_ended(&unseparated);
+        platform_text_ended(&leftovers);
+        rank_cell_released(change_room);
+        rank_cell_released(changes);
         rank_cell_released(mass_room);
         rank_cell_released(voted);
         rank_cell_released(job_neighbor);
@@ -1907,6 +2278,11 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     unsigned long long paired = 0ULL;
     unsigned long long answer_paired = 0ULL;
     unsigned long long reciprocal = 0ULL;
+    unsigned long long weighted_reciprocal[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long weighted_first[4] = {0ULL, 0ULL, 0ULL, 0ULL};
+    unsigned long long canon_refused = 0ULL;
+    unsigned long long canon_disagreed = 0ULL;
+    unsigned long long weight_past = 0ULL;
     unsigned long long stayed_peaks = 0ULL;
     unsigned long long moved_peaks = 0ULL;
     unsigned long long spread_count = 0ULL;
@@ -1933,6 +2309,17 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         RankSiftNeighbor *const row = &neighbors[each * RANK_SIFT_NEIGHBORS];
         if (!rank_sift_graph_taken(from, row, each))
         {
+            // a lost answer of a query with no neighbor or no mass range
+            const unsigned int structure = set->text[RANK_KEY][spectrum];
+            if ((structure != RANK_ABSENT) && (set->text[RANK_SMILES][spectrum] != RANK_ABSENT))
+            {
+                unsigned int key_length = 0u;
+                const char *const key = rank_sift_text(set, RANK_KEY, structure, &key_length);
+                mmgr_line_put(&results->line, "  lost ");
+                mmgr_line_put_n(&results->line, key, key_length);
+                mmgr_line_put(&results->line, ": no neighbor or no mass range");
+                rank_line_end(results);
+            }
             continue;
         }
         tried += 1ULL;
@@ -1941,6 +2328,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         RankGraphFound found;
         EMBED_CALL(memor.set, MemoriaCfg, .dst = &found, .bytes = sizeof(found), .val = 0);
         rank_graph_opened();
+        const unsigned int job_first = job;
         for (; (job < jobs) && (voted[job].query == each); job += 1u)
         {
             (void)rank_graph_candidates(&job_neighbor[job], &voted[job], &found);
@@ -1985,6 +2373,99 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
             reach[found.answer_reach][0] += 1ULL;
             reach[found.answer_reach][1] += (found.answer_place != 0u) ? 1ULL : 0ULL;
         }
+        // A lost answer, one that no candidate is: its key, the reach of its formula, and its change from its nearest
+        // neighbor
+        if (found.answer_read && (found.answer_place == 0u) && rank_graph_change_read(&changes[change_count]))
+        {
+            unsigned int key_length = 0u;
+            const unsigned int structure = set->text[RANK_KEY][spectrum];
+            const char *const key = rank_sift_text(set, RANK_KEY, structure, &key_length);
+            mmgr_line_put(&results->line, "  lost ");
+            mmgr_line_put_n(&results->line, key, key_length);
+            rank_line_decimal(results, ": reach ", found.answer_reach);
+            rank_line_decimal(results, ", neighbor ", changes[change_count].neighbor + 1u);
+            const unsigned int moves = rank_graph_moves_reached();
+            for (unsigned int kind = 0u; kind < RANK_GRAPH_MOVE_KINDS; kind += 1u)
+            {
+                if ((moves >> kind) & 1u)
+                {
+                    rank_line_decimal(results, ", M", kind + 1u);
+                }
+                moved[kind] += ((moves >> kind) & 1u) ? 1ULL : 0ULL;
+            }
+            mmgr_line_put(&results->line, ";");
+            rank_graph_change_put(&results->line, &changes[change_count]);
+            rank_line_end(results);
+            moved[RANK_GRAPH_MOVE_KINDS] += (moves != 0u) ? 1ULL : 0ULL;
+            const unsigned int near_job = job_first + changes[change_count].neighbor;
+            // the invariants against the nearest neighbor of the answer's formula, over the pairs of one formula and
+            // over those of one shape too
+            unsigned int differing = 0u;
+            unsigned int round = 0u;
+            if (rank_graph_invariants_compared(&differing, &round))
+            {
+                int shape_same = 1;
+                for (unsigned int count = 0u; count < RANK_GRAPH_CHANGE_WORDS; count += 1u)
+                {
+                    shape_same = shape_same && (changes[change_count].count[count] == 0);
+                }
+                for (unsigned int invariant = 0u; invariant < RANK_GRAPH_INVARIANTS; invariant += 1u)
+                {
+                    separated[invariant][0] += ((differing >> invariant) & 1u) ? 1ULL : 0ULL;
+                    separated[invariant][1] += (shape_same && ((differing >> invariant) & 1u)) ? 1ULL : 0ULL;
+                }
+                compared[0] += 1ULL;
+                compared[1] += shape_same ? 1ULL : 0ULL;
+                rounds[(round < RANK_SIFT_ROUNDS) ? round : (RANK_SIFT_ROUNDS - 1u)] += 1ULL;
+                if ((differing == 0u) && (near_job < job))
+                {
+                    mmgr_line_put(&unseparated.line, "    ");
+                    mmgr_line_put_n(&unseparated.line, key, key_length);
+                    mmgr_line_put(&unseparated.line, " | ");
+                    mmgr_line_put_n(&unseparated.line, job_neighbor[near_job].smiles,
+                                    job_neighbor[near_job].smiles_length);
+                    mmgr_line_put(&unseparated.line, " | ");
+                    mmgr_line_put_n(&unseparated.line, answer, answer_length);
+                    mmgr_line_put(&unseparated.line, "\n");
+                    unseparated_count += 1ULL;
+                }
+            }
+            // A leftover, which no move makes in one step, goes to the search of two moves of M1 and M2
+            unsigned long long opened = 0ULL;
+            const unsigned int two = (moves == 0u) ? rank_graph_two_moves_reached(&opened) : 0u;
+            for (unsigned int pair = 0u; pair < 4u; pair += 1u)
+            {
+                two_moved[pair] += ((two >> pair) & 1u) ? 1ULL : 0ULL;
+            }
+            two_moved[4] += (two != 0u) ? 1ULL : 0ULL;
+            two_opened += opened;
+            // A leftover's key, its nearest neighbor's SMILES, its own SMILES and its change, into the leftovers'
+            // table, with the two moves that make it where two do
+            if ((moves == 0u) && (near_job < job))
+            {
+                mmgr_line_put(&leftovers.line, "    ");
+                mmgr_line_put_n(&leftovers.line, key, key_length);
+                mmgr_line_put(&leftovers.line, " | ");
+                mmgr_line_put_n(&leftovers.line, job_neighbor[near_job].smiles, job_neighbor[near_job].smiles_length);
+                mmgr_line_put(&leftovers.line, " | ");
+                mmgr_line_put_n(&leftovers.line, answer, answer_length);
+                mmgr_line_put(&leftovers.line, " |");
+                rank_graph_change_put(&leftovers.line, &changes[change_count]);
+                // the two moves, M1 or M2 each, that make it
+                static const char *const s_two_name[4] = {" | two moves M1 M1", " | two moves M1 M2",
+                                                          " | two moves M2 M1", " | two moves M2 M2"};
+                for (unsigned int pair = 0u; pair < 4u; pair += 1u)
+                {
+                    if ((two >> pair) & 1u)
+                    {
+                        mmgr_line_put(&leftovers.line, s_two_name[pair]);
+                    }
+                }
+                mmgr_line_put(&leftovers.line, "\n");
+                leftover_count += 1ULL;
+            }
+            change_count += 1ULL;
+        }
         if (found.answer_neighbor < RANK_SIFT_NEIGHBORS)
         {
             unsigned long long *const tally = by_place[found.answer_neighbor];
@@ -1997,6 +2478,16 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         reciprocal += ((found.answer_place != 0u) && (found.answer_place <= RANK_LIST_MAX))
                           ? (RANK_SIFT_PICO / found.answer_place)
                           : 0ULL;
+        for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+        {
+            const unsigned int weighted = found.answer_weighted[kind];
+            weighted_reciprocal[kind] +=
+                ((weighted != 0u) && (weighted <= RANK_LIST_MAX)) ? (RANK_SIFT_PICO / weighted) : 0ULL;
+            weighted_first[kind] += (weighted == 1u) ? 1ULL : 0ULL;
+        }
+        canon_refused += found.canon_refused;
+        canon_disagreed += found.canon_disagreed;
+        weight_past += found.weight_past;
         spread[spread_count] = found.candidates;
         spread_count += 1ULL;
     }
@@ -2049,16 +2540,85 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         rank_line_decimal(results, ", among the candidates ", reach[edits][1]);
         rank_line_end(results);
     }
+    rank_sift_changes_put(results, changes, change_room, change_count);
+    rank_line_decimal(results, "  graph: lost answers ", change_count);
+    mmgr_line_put(&results->line, "; one move from a neighbor makes them:");
+    for (unsigned int kind = 0u; kind < RANK_GRAPH_MOVE_KINDS; kind += 1u)
+    {
+        rank_line_decimal(results, " M", kind + 1u);
+        rank_line_decimal(results, " ", moved[kind]);
+        mmgr_line_put(&results->line, ",");
+    }
+    rank_line_decimal(results, " some move ", moved[RANK_GRAPH_MOVE_KINDS]);
+    rank_line_end(results);
+    rank_line_decimal(results, "  graph: leftovers that two moves make: M1 M1 ", two_moved[0]);
+    rank_line_decimal(results, ", M1 M2 ", two_moved[1]);
+    rank_line_decimal(results, ", M2 M1 ", two_moved[2]);
+    rank_line_decimal(results, ", M2 M2 ", two_moved[3]);
+    rank_line_decimal(results, ", some pair ", two_moved[4]);
+    rank_line_decimal(results, "; first moves inside the bound ", two_opened);
+    rank_line_end(results);
+    rank_line_decimal(results, "  graph: leftovers, which no move makes in one step, key | neighbor | answer | change: ",
+                      leftover_count);
+    rank_line_end(results);
+    rank_sift_table_put(results, &leftovers);
+    platform_text_ended(&leftovers);
+    rank_line_decimal(results, "  graph: invariants of the lost answers against the nearest neighbor of their formula, ",
+                      compared[0]);
+    rank_line_decimal(results, " pairs, of them of one shape ", compared[1]);
+    mmgr_line_put(&results->line, "; the pairs that each separates, of all and of one shape");
+    rank_line_end(results);
+    for (unsigned int invariant = 0u; invariant < RANK_GRAPH_INVARIANTS; invariant += 1u)
+    {
+        mmgr_line_put(&results->line, "    ");
+        mmgr_line_put(&results->line, rank_graph_invariant_name(invariant));
+        rank_line_decimal(results, ": ", separated[invariant][0]);
+        rank_line_decimal(results, ", ", separated[invariant][1]);
+        rank_line_end(results);
+    }
+    mmgr_line_put(&results->line, "  graph: the first colour round that separates a pair, 1 on, then none:");
+    for (unsigned int round = 1u; round < RANK_SIFT_ROUNDS; round += 1u)
+    {
+        rank_line_decimal(results, " ", rounds[round]);
+    }
+    rank_line_decimal(results, "; ", rounds[0]);
+    rank_line_end(results);
+    rank_line_decimal(results, "  graph: pairs that no invariant separates, key | neighbor | answer: ",
+                      unseparated_count);
+    rank_line_end(results);
+    rank_sift_table_put(results, &unseparated);
+    platform_text_ended(&unseparated);
     rank_line_decimal(results, "  graph: MRR@25 over the queries, ppm ",
                       (run->query_count != 0ULL) ? ((reciprocal / run->query_count) / 1000000ULL) : 0ULL);
     rank_line_decimal(results, "; ", engine_clock_microseconds() - started);
     mmgr_line_put(&results->line, " us");
+    rank_line_end(results);
+    // the answer's place under each weighting of the makings, over the queries whose answer is a candidate
+    mmgr_line_put(&results->line, "  graph: MRR@25 by the weighting of the makings, ppm: makings ");
+    static const char *const s_weighting_name[4] = {"", "; orbit makings ", "; makings over |Aut| ",
+                                                    "; orbit makings over |Aut| "};
+    for (unsigned int kind = 0u; kind < 4u; kind += 1u)
+    {
+        rank_line_decimal(results, s_weighting_name[kind],
+                          (run->query_count != 0ULL) ? ((weighted_reciprocal[kind] / run->query_count) / 1000000ULL)
+                                                     : 0ULL);
+    }
+    rank_line_decimal(results, "; first by each: ", weighted_first[0]);
+    rank_line_decimal(results, " ", weighted_first[1]);
+    rank_line_decimal(results, " ", weighted_first[2]);
+    rank_line_decimal(results, " ", weighted_first[3]);
+    rank_line_end(results);
+    rank_line_decimal(results, "  graph: canonical searches past their bound ", canon_refused);
+    rank_line_decimal(results, ", pairs whose canonical verdict differs from the full test ", canon_disagreed);
+    rank_line_decimal(results, ", fractions past the width ", weight_past);
     rank_line_end(results);
     if (!lists_whole)
     {
         mmgr_line_put(&results->line, "  graph: the text of the lists refused a SMILES");
         rank_line_end(results);
     }
+    rank_cell_released(change_room);
+    rank_cell_released(changes);
     rank_cell_released(mass_room);
     rank_cell_released(voted);
     rank_cell_released(job_neighbor);
@@ -2234,6 +2794,55 @@ static unsigned long long rank_sift_candidates_marked(const unsigned int *top_co
 // held moved where the reference's loss from its precursor overlaps the query's loss: the fragment holds the site and
 // moves by Δ. Each reference spectrum streams once: the bound program gives its ranges, and the stream kernel holds
 // the query's bins with them on the device. 0 where a cell, the program, a sweep or the kernel failed
+// The sift's bits: bit q * structures + s is set where structure s's train formula is inside query q's range, its
+// counts read, its set is a set of the train and it passes valence. `passed` and `marked` hold a byte for each train
+// formula. `wanted` gets 1 for each structure with a bit set, and 0 for each other structure. The count of the bits set
+static unsigned long long rank_sift_sifted_marked(const RankSiftRun *run, const RankSiftOverlapRun *from,
+                                                  unsigned int structures, unsigned int *bits, unsigned char *passed,
+                                                  unsigned char *marked, unsigned char *wanted)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = wanted, .bytes = (size_t)structures + 1u, .val = 0);
+    RankSiftValences valences;
+    rank_sift_valences_read(&valences);
+    for (unsigned long long formula = 0ULL; formula < run->formula_count; formula += 1ULL)
+    {
+        long long count[RANK_SIFT_ELEMENTS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = sizeof(count), .val = 0);
+        RankSiftCounts counts;
+        const int read = rank_sift_counts_added(from->table, &run->formula[formula], 1LL, count) &&
+                         rank_sift_counts_of(count, &counts);
+        passed[formula] = (unsigned char)(read && rank_sift_valence_passed(&counts, &valences) &&
+                                          (rank_sift_set_of(from->set_count, counts.mask) != RANK_SIFT_SETS_MAX));
+        marked[formula] = 0u;
+    }
+    unsigned long long set_bits = 0ULL;
+    for (unsigned long long each = 0ULL; each < run->query_count; each += 1ULL)
+    {
+        const unsigned int *const inside = &run->inside[run->inside_first[each]];
+        for (unsigned long long at = 0ULL; at < run->inside_count[each]; at += 1ULL)
+        {
+            marked[inside[at]] = passed[inside[at]];
+        }
+        const unsigned long long row = each * structures;
+        for (unsigned int structure = 0u; structure < structures; structure += 1u)
+        {
+            const unsigned int formula = run->formula_of_structure[structure];
+            if ((formula != RANK_ABSENT) && marked[formula])
+            {
+                const unsigned long long place = row + structure;
+                bits[place >> 5u] |= 1u << (place & 31u);
+                wanted[structure] = 1u;
+                set_bits += 1ULL;
+            }
+        }
+        for (unsigned long long at = 0ULL; at < run->inside_count[each]; at += 1ULL)
+        {
+            marked[inside[at]] = 0u;
+        }
+    }
+    return set_bits;
+}
+
 static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const RankSiftOverlapRun *from)
 {
     const unsigned long long started = engine_clock_microseconds();
@@ -2391,6 +3000,7 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
     unsigned int *const holding = (unsigned int *)rank_cell(sum_count, sizeof(unsigned int), 1);
     unsigned int *const candidates = (unsigned int *)rank_cell(candidate_words, sizeof(unsigned int), 1);
     unsigned int *const first_spectrum = (unsigned int *)rank_cell(first_bytes, 1ULL, 1);
+    unsigned char *const wanted = (unsigned char *)rank_cell((unsigned long long)structures + 1ULL, 1ULL, 1);
     unsigned long long *const score_first =
         (unsigned long long *)rank_cell(query_count + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const score_next =
@@ -2399,6 +3009,23 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
     {
         rank_machine_release(&bound);
         return 0;
+    }
+    // The first pass reads the pairs of the sift alone: its bits are the candidates' bits of the first pass
+    {
+        unsigned char *const passed = (unsigned char *)rank_cell(run->formula_count + 1ULL, 1ULL, 1);
+        unsigned char *const marked = (unsigned char *)rank_cell(run->formula_count + 1ULL, 1ULL, 1);
+        if (rank_cells_refused(results))
+        {
+            rank_machine_release(&bound);
+            return 0;
+        }
+        const unsigned long long sifted =
+            rank_sift_sifted_marked(run, from, structures, candidates, passed, marked, wanted);
+        rank_cell_released(marked);
+        rank_cell_released(passed);
+        rank_line_decimal(results, "  overlap: pairs of a query and a structure of its sift ", sifted);
+        rank_line_decimal(results, " of ", query_count * structures);
+        rank_line_end(results);
     }
     unsigned long long mode_queries[RANK_MODES] = {0ULL, 0ULL};
     for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
@@ -2510,7 +3137,7 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
     ok = ok && platform_device_mark_begun(&carried) && platform_device_mark_begun(&streamed_done) &&
          platform_device_mark_begun(&pairs_out);
     RankSiftStreamed *const device_streamed[2] = {device.streamed, device.streamed_other};
-    const RankSiftPieceFacts piece_facts = {set, run, mode_queries, pair_capacity};
+    const RankSiftPieceFacts piece_facts = {set, run, mode_queries, pair_capacity, wanted};
     unsigned long long build_microseconds = 0ULL;
     ok = ok && platform_device_crossed_into(device.adducts, adduct_records, adduct_bytes) &&
          platform_device_crossed_into(device.envelopes, run->envelope_records, envelope_bytes) &&
@@ -2526,7 +3153,8 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
                                       (size_t)(peak_total * limbs) * sizeof(unsigned int)) &&
          platform_device_crossed_into(device.stayed_census, stayed_census, census_bytes) &&
          platform_device_crossed_into(device.moved_census, moved_census, census_bytes) &&
-         platform_device_filled(device.first_spectrum, 0xFFu, first_bytes);
+         platform_device_filled(device.first_spectrum, 0xFFu, first_bytes) &&
+         platform_device_crossed_into(device.candidates, candidates, candidate_bytes);
     if (!ok)
     {
         mmgr_line_put(&results->line, "  overlap: the device refused a cell of the stream");
@@ -2556,6 +3184,7 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
         {
             EMBED_CALL(memor.cpy, MemoriaCfg, .dst = first_tally, .src = tally, .bytes = sizeof(tally));
             EMBED_CALL(memor.set, MemoriaCfg, .dst = tally, .bytes = sizeof(tally), .val = 0);
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = candidates, .bytes = candidate_bytes, .val = 0);
             score_total = rank_sift_candidates_marked(top_count, top_lit, holding, query_count, structures, candidates,
                                                       score_first, score_next);
             scores = (RankSiftScore *)rank_cell(score_total + 1ULL, sizeof(RankSiftScore), 1);
@@ -2769,7 +3398,7 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
     sim_check(results, rows_differing == 0ULL, "each spectrum's intensity row is as long as its m/z row");
     ok = ok && (read_differing == 0ULL) && (first_tally[RANK_SIFT_TALLY_FALLING] == 0ULL);
     void *const stream_cells[] = {score_room,    scores,         pinned_cell,     score_next,
-                                  score_first,   first_spectrum, candidates,      holding,     top_lit,
+                                  score_first,   wanted,         first_spectrum,  candidates,  holding,     top_lit,
                                   top_count,     query_mode,     precursors_host, ranges_host, bound_out,
                                   streamed_host, adduct_records};
     for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(stream_cells) / sizeof(stream_cells[0])); cell += 1u)
@@ -2811,7 +3440,8 @@ static int rank_sift_overlap(SimResults *results, const RankSiftRun *run, const 
     mmgr_line_put(&results->line, " us of the stage");
     rank_line_end(results);
 
-    // The census: each lit query peak's count of spectra that hold it, each kind, and the peaks that none holds
+    // The census: each lit query peak's count of spectra of its query's candidates that hold it, each kind, and the
+    // peaks that none holds
     unsigned long long *const spread =
         (unsigned long long *)rank_cell(peak_total + 1ULL, sizeof(unsigned long long), 1);
     unsigned long long *const spread_room =
@@ -3294,7 +3924,8 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
     if (run->overlap)
     {
         const RankSiftOverlapRun from = {&table,         peak_first, peak_low,   peak_high, peak_lit,    precursor_low,
-                                         precursor_high, query_low,  query_high, answer,    answer_read, limbs};
+                                         precursor_high, query_low,  query_high, answer,    answer_read, limbs,
+                                         set_count};
         const int overlapped = rank_sift_overlap(results, run, &from);
         void *const bound_stage_cells[] = {mass_room,  precursor_high, precursor_low, peak_lit,    peak_high, peak_low,
                                            query_high, query_low,      peak_first,    answer_read, answer};
@@ -3315,6 +3946,95 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
     {
         return 0;
     }
+    // The sift on the device. The facts, the sets, the queries' ranges and answers, and the peaks go in once, and the
+    // pick reads them too. Each pair of a query and a set is counted: the sift of every formula of the sets
+    const unsigned long long walk_started = engine_clock_microseconds();
+    const unsigned long long pairs = query_count * set_count;
+    unsigned long long *const found = (unsigned long long *)rank_cell(pairs + 1ULL, sizeof(unsigned long long), 1);
+    unsigned long long *const answer_at = (unsigned long long *)rank_cell(pairs + 1ULL, sizeof(unsigned long long), 1);
+    if (rank_cells_refused(results))
+    {
+        return 0;
+    }
+    RankSiftFacts facts;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &facts, .bytes = sizeof(facts), .val = 0);
+    for (unsigned int element = 0u; element < RANK_SIFT_ELEMENTS; element += 1u)
+    {
+        facts.mass[element] = table.mass[element];
+    }
+    rank_sift_valences_read(&facts.valence);
+    RankSiftWalkDevice walk_device;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &walk_device, .bytes = sizeof(walk_device), .val = 0);
+    const size_t limb_bytes = (size_t)limbs * sizeof(unsigned int);
+    const size_t query_mass_bytes = (size_t)(query_count + 1ULL) * limb_bytes;
+    const size_t peak_mass_bytes = (size_t)(peak_total + 1ULL) * limb_bytes;
+    const size_t pair_bytes = (size_t)(pairs + 1ULL) * sizeof(unsigned long long);
+    const size_t walk_room_bytes =
+        (size_t)RANK_SIFT_WALK_BLOCKS * RANK_SIFT_WALK_THREADS * RANK_SIFT_WALK_MASSES * limb_bytes;
+    int walked =
+        rank_device_taken((void **)&walk_device.facts, &walk_device.facts_room, sizeof(facts)) &&
+        rank_device_taken((void **)&walk_device.sets, &walk_device.sets_room,
+                          (size_t)(set_count + 1u) * sizeof(RankSiftSet)) &&
+        rank_device_taken((void **)&walk_device.query_low, &walk_device.query_low_room, query_mass_bytes) &&
+        rank_device_taken((void **)&walk_device.query_high, &walk_device.query_high_room, query_mass_bytes) &&
+        rank_device_taken((void **)&walk_device.answer, &walk_device.answer_room,
+                          (size_t)(query_count + 1ULL) * sizeof(RankSiftCounts)) &&
+        rank_device_taken((void **)&walk_device.answer_read, &walk_device.answer_read_room,
+                          (size_t)(query_count + 1ULL)) &&
+        rank_device_taken((void **)&walk_device.lit, &walk_device.lit_room, (size_t)(peak_total + 1ULL)) &&
+        rank_device_taken((void **)&walk_device.peak_low, &walk_device.peak_low_room, peak_mass_bytes) &&
+        rank_device_taken((void **)&walk_device.peak_high, &walk_device.peak_high_room, peak_mass_bytes) &&
+        rank_device_taken((void **)&walk_device.room, &walk_device.room_room, walk_room_bytes) &&
+        rank_device_taken((void **)&walk_device.found, &walk_device.found_room, pair_bytes) &&
+        rank_device_taken((void **)&walk_device.answer_at, &walk_device.answer_at_room, pair_bytes);
+    walked = walked && platform_device_crossed_into(walk_device.facts, &facts, sizeof(facts)) &&
+             platform_device_crossed_into(walk_device.sets, s_rank_sift_sets, (size_t)set_count * sizeof(RankSiftSet)) &&
+             platform_device_crossed_into(walk_device.query_low, query_low, (size_t)query_count * limb_bytes) &&
+             platform_device_crossed_into(walk_device.query_high, query_high, (size_t)query_count * limb_bytes) &&
+             platform_device_crossed_into(walk_device.answer, answer, (size_t)query_count * sizeof(RankSiftCounts)) &&
+             platform_device_crossed_into(walk_device.answer_read, answer_read, (size_t)query_count) &&
+             platform_device_crossed_into(walk_device.lit, peak_lit, (size_t)peak_total) &&
+             platform_device_crossed_into(walk_device.peak_low, peak_low, (size_t)peak_total * limb_bytes) &&
+             platform_device_crossed_into(walk_device.peak_high, peak_high, (size_t)peak_total * limb_bytes);
+    RankSiftFormulaLaunch formula_launch = {walk_device.facts,       walk_device.sets,     set_count,
+                                            walk_device.query_low,   walk_device.query_high, walk_device.answer,
+                                            walk_device.answer_read, pairs,                limbs,
+                                            walk_device.room,        walk_device.found,    walk_device.answer_at};
+    walked = walked &&
+             PLATFORM_DEVICE_LAUNCH(rank_sift_formula_kernel, RANK_SIFT_WALK_BLOCKS, RANK_SIFT_WALK_THREADS, 0u,
+                                    formula_launch) &&
+             platform_device_waited() &&
+             platform_device_crossed_out(found, walk_device.found, (size_t)pairs * sizeof(unsigned long long)) &&
+             platform_device_crossed_out(answer_at, walk_device.answer_at, (size_t)pairs * sizeof(unsigned long long));
+    // each query's count of formulas, and 1 where its answer is among them
+    unsigned long long formula_total = 0ULL;
+    for (unsigned long long each = 0ULL; walked && (each < query_count); each += 1ULL)
+    {
+        sift_count[each] = 0ULL;
+        kept[each] = 0u;
+        for (unsigned long long pair = each * set_count; pair < ((each + 1ULL) * set_count); pair += 1ULL)
+        {
+            formula_total += found[pair];
+            sift_count[each] += found[pair];
+            kept[each] = (unsigned char)(kept[each] | ((answer_at[pair] != ~0ULL) ? 1u : 0u));
+        }
+    }
+    rank_cell_released(answer_at);
+    rank_cell_released(found);
+    const unsigned long long walk_microseconds = engine_clock_microseconds() - walk_started;
+    if (!walked)
+    {
+        mmgr_line_put(&results->line, "  sift: the device refused a cell or a walk of the formulas");
+        rank_line_end(results);
+        rank_sift_walk_given(&walk_device);
+        return 0;
+    }
+    rank_line_decimal(results, "  sift: pairs of a query and a set ", pairs);
+    rank_line_decimal(results, ", formulas ", formula_total);
+    rank_line_decimal(results, "; walked on the device in ", walk_microseconds);
+    mmgr_line_put(&results->line, " us");
+    rank_line_end(results);
+
     RankSiftLost lost;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &lost, .bytes = sizeof(lost), .val = 0);
     unsigned long long ranged = 0ULL;
@@ -3331,12 +4051,8 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
             continue;
         }
         ranged += 1ULL;
-        RankSiftTally tally = {0ULL, answer_read[each] ? &answer[each] : NULL, 0};
-        rank_sift_walked(&table, set_count, low, high, mass_room, limbs, rank_sift_counted, &tally);
-        sift_count[each] = tally.found;
-        kept[each] = (unsigned char)tally.kept;
-        kept_count += tally.kept ? 1ULL : 0ULL;
-        if (tally.kept)
+        kept_count += kept[each] ? 1ULL : 0ULL;
+        if (kept[each])
         {
             continue;
         }
@@ -3397,6 +4113,81 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
         rank_cell_released(spread);
     }
 
+    // ---- candidates ----
+    // The candidates of a query: each train formula inside its range whose counts the sift reads and that passes
+    // valence. A train formula's set holds it within the set's most, and so these are the train formulas that the sift
+    // holds. Each query's candidates go in the order of their sets, then of the train's formulas, each as its set times
+    // 2^32 plus its number. From here a query's count is its candidates', and it is kept where its answer is one
+    const unsigned long long formula_count = run->formula_count;
+    unsigned long long inside_total = 0ULL;
+    unsigned long long inside_most = 0ULL;
+    for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
+    {
+        inside_total += run->inside_count[each];
+        inside_most = (run->inside_count[each] > inside_most) ? run->inside_count[each] : inside_most;
+    }
+    RankSiftCounts *const train_counts = (RankSiftCounts *)rank_cell(formula_count + 1ULL, sizeof(RankSiftCounts), 1);
+    unsigned int *const train_set = (unsigned int *)rank_cell(formula_count + 1ULL, sizeof(unsigned int), 1);
+    unsigned long long *const candidate_first =
+        (unsigned long long *)rank_cell(query_count + 1ULL, sizeof(unsigned long long), 1);
+    unsigned long long *const candidate_key =
+        (unsigned long long *)rank_cell(inside_total + 1ULL, sizeof(unsigned long long), 1);
+    unsigned long long *const candidate_room =
+        (unsigned long long *)rank_cell(inside_most + 1ULL, sizeof(unsigned long long), 1);
+    unsigned long long *const candidate_answer =
+        (unsigned long long *)rank_cell(query_count + 1ULL, sizeof(unsigned long long), 1);
+    if (rank_cells_refused(results))
+    {
+        return 0;
+    }
+    RankSiftValences valences;
+    rank_sift_valences_read(&valences);
+    for (unsigned long long formula = 0ULL; formula < formula_count; formula += 1ULL)
+    {
+        long long count[RANK_SIFT_ELEMENTS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = sizeof(count), .val = 0);
+        const int read = rank_sift_counts_added(&table, &run->formula[formula], 1LL, count) &&
+                         rank_sift_counts_of(count, &train_counts[formula]);
+        train_set[formula] = (read && rank_sift_valence_passed(&train_counts[formula], &valences))
+                                 ? rank_sift_set_of(set_count, train_counts[formula].mask)
+                                 : RANK_SIFT_SETS_MAX;
+    }
+    unsigned long long candidate_total = 0ULL;
+    unsigned long long candidates_kept = 0ULL;
+    for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
+    {
+        candidate_first[each] = candidate_total;
+        candidate_answer[each] = ~0ULL;
+        unsigned long long *const key = &candidate_key[candidate_total];
+        unsigned long long held = 0ULL;
+        for (unsigned long long at = 0ULL; at < run->inside_count[each]; at += 1ULL)
+        {
+            const unsigned int formula = run->inside[run->inside_first[each] + at];
+            if (train_set[formula] != RANK_SIFT_SETS_MAX)
+            {
+                key[held] = ((unsigned long long)train_set[formula] << 32u) | formula;
+                held += 1ULL;
+            }
+        }
+        EMBED_CALL(memor.sort, MemoriaCfg, .dst = key, .bytes = sizeof(unsigned long long), .scratch = candidate_room,
+                   .count = held, .order = rank_sift_key_order);
+        for (unsigned long long at = 0ULL; answer_read[each] && (at < held); at += 1ULL)
+        {
+            const unsigned long long formula = key[at] & 0xFFFFFFFFULL;
+            candidate_answer[each] =
+                rank_sift_counts_equal(&train_counts[formula], &answer[each]) ? at : candidate_answer[each];
+        }
+        sift_count[each] = held;
+        kept[each] = (unsigned char)(candidate_answer[each] != ~0ULL);
+        candidates_kept += kept[each] ? 1ULL : 0ULL;
+        candidate_total += held;
+    }
+    candidate_first[query_count] = candidate_total;
+    rank_line_decimal(results, "  candidates: train formulas inside a range ", inside_total);
+    rank_line_decimal(results, ", of the sift ", candidate_total);
+    rank_line_decimal(results, "; queries whose answer is a candidate ", candidates_kept);
+    rank_line_end(results);
+
     // ---- pick ----
     // Each kept query's formulas, one group each, and the group of its explained peaks. The answer's group
     unsigned long long group_total = 0ULL;
@@ -3421,14 +4212,63 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
     // The explained peaks grow by the walk and outlast it: a text on the movable tier
     PlatformText entries;
     platform_text_begun(&entries, RANK_LIST_BYTES, platform_place_g_program_owner, PLATFORM_TIER_MOVABLE);
+    // The pick on the device, one query at a time. The most formulas and peaks of a kept query bound the cells of a
+    // query. The fragments and the trees take what the device has free past them
     RankSiftCover cover;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &cover, .bytes = sizeof(cover), .val = 0);
-    cover.table = &table;
-    cover.entries = &entries;
-    cover.group_first = group_first;
-    cover.group_count = group_count;
-    cover.tree_count = tree_count;
     cover.ok = 1;
+    unsigned long long formulas_most = 0ULL;
+    unsigned long long peaks_most = 0ULL;
+    for (unsigned long long each = 0ULL; each < query_count; each += 1ULL)
+    {
+        const unsigned long long peaks = peak_first[each + 1ULL] - peak_first[each];
+        formulas_most = (kept[each] && (sift_count[each] > formulas_most)) ? sift_count[each] : formulas_most;
+        peaks_most = (kept[each] && (peaks > peaks_most)) ? peaks : peaks_most;
+    }
+    const unsigned long long items_most = formulas_most * peaks_most;
+    const unsigned long long formulas_room = formulas_most + 1ULL;
+    unsigned long long *const fragment_count_host =
+        (unsigned long long *)rank_cell(items_most + 1ULL, sizeof(unsigned long long), 1);
+    unsigned long long *const fragment_first_host =
+        (unsigned long long *)rank_cell(items_most + 1ULL, sizeof(unsigned long long), 1);
+    unsigned int *const entries_host = (unsigned int *)rank_cell(items_most + 1ULL, sizeof(unsigned int), 1);
+    unsigned int *const counts_host = (unsigned int *)rank_cell(4ULL * formulas_room, sizeof(unsigned int), 1);
+    RankSiftCounts *const formula_host = (RankSiftCounts *)rank_cell(formulas_room, sizeof(RankSiftCounts), 1);
+    if (rank_cells_refused(results))
+    {
+        rank_sift_walk_given(&walk_device);
+        return 0;
+    }
+    const size_t items_bytes = (size_t)(items_most + 1ULL) * sizeof(unsigned long long);
+    const size_t entry_bytes = (size_t)(items_most + 1ULL) * sizeof(unsigned int);
+    const size_t counts_bytes = (size_t)(4ULL * formulas_room) * sizeof(unsigned int);
+    cover.ok = rank_device_taken((void **)&walk_device.formula, &walk_device.formula_room,
+                                 (size_t)formulas_room * sizeof(RankSiftCounts)) &&
+               rank_device_taken((void **)&walk_device.fragment_count, &walk_device.fragment_count_room, items_bytes) &&
+               rank_device_taken((void **)&walk_device.fragment_first, &walk_device.fragment_first_room, items_bytes) &&
+               rank_device_taken((void **)&walk_device.entries, &walk_device.entries_room, entry_bytes) &&
+               rank_device_taken((void **)&walk_device.counts, &walk_device.counts_room, counts_bytes);
+    // half of the free bytes to the fragments of a query, and a quarter to the trees of the blocks
+    unsigned long long free_bytes = 0ULL;
+    cover.ok = cover.ok && platform_device_free_read(&free_bytes);
+    const unsigned long long fragment_capacity = (free_bytes / 2ULL) / sizeof(RankSiftCounts);
+    const unsigned long long tree_bytes = free_bytes / 4ULL;
+    cover.ok = cover.ok &&
+               rank_device_taken((void **)&walk_device.fragment, &walk_device.fragment_room,
+                                 (size_t)(fragment_capacity * sizeof(RankSiftCounts))) &&
+               rank_device_taken((void **)&walk_device.tree, &walk_device.tree_room, (size_t)tree_bytes);
+    if (!cover.ok)
+    {
+        mmgr_line_put(&results->line, "  pick: the device refused a cell of the cover");
+        rank_line_end(results);
+    }
+    const unsigned int *const read_host = counts_host;
+    const unsigned int *const explained_host = &counts_host[formulas_room];
+    const unsigned int *const held_host = &counts_host[2ULL * formulas_room];
+    const unsigned int *const chained_host = &counts_host[3ULL * formulas_room];
+    unsigned long long fragments_most = 0ULL;
+    unsigned long long cover_microseconds = 0ULL;
+    long long term[RANK_SIFT_ELEMENTS];
     for (unsigned long long each = 0ULL; cover.ok && (each < query_count); each += 1ULL)
     {
         query_group_first[each] = cover.group_at;
@@ -3437,103 +4277,145 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
         {
             continue;
         }
+        const unsigned long long started_query = engine_clock_microseconds();
         const CasmiAdduct *const adduct = &run->adduct[run->query_adduct[each]];
-        cover.molecules = adduct->molecules;
-        EMBED_CALL(memor.set, MemoriaCfg, .dst = cover.term, .bytes = sizeof(cover.term), .val = 0);
-        cover.terms_read = rank_sift_counts_added(&table, &adduct->terms, 1LL, cover.term);
-        cover.answer = &answer[each];
-        cover.answer_group = ~0ULL;
-        cover.peak_first = peak_first[each];
-        cover.peaks = peak_first[each + 1ULL] - peak_first[each];
-        for (unsigned int named_set = 0u; cover.ok && (named_set < set_count); named_set += 1u)
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = term, .bytes = sizeof(term), .val = 0);
+        const int terms_read = rank_sift_counts_added(&table, &adduct->terms, 1LL, term);
+        const unsigned long long peaks = peak_first[each + 1ULL] - peak_first[each];
+        // the query's candidates, in the order of their keys
+        const unsigned long long *const key = &candidate_key[candidate_first[each]];
+        // the formulas of a query are at most formulas_most, below 2^32 as the window stage counts them
+        const unsigned int formulas = (unsigned int)sift_count[each];
+        for (unsigned int at = 0u; at < formulas; at += 1u)
         {
-            RankSiftTally tally = {0ULL, NULL, 0};
-            rank_sift_set_walked(&table, named_set, &query_low[each * limbs], &query_high[each * limbs], mass_room,
-                                 limbs, rank_sift_counted, &tally);
-            if (tally.found == 0ULL)
+            formula_host[at] = train_counts[key[at] & 0xFFFFFFFFULL];
+        }
+        const unsigned long long items = (unsigned long long)formulas * peaks;
+
+        // each pair of a formula and a peak counted, the places summed on the host, then each pair's fragments put
+        RankSiftFragmentLaunch fragment_launch;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &fragment_launch, .bytes = sizeof(fragment_launch), .val = 0);
+        fragment_launch.facts = walk_device.facts;
+        fragment_launch.formula = walk_device.formula;
+        fragment_launch.formulas = formulas;
+        fragment_launch.molecules = adduct->molecules;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = fragment_launch.term, .src = term, .bytes = sizeof(term));
+        fragment_launch.terms_read = terms_read;
+        fragment_launch.lit = walk_device.lit;
+        fragment_launch.peak_low = walk_device.peak_low;
+        fragment_launch.peak_high = walk_device.peak_high;
+        fragment_launch.peak_first = peak_first[each];
+        fragment_launch.peaks = peaks;
+        fragment_launch.limbs = limbs;
+        fragment_launch.room = walk_device.room;
+        fragment_launch.count = walk_device.fragment_count;
+        fragment_launch.out = walk_device.fragment;
+        const unsigned long long wanted = (items + (RANK_SIFT_WALK_THREADS - 1u)) / RANK_SIFT_WALK_THREADS;
+        // the blocks are at most RANK_SIFT_WALK_BLOCKS, which an unsigned int holds
+        const unsigned int walk_blocks =
+            (unsigned int)((wanted < RANK_SIFT_WALK_BLOCKS) ? wanted : RANK_SIFT_WALK_BLOCKS);
+        cover.ok = platform_device_crossed_into(walk_device.formula, formula_host,
+                                                (size_t)formulas * sizeof(RankSiftCounts)) &&
+                   ((items == 0ULL) ||
+                    (PLATFORM_DEVICE_LAUNCH(rank_sift_fragment_kernel, walk_blocks, RANK_SIFT_WALK_THREADS, 0u,
+                                            fragment_launch) &&
+                     platform_device_waited() &&
+                     platform_device_crossed_out(fragment_count_host, walk_device.fragment_count,
+                                                 (size_t)items * sizeof(unsigned long long))));
+        unsigned long long fragment_total = 0ULL;
+        for (unsigned long long item = 0ULL; cover.ok && (item < items); item += 1ULL)
+        {
+            fragment_first_host[item] = fragment_total;
+            fragment_total += fragment_count_host[item];
+        }
+        fragment_first_host[items] = fragment_total;
+        unsigned long long formula_most = 0ULL;
+        for (unsigned int formula = 0u; formula < formulas; formula += 1u)
+        {
+            const unsigned long long held =
+                fragment_first_host[(formula + 1ULL) * peaks] - fragment_first_host[formula * peaks];
+            formula_most = (held > formula_most) ? held : formula_most;
+        }
+        fragments_most = (formula_most > fragments_most) ? formula_most : fragments_most;
+        const unsigned long long tree_room = formula_most + 1ULL;
+        const unsigned long long trees = tree_bytes / (tree_room * sizeof(unsigned int));
+        const unsigned int cover_blocks = (unsigned int)((trees < formulas) ? trees : formulas);
+        const unsigned int blocks = (cover_blocks < RANK_SIFT_COVER_BLOCKS) ? cover_blocks : RANK_SIFT_COVER_BLOCKS;
+        if (cover.ok && ((fragment_total > fragment_capacity) || (fragment_total >= (1ULL << 32u)) || (blocks == 0u)))
+        {
+            rank_line_decimal(results, "  pick: query ", each);
+            rank_line_decimal(results, " has ", fragment_total);
+            rank_line_decimal(results, " fragments, past the device's ", fragment_capacity);
+            mmgr_line_put(&results->line, " or 2^32, or a tree passes the free bytes");
+            rank_line_end(results);
+            cover.ok = 0;
+        }
+        fragment_launch.first = walk_device.fragment_first;
+        cover.ok = cover.ok &&
+                   platform_device_crossed_into(walk_device.fragment_first, fragment_first_host,
+                                                (size_t)(items + 1ULL) * sizeof(unsigned long long)) &&
+                   ((items == 0ULL) || (PLATFORM_DEVICE_LAUNCH(rank_sift_fragment_kernel, walk_blocks,
+                                                               RANK_SIFT_WALK_THREADS, 0u, fragment_launch) &&
+                                        platform_device_waited()));
+
+        // the cover of the query's formulas
+        RankSiftCoverLaunch cover_launch;
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = &cover_launch, .bytes = sizeof(cover_launch), .val = 0);
+        cover_launch.facts = walk_device.facts;
+        cover_launch.formula = walk_device.formula;
+        cover_launch.formulas = formulas;
+        cover_launch.molecules = adduct->molecules;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = cover_launch.term, .src = term, .bytes = sizeof(term));
+        cover_launch.terms_read = terms_read;
+        cover_launch.fragment = walk_device.fragment;
+        cover_launch.fragment_first = walk_device.fragment_first;
+        cover_launch.peaks = peaks;
+        cover_launch.peak_first = peak_first[each];
+        cover_launch.tree = walk_device.tree;
+        cover_launch.tree_room = tree_room;
+        cover_launch.entries = walk_device.entries;
+        cover_launch.read = walk_device.counts;
+        cover_launch.explained = &walk_device.counts[formulas_room];
+        cover_launch.held = &walk_device.counts[2ULL * formulas_room];
+        cover_launch.chained = &walk_device.counts[3ULL * formulas_room];
+        cover.ok = cover.ok &&
+                   PLATFORM_DEVICE_LAUNCH(rank_sift_cover_kernel, blocks, RANK_SIFT_COVER_THREADS, 0u, cover_launch) &&
+                   platform_device_waited() &&
+                   platform_device_crossed_out(counts_host, walk_device.counts, counts_bytes) &&
+                   platform_device_crossed_out(entries_host, walk_device.entries,
+                                               (size_t)items * sizeof(unsigned int));
+        cover_microseconds += engine_clock_microseconds() - started_query;
+
+        // each formula's group, in the order of the candidates
+        for (unsigned long long formula = 0ULL; cover.ok && (formula < formulas); formula += 1ULL)
+        {
+            const unsigned long long group = cover.group_at;
+            group_first[group] = cover.entry_used;
+            group_count[group] = 0ULL;
+            answer_group[each] = (formula == candidate_answer[each]) ? group : answer_group[each];
+            cover.group_at += 1ULL;
+            if (read_host[formula] == 0u)
             {
+                cover.parent_refused += 1ULL;
                 continue;
             }
-            // The bound of an ion's formula over the set: molecules times the set's most, and each adduct term above
-            // 0. The elements of the bound, carbon and hydrogen first
-            unsigned int bound[RANK_SIFT_ELEMENTS];
-            RankSiftFragmentWalk fragments;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &fragments, .bytes = sizeof(fragments), .val = 0);
-            cover.elements = 0u;
-            for (unsigned int element = 0u; element < RANK_SIFT_ELEMENTS; element += 1u)
-            {
-                const long long most = (cover.molecules * (long long)s_rank_sift_sets[named_set].most[element]) +
-                                       rank_sift_larger(0LL, cover.term[element]);
-                // the bound is at most 2^31, and so it fits unsigned int
-                bound[element] = (unsigned int)rank_sift_smaller(most, 1LL << 31);
-                if ((bound[element] != 0u) || (element <= RANK_SIFT_HYDROGEN))
-                {
-                    cover.element[cover.elements] = element;
-                    cover.elements += 1u;
-                }
-                if ((bound[element] != 0u) && (element > RANK_SIFT_HYDROGEN))
-                {
-                    fragments.other[fragments.others] = element;
-                    fragments.others += 1u;
-                }
-            }
-            fragments.table = &table;
-            fragments.room = mass_room;
-            fragments.limbs = limbs;
-            fragments.bound = bound;
-            // each peak's fragments counted, then the cell of them taken at that count and filled. The two cells go
-            // back as the set ends
-            unsigned long long *const fragment_first =
-                (unsigned long long *)rank_cell(cover.peaks + 1ULL, sizeof(unsigned long long), 1);
-            if (rank_cells_refused(results))
-            {
-                return 0;
-            }
-            RankSiftCounts counts;
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = &counts, .bytes = sizeof(counts), .val = 0);
-            for (unsigned long long peak = 0ULL; peak < cover.peaks; peak += 1ULL)
-            {
-                const unsigned long long named = peak_first[each] + peak;
-                if (peak_lit[named] &&
-                    (rank_mass_compare(&peak_low[named * limbs], &peak_high[named * limbs], limbs) <= 0))
-                {
-                    fragments.low = &peak_low[named * limbs];
-                    fragments.high = &peak_high[named * limbs];
-                    rank_sift_fragments_walked(&fragments, &counts);
-                }
-                fragment_first[peak + 1ULL] = fragments.used;
-            }
-            RankSiftCounts *const fragment =
-                (RankSiftCounts *)rank_cell(fragments.used + 1ULL, sizeof(RankSiftCounts), 1);
-            unsigned long long *const tree =
-                (unsigned long long *)rank_cell(fragments.used + 1ULL, sizeof(unsigned long long), 1);
-            if (rank_cells_refused(results))
-            {
-                return 0;
-            }
-            cover.tree = tree;
-            fragments.out = fragment;
-            fragments.used = 0ULL;
-            for (unsigned long long peak = 0ULL; peak < cover.peaks; peak += 1ULL)
-            {
-                const unsigned long long named = peak_first[each] + peak;
-                if (peak_lit[named] &&
-                    (rank_mass_compare(&peak_low[named * limbs], &peak_high[named * limbs], limbs) <= 0))
-                {
-                    fragments.low = &peak_low[named * limbs];
-                    fragments.high = &peak_high[named * limbs];
-                    rank_sift_fragments_walked(&fragments, &counts);
-                }
-            }
-            cover.fragment = fragment;
-            cover.fragment_first = fragment_first;
-            rank_sift_set_walked(&table, named_set, &query_low[each * limbs], &query_high[each * limbs], mass_room,
-                                 limbs, rank_sift_covered, &cover);
-            rank_cell_released(tree);
-            rank_cell_released(fragment);
-            rank_cell_released(fragment_first);
+            tree_count[group] = held_host[formula];
+            cover.tree_used += held_host[formula];
+            cover.chained += chained_host[formula];
+            const size_t bytes = (size_t)explained_host[formula] * sizeof(unsigned int);
+            // Explicit cast reads the peak numbers as the bytes of the text
+            cover.ok = mmgr_line_put_n(&entries.line, (const char *)&entries_host[formula * peaks], bytes) == bytes;
+            cover.entry_used += cover.ok ? explained_host[formula] : 0ULL;
+            group_count[group] = cover.ok ? explained_host[formula] : 0ULL;
         }
-        answer_group[each] = cover.answer_group;
+    }
+    rank_sift_walk_given(&walk_device);
+    void *const cover_host[] = {formula_host,     counts_host,    entries_host,    fragment_first_host,
+                                fragment_count_host, candidate_answer, candidate_room, candidate_key,
+                                candidate_first,  train_set,      train_counts};
+    for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(cover_host) / sizeof(cover_host[0])); cell += 1u)
+    {
+        rank_cell_released(cover_host[cell]);
     }
     query_group_first[query_count] = cover.group_at;
     ok = cover.ok && mmgr_line_ok(&entries.line) && (cover.group_at == group_total);
@@ -3549,7 +4431,10 @@ int rank_sift(SimResults *results, const RankSiftRun *run)
     rank_line_decimal(results, "  pick: formulas ", group_total);
     rank_line_decimal(results, ", explained peaks ", cover.entry_used);
     rank_line_decimal(results, ", ions whose formula is below 0 or not read ", cover.parent_refused);
-    rank_line_decimal(results, "; by ", engine_clock_microseconds() - started);
+    rank_line_decimal(results, "; the most formulas of a query ", formulas_most);
+    rank_line_decimal(results, ", fragments of a formula ", fragments_most);
+    rank_line_decimal(results, "; fragments and cover on the device ", cover_microseconds);
+    rank_line_decimal(results, " us; by ", engine_clock_microseconds() - started);
     mmgr_line_put(&results->line, " us of the stage");
     rank_line_end(results);
 
