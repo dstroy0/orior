@@ -413,7 +413,7 @@ examples/qasm/test/qasm_test_circuits.cu	1
 examples/qasm/test/qasm_test_internal.h	1
 examples/sound/1_represent/vocalization_scale.py	13
 examples/sound/3_reference/period_background_and_its_null.py	7
-examples/sound/4_measure/noise_removed_to_the_bit.py	18
+examples/sound/4_measure/noise_removed_to_the_bit.py	17
 examples/source/1_represent/bracket_pairs.py	4
 examples/source/4_measure/asm_idiom.py	4
 examples/source/4_measure/formal_layer.py	5
