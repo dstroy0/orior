@@ -1,7 +1,7 @@
 # Proteins
 
-**Purpose:** Read a deposited protein through the ladder to a checked answer, where the check is a
-rule somebody else published and applied to the same deposit before this instrument existed.
+**Purpose:** Read a deposited protein through the ladder to a checked answer. The check is a rule
+that somebody else published, and applied to the same deposit before this instrument existed.
 **Scope:** `examples/proteins/`
 
 | stage         | script                                 | what it answers                                               |
@@ -13,87 +13,88 @@ rule somebody else published and applied to the same deposit before this instrum
 | `5_sift`      | `protein_domain.py`                    | how far the anchor cascade survives on a real cloud of points |
 | `6_oracle`    | `published_outlier_rate.py`            | whether it matches what wwPDB published for the same deposit  |
 
-The subject was at three of the six stages: represent, partition and sift. It had neither reference,
-measure nor oracle, and the reason that gap mattered is written into the crystallography
-subject next door. Every control in this work until the crystals was a memoryless process, and a
-memoryless process shows only that an instrument does not invent structure. It cannot show that
-an instrument finds structure that is present, and the protein case is exactly where that bit: a
-protein was reported as unstructured twice, and nothing here could tell an instrument that stayed
-silent on real structure from one that was working.
+The subject was at three of the six stages: represent, partition and sift. It had no reference, measure
+or oracle. The crystallography subject next door says why that gap mattered. Each control in this
+work until the crystals was a memoryless process. A memoryless process shows only that an
+instrument does not invent structure. It cannot show that an instrument finds structure that is
+present.
+
+The protein case is exactly where that bit. This work reported a protein as unstructured twice.
+Nothing here could tell an instrument that stayed silent on real structure from one that worked.
 
 Crystallography closed that for crystals by reading against a published cell edge. These three
 stages close it for proteins, against a rule that is closer to the ideal than a single number is.
 
 ## Why this subject can carry a positive control at last
 
-A crystal's periodicity is published because somebody measured the cell and wrote the edge down. A
-protein has no single published number of that type, and the subject therefore sat without an
-oracle. The Ramachandran rules are what it has instead, and they are better suited than an edge.
+A crystal's periodicity has a publication because somebody measured the cell and wrote the edge
+down. A protein has no single published number of that type, and thus the subject sat with no
+oracle. The Ramachandran rules are what it has instead, and they suit it better than an edge.
 
 Two backbone torsions, phi and psi, place each residue on a plane. The Richardson laboratory's
 Top8000 percentile contours say what fraction of a large, clean reference of real proteins sits at
-each place on that plane, and the wwPDB validation pipeline scores every deposit against those
-contours and publishes the resulting outlier percentage for each entry. So both halves of the
-check are somebody else's work: the rules, drawn from thousands of refereed models, and the answer,
-computed and published per entry before this instrument read a single atom.
+each place on that plane. The wwPDB validation pipeline scores each deposit against those contours,
+and publishes the outlier percentage for each entry. So both halves of the check are somebody else's
+work. The rules come from thousands of refereed models. The pipeline computed and published the answer
+per entry before this instrument read a single atom.
 
-The reading here never sees where an atom is. It takes only the two torsions of each residue, and a
-torsion is invariant to moving or turning the whole molecule. A protein's fold does not live in its
-coordinates, which carry a position and an orientation the fold does not have. The torsions hold it,
-and those are what the rules are written over.
+The reading here never sees where an atom is. It takes only the two torsions of each residue. A torsion
+does not change when the whole molecule moves or turns. A protein's fold does not live in its
+coordinates, which carry a position and an orientation that the fold does not have. The torsions hold
+it, and the rules cover them.
 
 ## Where an irrational is unavoidable, named and not buried
 
 Crystallography needs no tolerance: a lattice displacement lands on an occupied place or it does
-not. A protein cannot be read that way. A torsion is an `atan2` of the backbone geometry, an
-irrational the deposit never wrote, and the rules are published on a grid of two degrees instead
-of as a formula. So there is a quantum here, and the discipline is to take it from the reference
-instead of picking one.
+not. A protein does not allow that read. A torsion is an `atan2` of the backbone geometry, an
+irrational that the deposit never wrote. The rules come on a grid of two degrees, and not as a
+formula. So there is a quantum here. The rule is to take it from the reference, and not to pick one.
 
-`representation.structure.protein.phi_psi` computes each torsion as exact integer terms: all
-of it is cross and dot products of integer coordinates. It passes back the two integers whose
-ratio the angle is, without ever taking the `atan2`. The single irrational step is taken once, in
-`ramachandran_rules.angle`, in decimal and to forty digits, which is forty orders of magnitude
-under the two-degree grid the answer is read against. The precision decides nothing. The grid is
-the only quantum in the reading, and it is the Richardson laboratory's, not this work's. The
-favored and allowed cutoffs are MolProbity's own numbers, named in `ramachandran_rules.CONTOURS`
-and printed by every stage that applies them.
+`representation.structure.protein.phi_psi` computes each torsion as exact integer terms. All of
+it is cross and dot products of integer coordinates. It passes back the two integers whose ratio is
+the angle, and never takes the `atan2`. `ramachandran_rules.angle` takes the single irrational step
+once, in decimal and to forty digits. That is forty orders of magnitude under the two-degree grid of
+the answer.
 
-The sign of the torsion is fixed by measurement instead of assertion. With the IUPAC sign the corpus
-reproduces each deposit's published outlier rate. With it negated every structure reads as its own
-mirror image and almost nothing agrees. Stage six is what settled it.
+The precision decides nothing. The grid is the only quantum in the reading, and it is the Richardson
+laboratory's, not this work's. The favored and allowed cutoffs are MolProbity's own numbers. `ramachandran_rules.CONTOURS`
+names them, and each stage that applies them prints them.
+
+Measurement fixes the sign of the torsion, and not an assertion. With the IUPAC sign, the corpus
+reproduces each deposit's published outlier rate. With it negated, each structure reads as its own
+mirror image, and almost nothing agrees. Stage six is what settled it.
 
 ## What the stages found
 
 **Stage four** reads the rules with no answer key. A well-refined deposit sits almost entirely in
-the favored regions, the prediction, since the rules were drawn from exactly such models.
-The reading is the favored fraction and the outlier fraction, said plainly and left for stage six
-to check.
+the favored regions, the prediction, since the rules came from exactly such models. The reading is
+the favored fraction and the outlier fraction, said plainly, for stage six to check.
 
-**Stage three** deletes the pairing and asks how much of the favored fraction survives. Permuting
-psi against phi retains both marginal angle distributions exactly and destroys only which psi was
-with which phi. On every structure the favored fraction falls by ten to sixteen points, because the
-favored regions are diagonal ridges on the plane and not a rectangle: a phi from a helix put beside
-a psi from a sheet lands between them, where the reference is thin. That gap is the fraction of the
-reading that rests on the pairing, the secondary structure. Drawing angles uniformly gives
-the flat background, about a sixth of the plane. That is how much a structure with no preference at
-all would reach. Live sits well above the shuffle, and the shuffle well above the flat floor, on
-every entry.
+**Stage three** deletes the pair, and asks how much of the favored fraction survives. A
+permutation of psi against phi keeps both marginal angle distributions exactly. It destroys only
+which psi went with which phi. On each structure the favored fraction falls by ten to sixteen
+points. The favored regions are diagonal ridges on the plane, and not a rectangle. A phi from a helix
+put beside a psi from a sheet lands between them, where the reference is thin.
+
+That gap is the fraction of the reading that rests on the pair: the secondary structure. A uniform
+draw of angles gives the flat background, about a sixth of the plane. That is how much a structure
+with no preference at all would reach. On each entry, live sits well above the shuffle, and the
+shuffle well above the flat floor.
 
 **Stage six** is the positive control the subject lacked. It draws 1000 proteins at random from
-every X-ray entry in the open Protein Data Bank, recovers each one's outlier rate from the torsions
-alone, and compares it to the rate wwPDB published for that entry. The archive is open and keyless
-the same way the Crystallography Open Database is. That let crystallography build its
-control, and the draw is seeded so it repeats.
+each X-ray entry in the open Protein Data Bank. It recovers each one's outlier rate from the torsions
+alone, and compares it to the rate that wwPDB published for that entry. The archive is open and has
+no key, as the Crystallography Open Database does. That let crystallography build its control. The
+draw has a seed, and so it repeats.
 
-The corpus is random. Sorting by resolution and taking the top was the wrong control:
-the best-resolved structures are almost all zero outliers. An instrument that only ever answered
-zero would have passed. A random protein spans the whole quality range and carries published rates
-from zero to several percent, and reproducing that spread is the test.
+The corpus is random. A sort by resolution, with the top taken, was the wrong control. The
+best-resolved structures are almost all zero outliers. An instrument that only ever answered zero
+would pass. A random protein spans the whole quality range, and carries published rates from zero to
+several percent. The test is to reproduce that spread.
 
 **Of 1000 random proteins graded, 535 land on the published outlier rate exactly, and 149 more
 within a single residue: 684 of 1000 agree to within one residue.** That is lower than a sorted
-corpus reaches, and it is meant to be. The disagreement tracks resolution, cleanly and in one
+corpus reaches, and it should be. The disagreement tracks resolution, cleanly and in one
 direction:
 
 | resolution      | within one residue |
@@ -105,43 +106,46 @@ direction:
 | 3.0 A           | 50 of 91 (55%)     |
 | 3.5 A and worse | 11 of 44 (25%)     |
 
-At the resolution where the backbone is placed to a fraction of an angstrom, the reading reproduces
-the published rate almost every time. Where the coordinates are uncertain, the two counts diverge.
-And the divergence has a direction: of the 316 misses, 299 count more outliers than wwPDB and
-not fewer. The reading is not finding structure that is absent. It is scoring residues the pipeline's
-own count leaves out, and it does so more often exactly where the model is least certain. Nothing
-was tuned to reach this: the contours and cutoffs are MolProbity's, the corpus is a seeded random
-draw from every X-ray protein entry, and the sweep ran once through.
+At the resolution that places the backbone to a fraction of an angstrom, the reading reproduces the
+published rate almost each time. Where the coordinates are uncertain, the two counts diverge. And the
+divergence has a direction: of the 316 misses, 299 count more outliers than wwPDB, and not fewer.
 
-The agreement is not exact equality on every structure, and it was never going to be. Where the two
-disagree the direction is the finding: this reading counts residues as outliers that the pipeline's
-own count does not, almost never the reverse.
+The reading does not find structure that is absent. It scores residues that the pipeline's own count
+leaves out. It does so more often exactly where the model is least certain. Nobody tuned anything to
+reach this. The contours and cutoffs are MolProbity's, the corpus is a seeded random draw from each
+X-ray protein entry, and the sweep ran once through.
+
+The agreement is not exact equality on each structure, and it never could be. Where the two
+disagree, the direction is the finding. This reading counts residues as outliers that the pipeline's
+own count does not, and almost never the reverse.
+
 The angle is not in dispute, since the decimal `atan2` agrees with a double to fourteen places.
 What differs is which residues each side scores at all. Chain ends, alternate locations and
 residues at a break are counting conventions, and the last residue of disagreement lives there. The
-geometry is exact; the residue bookkeeping is the tolerance, and it is small and named and not
+geometry is exact; the residue bookkeeping is the tolerance, and it is small and named.
 
 ## The engine boundary this subject was careful about
 
-The crystallography subject records being built wrong twice: first as a separate reader under
-`data/` that reimplemented a parse the engine already did, then as a scratch script that fixed one
-measurement and left the bound it came from sitting in the base primitive for every other domain.
+The crystallography subject records two wrong builds of itself. First it was a separate reader under
+`data/`, which implemented again a parse that the engine already did. Then it was a scratch script
+that fixed one measurement. That left the bound it came from in the base primitive, for each other
+domain.
 
-This subject retains to the corrected shape. The reusable reader, the exact-integer torsion, is one
-function in the engine, `representation.structure.protein.phi_psi`, additive and domain-blind about
-everything except that a protein backbone is `N`, `CA`, `C`. The Ramachandran rules, which are
-reference data and not a reader, live beside the examples in `ramachandran_rules.py`, exactly as
-the crystallography oracle retains its COD fetch in the example and not the engine. Nothing here
-reimplements the backbone parse, and no bound sits under the engine waiting to charge the next
-domain that reads through it.
+This subject keeps to the corrected shape. The reusable reader, the exact-integer torsion, is one
+function in the engine, `representation.structure.protein.phi_psi`. It is additive, and domain-blind
+about all except that a protein backbone is `N`, `CA`, `C`. The Ramachandran rules are reference
+data and not a reader. They live beside the examples in `ramachandran_rules.py`, exactly as the
+crystallography oracle keeps its COD fetch in the example and not the engine. Nothing here
+reimplements the backbone parse, and no bound sits under the engine to charge the next domain
+that reads through it.
 
 ## The families the corpus falls into
 
-A ladder stage reads one deposit. `derive_family_rules.py` reads the whole cached corpus at once and
-asks whether the proteins group by their own Ramachandran signature: the two-degree grid occupancy
-of each deposit, coarsened to the resolution a null supports. It writes each group's quirks to
-`family_rules.py`, beside the Ramachandran rules and retained out of the engine the same way the oracle
-retains its archive fetch in the example.
+A ladder stage reads one deposit. `derive_family_rules.py` reads the whole cached corpus at once. It
+asks whether the proteins group by their own Ramachandran signature. That is the two-degree grid
+occupancy of each deposit, coarsened to the resolution that a null supports. It writes each group's
+quirks to `family_rules.py`, beside the Ramachandran rules. That file stays out of the engine, as the
+oracle keeps its archive fetch in the example.
 
 Three controls hold the grouping, and the generator carries all three:
 
@@ -150,25 +154,25 @@ Three controls hold the grouping, and the generator carries all three:
   random draw reaches the same distance from the corpus. `resolution_sweep` reports where a live
   signature sits farthest above that null, and the committed grid is ten degrees. The sweep prints
   on every run.
-- A gap statistic sets the number of families. It is the gap statistic of Tibshirani 2001 against a
-  reference uniform over the data's own PCA box. A count is retained only where the live dispersion
-  falls below what a structure-free reference of the same shape reaches.
-- A positive control gates the write. Before any family is emitted, the same pipeline runs on
-  synthetic proteins built from four planted archetypes. If it fails to recover that split,
-  `derive_family_rules.py` errors instead of writing a ruleset, because a grouping found by a method that
-  cannot find a known one means nothing.
+- A gap statistic sets the number of families. It is the gap statistic of Tibshirani 2001, against a
+  reference uniform over the data's own PCA box. A count stays only where the live dispersion falls
+  below what a structure-free reference of the same shape reaches.
+- A positive control gates the write. Before the emit of any family, the same pipeline runs on
+  synthetic proteins built from four planted archetypes. If it does not recover that split,
+  `derive_family_rules.py` errors, and writes no ruleset. A group found by a method that cannot find a
+  known one means nothing.
 
-With the control passing, the corpus shows a near-continuum: the gap retains improving as the count
-rises, with only a weak first peak. The families are soft partitions of a helix-rich to
-sheet-rich continuum and are labeled as such. The committed `family_rules.py` records ten families
+With the control passed, the corpus shows a near-continuum. The gap continues to improve as the
+count rises, with only a weak first peak. The families are soft partitions of a helix-rich to
+sheet-rich continuum, and their labels say so. The committed `family_rules.py` records ten families
 over 10280 deposits, 10267 of which carry a usable signature, at the ten-degree grid. Each family's
-`quirks` is the set of grid cells where it sits more than the whole corpus does, carried as (cell,
-family fraction, corpus fraction, excess) with the largest excess first.
+`quirks` is the set of grid cells where it sits more than the whole corpus does. Each cell carries
+(cell, family fraction, corpus fraction, excess), with the largest excess first.
 
-`family_rules.py` is generated, says so in its header, and names `derive_family_rules.py` as its
-author. It is a table of reference data: it exposes `FAMILIES` and `cell_of(phi_degrees,
-psi_degrees)`, a caller can place a residue on the grid the families are written over, and nothing
-in the engine depends on it.
+A generator writes `family_rules.py`. Its header says so, and names `derive_family_rules.py` as its
+author. It is a table of reference data. It exposes `FAMILIES` and `cell_of(phi_degrees,
+psi_degrees)`, and a caller can place a residue on the grid of the families. Nothing in the engine
+depends on it.
 
 ```
 python examples/proteins/derive_family_rules.py
@@ -186,21 +190,21 @@ python examples/proteins/3_reference/what_a_shuffle_reaches.py
 python examples/proteins/6_oracle/published_outlier_rate.py 1000
 ```
 
-The oracle takes how many proteins to grade, defaulting to 1000. It draws from a seeded shuffle of
-every X-ray protein entry. A smaller number is a prefix of the same corpus and a larger one
-extends it; the draw is the same on every machine. The corpus is a target to reach, not a slice off
-the top: an entry with no PDB-format file or no published number is skipped and the next id drawn,
+The oracle takes the count of proteins to grade, 1000 by default. It draws from a seeded shuffle of
+each X-ray protein entry. A smaller number is a prefix of the same corpus, and a larger one extends
+it. The draw is the same on each machine. The corpus is a target to reach, and not a slice off the
+top. The oracle skips an entry with no PDB-format file or no published number, and draws the next id,
 until the target grades.
 
 Stages three and four read the six curated structures in
 `representation.structure.protein.WANTED` and cache them under `build/corpora`. The oracle fetches
-its coordinate files and its published numbers from the open RCSB mirror of the Protein Data Bank,
-which needs no account or key, and caches everything under `build/corpora` and `build/rama`; a
-second run costs the archive nothing. The reference contours are fetched once from the Richardson
-laboratory's public repository and cached beside them.
+its coordinate files and its published numbers from the open RCSB mirror of the Protein Data Bank.
+That needs no account or key. It caches all under `build/corpora` and `build/rama`, and a second run
+costs the archive nothing. One fetch from the Richardson laboratory's public repository gets the
+reference contours, and the cache keeps them beside the rest.
 
-The rules are not this work's. The Top8000 Ramachandran contours are published by the Richardson
-laboratory at <https://github.com/rlabduke/reference_data> under CC BY 4.0, and are the same
-contours MolProbity and wwPDB validation score against.
+The rules are not this work's. The Richardson laboratory publishes the Top8000 Ramachandran contours
+at <https://github.com/rlabduke/reference_data> under CC BY 4.0. They are the same contours that
+MolProbity and wwPDB validation score against.
 
 **Author:** dstroy0 (Douglas Quigg) <dquigg123@gmail.com>
