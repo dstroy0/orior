@@ -2,7 +2,7 @@
 
 **Purpose:** What a parser of gnascor's assembly face (`.gsm`) wants. The face is relational. A statement is the state of a pair and the transition between two of them, and a mnemonic is the label of that transition. Each want stands beside the language table of its words, and what is open.
 
-**Scope:** `.gsm` source, the text of a `__gsm__(...)__gsm__` block inside `.g`, and a `.gsm` file that `.g` brings in by `use`. [../cu/transpiler/gnascor.md](../cu/transpiler/gnascor.md) describes them: the branch pair, the shifts, the environmental base states, and both transition matrices. The `.g` parser is [transpiler_g_parser.md](transpiler_g_parser.md). The words are rows of [gnascor_asm_lng.tsv](gnascor_asm_lng.tsv), checked by [lng_check.c](lng_check.c).
+**Scope:** `.gsm` source, the text of a `__gsm__(...)__gsm__` block inside `.g`, and a `.gsm` file that `.g` brings in by `use`. The page [../cu/transpiler/gnascor.md](../cu/transpiler/gnascor.md) describes them: the branch pair, the shifts, the environmental base states, and both transition matrices. The `.g` parser is [transpiler_g_parser.md](transpiler_g_parser.md). The words are rows of [gnascor_asm_lng.tsv](gnascor_asm_lng.tsv), checked by [lng_check.c](lng_check.c).
 
 **Status:** Each row is a want. No `.gsm` parser exists yet.
 
