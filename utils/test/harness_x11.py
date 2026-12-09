@@ -411,14 +411,47 @@ def screen_pixels(left, top, width, height, handle=None):
     window's own pixels from its top-left. X11 keeps no copy of a covered window. Thus a part that another window
     covers reads as the screen shows it."""
     x = _x()
-    drawable = handle or x.root
-    answer = x.request(GET_IMAGE, Z_PIXMAP, struct.pack("<IhhHHI", drawable, left if not handle else 0,
-                                                       top if not handle else 0, width, height, 0xFFFFFFFF))
+    if handle:
+        return rows_of_bgra(width, height, _image(handle, 0, 0, width, height))
+    try:
+        return rows_of_bgra(width, height, _image(x.root, left, top, width, height))
+    except XError:
+        # A rootless server, as XWayland under a Wayland desktop, has no picture of its root: each window keeps its
+        # own. The area is then each viewable top-level window's picture laid over the next, bottom to top, on black.
+        # A window of the Wayland desktop itself is no X window, and is not in it
+        return rows_of_bgra(width, height, _composed(left, top, width, height))
+
+
+def _image(drawable, left, top, width, height):
+    """The BGRA bytes of a drawable's area, 4 a pixel in LSB order."""
+    x = _x()
+    answer = x.request(GET_IMAGE, Z_PIXMAP, struct.pack("<IhhHHI", drawable, left, top, width, height, 0xFFFFFFFF))
     depth = answer[1]
     if x.bits_per_pixel.get(depth) != 32 or x.image_order != 0:
         raise SystemExit("the screen's depth %d reads as %s bits a pixel; this reads 32 in LSB order" %
                          (depth, x.bits_per_pixel.get(depth)))
-    return rows_of_bgra(width, height, answer[32 : 32 + width * height * 4])
+    return answer[32 : 32 + width * height * 4]
+
+
+def _composed(left, top, width, height):
+    """The area's BGRA bytes from the viewable top-level windows, bottom to top, each clipped to the area."""
+    canvas = bytearray(width * height * 4)
+    for window in reversed(_top_levels()):
+        try:
+            frame = _frame(window)
+            w_left, w_top, w_right, w_bottom = window_rect(window)
+            x0, y0 = max(left, w_left), max(top, w_top)
+            x1, y1 = min(left + width, w_right), min(top + height, w_bottom)
+            if x0 >= x1 or y0 >= y1:
+                continue
+            part = _image(frame, x0 - w_left, y0 - w_top, x1 - x0, y1 - y0)
+        except XError:
+            continue
+        span = (x1 - x0) * 4
+        for row in range(y1 - y0):
+            at = ((y0 - top + row) * width + (x0 - left)) * 4
+            canvas[at : at + span] = part[row * span : (row + 1) * span]
+    return bytes(canvas)
 
 
 # keysyms of the keys that the window names, as harness_win32's KEY_NAMES holds its virtual keys
