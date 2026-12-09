@@ -1,6 +1,6 @@
 # Where to start reading
 
-The research is written up as twenty-seven research papers in [`theory/`](https://github.com/dstroy0/orior/tree/main/theory). They are typeset with XeLaTeX, and one command builds all of them:
+The research comes as twenty-seven research papers in [`theory/`](https://github.com/dstroy0/orior/tree/main/theory). They are typeset with XeLaTeX, and one command builds all of them:
 
 ```sh
 sh utils/maint/texbuild/build_theory.sh
@@ -15,11 +15,11 @@ To read the code instead of the papers, go in this order:
 
 ## Workbooks
 
-A workbook is the running record of one line of work. It retains every claim, including the ones that turned out wrong.
+A workbook is the live record of one line of work. It keeps each claim, with the ones that turned out wrong.
 
 ### [Workbook](https://github.com/dstroy0/orior/tree/main/theory/workbooks/orior)
 
-_Every claim, what killed it, and what still is._ This is my workbook for building and testing the general method. It retains every idea I tested and every result that proved one wrong.
+_Every claim, what killed it, and what still is._ This is my workbook for the build and test of the general method. It keeps each idea I tested and each result that proved one wrong.
 
 ### [Engine](https://github.com/dstroy0/orior/tree/main/theory/workbooks/engine)
 
@@ -49,15 +49,15 @@ _Formally Verified Any-to-Any Machine Transpilation via Multi-Cardinality Matrix
 
 ### [Salishan](https://github.com/dstroy0/orior/tree/main/theory/theory/Salishan)
 
-_Whose words these are, and how wrong the corpus could be._ Everything in this work is measured against one body of text: Salishan speech, written down. This paper says whose words those are, how wrong the record could be, and what was done to check.
+_Whose words these are, and how wrong the corpus could be._ All in this work measures against one body of text: Salishan speech, written down. This paper says whose words those are, how wrong the record could be, and what checks I ran.
 
 ### [Crystallography](https://github.com/dstroy0/orior/tree/main/theory/theory/crystallography)
 
-_A published cell edge read back off a voxel grid, and whose result that is._ A crystal comes with an answer that someone else wrote down before this tool existed. Nothing else in this work can be checked that way.
+_A published cell edge read back off a voxel grid, and whose result that is._ A crystal comes with an answer that someone else wrote down before this tool existed. Nothing else in this work allows that check.
 
 ### [Game Theory](https://github.com/dstroy0/orior/tree/main/theory/theory/game_theory)
 
-_A domain that supplies its own answers, and the reading it corrected._ Games come with their own answers, and that makes checking free. The Grundy sequence of a subtraction game is proved to repeat in the end. Its period can be found by a plain exact routine that just compares values.
+_A domain that supplies its own answers, and the reading it corrected._ Games come with their own answers, and that makes a check free. A proof shows that the Grundy sequence of a subtraction game repeats in the end. A plain exact routine that just compares values finds its period.
 
 ### [Particle Physics](https://github.com/dstroy0/orior/tree/main/theory/theory/particle_physics)
 
@@ -65,17 +65,17 @@ _Exactness, discrimination, and the accumulation of matter._ This paper treats a
 
 ### [Chemistry](https://github.com/dstroy0/orior/tree/main/theory/theory/chemistry)
 
-_The atom as a part, valence as the rule, the bond length as a fact._ Chemistry asks the same question with the atom as the part. Nothing in this paper has been measured here yet. The predictions are written down first, before anyone checks them.
+_The atom as a part, valence as the rule, the bond length as a fact._ Chemistry asks the same question with the atom as the part. Nothing in this paper has a measurement here yet. The predictions come first, in writing, before anyone checks them.
 
 ### [SHA-256](https://github.com/dstroy0/orior/tree/main/theory/theory/cryptography/sha256)
 
-_Where the structure is, where it stops, and how each null was measured._ The baseline is measured under the same conditions as the effect.
+_Where the structure is, where it stops, and how each null was measured._ The baseline measurement takes the same conditions as the effect.
 
 ### [The Twiddle Constants, Proved and Not Copied](https://github.com/dstroy0/orior/tree/main/theory/theory/cryptography/twiddle_constants)
 
 ### [Delta Null](https://github.com/dstroy0/orior/tree/main/theory/theory/delta_null)
 
-_Precision Measurement._ Two results limit what the search part can do. Never losing a true match costs nothing. Reading the result does cost something.
+_Precision Measurement._ Two results limit what the search part can do. To lose no true match costs nothing. A read of the result does cost something.
 
 ### [Image Transforms](https://github.com/dstroy0/orior/tree/main/theory/theory/image_transforms)
 
@@ -109,7 +109,7 @@ _Certificates instead of tables, and the constants nobody checks._
 
 ## Thought experiments
 
-These are ideas whose experiment can't be built as written. Each one comes with the test that would decide it.
+These are ideas whose experiment nobody can build as written. Each one comes with the test that would decide it.
 
 ### [A Constructed Far End](https://github.com/dstroy0/orior/tree/main/theory/thought_experiments/orior)
 
@@ -120,11 +120,11 @@ _The method applied to ideas._ It covers:
 - what a closed boundary holds;
 - the notebook's testable ideas, each with its test.
 
-Ideas that have no test yet are retained as wants in the workbook.
+Ideas with no test yet stay as wants in the workbook.
 
 ### [The Engine's Ideas, Stated So They Can Be Decided](https://github.com/dstroy0/orior/tree/main/theory/thought_experiments/engine)
 
-Sensor noise, threshold search, state vectors, dwell and entropy, self-reproduction, learned rulesets and identity, each with the test that decides it. Engine claims that have no such test yet are retained as wants in the engine workbook.
+Sensor noise, threshold search, state vectors, dwell and entropy, self-reproduction, learned rulesets and identity, each with the test that decides it. Engine claims with no such test yet stay as wants in the engine workbook.
 
 ### [Cell Lineage from Shape and Whole-Sequence Evidence](https://github.com/dstroy0/orior/tree/main/theory/thought_experiments/cell_tracking)
 
