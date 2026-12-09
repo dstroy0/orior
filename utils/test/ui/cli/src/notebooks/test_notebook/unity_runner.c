@@ -11,6 +11,9 @@ extern void test_a_cells_source_reads_as_one_string(void);
 extern void test_a_cells_output_text_reads_as_one_string(void);
 extern void test_a_notebook_writes_back_unchanged(void);
 extern void test_a_script_stores_its_lines_before_a_cell(void);
+extern void test_code_before_the_first_mark_is_a_code_cell_and_the_comments_before_it_the_header(void);
+extern void test_code_before_the_first_mark_writes_back_under_a_mark(void);
+extern void test_a_script_with_no_mark_is_one_code_cell(void);
 extern void test_each_percent_mark_begins_a_cell(void);
 extern void test_a_cells_mark_names_its_title(void);
 extern void test_a_markdown_cell_reads_from_behind_its_comments(void);
@@ -94,6 +97,12 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_script_stores_its_lines_before_a_cell");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_code_before_the_first_mark_is_a_code_cell_and_the_comments_before_it_the_header");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_code_before_the_first_mark_writes_back_under_a_mark");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_script_with_no_mark_is_one_code_cell");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_each_percent_mark_begins_a_cell");
       UNITY_PRINT_EOL();
       UnityPrint("  test_a_cells_mark_names_its_title");
@@ -112,16 +121,19 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   }
 #endif
   UnityBegin("utils/test/ui/cli/src/notebooks/test_notebook/test_notebook.c");
-  run_test(test_a_cells_source_reads_as_one_string, "test_a_cells_source_reads_as_one_string", 83);
-  run_test(test_a_cells_output_text_reads_as_one_string, "test_a_cells_output_text_reads_as_one_string", 90);
-  run_test(test_a_notebook_writes_back_unchanged, "test_a_notebook_writes_back_unchanged", 97);
-  run_test(test_a_script_stores_its_lines_before_a_cell, "test_a_script_stores_its_lines_before_a_cell", 106);
-  run_test(test_each_percent_mark_begins_a_cell, "test_each_percent_mark_begins_a_cell", 113);
-  run_test(test_a_cells_mark_names_its_title, "test_a_cells_mark_names_its_title", 122);
-  run_test(test_a_markdown_cell_reads_from_behind_its_comments, "test_a_markdown_cell_reads_from_behind_its_comments", 129);
-  run_test(test_a_script_writes_back_unchanged, "test_a_script_writes_back_unchanged", 138);
-  run_test(test_a_script_of_cells_is_a_notebook, "test_a_script_of_cells_is_a_notebook", 147);
-  run_test(test_a_plain_script_is_not_a_notebook, "test_a_plain_script_is_not_a_notebook", 153);
+  run_test(test_a_cells_source_reads_as_one_string, "test_a_cells_source_reads_as_one_string", 88);
+  run_test(test_a_cells_output_text_reads_as_one_string, "test_a_cells_output_text_reads_as_one_string", 95);
+  run_test(test_a_notebook_writes_back_unchanged, "test_a_notebook_writes_back_unchanged", 102);
+  run_test(test_a_script_stores_its_lines_before_a_cell, "test_a_script_stores_its_lines_before_a_cell", 111);
+  run_test(test_code_before_the_first_mark_is_a_code_cell_and_the_comments_before_it_the_header, "test_code_before_the_first_mark_is_a_code_cell_and_the_comments_before_it_the_header", 118);
+  run_test(test_code_before_the_first_mark_writes_back_under_a_mark, "test_code_before_the_first_mark_writes_back_under_a_mark", 131);
+  run_test(test_a_script_with_no_mark_is_one_code_cell, "test_a_script_with_no_mark_is_one_code_cell", 140);
+  run_test(test_each_percent_mark_begins_a_cell, "test_each_percent_mark_begins_a_cell", 152);
+  run_test(test_a_cells_mark_names_its_title, "test_a_cells_mark_names_its_title", 161);
+  run_test(test_a_markdown_cell_reads_from_behind_its_comments, "test_a_markdown_cell_reads_from_behind_its_comments", 168);
+  run_test(test_a_script_writes_back_unchanged, "test_a_script_writes_back_unchanged", 177);
+  run_test(test_a_script_of_cells_is_a_notebook, "test_a_script_of_cells_is_a_notebook", 186);
+  run_test(test_a_plain_script_is_not_a_notebook, "test_a_plain_script_is_not_a_notebook", 192);
 
   return UNITY_END();
 }

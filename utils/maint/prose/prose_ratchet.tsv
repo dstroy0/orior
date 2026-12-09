@@ -1222,7 +1222,6 @@ utils/test/ui/cli/src/machine/test_trust/test_trust.c	2
 utils/test/ui/cli/src/machine/test_trust_code/test_trust_code.c	3
 utils/test/ui/cli/src/notebooks/test_jupyter_specs/test_jupyter_specs.c	12
 utils/test/ui/cli/src/notebooks/test_jupyter_wire/test_jupyter_wire.c	4
-utils/test/ui/cli/src/notebooks/test_notebook/test_notebook.c	1
 utils/test/ui/cli/src/notebooks/test_notebook_merge/test_notebook_merge.c	1
 utils/test/ui/cli/src/notebooks/test_notebook_write/test_notebook_write.c	1
 utils/test/ui/cli/src/plugins/test_plugin_catalog/test_plugin_catalog.c	5

@@ -6,7 +6,8 @@
 //
 // Its cases come from the first suite test_notebook.
 //
-// test_notebook.c: a notebook reads as cells and writes back unchanged, a percent script does the same, a merge takes
+// test_notebook.c: a notebook reads as cells and writes back unchanged, and a percent script does the same. Code
+// before a script's first mark is a code cell, and it writes back under a mark. A merge takes
 // each side's changes and separates the cells both changed, and a diff reads sources and outputs and no run counts
 #include "ui/cli/src/notebooks/notebook.h"
 #include "utils/test/src/ui/cli/unit/support/cli_unity.h"
@@ -20,8 +21,12 @@ static const char s_notebook[] =
     "   \"display_name\": \"Python 3\",\n   \"language\": \"python\",\n   \"name\": \"python3\"\n  }\n },\n"
     " \"nbformat\": 4,\n \"nbformat_minor\": 5\n}\n";
 
-static const char s_script[] = "import os\n\n# %% Load\nx = 1\nprint(x)\n\n# %% [markdown]\n# A note\n#\n"
+static const char s_script[] = "# A script\n\n# %% Load\nx = 1\nprint(x)\n\n# %% [markdown]\n# A note\n#\n"
                                "# on two lines\n\n# %%\ny = x + 1\n";
+
+static const char s_leading[] = "#!/usr/bin/env python\n\nimport os\n\n# %% Load\nx = 1\n";
+
+static const char s_leading_written[] = "#!/usr/bin/env python\n\n# %%\nimport os\n\n# %% Load\nx = 1\n";
 
 static CliJsonNode s_node[1u << 14u];
 
@@ -107,7 +112,41 @@ void test_a_script_stores_its_lines_before_a_cell(void)
 {
     static const char *const s_path[1] = {"header"};
     const unsigned int notebook = read_as("s.py", s_script, sizeof(s_script) - 1u);
-    TEST_ASSERT_EQUAL_STRING("import os\n\n", string_at(notebook, s_path, 1u));
+    TEST_ASSERT_EQUAL_STRING("# A script\n\n", string_at(notebook, s_path, 1u));
+}
+
+void test_code_before_the_first_mark_is_a_code_cell_and_the_comments_before_it_the_header(void)
+{
+    static const char *const s_header[1] = {"header"};
+    static const char *const s_type[3] = {"cells", "#0", "cell_type"};
+    static const char *const s_source[3] = {"cells", "#0", "source"};
+    static const char *const s_title[4] = {"cells", "#1", "metadata", "title"};
+    const unsigned int notebook = read_as("s.py", s_leading, sizeof(s_leading) - 1u);
+    TEST_ASSERT_EQUAL_STRING("#!/usr/bin/env python\n\n", string_at(notebook, s_header, 1u));
+    TEST_ASSERT_EQUAL_STRING("code", string_at(notebook, s_type, 3u));
+    TEST_ASSERT_EQUAL_STRING("import os", string_at(notebook, s_source, 3u));
+    TEST_ASSERT_EQUAL_STRING("Load", string_at(notebook, s_title, 4u));
+}
+
+void test_code_before_the_first_mark_writes_back_under_a_mark(void)
+{
+    const unsigned int notebook = read_as("s.py", s_leading, sizeof(s_leading) - 1u);
+    VerbaLinea out = {s_out, sizeof(s_out), 0ULL};
+    EMBED_CALL(cli_notebook_path_book.write, CliNotebookPathBookCfg, .json = &s_json, .path = "s.py", .book = notebook,
+               .out = &out);
+    CLI_TEST_ASSERT_TEXT(s_leading_written, s_out, out.at);
+}
+
+void test_a_script_with_no_mark_is_one_code_cell(void)
+{
+    static const char s_plain[] = "# a tool\nimport os\nprint(os.sep)\n";
+    static const char *const s_source[3] = {"cells", "#0", "source"};
+    const unsigned int notebook = read_as("plain.py", s_plain, sizeof(s_plain) - 1u);
+    TEST_ASSERT_EQUAL_UINT(1u, s_json
+                                   .node[EMBED_CALL(cli_json_tree_object.json_member, CliJsonTreeObjectCfg,
+                                                    .json_read = &s_json, .object = notebook, .name = "cells")]
+                                   .count);
+    TEST_ASSERT_EQUAL_STRING("import os\nprint(os.sep)", string_at(notebook, s_source, 3u));
 }
 
 void test_each_percent_mark_begins_a_cell(void)
