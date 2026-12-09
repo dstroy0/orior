@@ -793,6 +793,11 @@ int window_command_run(const GuiWindowCtx *args)
             window->pending = 1;
             ran = 1;
         }
+        else
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
+            ran = 0;
+        }
     }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tool-dock"))
     {
@@ -809,7 +814,7 @@ int window_command_run(const GuiWindowCtx *args)
         if ((args->count != 0u) && !paned)
         {
             cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
-            ran = 1;
+            ran = 0;
         }
         else if (dock > GUI_TOOL_DOCK_RIGHT)
         {

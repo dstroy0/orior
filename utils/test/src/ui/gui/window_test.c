@@ -3754,6 +3754,69 @@ static unsigned int tool_at(const char *name)
     return g_gui_tools_count;
 }
 
+// Dock a Tool Window. Structure docks at the right and shows there, with the Explorer at the left. Solo gives the
+// right side the whole inside. Structure docked at the bottom leaves the right side for the foot's panel. Docked at the
+// left, it leaves the panel for the side. The window refuses a name that no tool has
+static void tool_dock_checked(void)
+{
+    const int side_before = s_window.side_menu.displayed;
+    const int foot_before = s_window.side_menu.foot;
+    const unsigned int structure = tool_at("structure");
+    const unsigned int explorer = tool_at("explorer");
+    const GuiFrame *const frame = &s_window.frame;
+    const char *const right_words[2] = {"structure", "right"};
+    const char *const bottom_words[2] = {"structure", "bottom"};
+    const char *const left_words[2] = {"structure", "left"};
+    const char *const unknown_words[2] = {"no-such-tool", "right"};
+    const char *const explorer_on[2] = {"explorer", "on"};
+    const char *const structure_on[2] = {"structure", "on"};
+    const char *const structure_off[2] = {"structure", "off"};
+    cli_check(asked_words("tool-dock", right_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_RIGHT),
+              "tool-dock structure right docks Structure at the right");
+    (void)asked_words("pane-show", explorer_on, 2u);
+    cli_check(asked_words("pane-show", structure_on, 2u) && (s_window.side_menu.right == (int)structure) &&
+                  (s_window.side_menu.displayed == (int)explorer),
+              "Structure shows in the right side, and the Explorer stays the left side's tool");
+    s_window.sides.held = 1;
+    stepped_for(GUI_SIDES_REST_MS + GUI_SIDES_SLIDE_MS + 100ULL);
+    cli_check((frame->right.width > 0) && (frame->side.width > 0) &&
+                  (frame->right.x >= frame->side.x + frame->side.width) &&
+                  (frame->right.x + frame->right.width <= frame->inside.x + frame->inside.width),
+              "the right side is in the inside, at the right of the left side");
+    s_window.sides.held = 0;
+    cli_check(asked("solo", "structure") && (frame->solo == GUI_FRAME_SOLO_RIGHT) &&
+                  (frame->right.width == frame->inside.width) && (frame->editor.width == 0),
+              "solo structure gives the right side the whole inside");
+    cli_check(asked("solo", NULL) && (frame->solo == GUI_FRAME_SOLO_OFF) && (frame->right.width < frame->inside.width),
+              "solo with no word gives the inside back");
+    cli_check(asked_words("tool-dock", bottom_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_BOTTOM) &&
+                  (s_window.side_menu.right == GUI_SIDE_MENU_NONE) && (frame->right.width == 0) &&
+                  (s_window.side_menu.foot == (int)structure),
+              "tool-dock structure bottom moves the pane from the right side to the foot's panel");
+    stepped_for(1000ULL);
+    cli_check(frame->terminal.height > 0, "and the foot's panel has room for it");
+    cli_check(asked_words("tool-dock", left_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_LEFT) &&
+                  (s_window.side_menu.foot != (int)structure) && (s_window.side_menu.displayed == (int)structure),
+              "tool-dock structure left moves the pane from the foot's panel to the left side");
+    cli_check(!asked_words("tool-dock", unknown_words, 2u) &&
+                  (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = structure) == GUI_TOOL_DOCK_LEFT),
+              "tool-dock with a name that no tool has is refused, and changes no dock");
+    // the side and the foot as the check found them
+    (void)asked_words("pane-show", structure_off, 2u);
+    const char *const side_words[2] = {(side_before >= 0) ? g_gui_tools[side_before].name : "explorer",
+                                       (side_before >= 0) ? "on" : "off"};
+    (void)asked_words("pane-show", side_words, 2u);
+    if (foot_before >= 0)
+    {
+        const char *const foot_words[2] = {g_gui_tools[foot_before].name, "on"};
+        (void)asked_words("pane-show", foot_words, 2u);
+    }
+    stepped_for(2000ULL);
+}
+
 // The view thread's map of a surface: a pixel on a border, a corner, a control, a client rectangle, the caption or
 // none of them. The window stores its place for a tree in orior's home and reads it back fitted to a monitor. Orior's
 // home is a folder of the run while the check stores the place, and as it was after.
@@ -4081,6 +4144,7 @@ static const WindowCheck s_checks[] = {{"saves", saves_checked},
                                        {"view", view_checked},
                                        {"strip_edge", strip_edge_checked},
                                        {"solo", solo_checked},
+                                       {"tool_dock", tool_dock_checked},
                                        {"memory_budget", memory_budget_checked},
                                        {"slow_plugin", slow_plugin_checked},
                                        {"scheme", scheme_checked},
