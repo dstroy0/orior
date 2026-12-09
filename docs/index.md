@@ -81,7 +81,7 @@ sh utils/maint/texbuild/build_theory.sh                             # the resear
 
 ## What is here
 
-Nothing here asks for belief. Each result is traceable, and each validated measurement had a chance to fail and did not. Each claim that the work took back stays in its workbook. The majority of the parts of this work are old, and named as such. What sets this work apart is their arrangement in orior. orior glues them together in exact arithmetic with no exceptions, even where the original authors allowed them or had no vector calculus.
+Nothing here asks for belief. Each result is traceable, and each validated measurement had a chance to fail and did not. Each claim that the work took back stays in its workbook. The majority of the parts of this work are old, and named as such. What sets this work apart is their arrangement in orior. The tool glues them together in exact arithmetic with no exceptions, even where the original authors allowed them or had no vector calculus.
 
 <div class="grid cards" markdown>
 
