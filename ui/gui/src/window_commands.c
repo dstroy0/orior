@@ -637,6 +637,44 @@ int window_command_run(const GuiWindowCtx *args)
                        .value = args->words[0]);
         }
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "checkers"))
+    {
+        // The checkers that the reader names, one word each, go into the setting `checkers` with commas between them.
+        // Without words, the box asks for them. A check of the tree then runs with them, where no check runs now. A
+        // check that runs now keeps the checkers that it began with
+        if (args->count == 0u)
+        {
+            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+        }
+        else
+        {
+            char names[CLI_PATH_MAX_LEN];
+            VerbaLinea line = {names, sizeof(names), 0ULL};
+            for (unsigned int at = 0u; at < args->count; at += 1u)
+            {
+                if (at != 0u)
+                {
+                    mmgr_line_ch(&line, ',');
+                }
+                mmgr_line_put(&line, args->words[at]);
+            }
+            ran = (mmgr_line_finish(&line) != 0ULL);
+            if (ran)
+            {
+                EMBED_CALL(window_setting_save, GuiWindowCtx, .key = name, .value = names);
+                EMBED_CALL(window_preference_row_value, GuiWindowCtx, .window = window, .key = name, .value = names);
+                if (!cli_servers_problems_checking())
+                {
+                    cli_servers_problems_check(&(CliServersProblemsCfg){.root = cli_command_line_root()});
+                }
+            }
+            else
+            {
+                cli_notice_post(
+                    &(CliNoticesCfg){.text = cli_message("window-notice.cannot-save-setting"), .failed = 1});
+            }
+        }
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "servers-stop-idle"))
     {
         EMBED_CALL(window_servers_idle_stop, GuiWindowCtx, .window = window);

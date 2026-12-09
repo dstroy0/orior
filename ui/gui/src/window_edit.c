@@ -531,7 +531,7 @@ int window_edit_is(const GuiWindowCtx *args)
     static const char *const s_edit_commands[] = {
         "undo-history",       "compare-clipboard",  "macro-record", "macro-play",     "macro-retain",
         "continuation",       "operator-next-line", "doc-margin",   "commit-compare", "commit-file-changes",
-        "history-difference", "history-revert",     "macro-forget", "macro-keys"};
+        "history-difference", "history-revert",     "macro-forget", "macro-keys",     "commit-open"};
     return EMBED_CALL(window_name_among, GuiWindowCtx, .name = args->name, .words = s_edit_commands,
                       .count = sizeof(s_edit_commands) / sizeof(s_edit_commands[0]));
 }
@@ -626,6 +626,62 @@ EMBED_INLINE void window_macro_played(const GuiWindowCtx *args)
         at = end + 1ULL;
     }
     window->macro_playing = 0;
+}
+
+// The file `name` as the commit `value` left it, opened in the editor. The text goes in a cell of the temporary tier
+// for this call alone, GUI_WINDOW_CLIPBOARD_BYTES at the most. A text past that refuses with a notice. The file of the
+// text is in orior's folder: `commit_`, the commit's id, an underscore, then the path with each slash an underscore.
+// 1, or 0 with the reason posted
+EMBED_INLINE int window_commit_file_open(const GuiWindowCtx *args)
+{
+    char why[CLI_ERR_MSG_MAX_LEN];
+    VerbaLinea err_msg = {why, sizeof(why), 0ULL};
+    char home[CLI_PATH_MAX_LEN];
+    char path[CLI_PATH_MAX_LEN];
+    VerbaLinea line = {path, sizeof(path), 0ULL};
+    if (EMBED_CALL(cli_folder_internal.home_folder, CliFolderCtx, .folder_out = home))
+    {
+        mmgr_line_put(&line, home);
+        mmgr_line_put(&line, "/commit_");
+        mmgr_line_put(&line, args->value);
+        mmgr_line_ch(&line, '_');
+        const char *const name = args->name;
+        const unsigned long long length = cellul.len(&(CatenaFinitaCfg){.src = name, .cap = CLI_PATH_MAX_LEN});
+        unsigned long long at = 0ULL;
+        while (at < length)
+        {
+            const char *const slash = cellul.chr(&(CatenaFinitaCfg){.src = name + at, .cap = length - at, .byte = '/'});
+            // the slash is inside the name, at or after `at`
+            const unsigned long long end = (slash != NULL) ? (unsigned long long)(slash - name) : length;
+            (void)mmgr_line_put_n(&line, name + at, end - at);
+            if (slash != NULL)
+            {
+                mmgr_line_ch(&line, '_');
+            }
+            at = end + 1ULL;
+        }
+    }
+    const int named = (line.at != 0ULL) && (mmgr_line_finish(&line) != 0ULL);
+    PlatformText text;
+    platform_text_begun(&text, GUI_WINDOW_CLIPBOARD_BYTES, platform_place_g_cli_view_owner, PLATFORM_TIER_TEMPORARY);
+    const int read = named && (text.cell != NULL) &&
+                     EMBED_CALL(cli_git_root_file.text_at, CliGitRootFileCfg, .root = cli_command_line_root(),
+                                .file = args->name, .id = args->value, .out = &text.line, .err_msg = &err_msg) &&
+                     mmgr_line_ok(&text.line);
+    const unsigned long long size = read ? mmgr_line_finish(&text.line) : 0ULL;
+    const int written = read && EMBED_CALL(cli_path_bytes_internal.file_append, CliPathBytesCtx, .path = path,
+                                           .bytes = (size != 0ULL) ? platform_text_bytes(&text) : "",
+                                           .size = size, .fresh = 1);
+    platform_text_ended(&text);
+    if (written)
+    {
+        EMBED_CALL(window_own_file_open, GuiWindowCtx, .window = args->window, .name = path);
+        return 1;
+    }
+    cli_notice_post(&(CliNoticesCfg){
+        .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.cannot-open-file"),
+        .failed = 1});
+    return 0;
 }
 
 // The diff view opened over the editor from `source` for the displayed file, or the file at `name` where it is not
@@ -790,6 +846,17 @@ int window_edit_run(const GuiWindowCtx *args)
             .text = (mmgr_line_finish(&err_msg) != 0ULL) ? why : cli_message("window-notice.compare-failed"),
             .failed = 1});
         return 0;
+    }
+    // A file as a commit left it, the words the file and the commit. Its text goes to a file of its own in orior's
+    // folder, and the editor opens that file. An edit of it changes no commit
+    if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-open"))
+    {
+        if (args->count < 2u)
+        {
+            return EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+        }
+        return EMBED_CALL(window_commit_file_open, GuiWindowCtx, .window = window, .name = args->words[0],
+                          .value = args->words[1]);
     }
     // A file's save in Local History against the file, or written over the file's view as one step
     const int difference = EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "history-difference");
