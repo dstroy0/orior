@@ -2194,10 +2194,11 @@ static void rank_sift_changes_put(SimResults *results, RankGraphChange *changes,
 #define RANK_SIFT_WEIGH_DOCUMENTS (RANK_GRAPH_POOL_MAX + 1u)
 
 // What the weight measures: the queries weighed and the jobs cut; the jobs whose query passed the peak bits and the
-// queries whose L passed the width; of the answers in the list, their count and their reciprocal places and firsts by
-// the list's order and by the weight; of the answers out of the list, their count, their reciprocal places by the
-// weight, and those first and in the first 25; the answers that explain more, as many and fewer peaks than their
-// query's first neighbor; and the time of the cut and of the weights
+// queries whose L passed the width; of the answers in the list, their count, their reciprocal places and firsts by the
+// list's order, by the weight, and by the list's order with the weight inside each tie run, and those whose tie run
+// holds more than the answer; of the answers out of the list, their count, their reciprocal places by the weight, and
+// those first and in the first 25; the answers that explain more, as many and fewer peaks than their query's first
+// neighbor; and the time of the cut and of the weights
 typedef struct
 {
     unsigned long long queries;
@@ -2205,8 +2206,9 @@ typedef struct
     unsigned long long peaks_past;
     unsigned long long width_past;
     unsigned long long listed;
-    unsigned long long listed_reciprocal[2];
-    unsigned long long listed_first[2];
+    unsigned long long listed_reciprocal[3];
+    unsigned long long listed_first[3];
+    unsigned long long listed_tied;
     unsigned long long unlisted;
     unsigned long long unlisted_reciprocal;
     unsigned long long unlisted_first;
@@ -2329,11 +2331,12 @@ static unsigned int rank_sift_weighed_place(unsigned int documents, unsigned int
 }
 
 // The weights of the lists' candidates and the answers, into *out. `answer_list` holds each query's answer's place in
-// its list, RANK_ABSENT where the list does not hold it; `voted` and `jobs` are the cut of the neighbors, for each
-// query's first neighbor. 0 where a cell or the cut failed
+// its list, RANK_ABSENT where the list does not hold it; `list_run` each list entry's tie run in the graph's order;
+// `voted` and `jobs` are the cut of the neighbors, for each query's first neighbor. 0 where a cell or the cut failed
 static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, const RankSiftOverlapRun *from,
                                    RankSiftNeighbor *neighbors, const unsigned int *answer_list,
-                                   const RankGraphVoted *neighbor_voted, unsigned int neighbor_jobs,
+                                   const unsigned short *list_run, const RankGraphVoted *neighbor_voted,
+                                   unsigned int neighbor_jobs,
                                    RankSiftWeighed *out)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
@@ -2446,6 +2449,24 @@ static int rank_sift_graph_weighed(SimResults *results, const RankSiftRun *run, 
                 out->listed_reciprocal[1] += reciprocal;
                 out->listed_first[0] += (list_place == 1u) ? 1ULL : 0ULL;
                 out->listed_first[1] += (place == 1u) ? 1ULL : 0ULL;
+                // the place by the graph's order with the weight inside each tie run: the entries before the run,
+                // then each entry of the run above the answer by weight, or of its weight and before it
+                const unsigned short *const run_of = &list_run[query * RANK_GRAPH_POOL_MAX];
+                const unsigned int run_first = run_of[listed_place];
+                unsigned int tie_place = run_first + 1u;
+                unsigned int run_end = run_first;
+                for (; (run_end < count) && (run_of[run_end] == run_first); run_end += 1u)
+                {
+                    if (run_end == listed_place)
+                    {
+                        continue;
+                    }
+                    const int against = orior_exact_compare(&s_rank_sift_weight[run_end], &s_rank_sift_weight[answer]);
+                    tie_place += ((against > 0) || ((against == 0) && (run_end < listed_place))) ? 1u : 0u;
+                }
+                out->listed_reciprocal[2] += (tie_place <= RANK_LIST_MAX) ? (RANK_SIFT_PICO / tie_place) : 0ULL;
+                out->listed_first[2] += (tie_place == 1u) ? 1ULL : 0ULL;
+                out->listed_tied += ((run_end - run_first) > 1u) ? 1ULL : 0ULL;
             }
             else
             {
@@ -2500,6 +2521,9 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         (RankGraphChange *)rank_cell(run->query_count + 1ULL, sizeof(RankGraphChange), 1);
     // each query's answer's place in its list, RANK_ABSENT where the list does not hold it
     unsigned int *const answer_list = (unsigned int *)rank_cell(run->query_count + 1ULL, sizeof(unsigned int), 1);
+    // each list entry's tie run: the first entry of the run of entries that tie in the graph's order
+    unsigned short *const list_run =
+        (unsigned short *)rank_cell((run->query_count * RANK_GRAPH_POOL_MAX) + 1ULL, sizeof(unsigned short), 1);
     if (rank_cells_refused(results))
     {
         return 0;
@@ -2558,6 +2582,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     {
         platform_text_ended(&unseparated);
         platform_text_ended(&leftovers);
+        rank_cell_released(list_run);
         rank_cell_released(answer_list);
         rank_cell_released(change_room);
         rank_cell_released(changes);
@@ -2641,6 +2666,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         // The list takes the candidates of at most one edit. Those of two come after them, and in the molecule's list
         // they push down the structures that the matching list gives
         answer_list[each] = RANK_ABSENT;
+        unsigned int written_place = 0u;
         for (unsigned int place = 0u; (lists != NULL) && (place < kept); place += 1u)
         {
             unsigned int length = 0u;
@@ -2649,6 +2675,13 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
                 continue;
             }
             answer_list[each] = ((place + 1u) == found.answer_place) ? lists->count[each] : answer_list[each];
+            // the entry's tie run starts at the entry before it where the two tie, and at the entry itself where not.
+            // An entry's place in the list is below RANK_GRAPH_POOL_MAX, inside unsigned short
+            const unsigned long long entry = (each * RANK_GRAPH_POOL_MAX) + lists->count[each];
+            list_run[entry] = ((lists->count[each] != 0u) && rank_graph_candidates_tied(written_place, place))
+                                  ? list_run[entry - 1ULL]
+                                  : (unsigned short)lists->count[each];
+            written_place = place;
             lists->offset[(each * RANK_GRAPH_POOL_MAX) + lists->count[each]] = platform_text_size(lists->smiles);
             lists_whole = lists_whole && (mmgr_line_put_n(&lists->smiles->line, written, (size_t)length + 1u) ==
                                           ((size_t)length + 1u));
@@ -2943,7 +2976,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
     RankSiftWeighed weighed;
     const int weighed_whole =
         (lists != NULL) && lists_whole &&
-        rank_sift_graph_weighed(results, run, from, neighbors, answer_list, voted, jobs, &weighed);
+        rank_sift_graph_weighed(results, run, from, neighbors, answer_list, list_run, voted, jobs, &weighed);
     if (weighed_whole)
     {
         rank_line_decimal(results, "  graph: peaks weighed by their holders, queries ", weighed.queries);
@@ -2964,6 +2997,12 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         rank_line_decimal(results, "; first by the list ", weighed.listed_first[0]);
         rank_line_decimal(results, ", by the weight ", weighed.listed_first[1]);
         rank_line_end(results);
+        rank_line_decimal(results, "  graph: answers in a tie run of more than one ", weighed.listed_tied);
+        rank_line_decimal(results, "; the list with the weight inside each tie run, MRR@25 ppm ",
+                          (weighed.listed != 0ULL) ? ((weighed.listed_reciprocal[2] / weighed.listed) / 1000000ULL)
+                                                   : 0ULL);
+        rank_line_decimal(results, ", first ", weighed.listed_first[2]);
+        rank_line_end(results);
         rank_line_decimal(results, "  graph: answers out of the list ", weighed.unlisted);
         rank_line_decimal(results, ", MRR@25 ppm by the weight among the list ",
                           (weighed.unlisted != 0ULL) ? ((weighed.unlisted_reciprocal / weighed.unlisted) / 1000000ULL)
@@ -2977,6 +3016,7 @@ static int rank_sift_graph(SimResults *results, const RankSiftRun *run, const Ra
         rank_line_decimal(results, ", fewer ", weighed.against_neighbor[2]);
         rank_line_end(results);
     }
+    rank_cell_released(list_run);
     rank_cell_released(answer_list);
     rank_cell_released(change_room);
     rank_cell_released(changes);

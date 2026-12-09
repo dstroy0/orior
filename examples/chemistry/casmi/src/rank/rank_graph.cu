@@ -2442,35 +2442,41 @@ static unsigned int rank_graph_canon_ranked(unsigned short *color, unsigned int 
 
 // The refinement of the colours of depth `depth` in place, until the count of cells stops rising. The answer is the
 // count of cells
+// Each atom's signature of a round: its colour, then the sorted (colour, order) of its bonds
+static void rank_graph_canon_signed(const RankGraph *graph, const unsigned short *color)
+{
+    for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+    {
+        RankGraphSignature *const signature = &s_rank_graph_canon_signature[atom];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = signature->value, .bytes = sizeof(signature->value), .val = 0);
+        signature->atom = atom;
+        signature->value[0] = color[atom];
+        unsigned int pair[RANK_GRAPH_DEGREE];
+        unsigned int pairs = 0u;
+        for (unsigned int at = graph->neighbor_first[atom]; at < graph->neighbor_first[atom + 1u]; at += 1u)
+        {
+            const unsigned int bond = graph->neighbor_bond[at];
+            const unsigned int next = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
+            pair[pairs] = ((unsigned int)color[next] << 3u) | graph->order[bond];
+            pairs += 1u;
+        }
+        unsigned int pair_room[RANK_GRAPH_DEGREE];
+        EMBED_CALL(memor.sort, MemoriaCfg, .dst = pair, .bytes = sizeof(unsigned int), .scratch = pair_room,
+                   .count = pairs, .order = rank_graph_pair_order);
+        for (unsigned int at = 0u; at < pairs; at += 1u)
+        {
+            signature->value[1u + at] = pair[at] + 1u;
+        }
+    }
+}
+
 static unsigned int rank_graph_canon_refined(unsigned int depth, unsigned int cells)
 {
     const RankGraph *const graph = s_rank_graph_canon_graph;
     unsigned short *const color = s_rank_graph_canon_color[depth];
     for (unsigned int round = 0u; round < graph->atoms; round += 1u)
     {
-        for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
-        {
-            RankGraphSignature *const signature = &s_rank_graph_canon_signature[atom];
-            EMBED_CALL(memor.set, MemoriaCfg, .dst = signature->value, .bytes = sizeof(signature->value), .val = 0);
-            signature->atom = atom;
-            signature->value[0] = color[atom];
-            unsigned int pair[RANK_GRAPH_DEGREE];
-            unsigned int pairs = 0u;
-            for (unsigned int at = graph->neighbor_first[atom]; at < graph->neighbor_first[atom + 1u]; at += 1u)
-            {
-                const unsigned int bond = graph->neighbor_bond[at];
-                const unsigned int next = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
-                pair[pairs] = ((unsigned int)color[next] << 3u) | graph->order[bond];
-                pairs += 1u;
-            }
-            unsigned int pair_room[RANK_GRAPH_DEGREE];
-            EMBED_CALL(memor.sort, MemoriaCfg, .dst = pair, .bytes = sizeof(unsigned int), .scratch = pair_room,
-                       .count = pairs, .order = rank_graph_pair_order);
-            for (unsigned int at = 0u; at < pairs; at += 1u)
-            {
-                signature->value[1u + at] = pair[at] + 1u;
-            }
-        }
+        rank_graph_canon_signed(graph, color);
         const unsigned int runs = rank_graph_canon_ranked(color, graph->atoms);
         if (runs == cells)
         {
@@ -2753,6 +2759,75 @@ static int rank_graph_canonical(const RankGraph *graph, unsigned char *label, Or
     EMBED_CALL(memor.cpy, MemoriaCfg, .dst = label, .src = s_rank_graph_canon_best_label, .bytes = graph->atoms);
     *order = s_rank_graph_canon_order;
     return !s_rank_graph_canon_refused && (graph->atoms != 0u);
+}
+
+// The rounds of the answer's refinement alone that the test of a graph against the answer compares: the sorted
+// signatures of each round, at most RANK_GRAPH_ANSWER_ROUNDS of them. A colour is a place, and so each round's sorted
+// signatures are the same for two graphs that are one graph, however their atoms are numbered
+#define RANK_GRAPH_ANSWER_ROUNDS 16u
+
+static unsigned int s_rank_graph_answer_rounds[RANK_GRAPH_ANSWER_ROUNDS][RANK_GRAPH_ATOMS][RANK_GRAPH_SIGNATURE];
+
+// The sorted signatures of round `round` kept as the answer's where `record` is 1, or set against the answer's where
+// it is 0. 0 where they differ. A round past the rounds kept passes
+static int rank_graph_round_kept(unsigned int atoms, unsigned int round, int record)
+{
+    if (round >= RANK_GRAPH_ANSWER_ROUNDS)
+    {
+        return 1;
+    }
+    for (unsigned int at = 0u; at < atoms; at += 1u)
+    {
+        const unsigned int *const value = s_rank_graph_canon_signature[at].value;
+        if (record)
+        {
+            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = s_rank_graph_answer_rounds[round][at], .src = value,
+                       .bytes = sizeof(s_rank_graph_answer_rounds[round][at]));
+        }
+        else if (EMBED_CALL(memor.cmp, MemoriaCfg, .src = value, .other = s_rank_graph_answer_rounds[round][at],
+                            .bytes = sizeof(s_rank_graph_answer_rounds[round][at])) != 0)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// The refinement of `graph` alone, round by round until the count of cells stops rising. With `record` 1 each round's
+// sorted signatures are kept as the answer's. With `record` 0 the refinement stops at the first round whose sorted
+// signatures differ from the answer's, and the answer is then 0, as the two graphs are not one graph. The graph must
+// have the answer's count of atoms
+static int rank_graph_rounds_against(const RankGraph *graph, int record)
+{
+    s_rank_graph_canon_graph = graph;
+    for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+    {
+        RankGraphSignature *const signature = &s_rank_graph_canon_signature[atom];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = signature->value, .bytes = sizeof(signature->value), .val = 0);
+        signature->atom = atom;
+        signature->value[0] = rank_graph_canon_label(graph, atom);
+    }
+    unsigned short *const color = s_rank_graph_canon_color[0];
+    unsigned int cells = rank_graph_canon_ranked(color, graph->atoms);
+    if (!rank_graph_round_kept(graph->atoms, 0u, record))
+    {
+        return 0;
+    }
+    for (unsigned int round = 1u; round <= graph->atoms; round += 1u)
+    {
+        rank_graph_canon_signed(graph, color);
+        const unsigned int runs = rank_graph_canon_ranked(color, graph->atoms);
+        if (!rank_graph_round_kept(graph->atoms, round, record))
+        {
+            return 0;
+        }
+        if (runs == cells)
+        {
+            break;
+        }
+        cells = runs;
+    }
+    return 1;
 }
 
 // the tuples of sites that an orbit's search has met, and their queue
@@ -3605,6 +3680,22 @@ static int rank_graph_agreed_order(const void *left, const void *right)
         return (against > 0) ? -1 : 1;
     }
     return (one->made < other->made) ? -1 : ((one->made > other->made) ? 1 : 0);
+}
+
+// 1 where two kept candidates tie in the agreed order before the place made: one class of edits, as many neighbors
+// and as many orbit makings
+int rank_graph_candidates_tied(unsigned int one_place, unsigned int other_place)
+{
+    if ((one_place >= s_rank_graph_kept) || (other_place >= s_rank_graph_kept))
+    {
+        return 0;
+    }
+    const RankGraphCandidate *const one = &s_rank_graph_candidates[one_place];
+    const RankGraphCandidate *const other = &s_rank_graph_candidates[other_place];
+    int past = 0;
+    return ((one->edits == 2u) == (other->edits == 2u)) &&
+           (rank_graph_neighbors_counted(one->neighbors) == rank_graph_neighbors_counted(other->neighbors)) &&
+           (rank_graph_weight_against(one, other, 1u, &past) == 0);
 }
 
 // The weightings of a candidate's makings that the close measures the answer's place by
@@ -4793,8 +4884,11 @@ static int rank_graph_move_finished(RankGraph *out, RankGraphMoveSift *sift)
         {
             return rank_graph_move_answer(out);
         }
+        // the answer's rounds, kept at the start of the search, reject most graphs before the full test
         const unsigned long long started = engine_clock_microseconds();
-        const int answer = rank_graph_move_answer(out);
+        const int answer = rank_graph_settled(out) && (out->atoms == s_rank_graph_answer.atoms) &&
+                           (out->bonds == s_rank_graph_answer.bonds) && rank_graph_rounds_against(out, 0) &&
+                           rank_graph_connected(out) && rank_graph_same(out, &s_rank_graph_answer);
         s_rank_graph_two_tested += 1ULL;
         s_rank_graph_two_test_microseconds += engine_clock_microseconds() - started;
         return answer;
@@ -5103,6 +5197,8 @@ unsigned int rank_graph_two_moves_reached(unsigned long long *opened)
     static int s_target[RANK_GRAPH_CHANGE_WORDS];
     unsigned int reached = 0u;
     s_rank_graph_two_opened = 0ULL;
+    // the answer's rounds, for the test of each second move
+    (void)rank_graph_rounds_against(&s_rank_graph_answer, 1);
     for (unsigned int formula = 0u; (reached == 0u) && (formula < s_rank_graph_formula_count); formula += 1u)
     {
         const RankGraph *const neighbor = &s_rank_graph_neighbor_kept[formula];

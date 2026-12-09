@@ -494,6 +494,10 @@ int rank_graph_candidate_smiles(unsigned int place, char *bytes, unsigned int *l
 // the count of edits of the candidate at `place` from 0, 0 to 2
 unsigned int rank_graph_candidate_edits(unsigned int place);
 
+// 1 where two kept candidates tie in the order before the place made: one class of edits, as many neighbors and as
+// many orbit makings
+int rank_graph_candidates_tied(unsigned int one_place, unsigned int other_place);
+
 // The change from a neighbor to the answer: the answer's count less the neighbor's, first for each element of the
 // formula with the hydrogens, then for each count of the graph's shape. The shape counts the atoms by element and
 // hydrogens, the aromatic atoms, the bonds by order, the atoms by element and degree, the cycle rank, and the bonds by
