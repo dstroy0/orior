@@ -7,8 +7,10 @@ elsewhere."""
 
 import ctypes
 import struct
-import zlib
 from ctypes import wintypes
+
+# the screen's rows and their PNG, shared with the X11 side, and read through this module as win.png_written
+from harness_png import png_written, rows_of_bgra, rows_scaled  # noqa: F401
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -929,36 +931,3 @@ def screen_pixels(left, top, width, height, handle=None):
     return rows_of_bgra(width, height, bytes(pixels))
 
 
-def rows_of_bgra(width, height, raw):
-    """Rows of RGB bytes from a bitmap's BGRA bytes, each channel moved by one slice."""
-    rgb = bytearray(width * height * 3)
-    rgb[0::3] = raw[2::4]
-    rgb[1::3] = raw[1::4]
-    rgb[2::3] = raw[0::4]
-    stride = width * 3
-    return [bytes(rgb[row * stride : (row + 1) * stride]) for row in range(height)]
-
-
-def rows_scaled(rows, scale):
-    """The rows drawn `scale` times larger, every pixel retained square."""
-    scaled = []
-    for row in rows:
-        line = b"".join(row[at : at + 3] * scale for at in range(0, len(row), 3))
-        scaled.extend([line] * scale)
-    return scaled
-
-
-def png_written(path, rows):
-    """Rows of RGB bytes written as a PNG file."""
-    height = len(rows)
-    width = len(rows[0]) // 3 if rows else 0
-
-    def chunk(type, body):
-        return struct.pack(">I", len(body)) + type + body + struct.pack(">I", zlib.crc32(type + body) & 0xFFFFFFFF)
-
-    filtered = b"".join(b"\x00" + row for row in rows)
-    with open(path, "wb") as out:
-        out.write(b"\x89PNG\r\n\x1a\n")
-        out.write(chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)))
-        out.write(chunk(b"IDAT", zlib.compress(filtered, 9)))
-        out.write(chunk(b"IEND", b""))

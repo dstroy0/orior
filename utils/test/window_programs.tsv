@@ -7,6 +7,7 @@ python	all	checks	the harness and the files the checks run
 git	all	checks	the repositories the checks make and read
 rsync	posix	host	the copy that brings the tree's parts to a host
 xvfb-run	posix	host	the display in memory the window's checks open on a host without one
+xvfb-run	posix	sweep	the display in memory that harness.py window test drives the window on, away from the reader's own screen
 clangd	all	language	the language server the C checks ask
 pdflatex	all	preview	the LaTeX file the preview's checks make into pages
 pdftocairo	all	preview	the pages the preview's checks draw

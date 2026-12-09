@@ -775,7 +775,7 @@ utils/test/harness_package.py	6
 utils/test/harness_record.py	21
 utils/test/harness_sonarqube.py	7
 utils/test/harness_window_host.py	10
-utils/test/harness_window_test.py	6
+utils/test/harness_window_test.py	5
 utils/test/harness_wsl.py	16
 utils/test/includes/arith/test_arith/test_arith.c	1
 utils/test/includes/codecs/ed25519/ed25519_check.c	3

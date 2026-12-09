@@ -55,7 +55,9 @@ from utils.tools import toolchain_where  # noqa: E402
 ROOT = findroot.root()
 HARNESS_BUILD = os.path.join(ROOT, "build", "harness")
 PID_FILE = os.path.join(HARNESS_BUILD, "window.pid")
-DISPLAY = r"\\.\DISPLAY1"
+# the first display by Windows' device name. Elsewhere the first display is the first monitor that the X server names
+# (display_numbered)
+DISPLAY = r"\\.\DISPLAY1" if os.name == "nt" else ""
 PLACE_TRIES = 100
 PLACE_POLL_S = 0.1
 MIB = 1048576.0
@@ -89,6 +91,28 @@ def program():
     return os.path.join(ROOT, "build", "cli", host_target(), gui_name() + (".exe" if os.name == "nt" else ""))
 
 
+def screen():
+    """The module that reads and drives this system's windows: harness_win32 on Windows, harness_x11 on an X display.
+    The two have the same calls."""
+    if os.name == "nt":
+        import harness_win32
+
+        return harness_win32
+    import harness_x11
+
+    return harness_x11
+
+
+def display_numbered(number):
+    """The name of display `number` as the system's settings count them from 1, the first where `number` is 0."""
+    if os.name == "nt":
+        return "\\\\.\\DISPLAY%d" % (number or 1)
+    names = screen().display_names()
+    if not 1 <= (number or 1) <= len(names):
+        raise SystemExit("no display %d: the X server names %s" % (number, ", ".join(names)))
+    return names[(number or 1) - 1]
+
+
 def windows_only():
     if os.name != "nt":
         print("the window commands run on Windows alone")
@@ -112,10 +136,9 @@ def pid_read():
 
 def windows_ended():
     """Every window running from the release program ended, whatever started it; how many were."""
-    import harness_win32 as win
-
+    win = screen()
     wanted = program().lower()
-    name = (gui_name() + ".exe").lower()
+    name = (gui_name() + (".exe" if os.name == "nt" else "")).lower()
     running = [process_id for process_id, _, exe in win.processes() if exe.lower() == name and win.image_path(process_id).lower() == wanted]
     for process_id in running:
         win.ended(process_id)
@@ -126,8 +149,8 @@ def windows_ended():
 def window_placed(process_id, display):
     """The process's window waited for and moved onto the display's working area. It stays above every other window
     there, the telemetry's windows too. True once it is there."""
-    import harness_win32 as win
-
+    win = screen()
+    display = display or display_numbered(1)
     areas = win.displays()
     if display not in areas:
         print("no display %s (attached: %s)" % (display, " ".join(sorted(areas))))

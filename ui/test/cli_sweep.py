@@ -31,7 +31,7 @@
 # what it said and its picture. The report flags those that crashed first, then those that did not end in their time.
 # Then come those that ended with an error, each with what it said.
 #
-#   Usage:  python -I ui/test/cli_sweep.py [--display \\.\DISPLAY1] [--wait 60] [--settle 1] [--only <text>]
+#   Usage:  python -I ui/test/cli_sweep.py [--display <name>] [--wait 60] [--settle 1] [--only <text>]
 #
 # The sweep keeps each run in the top's build/ui_test/cli_sweep/<time>/: cli_sweep.md, cli_sweep.json, window.log,
 # shots/, and the window's home and tree.
@@ -484,7 +484,7 @@ def main():
     # each line said as the code prints it. Where a file keeps a run's output, the code reads it as it goes
     sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     parser = argparse.ArgumentParser(description="Sweep every command and option of impero on a window of the sweep's own.")
-    parser.add_argument("--display", default="\\\\.\\DISPLAY1", help="the display the window is put on")
+    parser.add_argument("--display", default="", help="the display the window is put on: the system's first where none is named")
     parser.add_argument("--wait", type=float, default=60.0, help="seconds a form is given to end")
     parser.add_argument("--settle", type=float, default=1.0, help="seconds a form that acts in the window is given before its picture")
     parser.add_argument("--only", help="run only the forms whose words hold this text")
