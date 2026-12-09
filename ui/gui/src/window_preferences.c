@@ -1425,6 +1425,14 @@ void window_setting_apply(const GuiWindowCtx *args)
                                          ? (window->frame.strip_hidden & ~bit)
                                          : (window->frame.strip_hidden | bit);
     }
+    else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_TOOL_DOCK_KEY, .cap = 64ULL}))
+    {
+        // a name that no tool has, or a word that no dock has, changes nothing
+        EMBED_CALL(gui_side_menu.dock_set, GuiSideMenuCfg,
+                   .at = EMBED_CALL(window_tool_named, GuiWindowCtx,
+                                    .name = args->key + sizeof(GUI_WINDOW_TOOL_DOCK_KEY) - 1u),
+                   .dock = EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->value));
+    }
     else if (cellul.starts(&(CatenaFinitaCfg){.src = args->key, .other = GUI_WINDOW_KEYS_KEY, .cap = 64ULL}))
     {
         cli_commands_keys_own(
@@ -1446,6 +1454,10 @@ void window_settings_read(const GuiWindowCtx *args)
     window->autohide_wanted = 1;
     window->strip_edge = 0;
     window->frame.strip_hidden = 0u;
+    for (unsigned int at = 0u; at < g_gui_tools_count; at += 1u)
+    {
+        EMBED_CALL(gui_side_menu.dock_set, GuiSideMenuCfg, .at = at, .dock = GUI_TOOL_DOCK_OWN);
+    }
     window->scheme_chosen = GUI_SCHEME_DARK;
     window->scheme_follows = 0;
     window->type_hints = 0;

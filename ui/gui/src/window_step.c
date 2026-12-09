@@ -143,7 +143,8 @@ void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
-    // the displayed pane's field, the side's, the foot's or the Definitions pane's, takes the key while it has the keys
+    // the displayed pane's field, the side's, the foot's, the right's or the Definitions pane's, takes the key while it
+    // has the keys
     if (EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_pane, GuiWindowCtx, .window = window), .name = name,
@@ -151,6 +152,10 @@ void window_key_take(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
                    .pane = EMBED_CALL(window_foot_pane, GuiWindowCtx, .window = window), .name = name,
+                   .root = cli_command_line_root(), .save_all = window_save_all, .context = window) ||
+        EMBED_CALL(gui_pane.key, GuiPaneCfg,
+                   .table = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window),
+                   .pane = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = window), .name = name,
                    .root = cli_command_line_root(), .save_all = window_save_all, .context = window) ||
         EMBED_CALL(gui_pane.key, GuiPaneCfg,
                    .table = EMBED_CALL(window_definitions_table, GuiWindowCtx, .window_read = window),
@@ -272,7 +277,7 @@ EMBED_INLINE void window_group_read(const GuiWindowCtx *args)
         .entries = args->entries, .key = GUI_WINDOW_GROUP_KEY, .out = group_text, .capacity = sizeof(group_text)});
     for (unsigned int at = 0u; (group != NULL) && (at < g_gui_tools_count); at += 1u)
     {
-        if (g_gui_tools[at].side &&
+        if ((EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = at) == GUI_TOOL_DOCK_LEFT) &&
             cellul.eq(&(CatenaFinitaCfg){.src = g_gui_tools[at].name, .other = group, .cap = 32ULL}))
         {
             // the tools are fewer than an int counts
@@ -891,6 +896,19 @@ EMBED_INLINE void window_view_draw(const GuiWindowCtx *args)
         EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = definitions, .pane_read = &args->window->definitions_pane,
                    .frame = frame, .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons,
                    .palette = palette, .title = cli_message("tool.definitions"),
+                   .tree = (args->window->title != NULL) ? args->window->title : "",
+                   .cursor_line =
+                       (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);
+    }
+    // the pane of the tool docked at the right, in the side at the right
+    const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = args->window);
+    if (right != NULL)
+    {
+        // the tool at the right is among the tools
+        EMBED_CALL(gui_pane.draw, GuiPaneCfg, .table = right,
+                   .pane_read = EMBED_CALL(window_right_pane, GuiWindowCtx, .window = args->window), .frame = frame,
+                   .raster = raster, .glyphs = &args->window->glyphs, .icons = &args->window->icons, .palette = palette,
+                   .title = cli_message(g_gui_tools[args->window->side_menu.right].label),
                    .tree = (args->window->title != NULL) ? args->window->title : "",
                    .cursor_line =
                        (args->window->editor.frame != NULL) ? args->window->editor.frame->cursor.line : 0ULL);

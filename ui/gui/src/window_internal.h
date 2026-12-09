@@ -112,6 +112,8 @@
 #define GUI_WINDOW_STRIP_EDGE_KEY "strip-edge"
 // the start of the setting that shows or hides a tool's icon on the side_menu. The tool's name follows it
 #define GUI_WINDOW_STRIP_ICON_KEY "strip-icon."
+// the start of the setting that docks a tool's pane at the left, the right or the bottom. The tool's name follows it
+#define GUI_WINDOW_TOOL_DOCK_KEY "tool-dock."
 // The View menu's scheme, `light` or `dark`, and its switch that follows the system's scheme, each as a setting. Then
 // the setting that names the theme of each scheme
 #define GUI_WINDOW_SCHEME_KEY "scheme"
@@ -206,6 +208,7 @@ typedef struct
     const char **words_out;
     char byte;
     GuiBackground *ground;
+    GuiPane **pane_out;
 } GuiWindowCtx;
 
 // The state that more than one file reads. The file that defines each one describes it
@@ -230,6 +233,9 @@ const GuiPaneTable *window_foot_table(const GuiWindowCtx *args);
 GuiPane *window_foot_pane(const GuiWindowCtx *args);
 const GuiPane *window_foot_pane_read(const GuiWindowCtx *args);
 const GuiPaneTable *window_definitions_table(const GuiWindowCtx *args);
+const GuiPaneTable *window_right_table(const GuiWindowCtx *args);
+GuiPane *window_right_pane(const GuiWindowCtx *args);
+const GuiPane *window_right_pane_read(const GuiWindowCtx *args);
 const GuiPaneTable *window_floated_table(const GuiWindowCtx *args);
 void window_floated_set(const GuiWindowCtx *args);
 int window_floated_terminal(const GuiWindowCtx *args);
@@ -305,6 +311,9 @@ int window_theme_is(const GuiWindowCtx *args);
 int window_theme_run(const GuiWindowCtx *args);
 int window_setting_on(const GuiWindowCtx *args);
 unsigned int window_tool_named(const GuiWindowCtx *args);
+// the dock that the word `name` names, one of GUI_TOOL_DOCK_*: `left`, `bottom` or `right`. Past the docks for any
+// other word
+unsigned int window_dock_named(const GuiWindowCtx *args);
 int window_switch_next(const GuiWindowCtx *args);
 int window_view_is(const GuiWindowCtx *args);
 int window_view_run(const GuiWindowCtx *args);

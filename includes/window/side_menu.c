@@ -46,11 +46,39 @@ _Static_assert(sizeof(g_gui_tools) / sizeof(g_gui_tools[0]) <= GUI_BEAD_TOOLS_MA
 _Static_assert(sizeof(g_gui_tools) / sizeof(g_gui_tools[0]) <= GUI_SIDE_MENU_TOOLS_MAX, "the side menu holds its tools");
 _Static_assert(GUI_SIDE_MENU_TOOLS_MAX <= 32u, "the frame's mask of hidden icons holds a bit for each tool");
 
+// Each tool's dock that a call set, one more than its GUI_TOOL_DOCK_*, by its place among the tools. A 0 is no dock
+// set, and the tool docks where its window is
+static unsigned char s_side_menu_docks[GUI_SIDE_MENU_TOOLS_MAX];
+
+unsigned int gui_side_menu_dock(const GuiSideMenuCfg *args)
+{
+    if (args->at >= g_gui_tools_count)
+    {
+        return GUI_TOOL_DOCK_BOTTOM;
+    }
+    if (s_side_menu_docks[args->at] != 0u)
+    {
+        return (unsigned int)s_side_menu_docks[args->at] - 1u;
+    }
+    return g_gui_tools[args->at].side ? GUI_TOOL_DOCK_LEFT : GUI_TOOL_DOCK_BOTTOM;
+}
+
+void gui_side_menu_dock_set(const GuiSideMenuCfg *args)
+{
+    if ((args->at < g_gui_tools_count) && (args->dock <= GUI_TOOL_DOCK_OWN))
+    {
+        // a dock is below 3, and one more than it fits in a byte. The tool's own dock is no dock set
+        s_side_menu_docks[args->at] =
+            (args->dock == GUI_TOOL_DOCK_OWN) ? 0u : (unsigned char)(args->dock + 1u);
+    }
+}
+
 void gui_side_menu_init(const GuiSideMenuInitCfg *args)
 {
     args->side_menu->pointed = GUI_SIDE_MENU_NONE;
     args->side_menu->displayed = GUI_SIDE_MENU_NONE;
     args->side_menu->foot = GUI_SIDE_MENU_NONE;
+    args->side_menu->right = GUI_SIDE_MENU_NONE;
     args->side_menu->collapsed = 0;
     args->side_menu->problems_marked = 0;
     args->side_menu->runs_live = 0u;
@@ -224,7 +252,7 @@ void gui_side_menu_draw(const GuiSideMenuFrameRasterCfg *args)
         }
         // the tools are fewer than an int counts
         const int displayed = ((args->side_menu_read->displayed == (int)at) && !args->side_menu_read->collapsed) ||
-                              (args->side_menu_read->foot == (int)at) ||
+                              (args->side_menu_read->foot == (int)at) || (args->side_menu_read->right == (int)at) ||
                               (args->side_menu_read->terminal_open && (at == args->side_menu_read->terminal_at));
         const int pointed = args->side_menu_read->pointed == (int)at;
         // each tool's icon on the glass, then its bead of water over the icon

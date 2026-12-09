@@ -169,12 +169,13 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     // The solo part takes the whole inside where it has something in it. The other parts and the editor get no room
     const int solo_side = (args->frame->solo == GUI_FRAME_SOLO_SIDE) && (args->side_width > 0);
     const int solo_foot = (args->frame->solo == GUI_FRAME_SOLO_FOOT) && (panel > 0);
-    const int solo = solo_side || solo_foot;
+    const int solo_right = (args->frame->solo == GUI_FRAME_SOLO_RIGHT) && args->frame->right_displayed;
+    const int solo = solo_side || solo_foot || solo_right;
     int terminal = solo ? 0 : panel;
     terminal = solo_foot ? ((inside_height > 0) ? inside_height : 0) : terminal;
     const int inner_height = inside_height - terminal;
     int side;
-    if (solo_foot)
+    if (solo_foot || solo_right)
     {
         side = 0;
     }
@@ -199,7 +200,16 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
             ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_DEFINITIONS_WIDTH, .scale = scale)
             : 0;
     const int definitions = (definitions_whole < inner_width - side) ? definitions_whole : (inner_width - side);
-    const int rest = inner_width - side - definitions;
+    // the side at the right, left of the definitions, no wider than what the side and the definitions leave. In solo it
+    // takes the whole inside
+    const int right_whole =
+        (args->frame->right_displayed && !solo)
+            ? EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_SIDE_WIDTH, .scale = scale)
+            : 0;
+    const int right_room = inner_width - side - definitions;
+    const int right_part = (right_whole < right_room) ? right_whole : ((right_room > 0) ? right_room : 0);
+    const int right = solo_right ? ((inner_width > 0) ? inner_width : 0) : right_part;
+    const int rest = inner_width - side - definitions - right;
     const int map_whole =
         EMBED_CALL(gui_frame_pixels.scale, GuiFramePixelsCfg, .pixels = GUI_MAP_WIDTH, .scale = scale);
     const int map_width = EMBED_CALL(frame_share, FrameCtx,
@@ -227,6 +237,8 @@ EMBED_INLINE void frame_inside_layout(const FrameCtx *args)
     args->frame->side = (GuiRect){args->frame->inside.x, args->frame->inside.y, side, inner_height};
     args->frame->definitions = (GuiRect){args->frame->inside.x + inner_width - definitions, args->frame->inside.y,
                                          definitions, (definitions > 0) ? inner_height : 0};
+    args->frame->right = (GuiRect){args->frame->inside.x + inner_width - definitions - right, args->frame->inside.y,
+                                   right, (right > 0) ? inner_height : 0};
     // the pane, drawn up and toward the left by the share of its way gone. It keeps its own size the whole way, at the
     // part of its opacity that stays
     const int away = args->frame->side_away;
@@ -714,6 +726,12 @@ void gui_frame_split(const GuiFrameDisplayedCfg *args)
 void gui_frame_definitions(const GuiFrameDisplayedCfg *args)
 {
     args->frame->definitions_displayed = args->displayed;
+    EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
+}
+
+void gui_frame_right(const GuiFrameDisplayedCfg *args)
+{
+    args->frame->right_displayed = args->displayed;
     EMBED_CALL(frame_layout, FrameCtx, .frame = args->frame);
 }
 

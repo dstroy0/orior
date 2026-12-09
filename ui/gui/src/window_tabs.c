@@ -60,7 +60,8 @@ EMBED_INLINE void window_session_save(const GuiWindowCtx *args)
     cli_view_session_save(&(CliViewAtCfg){.root = cli_command_line_root()});
     const int tool = args->window->side_menu.displayed;
     // the tool displayed is among the tools
-    if ((tool >= 0) && g_gui_tools[tool].side)
+    if ((tool >= 0) &&
+        (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)tool) == GUI_TOOL_DOCK_LEFT))
     {
         EMBED_CALL(window_setting_save, GuiWindowCtx, .key = GUI_WINDOW_GROUP_KEY, .value = g_gui_tools[tool].name);
     }
@@ -688,7 +689,22 @@ void window_tool_toggle(const GuiWindowCtx *args)
         return;
     }
     const GuiPaneTable *const table = EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[args->at].name);
-    if ((table != NULL) && table->foot)
+    const unsigned int dock = EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = args->at);
+    if ((table != NULL) && (dock == GUI_TOOL_DOCK_RIGHT))
+    {
+        // the tool's pane in the side at the right, or gone where it shows there; the tools are fewer than an int
+        // counts
+        window->side_menu.right = (window->side_menu.right == (int)args->at) ? GUI_SIDE_MENU_NONE : (int)args->at;
+        EMBED_CALL(gui_frame_displayed.right, GuiFrameDisplayedCfg, .frame = &window->frame,
+                   .displayed = window->side_menu.right >= 0);
+        // a slide under way takes stages made from the frame as it is now
+        window->stages_stale = 1;
+        EMBED_CALL(window_editing, GuiWindowCtx, .window = window, .on = 0);
+        EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+        EMBED_CALL(window_side, GuiWindowCtx, .window = window);
+        return;
+    }
+    if ((table != NULL) && (dock == GUI_TOOL_DOCK_BOTTOM))
     {
         // the tools are fewer than an int counts
         window->side_menu.foot = (window->side_menu.foot == (int)args->at) ? GUI_SIDE_MENU_NONE : (int)args->at;
@@ -704,7 +720,7 @@ void window_tool_toggle(const GuiWindowCtx *args)
     }
     // a side tool's pane displayed, or collapsed where it shows; another tool's window displayed or hidden; the tools
     // are fewer than an int counts
-    if (g_gui_tools[args->at].side)
+    if (dock == GUI_TOOL_DOCK_LEFT)
     {
         EMBED_CALL(gui_sides.toggle, GuiSidesCfg, .sides = &window->sides, .side_menu = &window->side_menu,
                    .at = args->at, .still = window->motion_still, .time_ms = cli_clock_milliseconds());
@@ -736,9 +752,9 @@ int window_tool_shown(const GuiWindowCtx *args)
     // A side tool shows while its pane is in the work, and a side tool marked on display with its pane collapsed does
     // not. The tools are fewer than an int counts
     const int displayed = window->side_menu.displayed == (int)args->at;
-    return (window->side_menu.foot == (int)args->at) ||
-           (displayed &&
-            (!g_gui_tools[args->at].side || EMBED_CALL(window_side_show, GuiWindowCtx, .window_read = window)));
+    const int left = EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = args->at) == GUI_TOOL_DOCK_LEFT;
+    return (window->side_menu.foot == (int)args->at) || (window->side_menu.right == (int)args->at) ||
+           (displayed && (!left || EMBED_CALL(window_side_show, GuiWindowCtx, .window_read = window)));
 }
 
 // The menus' rows for a list's `fill` row, built as the part's own rows. The retained macros' rows play each by its

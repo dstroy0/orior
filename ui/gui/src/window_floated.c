@@ -56,6 +56,7 @@ EMBED_INLINE void window_floated_frame(const WindowFloatedCtx *args)
     frame->side = client;
     frame->terminal = client;
     frame->definitions = client;
+    frame->right = client;
     frame->side_share = GUI_FIXED_ONE;
     frame->terminal_share = GUI_FIXED_ONE;
     if (EMBED_CALL(window_floated_terminal, GuiWindowCtx, .window_read = window))
@@ -107,7 +108,7 @@ EMBED_INLINE GuiPane *window_floated_pane(const GuiWindowCtx *args)
 EMBED_INLINE int window_floated_in(const GuiWindowCtx *args)
 {
     const GuiWindow *const window = args->window_read;
-    if (g_gui_tools[args->at].side)
+    if (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = args->at) == GUI_TOOL_DOCK_LEFT)
     {
         // the tools are fewer than an int counts
         return (window->side_menu.displayed == (int)args->at) && !window->side_menu.collapsed;

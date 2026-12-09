@@ -245,12 +245,15 @@ EMBED_INLINE int window_control_rect(const GuiWindowCtx *args)
     {
         return 0;
     }
-    // Try the side pane first, then the foot pane.
-    for (unsigned int foot = 0u; foot < 2u; foot += 1u)
+    // Try the side pane first, then the foot pane, then the pane of the side at the right.
+    const GuiPaneTable *const tables[3] = {EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window),
+                                           EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window),
+                                           EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window)};
+    const int indexes[3] = {window->side_menu.displayed, window->side_menu.foot, window->side_menu.right};
+    for (unsigned int part = 0u; part < 3u; part += 1u)
     {
-        const GuiPaneTable *const table = foot ? EMBED_CALL(window_foot_table, GuiWindowCtx, .window_read = window)
-                                               : EMBED_CALL(window_pane_table, GuiWindowCtx, .window_read = window);
-        const int index = foot ? window->side_menu.foot : window->side_menu.displayed;
+        const GuiPaneTable *const table = tables[part];
+        const int index = indexes[part];
         if ((table == NULL) || (index < 0))
         {
             continue;
@@ -656,6 +659,26 @@ void window_hit_read(const GuiWindowCtx *args)
         }
         return;
     }
+    // the side at the right takes every press on it while a tool's pane is in it. A press on its head is the head's
+    // action, and a press on a row is the row's
+    const GuiPaneTable *const right = EMBED_CALL(window_right_table, GuiWindowCtx, .window_read = window);
+    if ((right != NULL) &&
+        EMBED_CALL(gui_raster_rect.rect_holds, GuiRasterRectCfg, .rect = window->frame.right, .x = x, .y = y))
+    {
+        const GuiPane *const pane = EMBED_CALL(window_right_pane_read, GuiWindowCtx, .window_read = window);
+        input->index = EMBED_CALL(gui_pane.head_hit, GuiPaneCfg, .table = right, .pane_read = pane,
+                                  .frame = &window->frame, .glyphs = (GuiGlyphs *)&window->glyphs, .x = x, .y = y);
+        if (input->index != 0u)
+        {
+            input->hit = CLI_HIT_RIGHT_ACTION;
+        }
+        else if (EMBED_CALL(gui_pane.hit, GuiPaneCfg, .table = right, .pane_read = pane, .frame = &window->frame,
+                            .x = x, .y = y, .row_pointer = &input->index))
+        {
+            input->hit = CLI_HIT_RIGHT_ROW;
+        }
+        return;
+    }
     int closing = 0;
     if (EMBED_CALL(gui_tabs_glyphs_frame_count.hit, GuiTabsGlyphsFrameCountCfg, .glyphs = (GuiGlyphs *)&window->glyphs,
                    .frame = &window->frame, .x = x, .y = y, .at_pointer = &input->index, .closing = &closing))
@@ -809,7 +832,7 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
     GuiWindowHit hit = {CLI_HIT_NONE, 0u, 0u, 0ULL, 0ULL};
     EMBED_CALL(window_hit_read, GuiWindowCtx, .window_read = window, .x = args->x, .y = args->y, .hit = &hit);
     // each hit's shape, the arrow for a hit not named
-    static const unsigned char s_hit_shapes[CLI_HIT_DEFINITIONS_ACTION + 1u] = {
+    static const unsigned char s_hit_shapes[CLI_HIT_RIGHT_ACTION + 1u] = {
         [CLI_HIT_EDITOR] = GUI_POINTER_TEXT,
         [CLI_HIT_TERMINAL] = GUI_POINTER_TEXT,
         [CLI_HIT_QUICK_BOX] = GUI_POINTER_TEXT,
@@ -839,8 +862,10 @@ EMBED_INLINE unsigned int window_pointer_shape(const GuiWindowCtx *args)
         [CLI_HIT_BAR_TOOL] = GUI_POINTER_HAND,
         [CLI_HIT_DEFINITIONS_ROW] = GUI_POINTER_HAND,
         [CLI_HIT_DEFINITIONS_ACTION] = GUI_POINTER_HAND,
+        [CLI_HIT_RIGHT_ROW] = GUI_POINTER_HAND,
+        [CLI_HIT_RIGHT_ACTION] = GUI_POINTER_HAND,
     };
-    const unsigned int shape = (hit.hit <= CLI_HIT_DEFINITIONS_ACTION) ? s_hit_shapes[hit.hit] : GUI_POINTER_ARROW;
+    const unsigned int shape = (hit.hit <= CLI_HIT_RIGHT_ACTION) ? s_hit_shapes[hit.hit] : GUI_POINTER_ARROW;
     return ((shape == GUI_POINTER_ARROW) && window->busy.displayed) ? GUI_POINTER_BUSY : shape;
 }
 

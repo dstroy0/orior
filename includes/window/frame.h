@@ -89,11 +89,12 @@ typedef struct GuiFramePixelsCfg GuiFramePixelsCfg;
 #define GUI_FRAME_SPLIT_DOWN 2
 #define GUI_SPLIT_GAP 2
 
-// The one part that takes the whole inside, with the editor given no room: none, the side, or the panel at the foot.
-// A part with nothing in it leaves the frame as it is with none
+// The one part that takes the whole inside, and the editor gets no room. It is none, the side, the foot's panel or the
+// right side. A part with nothing in it leaves the frame as it is with none
 #define GUI_FRAME_SOLO_OFF 0
 #define GUI_FRAME_SOLO_SIDE 1
 #define GUI_FRAME_SOLO_FOOT 2
+#define GUI_FRAME_SOLO_RIGHT 3
 
 // a number of 1 in the frame's arithmetic: every share the parts move on is a whole word, 16 bits of it a fraction
 #define GUI_FIXED_ONE 65536
@@ -194,6 +195,8 @@ typedef struct
 //     rectangle of the other half. The other half has none while the split is off.
 //   - whether the definitions show, with the rectangle of their column at the right of the inside. The column has no
 //     width while they do not show.
+//   - whether the side at the right shows, with its rectangle left of the definitions' column. It has no width while
+//     it does not show.
 //   - whether the frame hides the bar's tools. Hidden tools have no width, and the tree's name ends at the controls.
 //   - the side_menu's tools whose icons the frame hides, one bit for each tool at its place. A hidden tool's button has
 //     no width, and the buttons after it close up.
@@ -216,6 +219,8 @@ typedef struct
     GuiRect split;
     int definitions_displayed;
     GuiRect definitions;
+    int right_displayed;
+    GuiRect right;
     int toolbar_hidden;
     unsigned int strip_hidden;
     int solo;
@@ -290,6 +295,10 @@ void gui_frame_split(const GuiFrameDisplayedCfg *args);
 // GUI_DEFINITIONS_WIDTH at the right of the inside, above the panel of the terminal. The tabs row, the editor and the
 // map go to the left of it
 void gui_frame_definitions(const GuiFrameDisplayedCfg *args);
+// The work's inside positioned again with the side at the right shown where `displayed` is 1. It takes GUI_SIDE_WIDTH
+// left of the definitions' column, above the panel of the terminal. The tabs row, the editor and the map go to the
+// left of it
+void gui_frame_right(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with the bar's tools shown where `displayed` is 1, else hidden
 void gui_frame_toolbar(const GuiFrameDisplayedCfg *args);
 // the parts positioned again with `displayed`, one of GUI_FRAME_SOLO_*, as the part that takes the whole inside
@@ -366,16 +375,18 @@ typedef struct
     void (*preview)(const GuiFrameDisplayedCfg *args);
     void (*split)(const GuiFrameDisplayedCfg *args);
     void (*definitions)(const GuiFrameDisplayedCfg *args);
+    void (*right)(const GuiFrameDisplayedCfg *args);
     void (*toolbar)(const GuiFrameDisplayedCfg *args);
     void (*solo)(const GuiFrameDisplayedCfg *args);
 } GuiFrameDisplayedNs;
-EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, toolbar, solo);
+EMBED_TABLE_LAYOUT(GuiFrameDisplayedNs, side, terminal, preview, split, definitions, right, toolbar, solo);
 EMBED_TABLE_STORAGE GuiFrameDisplayedNs gui_frame_displayed EMBED_UNUSED = {
     .side = gui_frame_side,
     .terminal = gui_frame_terminal,
     .preview = gui_frame_preview,
     .split = gui_frame_split,
     .definitions = gui_frame_definitions,
+    .right = gui_frame_right,
     .toolbar = gui_frame_toolbar,
     .solo = gui_frame_solo,
 };

@@ -66,6 +66,9 @@
 // a row of the Definitions pane in its column at the right, `index` its row; and an action of its head, `index` which
 #define CLI_HIT_DEFINITIONS_ROW 37u
 #define CLI_HIT_DEFINITIONS_ACTION 38u
+// a row of the pane in the side at the right, `index` its row; and an action of its head, `index` which
+#define CLI_HIT_RIGHT_ROW 39u
+#define CLI_HIT_RIGHT_ACTION 40u
 
 // A place on the screen in the system's own pixels, and whether the window filled its monitor there
 typedef struct

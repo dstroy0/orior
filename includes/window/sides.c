@@ -76,7 +76,8 @@ EMBED_INLINE int sides_has_pane(const SidesCtx *args)
 {
     const int at = args->side_menu_read->displayed;
     // the tool displayed is among the tools
-    return (at >= 0) && g_gui_tools[at].side;
+    return (at >= 0) &&
+           (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)at) == GUI_TOOL_DOCK_LEFT);
 }
 
 // the edge that a collapsed pane comes back from: the left of the view, GUI_SIDES_EDGE pixels wide. It goes from the
@@ -158,8 +159,11 @@ int gui_sides_move(const GuiSidesCfg *args)
     {
         sides->edge_off_ms = args->time_ms + GUI_SIDES_EDGE_GRACE_MS;
     }
-    // the icon of a side tool the pointer is on: its rest begun as the pointer comes onto it and ended as it leaves
-    const int icon = (over_strip && (side_menu->pointed >= 0) && g_gui_tools[side_menu->pointed].side)
+    // the icon of a side tool the pointer is on: its rest begun as the pointer comes onto it and ended as it leaves.
+    // The tool pointed is among the tools
+    const int icon = (over_strip && (side_menu->pointed >= 0) &&
+                      (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)side_menu->pointed) ==
+                       GUI_TOOL_DOCK_LEFT))
                          ? side_menu->pointed
                          : GUI_SIDE_MENU_NONE;
     if (icon != sides->icon)

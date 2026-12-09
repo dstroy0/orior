@@ -22,6 +22,20 @@ unsigned int window_tool_named(const GuiWindowCtx *args)
     return g_gui_tools_count;
 }
 
+unsigned int window_dock_named(const GuiWindowCtx *args)
+{
+    static const char *const s_docks[] = {"left", "bottom", "right"};
+    _Static_assert((GUI_TOOL_DOCK_LEFT == 0u) && (GUI_TOOL_DOCK_BOTTOM == 1u) && (GUI_TOOL_DOCK_RIGHT == 2u),
+                   "the docks' words are in the order of the docks");
+    unsigned int dock = 0u;
+    while ((dock < (sizeof(s_docks) / sizeof(s_docks[0]))) &&
+           !EMBED_CALL(window_is, GuiWindowCtx, .name = args->name, .key = s_docks[dock]))
+    {
+        dock += 1u;
+    }
+    return dock;
+}
+
 // the switch's next state from its word and where it is `on`
 int window_switch_next(const GuiWindowCtx *args)
 {
@@ -133,13 +147,16 @@ static int window_solo_run(const GuiWindowCtx *args)
         cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
         return 1;
     }
-    const int region = g_gui_tools[named].side ? GUI_FRAME_SOLO_SIDE : GUI_FRAME_SOLO_FOOT;
+    // the part that the tool's pane is in, as the tool docks; the terminal is in the panel at the foot
+    const unsigned int dock = EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = named);
+    const int left = dock == GUI_TOOL_DOCK_LEFT;
+    int region = left ? GUI_FRAME_SOLO_SIDE : GUI_FRAME_SOLO_FOOT;
+    region = (dock == GUI_TOOL_DOCK_RIGHT) ? GUI_FRAME_SOLO_RIGHT : region;
     // the tools' count is far inside what an int represents
     const int floated = window->floated_tool == (int)named;
     const int shown =
-        !floated &&
-        (g_gui_tools[named].side ? ((window->side_menu.displayed == (int)named) && !window->side_menu.collapsed)
-                                 : EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named));
+        !floated && (left ? ((window->side_menu.displayed == (int)named) && !window->side_menu.collapsed)
+                          : EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named));
     const int again = !alone && (window->frame.solo == region) && shown;
     if (window->frame.solo != GUI_FRAME_SOLO_OFF)
     {
@@ -164,7 +181,7 @@ static int window_solo_run(const GuiWindowCtx *args)
         EMBED_CALL(window_floated_set, GuiWindowCtx, .window = window, .at = g_gui_tools_count);
     }
     if (!EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = named) ||
-        (g_gui_tools[named].side && window->side_menu.collapsed))
+        (left && window->side_menu.collapsed))
     {
         EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = named);
     }

@@ -794,6 +794,60 @@ int window_command_run(const GuiWindowCtx *args)
             ran = 1;
         }
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "tool-dock"))
+    {
+        // A tool's pane docked at the left, the right or the bottom, by the word after the tool's name. A pane on
+        // display leaves its old part and shows in the new one. Each tool's dock is a setting of its own
+        const unsigned int tool = (args->count != 0u)
+                                      ? EMBED_CALL(window_tool_named, GuiWindowCtx, .name = args->words[0])
+                                      : g_gui_tools_count;
+        const unsigned int dock = (args->count > 1u)
+                                      ? EMBED_CALL(window_dock_named, GuiWindowCtx, .name = args->words[1])
+                                      : GUI_TOOL_DOCK_OWN;
+        const int paned = (tool < g_gui_tools_count) && !g_gui_tools[tool].menu &&
+                          (EMBED_CALL(gui_pane.table_of, GuiPaneCfg, .tool = g_gui_tools[tool].name) != NULL);
+        if ((args->count != 0u) && !paned)
+        {
+            cli_notice_post(&(CliNoticesCfg){.text = cli_message("view.tool-window-needed"), .failed = 1});
+            ran = 1;
+        }
+        else if (dock > GUI_TOOL_DOCK_RIGHT)
+        {
+            ran = EMBED_CALL(window_words_ask, GuiWindowCtx, .window = window, .name = name);
+        }
+        else
+        {
+            const unsigned int before = EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = tool);
+            const int shown = EMBED_CALL(window_tool_shown, GuiWindowCtx, .window_read = window, .at = tool);
+            if ((before != dock) && shown)
+            {
+                EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
+            }
+            // a pane collapsed at the left is no longer the side's tool; the tools are fewer than an int counts
+            if ((before != dock) && (window->side_menu.displayed == (int)tool))
+            {
+                window->side_menu.displayed = GUI_SIDE_MENU_NONE;
+                window->side_menu.collapsed = 0;
+                EMBED_CALL(window_side, GuiWindowCtx, .window = window);
+            }
+            EMBED_CALL(gui_side_menu.dock_set, GuiSideMenuCfg, .at = tool, .dock = dock);
+            char key[CLI_NAME_MAX_LEN];
+            VerbaLinea line = {key, sizeof(key), 0ULL};
+            mmgr_line_put(&line, GUI_WINDOW_TOOL_DOCK_KEY);
+            mmgr_line_put(&line, g_gui_tools[tool].name);
+            // the start and a tool's name fit in a name
+            (void)mmgr_line_finish(&line);
+            EMBED_CALL(window_setting_save, GuiWindowCtx, .key = key, .value = args->words[1]);
+            if ((before != dock) && shown)
+            {
+                EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
+            }
+            // a slide under way takes stages made from the frame as it is now
+            window->stages_stale = 1;
+            window->pending = 1;
+            ran = 1;
+        }
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "outline-pin"))
     {
         // The Outline stays on a file: the file displayed without words, else the file named, which opens first. The
@@ -824,7 +878,8 @@ int window_command_run(const GuiWindowCtx *args)
         // the side pane collapsed where it shows, else shown with the side tool it had, the explorer where it had none
         const int displayed = window->side_menu.displayed;
         unsigned int at = 0u;
-        if ((displayed >= 0) && ((unsigned int)displayed < g_gui_tools_count) && g_gui_tools[displayed].side)
+        if ((displayed >= 0) && ((unsigned int)displayed < g_gui_tools_count) &&
+            (EMBED_CALL(gui_side_menu.dock, GuiSideMenuCfg, .at = (unsigned int)displayed) == GUI_TOOL_DOCK_LEFT))
         {
             // the tool displayed is among the tools where it is not negative
             at = (unsigned int)displayed;
