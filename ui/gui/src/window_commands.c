@@ -748,6 +748,21 @@ int window_command_run(const GuiWindowCtx *args)
         cli_servers_panels_signature_show();
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "commit-view"))
+    {
+        // the Commit tool's pane displayed where it is not, its rows read anew where it is
+        const unsigned int tool = EMBED_CALL(window_tool_named, GuiWindowCtx, .name = "commit");
+        ran = (tool < g_gui_tools_count);
+        // the tools are fewer than an int counts
+        if (ran && (window->side_menu.displayed != (int)tool))
+        {
+            EMBED_CALL(window_tool_toggle, GuiWindowCtx, .window = window, .at = tool);
+        }
+        else if (ran)
+        {
+            EMBED_CALL(window_pane_read_event, GuiWindowCtx, .window = window, .event = GUI_PANE_DISPLAYED);
+        }
+    }
     else if (EMBED_CALL(window_is, GuiWindowCtx, .name = name, .key = "outline-pin"))
     {
         // The Outline stays on a file: the file displayed without words, else the file named, which opens first. The
