@@ -152,13 +152,18 @@ def toolchains_read():
 
 
 def skips_read():
-    """Each case that the last run ignored: its reason, its test and its file, from the suites' output files."""
+    """Each case that the last run ignored: its reason, its test and its file, from the suites' output files. A suite
+    that the tree no longer holds left its output behind, and that output tells nothing of this tree. Thus the call
+    reads only the suites that harness_unity finds now."""
+    import harness_unity
+
     skips = []
     newest = 0.0
     if not os.path.isdir(RUN):
         return skips, newest
+    present = {os.path.basename(folder) for folder in harness_unity.suite_dirs(findroot.root(), [])}
     for entry in sorted(os.listdir(RUN)):
-        if not entry.endswith(".out.txt"):
+        if not entry.endswith(".out.txt") or entry[: -len(".out.txt")] not in present:
             continue
         path = os.path.join(RUN, entry)
         newest = max(newest, os.path.getmtime(path))
