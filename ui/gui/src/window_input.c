@@ -247,11 +247,18 @@ EMBED_INLINE void window_pressed(const GuiWindowCtx *args)
     case CLI_HIT_TAB_CLOSE:
         EMBED_CALL(window_tab_close, GuiWindowCtx, .window = window, .at = hit->index);
         break;
-    case CLI_HIT_WORK:
+    case CLI_HIT_WORK: {
+        // a press that opens a menu, as the notebook's kernel text does, places the menu where it now is
+        const unsigned int levels = cli_menus_levels();
         (void)EMBED_CALL(gui_work.press, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame,
                          .glyphs = &window->glyphs, .index = hit->index, .x = hit->x, .y = hit->y);
+        if (cli_menus_levels() != levels)
+        {
+            EMBED_CALL(window_menus_positioned, GuiWindowCtx, .window = window);
+        }
         window->pending = 1;
         break;
+    }
     case CLI_HIT_PREVIEW: {
         // a link pressed: a file of the tree opened, or a place of the preview already scrolled to, the view it led
         // taken anew

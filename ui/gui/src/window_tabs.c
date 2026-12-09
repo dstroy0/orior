@@ -333,13 +333,13 @@ void window_tab_close(const GuiWindowCtx *args)
     {
         return;
     }
-    if (EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key) &&
-        !cli_view_closing(&(CliViewAtCfg){.at = args->at}))
+    if (EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = key) && !cli_view_closing(&(CliViewAtCfg){.at = args->at}))
     {
         cli_view_closing_set(&(CliViewAtCfg){.at = args->at, .closing = 1});
         args->window->pending = 1;
         return;
     }
+    EMBED_CALL(window_notebook_closed, GuiWindowCtx, .window = args->window, .key = key);
     cli_view_file_close(&(CliViewAtCfg){.at = args->at});
     EMBED_CALL(window_displayed, GuiWindowCtx, .window = args->window);
 }
@@ -407,6 +407,11 @@ void window_tab_save(const GuiWindowCtx *args)
     char why[CLI_ERR_MSG_MAX_LEN];
     VerbaLinea err_msg = {why, sizeof(why), 0ULL};
     cli_view_closing_set(&(CliViewAtCfg){.at = args->at, .closing = 0});
+    // a notebook open under the key gives the view its text first, and a text that cannot go stops the save
+    if (!EMBED_CALL(window_notebook_put, GuiWindowCtx, .key = key))
+    {
+        return;
+    }
     if (!args->on)
     {
         EMBED_CALL(window_save_tidy, GuiWindowCtx, .window = args->window, .key = key, .value = full);
@@ -450,7 +455,7 @@ void window_tabs_save(const GuiWindowCtx *args)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         if (cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) &&
-            EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key))
+            EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = key))
         {
             EMBED_CALL(window_tab_save, GuiWindowCtx, .window = args->window, .at = at, .on = args->on);
         }
@@ -882,11 +887,11 @@ int window_item_disabled(const CliItem *item)
     for (unsigned int at = 0u; at < count; at += 1u)
     {
         changed = changed || (cli_view_key(&(CliViewAtCfg){.at = at, .key_out = key}) &&
-                              EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = key));
+                              EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = key));
     }
     const char *const displayed = EMBED_CALL(window_displayed_key, GuiWindowCtx, .at = 0u);
     const int displayed_changed =
-        (displayed != NULL) && EMBED_CALL(cli_view_table.modified, CliViewCfg, .key = displayed);
+        (displayed != NULL) && EMBED_CALL(window_tab_changed, GuiWindowCtx, .key = displayed);
     return never || (needs_editor && (count == 0u)) || (needs_tabs && (count == 0u)) ||
            (needs_others && (count < 2u)) ||
            (needs_chosen && !cli_terminal_tabs_checked(&(CliTerminalTabsCfg){.name = needs})) ||

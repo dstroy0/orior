@@ -336,6 +336,16 @@ int window_containers_is(const GuiWindowCtx *args);
 // a notice
 int window_containers_run(const GuiWindowCtx *args);
 int window_marks_run(const GuiWindowCtx *args);
+// The notebook of a tab (window_notebook.c). First whether `name` is one of its commands, and the command run: 1
+// where it ran, 2 where it refused with a notice. Then the model's text put into the view under `key`: 1, or 0 with a
+// notice. Then whether the tab under `key` has changes not saved. Then the model under `key` closed as its tab closes.
+// Last, the models' step and the view that follows the tab on display
+int window_notebook_is(const GuiWindowCtx *args);
+int window_notebook_run(const GuiWindowCtx *args);
+int window_notebook_put(const GuiWindowCtx *args);
+int window_tab_changed(const GuiWindowCtx *args);
+void window_notebook_closed(const GuiWindowCtx *args);
+void window_notebook_follow(const GuiWindowCtx *args);
 int window_print_run(const GuiWindowCtx *args);
 int window_quick_is(const GuiWindowCtx *args);
 int window_line_history_set(const GuiWindowCtx *args);

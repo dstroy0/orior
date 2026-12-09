@@ -18,6 +18,8 @@ extern void test_the_ring_grows_to_the_bytes_pending_and_is_given_back_cleared(v
 extern void test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes(void);
 extern void test_the_sentences_the_rows_show(void);
 extern void test_the_save_writes_the_notebook_and_clears_the_changed_mark(void);
+extern void test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_an_id(void);
+extern void test_a_model_is_open_and_its_cells_and_outputs_have_the_keys_of_their_texts(void);
 extern void test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells(void);
 
 
@@ -106,6 +108,10 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
       UNITY_PRINT_EOL();
       UnityPrint("  test_the_save_writes_the_notebook_and_clears_the_changed_mark");
       UNITY_PRINT_EOL();
+      UnityPrint("  test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_an_id");
+      UNITY_PRINT_EOL();
+      UnityPrint("  test_a_model_is_open_and_its_cells_and_outputs_have_the_keys_of_their_texts");
+      UNITY_PRINT_EOL();
       UnityPrint("  test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells");
       UNITY_PRINT_EOL();
       return 0;
@@ -123,7 +129,9 @@ static void run_test(UnityTestFunction func, const char* name, UNITY_LINE_TYPE l
   run_test(test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes, "test_a_cell_is_out_of_date_after_a_cell_it_is_on_changes_runs_again_or_goes", 260);
   run_test(test_the_sentences_the_rows_show, "test_the_sentences_the_rows_show", 296);
   run_test(test_the_save_writes_the_notebook_and_clears_the_changed_mark, "test_the_save_writes_the_notebook_and_clears_the_changed_mark", 354);
-  run_test(test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells, "test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells", 386);
+  run_test(test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_an_id, "test_the_save_gives_its_text_to_each_in_place_of_the_write_and_a_new_cell_an_id", 400);
+  run_test(test_a_model_is_open_and_its_cells_and_outputs_have_the_keys_of_their_texts, "test_a_model_is_open_and_its_cells_and_outputs_have_the_keys_of_their_texts", 446);
+  run_test(test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells, "test_the_frame_positions_the_rows_asked_and_its_release_returns_its_cells", 472);
 
   return UNITY_END();
 }

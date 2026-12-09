@@ -1344,6 +1344,26 @@ EMBED_INLINE unsigned int cell_written(const NotebookCellsCtx *args)
                    .name = "metadata",
                    .value = EMBED_CALL(cli_json_tree_type.json_init, CliJsonTreeTypeCfg, .json = json,
                                        .type = CFG_JSON_OBJECT));
+        // Format 4.5 and later needs an id on each cell. A new cell takes eight hex digits of the system's randomness,
+        // as Jupyter gives one. A system that gives none leaves the cell with no id
+        unsigned char random[4];
+        if (EMBED_CALL(cli_size_bytes_internal.random_bytes, CliSizeBytesCtx, .bytes_out = random,
+                       .size = sizeof(random)))
+        {
+            char id[(sizeof(random) * 2u) + 1u];
+            VerbaLinea id_line = {id, sizeof(id), 0ULL};
+            for (unsigned int at = 0u; at < sizeof(random); at += 1u)
+            {
+                mmgr_line_ch(&id_line, "0123456789abcdef"[random[at] >> 4u]);
+                mmgr_line_ch(&id_line, "0123456789abcdef"[random[at] & 15u]);
+            }
+            (void)mmgr_line_finish(&id_line);
+            EMBED_CALL(cli_json_tree_object_name.json_set, CliJsonTreeObjectNameCfg, .json = json, .object = node,
+                       .name = "id",
+                       .value = EMBED_CALL(cli_json_tree_text_length_type.json_string_init,
+                                           CliJsonTreeTextLengthTypeCfg, .json = json, .text = id,
+                                           .length = id_line.at));
+        }
     }
     const char *const type_name = (cell->type == CLI_NOTEBOOK_MARKDOWN) ? "markdown"
                                   : (cell->type == CLI_NOTEBOOK_RAW)    ? "raw"
@@ -1545,8 +1565,13 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
         EMBED_CALL(cli_notebook_path_book.write, CliNotebookPathBookCfg, .path = model->path, .json = &json,
                    .book = root, .out = &out);
         const CliFilePiece piece = {file, out.at};
-        saved = mmgr_line_ok(&out) && EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx,
-                                                 .path = args->full, .count = 1u, .pieces = &piece);
+        saved = mmgr_line_ok(&out) &&
+                ((args->each != NULL) || EMBED_CALL(cli_path_count_internal.file_pieces_write, CliPathCountCtx,
+                                                    .path = args->full, .count = 1u, .pieces = &piece));
+        if (saved && (args->each != NULL))
+        {
+            args->each(&(CliEachTextLengthCfg){.context = args->context, .text = file, .length = out.at});
+        }
     }
     g_platform_guard->buf_release(file, g_cli_notebook_open_owner);
     g_platform_guard->buf_release(json.node, g_cli_notebook_open_owner);
@@ -1561,6 +1586,11 @@ int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args)
     }
     model->dirty = 0;
     return 1;
+}
+
+int cli_notebook_model_is_open(const CliNotebookCellsOpenCfg *args)
+{
+    return EMBED_CALL(cli_notebook_model_internal.of, CliNotebookModelCtx, .key = args->key) != NULL;
 }
 
 int cli_notebook_model_dirty(const CliNotebookCellsSaveCfg *args)

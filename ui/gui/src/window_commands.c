@@ -1030,6 +1030,11 @@ int window_command_run(const GuiWindowCtx *args)
         // a marked files' command ran
         window->pending = 1;
     }
+    else if (EMBED_CALL(window_notebook_is, GuiWindowCtx, .name = name))
+    {
+        ran = EMBED_CALL(window_notebook_run, GuiWindowCtx, .window = window, .name = name, .words = args->words,
+                         .count = args->count) == 1;
+    }
     else if (EMBED_CALL(window_print_run, GuiWindowCtx, .window = window, .name = name))
     {
         // a print command ran

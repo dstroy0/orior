@@ -31,8 +31,6 @@ typedef struct CliNotebookCellsFrameCfg CliNotebookCellsFrameCfg;
 typedef struct CliNotebookCellsScrollCfg CliNotebookCellsScrollCfg;
 typedef struct CliNotebookCellsTextCfg CliNotebookCellsTextCfg;
 
-// the cells the open notebooks occupy: each model, its cells and outputs, its kernel's ring, its frames and the
-
 // no cell, output or place
 #define CLI_NOTEBOOK_NONE 0xffffffffu
 // a cell's types
@@ -41,6 +39,8 @@ typedef struct CliNotebookCellsTextCfg CliNotebookCellsTextCfg;
 #define CLI_NOTEBOOK_RAW 2u
 // the lines an output shows at its start and at its end once the notebook cuts it
 #define CLI_NOTEBOOK_CUT_LINES 40u
+// the bytes of the key of a cell's or an output's document: the notebook's key, then `#` and its numbers
+#define CLI_NOTEBOOK_TEXT_KEY (CLI_PATH_MAX_LEN + 24u)
 
 // A row's types: the row that adds a cell after its cell, and a line of a cell's source. Then a markdown cell out of
 // the edit, laid out as one row, and a line of an output. Last, the row for the lines of a cut output not on display
@@ -129,13 +129,16 @@ typedef struct
 // why written where the text reads as no notebook or the cells cannot meet it.
 //
 // Then the model under `key` closed: its kernel stops, and its cell in the edit closes. Every text it stored goes, and
-// its cells go back
+// its cells go back. Last, 1 where a model is open under `key`, with cells or with none
 int cli_notebook_model_open(const CliNotebookCellsOpenCfg *args);
 void cli_notebook_model_close(const CliNotebookCellsOpenCfg *args);
+int cli_notebook_model_is_open(const CliNotebookCellsOpenCfg *args);
 // The model under `key` written to the file at `full` as the notebook it came from. Each cell's source, outputs and
-// run count go as they are, and the kernel picked goes in its metadata. The model then reads as saved. Returns 1, or
-// 0 with why written. Then 1 where a cell's source changed since the last read or save. It is also 1 where a cell
-// came, moved, changed in type, cleared or went, or a kernel came
+// run count go as they are, and the kernel picked goes in its metadata. A call in `each` takes the file's text with
+// `context` in place of the write. The model then reads as saved. Returns 1, or 0 with why written.
+//
+// Then 1 where a cell's source changed since the last read or save. It is also 1 where a cell came, moved, changed in
+// type, cleared or went, or a kernel came
 int cli_notebook_model_save(const CliNotebookCellsSaveCfg *args);
 int cli_notebook_model_dirty(const CliNotebookCellsSaveCfg *args);
 // The models begun: `woken` wakes the view's thread as a kernel's message reaches a model's ring. Then every ring
@@ -144,10 +147,12 @@ int cli_notebook_model_dirty(const CliNotebookCellsSaveCfg *args);
 void cli_notebook_model_begin(const CliNotebookCellsStepCfg *args);
 int cli_notebook_model_step(const CliNotebookCellsStepCfg *args);
 // the rows of the notebook under `key`, 0 for none open; the row `at` into `row`: 1, or 0 past the last; and the cell
-// `at` into `block`: 1, or 0 past the last
+// `at` into `block`: 1, or 0 past the last. Then the key of the document of the cell `at`, or of its output `output`
+// where that is not CLI_NOTEBOOK_NONE, into `key_out`. Its size is CLI_NOTEBOOK_TEXT_KEY: 1, or 0 for no such cell
 unsigned int cli_notebook_model_rows(const CliNotebookCellsRowCfg *args);
 int cli_notebook_model_row(const CliNotebookCellsRowCfg *args);
 int cli_notebook_model_block(const CliNotebookCellsRowCfg *args);
+int cli_notebook_model_text_key(const CliNotebookCellsRowCfg *args);
 // `count` rows of the notebook under `key` laid out from its top row into a frame in one cell, through `frame_out`.
 // The rows the work shows go on record for the scroll. Returns 1, or 0 with NULL where no notebook is open under the
 // key or the cells cannot meet it. Then the frame through `frame_out` released, NULL after
@@ -176,6 +181,8 @@ struct CliNotebookCellsSaveCfg
     const char *key;
     const char *full;
     VerbaLinea *err_msg;
+    void (*each)(const CliEachTextLengthCfg *args);
+    void *context;
 };
 
 struct CliNotebookCellsStepCfg
@@ -189,6 +196,8 @@ struct CliNotebookCellsRowCfg
     unsigned int at;
     CliNotebookRow *row;
     CliNotebookBlock *block;
+    unsigned int output;
+    char *key_out;
 };
 
 struct CliNotebookCellsFrameCfg
@@ -218,11 +227,13 @@ typedef struct
 {
     int (*open)(const CliNotebookCellsOpenCfg *args);
     void (*close)(const CliNotebookCellsOpenCfg *args);
+    int (*is_open)(const CliNotebookCellsOpenCfg *args);
 } CliNotebookCellsOpenNs;
-EMBED_TABLE_LAYOUT(CliNotebookCellsOpenNs, open, close);
+EMBED_TABLE_LAYOUT(CliNotebookCellsOpenNs, open, close, is_open);
 EMBED_TABLE_STORAGE CliNotebookCellsOpenNs cli_notebook_cells_open EMBED_UNUSED = {
     .open = cli_notebook_model_open,
     .close = cli_notebook_model_close,
+    .is_open = cli_notebook_model_is_open,
 };
 
 typedef struct
@@ -252,12 +263,14 @@ typedef struct
     unsigned int (*rows)(const CliNotebookCellsRowCfg *args);
     int (*row)(const CliNotebookCellsRowCfg *args);
     int (*block)(const CliNotebookCellsRowCfg *args);
+    int (*text_key)(const CliNotebookCellsRowCfg *args);
 } CliNotebookCellsRowNs;
-EMBED_TABLE_LAYOUT(CliNotebookCellsRowNs, rows, row, block);
+EMBED_TABLE_LAYOUT(CliNotebookCellsRowNs, rows, row, block, text_key);
 EMBED_TABLE_STORAGE CliNotebookCellsRowNs cli_notebook_cells_row EMBED_UNUSED = {
     .rows = cli_notebook_model_rows,
     .row = cli_notebook_model_row,
     .block = cli_notebook_model_block,
+    .text_key = cli_notebook_model_text_key,
 };
 
 typedef struct

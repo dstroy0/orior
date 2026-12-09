@@ -2,7 +2,28 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // window_step.c: the keys, the start and the step of the window, and the frame that it draws.
 #include "../../cli/src/messages/messages.h"
+#include "../../cli/src/notebooks/notebook_cells.h"
+#include "../../cli/src/notebooks/notebook_edit.h"
+#include "notebook.h"
 #include "window_internal.h"
+
+// The catalog's item of the keys `name` runs its command, where these keys are not the ones a command passed on, as
+// `keyed` says. A person pressed the keys, and a command that needs its words asks for them. 1 where the window ran
+// the command. A command with no branch in the window gives 0, and its keys go on
+EMBED_INLINE int window_keyed_run(const GuiWindowCtx *args)
+{
+    GuiWindow *const window = args->window;
+    CliItem item;
+    if (args->keyed || !cli_menus_keyed(&(CliMenusCfg){.name = args->name, .item = &item}))
+    {
+        return 0;
+    }
+    window->words_asking = 1;
+    const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command,
+                               .value = item.keys, .keyed = 1);
+    window->words_asking = 0;
+    return ran != 0;
+}
 
 // The key `name` taken, `on` where the name's pane is and no view takes it. The menu key and Shift+F10 open the
 // terminal's menu at its key field while the panel takes the keys. They open the view's menu under the caret while the
@@ -136,7 +157,21 @@ void window_key_take(const GuiWindowCtx *args)
     {
         return;
     }
-    // the view over the editor takes its keys, Escape closing it
+    // A notebook over the editor takes its own keys first, as Shift+Enter runs a cell. Then the catalog's item of the
+    // keys runs, where the window has a branch for its command. The keys of every other command go to the cell in the
+    // edit, as its view undoes, copies and pastes
+    const int notebook = g_window_work.open == &gui_notebook_table;
+    if (notebook &&
+        EMBED_CALL(cli_notebook_edit_key.key, CliNotebookEditKeyCfg, .key = gui_notebook_shown(), .pressed = name))
+    {
+        window->pending = 1;
+        return;
+    }
+    if (notebook && EMBED_CALL(window_keyed_run, GuiWindowCtx, .window = window, .name = name, .keyed = args->keyed))
+    {
+        return;
+    }
+    // the view over the editor takes its keys, and Escape closes it where the view passes Escape
     if (EMBED_CALL(gui_work.key, GuiWorkCfg, .work = &g_window_work, .frame = &window->frame, .glyphs = &window->glyphs,
                    .name = name))
     {
@@ -165,20 +200,10 @@ void window_key_take(const GuiWindowCtx *args)
         window->pending = 1;
         return;
     }
-    CliItem item;
-    // The catalog's item of the keys runs its command, where these keys are not the ones a command passed on. A person
-    // pressed the keys, and a command that needs its words asks for them. A command with no branch here leaves the
-    // keys to go on below
-    if (!args->keyed && cli_menus_keyed(&(CliMenusCfg){.name = name, .item = &item}))
+    // the notebook tried the catalog above
+    if (!notebook && EMBED_CALL(window_keyed_run, GuiWindowCtx, .window = window, .name = name, .keyed = args->keyed))
     {
-        window->words_asking = 1;
-        const int ran = EMBED_CALL(window_command_run, GuiWindowCtx, .window = window, .name = item.command,
-                                   .value = item.keys, .keyed = 1);
-        window->words_asking = 0;
-        if (ran)
-        {
-            return;
-        }
+        return;
     }
     // a retained macro bound to the keys plays once
     const char *const macro = EMBED_CALL(window_macro_keyed, GuiWindowCtx, .name = name);
@@ -306,6 +331,7 @@ static void window_start_called(const GuiWindowCfg *args)
         .disabled = window_item_disabled, .checked = window_item_checked, .fill = window_menus_fill});
     cli_servers_problems_begin(args->woken);
     EMBED_CALL(cli_scripts_window.begin, CliScriptsWindowCfg, .woken = args->woken);
+    EMBED_CALL(cli_notebook_cells_step.begin, CliNotebookCellsStepCfg, .woken = args->woken);
     cli_servers_panels_begin(&(CliServersPanelsCfg){.root = root});
     char folder[CLI_PATH_MAX_LEN];
     // The entries of orior's folder, read for this call. The modules restore from them, and each copies what it keeps.
@@ -445,6 +471,7 @@ static void window_step_called(const GuiWindowCfg *args)
     {
         EMBED_CALL(window_terminal_take, GuiWindowCtx, .window = window);
     }
+    EMBED_CALL(window_notebook_follow, GuiWindowCtx, .window = window);
     window->pending = cli_notices_step() || window->pending;
     if (cli_menus_rest())
     {
