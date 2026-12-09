@@ -6,10 +6,22 @@
     status          show each service.
     down            remove the services and their secrets.
 
-The services are PostgreSQL 16, MySQL 8.4, MariaDB 11, an ssh hop beside PostgreSQL, and CUPS. test_db_servers,
-test_pg, test_mysql, test_ipp and test_ipp_jobs run their live cases on them. A suite ignores those cases where no
-service answers. Each service listens on 127.0.0.1 alone, at a port of its own past the usual ones. Thus no service
-meets a database or a printer of the machine's own.
+The services are PostgreSQL 16, MySQL 8.4, MariaDB 11, an ssh hop beside PostgreSQL, a container with imp, and
+CUPS. The suites test_db_servers, test_pg, test_mysql, test_ipp and test_ipp_jobs run their live cases on them. A
+suite ignores those cases where no service answers. Each service listens on 127.0.0.1 alone, at a port of its own
+past the usual ones. Thus no service meets a database or a printer of the machine's own.
+
+The imp service has no port. It shows the imp that this machine built, read-only, at /opt/imp/imp, and the remote
+mode's suites reach it over Docker's own link. The ssh hop's image holds the shell that those cases run, and so the
+service fetches no image of its own.
+
+The remote mode's far host is no container. The CLI signs in to it on port 22, and Docker cannot give that port.
+The file build/harness/remote_tests.json names the host, and `harness.py cli test` gives its names to the suites.
+
+The file holds a JSON object of strings. The key host is user@host, imp is imp's path there, and tree is a tree
+there. The keys wsl and wsl_imp name a WSL distribution and imp's path in it. The keys docker and docker_imp name
+another container in place of the imp service. The CLI signs in with the key ~/.ssh/id_ed25519, and it knows the
+host from ~/.ssh/known_hosts.
 
 CUPS has one shared printer, `orior`, whose device is a port where nothing listens. Thus it takes every job and
 prints none, and a job stays queued until a case cancels it. The suites reach it from Docker's network, which CUPS
@@ -43,13 +55,29 @@ STATE = os.path.join(SERVICES_BUILD, "state.json")
 NETWORK = "orior-svc"
 READY_SECONDS = 180
 SSH_USER = "tester"
+REMOTE_FILE = findroot.at("build", "harness", "remote_tests.json")
+# The folder in the imp service where the folder of this machine's imp shows. A build writes a new file in place of
+# the old one. Thus a mount of the folder shows the imp of a later build, and a mount of the file does not
+IMP_INSIDE = "/opt/imp"
 
-# Each service: its container, its image, its port on 127.0.0.1 and inside the container, and its readiness check
+# Each key of the remote file and the setting of the suites that it gives
+REMOTE_KEYS = {
+    "host": "ORIOR_REMOTE_TEST_HOST",
+    "imp": "ORIOR_REMOTE_TEST_IMP",
+    "tree": "ORIOR_REMOTE_TEST_TREE",
+    "wsl": "ORIOR_REMOTE_TEST_WSL",
+    "wsl_imp": "ORIOR_REMOTE_TEST_WSL_IMP",
+    "docker": "ORIOR_REMOTE_TEST_DOCKER",
+    "docker_imp": "ORIOR_REMOTE_TEST_DOCKER_IMP",
+}
+
+# Each service: its container, its image, and its port on 127.0.0.1 and inside the container, or None for none
 SERVICES = {
     "pg": {"container": "orior-svc-pg", "image": "postgres:16", "port": 15432, "inner": 15432},
     "mysql": {"container": "orior-svc-mysql", "image": "mysql:8.4", "port": 13306, "inner": 3306},
     "mariadb": {"container": "orior-svc-mariadb", "image": "mariadb:11", "port": 13307, "inner": 3306},
     "ssh": {"container": "orior-svc-ssh", "image": "lscr.io/linuxserver/openssh-server:latest", "port": 12222, "inner": 2222},
+    "imp": {"container": "orior-svc-imp", "image": "lscr.io/linuxserver/openssh-server:latest", "port": None, "inner": None},
     "cups": {"container": "orior-svc-cups", "image": "olbat/cupsd:latest", "port": 13631, "inner": 631},
 }
 
@@ -143,8 +171,13 @@ def ssh_words(state):
 def run_words(name, state):
     """The docker run words that start the service `name`."""
     service = SERVICES[name]
-    words = ["run", "-d", "--name", service["container"], "--network", NETWORK,
-             "-p", "127.0.0.1:%d:%d" % (service["port"], service["inner"])]
+    words = ["run", "-d", "--name", service["container"], "--network", NETWORK]
+    if service["port"] is not None:
+        words += ["-p", "127.0.0.1:%d:%d" % (service["port"], service["inner"])]
+    if name == "imp":
+        # the image's own start begins sshd, which this service does not use: the shell waits in its place
+        return words + ["-v", imp_folder() + ":" + IMP_INSIDE + ":ro", "--entrypoint", "sh", service["image"],
+                        "-c", "while :; do sleep 3600; done"]
     if name == "pg":
         hba = os.path.join(SERVICES_BUILD, "pg_hba.conf")
         with open(hba, "w", encoding="utf-8") as written:
@@ -174,6 +207,8 @@ def answers(name, state):
         words = ["exec", container, "mariadb", "-uroot", "-p" + state["mariadb"], "-h", "127.0.0.1", "-e", "SELECT 1"]
     elif name == "cups":
         return cups_lists_printer()
+    elif name == "imp":
+        words = ["exec", container, IMP_INSIDE + "/imp", "--version"]
     else:
         ran = subprocess.run([*ssh_words(state), "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
                               SSH_USER + "@127.0.0.1", "true"], stdin=subprocess.DEVNULL, capture_output=True, check=False)
@@ -210,9 +245,40 @@ def cups_configured():
     return 1
 
 
+def imp_folder():
+    """The folder of the imp that ui/cli/build.sh builds for this machine."""
+    import harness_unity  # pylint: disable=import-outside-toplevel
+
+    return findroot.at("build", "cli", harness_unity.host_target()[0])
+
+
+def imp_built():
+    """1 where this machine built an imp that a Linux container runs, else 0 with why printed. A build for another
+    system gives a program that the container cannot run."""
+    folder = imp_folder()
+    if "linux" not in os.path.basename(folder):
+        print("  imp: this machine builds imp for %s, and the container runs Linux programs alone"
+              % os.path.basename(folder))
+        return 0
+    if not os.path.isfile(os.path.join(folder, "imp")):
+        print("  imp: %s holds no imp: build it first with harness.py cli build" % folder)
+        return 0
+    return 1
+
+
+def place(name):
+    """Where the service `name` answers: its address on this machine, or its container for a service with no port."""
+    service = SERVICES[name]
+    if service["port"] is None:
+        return "%s in %s" % (IMP_INSIDE, service["container"])
+    return "127.0.0.1:%d" % service["port"]
+
+
 def started(name, state):
     """The service `name` started where it does not run, and waited on until it answers: 1, or 0 with why printed."""
     container = SERVICES[name]["container"]
+    if (name == "imp") and not imp_built():
+        return 0
     now = container_state(container)
     if now != "running":
         if now != "none":
@@ -229,7 +295,7 @@ def started(name, state):
     until = time.monotonic() + READY_SECONDS
     while time.monotonic() < until:
         if answers(name, state):
-            print("  %s: answers at 127.0.0.1:%d" % (name, SERVICES[name]["port"]), flush=True)
+            print("  %s: answers at %s" % (name, place(name)), flush=True)
             return 1
         time.sleep(1)
     print("  %s: did not answer within %d seconds; docker logs %s shows why" % (name, READY_SECONDS, container))
@@ -261,7 +327,7 @@ def cmd_services_status(a):
     if not docker_answers():
         return 1
     for name, service in SERVICES.items():
-        print("  %-8s %-10s 127.0.0.1:%d  %s" % (name, container_state(service["container"]), service["port"], service["image"]))
+        print("  %-8s %-10s %-26s %s" % (name, container_state(service["container"]), place(name), service["image"]))
     return 0
 
 
@@ -277,14 +343,40 @@ def cmd_services_down(a):
     return 0
 
 
-def settings():
-    """The ORIOR_* settings that name each service that runs, for a suite's environment: none where no service runs or
-    where this machine has no Docker. The suites ignore the cases of a service that has none."""
-    if not os.path.isfile(STATE) or docker_program() is None:
+def remote_settings():
+    """The ORIOR_REMOTE_TEST_* settings that build/harness/remote_tests.json names, none where there is no file. A
+    file that the harness cannot read stops the run with why, as a fault there would else ignore the cases in
+    silence."""
+    if not os.path.isfile(REMOTE_FILE):
         return {}
+    try:
+        with open(REMOTE_FILE, encoding="utf-8") as written:
+            given = json.load(written)
+    except (OSError, ValueError) as fault:
+        raise SystemExit("harness: %s cannot be read: %s" % (REMOTE_FILE, fault)) from fault
+    if not isinstance(given, dict):
+        raise SystemExit("harness: %s holds no JSON object" % REMOTE_FILE)
+    unknown = sorted(key for key in given if key not in REMOTE_KEYS)
+    if unknown:
+        raise SystemExit("harness: %s names %s; its keys are %s" % (REMOTE_FILE, ", ".join(unknown), ", ".join(REMOTE_KEYS)))
+    wrong = sorted(key for key, value in given.items() if not isinstance(value, str))
+    if wrong:
+        raise SystemExit("harness: %s gives %s as no string" % (REMOTE_FILE, ", ".join(wrong)))
+    return {REMOTE_KEYS[key]: value for key, value in given.items()}
+
+
+def settings():
+    """The ORIOR_* settings that name each service that runs and the far host of the remote file, for a suite's
+    environment. The suites ignore the cases of a service or a host that has none. The file's container wins over
+    the imp service, as the reader named it."""
+    if not os.path.isfile(STATE) or docker_program() is None:
+        return remote_settings()
     with open(STATE, encoding="utf-8") as retained:
         state = json.load(retained)
     named = {}
+    if container_state(SERVICES["imp"]["container"]) == "running":
+        named["ORIOR_REMOTE_TEST_DOCKER"] = SERVICES["imp"]["container"]
+        named["ORIOR_REMOTE_TEST_DOCKER_IMP"] = IMP_INSIDE + "/imp"
     if container_state(SERVICES["pg"]["container"]) == "running":
         named["ORIOR_PG_ADDRESS"] = "127.0.0.1:%d" % SERVICES["pg"]["port"]
         named["ORIOR_PG_PASSWORD"] = state["pg"]
@@ -300,7 +392,7 @@ def settings():
         named["ORIOR_MARIADB_PASSWORD"] = state["mariadb"]
     if container_state(SERVICES["cups"]["container"]) == "running":
         named["ORIOR_CUPS"] = "127.0.0.1:%d" % SERVICES["cups"]["port"]
-    return named
+    return dict(named, **remote_settings())
 
 
 def register(sub):
@@ -308,7 +400,7 @@ def register(sub):
     group = sub.add_parser("services", help="the servers that the CLI's suites sign in to, as containers of this machine's Docker")
     services = group.add_subparsers(dest="command", required=True)
     p = services.add_parser("up", help="each service started, or those named, and waited on until it answers")
-    p.add_argument("names", nargs="*", help="pg, mysql, mariadb, ssh or cups; every one where none is named")
+    p.add_argument("names", nargs="*", help="pg, mysql, mariadb, ssh, imp or cups; every one where none is named")
     p.set_defaults(fn=cmd_services_up)
     p = services.add_parser("status", help="each service and its state")
     p.set_defaults(fn=cmd_services_status)
