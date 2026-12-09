@@ -23,7 +23,7 @@ int sass_list(const SassProbe *probe, const char *name, SassListing *listing);
 void sass_operations_take(SassProbe *probe, const SassListing *listing);
 void sass_form_print(const char *name, const SassListing *form, const SassListing *kernel_listing);
 int sass_fields(const SassProbe *probe, const SassOperation *operation);
-int sass_cubin_same(SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same);
+int sass_cubin_same(const SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same);
 int sass_lane_written(const SassProbe *probe);
 int sass_loop_main(SassProbe *probe, const char *path);
 int sass_questions_compile(SassProbe *probe);

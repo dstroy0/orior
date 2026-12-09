@@ -216,7 +216,7 @@ static int sass_prefer_loop(const char *coding, char *text, size_t room)
 
 // one coding written into a cubin, run, and timed; its answer through `answered` and its nanoseconds returned, 0
 // where it did not assemble or did not run
-static double sass_prefer_time(SassProbe *probe, const SassMachine *machine, const char *was, const char *coding,
+static double sass_prefer_time(const SassProbe *probe, const SassMachine *machine, const char *was, const char *coding,
                                char *answered, size_t room)
 {
     static char s_looped[8192];

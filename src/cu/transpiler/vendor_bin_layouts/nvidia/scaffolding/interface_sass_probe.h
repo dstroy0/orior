@@ -214,7 +214,7 @@ int sass_cubin_safe(const SassProbe *probe, const char *path);
 
 // every question of the interface's own put to the part in code that no toolchain wrote, with `queried` as their count.
 // The return is how many the part answered as the question specifies
-unsigned int sass_cubin_queries(SassProbe *probe, const SassMachine *machine, unsigned int *queried);
+unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
 
 // every pair of codings weighed against each other in the part's own clock, with `queried` as the count of pairs. The
 // return is how many gave a reading above the noise
@@ -229,7 +229,7 @@ unsigned int sass_cubin_prefers(SassProbe *probe, const SassMachine *machine, un
 // queries 2 first, and then queries the forms that answer it at every other count. It times and walks those that answer
 // every count (sass_loop_walk), and prints the cheapest as the part's loop_back_if. `queried` counts the forms put. The
 // return is how many came back on every count
-unsigned int sass_cubin_loops(SassProbe *probe, const SassMachine *machine, unsigned int *queried);
+unsigned int sass_cubin_loops(const SassProbe *probe, const SassMachine *machine, unsigned int *queried);
 
 // the output of the last process sass_run ran
 const char *sass_output(void);

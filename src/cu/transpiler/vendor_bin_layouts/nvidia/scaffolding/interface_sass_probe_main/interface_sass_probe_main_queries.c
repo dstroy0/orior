@@ -10,7 +10,7 @@
 // the kernel `name`, written again from its own listing. The call then runs both cubins and compares their answers.
 // The return is 1 where the two answer the same. A written kernel that cubin_safe blocks from the part runs on
 // nothing, and adds one to `same`
-int sass_cubin_same(SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same)
+int sass_cubin_same(const SassProbe *probe, const SassMachine *machine, const char *name, unsigned int *same)
 {
     if (!sass_cubin_round(machine, probe->folder, name))
     {

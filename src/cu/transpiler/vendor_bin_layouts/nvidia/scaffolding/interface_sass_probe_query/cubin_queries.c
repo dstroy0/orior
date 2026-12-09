@@ -17,7 +17,7 @@ typedef struct
 // each own question of the interface, written into a cubin of its own and run. The call compares its answer with the
 // answer that the question specifies, and returns how many agree. The kernel of form_0 is the kernel. It loads the
 // first two words of the case into R0 and R7, and stores R7 as the first word of the answer
-unsigned int sass_cubin_queries(SassProbe *probe, const SassMachine *machine, unsigned int *queried)
+unsigned int sass_cubin_queries(const SassProbe *probe, const SassMachine *machine, unsigned int *queried)
 {
     static const SassQuery s_queries[] = {
         // the case is 0x0000000b and 0x00000007, and the program asks the part what each instruction makes of them

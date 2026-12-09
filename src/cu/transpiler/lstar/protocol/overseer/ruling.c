@@ -60,7 +60,7 @@ static void overseer_text_added(OverseerRuling *ruling, const char *text)
 static unsigned char s_conference[QRY_WRITER_RING_BYTES / 2ULL];
 static unsigned char s_call[QRY_WRITER_RING_BYTES / 2ULL];
 
-int overseer_convened(QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling)
+int overseer_convened(const QryShared *run, const char *identity, int other_way_put, OverseerRuling *ruling)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = sizeof(*ruling), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = sizeof(s_conference_tally), .val = 0);
@@ -255,7 +255,7 @@ int overseer_convened(QryShared *run, const char *identity, int other_way_put, O
     return 1;
 }
 
-int overseer_admission(QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling)
+int overseer_admission(const QryShared *run, const char *identity, const char *encoding, OverseerRuling *ruling)
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = ruling, .bytes = sizeof(*ruling), .val = 0);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &s_conference_tally, .bytes = sizeof(s_conference_tally), .val = 0);

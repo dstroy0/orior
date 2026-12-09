@@ -8,7 +8,7 @@ import sys
 
 PART = ".part"
 # a sample names a file of its own, and no folder
-SAMPLE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+SAMPLE_NAME = re.compile(r"\w[\w.-]*", re.ASCII)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
