@@ -1,7 +1,8 @@
 # orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 # SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-"""harness.py sonarqube: the SonarQube server at 127.0.0.1:9000 given the project orior-sonarqube-test, the tree's ui/
-scanned onto it, and the duplications it holds listed.
+"""harness.py sonarqube: the SonarQube server given the project orior-sonarqube-test, the tree's ui/ scanned onto it,
+and the duplications it holds listed. The server is at 127.0.0.1:9000, unless build/harness/sonarqube.json names
+another as {"server": "http://<host>:<port>"}.
 
     harness.py sonarqube project        the project made and a token of its admin written to build/harness/sonarqube_token.txt
     harness.py sonarqube profile [--cloud]
@@ -34,7 +35,10 @@ from utils.tools import findroot  # noqa: E402
 ROOT = findroot.root()
 BUILD = os.path.join(ROOT, "build")
 TOKEN_FILE = os.path.join(BUILD, "harness", "sonarqube_token.txt")
-SERVER = "http://127.0.0.1:9000"
+# The server's address is a fact of each host. Thus an untracked file beside the token holds it. The Windows host
+# reaches its own loopback, and the Pi reaches the Windows host across the LAN. A host with no file uses the loopback.
+SERVER_FILE = os.path.join(BUILD, "harness", "sonarqube.json")
+SERVER_LOCAL = "http://127.0.0.1:9000"
 PROJECT = "orior-sonarqube-test"
 ADMIN = "admin:admin"
 SCANNER_IMAGE = "sonarsource/sonar-scanner-cli"
@@ -52,7 +56,30 @@ def token_read():
         return retained.read().strip()
 
 
-def asked(path, method="GET", auth=None, token=None, server=SERVER, **params):
+def server_url():
+    """The server from SERVER_FILE, `{"server": "http://<host>:<port>"}`, or SERVER_LOCAL where the file is absent."""
+    try:
+        with open(SERVER_FILE, encoding="utf-8") as given:
+            server = json.load(given).get("server", "")
+    except FileNotFoundError:
+        return SERVER_LOCAL
+    if not server.startswith(("http://", "https://")):
+        raise SystemExit("%s: \"server\" must be an http or https URL, not %r" % (SERVER_FILE, server))
+    return server.rstrip("/")
+
+
+def scanner_url(server):
+    """The server as the scanner's container reaches it. The container's own loopback is not the host's. Thus a server
+    on the host's loopback goes through host.docker.internal. A server on another machine goes as it is."""
+    parts = urllib.parse.urlsplit(server)
+    if parts.hostname in ("127.0.0.1", "localhost", "::1"):
+        port = ":%d" % parts.port if parts.port else ""
+        return urllib.parse.urlunsplit((parts.scheme, "host.docker.internal" + port, parts.path, "", ""))
+    return server
+
+
+def asked(path, method="GET", auth=None, token=None, server=None, **params):
+    server = server or server_url()
     query = urllib.parse.urlencode(params)
     request = urllib.request.Request("%s/api/%s?%s" % (server, path, query), method=method)
     if auth:
@@ -149,7 +176,7 @@ def cmd_scan(a):
     top = ROOT.replace("\\", "/")
     command = [
         "docker", "run", "--rm", "--add-host", "host.docker.internal:host-gateway",
-        "-e", "SONAR_HOST_URL=http://host.docker.internal:9000", "-e", "SONAR_TOKEN=" + token_read(),
+        "-e", "SONAR_HOST_URL=" + scanner_url(server_url()), "-e", "SONAR_TOKEN=" + token_read(),
         "-v", top + ":/usr/src", "-v", SCANNER_CACHE + ":/opt/sonar-scanner/.sonar/cache",
         # the scanner walks the whole tree: an empty folder is over build/, whose objects come and go under a
         # build and whose test homes it cannot open, with the reports it reads mounted back in
