@@ -1,8 +1,8 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
 // rank_match.cu: the match retained on the device. A chunk's lanes, each a query peak against a reference peak, have
-// their index built on the device, the match program run over them, the lanes whose matched output is 1 counted and
-// ordered after the others by the record machine's sum and sort, and only those lanes' numbers and records brought back
+// their index built on the device and the match program run over them. The record machine's sum counts the lanes
+// whose matched output is 1, and its sort orders them after the others. Only those lanes' numbers and records come back
 #include "rank_internal.h"
 
 #include "../../../../../includes/platform/platform_device.h"
@@ -10,7 +10,7 @@
 
 #define RANK_MATCH_THREADS 256u
 
-// Lane l of a chunk: the chunk's spectrum s whose lanes contain it, lane_first[s] <= l < lane_first[s + 1], and its
+// Lane l of a chunk: the chunk's spectrum s whose lanes contain it, lane_first[s] <= l < lane_first[s + 1]. Its
 // query peak q and reference peak p, l - lane_first[s] = q peaks[s] + p. Its index is the query's peak q, the chunk's
 // peak atom_first[s] + p, and the mode's envelope
 PLATFORM_DEVICE_KERNEL(rank_match_index_kernel, const unsigned long long *lane_first, const unsigned int *atom_first,
@@ -68,35 +68,55 @@ int rank_match_open(RankMatchDevice *device, const unsigned int *envelope, size_
 {
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
     const size_t bytes = envelope_limbs * sizeof(unsigned int);
-    return rank_device_room((void **)&device->envelope, &device->envelope_room, bytes) &&
+    return rank_device_taken((void **)&device->envelope, &device->envelope_room, bytes) &&
            (platform_device_crossed_into(device->envelope, envelope, bytes));
 }
 
 void rank_match_close(RankMatchDevice *device)
 {
-    platform_device_given(device->envelope, platform_place_g_program_owner);
-    platform_device_given(device->query, platform_place_g_program_owner);
-    platform_device_given(device->reference, platform_place_g_program_owner);
-    platform_device_given(device->lane_first, platform_place_g_program_owner);
-    platform_device_given(device->atom_first, platform_place_g_program_owner);
-    platform_device_given(device->peaks, platform_place_g_program_owner);
-    platform_device_given(device->index, platform_place_g_program_owner);
-    platform_device_given(device->out, platform_place_g_program_owner);
-    platform_device_given(device->order, platform_place_g_program_owner);
     platform_device_given(device->matched, platform_place_g_program_owner);
+    platform_device_given(device->order, platform_place_g_program_owner);
+    platform_device_given(device->out, platform_place_g_program_owner);
+    platform_device_given(device->index, platform_place_g_program_owner);
+    platform_device_given(device->peaks, platform_place_g_program_owner);
+    platform_device_given(device->atom_first, platform_place_g_program_owner);
+    platform_device_given(device->lane_first, platform_place_g_program_owner);
+    platform_device_given(device->reference, platform_place_g_program_owner);
+    platform_device_given(device->query, platform_place_g_program_owner);
+    platform_device_given(device->envelope, platform_place_g_program_owner);
     EMBED_CALL(memor.set, MemoriaCfg, .dst = device, .bytes = sizeof(*device), .val = 0);
+}
+
+int rank_match_sized(RankMatchDevice *device, unsigned long long query_peaks_max, unsigned int peak_limbs,
+                     unsigned int out_limbs)
+{
+    // A chunk's reference peaks, its spectra and its retained lanes each number its lanes at max. Each cell takes its
+    // bound here once for the stage, and no chunk grows a cell
+    const size_t lanes = (size_t)RANK_CHUNK_LANES;
+    return rank_device_taken((void **)&device->query, &device->query_room,
+                             ((size_t)query_peaks_max * peak_limbs * sizeof(unsigned int)) + 4u) &&
+           rank_device_taken((void **)&device->reference, &device->reference_room,
+                             (lanes * peak_limbs * sizeof(unsigned int)) + 4u) &&
+           rank_device_taken((void **)&device->lane_first, &device->lane_first_room,
+                             (lanes + 1u) * sizeof(unsigned long long)) &&
+           rank_device_taken((void **)&device->atom_first, &device->atom_first_room, lanes * sizeof(unsigned int)) &&
+           rank_device_taken((void **)&device->peaks, &device->peaks_room, lanes * sizeof(unsigned int)) &&
+           rank_device_taken((void **)&device->index, &device->index_room, 3u * lanes * sizeof(unsigned int)) &&
+           rank_device_taken((void **)&device->out, &device->out_room, lanes * out_limbs * sizeof(unsigned int)) &&
+           rank_device_taken((void **)&device->order, &device->order_room, lanes * sizeof(unsigned int)) &&
+           rank_device_taken((void **)&device->matched, &device->matched_room,
+                             lanes * out_limbs * sizeof(unsigned int));
 }
 
 int rank_match_query(RankMatchDevice *device, const unsigned int *atoms, size_t limbs)
 {
     const size_t bytes = limbs * sizeof(unsigned int);
-    return rank_device_room((void **)&device->query, &device->query_room, bytes + 4u) &&
+    return rank_device_taken((void **)&device->query, &device->query_room, bytes + 4u) &&
            (platform_device_crossed_into(device->query, atoms, bytes));
 }
 
 int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMatchChunk *chunk,
-                     unsigned int **matched_lanes, unsigned long long *lanes_room, unsigned int **matched_records,
-                     unsigned long long *records_room, unsigned long long *matched_count,
+                     unsigned int *matched_lanes, unsigned int *matched_records, unsigned long long *matched_count,
                      unsigned long long *microseconds)
 {
     const RankMachine *const machine = chunk->machine;
@@ -104,16 +124,19 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
     const unsigned long long lanes = chunk->lanes;
     const size_t reference_bytes = (size_t)(chunk->reference_peaks * machine->limbs[1]) * sizeof(unsigned int);
     const size_t spectra = chunk->spectra;
+    // each cell holds the chunk where the chunk keeps to RANK_CHUNK_LANES, and the check refuses any other
     int ok =
-        rank_device_room((void **)&device->reference, &device->reference_room, reference_bytes + 4u) &&
-        rank_device_room((void **)&device->lane_first, &device->lane_first_room,
-                         (spectra + 1u) * sizeof(unsigned long long)) &&
-        rank_device_room((void **)&device->atom_first, &device->atom_first_room, spectra * sizeof(unsigned int)) &&
-        rank_device_room((void **)&device->peaks, &device->peaks_room, spectra * sizeof(unsigned int)) &&
-        rank_device_room((void **)&device->index, &device->index_room, (size_t)(3ULL * lanes) * sizeof(unsigned int)) &&
-        rank_device_room((void **)&device->out, &device->out_room,
-                         (size_t)(lanes * out_limbs) * sizeof(unsigned int)) &&
-        rank_device_room((void **)&device->order, &device->order_room, (size_t)lanes * sizeof(unsigned int)) &&
+        (lanes <= RANK_CHUNK_LANES) &&
+        rank_device_taken((void **)&device->reference, &device->reference_room, reference_bytes + 4u) &&
+        rank_device_taken((void **)&device->lane_first, &device->lane_first_room,
+                          (spectra + 1u) * sizeof(unsigned long long)) &&
+        rank_device_taken((void **)&device->atom_first, &device->atom_first_room, spectra * sizeof(unsigned int)) &&
+        rank_device_taken((void **)&device->peaks, &device->peaks_room, spectra * sizeof(unsigned int)) &&
+        rank_device_taken((void **)&device->index, &device->index_room,
+                          (size_t)(3ULL * lanes) * sizeof(unsigned int)) &&
+        rank_device_taken((void **)&device->out, &device->out_room,
+                          (size_t)(lanes * out_limbs) * sizeof(unsigned int)) &&
+        rank_device_taken((void **)&device->order, &device->order_room, (size_t)lanes * sizeof(unsigned int)) &&
         (platform_device_crossed_into(device->reference, chunk->reference_atoms, reference_bytes)) &&
         (platform_device_crossed_into(device->lane_first, chunk->lane_first,
                                       (spectra + 1u) * sizeof(unsigned long long))) &&
@@ -131,17 +154,19 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
     }
     if (ok)
     {
-        const CycleRecordRunRequest run = {machine->record,
-                                           {device->query, device->reference, device->envelope},
-                                           {chunk->query_peaks, chunk->reference_peaks, chunk->envelopes},
-                                           device->index,
-                                           lanes,
-                                           device->out,
-                                           &error};
+        // the query member starts at the chunk's first query peak, and the index counts the chunk's peaks from it
+        const CycleRecordRunRequest run = {
+            machine->record,
+            {device->query + (chunk->query_first * machine->limbs[0]), device->reference, device->envelope},
+            {chunk->query_peaks, chunk->reference_peaks, chunk->envelopes},
+            device->index,
+            lanes,
+            device->out,
+            &error};
         ok = cycle_record_run(&run) != CYCLE_ERROR;
     }
-    // the retained lanes' count, then the lanes in order of their retained output, each run of equal outputs in lane
-    // order: the last `matched` of the order are the retained lanes, least first
+    // The retained lanes' count, then the lanes in order of their retained output, each run of equal outputs in lane
+    // order. The last `matched` of the order are the retained lanes, least first
     unsigned int sums[2] = {0u, 0u};
     if (ok)
     {
@@ -151,23 +176,21 @@ int rank_match_chunk(SimResults *results, RankMatchDevice *device, const RankMat
     }
     const unsigned long long retained = ok ? (((unsigned long long)sums[1] << 32u) | sums[0]) : 0ULL;
     *matched_count = retained;
-    ok = ok && rank_host_room((void **)matched_lanes, lanes_room, retained, 0ULL, sizeof(unsigned int)) &&
-         rank_host_room((void **)matched_records, records_room, retained * out_limbs, 0ULL, sizeof(unsigned int));
     if (ok && (retained != 0ULL))
     {
         const CycleRecordSortRequest sort = {
             device->out, lanes, lanes, out_limbs, chunk->matched.offset, chunk->matched.bits, device->order, &error};
         ok = (cycle_record_sort(&sort) != CYCLE_ERROR) &&
-             rank_device_room((void **)&device->matched, &device->matched_room,
-                              (size_t)(retained * out_limbs) * sizeof(unsigned int));
+             rank_device_taken((void **)&device->matched, &device->matched_room,
+                               (size_t)(retained * out_limbs) * sizeof(unsigned int));
         const unsigned int *const tail = device->order + (lanes - retained);
         if (ok)
         {
             PLATFORM_DEVICE_LAUNCH(rank_match_gather_kernel, rank_match_blocks(retained * out_limbs),
                                    RANK_MATCH_THREADS, 0u, device->out, out_limbs, tail, retained, device->matched);
             ok = (platform_device_waited()) &&
-                 (platform_device_crossed_out(*matched_lanes, tail, (size_t)retained * sizeof(unsigned int))) &&
-                 (platform_device_crossed_out(*matched_records, device->matched,
+                 (platform_device_crossed_out(matched_lanes, tail, (size_t)retained * sizeof(unsigned int))) &&
+                 (platform_device_crossed_out(matched_records, device->matched,
                                               (size_t)(retained * out_limbs) * sizeof(unsigned int)));
         }
     }

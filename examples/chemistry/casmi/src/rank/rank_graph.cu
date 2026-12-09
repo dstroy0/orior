@@ -1,0 +1,3186 @@
+// orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
+// SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
+// rank_graph.cu: a train structure as a molecular graph, and the candidates that Δ makes of it (A8 of the problem
+// table).
+//
+// - structure: a SMILES read into atoms and bonds, its implicit hydrogens by the valences of OpenSMILES.
+// - fragments: the whole structure, and each piece that the cut of bonds gives, two steps deep. A step cuts one bond
+//   that splits its fragment, or two ring bonds that split it together. A bond with no energy in the table does not
+//   break. The cut runs on the device, one block a neighbor, and tests each fragment against the query peaks as it
+//   puts it.
+// - site: a fragment that explains a query peak at its own mass stays, and the changed site is outside it. A fragment
+//   that explains the peak at its mass and Δ moves, and the site is inside it. Each atom takes one vote from each
+//   peak that one of its explanations allows.
+// - edit: each edit of the table whose formula difference is inside the query's range of Δ, at each atom or bond that
+//   it fits. A candidate is the edited graph. The candidates of every neighbor of a query go in the order of the
+//   neighbor's place, then of the site's votes. A candidate of the same graph as one before it does not enter.
+// - same: two graphs are the same where a map of atoms keeps each atom's element, hydrogens, charge and aromatic
+//   mark, and each bond's order. Only graphs of one shape and one certificate of refined colors go to the full test.
+
+#include <limits.h>
+
+#include "../../../../../includes/platform/platform.h"
+#include "embed_types.h"
+#include "rank_internal.h"
+#include "rank_mass.h"
+
+#include "cellularum_laboro/cellularum_laboro.h"
+#include "memoria_operor/memoria_operor.h"
+
+#include "../../../../../includes/platform/platform_device.h"
+#include "../../../../../src/cu/engine/engine.h"
+
+// the elements of a structure, in the order of the sift's table, and the hydrogen among them
+#define RANK_GRAPH_ELEMENTS 17u
+#define RANK_GRAPH_HYDROGEN 1u
+#define RANK_GRAPH_NONE 0xFFu
+
+// the bounds of one structure: its bonds, the ring numbers of a SMILES, the depth of its branches, and the most bonds
+// of one atom. Its atoms are RANK_GRAPH_ATOMS, which the voted record shares
+#define RANK_GRAPH_BONDS 320u
+#define RANK_GRAPH_RING_NUMBERS 100u
+#define RANK_GRAPH_BRANCHES 64u
+#define RANK_GRAPH_DEGREE 8u
+
+// the 64-bit words of a set of atoms
+#define RANK_GRAPH_WORDS (RANK_GRAPH_ATOMS / 64u)
+
+// the steps of the cut, and the most fragments of one structure
+#define RANK_GRAPH_DEPTH 2u
+#define RANK_GRAPH_PIECES (1u << 20u)
+
+// the aromatic order of a bond
+#define RANK_GRAPH_AROMATIC 4u
+
+// the most candidates of one query, from all of its neighbors, and the most entries of one molecule's pool
+#define RANK_GRAPH_CANDIDATES RANK_GRAPH_POOL_MAX
+
+// one element's symbol and the valences of OpenSMILES for an atom of the organic subset
+typedef struct
+{
+    const char *symbol;
+    unsigned int valence[3];
+    unsigned int valences;
+} RankGraphElement;
+
+static const RankGraphElement s_rank_graph_element[RANK_GRAPH_ELEMENTS] = {
+    {"C", {4u, 0u, 0u}, 1u},  {"H", {1u, 0u, 0u}, 1u},  {"N", {3u, 5u, 0u}, 2u},  {"O", {2u, 0u, 0u}, 1u},
+    {"F", {1u, 0u, 0u}, 1u},  {"Cl", {1u, 0u, 0u}, 1u}, {"Br", {1u, 0u, 0u}, 1u}, {"I", {1u, 0u, 0u}, 1u},
+    {"S", {2u, 4u, 6u}, 3u},  {"P", {3u, 5u, 0u}, 2u},  {"Si", {4u, 0u, 0u}, 1u}, {"B", {3u, 0u, 0u}, 1u},
+    {"As", {3u, 5u, 0u}, 2u}, {"Se", {2u, 4u, 6u}, 3u}, {"Sn", {2u, 4u, 0u}, 2u}, {"Na", {1u, 0u, 0u}, 1u},
+    {"K", {1u, 0u, 0u}, 1u}};
+
+// The energy of a bond in kJ/mol, by its two elements in the order of the element table and its order. The values
+// are Table 1, "Average Bond Energies (kJ/mol)", of the LibreTexts module "Bond Energies". An aromatic bond takes the
+// floor of the mean of its single and its double bond, where the table gives both. The entries are in the order of
+// (first, second, order), and the search is binary
+typedef struct
+{
+    unsigned char first;
+    unsigned char second;
+    unsigned char order;
+    unsigned int energy;
+} RankGraphEnergy;
+
+static const RankGraphEnergy s_rank_graph_energy[] = {
+    {0u, 0u, 1u, 347u}, {0u, 0u, 2u, 614u},  {0u, 0u, 3u, 839u},  {0u, 0u, 4u, 480u},  {0u, 1u, 1u, 413u},
+    {0u, 2u, 1u, 305u}, {0u, 2u, 2u, 615u},  {0u, 2u, 3u, 891u},  {0u, 2u, 4u, 460u},  {0u, 3u, 1u, 358u},
+    {0u, 3u, 2u, 745u}, {0u, 3u, 3u, 1072u}, {0u, 3u, 4u, 551u},  {0u, 4u, 1u, 485u},  {0u, 5u, 1u, 339u},
+    {0u, 6u, 1u, 276u}, {0u, 7u, 1u, 240u},  {0u, 8u, 1u, 259u},  {0u, 10u, 1u, 360u}, {1u, 1u, 1u, 432u},
+    {1u, 2u, 1u, 391u}, {1u, 3u, 1u, 467u},  {1u, 4u, 1u, 565u},  {1u, 5u, 1u, 427u},  {1u, 6u, 1u, 363u},
+    {1u, 7u, 1u, 295u}, {1u, 8u, 1u, 347u},  {1u, 10u, 1u, 393u}, {2u, 2u, 1u, 160u},  {2u, 2u, 2u, 418u},
+    {2u, 2u, 3u, 941u}, {2u, 2u, 4u, 289u},  {2u, 3u, 1u, 201u},  {2u, 3u, 2u, 607u},  {2u, 3u, 4u, 404u},
+    {2u, 4u, 1u, 272u}, {2u, 5u, 1u, 200u},  {2u, 6u, 1u, 243u},  {3u, 3u, 1u, 146u},  {3u, 3u, 2u, 495u},
+    {3u, 3u, 4u, 320u}, {3u, 4u, 1u, 190u},  {3u, 5u, 1u, 203u},  {3u, 7u, 1u, 234u},  {3u, 10u, 1u, 452u},
+    {4u, 4u, 1u, 154u}, {4u, 5u, 1u, 253u},  {4u, 6u, 1u, 237u},  {4u, 8u, 1u, 327u},  {5u, 5u, 1u, 239u},
+    {5u, 6u, 1u, 218u}, {5u, 7u, 1u, 208u},  {5u, 8u, 1u, 253u},  {6u, 6u, 1u, 193u},  {6u, 7u, 1u, 175u},
+    {6u, 8u, 1u, 218u}, {7u, 7u, 1u, 149u},  {8u, 8u, 1u, 266u},  {10u, 10u, 1u, 340u}};
+
+#define RANK_GRAPH_ENERGIES ((unsigned int)(sizeof(s_rank_graph_energy) / sizeof(s_rank_graph_energy[0])))
+
+// The kinds of edit: a group put on an atom in place of a hydrogen, a terminal chain taken off an atom in place of a
+// hydrogen, a bond that takes two hydrogens and falls one order, and a bond that gives two hydrogens and rises one
+#define RANK_GRAPH_ADD 0u
+#define RANK_GRAPH_REMOVE 1u
+#define RANK_GRAPH_SATURATE 2u
+#define RANK_GRAPH_UNSATURATE 3u
+
+// An edit, its group a SMILES whose first atom bonds to the site. The table holds the differences that the overlap
+// measured between the answers and their neighbors: a methyl, an oxygen, a methoxy, a hydroxymethyl, H2 each way, an
+// ethyl, an amine, an acetyl, a sulfate and a hexose
+typedef struct
+{
+    unsigned int kind;
+    const char *group;
+} RankGraphEdit;
+
+static const RankGraphEdit s_rank_graph_edit[] = {
+    {RANK_GRAPH_ADD, "C"},       {RANK_GRAPH_ADD, "O"},          {RANK_GRAPH_ADD, "OC"},
+    {RANK_GRAPH_ADD, "CO"},      {RANK_GRAPH_ADD, "CC"},         {RANK_GRAPH_ADD, "N"},
+    {RANK_GRAPH_ADD, "C(C)=O"},  {RANK_GRAPH_ADD, "S(=O)(=O)O"}, {RANK_GRAPH_ADD, "C1OC(CO)C(O)C(O)C1O"},
+    {RANK_GRAPH_REMOVE, "C"},    {RANK_GRAPH_REMOVE, "O"},       {RANK_GRAPH_REMOVE, "OC"},
+    {RANK_GRAPH_SATURATE, NULL}, {RANK_GRAPH_UNSATURATE, NULL}};
+
+#define RANK_GRAPH_EDITS ((unsigned int)(sizeof(s_rank_graph_edit) / sizeof(s_rank_graph_edit[0])))
+
+// A structure as atoms and bonds. Each atom's element, hydrogens, charge, aromatic mark and its mass with its
+// hydrogens. Each bond's two atoms, its order and its energy, 0 where it does not break. Each atom's bonds from
+// neighbor_first[a] to neighbor_first[a + 1]
+typedef struct
+{
+    unsigned int atoms;
+    unsigned int bonds;
+    unsigned char element[RANK_GRAPH_ATOMS];
+    unsigned char hydrogens[RANK_GRAPH_ATOMS];
+    signed char charge[RANK_GRAPH_ATOMS];
+    unsigned char aromatic[RANK_GRAPH_ATOMS];
+    unsigned char bracket[RANK_GRAPH_ATOMS];
+    unsigned int end[RANK_GRAPH_BONDS][2];
+    unsigned char order[RANK_GRAPH_BONDS];
+    unsigned int energy[RANK_GRAPH_BONDS];
+    unsigned int neighbor_first[RANK_GRAPH_ATOMS + 1u];
+    unsigned int neighbor_bond[2u * RANK_GRAPH_BONDS];
+} RankGraph;
+
+// A graph's shape: a count for each element and each count of hydrogens to RANK_GRAPH_SHAPE_HYDROGENS - 1, then the
+// aromatic atoms, then the bonds of each order from 1 to 4
+#define RANK_GRAPH_SHAPE_HYDROGENS 8u
+#define RANK_GRAPH_SHAPE_AROMATIC (RANK_GRAPH_ELEMENTS * RANK_GRAPH_SHAPE_HYDROGENS)
+#define RANK_GRAPH_SHAPE (RANK_GRAPH_SHAPE_AROMATIC + 1u + RANK_GRAPH_AROMATIC)
+
+// One candidate: its graph, its neighbor's place, its site's votes, its edit and its count of edits, the order it was
+// made in, and its shape. The set of the neighbors that made its graph, bit p for the neighbor at place p, and the
+// count of makings: each neighbor, edit and site that made the graph adds 1
+typedef struct
+{
+    unsigned int votes;
+    unsigned int made;
+    unsigned int edit;
+    unsigned int edits;
+    unsigned int neighbors;
+    unsigned int makings;
+    unsigned int neighbor;
+    unsigned int graph;
+    unsigned short shape[RANK_GRAPH_SHAPE];
+} RankGraphCandidate;
+
+// The graphs of the candidates, and the graphs in hand. The stage reads one neighbor at a time
+static RankGraph s_rank_graph_made[RANK_GRAPH_CANDIDATES];
+static RankGraphCandidate s_rank_graph_candidates[RANK_GRAPH_CANDIDATES];
+static RankGraphCandidate s_rank_graph_candidate_room[RANK_GRAPH_CANDIDATES];
+static RankGraph s_rank_graph_neighbor;
+static RankGraph s_rank_graph_group;
+static RankGraph s_rank_graph_group_other;
+static RankGraph s_rank_graph_between;
+static RankGraph s_rank_graph_answer;
+
+// ---- the structure ----
+
+// 1 where the `length` bytes of `text` spell `name` and no more
+static int rank_graph_named(const char *text, unsigned int length, const char *name)
+{
+    const size_t named = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = name, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    return (named == length) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = text, .other = name, .bytes = (size_t)length) == 0);
+}
+
+// the element of a symbol of `length` bytes, its first byte upper case; RANK_GRAPH_NONE where the table has none
+static unsigned int rank_graph_element_of(const char *symbol, unsigned int length)
+{
+    for (unsigned int element = 0u; element < RANK_GRAPH_ELEMENTS; element += 1u)
+    {
+        if (rank_graph_named(symbol, length, s_rank_graph_element[element].symbol))
+        {
+            return element;
+        }
+    }
+    return RANK_GRAPH_NONE;
+}
+
+static int rank_graph_atom_added(RankGraph *graph, unsigned int element, int aromatic, int bracket,
+                                 unsigned int hydrogens, int charge)
+{
+    if (graph->atoms >= RANK_GRAPH_ATOMS)
+    {
+        return 0;
+    }
+    const unsigned int atom = graph->atoms;
+    // the element is below RANK_GRAPH_ELEMENTS, the hydrogens below 10 and the charge inside a byte
+    graph->element[atom] = (unsigned char)element;
+    graph->aromatic[atom] = (unsigned char)aromatic;
+    graph->bracket[atom] = (unsigned char)bracket;
+    graph->hydrogens[atom] = (unsigned char)hydrogens;
+    graph->charge[atom] = (signed char)charge;
+    graph->atoms += 1u;
+    return 1;
+}
+
+static int rank_graph_bond_added(RankGraph *graph, unsigned int one, unsigned int other, unsigned int order)
+{
+    if ((graph->bonds >= RANK_GRAPH_BONDS) || (one == other))
+    {
+        return 0;
+    }
+    const unsigned int kind =
+        (order != 0u) ? order : ((graph->aromatic[one] && graph->aromatic[other]) ? RANK_GRAPH_AROMATIC : 1u);
+    graph->end[graph->bonds][0] = one;
+    graph->end[graph->bonds][1] = other;
+    // the order is 1 to 4, and so it fits a byte
+    graph->order[graph->bonds] = (unsigned char)kind;
+    graph->bonds += 1u;
+    return 1;
+}
+
+// 1 where the byte is a decimal digit
+static int rank_graph_digit(char token)
+{
+    return (token >= '0') && (token <= '9');
+}
+
+// the bytes from `position` that `held` holds, inside the `length` bytes of the SMILES
+static unsigned int rank_graph_run(const char *smiles, unsigned int length, unsigned int position, const char *held)
+{
+    // the run is inside the SMILES, whose length fits unsigned int
+    return (unsigned int)EMBED_CALL(cellul.span, CatenaFinitaCfg, .src = &smiles[position],
+                                    .cap = (size_t)(length - position), .other = held);
+}
+
+#define RANK_GRAPH_DIGITS "0123456789"
+
+// A bracket atom from the byte after its '[' to its ']': isotope, symbol, chirality, hydrogens, charge and class. The
+// isotope does not enter the graph. The answer is a RANK_GRAPH_ answer, and *at goes past the ']'
+#define RANK_GRAPH_READ 0
+#define RANK_GRAPH_GRAMMAR 1
+#define RANK_GRAPH_ELEMENT 2
+#define RANK_GRAPH_BOUNDS 3
+
+static int rank_graph_bracket(RankGraph *graph, const char *smiles, unsigned int length, unsigned int *at)
+{
+    unsigned int position = *at;
+    position += rank_graph_run(smiles, length, position, RANK_GRAPH_DIGITS);
+    if (position >= length)
+    {
+        return RANK_GRAPH_GRAMMAR;
+    }
+    char symbol[3] = {0, 0, 0};
+    int aromatic = 0;
+    unsigned int symbol_length = 0u;
+    const char first = smiles[position];
+    if ((first >= 'a') && (first <= 'z'))
+    {
+        aromatic = 1;
+        // a lower case symbol of two letters: se, as and te
+        const int two = ((position + 1u) < length) && (((first == 's') && (smiles[position + 1u] == 'e')) ||
+                                                       ((first == 'a') && (smiles[position + 1u] == 's')) ||
+                                                       ((first == 't') && (smiles[position + 1u] == 'e')));
+        symbol[0] = (char)(first - ('a' - 'A'));
+        symbol[1] = two ? smiles[position + 1u] : '\0';
+        symbol_length = two ? 2u : 1u;
+    }
+    else if ((first >= 'A') && (first <= 'Z'))
+    {
+        const int two = ((position + 1u) < length) && (smiles[position + 1u] >= 'a') && (smiles[position + 1u] <= 'z');
+        symbol[0] = first;
+        symbol[1] = two ? smiles[position + 1u] : '\0';
+        symbol_length = two ? 2u : 1u;
+    }
+    else
+    {
+        return RANK_GRAPH_GRAMMAR;
+    }
+    position += symbol_length;
+    const unsigned int element = rank_graph_element_of(symbol, symbol_length);
+    // chirality: one or two '@', and the letters and digits of a named class
+    position += rank_graph_run(smiles, length, position, "@");
+    position += rank_graph_run(smiles, length, position, "ABCDEFGIJKLMNOPQRSTUVWXYZ" RANK_GRAPH_DIGITS);
+    unsigned int hydrogens = 0u;
+    if ((position < length) && (smiles[position] == 'H'))
+    {
+        position += 1u;
+        hydrogens = 1u;
+        if ((position < length) && rank_graph_digit(smiles[position]))
+        {
+            // a digit is below 10
+            hydrogens = (unsigned int)(smiles[position] - '0');
+            position += 1u;
+        }
+    }
+    // the charge: a run of one sign, or one sign and a count
+    int charge = 0;
+    if ((position < length) && ((smiles[position] == '+') || (smiles[position] == '-')))
+    {
+        const char sign = smiles[position];
+        const int unit = (sign == '+') ? 1 : -1;
+        position += 1u;
+        charge = unit;
+        if ((position < length) && rank_graph_digit(smiles[position]))
+        {
+            // a digit is below 10
+            charge = unit * (int)(smiles[position] - '0');
+            position += 1u;
+        }
+        const char signs[2] = {sign, '\0'};
+        const unsigned int repeated = rank_graph_run(smiles, length, position, signs);
+        // the run is a few bytes of the SMILES, and so it fits int
+        charge += unit * (int)repeated;
+        position += repeated;
+    }
+    if ((position < length) && (smiles[position] == ':'))
+    {
+        position += 1u;
+        position += rank_graph_run(smiles, length, position, RANK_GRAPH_DIGITS);
+    }
+    if ((position >= length) || (smiles[position] != ']'))
+    {
+        return RANK_GRAPH_GRAMMAR;
+    }
+    *at = position + 1u;
+    if (element == RANK_GRAPH_NONE)
+    {
+        return RANK_GRAPH_ELEMENT;
+    }
+    return rank_graph_atom_added(graph, element, aromatic, 1, hydrogens, charge) ? RANK_GRAPH_READ : RANK_GRAPH_BOUNDS;
+}
+
+// The implicit hydrogens of each atom of the organic subset. The bond orders sum to s, an aromatic bond as 1. An
+// aromatic atom takes its least valence less s and 1, and 0 where that is below 0. Any other atom takes its least
+// valence not below s, less s, and 0 where no valence reaches s
+static void rank_graph_hydrogens_put(RankGraph *graph)
+{
+    unsigned int sum[RANK_GRAPH_ATOMS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = sum, .bytes = sizeof(sum), .val = 0);
+    for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+    {
+        const unsigned int counted = (graph->order[bond] == RANK_GRAPH_AROMATIC) ? 1u : graph->order[bond];
+        sum[graph->end[bond][0]] += counted;
+        sum[graph->end[bond][1]] += counted;
+    }
+    for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+    {
+        if (graph->bracket[atom])
+        {
+            continue;
+        }
+        const RankGraphElement *const element = &s_rank_graph_element[graph->element[atom]];
+        unsigned int hydrogens = 0u;
+        if (graph->aromatic[atom])
+        {
+            hydrogens = (element->valence[0] > (sum[atom] + 1u)) ? (element->valence[0] - sum[atom] - 1u) : 0u;
+        }
+        else
+        {
+            for (unsigned int at = element->valences; at > 0u; at -= 1u)
+            {
+                hydrogens =
+                    (element->valence[at - 1u] >= sum[atom]) ? (element->valence[at - 1u] - sum[atom]) : hydrogens;
+            }
+        }
+        // a valence is at most 6, and so the hydrogens fit a byte
+        graph->hydrogens[atom] = (unsigned char)hydrogens;
+    }
+}
+
+// The energy of each bond from the table, 0 where the table has none. Then each atom's bonds and its mass. 0 where an
+// atom has more than RANK_GRAPH_DEGREE bonds
+static int rank_graph_settled(RankGraph *graph)
+{
+    for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+    {
+        const unsigned int one = graph->element[graph->end[bond][0]];
+        const unsigned int other = graph->element[graph->end[bond][1]];
+        const unsigned int first = (one < other) ? one : other;
+        const unsigned int second = (one < other) ? other : one;
+        const unsigned int order = graph->order[bond];
+        unsigned int low = 0u;
+        unsigned int high = RANK_GRAPH_ENERGIES;
+        while (low < high)
+        {
+            const unsigned int middle = low + ((high - low) / 2u);
+            const RankGraphEnergy *const entry = &s_rank_graph_energy[middle];
+            const int below = (entry->first < first) || ((entry->first == first) && (entry->second < second)) ||
+                              ((entry->first == first) && (entry->second == second) && (entry->order < order));
+            low = below ? (middle + 1u) : low;
+            high = below ? high : middle;
+        }
+        const RankGraphEnergy *const found = (low < RANK_GRAPH_ENERGIES) ? &s_rank_graph_energy[low] : NULL;
+        graph->energy[bond] =
+            ((found != NULL) && (found->first == first) && (found->second == second) && (found->order == order))
+                ? found->energy
+                : 0u;
+    }
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = graph->neighbor_first, .bytes = sizeof(graph->neighbor_first), .val = 0);
+    for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+    {
+        graph->neighbor_first[graph->end[bond][0] + 1u] += 1u;
+        graph->neighbor_first[graph->end[bond][1] + 1u] += 1u;
+    }
+    int fits = 1;
+    for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+    {
+        fits = fits && (graph->neighbor_first[atom + 1u] <= RANK_GRAPH_DEGREE);
+        graph->neighbor_first[atom + 1u] += graph->neighbor_first[atom];
+    }
+    unsigned int filled[RANK_GRAPH_ATOMS + 1u];
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = filled, .src = graph->neighbor_first, .bytes = sizeof(filled));
+    for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+    {
+        for (unsigned int side = 0u; side < 2u; side += 1u)
+        {
+            const unsigned int atom = graph->end[bond][side];
+            graph->neighbor_bond[filled[atom]] = bond;
+            filled[atom] += 1u;
+        }
+    }
+    return fits;
+}
+
+// A SMILES read into the graph: its atoms, bonds, rings, branches and parts, then settled. The answer is a
+// RANK_GRAPH_ answer
+static int rank_graph_read(RankGraph *graph, const char *smiles, unsigned int length)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = graph, .bytes = sizeof(*graph), .val = 0);
+    unsigned int ring_atom[RANK_GRAPH_RING_NUMBERS];
+    unsigned int ring_order[RANK_GRAPH_RING_NUMBERS];
+    unsigned int branch[RANK_GRAPH_BRANCHES];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ring_atom, .bytes = sizeof(ring_atom), .val = 0xFF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = ring_order, .bytes = sizeof(ring_order), .val = 0);
+    unsigned int branches = 0u;
+    unsigned int previous = RANK_ABSENT;
+    unsigned int pending = 0u;
+    unsigned int at = 0u;
+    while (at < length)
+    {
+        const char token = smiles[at];
+        if (token == '(')
+        {
+            if ((previous == RANK_ABSENT) || (branches >= RANK_GRAPH_BRANCHES))
+            {
+                return (previous == RANK_ABSENT) ? RANK_GRAPH_GRAMMAR : RANK_GRAPH_BOUNDS;
+            }
+            branch[branches] = previous;
+            branches += 1u;
+            at += 1u;
+            continue;
+        }
+        if (token == ')')
+        {
+            if (branches == 0u)
+            {
+                return RANK_GRAPH_GRAMMAR;
+            }
+            branches -= 1u;
+            previous = branch[branches];
+            at += 1u;
+            continue;
+        }
+        if (token == '.')
+        {
+            previous = RANK_ABSENT;
+            pending = 0u;
+            at += 1u;
+            continue;
+        }
+        if ((token == '-') || (token == '/') || (token == '\\') || (token == '=') || (token == '#') || (token == ':'))
+        {
+            pending = (token == '=') ? 2u : ((token == '#') ? 3u : ((token == ':') ? RANK_GRAPH_AROMATIC : 1u));
+            at += 1u;
+            continue;
+        }
+        if (rank_graph_digit(token) || (token == '%'))
+        {
+            unsigned int number = 0u;
+            if (token == '%')
+            {
+                if (((at + 2u) >= length) || !rank_graph_digit(smiles[at + 1u]) || !rank_graph_digit(smiles[at + 2u]))
+                {
+                    return RANK_GRAPH_GRAMMAR;
+                }
+                // two digits are below 100
+                number = (10u * (unsigned int)(smiles[at + 1u] - '0')) + (unsigned int)(smiles[at + 2u] - '0');
+                at += 3u;
+            }
+            else
+            {
+                number = (unsigned int)(token - '0');
+                at += 1u;
+            }
+            if (previous == RANK_ABSENT)
+            {
+                return RANK_GRAPH_GRAMMAR;
+            }
+            if (ring_atom[number] == RANK_ABSENT)
+            {
+                ring_atom[number] = previous;
+                ring_order[number] = pending;
+            }
+            else
+            {
+                const unsigned int order = (pending != 0u) ? pending : ring_order[number];
+                if (!rank_graph_bond_added(graph, ring_atom[number], previous, order))
+                {
+                    return RANK_GRAPH_BOUNDS;
+                }
+                ring_atom[number] = RANK_ABSENT;
+            }
+            pending = 0u;
+            continue;
+        }
+        int answer = RANK_GRAPH_READ;
+        if (token == '[')
+        {
+            at += 1u;
+            answer = rank_graph_bracket(graph, smiles, length, &at);
+        }
+        else
+        {
+            const int two = ((at + 1u) < length) && (((token == 'C') && (smiles[at + 1u] == 'l')) ||
+                                                     ((token == 'B') && (smiles[at + 1u] == 'r')));
+            const int aromatic = (token == 'b') || (token == 'c') || (token == 'n') || (token == 'o') ||
+                                 (token == 'p') || (token == 's');
+            const int organic = two || aromatic || (token == 'B') || (token == 'C') || (token == 'N') ||
+                                (token == 'O') || (token == 'P') || (token == 'S') || (token == 'F') || (token == 'I');
+            if (!organic)
+            {
+                return RANK_GRAPH_GRAMMAR;
+            }
+            const char symbol[2] = {aromatic ? (char)(token - ('a' - 'A')) : token, two ? smiles[at + 1u] : '\0'};
+            const unsigned int element = rank_graph_element_of(symbol, two ? 2u : 1u);
+            at += two ? 2u : 1u;
+            answer = (element == RANK_GRAPH_NONE)                                ? RANK_GRAPH_ELEMENT
+                     : rank_graph_atom_added(graph, element, aromatic, 0, 0u, 0) ? RANK_GRAPH_READ
+                                                                                 : RANK_GRAPH_BOUNDS;
+        }
+        if (answer != RANK_GRAPH_READ)
+        {
+            return answer;
+        }
+        const unsigned int atom = graph->atoms - 1u;
+        if ((previous != RANK_ABSENT) && !rank_graph_bond_added(graph, previous, atom, pending))
+        {
+            return RANK_GRAPH_BOUNDS;
+        }
+        previous = atom;
+        pending = 0u;
+    }
+    for (unsigned int number = 0u; number < RANK_GRAPH_RING_NUMBERS; number += 1u)
+    {
+        if (ring_atom[number] != RANK_ABSENT)
+        {
+            return RANK_GRAPH_GRAMMAR;
+        }
+    }
+    if ((branches != 0u) || (graph->atoms == 0u))
+    {
+        return RANK_GRAPH_GRAMMAR;
+    }
+    rank_graph_hydrogens_put(graph);
+    return rank_graph_settled(graph) ? RANK_GRAPH_READ : RANK_GRAPH_BOUNDS;
+}
+
+// The mass of the whole graph with its hydrogens into `out`: each element's count of atoms times its mass, summed. The
+// room holds two masses, and none of it is `out`
+static void rank_graph_mass(const RankGraph *graph, const long long *element_mass, unsigned int *out,
+                            unsigned int *room, unsigned int limbs)
+{
+    long long count[RANK_GRAPH_ELEMENTS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = sizeof(count), .val = 0);
+    for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+    {
+        count[graph->element[atom]] += 1LL;
+        count[RANK_GRAPH_HYDROGEN] += (long long)graph->hydrogens[atom];
+    }
+    unsigned int *const each = room;
+    unsigned int *const part = &room[limbs];
+    rank_mass_of(0LL, out, limbs);
+    for (unsigned int element = 0u; element < RANK_GRAPH_ELEMENTS; element += 1u)
+    {
+        rank_mass_of(element_mass[element], each, limbs);
+        rank_mass_times(each, count[element], part, limbs);
+        rank_mass_sum(out, part, out, limbs);
+    }
+}
+
+// The difference of mass that edit `entry` makes into `out`, its group read into s_rank_graph_group. A group puts its
+// atoms less the hydrogen of its bond, and the site gives one hydrogen up. A bond that falls takes two hydrogens, and
+// one that rises gives two up. 0 where the group does not read. The room holds three masses, and none of it is `out`
+static int rank_graph_delta(const RankGraphEdit *entry, const long long *element_mass, unsigned int *out,
+                            unsigned int *room, unsigned int limbs)
+{
+    unsigned int *const hydrogens = room;
+    rank_mass_of(element_mass[RANK_GRAPH_HYDROGEN], &room[limbs], limbs);
+    rank_mass_times(&room[limbs], 2LL, hydrogens, limbs);
+    if (entry->group == NULL)
+    {
+        if (entry->kind == RANK_GRAPH_SATURATE)
+        {
+            rank_mass_copy(hydrogens, out, limbs);
+        }
+        else
+        {
+            rank_mass_negated(hydrogens, out, limbs);
+        }
+        return 1;
+    }
+    const unsigned int length =
+        (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry->group, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if (rank_graph_read(&s_rank_graph_group, entry->group, length) != RANK_GRAPH_READ)
+    {
+        return 0;
+    }
+    rank_graph_mass(&s_rank_graph_group, element_mass, out, &room[limbs], limbs);
+    rank_mass_difference(out, hydrogens, out, limbs);
+    if (entry->kind != RANK_GRAPH_ADD)
+    {
+        rank_mass_negated(out, out, limbs);
+    }
+    return 1;
+}
+
+// ---- the cut, on the device ----
+
+// A neighbor's graph as the cut reads it: each bond's two atoms and 1 in `breaks` where its energy is in the table,
+// each atom's bonds from neighbor_first[a] to neighbor_first[a + 1], and each atom's element and hydrogens, which name
+// its mass in the table of atom masses. For the pairs of edits, each bond's order and each atom's charge and aromatic
+// mark
+typedef struct
+{
+    unsigned int atoms;
+    unsigned int bonds;
+    unsigned char end[RANK_GRAPH_BONDS][2];
+    unsigned char breaks[RANK_GRAPH_BONDS];
+    unsigned char order[RANK_GRAPH_BONDS];
+    unsigned char element[RANK_GRAPH_ATOMS];
+    unsigned char hydrogens[RANK_GRAPH_ATOMS];
+    signed char charge[RANK_GRAPH_ATOMS];
+    unsigned char aromatic[RANK_GRAPH_ATOMS];
+    unsigned short neighbor_first[RANK_GRAPH_ATOMS + 1u];
+    unsigned short neighbor_bond[2u * RANK_GRAPH_BONDS];
+} RankGraphCompact;
+
+// The table of atom masses: an atom's element and its count of hydrogens, a byte, name its mass with its hydrogens.
+// The mass of hydrogen comes first, then the table
+#define RANK_GRAPH_HYDROGEN_KINDS 256u
+#define RANK_GRAPH_ATOM_KINDS (RANK_GRAPH_ELEMENTS * RANK_GRAPH_HYDROGEN_KINDS)
+#define RANK_GRAPH_MASSES (1u + RANK_GRAPH_ATOM_KINDS)
+
+// The copies of the query's peaks that the cut tests: the peaks, then eight decoys, each the peaks moved up by a whole
+// count of daltons. A decoy's peaks are not fragments of the query, and so the votes from them count what a site
+// takes by chance. The shifts in daltons, each clear of the common neutral losses
+#define RANK_GRAPH_COPIES 9u
+#define RANK_GRAPH_DECOYS (RANK_GRAPH_COPIES - 1u)
+
+// The score of 0. A query's peaks are below 2^16, and so a score is inside 2^20 of 0 and above 0 in unsigned int
+#define RANK_GRAPH_SCORE_ZERO 0x40000000u
+
+static const long long s_rank_graph_shift_dalton[RANK_GRAPH_COPIES] = {0LL,  5LL,  7LL,  9LL, 11LL,
+                                                                       21LL, 23LL, 25LL, 33LL};
+
+// the carbon of the element table, whose mass is 12 daltons exactly
+#define RANK_GRAPH_CARBON 0u
+#define RANK_GRAPH_CARBON_DALTONS 12LL
+
+// A bin: a query peak's range as a fragment explains it, stayed or moved, and the peak's number among the copies'
+// peaks. A bin is RANK_GRAPH_BIN_WORDS words: the peak, a word of 0, then the low end and the high end, each a mass of
+// `limbs` limbs
+#define RANK_GRAPH_BIN_PEAK 0u
+#define RANK_GRAPH_BIN_LOW 2u
+#define RANK_GRAPH_BIN_WORDS(limbs_) (2u + (2u * (limbs_)))
+
+// A query of the cut: its bins of each kind from bin_first, `bins` of each, in low order. Its charge, its peaks, and
+// its rooms, a room for each peak of each copy of the peaks. The widest range of its bins of each kind is a mass of the
+// cut's cell of widest ranges
+typedef struct
+{
+    unsigned long long bin_first;
+    unsigned int bins;
+    unsigned int peaks;
+    unsigned int rooms;
+    unsigned int unused;
+    long long charge;
+} RankGraphQuery;
+
+// the pairs of edits, one order of each, and the 64-bit words of a set of them
+#define RANK_GRAPH_EDIT_PAIRS ((RANK_GRAPH_EDITS * (RANK_GRAPH_EDITS + 1u)) / 2u)
+#define RANK_GRAPH_PAIR_WORDS ((RANK_GRAPH_EDIT_PAIRS + 63u) / 64u)
+
+// A neighbor of the cut: its query, 1 in `read` where its graph read,
+// and 1 in pair_inside for each pair of edits whose sum of mass with the whole graph is inside the query's range. The
+// mass of its whole graph is a mass of the cut's cell of whole masses
+typedef struct
+{
+    unsigned int query;
+    unsigned int read;
+    unsigned long long pair_inside[RANK_GRAPH_PAIR_WORDS];
+} RankGraphJob;
+
+// The most atoms of a chain that an edit takes off
+#define RANK_GRAPH_CHAIN 2u
+
+// An edit as the pairs read it: its kind, the edit that undoes it at one site, RANK_GRAPH_EDITS where none, and its
+// group's atoms and bonds. For an edit that takes a chain off, each link's element and hydrogens, and 0 in group_atoms
+// where the chain is longer than RANK_GRAPH_CHAIN
+typedef struct
+{
+    unsigned int kind;
+    unsigned int inverse;
+    unsigned int group_atoms;
+    unsigned int group_bonds;
+    unsigned int link_element[RANK_GRAPH_CHAIN];
+    unsigned int link_hydrogens[RANK_GRAPH_CHAIN];
+} RankGraphStep;
+
+// the threads of a block of the pairs
+#define RANK_GRAPH_PAIR_THREADS 128u
+
+// the two kinds of bin: a fragment that explains a peak at its own mass, and one that explains it at its mass and Δ
+#define RANK_GRAPH_STAYED 0u
+#define RANK_GRAPH_MOVED 1u
+
+// the threads of a block of the cut, and its blocks, each of which takes neighbor after neighbor
+#define RANK_GRAPH_CUT_THREADS 128u
+#define RANK_GRAPH_CUT_BLOCKS 4096u
+
+// The masses of a thread's room in the cut: the test of a fragment takes four, a split one more, a fragment of the
+// first step one more, the split of the whole graph one more, and the thread's own reached mass one more
+#define RANK_GRAPH_TESTED_MASSES 4u
+#define RANK_GRAPH_THREAD_MASSES (RANK_GRAPH_TESTED_MASSES + 4u)
+
+// What one block of the cut reads for its neighbor: the graph, the query's bins of each kind and their widest range,
+// the charge, the mass of hydrogen, the table of atom masses, the whole mass, each a mass of `limbs` limbs, and the
+// neighbor's rooms of allowed atoms and explained peaks
+typedef struct
+{
+    const RankGraphCompact *graph;
+    const unsigned int *bins[2];
+    unsigned int bin_count;
+    unsigned int limbs;
+    const unsigned int *widest[2];
+    const unsigned int *hydrogen;
+    const unsigned int *atom_mass;
+    const unsigned int *whole_mass;
+    long long charge;
+    unsigned long long *allowed;
+    unsigned int *explained;
+} RankGraphCutBlock;
+
+// the limbs of a block's masses in a device function built for LIMBS limbs: LIMBS, or the block's where LIMBS is 0
+#define RANK_GRAPH_LIMBS(block_) ((LIMBS != 0u) ? LIMBS : (block_)->limbs)
+
+#if defined(__CUDACC__)
+// the first of `count` bins in low order whose low end is at least `low`; `count` where none is
+__device__ static unsigned int rank_graph_device_bin_first(const unsigned int *bins, unsigned int count,
+                                                           const unsigned int *low, unsigned int limbs)
+{
+    const unsigned int words = RANK_GRAPH_BIN_WORDS(limbs);
+    unsigned int first = 0u;
+    unsigned int last = count;
+    while (first < last)
+    {
+        const unsigned int middle = first + ((last - first) / 2u);
+        const int below = rank_mass_compare(&bins[(middle * words) + RANK_GRAPH_BIN_LOW], low, limbs) < 0;
+        first = below ? (middle + 1u) : first;
+        last = below ? last : middle;
+    }
+    return first;
+}
+
+// the mass of atom `atom` with its hydrogens, from the table of atom masses
+template <unsigned int LIMBS>
+__device__ static const unsigned int *rank_graph_device_atom_mass(const RankGraphCutBlock *block, unsigned int atom)
+{
+    const RankGraphCompact *const graph = block->graph;
+    const unsigned int kind = (graph->element[atom] * RANK_GRAPH_HYDROGEN_KINDS) + graph->hydrogens[atom];
+    return &block->atom_mass[kind * RANK_GRAPH_LIMBS(block)];
+}
+
+// The fragment of atoms `member`, mass `mass` and `broken` bonds cut, against each bin of each kind. Its mass with
+// (c + h) hydrogens, |h| at most `broken`, inside a stayed bin allows the atoms outside it, and inside a moved bin less
+// the whole mass allows its atoms. The peak of the bin is explained. The room holds RANK_GRAPH_TESTED_MASSES masses
+template <unsigned int LIMBS>
+__device__ static void rank_graph_device_tested(const RankGraphCutBlock *block, const unsigned long long *member,
+                                                const unsigned int *mass, unsigned int broken, unsigned int *room)
+{
+    const unsigned int limbs = RANK_GRAPH_LIMBS(block);
+    const unsigned int words = RANK_GRAPH_BIN_WORDS(limbs);
+    const long long shift = (long long)broken;
+    unsigned int *const base = room;
+    unsigned int *const lowest = &room[limbs];
+    unsigned int *const highest = &room[2u * limbs];
+    unsigned int *const value = &room[3u * limbs];
+    for (unsigned int kind = 0u; kind < 2u; kind += 1u)
+    {
+        if (kind == RANK_GRAPH_MOVED)
+        {
+            rank_mass_difference(mass, block->whole_mass, base, limbs);
+        }
+        else
+        {
+            rank_mass_copy(mass, base, limbs);
+        }
+        rank_mass_times(block->hydrogen, block->charge - shift, value, limbs);
+        rank_mass_sum(base, value, lowest, limbs);
+        rank_mass_times(block->hydrogen, block->charge + shift, value, limbs);
+        rank_mass_sum(base, value, highest, limbs);
+        rank_mass_difference(lowest, block->widest[kind], value, limbs);
+        const unsigned int *const bins = block->bins[kind];
+        for (unsigned int at = rank_graph_device_bin_first(bins, block->bin_count, value, limbs);
+             (at < block->bin_count) &&
+             (rank_mass_compare(&bins[(at * words) + RANK_GRAPH_BIN_LOW], highest, limbs) <= 0);
+             at += 1u)
+        {
+            const unsigned int *const bin = &bins[at * words];
+            const unsigned int *const bin_low = &bin[RANK_GRAPH_BIN_LOW];
+            const unsigned int *const bin_high = &bin[RANK_GRAPH_BIN_LOW + limbs];
+            // the mass with (c + h) hydrogens, h from -broken up, a hydrogen more at each step
+            int fits = 0;
+            rank_mass_copy(lowest, value, limbs);
+            for (long long moved = -shift; moved <= shift; moved += 1LL)
+            {
+                fits = fits || ((rank_mass_compare(value, bin_low, limbs) >= 0) &&
+                                (rank_mass_compare(value, bin_high, limbs) <= 0));
+                rank_mass_sum(value, block->hydrogen, value, limbs);
+            }
+            if (!fits)
+            {
+                continue;
+            }
+            const unsigned int peak = bin[RANK_GRAPH_BIN_PEAK];
+            unsigned long long *const allowed = &block->allowed[(unsigned long long)peak * RANK_GRAPH_WORDS];
+            for (unsigned int word = 0u; word < RANK_GRAPH_WORDS; word += 1u)
+            {
+                const unsigned long long bits = (kind == RANK_GRAPH_MOVED) ? member[word] : ~member[word];
+                if ((allowed[word] & bits) != bits)
+                {
+                    atomicOr(&allowed[word], bits);
+                }
+            }
+            const unsigned int mark = 1u << kind;
+            if ((block->explained[peak] & mark) == 0u)
+            {
+                atomicOr(&block->explained[peak], mark);
+            }
+        }
+    }
+}
+
+// The atoms of `member` that atom `from` reaches with no step over bond `one` or bond `other`, set in `reached`, a
+// frontier at a time. The answer is their count, and their mass goes into `mass`
+template <unsigned int LIMBS>
+__device__ static unsigned int rank_graph_device_reached(const RankGraphCutBlock *block,
+                                                         const unsigned long long *member, unsigned int from,
+                                                         unsigned int one, unsigned int other,
+                                                         unsigned long long *reached, unsigned int *mass)
+{
+    const RankGraphCompact *const graph = block->graph;
+    const unsigned int limbs = RANK_GRAPH_LIMBS(block);
+    unsigned long long frontier[RANK_GRAPH_WORDS];
+    for (unsigned int word = 0u; word < RANK_GRAPH_WORDS; word += 1u)
+    {
+        reached[word] = 0ULL;
+        frontier[word] = 0ULL;
+    }
+    reached[from / 64u] = 1ULL << (from % 64u);
+    frontier[from / 64u] = reached[from / 64u];
+    rank_mass_copy(rank_graph_device_atom_mass<LIMBS>(block, from), mass, limbs);
+    unsigned int count = 1u;
+    int growing = 1;
+    while (growing)
+    {
+        unsigned long long next[RANK_GRAPH_WORDS] = {0ULL, 0ULL, 0ULL, 0ULL};
+        for (unsigned int word = 0u; word < RANK_GRAPH_WORDS; word += 1u)
+        {
+            unsigned long long bits = frontier[word];
+            while (bits != 0ULL)
+            {
+                const unsigned int atom = (word * 64u) + (unsigned int)(__ffsll((long long)bits) - 1);
+                bits &= bits - 1ULL;
+                for (unsigned int at = graph->neighbor_first[atom]; at < graph->neighbor_first[atom + 1u]; at += 1u)
+                {
+                    const unsigned int bond = graph->neighbor_bond[at];
+                    const unsigned int step = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
+                    const unsigned long long bit = 1ULL << (step % 64u);
+                    const int open = (bond != one) && (bond != other) && ((member[step / 64u] & bit) != 0ULL) &&
+                                     ((reached[step / 64u] & bit) == 0ULL);
+                    next[step / 64u] |= open ? bit : 0ULL;
+                }
+            }
+        }
+        growing = 0;
+        for (unsigned int word = 0u; word < RANK_GRAPH_WORDS; word += 1u)
+        {
+            reached[word] |= next[word];
+            frontier[word] = next[word];
+            growing = growing || (next[word] != 0ULL);
+            count += (unsigned int)__popcll(next[word]);
+            unsigned long long bits = next[word];
+            while (bits != 0ULL)
+            {
+                const unsigned int atom = (word * 64u) + (unsigned int)(__ffsll((long long)bits) - 1);
+                rank_mass_sum(mass, rank_graph_device_atom_mass<LIMBS>(block, atom), mass, limbs);
+                bits &= bits - 1ULL;
+            }
+        }
+    }
+    return count;
+}
+
+// The two parts of a split of the fragment `member`, `atoms` atoms of mass `mass`: the atoms reached, and the others.
+// Each part is put and tested, `broken` bonds cut. The answer is the count of fragments put. The room holds
+// RANK_GRAPH_TESTED_MASSES masses and one more
+template <unsigned int LIMBS>
+__device__ static unsigned long long rank_graph_device_split(const RankGraphCutBlock *block,
+                                                             const unsigned long long *member, const unsigned int *mass,
+                                                             const unsigned long long *reached,
+                                                             const unsigned int *reached_mass, unsigned int broken,
+                                                             unsigned int *room)
+{
+    unsigned long long rest[RANK_GRAPH_WORDS];
+    for (unsigned int word = 0u; word < RANK_GRAPH_WORDS; word += 1u)
+    {
+        rest[word] = member[word] & ~reached[word];
+    }
+    unsigned int *const rest_mass = room;
+    rank_mass_difference(mass, reached_mass, rest_mass, RANK_GRAPH_LIMBS(block));
+    rank_graph_device_tested<LIMBS>(block, reached, reached_mass, broken, &room[RANK_GRAPH_LIMBS(block)]);
+    rank_graph_device_tested<LIMBS>(block, rest, rest_mass, broken, &room[RANK_GRAPH_LIMBS(block)]);
+    return 2ULL;
+}
+
+// A fragment of the first step, put and tested, then each split of it by one bond or by two ring bonds, each part put
+// and tested. The answer is the count of fragments put. The room holds RANK_GRAPH_TESTED_MASSES masses and two more
+template <unsigned int LIMBS>
+__device__ static unsigned long long rank_graph_device_stepped(const RankGraphCutBlock *block,
+                                                               const unsigned long long *member, unsigned int atoms,
+                                                               const unsigned int *mass, unsigned int broken,
+                                                               unsigned int *room)
+{
+    const RankGraphCompact *const graph = block->graph;
+    unsigned int *const reached_mass = room;
+    unsigned int *const split_room = &room[RANK_GRAPH_LIMBS(block)];
+    rank_graph_device_tested<LIMBS>(block, member, mass, broken, room);
+    unsigned long long put = 1ULL;
+    unsigned short ring[RANK_GRAPH_BONDS];
+    unsigned int rings = 0u;
+    unsigned long long reached[RANK_GRAPH_WORDS];
+    for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+    {
+        const unsigned int from = graph->end[bond][0];
+        const unsigned int to = graph->end[bond][1];
+        if (!graph->breaks[bond] || ((member[from / 64u] >> (from % 64u)) & 1ULL) == 0ULL ||
+            ((member[to / 64u] >> (to % 64u)) & 1ULL) == 0ULL)
+        {
+            continue;
+        }
+        (void)rank_graph_device_reached<LIMBS>(block, member, from, bond, bond, reached, reached_mass);
+        if (((reached[to / 64u] >> (to % 64u)) & 1ULL) != 0ULL)
+        {
+            // the bond's number is below RANK_GRAPH_BONDS, inside unsigned short
+            ring[rings] = (unsigned short)bond;
+            rings += 1u;
+            continue;
+        }
+        put += rank_graph_device_split<LIMBS>(block, member, mass, reached, reached_mass, broken + 1u, split_room);
+    }
+    for (unsigned int one = 0u; one < rings; one += 1u)
+    {
+        for (unsigned int other = one + 1u; other < rings; other += 1u)
+        {
+            const unsigned int count = rank_graph_device_reached<LIMBS>(block, member, graph->end[ring[one]][0],
+                                                                        ring[one], ring[other], reached, reached_mass);
+            if (count == atoms)
+            {
+                continue;
+            }
+            put += rank_graph_device_split<LIMBS>(block, member, mass, reached, reached_mass, broken + 2u, split_room);
+        }
+    }
+    return put;
+}
+
+// A split of the whole graph: each of its two parts a fragment of the first step, with its own splits. The answer is
+// the count of fragments put. The room holds RANK_GRAPH_TESTED_MASSES masses and three more
+template <unsigned int LIMBS>
+__device__ static unsigned long long rank_graph_device_first_split(
+    const RankGraphCutBlock *block, const unsigned long long *whole, unsigned int atoms, const unsigned int *mass,
+    const unsigned long long *reached, unsigned int reached_atoms, const unsigned int *reached_mass,
+    unsigned int broken, unsigned int *room)
+{
+    unsigned long long rest[RANK_GRAPH_WORDS];
+    for (unsigned int word = 0u; word < RANK_GRAPH_WORDS; word += 1u)
+    {
+        rest[word] = whole[word] & ~reached[word];
+    }
+    unsigned int *const rest_mass = room;
+    rank_mass_difference(mass, reached_mass, rest_mass, RANK_GRAPH_LIMBS(block));
+    return rank_graph_device_stepped<LIMBS>(block, reached, reached_atoms, reached_mass, broken,
+                                            &room[RANK_GRAPH_LIMBS(block)]) +
+           rank_graph_device_stepped<LIMBS>(block, rest, atoms - reached_atoms, rest_mass, broken,
+                                            &room[RANK_GRAPH_LIMBS(block)]);
+}
+#endif
+
+// The cut of each neighbor, one block a neighbor, RANK_GRAPH_DEPTH steps deep. The whole graph is the first fragment.
+// Each thread takes bonds of the whole graph; a bond that splits it gives two fragments of the first step, and the
+// thread cuts each of them again. A ring bond goes to the block's list, and each thread then takes pairs of ring
+// bonds. Each fragment is tested as it is put, and none is kept. Then each atom's votes: one from each explained peak
+// whose explanations allow it. Each mass is of `limbs` limbs: the widest ranges two to a query, the whole masses one
+// to a neighbor, and the masses of RANK_GRAPH_MASSES. The room of the device holds RANK_GRAPH_THREAD_MASSES masses for
+// each thread, and only the kernel of the room reads it. Each block holds `rooms_most` rooms of allowed atoms and of
+// explained peaks, the most rooms of a query, and uses them again for each neighbor that it cuts
+typedef struct
+{
+    const RankGraphCompact *graphs;
+    const RankGraphJob *jobs;
+    unsigned int job_count;
+    unsigned int limbs;
+    unsigned int rooms_most;
+    const RankGraphQuery *queries;
+    const unsigned int *stayed_bins;
+    const unsigned int *moved_bins;
+    const unsigned int *widest;
+    const unsigned int *whole_masses;
+    const unsigned int *masses;
+    unsigned int *room;
+    unsigned long long *allowed;
+    unsigned int *explained;
+    RankGraphVoted *voted;
+} RankGraphCutLaunch;
+
+#if defined(__CUDACC__)
+// The cut of each neighbor of the launch, each thread's masses in `thread_room`. A cut built for LIMBS limbs takes
+// that count, and one of LIMBS 0 takes the launch's count
+template <unsigned int LIMBS>
+__device__ static void rank_graph_device_cut(const RankGraphCutLaunch *launch, unsigned int *thread_room)
+{
+    const RankGraphCompact *const graphs = launch->graphs;
+    const RankGraphJob *const jobs = launch->jobs;
+    const unsigned int job_count = launch->job_count;
+    const unsigned int limbs = (LIMBS != 0u) ? LIMBS : launch->limbs;
+    const RankGraphQuery *const queries = launch->queries;
+    const unsigned int *const stayed_bins = launch->stayed_bins;
+    const unsigned int *const moved_bins = launch->moved_bins;
+    const unsigned int *const widest = launch->widest;
+    const unsigned int *const whole_masses = launch->whole_masses;
+    const unsigned int *const masses = launch->masses;
+    unsigned long long *const allowed = launch->allowed;
+    unsigned int *const explained = launch->explained;
+    RankGraphVoted *const voted = launch->voted;
+    const unsigned int bin_words = RANK_GRAPH_BIN_WORDS(limbs);
+    unsigned int *const reached_mass = thread_room;
+    unsigned int *const split_room = &thread_room[limbs];
+    __shared__ unsigned short ring[RANK_GRAPH_BONDS];
+    __shared__ unsigned int rings;
+    __shared__ unsigned long long fragments;
+    __shared__ unsigned int stayed_peaks;
+    __shared__ unsigned int moved_peaks;
+    for (unsigned int each = blockIdx.x; each < job_count; each += gridDim.x)
+    {
+        const RankGraphJob job = jobs[each];
+        if (!job.read)
+        {
+            continue;
+        }
+        const RankGraphQuery query = queries[job.query];
+        const RankGraphCompact *const graph = &graphs[each];
+        RankGraphCutBlock block;
+        block.graph = graph;
+        block.bins[RANK_GRAPH_STAYED] = &stayed_bins[query.bin_first * bin_words];
+        block.bins[RANK_GRAPH_MOVED] = &moved_bins[query.bin_first * bin_words];
+        block.bin_count = query.bins;
+        block.limbs = limbs;
+        block.widest[RANK_GRAPH_STAYED] = &widest[((2ULL * job.query) + RANK_GRAPH_STAYED) * limbs];
+        block.widest[RANK_GRAPH_MOVED] = &widest[((2ULL * job.query) + RANK_GRAPH_MOVED) * limbs];
+        block.hydrogen = masses;
+        block.atom_mass = &masses[limbs];
+        block.whole_mass = &whole_masses[(unsigned long long)each * limbs];
+        block.charge = query.charge;
+        const unsigned long long block_room = (unsigned long long)blockIdx.x * launch->rooms_most;
+        block.allowed = &allowed[block_room * RANK_GRAPH_WORDS];
+        block.explained = &explained[block_room];
+        for (unsigned int at = threadIdx.x; at < (query.rooms * RANK_GRAPH_WORDS); at += blockDim.x)
+        {
+            block.allowed[at] = 0ULL;
+        }
+        for (unsigned int at = threadIdx.x; at < query.rooms; at += blockDim.x)
+        {
+            block.explained[at] = 0u;
+        }
+        if (threadIdx.x == 0u)
+        {
+            rings = 0u;
+            fragments = 1ULL;
+            stayed_peaks = 0u;
+            moved_peaks = 0u;
+        }
+        unsigned long long whole[RANK_GRAPH_WORDS] = {0ULL, 0ULL, 0ULL, 0ULL};
+        for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+        {
+            whole[atom / 64u] |= 1ULL << (atom % 64u);
+        }
+        __syncthreads();
+        if (threadIdx.x == 0u)
+        {
+            rank_graph_device_tested<LIMBS>(&block, whole, block.whole_mass, 0u, thread_room);
+        }
+        unsigned long long put = 0ULL;
+        unsigned long long reached[RANK_GRAPH_WORDS];
+        for (unsigned int bond = threadIdx.x; bond < graph->bonds; bond += blockDim.x)
+        {
+            if (!graph->breaks[bond])
+            {
+                continue;
+            }
+            const unsigned int to = graph->end[bond][1];
+            const unsigned int count =
+                rank_graph_device_reached<LIMBS>(&block, whole, graph->end[bond][0], bond, bond, reached, reached_mass);
+            if (((reached[to / 64u] >> (to % 64u)) & 1ULL) != 0ULL)
+            {
+                // the bond's number is below RANK_GRAPH_BONDS, inside unsigned short
+                ring[atomicAdd(&rings, 1u)] = (unsigned short)bond;
+                continue;
+            }
+            put += rank_graph_device_first_split<LIMBS>(&block, whole, graph->atoms, block.whole_mass, reached, count,
+                                                        reached_mass, 1u, split_room);
+        }
+        __syncthreads();
+        const unsigned int ring_count = rings;
+        const unsigned int pairs = (ring_count * (ring_count - ((ring_count != 0u) ? 1u : 0u))) / 2u;
+        for (unsigned int pair = threadIdx.x; pair < pairs; pair += blockDim.x)
+        {
+            // the pair's two places in the list: the first `one` whose pairs pass `pair`, then the place after it
+            unsigned int one = 0u;
+            unsigned int before = 0u;
+            while ((before + (ring_count - 1u - one)) <= pair)
+            {
+                before += ring_count - 1u - one;
+                one += 1u;
+            }
+            const unsigned int other = one + 1u + (pair - before);
+            const unsigned int count = rank_graph_device_reached<LIMBS>(&block, whole, graph->end[ring[one]][0],
+                                                                        ring[one], ring[other], reached, reached_mass);
+            if (count == graph->atoms)
+            {
+                continue;
+            }
+            put += rank_graph_device_first_split<LIMBS>(&block, whole, graph->atoms, block.whole_mass, reached, count,
+                                                        reached_mass, 2u, split_room);
+        }
+        atomicAdd(&fragments, put);
+        __syncthreads();
+        // each atom's votes from the peaks and from the decoys, and the peaks that a fragment explains each way
+        for (unsigned int atom = threadIdx.x; atom < graph->atoms; atom += blockDim.x)
+        {
+            unsigned int votes = 0u;
+            unsigned int decoy = 0u;
+            for (unsigned int room = 0u; room < query.rooms; room += 1u)
+            {
+                const unsigned long long word =
+                    block.allowed[((unsigned long long)room * RANK_GRAPH_WORDS) + (atom / 64u)];
+                const unsigned int vote =
+                    ((block.explained[room] != 0u) && (((word >> (atom % 64u)) & 1ULL) != 0ULL)) ? 1u : 0u;
+                votes += (room < query.peaks) ? vote : 0u;
+                decoy += (room < query.peaks) ? 0u : vote;
+            }
+            voted[each].votes[atom] = votes;
+            voted[each].decoy[atom] = decoy;
+        }
+        for (unsigned int peak = threadIdx.x; peak < query.peaks; peak += blockDim.x)
+        {
+            const unsigned int mark = block.explained[peak];
+            if ((mark & (1u << RANK_GRAPH_STAYED)) != 0u)
+            {
+                atomicAdd(&stayed_peaks, 1u);
+            }
+            if ((mark & (1u << RANK_GRAPH_MOVED)) != 0u)
+            {
+                atomicAdd(&moved_peaks, 1u);
+            }
+        }
+        __syncthreads();
+        if (threadIdx.x == 0u)
+        {
+            voted[each].fragments = fragments;
+            voted[each].full = (fragments > RANK_GRAPH_PIECES) ? 1u : 0u;
+            voted[each].stayed_peaks = stayed_peaks;
+            voted[each].moved_peaks = moved_peaks;
+        }
+        __syncthreads();
+    }
+}
+#endif
+
+// the cut of a count read at run time, each thread's masses in its part of the room of the device
+PLATFORM_DEVICE_KERNEL(rank_graph_cut_kernel_0, RankGraphCutLaunch launch)
+#if defined(__CUDACC__)
+{
+    const unsigned long long thread = ((unsigned long long)blockIdx.x * blockDim.x) + threadIdx.x;
+    rank_graph_device_cut<0u>(&launch, &launch.room[thread * RANK_GRAPH_THREAD_MASSES * launch.limbs]);
+}
+#endif
+
+// the cut of each count of RANK_MASS_WIDTHS, each thread's masses in its own local array
+#if defined(__CUDACC__)
+#define RANK_GRAPH_CUT_KERNEL(limbs_)                                                                                  \
+    PLATFORM_DEVICE_KERNEL(rank_graph_cut_kernel_##limbs_, RankGraphCutLaunch launch)                                  \
+    {                                                                                                                  \
+        unsigned int thread_room[RANK_GRAPH_THREAD_MASSES * limbs_##u];                                                \
+        rank_graph_device_cut<limbs_##u>(&launch, thread_room);                                                        \
+    }
+#else
+#define RANK_GRAPH_CUT_KERNEL(limbs_) PLATFORM_DEVICE_KERNEL(rank_graph_cut_kernel_##limbs_, RankGraphCutLaunch launch)
+#endif
+RANK_MASS_WIDTHS(RANK_GRAPH_CUT_KERNEL)
+
+// the cut kernel of the launch's count of limbs over `blocks` blocks
+#define RANK_GRAPH_CUT_CASE(limbs_)                                                                                    \
+    case limbs_##u:                                                                                                    \
+        return PLATFORM_DEVICE_LAUNCH(rank_graph_cut_kernel_##limbs_, blocks, RANK_GRAPH_CUT_THREADS, 0u, launch);
+static int rank_graph_cut_launched(unsigned int blocks, RankGraphCutLaunch launch)
+{
+    switch (launch.limbs)
+    {
+        RANK_MASS_WIDTHS(RANK_GRAPH_CUT_CASE)
+    default:
+        return PLATFORM_DEVICE_LAUNCH(rank_graph_cut_kernel_0, blocks, RANK_GRAPH_CUT_THREADS, 0u, launch);
+    }
+}
+
+#if defined(__CUDACC__)
+// 1 where edit `step` fits site `site` of the graph, as the host's edit of its kind tests it before it settles
+__device__ static int rank_graph_device_fits(const RankGraphCompact *graph, const RankGraphStep *step,
+                                             unsigned int site)
+{
+    if (step->kind == RANK_GRAPH_ADD)
+    {
+        return (graph->hydrogens[site] != 0u) && ((graph->atoms + step->group_atoms) <= RANK_GRAPH_ATOMS) &&
+               ((graph->bonds + step->group_bonds + 1u) <= RANK_GRAPH_BONDS);
+    }
+    if (step->kind == RANK_GRAPH_SATURATE)
+    {
+        return (graph->order[site] == 2u) || (graph->order[site] == 3u);
+    }
+    const unsigned int one = graph->end[site][0];
+    const unsigned int other = graph->end[site][1];
+    if (step->kind == RANK_GRAPH_UNSATURATE)
+    {
+        return (graph->order[site] == 1u) && (graph->hydrogens[one] != 0u) && (graph->hydrogens[other] != 0u) &&
+               !graph->aromatic[one] && !graph->aromatic[other];
+    }
+    // a chain of the group's links that hangs on the site by a single bond and ends at an atom of one bond
+    if ((step->group_atoms == 0u) || (step->group_atoms > RANK_GRAPH_CHAIN))
+    {
+        return 0;
+    }
+    for (unsigned int at = graph->neighbor_first[site]; at < graph->neighbor_first[site + 1u]; at += 1u)
+    {
+        const unsigned int first_bond = graph->neighbor_bond[at];
+        unsigned int previous = site;
+        unsigned int atom = (graph->end[first_bond][0] == site) ? graph->end[first_bond][1] : graph->end[first_bond][0];
+        int matched = graph->order[first_bond] == 1u;
+        for (unsigned int link = 0u; matched && (link < step->group_atoms); link += 1u)
+        {
+            const unsigned int degree = graph->neighbor_first[atom + 1u] - graph->neighbor_first[atom];
+            const int last = (link + 1u) == step->group_atoms;
+            matched = (graph->element[atom] == step->link_element[link]) &&
+                      (graph->hydrogens[atom] == step->link_hydrogens[link]) && (graph->charge[atom] == 0) &&
+                      !graph->aromatic[atom] && (degree == (last ? 1u : 2u));
+            if (!matched || last)
+            {
+                continue;
+            }
+            unsigned int next = RANK_ABSENT;
+            for (unsigned int walk = graph->neighbor_first[atom]; walk < graph->neighbor_first[atom + 1u]; walk += 1u)
+            {
+                const unsigned int bond = graph->neighbor_bond[walk];
+                const unsigned int far = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
+                next = ((far != previous) && (graph->order[bond] == 1u)) ? far : next;
+            }
+            matched = next != RANK_ABSENT;
+            previous = atom;
+            atom = next;
+        }
+        if (matched)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// The atoms whose hydrogen an edit takes: the site of a group put on, and both ends of a bond that rises. The count
+// of them, 0 to 2
+__device__ static unsigned int rank_graph_device_taking(const RankGraphCompact *graph, const RankGraphStep *step,
+                                                        unsigned int site, unsigned int *atom)
+{
+    atom[0] = (step->kind == RANK_GRAPH_ADD) ? site : graph->end[site][0];
+    atom[1] = graph->end[site][1];
+    return (step->kind == RANK_GRAPH_ADD) ? 1u : ((step->kind == RANK_GRAPH_UNSATURATE) ? 2u : 0u);
+}
+
+// a site's score: an atom's own, and the greater of a bond's two ends
+__device__ static int rank_graph_device_site_score(const RankGraphCompact *graph, const int *score,
+                                                   const RankGraphStep *step, unsigned int site)
+{
+    if ((step->kind == RANK_GRAPH_ADD) || (step->kind == RANK_GRAPH_REMOVE))
+    {
+        return score[site];
+    }
+    const int one = score[graph->end[site][0]];
+    const int other = score[graph->end[site][1]];
+    return (one > other) ? one : other;
+}
+
+// 1 where pair `index` of the block's edit pairs fits, and the pair with its score into *pair. Both edits fit their
+// sites, the pair is in one order only, the second edit does not undo the first, and each atom that both take a
+// hydrogen from has two
+__device__ static int rank_graph_device_paired(const RankGraphCompact *graph, const RankGraphStep *steps,
+                                               const unsigned char (*fit)[RANK_GRAPH_BONDS], const int *score,
+                                               const unsigned char (*edit_pair)[2], const unsigned int *pair_first,
+                                               unsigned int edit_pairs, unsigned int index, RankGraphPair *pair)
+{
+    unsigned int at = 0u;
+    while (((at + 1u) < edit_pairs) && (pair_first[at + 1u] <= index))
+    {
+        at += 1u;
+    }
+    const unsigned int first = edit_pair[at][0];
+    const unsigned int second = edit_pair[at][1];
+    const RankGraphStep *const one = &steps[first];
+    const RankGraphStep *const other = &steps[second];
+    const unsigned int other_sites = (other->kind <= RANK_GRAPH_REMOVE) ? graph->atoms : graph->bonds;
+    const unsigned int inside = index - pair_first[at];
+    const unsigned int one_site = inside / other_sites;
+    const unsigned int other_site = inside % other_sites;
+    if (!fit[first][one_site] || !fit[second][other_site] || ((first == second) && (one_site > other_site)) ||
+        ((one->inverse == second) && (one_site == other_site)))
+    {
+        return 0;
+    }
+    // the same edit twice at one site: a second group on an atom of two hydrogens, or a triple bond that falls twice
+    if ((first == second) && (one_site == other_site) && (one->kind != RANK_GRAPH_ADD) &&
+        !((one->kind == RANK_GRAPH_SATURATE) && (graph->order[one_site] == 3u)))
+    {
+        return 0;
+    }
+    unsigned int one_atom[2];
+    unsigned int other_atom[2];
+    const unsigned int one_count = rank_graph_device_taking(graph, one, one_site, one_atom);
+    const unsigned int other_count = rank_graph_device_taking(graph, other, other_site, other_atom);
+    for (unsigned int left = 0u; left < one_count; left += 1u)
+    {
+        for (unsigned int right = 0u; right < other_count; right += 1u)
+        {
+            if ((one_atom[left] == other_atom[right]) && (graph->hydrogens[one_atom[left]] < 2u))
+            {
+                return 0;
+            }
+        }
+    }
+    const int sum = rank_graph_device_site_score(graph, score, one, one_site) +
+                    rank_graph_device_site_score(graph, score, other, other_site);
+    // the edit numbers are below RANK_GRAPH_EDITS and the sites below RANK_GRAPH_BONDS, inside their fields
+    pair->edit[0] = (unsigned char)first;
+    pair->edit[1] = (unsigned char)second;
+    pair->site[0] = (unsigned short)one_site;
+    pair->site[1] = (unsigned short)other_site;
+    pair->score = sum;
+    return 1;
+}
+
+// The count of the block's pairs that fit with a score of at least `least`. Each thread of the block calls it
+__device__ static unsigned int rank_graph_device_at_least(const RankGraphCompact *graph, const RankGraphStep *steps,
+                                                          const unsigned char (*fit)[RANK_GRAPH_BONDS],
+                                                          const int *score, const unsigned char (*edit_pair)[2],
+                                                          const unsigned int *pair_first, unsigned int edit_pairs,
+                                                          int least, unsigned int *counted)
+{
+    if (threadIdx.x == 0u)
+    {
+        *counted = 0u;
+    }
+    __syncthreads();
+    const unsigned int total = pair_first[edit_pairs];
+    RankGraphPair pair;
+    for (unsigned int index = threadIdx.x; index < total; index += blockDim.x)
+    {
+        if (rank_graph_device_paired(graph, steps, fit, score, edit_pair, pair_first, edit_pairs, index, &pair) &&
+            (pair.score >= least))
+        {
+            atomicAdd(counted, 1u);
+        }
+    }
+    __syncthreads();
+    const unsigned int count = *counted;
+    __syncthreads();
+    return count;
+}
+
+// The place of this thread's flag among the flags of the block before it, and the block's count of flags into
+// *count. Each thread of the block calls it
+__device__ static unsigned int rank_graph_device_place(int flag, unsigned int *warp_count, unsigned int *count)
+{
+    const unsigned int lane = threadIdx.x % 32u;
+    const unsigned int warp = threadIdx.x / 32u;
+    const unsigned int ballot = __ballot_sync(0xFFFFFFFFu, flag);
+    if (lane == 0u)
+    {
+        warp_count[warp] = (unsigned int)__popc(ballot);
+    }
+    __syncthreads();
+    unsigned int before = 0u;
+    unsigned int total = 0u;
+    for (unsigned int other = 0u; other < (blockDim.x / 32u); other += 1u)
+    {
+        before += (other < warp) ? warp_count[other] : 0u;
+        total += warp_count[other];
+    }
+    __syncthreads();
+    *count = total;
+    return before + (unsigned int)__popc(ballot & ((1u << lane) - 1u));
+}
+#endif
+
+// The pairs of edits of each neighbor, one block a neighbor. Each pair of edits whose two differences sum inside the
+// query's range of Δ, at each two sites that they fit. Each takes the sum of its two sites' scores, a whole number.
+// The threshold is the highest score that RANK_GRAPH_PAIRS pairs reach or pass, by a halving search between the
+// lowest and the highest score. The pairs above it go into the neighbor's record, then those of it, each in the
+// order of the pairs, to RANK_GRAPH_PAIRS
+PLATFORM_DEVICE_KERNEL(rank_graph_pair_kernel, const RankGraphCompact *graphs, const RankGraphJob *jobs,
+                       unsigned int job_count, const RankGraphStep *step_table, RankGraphVoted *voted)
+#if defined(__CUDACC__)
+{
+    __shared__ RankGraphStep steps[RANK_GRAPH_EDITS];
+    __shared__ unsigned char fit[RANK_GRAPH_EDITS][RANK_GRAPH_BONDS];
+    __shared__ int score[RANK_GRAPH_ATOMS];
+    __shared__ unsigned char edit_pair[RANK_GRAPH_EDIT_PAIRS][2];
+    __shared__ unsigned int pair_first[RANK_GRAPH_EDIT_PAIRS + 1u];
+    __shared__ unsigned int edit_pairs;
+    __shared__ int lowest;
+    __shared__ int highest;
+    __shared__ unsigned int counted;
+    __shared__ unsigned int warp_count[RANK_GRAPH_PAIR_THREADS / 32u];
+    for (unsigned int at = threadIdx.x; at < RANK_GRAPH_EDITS; at += blockDim.x)
+    {
+        steps[at] = step_table[at];
+    }
+    for (unsigned int each = blockIdx.x; each < job_count; each += gridDim.x)
+    {
+        const RankGraphJob job = jobs[each];
+        RankGraphVoted *const out = &voted[each];
+        __syncthreads();
+        if (!job.read || out->full)
+        {
+            if (threadIdx.x == 0u)
+            {
+                out->pairs = 0u;
+            }
+            continue;
+        }
+        const RankGraphCompact *const graph = &graphs[each];
+        for (unsigned int atom = threadIdx.x; atom < graph->atoms; atom += blockDim.x)
+        {
+            score[atom] = ((int)RANK_GRAPH_DECOYS * (int)out->votes[atom]) - (int)out->decoy[atom];
+        }
+        for (unsigned int at = threadIdx.x; at < (RANK_GRAPH_EDITS * RANK_GRAPH_BONDS); at += blockDim.x)
+        {
+            const unsigned int edit = at / RANK_GRAPH_BONDS;
+            const unsigned int site = at % RANK_GRAPH_BONDS;
+            const unsigned int sites = (steps[edit].kind <= RANK_GRAPH_REMOVE) ? graph->atoms : graph->bonds;
+            fit[edit][site] = (site < sites) ? (unsigned char)rank_graph_device_fits(graph, &steps[edit], site) : 0u;
+        }
+        if (threadIdx.x == 0u)
+        {
+            lowest = INT_MAX;
+            highest = INT_MIN;
+            // the pairs of edits, at most one of them a chain taken off, whose sum is inside the range
+            unsigned int count = 0u;
+            unsigned int total = 0u;
+            unsigned int pair_number = 0u;
+            for (unsigned int first = 0u; first < RANK_GRAPH_EDITS; first += 1u)
+            {
+                for (unsigned int second = first; second < RANK_GRAPH_EDITS; second += 1u)
+                {
+                    const int inside = ((job.pair_inside[pair_number / 64u] >> (pair_number % 64u)) & 1ULL) != 0ULL;
+                    pair_number += 1u;
+                    const int fits = inside && !((steps[first].kind == RANK_GRAPH_REMOVE) &&
+                                                 (steps[second].kind == RANK_GRAPH_REMOVE));
+                    if (!fits)
+                    {
+                        continue;
+                    }
+                    const unsigned int first_sites =
+                        (steps[first].kind <= RANK_GRAPH_REMOVE) ? graph->atoms : graph->bonds;
+                    const unsigned int second_sites =
+                        (steps[second].kind <= RANK_GRAPH_REMOVE) ? graph->atoms : graph->bonds;
+                    // the edit numbers are below RANK_GRAPH_EDITS, inside a byte
+                    edit_pair[count][0] = (unsigned char)first;
+                    edit_pair[count][1] = (unsigned char)second;
+                    pair_first[count] = total;
+                    total += first_sites * second_sites;
+                    count += 1u;
+                }
+            }
+            pair_first[count] = total;
+            edit_pairs = count;
+        }
+        __syncthreads();
+        const unsigned int total = pair_first[edit_pairs];
+        RankGraphPair pair;
+        for (unsigned int index = threadIdx.x; index < total; index += blockDim.x)
+        {
+            if (rank_graph_device_paired(graph, steps, fit, score, edit_pair, pair_first, edit_pairs, index, &pair))
+            {
+                atomicMin(&lowest, pair.score);
+                atomicMax(&highest, pair.score);
+            }
+        }
+        __syncthreads();
+        // The highest threshold that RANK_GRAPH_PAIRS pairs reach, or the lowest score where fewer pairs fit. Each
+        // thread runs the same search on the same counts
+        int low = lowest;
+        int high = (highest >= lowest) ? highest : lowest;
+        while (low < high)
+        {
+            const int middle = low + ((high - low + 1) / 2);
+            const unsigned int reach = rank_graph_device_at_least(graph, steps, fit, score, edit_pair, pair_first,
+                                                                  edit_pairs, middle, &counted);
+            low = (reach >= RANK_GRAPH_PAIRS) ? middle : low;
+            high = (reach >= RANK_GRAPH_PAIRS) ? high : (middle - 1);
+        }
+        const int threshold = low;
+        // the pairs above the threshold, then those of it, each in the order of the pairs
+        unsigned int kept = 0u;
+        for (unsigned int pass = 0u; pass < 2u; pass += 1u)
+        {
+            for (unsigned int base = 0u; base < total; base += blockDim.x)
+            {
+                const unsigned int index = base + threadIdx.x;
+                const int fits = (index < total) && rank_graph_device_paired(graph, steps, fit, score, edit_pair,
+                                                                             pair_first, edit_pairs, index, &pair);
+                const int flag = fits && ((pass == 0u) ? (pair.score > threshold) : (pair.score == threshold));
+                unsigned int count = 0u;
+                const unsigned int place = kept + rank_graph_device_place(flag, warp_count, &count);
+                if (flag && (place < RANK_GRAPH_PAIRS))
+                {
+                    out->pair[place] = pair;
+                }
+                kept += count;
+            }
+        }
+        if (threadIdx.x == 0u)
+        {
+            out->pairs = (kept < RANK_GRAPH_PAIRS) ? kept : RANK_GRAPH_PAIRS;
+        }
+    }
+}
+#endif
+
+// the limbs of the masses of the bins that rank_graph_bin_order reads
+static unsigned int s_rank_graph_limbs;
+
+// the order of two bins by their low end, then by their peak, for memor.sort
+static int rank_graph_bin_order(const void *left, const void *right)
+{
+    const unsigned int *const one = (const unsigned int *)left;
+    const unsigned int *const other = (const unsigned int *)right;
+    const int low = rank_mass_compare(&one[RANK_GRAPH_BIN_LOW], &other[RANK_GRAPH_BIN_LOW], s_rank_graph_limbs);
+    if (low != 0)
+    {
+        return low;
+    }
+    const unsigned int one_peak = one[RANK_GRAPH_BIN_PEAK];
+    const unsigned int other_peak = other[RANK_GRAPH_BIN_PEAK];
+    return (one_peak < other_peak) ? -1 : ((one_peak > other_peak) ? 1 : 0);
+}
+
+// a neighbor's graph as the cut reads it
+static void rank_graph_compacted(const RankGraph *graph, RankGraphCompact *compact)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = compact, .bytes = sizeof(*compact), .val = 0);
+    compact->atoms = graph->atoms;
+    compact->bonds = graph->bonds;
+    for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+    {
+        // an atom's number is below RANK_GRAPH_ATOMS, 256, inside a byte
+        compact->end[bond][0] = (unsigned char)graph->end[bond][0];
+        compact->end[bond][1] = (unsigned char)graph->end[bond][1];
+        compact->breaks[bond] = (graph->energy[bond] != 0u) ? 1u : 0u;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = compact->order, .src = graph->order, .bytes = graph->bonds);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = compact->element, .src = graph->element, .bytes = graph->atoms);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = compact->hydrogens, .src = graph->hydrogens, .bytes = graph->atoms);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = compact->charge, .src = graph->charge, .bytes = graph->atoms);
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = compact->aromatic, .src = graph->aromatic, .bytes = graph->atoms);
+    for (unsigned int at = 0u; at <= graph->atoms; at += 1u)
+    {
+        // a place of the bond list is below 2 RANK_GRAPH_BONDS, inside unsigned short
+        compact->neighbor_first[at] = (unsigned short)graph->neighbor_first[at];
+    }
+    for (unsigned int at = 0u; at < (2u * graph->bonds); at += 1u)
+    {
+        // a bond's number is below RANK_GRAPH_BONDS, inside unsigned short
+        compact->neighbor_bond[at] = (unsigned short)graph->neighbor_bond[at];
+    }
+}
+
+// Each edit of the table as the pairs read it. An edit that puts a group on and the edit that takes the same group off
+// undo each other, as a bond that falls and one that rises do
+static void rank_graph_steps_built(RankGraphStep *steps)
+{
+    for (unsigned int edit = 0u; edit < RANK_GRAPH_EDITS; edit += 1u)
+    {
+        const RankGraphEdit *const entry = &s_rank_graph_edit[edit];
+        RankGraphStep *const step = &steps[edit];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = step, .bytes = sizeof(*step), .val = 0);
+        step->kind = entry->kind;
+        step->inverse = RANK_GRAPH_EDITS;
+        for (unsigned int other = 0u; other < RANK_GRAPH_EDITS; other += 1u)
+        {
+            const RankGraphEdit *const pair = &s_rank_graph_edit[other];
+            const int groups = (entry->group != NULL) && (pair->group != NULL) &&
+                               EMBED_CALL(cellul.eq, CatenaFinitaCfg, .src = entry->group,
+                                          .cap = PLATFORM_TEXT_TO_TERMINATOR, .other = pair->group);
+            const int opposite = (entry->kind == (pair->kind ^ 1u)) && ((entry->group == NULL) || groups);
+            step->inverse = opposite ? other : step->inverse;
+        }
+        if (entry->group == NULL)
+        {
+            continue;
+        }
+        const unsigned int length = (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry->group,
+                                                             .cap = PLATFORM_TEXT_TO_TERMINATOR);
+        if (rank_graph_read(&s_rank_graph_group, entry->group, length) != RANK_GRAPH_READ)
+        {
+            step->kind = RANK_GRAPH_REMOVE;
+            continue;
+        }
+        step->group_atoms = s_rank_graph_group.atoms;
+        step->group_bonds = s_rank_graph_group.bonds;
+        const int chain = (entry->kind == RANK_GRAPH_REMOVE) && (s_rank_graph_group.atoms <= RANK_GRAPH_CHAIN);
+        step->group_atoms = ((entry->kind == RANK_GRAPH_REMOVE) && !chain) ? 0u : step->group_atoms;
+        for (unsigned int link = 0u; chain && (link < s_rank_graph_group.atoms); link += 1u)
+        {
+            step->link_element[link] = s_rank_graph_group.element[link];
+            step->link_hydrogens[link] = s_rank_graph_group.hydrogens[link] - ((link == 0u) ? 1u : 0u);
+        }
+    }
+}
+
+// The masses that the cut reads, each of `limbs` limbs: the mass of hydrogen, then each atom's mass with its
+// hydrogens, by its element and its count of hydrogens. The room holds one mass
+static void rank_graph_masses_built(const long long *element_mass, unsigned int *masses, unsigned int *room,
+                                    unsigned int limbs)
+{
+    rank_mass_of(element_mass[RANK_GRAPH_HYDROGEN], masses, limbs);
+    for (unsigned int element = 0u; element < RANK_GRAPH_ELEMENTS; element += 1u)
+    {
+        rank_mass_of(element_mass[element], room, limbs);
+        for (unsigned int hydrogens = 0u; hydrogens < RANK_GRAPH_HYDROGEN_KINDS; hydrogens += 1u)
+        {
+            unsigned int *const out = &masses[(1u + (element * RANK_GRAPH_HYDROGEN_KINDS) + hydrogens) * limbs];
+            rank_mass_times(masses, (long long)hydrogens, out, limbs);
+            rank_mass_sum(out, room, out, limbs);
+        }
+    }
+}
+
+// The shift of each copy of the peaks, its count of daltons times the mass of carbon over 12, each of `limbs` limbs.
+// 0 where the mass of carbon is not a whole count of twelfths. The room holds three masses
+static int rank_graph_shifts_built(const long long *element_mass, unsigned int *shifts, unsigned int *room,
+                                   unsigned int limbs)
+{
+    unsigned int *const carbon = room;
+    unsigned int *const dalton = &room[limbs];
+    unsigned int *const back = &room[2u * limbs];
+    rank_mass_of(element_mass[RANK_GRAPH_CARBON], carbon, limbs);
+    rank_mass_quotient(carbon, RANK_GRAPH_CARBON_DALTONS, 0, dalton, limbs);
+    for (unsigned int copy = 0u; copy < RANK_GRAPH_COPIES; copy += 1u)
+    {
+        rank_mass_times(dalton, s_rank_graph_shift_dalton[copy], &shifts[copy * limbs], limbs);
+    }
+    rank_mass_times(dalton, RANK_GRAPH_CARBON_DALTONS, back, limbs);
+    return rank_mass_compare(carbon, back, limbs) == 0;
+}
+
+// the device's cells of the cut, each taken once at its bound
+typedef struct
+{
+    RankGraphCompact *graphs;
+    size_t graphs_room;
+    RankGraphJob *jobs;
+    size_t jobs_room;
+    RankGraphQuery *queries;
+    size_t queries_room;
+    unsigned int *stayed_bins;
+    size_t stayed_bins_room;
+    unsigned int *moved_bins;
+    size_t moved_bins_room;
+    unsigned int *widest;
+    size_t widest_room;
+    unsigned int *whole_masses;
+    size_t whole_masses_room;
+    unsigned int *masses;
+    size_t masses_room;
+    unsigned int *thread_masses;
+    size_t thread_masses_room;
+    unsigned long long *allowed;
+    size_t allowed_room;
+    unsigned int *explained;
+    size_t explained_room;
+    RankGraphVoted *voted;
+    size_t voted_room;
+    RankGraphStep *steps;
+    size_t steps_room;
+} RankGraphCutDevice;
+
+// The bins of one query, from bin_first of the two cells of bins, and its widest range of each kind. A bin of each lit
+// peak of each copy: the stayed bin is the peak's range and the copy's shift, and the moved bin is that less the
+// query's mass range. Each kind's bins then in low order
+static void rank_graph_query_binned(const RankGraphNeighbor *one, const unsigned int *shifts, RankGraphQuery *record,
+                                    unsigned int *stayed_bins, unsigned int *moved_bins, unsigned int *widest,
+                                    unsigned int *bin_room, unsigned int *room)
+{
+    const unsigned int limbs = one->mass_limbs;
+    const unsigned int bin_words = RANK_GRAPH_BIN_WORDS(limbs);
+    unsigned int *const kind_bins[2] = {stayed_bins, moved_bins};
+    rank_mass_of(0LL, &widest[RANK_GRAPH_STAYED * limbs], limbs);
+    rank_mass_of(0LL, &widest[RANK_GRAPH_MOVED * limbs], limbs);
+    for (unsigned int room_at = 0u; room_at < record->rooms; room_at += 1u)
+    {
+        const unsigned int peak = room_at % one->peaks;
+        const unsigned int *const peak_low = &one->peak_low[peak * limbs];
+        const unsigned int *const peak_high = &one->peak_high[peak * limbs];
+        if (!one->peak_lit[peak] || (rank_mass_compare(peak_low, peak_high, limbs) > 0))
+        {
+            continue;
+        }
+        const unsigned int *const shift = &shifts[(room_at / one->peaks) * limbs];
+        unsigned int *const stayed = &stayed_bins[record->bins * bin_words];
+        unsigned int *const moved = &moved_bins[record->bins * bin_words];
+        stayed[RANK_GRAPH_BIN_PEAK] = room_at;
+        moved[RANK_GRAPH_BIN_PEAK] = room_at;
+        rank_mass_sum(peak_low, shift, &stayed[RANK_GRAPH_BIN_LOW], limbs);
+        rank_mass_sum(peak_high, shift, &stayed[RANK_GRAPH_BIN_LOW + limbs], limbs);
+        rank_mass_difference(&stayed[RANK_GRAPH_BIN_LOW], one->mass_high, &moved[RANK_GRAPH_BIN_LOW], limbs);
+        rank_mass_difference(&stayed[RANK_GRAPH_BIN_LOW + limbs], one->mass_low, &moved[RANK_GRAPH_BIN_LOW + limbs],
+                             limbs);
+        record->bins += 1u;
+        for (unsigned int kind = 0u; kind < 2u; kind += 1u)
+        {
+            const unsigned int *const bin = (kind == RANK_GRAPH_MOVED) ? moved : stayed;
+            unsigned int *const kind_widest = &widest[kind * limbs];
+            rank_mass_difference(&bin[RANK_GRAPH_BIN_LOW + limbs], &bin[RANK_GRAPH_BIN_LOW], room, limbs);
+            rank_mass_larger(kind_widest, room, kind_widest, limbs);
+        }
+    }
+    s_rank_graph_limbs = limbs;
+    for (unsigned int kind = 0u; kind < 2u; kind += 1u)
+    {
+        EMBED_CALL(memor.sort, MemoriaCfg, .dst = kind_bins[kind], .bytes = bin_words * sizeof(unsigned int),
+                   .scratch = bin_room, .count = record->bins, .order = rank_graph_bin_order);
+    }
+}
+
+// 1 in the job's pair_inside for each pair of edits, one order of each, whose two differences of mass and the whole
+// mass sum inside the query's range. The room holds one mass
+static void rank_graph_pairs_inside(const RankGraphNeighbor *one, const unsigned int *whole, const unsigned int *deltas,
+                                    const unsigned char *delta_read, RankGraphJob *record, unsigned int *room)
+{
+    const unsigned int limbs = one->mass_limbs;
+    unsigned int pair_number = 0u;
+    for (unsigned int first = 0u; first < RANK_GRAPH_EDITS; first += 1u)
+    {
+        for (unsigned int second = first; second < RANK_GRAPH_EDITS; second += 1u)
+        {
+            rank_mass_sum(whole, &deltas[first * limbs], room, limbs);
+            rank_mass_sum(room, &deltas[second * limbs], room, limbs);
+            const int inside = delta_read[first] && delta_read[second] &&
+                               (rank_mass_compare(room, one->mass_low, limbs) >= 0) &&
+                               (rank_mass_compare(room, one->mass_high, limbs) <= 0);
+            record->pair_inside[pair_number / 64u] |= inside ? (1ULL << (pair_number % 64u)) : 0ULL;
+            pair_number += 1u;
+        }
+    }
+}
+
+int rank_graph_cut(SimResults *results, const RankGraphNeighbor *neighbor, RankGraphVoted *voted, unsigned int jobs,
+                   unsigned long long *microseconds, unsigned long long *pair_microseconds)
+{
+    const unsigned long long started = engine_clock_microseconds();
+    if (jobs == 0u)
+    {
+        return 1;
+    }
+    const unsigned int limbs = neighbor[0].mass_limbs;
+    const unsigned int bin_words = RANK_GRAPH_BIN_WORDS(limbs);
+    const long long *const element_mass = neighbor[0].element_mass;
+    unsigned int *const host_room = neighbor[0].mass_room;
+    // the queries, their bins, and the rooms of allowed atoms of each block: the most rooms of a query
+    unsigned int query_count = 0u;
+    unsigned long long bin_total = 0ULL;
+    unsigned int peaks_most = 0u;
+    for (unsigned int job = 0u; job < jobs; job += 1u)
+    {
+        const int opens = (job == 0u) || (voted[job].query != voted[job - 1u].query);
+        query_count += opens ? 1u : 0u;
+        bin_total += opens ? ((unsigned long long)neighbor[job].peaks * RANK_GRAPH_COPIES) : 0ULL;
+        peaks_most = (neighbor[job].peaks > peaks_most) ? neighbor[job].peaks : peaks_most;
+    }
+    const unsigned int blocks = (jobs < RANK_GRAPH_CUT_BLOCKS) ? jobs : RANK_GRAPH_CUT_BLOCKS;
+    const unsigned int rooms_most = peaks_most * RANK_GRAPH_COPIES;
+    const unsigned long long room_total = (unsigned long long)blocks * rooms_most;
+    const unsigned long long bin_cell_words = (bin_total + 1ULL) * bin_words;
+    const unsigned long long widest_words = ((2ULL * query_count) + 1ULL) * limbs;
+    const unsigned long long whole_words = ((unsigned long long)jobs + 1ULL) * limbs;
+    const unsigned long long mass_words = (unsigned long long)RANK_GRAPH_MASSES * limbs;
+    RankGraphCompact *const graphs = (RankGraphCompact *)rank_cell(jobs, sizeof(RankGraphCompact), 1);
+    RankGraphJob *const job_records = (RankGraphJob *)rank_cell(jobs, sizeof(RankGraphJob), 1);
+    RankGraphQuery *const queries = (RankGraphQuery *)rank_cell(query_count, sizeof(RankGraphQuery), 1);
+    unsigned int *const stayed_bins = (unsigned int *)rank_cell(bin_cell_words, sizeof(unsigned int), 1);
+    unsigned int *const moved_bins = (unsigned int *)rank_cell(bin_cell_words, sizeof(unsigned int), 1);
+    unsigned int *const bin_room = (unsigned int *)rank_cell(
+        (((unsigned long long)peaks_most * RANK_GRAPH_COPIES) + 1ULL) * bin_words, sizeof(unsigned int), 1);
+    unsigned int *const widest = (unsigned int *)rank_cell(widest_words, sizeof(unsigned int), 1);
+    unsigned int *const whole_masses = (unsigned int *)rank_cell(whole_words, sizeof(unsigned int), 1);
+    unsigned int *const masses = (unsigned int *)rank_cell(mass_words, sizeof(unsigned int), 1);
+    unsigned int *const deltas =
+        (unsigned int *)rank_cell(((unsigned long long)RANK_GRAPH_EDITS + 1ULL) * limbs, sizeof(unsigned int), 1);
+    unsigned int *const shifts =
+        (unsigned int *)rank_cell(((unsigned long long)RANK_GRAPH_COPIES + 1ULL) * limbs, sizeof(unsigned int), 1);
+    if (rank_cells_refused(results))
+    {
+        return 0;
+    }
+    // the cells given back as the cut ends, the newest first
+    void *const host_cells[] = {shifts,     deltas,      masses,  whole_masses, widest, bin_room,
+                                moved_bins, stayed_bins, queries, job_records,  graphs};
+    // the masses of the atoms, the differences of the edits, and the shifts of the copies of the peaks
+    rank_graph_masses_built(element_mass, masses, host_room, limbs);
+    unsigned char delta_read[RANK_GRAPH_EDITS];
+    for (unsigned int edit = 0u; edit < RANK_GRAPH_EDITS; edit += 1u)
+    {
+        delta_read[edit] = (unsigned char)rank_graph_delta(&s_rank_graph_edit[edit], element_mass,
+                                                           &deltas[edit * limbs], host_room, limbs);
+    }
+    int ok = rank_graph_shifts_built(element_mass, shifts, host_room, limbs);
+    if (!ok)
+    {
+        mmgr_line_put(&results->line, "  graph: the mass of carbon is not a whole count of twelfths");
+        rank_line_end(results);
+    }
+    // each neighbor's graph read, and each query's bins in low order
+    unsigned int query = 0u;
+    unsigned long long bin_first = 0ULL;
+    for (unsigned int job = 0u; ok && (job < jobs); job += 1u)
+    {
+        const RankGraphNeighbor *const one = &neighbor[job];
+        if ((job == 0u) || (voted[job].query != voted[job - 1u].query))
+        {
+            query = (job == 0u) ? 0u : (query + 1u);
+            RankGraphQuery *const record = &queries[query];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
+            record->bin_first = bin_first;
+            record->peaks = one->peaks;
+            record->rooms = one->peaks * RANK_GRAPH_COPIES;
+            record->charge = one->charge;
+            rank_graph_query_binned(one, shifts, record, &stayed_bins[bin_first * bin_words],
+                                    &moved_bins[bin_first * bin_words], &widest[2ULL * query * limbs], bin_room,
+                                    host_room);
+            bin_first += record->bins;
+        }
+        RankGraphJob *const record = &job_records[job];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = record, .bytes = sizeof(*record), .val = 0);
+        record->query = query;
+        record->read = rank_graph_read(&s_rank_graph_neighbor, one->smiles, one->smiles_length) == RANK_GRAPH_READ;
+        voted[job].read = (unsigned int)record->read;
+        if (record->read)
+        {
+            unsigned int *const whole = &whole_masses[(unsigned long long)job * limbs];
+            rank_graph_compacted(&s_rank_graph_neighbor, &graphs[job]);
+            rank_graph_mass(&s_rank_graph_neighbor, element_mass, whole, host_room, limbs);
+            rank_graph_pairs_inside(one, whole, deltas, delta_read, record, host_room);
+        }
+    }
+    // the device's cells, the records crossed in, the cut and the pairs, and the votes and pairs crossed out
+    RankGraphStep steps[RANK_GRAPH_EDITS];
+    rank_graph_steps_built(steps);
+    RankGraphCutDevice device;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &device, .bytes = sizeof(device), .val = 0);
+    const size_t bin_bytes = (size_t)bin_cell_words * sizeof(unsigned int);
+    const size_t widest_bytes = (size_t)widest_words * sizeof(unsigned int);
+    const size_t whole_bytes = (size_t)whole_words * sizeof(unsigned int);
+    const size_t mass_bytes = (size_t)mass_words * sizeof(unsigned int);
+    const size_t thread_bytes =
+        (size_t)blocks * RANK_GRAPH_CUT_THREADS * RANK_GRAPH_THREAD_MASSES * limbs * sizeof(unsigned int);
+    const size_t voted_bytes = (size_t)jobs * sizeof(RankGraphVoted);
+    ok = ok &&
+         rank_device_taken((void **)&device.graphs, &device.graphs_room, (size_t)jobs * sizeof(RankGraphCompact)) &&
+         rank_device_taken((void **)&device.jobs, &device.jobs_room, (size_t)jobs * sizeof(RankGraphJob)) &&
+         rank_device_taken((void **)&device.queries, &device.queries_room,
+                           (size_t)query_count * sizeof(RankGraphQuery)) &&
+         rank_device_taken((void **)&device.stayed_bins, &device.stayed_bins_room, bin_bytes) &&
+         rank_device_taken((void **)&device.moved_bins, &device.moved_bins_room, bin_bytes) &&
+         rank_device_taken((void **)&device.widest, &device.widest_room, widest_bytes) &&
+         rank_device_taken((void **)&device.whole_masses, &device.whole_masses_room, whole_bytes) &&
+         rank_device_taken((void **)&device.masses, &device.masses_room, mass_bytes) &&
+         ((limbs <= RANK_MASS_WIDTH_MOST) ||
+          rank_device_taken((void **)&device.thread_masses, &device.thread_masses_room, thread_bytes)) &&
+         rank_device_taken((void **)&device.allowed, &device.allowed_room,
+                           (size_t)(room_total + 1ULL) * RANK_GRAPH_WORDS * sizeof(unsigned long long)) &&
+         rank_device_taken((void **)&device.explained, &device.explained_room,
+                           (size_t)(room_total + 1ULL) * sizeof(unsigned int)) &&
+         rank_device_taken((void **)&device.voted, &device.voted_room, voted_bytes) &&
+         rank_device_taken((void **)&device.steps, &device.steps_room, sizeof(steps));
+    ok = ok && platform_device_crossed_into(device.steps, steps, sizeof(steps)) &&
+         platform_device_crossed_into(device.graphs, graphs, (size_t)jobs * sizeof(RankGraphCompact)) &&
+         platform_device_crossed_into(device.jobs, job_records, (size_t)jobs * sizeof(RankGraphJob)) &&
+         platform_device_crossed_into(device.queries, queries, (size_t)query_count * sizeof(RankGraphQuery)) &&
+         platform_device_crossed_into(device.stayed_bins, stayed_bins, bin_bytes) &&
+         platform_device_crossed_into(device.moved_bins, moved_bins, bin_bytes) &&
+         platform_device_crossed_into(device.widest, widest, widest_bytes) &&
+         platform_device_crossed_into(device.whole_masses, whole_masses, whole_bytes) &&
+         platform_device_crossed_into(device.masses, masses, mass_bytes) &&
+         platform_device_crossed_into(device.voted, voted, voted_bytes);
+    const RankGraphCutLaunch launch = {device.graphs,
+                                       device.jobs,
+                                       jobs,
+                                       limbs,
+                                       rooms_most,
+                                       device.queries,
+                                       device.stayed_bins,
+                                       device.moved_bins,
+                                       device.widest,
+                                       device.whole_masses,
+                                       device.masses,
+                                       device.thread_masses,
+                                       device.allowed,
+                                       device.explained,
+                                       device.voted};
+    ok = ok && rank_graph_cut_launched(blocks, launch);
+    ok = ok && platform_device_waited();
+    const unsigned long long pair_started = engine_clock_microseconds();
+    ok = ok &&
+         PLATFORM_DEVICE_LAUNCH(rank_graph_pair_kernel, blocks, RANK_GRAPH_PAIR_THREADS, 0u, device.graphs, device.jobs,
+                                jobs, device.steps, device.voted) &&
+         platform_device_waited() && platform_device_crossed_out(voted, device.voted, voted_bytes);
+    *pair_microseconds += engine_clock_microseconds() - pair_started;
+    void *const device_cells[] = {device.steps,         device.voted,       device.explained,    device.allowed,
+                                  device.thread_masses, device.masses,      device.whole_masses, device.widest,
+                                  device.moved_bins,    device.stayed_bins, device.queries,      device.jobs,
+                                  device.graphs};
+    for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(device_cells) / sizeof(device_cells[0])); cell += 1u)
+    {
+        platform_device_given(device_cells[cell], platform_place_g_program_owner);
+    }
+    for (unsigned int cell = 0u; cell < (unsigned int)(sizeof(host_cells) / sizeof(host_cells[0])); cell += 1u)
+    {
+        rank_cell_released(host_cells[cell]);
+    }
+    if (!ok)
+    {
+        mmgr_line_put(&results->line, "  graph: the cut failed on the device");
+        rank_line_end(results);
+    }
+    *microseconds += engine_clock_microseconds() - started;
+    return ok;
+}
+
+// ---- the edits ----
+
+// the bond between two atoms, RANK_ABSENT where none is
+static unsigned int rank_graph_bond_between(const RankGraph *graph, unsigned int one, unsigned int other)
+{
+    for (unsigned int at = graph->neighbor_first[one]; at < graph->neighbor_first[one + 1u]; at += 1u)
+    {
+        const unsigned int bond = graph->neighbor_bond[at];
+        if ((graph->end[bond][0] == other) || (graph->end[bond][1] == other))
+        {
+            return bond;
+        }
+    }
+    return RANK_ABSENT;
+}
+
+// The graph with a group put on atom `site` in place of one of its hydrogens. 0 where the site has no hydrogen or the
+// bounds do not hold
+static int rank_graph_added(const RankGraph *graph, unsigned int site, const RankGraph *group, RankGraph *out)
+{
+    if ((graph->hydrogens[site] == 0u) || ((graph->atoms + group->atoms) > RANK_GRAPH_ATOMS) ||
+        ((graph->bonds + group->bonds + 1u) > RANK_GRAPH_BONDS))
+    {
+        return 0;
+    }
+    *out = *graph;
+    out->hydrogens[site] -= 1u;
+    for (unsigned int atom = 0u; atom < group->atoms; atom += 1u)
+    {
+        // the group's hydrogens are its implicit ones: its first atom gives one to the bond to the site
+        const unsigned int hydrogens = group->hydrogens[atom] - ((atom == 0u) ? 1u : 0u);
+        (void)rank_graph_atom_added(out, group->element[atom], group->aromatic[atom], 1, hydrogens,
+                                    group->charge[atom]);
+    }
+    for (unsigned int bond = 0u; bond < group->bonds; bond += 1u)
+    {
+        (void)rank_graph_bond_added(out, graph->atoms + group->end[bond][0], graph->atoms + group->end[bond][1],
+                                    group->order[bond]);
+    }
+    (void)rank_graph_bond_added(out, site, graph->atoms, 1u);
+    out->bracket[site] = 1u;
+    return rank_graph_settled(out);
+}
+
+// The graph with the chain of `group` taken off atom `site`, a hydrogen in its place. The chain starts at a neighbor
+// of the site by a single bond, each atom of it matches the group's element and hydrogens, and it ends at an atom of
+// one bond. 0 where no such chain hangs on the site
+static int rank_graph_removed(const RankGraph *graph, unsigned int site, const RankGraph *group, RankGraph *out)
+{
+    for (unsigned int at = graph->neighbor_first[site]; at < graph->neighbor_first[site + 1u]; at += 1u)
+    {
+        const unsigned int first_bond = graph->neighbor_bond[at];
+        unsigned int previous = site;
+        unsigned int atom = (graph->end[first_bond][0] == site) ? graph->end[first_bond][1] : graph->end[first_bond][0];
+        unsigned char taken[RANK_GRAPH_ATOMS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = taken, .bytes = sizeof(taken), .val = 0);
+        int matched = graph->order[first_bond] == 1u;
+        for (unsigned int link = 0u; matched && (link < group->atoms); link += 1u)
+        {
+            const unsigned int degree = graph->neighbor_first[atom + 1u] - graph->neighbor_first[atom];
+            const unsigned int hydrogens = group->hydrogens[link] - ((link == 0u) ? 1u : 0u);
+            const int last = (link + 1u) == group->atoms;
+            matched = (graph->element[atom] == group->element[link]) && (graph->hydrogens[atom] == hydrogens) &&
+                      (graph->charge[atom] == 0) && !graph->aromatic[atom] && (degree == (last ? 1u : 2u));
+            taken[atom] = 1u;
+            if (!matched || last)
+            {
+                continue;
+            }
+            // the chain's next atom: the neighbor that is not the one before
+            unsigned int next = RANK_ABSENT;
+            for (unsigned int step = graph->neighbor_first[atom]; step < graph->neighbor_first[atom + 1u]; step += 1u)
+            {
+                const unsigned int bond = graph->neighbor_bond[step];
+                const unsigned int other = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
+                next = ((other != previous) && (graph->order[bond] == 1u)) ? other : next;
+            }
+            matched = next != RANK_ABSENT;
+            previous = atom;
+            atom = next;
+        }
+        if (!matched)
+        {
+            continue;
+        }
+        // the graph again without the chain's atoms, the site with one more hydrogen
+        unsigned int renamed[RANK_GRAPH_ATOMS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = out, .bytes = sizeof(*out), .val = 0);
+        for (unsigned int kept = 0u; kept < graph->atoms; kept += 1u)
+        {
+            renamed[kept] = RANK_ABSENT;
+            if (taken[kept])
+            {
+                continue;
+            }
+            renamed[kept] = out->atoms;
+            const unsigned int hydrogens = graph->hydrogens[kept] + ((kept == site) ? 1u : 0u);
+            (void)rank_graph_atom_added(out, graph->element[kept], graph->aromatic[kept], 1, hydrogens,
+                                        graph->charge[kept]);
+        }
+        for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+        {
+            const unsigned int one = renamed[graph->end[bond][0]];
+            const unsigned int other = renamed[graph->end[bond][1]];
+            if ((one != RANK_ABSENT) && (other != RANK_ABSENT))
+            {
+                (void)rank_graph_bond_added(out, one, other, graph->order[bond]);
+            }
+        }
+        return rank_graph_settled(out);
+    }
+    return 0;
+}
+
+// The graph with bond `bond` one order lower and a hydrogen more on each end (`rise` 0), or one order higher and a
+// hydrogen less on each end (`rise` 1). Aromatic bonds do not change. 0 where the bond does not allow it
+static int rank_graph_reordered(const RankGraph *graph, unsigned int bond, int rise, RankGraph *out)
+{
+    const unsigned int one = graph->end[bond][0];
+    const unsigned int other = graph->end[bond][1];
+    const unsigned int order = graph->order[bond];
+    const int fits = rise ? ((order == 1u) && (graph->hydrogens[one] != 0u) && (graph->hydrogens[other] != 0u) &&
+                             !graph->aromatic[one] && !graph->aromatic[other])
+                          : ((order == 2u) || (order == 3u));
+    if (!fits)
+    {
+        return 0;
+    }
+    *out = *graph;
+    // the order is 1 to 3, and so it fits a byte
+    out->order[bond] = (unsigned char)(rise ? (order + 1u) : (order - 1u));
+    out->hydrogens[one] = (unsigned char)(rise ? (graph->hydrogens[one] - 1u) : (graph->hydrogens[one] + 1u));
+    out->hydrogens[other] = (unsigned char)(rise ? (graph->hydrogens[other] - 1u) : (graph->hydrogens[other] + 1u));
+    out->bracket[one] = 1u;
+    out->bracket[other] = 1u;
+    return rank_graph_settled(out);
+}
+
+// the graph with edit `edit` of the table at `site`, its group read into `group`. 0 where the edit does not fit
+static int rank_graph_edited(const RankGraph *graph, unsigned int edit, unsigned int site, const RankGraph *group,
+                             RankGraph *out)
+{
+    const unsigned int kind = s_rank_graph_edit[edit].kind;
+    if (kind == RANK_GRAPH_ADD)
+    {
+        return rank_graph_added(graph, site, group, out);
+    }
+    if (kind == RANK_GRAPH_REMOVE)
+    {
+        return rank_graph_removed(graph, site, group, out);
+    }
+    return rank_graph_reordered(graph, site, kind == RANK_GRAPH_UNSATURATE, out);
+}
+
+// ---- the same graph ----
+
+// Each atom's color, refined over the joint field of two graphs until the count of colors stops rising. A color
+// starts as the atom's element, hydrogens, charge and aromatic mark. A step makes a new color of the old color and
+// the sorted (order, color) of the atom's bonds
+#define RANK_GRAPH_SIGNATURE (1u + RANK_GRAPH_DEGREE)
+
+static int rank_graph_pair_order(const void *left, const void *right)
+{
+    const unsigned int one = *(const unsigned int *)left;
+    const unsigned int other = *(const unsigned int *)right;
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
+typedef struct
+{
+    unsigned int value[RANK_GRAPH_SIGNATURE];
+    unsigned int atom;
+} RankGraphSignature;
+
+static RankGraphSignature s_rank_graph_signature[2u * RANK_GRAPH_ATOMS];
+static RankGraphSignature s_rank_graph_signature_room[2u * RANK_GRAPH_ATOMS];
+
+static int rank_graph_signature_order(const void *left, const void *right)
+{
+    const RankGraphSignature *const one = (const RankGraphSignature *)left;
+    const RankGraphSignature *const other = (const RankGraphSignature *)right;
+    for (unsigned int at = 0u; at < RANK_GRAPH_SIGNATURE; at += 1u)
+    {
+        if (one->value[at] != other->value[at])
+        {
+            return (one->value[at] < other->value[at]) ? -1 : 1;
+        }
+    }
+    return (one->atom < other->atom) ? -1 : ((one->atom > other->atom) ? 1 : 0);
+}
+
+static int rank_graph_signature_same(const RankGraphSignature *one, const RankGraphSignature *other)
+{
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = one->value, .other = other->value, .bytes = sizeof(one->value)) ==
+           0;
+}
+
+// the graph of joint atom `atom`, and its atom there
+static const RankGraph *rank_graph_side(const RankGraph *one, const RankGraph *other, unsigned int atom,
+                                        unsigned int *local)
+{
+    *local = (atom < one->atoms) ? atom : (atom - one->atoms);
+    return (atom < one->atoms) ? one : other;
+}
+
+// The joint colors of two graphs, refined. The answer is the count of colors
+static unsigned int rank_graph_colored(const RankGraph *one, const RankGraph *other, unsigned int *color)
+{
+    const unsigned int joint = one->atoms + other->atoms;
+    unsigned int colors = 0u;
+    for (unsigned int round = 0u; round <= joint; round += 1u)
+    {
+        for (unsigned int atom = 0u; atom < joint; atom += 1u)
+        {
+            unsigned int local = 0u;
+            const RankGraph *const graph = rank_graph_side(one, other, atom, &local);
+            RankGraphSignature *const signature = &s_rank_graph_signature[atom];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = signature->value, .bytes = sizeof(signature->value), .val = 0);
+            signature->atom = atom;
+            // the first round's color: element, hydrogens, charge and mark, each inside a byte
+            signature->value[0] = (round == 0u) ? ((unsigned int)graph->element[local] << 24u) |
+                                                      ((unsigned int)graph->hydrogens[local] << 16u) |
+                                                      ((unsigned int)(unsigned char)graph->charge[local] << 8u) |
+                                                      graph->aromatic[local]
+                                                : color[atom];
+            unsigned int pair[RANK_GRAPH_DEGREE];
+            unsigned int pairs = 0u;
+            for (unsigned int at = graph->neighbor_first[local];
+                 (round != 0u) && (at < graph->neighbor_first[local + 1u]); at += 1u)
+            {
+                const unsigned int bond = graph->neighbor_bond[at];
+                const unsigned int next = (graph->end[bond][0] == local) ? graph->end[bond][1] : graph->end[bond][0];
+                const unsigned int joint_next = (graph == one) ? next : (one->atoms + next);
+                pair[pairs] = (color[joint_next] << 3u) | graph->order[bond];
+                pairs += 1u;
+            }
+            unsigned int pair_room[RANK_GRAPH_DEGREE];
+            EMBED_CALL(memor.sort, MemoriaCfg, .dst = pair, .bytes = sizeof(unsigned int), .scratch = pair_room,
+                       .count = pairs, .order = rank_graph_pair_order);
+            for (unsigned int at = 0u; at < pairs; at += 1u)
+            {
+                signature->value[1u + at] = pair[at] + 1u;
+            }
+        }
+        EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_rank_graph_signature, .bytes = sizeof(RankGraphSignature),
+                   .scratch = s_rank_graph_signature_room, .count = joint, .order = rank_graph_signature_order);
+        unsigned int count = 0u;
+        for (unsigned int at = 0u; at < joint; at += 1u)
+        {
+            count += ((at == 0u) ||
+                      !rank_graph_signature_same(&s_rank_graph_signature[at - 1u], &s_rank_graph_signature[at]))
+                         ? 1u
+                         : 0u;
+            color[s_rank_graph_signature[at].atom] = count;
+        }
+        if ((round != 0u) && (count == colors))
+        {
+            break;
+        }
+        colors = count;
+    }
+    return colors;
+}
+
+// The map of the first graph's atoms onto the second's, one atom a level, each by color and by the bonds to the atoms
+// already mapped. 1 where a whole map exists
+static int rank_graph_mapped(const RankGraph *one, const RankGraph *other, const unsigned int *color, unsigned int *map,
+                             unsigned char *used, unsigned int level)
+{
+    if (level == one->atoms)
+    {
+        return 1;
+    }
+    const unsigned int atom = level;
+    for (unsigned int target = 0u; target < other->atoms; target += 1u)
+    {
+        if (used[target] || (color[atom] != color[one->atoms + target]))
+        {
+            continue;
+        }
+        int fits = 1;
+        for (unsigned int at = one->neighbor_first[atom]; fits && (at < one->neighbor_first[atom + 1u]); at += 1u)
+        {
+            const unsigned int bond = one->neighbor_bond[at];
+            const unsigned int next = (one->end[bond][0] == atom) ? one->end[bond][1] : one->end[bond][0];
+            if (next >= atom)
+            {
+                continue;
+            }
+            const unsigned int image = rank_graph_bond_between(other, target, map[next]);
+            fits = (image != RANK_ABSENT) && (other->order[image] == one->order[bond]);
+        }
+        if (!fits)
+        {
+            continue;
+        }
+        map[atom] = target;
+        used[target] = 1u;
+        if (rank_graph_mapped(one, other, color, map, used, level + 1u))
+        {
+            return 1;
+        }
+        used[target] = 0u;
+    }
+    return 0;
+}
+
+// 1 where the two graphs are the same graph
+static int rank_graph_same(const RankGraph *one, const RankGraph *other)
+{
+    if ((one->atoms != other->atoms) || (one->bonds != other->bonds))
+    {
+        return 0;
+    }
+    unsigned int color[2u * RANK_GRAPH_ATOMS];
+    (void)rank_graph_colored(one, other, color);
+    // each color as many times in each graph
+    unsigned int count[2u * RANK_GRAPH_ATOMS + 1u];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = count, .bytes = sizeof(count), .val = 0);
+    for (unsigned int atom = 0u; atom < one->atoms; atom += 1u)
+    {
+        count[color[atom]] += 1u;
+    }
+    for (unsigned int atom = 0u; atom < other->atoms; atom += 1u)
+    {
+        if (count[color[one->atoms + atom]] == 0u)
+        {
+            return 0;
+        }
+        count[color[one->atoms + atom]] -= 1u;
+    }
+    unsigned int map[RANK_GRAPH_ATOMS];
+    unsigned char used[RANK_GRAPH_ATOMS];
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = used, .bytes = sizeof(used), .val = 0);
+    return rank_graph_mapped(one, other, color, map, used, 0u);
+}
+
+// ---- the SMILES ----
+
+// what the writer keeps: the visit order, each atom's parent bond, the ring numbers open, and the bytes so far
+typedef struct
+{
+    const RankGraph *graph;
+    unsigned int visited[RANK_GRAPH_ATOMS];
+    unsigned int parent_bond[RANK_GRAPH_ATOMS];
+    unsigned int ring_number[RANK_GRAPH_BONDS];
+    unsigned char number_used[RANK_GRAPH_RING_NUMBERS];
+    unsigned int order_at;
+    char *bytes;
+    unsigned int length;
+    int fits;
+} RankGraphWriter;
+
+static void rank_graph_put(RankGraphWriter *writer, const char *text)
+{
+    const size_t length = EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text, .cap = PLATFORM_TEXT_TO_TERMINATOR);
+    if ((writer->length + length + 1u) > RANK_GRAPH_SMILES_BYTES)
+    {
+        writer->fits = 0;
+        return;
+    }
+    EMBED_CALL(memor.cpy, MemoriaCfg, .dst = &writer->bytes[writer->length], .src = text, .bytes = length);
+    // the length is below RANK_GRAPH_SMILES_BYTES
+    writer->length += (unsigned int)length;
+}
+
+// the visit order of a depth first walk from `atom`: each atom's visit and the bond it came by
+static void rank_graph_visited(RankGraphWriter *writer, unsigned int atom, unsigned int from_bond)
+{
+    const RankGraph *const graph = writer->graph;
+    writer->visited[atom] = writer->order_at;
+    writer->order_at += 1u;
+    writer->parent_bond[atom] = from_bond;
+    for (unsigned int at = graph->neighbor_first[atom]; at < graph->neighbor_first[atom + 1u]; at += 1u)
+    {
+        const unsigned int bond = graph->neighbor_bond[at];
+        const unsigned int next = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
+        if (writer->visited[next] == RANK_ABSENT)
+        {
+            rank_graph_visited(writer, next, bond);
+        }
+    }
+}
+
+// a bond's symbol: '=' and '#' for 2 and 3, nothing for an aromatic bond, and '-' for a single bond between two
+// aromatic atoms
+static const char *rank_graph_bond_symbol(const RankGraph *graph, unsigned int bond)
+{
+    const unsigned int order = graph->order[bond];
+    const int aromatic_ends = graph->aromatic[graph->end[bond][0]] && graph->aromatic[graph->end[bond][1]];
+    return (order == 2u) ? "=" : ((order == 3u) ? "#" : (((order == 1u) && aromatic_ends) ? "-" : ""));
+}
+
+// an atom in brackets: its symbol, lower case where aromatic, its hydrogens and its charge
+static void rank_graph_atom_put(RankGraphWriter *writer, unsigned int atom)
+{
+    const RankGraph *const graph = writer->graph;
+    char text[16];
+    unsigned int at = 0u;
+    const char *const symbol = s_rank_graph_element[graph->element[atom]].symbol;
+    text[at] = '[';
+    at += 1u;
+    text[at] = graph->aromatic[atom] ? (char)(symbol[0] + ('a' - 'A')) : symbol[0];
+    at += 1u;
+    if (symbol[1] != '\0')
+    {
+        text[at] = symbol[1];
+        at += 1u;
+    }
+    if (graph->hydrogens[atom] != 0u)
+    {
+        text[at] = 'H';
+        at += 1u;
+        if (graph->hydrogens[atom] > 1u)
+        {
+            // the hydrogens are below 10
+            text[at] = (char)('0' + graph->hydrogens[atom]);
+            at += 1u;
+        }
+    }
+    const int charge = graph->charge[atom];
+    if (charge != 0)
+    {
+        text[at] = (charge > 0) ? '+' : '-';
+        at += 1u;
+        const int size = (charge > 0) ? charge : -charge;
+        if (size > 1)
+        {
+            // a charge is below 10 in size
+            text[at] = (char)('0' + size);
+            at += 1u;
+        }
+    }
+    text[at] = ']';
+    at += 1u;
+    text[at] = '\0';
+    rank_graph_put(writer, text);
+}
+
+// a ring number written: one digit below 10, '%' and two digits above
+static void rank_graph_number_put(RankGraphWriter *writer, unsigned int number)
+{
+    char text[4];
+    if (number < 10u)
+    {
+        text[0] = (char)('0' + number);
+        text[1] = '\0';
+    }
+    else
+    {
+        text[0] = '%';
+        text[1] = (char)('0' + (number / 10u));
+        text[2] = (char)('0' + (number % 10u));
+        text[3] = '\0';
+    }
+    rank_graph_put(writer, text);
+}
+
+// The atom written, then its ring bonds, opened where the other end comes later and closed where it came before, then
+// its children, each but the last in a branch
+static void rank_graph_written(RankGraphWriter *writer, unsigned int atom)
+{
+    const RankGraph *const graph = writer->graph;
+    rank_graph_atom_put(writer, atom);
+    for (unsigned int at = graph->neighbor_first[atom]; at < graph->neighbor_first[atom + 1u]; at += 1u)
+    {
+        const unsigned int bond = graph->neighbor_bond[at];
+        const unsigned int next = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
+        if ((bond == writer->parent_bond[atom]) || (bond == writer->parent_bond[next]))
+        {
+            continue;
+        }
+        if (writer->ring_number[bond] == RANK_ABSENT)
+        {
+            unsigned int number = 1u;
+            while ((number < RANK_GRAPH_RING_NUMBERS) && writer->number_used[number])
+            {
+                number += 1u;
+            }
+            if (number >= RANK_GRAPH_RING_NUMBERS)
+            {
+                writer->fits = 0;
+                return;
+            }
+            writer->number_used[number] = 1u;
+            writer->ring_number[bond] = number;
+            rank_graph_put(writer, rank_graph_bond_symbol(graph, bond));
+            rank_graph_number_put(writer, number);
+        }
+        else
+        {
+            rank_graph_number_put(writer, writer->ring_number[bond]);
+            writer->number_used[writer->ring_number[bond]] = 0u;
+        }
+    }
+    unsigned int children[RANK_GRAPH_DEGREE];
+    unsigned int child_count = 0u;
+    for (unsigned int at = graph->neighbor_first[atom]; at < graph->neighbor_first[atom + 1u]; at += 1u)
+    {
+        const unsigned int bond = graph->neighbor_bond[at];
+        const unsigned int next = (graph->end[bond][0] == atom) ? graph->end[bond][1] : graph->end[bond][0];
+        if (writer->parent_bond[next] == bond)
+        {
+            children[child_count] = next;
+            child_count += 1u;
+        }
+    }
+    for (unsigned int at = 0u; writer->fits && (at < child_count); at += 1u)
+    {
+        const int branched = (at + 1u) < child_count;
+        rank_graph_put(writer, branched ? "(" : "");
+        rank_graph_put(writer, rank_graph_bond_symbol(graph, writer->parent_bond[children[at]]));
+        rank_graph_written(writer, children[at]);
+        rank_graph_put(writer, branched ? ")" : "");
+    }
+}
+
+// The graph written as a SMILES into `bytes`, ended by '\0'. The answer is its length, 0 where it did not fit
+static unsigned int rank_graph_smiles(const RankGraph *graph, char *bytes)
+{
+    static RankGraphWriter writer;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &writer, .bytes = sizeof(writer), .val = 0);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer.visited, .bytes = sizeof(writer.visited), .val = 0xFF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer.parent_bond, .bytes = sizeof(writer.parent_bond), .val = 0xFF);
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = writer.ring_number, .bytes = sizeof(writer.ring_number), .val = 0xFF);
+    writer.graph = graph;
+    writer.bytes = bytes;
+    writer.fits = 1;
+    for (unsigned int atom = 0u; writer.fits && (atom < graph->atoms); atom += 1u)
+    {
+        if (writer.visited[atom] != RANK_ABSENT)
+        {
+            continue;
+        }
+        rank_graph_put(&writer, (writer.length != 0u) ? "." : "");
+        rank_graph_visited(&writer, atom, RANK_ABSENT);
+        rank_graph_written(&writer, atom);
+    }
+    bytes[writer.fits ? writer.length : 0u] = '\0';
+    return writer.fits ? writer.length : 0u;
+}
+
+// ---- the candidates ----
+
+// A graph's shape: its atoms counted by element and hydrogens, its aromatic atoms, and its bonds counted by order. Two
+// graphs of one shape go to the full test of rank_graph_same, and two of different shapes are not the same
+static void rank_graph_shape(const RankGraph *graph, unsigned short *shape)
+{
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = shape, .bytes = RANK_GRAPH_SHAPE * sizeof(unsigned short), .val = 0);
+    for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+    {
+        const unsigned int hydrogens = (graph->hydrogens[atom] < RANK_GRAPH_SHAPE_HYDROGENS)
+                                           ? graph->hydrogens[atom]
+                                           : (RANK_GRAPH_SHAPE_HYDROGENS - 1u);
+        shape[(graph->element[atom] * RANK_GRAPH_SHAPE_HYDROGENS) + hydrogens] += 1u;
+        shape[RANK_GRAPH_SHAPE_AROMATIC] += graph->aromatic[atom] ? 1u : 0u;
+    }
+    for (unsigned int bond = 0u; bond < graph->bonds; bond += 1u)
+    {
+        shape[RANK_GRAPH_SHAPE_AROMATIC + graph->order[bond]] += 1u;
+    }
+}
+
+static int rank_graph_shape_same(const unsigned short *one, const unsigned short *other)
+{
+    return EMBED_CALL(memor.cmp, MemoriaCfg, .src = one, .other = other,
+                      .bytes = RANK_GRAPH_SHAPE * sizeof(unsigned short)) == 0;
+}
+
+// The order of the candidates: those of at most one edit before those of two, then the neighbor's place, then the
+// site's votes, the most first, then the order made
+static int rank_graph_candidate_order(const void *left, const void *right)
+{
+    const RankGraphCandidate *const one = (const RankGraphCandidate *)left;
+    const RankGraphCandidate *const other = (const RankGraphCandidate *)right;
+    if ((one->edits == 2u) != (other->edits == 2u))
+    {
+        return (one->edits == 2u) ? 1 : -1;
+    }
+    if (one->neighbor != other->neighbor)
+    {
+        return (one->neighbor < other->neighbor) ? -1 : 1;
+    }
+    if (one->votes != other->votes)
+    {
+        return (one->votes > other->votes) ? -1 : 1;
+    }
+    return (one->made < other->made) ? -1 : ((one->made > other->made) ? 1 : 0);
+}
+
+// the candidates made since the last open, the neighbors read, and the candidates kept by the last close
+static unsigned int s_rank_graph_made_count;
+static unsigned int s_rank_graph_neighbor_count;
+static unsigned int s_rank_graph_kept;
+
+// the formulas of the neighbors read since the last open, each element's count with the hydrogens, and their count
+#define RANK_GRAPH_FORMULAS 8u
+static long long s_rank_graph_formula[RANK_GRAPH_FORMULAS][RANK_GRAPH_ELEMENTS];
+static unsigned int s_rank_graph_formula_count;
+
+void rank_graph_opened(void)
+{
+    s_rank_graph_formula_count = 0u;
+    s_rank_graph_made_count = 0u;
+    s_rank_graph_neighbor_count = 0u;
+    s_rank_graph_kept = 0u;
+}
+
+int rank_graph_candidates(const RankGraphNeighbor *neighbor, const RankGraphVoted *voted, RankGraphFound *found)
+{
+    const unsigned int neighbor_place = s_rank_graph_neighbor_count;
+    s_rank_graph_neighbor_count += 1u;
+    const long long *const element_mass = neighbor->element_mass;
+    if (!voted->read ||
+        (rank_graph_read(&s_rank_graph_neighbor, neighbor->smiles, neighbor->smiles_length) != RANK_GRAPH_READ))
+    {
+        found->unread += 1u;
+        return 1;
+    }
+    if (s_rank_graph_formula_count < RANK_GRAPH_FORMULAS)
+    {
+        long long *const formula = s_rank_graph_formula[s_rank_graph_formula_count];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = formula, .bytes = RANK_GRAPH_ELEMENTS * sizeof(long long), .val = 0);
+        for (unsigned int atom = 0u; atom < s_rank_graph_neighbor.atoms; atom += 1u)
+        {
+            formula[s_rank_graph_neighbor.element[atom]] += 1LL;
+            formula[RANK_GRAPH_HYDROGEN] += (long long)s_rank_graph_neighbor.hydrogens[atom];
+        }
+        s_rank_graph_formula_count += 1u;
+    }
+    if (voted->full)
+    {
+        found->full += 1u;
+        return 1;
+    }
+    const RankGraph *const graph = &s_rank_graph_neighbor;
+    // Each atom's votes from the query's peaks, as the cut gave them. A fragment that explains a peak at its own mass
+    // stays, and the changed site is outside it. A fragment that explains the peak at its mass and Δ moves, and the
+    // site is inside it. A peak gives one vote to each atom that one of its explanations allows
+    found->fragments += voted->fragments;
+    found->stayed_peaks += voted->stayed_peaks;
+    found->moved_peaks += voted->moved_peaks;
+    // Each atom's score: its votes from the peaks less what the decoys give it by chance, the decoys' votes over their
+    // count. Both sides times the decoys stay whole, above RANK_GRAPH_SCORE_ZERO for a score above 0
+    unsigned int votes[RANK_GRAPH_ATOMS];
+    for (unsigned int atom = 0u; atom < graph->atoms; atom += 1u)
+    {
+        votes[atom] = RANK_GRAPH_SCORE_ZERO + (RANK_GRAPH_DECOYS * voted->votes[atom]) - voted->decoy[atom];
+    }
+    const unsigned int limbs = neighbor->mass_limbs;
+    unsigned int *const whole_mass = neighbor->mass_room;
+    unsigned int *const delta = &neighbor->mass_room[limbs];
+    unsigned int *const mass = &neighbor->mass_room[2u * limbs];
+    unsigned int *const mass_room = &neighbor->mass_room[3u * limbs];
+    rank_graph_mass(graph, element_mass, whole_mass, mass_room, limbs);
+    const unsigned long long edit_started = engine_clock_microseconds();
+    // The neighbor itself where its mass is inside the query's range, the first of its candidates: the query's
+    // molecule can be in the oracle
+    if ((rank_mass_compare(whole_mass, neighbor->mass_low, limbs) >= 0) &&
+        (rank_mass_compare(whole_mass, neighbor->mass_high, limbs) <= 0))
+    {
+        const unsigned int made = s_rank_graph_made_count;
+        if (made < RANK_GRAPH_CANDIDATES)
+        {
+            s_rank_graph_made[made] = *graph;
+            RankGraphCandidate *const candidate = &s_rank_graph_candidates[made];
+            candidate->votes = RANK_ABSENT;
+            candidate->made = made;
+            candidate->edit = RANK_GRAPH_EDITS;
+            candidate->edits = 0u;
+            candidate->neighbors = 1u << neighbor_place;
+            candidate->makings = 1u;
+            candidate->neighbor = neighbor_place;
+            candidate->graph = made;
+            rank_graph_shape(graph, candidate->shape);
+            s_rank_graph_made_count += 1u;
+        }
+        found->candidates_full = (made < RANK_GRAPH_CANDIDATES) ? found->candidates_full : 1u;
+    }
+    // each edit whose difference is inside the range of Δ, at each atom or bond that it fits
+    for (unsigned int edit = 0u; edit < RANK_GRAPH_EDITS; edit += 1u)
+    {
+        const RankGraphEdit *const entry = &s_rank_graph_edit[edit];
+        // the edit's difference, its group read into s_rank_graph_group for the edits below
+        if (!rank_graph_delta(entry, element_mass, delta, mass_room, limbs))
+        {
+            continue;
+        }
+        rank_mass_sum(whole_mass, delta, mass, limbs);
+        if ((rank_mass_compare(mass, neighbor->mass_low, limbs) < 0) ||
+            (rank_mass_compare(mass, neighbor->mass_high, limbs) > 0))
+        {
+            continue;
+        }
+        const unsigned int sites = (entry->group != NULL) ? graph->atoms : graph->bonds;
+        for (unsigned int site = 0u; site < sites; site += 1u)
+        {
+            const unsigned int made = s_rank_graph_made_count;
+            if (made >= RANK_GRAPH_CANDIDATES)
+            {
+                found->candidates_full = 1u;
+                break;
+            }
+            RankGraph *const out = &s_rank_graph_made[made];
+            int fits = 0;
+            unsigned int site_votes = 0u;
+            if (entry->kind == RANK_GRAPH_ADD)
+            {
+                fits = rank_graph_added(graph, site, &s_rank_graph_group, out);
+                site_votes = votes[site];
+            }
+            else if (entry->kind == RANK_GRAPH_REMOVE)
+            {
+                fits = rank_graph_removed(graph, site, &s_rank_graph_group, out);
+                site_votes = votes[site];
+            }
+            else
+            {
+                fits = rank_graph_reordered(graph, site, entry->kind == RANK_GRAPH_UNSATURATE, out);
+                const unsigned int one = votes[graph->end[site][0]];
+                const unsigned int other = votes[graph->end[site][1]];
+                site_votes = (one > other) ? one : other;
+            }
+            if (!fits)
+            {
+                continue;
+            }
+            RankGraphCandidate *const candidate = &s_rank_graph_candidates[made];
+            candidate->votes = site_votes;
+            candidate->made = made;
+            candidate->edit = edit;
+            candidate->edits = 1u;
+            candidate->neighbors = 1u << neighbor_place;
+            candidate->makings = 1u;
+            candidate->neighbor = neighbor_place;
+            candidate->graph = made;
+            rank_graph_shape(out, candidate->shape);
+            s_rank_graph_made_count += 1u;
+        }
+    }
+    // Each pair of edits that the device chose. The edit that takes a chain off goes last, as it numbers the atoms
+    // again, and each other edit keeps the numbers of the atoms and bonds before it
+    for (unsigned int at = 0u; at < voted->pairs; at += 1u)
+    {
+        const RankGraphPair *const pair = &voted->pair[at];
+        const unsigned int last = (s_rank_graph_edit[pair->edit[0]].kind == RANK_GRAPH_REMOVE) ? 0u : 1u;
+        const unsigned int edit[2] = {pair->edit[1u - last], pair->edit[last]};
+        const unsigned int site[2] = {pair->site[1u - last], pair->site[last]};
+        RankGraph *const group[2] = {&s_rank_graph_group, &s_rank_graph_group_other};
+        int read = 1;
+        for (unsigned int side = 0u; side < 2u; side += 1u)
+        {
+            const char *const text = s_rank_graph_edit[edit[side]].group;
+            const unsigned int length = (text != NULL)
+                                            ? (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = text,
+                                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                            : 0u;
+            read = read && ((text == NULL) || (rank_graph_read(group[side], text, length) == RANK_GRAPH_READ));
+        }
+        const unsigned int made = s_rank_graph_made_count;
+        if (made >= RANK_GRAPH_CANDIDATES)
+        {
+            found->candidates_full = 1u;
+            break;
+        }
+        RankGraph *const out = &s_rank_graph_made[made];
+        const int fits = read && rank_graph_edited(graph, edit[0], site[0], group[0], &s_rank_graph_between) &&
+                         rank_graph_edited(&s_rank_graph_between, edit[1], site[1], group[1], out);
+        if (!fits)
+        {
+            continue;
+        }
+        RankGraphCandidate *const candidate = &s_rank_graph_candidates[made];
+        // a score is inside 2^21 of 0, and RANK_GRAPH_SCORE_ZERO keeps it above 0
+        candidate->votes = (unsigned int)((int)RANK_GRAPH_SCORE_ZERO + pair->score);
+        candidate->made = made;
+        candidate->edit = edit[0];
+        candidate->edits = 2u;
+        candidate->neighbors = 1u << neighbor_place;
+        candidate->makings = 1u;
+        candidate->neighbor = neighbor_place;
+        candidate->graph = made;
+        rank_graph_shape(out, candidate->shape);
+        s_rank_graph_made_count += 1u;
+        found->paired += 1u;
+    }
+    found->edit_microseconds += engine_clock_microseconds() - edit_started;
+    return 1;
+}
+
+// The certificate of a graph: the signatures of its atoms in their order after the refinement of its own colors. A
+// color is the place of its signature among the distinct signatures, and so a map of two graphs keeps each color, and
+// two graphs of one graph have one certificate. Two graphs of different certificates are not the same graph. Each
+// value is below 2^16, and a graph whose value passes it takes the certificate of all ones, as each graph of its
+// graph does
+#define RANK_GRAPH_CERTIFICATE (RANK_GRAPH_ATOMS * RANK_GRAPH_SIGNATURE)
+#define RANK_GRAPH_CERTIFICATE_PAST 0xFFFFu
+
+static unsigned short s_rank_graph_certificate[RANK_GRAPH_CANDIDATES][RANK_GRAPH_CERTIFICATE];
+static unsigned int s_rank_graph_certificate_atoms[RANK_GRAPH_CANDIDATES];
+static unsigned int s_rank_graph_place[RANK_GRAPH_CANDIDATES];
+static unsigned int s_rank_graph_place_room[RANK_GRAPH_CANDIDATES];
+static unsigned char s_rank_graph_dropped[RANK_GRAPH_CANDIDATES];
+static const RankGraph s_rank_graph_empty = {0u};
+
+// the certificate of the graph of candidate `graph`
+static void rank_graph_certified(unsigned int graph)
+{
+    const RankGraph *const one = &s_rank_graph_made[graph];
+    unsigned int color[2u * RANK_GRAPH_ATOMS];
+    (void)rank_graph_colored(one, &s_rank_graph_empty, color);
+    unsigned short *const certificate = s_rank_graph_certificate[graph];
+    int past = 0;
+    for (unsigned int atom = 0u; atom < one->atoms; atom += 1u)
+    {
+        for (unsigned int at = 0u; at < RANK_GRAPH_SIGNATURE; at += 1u)
+        {
+            const unsigned int value = s_rank_graph_signature[atom].value[at];
+            past = past || (value >= RANK_GRAPH_CERTIFICATE_PAST);
+            // the value is below 2^16 where `past` stays 0
+            certificate[(atom * RANK_GRAPH_SIGNATURE) + at] = (unsigned short)value;
+        }
+    }
+    const unsigned int values = one->atoms * RANK_GRAPH_SIGNATURE;
+    for (unsigned int at = 0u; past && (at < values); at += 1u)
+    {
+        certificate[at] = RANK_GRAPH_CERTIFICATE_PAST;
+    }
+    s_rank_graph_certificate_atoms[graph] = one->atoms;
+}
+
+// The order of two places of the list: the candidate's shape, then its certificate, then the place. memor.sort reads
+// the candidates in their order and their certificates
+static int rank_graph_place_order(const void *left, const void *right)
+{
+    const unsigned int one = *(const unsigned int *)left;
+    const unsigned int other = *(const unsigned int *)right;
+    const RankGraphCandidate *const first = &s_rank_graph_candidates[one];
+    const RankGraphCandidate *const second = &s_rank_graph_candidates[other];
+    const int shape = EMBED_CALL(memor.cmp, MemoriaCfg, .src = first->shape, .other = second->shape,
+                                 .bytes = RANK_GRAPH_SHAPE * sizeof(unsigned short));
+    if (shape != 0)
+    {
+        return shape;
+    }
+    const unsigned int atoms = s_rank_graph_certificate_atoms[first->graph];
+    if (atoms != s_rank_graph_certificate_atoms[second->graph])
+    {
+        return (atoms < s_rank_graph_certificate_atoms[second->graph]) ? -1 : 1;
+    }
+    const int certified = EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rank_graph_certificate[first->graph],
+                                     .other = s_rank_graph_certificate[second->graph],
+                                     .bytes = (size_t)atoms * RANK_GRAPH_SIGNATURE * sizeof(unsigned short));
+    if (certified != 0)
+    {
+        return certified;
+    }
+    return (one < other) ? -1 : ((one > other) ? 1 : 0);
+}
+
+// 1 where the places `one` and `other` hold candidates of one shape and one certificate
+static int rank_graph_place_near(unsigned int one, unsigned int other)
+{
+    const unsigned int first = s_rank_graph_candidates[one].graph;
+    const unsigned int second = s_rank_graph_candidates[other].graph;
+    const unsigned int atoms = s_rank_graph_certificate_atoms[first];
+    return rank_graph_shape_same(s_rank_graph_candidates[one].shape, s_rank_graph_candidates[other].shape) &&
+           (atoms == s_rank_graph_certificate_atoms[second]) &&
+           (EMBED_CALL(memor.cmp, MemoriaCfg, .src = s_rank_graph_certificate[first],
+                       .other = s_rank_graph_certificate[second],
+                       .bytes = (size_t)atoms * RANK_GRAPH_SIGNATURE * sizeof(unsigned short)) == 0);
+}
+
+// the count of neighbors in a set of them, each a bit
+static unsigned int rank_graph_neighbors_counted(unsigned int neighbors)
+{
+    unsigned int count = 0u;
+    for (unsigned int rest = neighbors; rest != 0u; rest &= rest - 1u)
+    {
+        count += 1u;
+    }
+    return count;
+}
+
+// The candidates of `made` in their order, each graph once: a candidate of the same graph as one before it drops, and
+// the one that stays takes its neighbors. Two candidates of one graph have one shape and one certificate, and so the
+// places go in the order of both, and the full test runs only inside a run of one shape and one certificate. Inside a
+// run the places rise, and each one meets the places before it that stayed. The answer is the candidates kept
+static unsigned int rank_graph_deduplicated(unsigned int made)
+{
+    for (unsigned int at = 0u; at < made; at += 1u)
+    {
+        rank_graph_certified(s_rank_graph_candidates[at].graph);
+        s_rank_graph_place[at] = at;
+        s_rank_graph_dropped[at] = 0u;
+    }
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_rank_graph_place, .bytes = sizeof(unsigned int),
+               .scratch = s_rank_graph_place_room, .count = made, .order = rank_graph_place_order);
+    unsigned int run_first = 0u;
+    for (unsigned int at = 0u; at < made; at += 1u)
+    {
+        const unsigned int place = s_rank_graph_place[at];
+        run_first = ((at == 0u) || !rank_graph_place_near(s_rank_graph_place[at - 1u], place)) ? at : run_first;
+        int seen = 0;
+        for (unsigned int before = run_first; !seen && (before < at); before += 1u)
+        {
+            const unsigned int earlier = s_rank_graph_place[before];
+            seen = !s_rank_graph_dropped[earlier] &&
+                   rank_graph_same(&s_rank_graph_made[s_rank_graph_candidates[earlier].graph],
+                                   &s_rank_graph_made[s_rank_graph_candidates[place].graph]);
+            // the candidate that stays takes the neighbors and the makings of the one that drops
+            s_rank_graph_candidates[earlier].neighbors |= seen ? s_rank_graph_candidates[place].neighbors : 0u;
+            s_rank_graph_candidates[earlier].makings += seen ? s_rank_graph_candidates[place].makings : 0u;
+        }
+        s_rank_graph_dropped[place] = seen ? 1u : 0u;
+    }
+    unsigned int kept = 0u;
+    for (unsigned int at = 0u; at < made; at += 1u)
+    {
+        if (!s_rank_graph_dropped[at])
+        {
+            s_rank_graph_candidates[kept] = s_rank_graph_candidates[at];
+            kept += 1u;
+        }
+    }
+    return kept;
+}
+
+// The order of the kept candidates: those of at most one edit before those of two, then the count of neighbors that
+// made the graph, the most first, then the count of makings, the most first, then the place before, in `made`
+static int rank_graph_agreed_order(const void *left, const void *right)
+{
+    const RankGraphCandidate *const one = (const RankGraphCandidate *)left;
+    const RankGraphCandidate *const other = (const RankGraphCandidate *)right;
+    if ((one->edits == 2u) != (other->edits == 2u))
+    {
+        return (one->edits == 2u) ? 1 : -1;
+    }
+    const unsigned int one_count = rank_graph_neighbors_counted(one->neighbors);
+    const unsigned int other_count = rank_graph_neighbors_counted(other->neighbors);
+    if (one_count != other_count)
+    {
+        return (one_count > other_count) ? -1 : 1;
+    }
+    if (one->makings != other->makings)
+    {
+        return (one->makings > other->makings) ? -1 : 1;
+    }
+    return (one->made < other->made) ? -1 : ((one->made > other->made) ? 1 : 0);
+}
+
+unsigned int rank_graph_closed(const RankGraphNeighbor *query, const char *answer, unsigned int answer_length,
+                               RankGraphFound *found)
+{
+    const unsigned long long close_started = engine_clock_microseconds();
+    const unsigned int made = s_rank_graph_made_count;
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_rank_graph_candidates, .bytes = sizeof(RankGraphCandidate),
+               .scratch = s_rank_graph_candidate_room, .count = made, .order = rank_graph_candidate_order);
+    // a candidate of the same graph as one before it does not enter
+    const unsigned int kept = rank_graph_deduplicated(made);
+    // Then the graphs that the most neighbors made first: each neighbor that makes a graph by its own edit is a test
+    // of it apart from the others. Those of two edits stay after the rest, and the order before stays inside a count
+    for (unsigned int at = 0u; at < kept; at += 1u)
+    {
+        s_rank_graph_candidates[at].made = at;
+    }
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_rank_graph_candidates, .bytes = sizeof(RankGraphCandidate),
+               .scratch = s_rank_graph_candidate_room, .count = kept, .order = rank_graph_agreed_order);
+    s_rank_graph_kept = kept;
+    found->candidates = kept;
+    // the answer's place among them, where the run has the answer
+    if ((answer != NULL) && (rank_graph_read(&s_rank_graph_answer, answer, answer_length) == RANK_GRAPH_READ))
+    {
+        found->answer_read = 1u;
+        // The reach of the formula: the least count of the table's edits, 0, 1 or 2, whose formulas sum to the
+        // answer's formula less some neighbor's. RANK_GRAPH_REACH_NONE where no neighbor's difference is such a sum
+        long long change[RANK_GRAPH_EDITS][RANK_GRAPH_ELEMENTS];
+        for (unsigned int edit = 0u; edit < RANK_GRAPH_EDITS; edit += 1u)
+        {
+            const RankGraphEdit *const entry = &s_rank_graph_edit[edit];
+            EMBED_CALL(memor.set, MemoriaCfg, .dst = change[edit], .bytes = sizeof(change[edit]), .val = 0);
+            const long long sign =
+                ((entry->kind == RANK_GRAPH_REMOVE) || (entry->kind == RANK_GRAPH_UNSATURATE)) ? -1LL : 1LL;
+            change[edit][RANK_GRAPH_HYDROGEN] = (entry->group != NULL) ? (-2LL * sign) : (2LL * sign);
+            const unsigned int length = (entry->group != NULL)
+                                            ? (unsigned int)EMBED_CALL(cellul.len, CatenaFinitaCfg, .src = entry->group,
+                                                                       .cap = PLATFORM_TEXT_TO_TERMINATOR)
+                                            : 0u;
+            if ((entry->group != NULL) &&
+                (rank_graph_read(&s_rank_graph_group, entry->group, length) == RANK_GRAPH_READ))
+            {
+                for (unsigned int atom = 0u; atom < s_rank_graph_group.atoms; atom += 1u)
+                {
+                    change[edit][s_rank_graph_group.element[atom]] += sign;
+                    change[edit][RANK_GRAPH_HYDROGEN] += sign * (long long)s_rank_graph_group.hydrogens[atom];
+                }
+            }
+        }
+        long long answer_formula[RANK_GRAPH_ELEMENTS];
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = answer_formula, .bytes = sizeof(answer_formula), .val = 0);
+        for (unsigned int atom = 0u; atom < s_rank_graph_answer.atoms; atom += 1u)
+        {
+            answer_formula[s_rank_graph_answer.element[atom]] += 1LL;
+            answer_formula[RANK_GRAPH_HYDROGEN] += (long long)s_rank_graph_answer.hydrogens[atom];
+        }
+        found->answer_reach = RANK_GRAPH_REACH_NONE;
+        for (unsigned int formula = 0u; formula < s_rank_graph_formula_count; formula += 1u)
+        {
+            for (unsigned int one = 0u; one <= RANK_GRAPH_EDITS; one += 1u)
+            {
+                for (unsigned int other = one; other <= RANK_GRAPH_EDITS; other += 1u)
+                {
+                    // edit RANK_GRAPH_EDITS is no edit
+                    int same = 1;
+                    for (unsigned int element = 0u; element < RANK_GRAPH_ELEMENTS; element += 1u)
+                    {
+                        const long long sum = s_rank_graph_formula[formula][element] +
+                                              ((one < RANK_GRAPH_EDITS) ? change[one][element] : 0LL) +
+                                              ((other < RANK_GRAPH_EDITS) ? change[other][element] : 0LL);
+                        same = same && (sum == answer_formula[element]);
+                    }
+                    const unsigned int edits =
+                        ((one < RANK_GRAPH_EDITS) ? 1u : 0u) + ((other < RANK_GRAPH_EDITS) ? 1u : 0u);
+                    const int nearer = same && (edits < found->answer_reach);
+                    found->answer_reach = nearer ? edits : found->answer_reach;
+                }
+            }
+        }
+        unsigned short shape[RANK_GRAPH_SHAPE];
+        rank_graph_shape(&s_rank_graph_answer, shape);
+        for (unsigned int at = 0u; (found->answer_place == 0u) && (at < kept); at += 1u)
+        {
+            const RankGraphCandidate *const candidate = &s_rank_graph_candidates[at];
+            const int same = rank_graph_shape_same(candidate->shape, shape) &&
+                             rank_graph_same(&s_rank_graph_made[candidate->graph], &s_rank_graph_answer);
+            found->answer_place = same ? (at + 1u) : 0u;
+        }
+        // the answer's neighbor, its place among that neighbor's candidates, and the candidates ahead of it there of
+        // as many votes
+        const unsigned int place = found->answer_place;
+        const RankGraphCandidate *const named = (place != 0u) ? &s_rank_graph_candidates[place - 1u] : NULL;
+        found->answer_neighbor = (named != NULL) ? named->neighbor : RANK_ABSENT;
+        found->answer_paired = ((named != NULL) && (named->edits == 2u)) ? 1u : 0u;
+        for (unsigned int at = 0u; (named != NULL) && (at < place); at += 1u)
+        {
+            const RankGraphCandidate *const ahead = &s_rank_graph_candidates[at];
+            found->answer_inside += (ahead->neighbor == named->neighbor) ? 1u : 0u;
+            found->answer_tied +=
+                ((at + 1u) < place) && (ahead->neighbor == named->neighbor) && (ahead->votes == named->votes) ? 1u : 0u;
+        }
+    }
+    found->close_microseconds += engine_clock_microseconds() - close_started;
+    return kept;
+}
+
+int rank_graph_candidate_smiles(unsigned int place, char *bytes, unsigned int *length)
+{
+    *length = (place < s_rank_graph_kept)
+                  ? rank_graph_smiles(&s_rank_graph_made[s_rank_graph_candidates[place].graph], bytes)
+                  : 0u;
+    return *length != 0u;
+}
+
+unsigned int rank_graph_candidate_edits(unsigned int place)
+{
+    return (place < s_rank_graph_kept) ? s_rank_graph_candidates[place].edits : 0u;
+}
+
+// ---- the pool of a molecule ----
+
+// One entry of the pool: its queries from the graph stage, its best place in one of their lists, the order it was put
+// in, 1 in `matched` where the matching list holds it, its SMILES where it lies, and its shape. Its graph is
+// s_rank_graph_made[entry]
+typedef struct
+{
+    unsigned int queries;
+    unsigned int place;
+    unsigned int first;
+    int matched;
+    const char *text;
+    unsigned int length;
+    unsigned short shape[RANK_GRAPH_SHAPE];
+} RankGraphPoolEntry;
+
+// an entry of the graph stage, for the order of the pool
+typedef struct
+{
+    unsigned int queries;
+    unsigned int place;
+    unsigned int entry;
+} RankGraphPoolRank;
+
+static RankGraphPoolEntry s_rank_graph_pool[RANK_GRAPH_CANDIDATES];
+static RankGraphPoolRank s_rank_graph_pool_rank[RANK_GRAPH_CANDIDATES];
+static RankGraphPoolRank s_rank_graph_pool_rank_room[RANK_GRAPH_CANDIDATES];
+static unsigned int s_rank_graph_pool_count;
+
+void rank_graph_pool_opened(void)
+{
+    s_rank_graph_pool_count = 0u;
+}
+
+// the entry of the same graph as `graph` of shape `shape`, RANK_ABSENT where the pool has none
+static unsigned int rank_graph_pool_same(const RankGraph *graph, const unsigned short *shape)
+{
+    for (unsigned int entry = 0u; entry < s_rank_graph_pool_count; entry += 1u)
+    {
+        if (rank_graph_shape_same(s_rank_graph_pool[entry].shape, shape) &&
+            rank_graph_same(&s_rank_graph_made[entry], graph))
+        {
+            return entry;
+        }
+    }
+    return RANK_ABSENT;
+}
+
+unsigned int rank_graph_pool_put(const char *smiles, unsigned int length, int matched, unsigned int place)
+{
+    const unsigned int next = s_rank_graph_pool_count;
+    if ((next >= RANK_GRAPH_CANDIDATES) ||
+        (rank_graph_read(&s_rank_graph_made[next], smiles, length) != RANK_GRAPH_READ))
+    {
+        return RANK_ABSENT;
+    }
+    unsigned short shape[RANK_GRAPH_SHAPE];
+    rank_graph_shape(&s_rank_graph_made[next], shape);
+    const unsigned int same = rank_graph_pool_same(&s_rank_graph_made[next], shape);
+    const unsigned int entry = (same != RANK_ABSENT) ? same : next;
+    RankGraphPoolEntry *const pooled = &s_rank_graph_pool[entry];
+    if (same == RANK_ABSENT)
+    {
+        EMBED_CALL(memor.set, MemoriaCfg, .dst = pooled, .bytes = sizeof(*pooled), .val = 0);
+        pooled->place = RANK_ABSENT;
+        pooled->first = next;
+        pooled->text = smiles;
+        pooled->length = length;
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = pooled->shape, .src = shape, .bytes = sizeof(shape));
+        s_rank_graph_pool_count += 1u;
+    }
+    pooled->matched = pooled->matched || matched;
+    pooled->queries += matched ? 0u : 1u;
+    pooled->place = (!matched && (place < pooled->place)) ? place : pooled->place;
+    return entry;
+}
+
+unsigned int rank_graph_pool_found(const char *smiles, unsigned int length)
+{
+    if (rank_graph_read(&s_rank_graph_answer, smiles, length) != RANK_GRAPH_READ)
+    {
+        return RANK_ABSENT;
+    }
+    unsigned short shape[RANK_GRAPH_SHAPE];
+    rank_graph_shape(&s_rank_graph_answer, shape);
+    return rank_graph_pool_same(&s_rank_graph_answer, shape);
+}
+
+// the order of the pool: the most queries first, then the best place, then the order put
+static int rank_graph_pool_order(const void *left, const void *right)
+{
+    const RankGraphPoolRank *const one = (const RankGraphPoolRank *)left;
+    const RankGraphPoolRank *const other = (const RankGraphPoolRank *)right;
+    if (one->queries != other->queries)
+    {
+        return (one->queries > other->queries) ? -1 : 1;
+    }
+    if (one->place != other->place)
+    {
+        return (one->place < other->place) ? -1 : 1;
+    }
+    return (one->entry < other->entry) ? -1 : ((one->entry > other->entry) ? 1 : 0);
+}
+
+unsigned int rank_graph_pool_ranked(unsigned int *order)
+{
+    unsigned int count = 0u;
+    for (unsigned int entry = 0u; entry < s_rank_graph_pool_count; entry += 1u)
+    {
+        const RankGraphPoolEntry *const pooled = &s_rank_graph_pool[entry];
+        if (pooled->queries != 0u)
+        {
+            const RankGraphPoolRank ranked = {pooled->queries, pooled->place, entry};
+            s_rank_graph_pool_rank[count] = ranked;
+            count += 1u;
+        }
+    }
+    EMBED_CALL(memor.sort, MemoriaCfg, .dst = s_rank_graph_pool_rank, .bytes = sizeof(RankGraphPoolRank),
+               .scratch = s_rank_graph_pool_rank_room, .count = count, .order = rank_graph_pool_order);
+    for (unsigned int at = 0u; at < count; at += 1u)
+    {
+        order[at] = s_rank_graph_pool_rank[at].entry;
+    }
+    return count;
+}
+
+const char *rank_graph_pool_smiles(unsigned int entry, unsigned int *length)
+{
+    *length = s_rank_graph_pool[entry].length;
+    return s_rank_graph_pool[entry].text;
+}

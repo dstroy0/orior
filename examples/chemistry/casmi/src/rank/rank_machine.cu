@@ -1,7 +1,7 @@
 // orior - Copyright (C) 2026 Douglas Quigg (dstroy0) <dquigg123@gmail.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later OR LicenseRef-Commercial OR LicenseRef-Educational
-// rank_machine.cu: the record machine as the ranker reaches it: a built program loaded, a sweep of it run on the
-// device over records the host stores, and a record's fields read and written as exact integers
+// rank_machine.cu: the record machine as the ranker reaches it. A built program loaded, a sweep of it run on the
+// device over records the host stores. A record's fields read and written as exact integers
 #include "rank_internal.h"
 
 #include "../../../../../includes/platform/platform_device.h"
@@ -89,22 +89,109 @@ RankField rank_output(const RankMachine *machine, unsigned int output)
     return field;
 }
 
-int rank_device_room(void **buffer, size_t *room, size_t bytes)
+int rank_device_taken(void **buffer, size_t *room, size_t bytes)
 {
-    if (bytes <= *room)
+    if (*buffer != NULL)
     {
-        return 1;
+        return bytes <= *room;
     }
-    platform_device_given(*buffer, platform_place_g_program_owner);
-    *buffer = NULL;
     *room = 0u;
-    if (!platform_device_room_taken(bytes, platform_place_g_program_owner, 1, (void **)(buffer)))
+    if (!platform_device_room_taken(bytes, platform_place_g_program_owner, 1, buffer))
     {
         *buffer = NULL;
         return 0;
     }
     *room = bytes;
     return 1;
+}
+
+// The facts of one sweep that every piece reads. `same` names each member's first member of the same records. A lane
+// takes lane_bytes on the device. `whole` is 1 where every record goes at once through an index. own_lanes is the lanes
+// of a piece with no index
+typedef struct
+{
+    const RankMachine *machine;
+    const unsigned long long *bodies;
+    const unsigned int *index;
+    unsigned long long lanes;
+    unsigned int count;
+    unsigned int same[ENGINE_RECORD_MEMBERS_MAX];
+    unsigned long long lane_bytes;
+    unsigned long long own_lanes;
+    int whole;
+} RankSweepPlan;
+
+// one piece of a sweep: its lanes, and of each member the least and the max record that they read
+typedef struct
+{
+    unsigned long long lanes;
+    unsigned long long least[ENGINE_RECORD_MEMBERS_MAX];
+    unsigned long long max[ENGINE_RECORD_MEMBERS_MAX];
+} RankPiece;
+
+// The piece of a sweep that starts at lane `start`. With no index lane i reads record i, and a piece is the lanes that
+// one lane's bytes fill. Through an index every record goes at once where every lane fits beside them. Otherwise the
+// call reads each lane's records to find where the piece ends
+static void rank_sweep_piece(const RankSweepPlan *plan, unsigned long long start, RankPiece *piece)
+{
+    const unsigned int count = plan->count;
+    const unsigned long long lanes = plan->lanes;
+    for (unsigned int member = 0u; member < ENGINE_RECORD_MEMBERS_MAX; member += 1u)
+    {
+        piece->least[member] = ~0ULL;
+        piece->max[member] = 0ULL;
+    }
+    piece->lanes = 0ULL;
+    if ((plan->index == NULL) || plan->whole)
+    {
+        unsigned long long lanes_of = (plan->index == NULL) ? (lanes - start) : lanes;
+        lanes_of = ((plan->index == NULL) && (plan->own_lanes < lanes_of))
+                       ? ((plan->own_lanes == 0ULL) ? 1ULL : plan->own_lanes)
+                       : lanes_of;
+        piece->lanes = lanes_of;
+        for (unsigned int member = 0u; member < count; member += 1u)
+        {
+            const int own = (plan->index == NULL) && (plan->bodies[member] != 1ULL);
+            piece->least[member] = own ? start : 0ULL;
+            piece->max[member] = own ? (start + lanes_of - 1ULL) : (plan->bodies[member] - 1ULL);
+        }
+        return;
+    }
+    while ((start + piece->lanes) < lanes)
+    {
+        unsigned long long low[ENGINE_RECORD_MEMBERS_MAX] = {piece->least[0], piece->least[1], piece->least[2]};
+        unsigned long long high[ENGINE_RECORD_MEMBERS_MAX] = {piece->max[0], piece->max[1], piece->max[2]};
+        for (unsigned int member = 0u; member < count; member += 1u)
+        {
+            const unsigned long long record = plan->index[((start + piece->lanes) * count) + member];
+            const unsigned int same_member = plan->same[member];
+            low[same_member] = (record < low[same_member]) ? record : low[same_member];
+            high[same_member] = (record > high[same_member]) ? record : high[same_member];
+        }
+        unsigned long long bytes = (piece->lanes + 1ULL) * plan->lane_bytes;
+        for (unsigned int member = 0u; member < count; member += 1u)
+        {
+            bytes += (plan->same[member] == member)
+                         ? ((high[member] - low[member] + 1ULL) * plan->machine->limbs[member] * sizeof(unsigned int))
+                         : 0ULL;
+        }
+        if ((piece->lanes != 0ULL) && (bytes > RANK_SWEEP_BYTES))
+        {
+            break;
+        }
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece->least, .src = low, .bytes = sizeof(low));
+        EMBED_CALL(memor.cpy, MemoriaCfg, .dst = piece->max, .src = high, .bytes = sizeof(high));
+        piece->lanes += 1ULL;
+    }
+}
+
+// the bytes on the device of the records of member `member` that a piece reads, 0 where an earlier member holds them
+static unsigned long long rank_piece_member_bytes(const RankSweepPlan *plan, const RankPiece *piece,
+                                                  unsigned int member)
+{
+    return (plan->same[member] == member) ? ((piece->max[member] - piece->least[member] + 1ULL) *
+                                             plan->machine->limbs[member] * sizeof(unsigned int))
+                                          : 0ULL;
 }
 
 int rank_sweep(SimResults *results, const char *name, const RankMachine *machine, const unsigned int *const *members,
@@ -115,149 +202,130 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
     {
         return 1;
     }
-    // a piece of lanes at a time, as many as fit in RANK_SWEEP_BYTES on the device and at least one. Of each member,
-    // the records from the least a piece's lanes read to the max go to the device, once for every member that names
-    // the same records, and the piece's index counts from that least. With no index lane i reads record i: a piece is
-    // the lanes one lane's bytes fill; through an index every record goes at once where every lane fits beside them,
-    // and otherwise each lane's records are read to find where a piece ends
-    const unsigned int count = machine->members;
+    // A piece of lanes at a time, as many as fit in RANK_SWEEP_BYTES on the device and at least one. Of each member,
+    // the records from the least that a piece's lanes read to the max go to the device. They go once for every member
+    // that names the same records, and the piece's index counts from that least
+    RankSweepPlan plan;
+    EMBED_CALL(memor.set, MemoriaCfg, .dst = &plan, .bytes = sizeof(plan), .val = 0);
+    plan.machine = machine;
+    plan.bodies = bodies;
+    plan.index = index;
+    plan.lanes = lanes;
+    plan.count = machine->members;
+    const unsigned int count = plan.count;
     const unsigned int out_limbs = machine->layout.out_limbs;
-    unsigned int same[ENGINE_RECORD_MEMBERS_MAX] = {0u, 1u, 2u};
+    for (unsigned int member = 0u; member < ENGINE_RECORD_MEMBERS_MAX; member += 1u)
+    {
+        plan.same[member] = member;
+    }
     for (unsigned int member = 0u; member < count; member += 1u)
     {
-        for (unsigned int earlier = 0u; (same[member] == member) && (earlier < member); earlier += 1u)
+        for (unsigned int earlier = 0u; (plan.same[member] == member) && (earlier < member); earlier += 1u)
         {
-            same[member] = ((members[earlier] == members[member]) && (bodies[earlier] == bodies[member]) &&
-                            (machine->limbs[earlier] == machine->limbs[member]))
-                               ? same[earlier]
-                               : member;
+            plan.same[member] = ((members[earlier] == members[member]) && (bodies[earlier] == bodies[member]) &&
+                                 (machine->limbs[earlier] == machine->limbs[member]))
+                                    ? plan.same[earlier]
+                                    : member;
         }
     }
-    const unsigned long long lane_bytes =
-        (unsigned long long)(((index != NULL) ? count : 0u) + out_limbs) * sizeof(unsigned int);
-    unsigned long long whole_bytes = lanes * lane_bytes;
+    plan.lane_bytes = (unsigned long long)(((index != NULL) ? count : 0u) + out_limbs) * sizeof(unsigned int);
+    unsigned long long whole_bytes = lanes * plan.lane_bytes;
     unsigned long long one_bytes = 0ULL;
-    unsigned long long own_bytes = lane_bytes;
+    unsigned long long own_bytes = plan.lane_bytes;
     for (unsigned int member = 0u; member < count; member += 1u)
     {
         const unsigned long long record_bytes =
-            (same[member] == member) ? (machine->limbs[member] * sizeof(unsigned int)) : 0ULL;
+            (plan.same[member] == member) ? (machine->limbs[member] * sizeof(unsigned int)) : 0ULL;
         whole_bytes += bodies[member] * record_bytes;
         one_bytes += (bodies[member] == 1ULL) ? record_bytes : 0ULL;
         own_bytes += (bodies[member] == 1ULL) ? 0ULL : record_bytes;
     }
-    const int whole = (index != NULL) && (whole_bytes <= RANK_SWEEP_BYTES);
-    const unsigned long long own_lanes =
-        (one_bytes < RANK_SWEEP_BYTES) ? ((RANK_SWEEP_BYTES - one_bytes) / own_bytes) : 0ULL;
+    plan.whole = (index != NULL) && (whole_bytes <= RANK_SWEEP_BYTES);
+    plan.own_lanes = (one_bytes < RANK_SWEEP_BYTES) ? ((RANK_SWEEP_BYTES - one_bytes) / own_bytes) : 0ULL;
+    // The first walk of the pieces finds the most bytes of each cell. Each cell then comes from the pool once, at that
+    // bound, and goes back newest first as the sweep ends
+    unsigned long long in_most[ENGINE_RECORD_MEMBERS_MAX] = {0ULL, 0ULL, 0ULL};
+    unsigned long long piece_most = 0ULL;
+    RankPiece piece;
+    for (unsigned long long start = 0ULL; start < lanes; start += piece.lanes)
+    {
+        rank_sweep_piece(&plan, start, &piece);
+        for (unsigned int member = 0u; member < count; member += 1u)
+        {
+            const unsigned long long bytes = rank_piece_member_bytes(&plan, &piece, member);
+            in_most[member] = (bytes > in_most[member]) ? bytes : in_most[member];
+        }
+        piece_most = (piece.lanes > piece_most) ? piece.lanes : piece_most;
+    }
+    const unsigned long long index_most = (index == NULL) ? 0ULL : (plan.whole ? lanes : piece_most);
+    // a piece's index where every record does not fit at once, a cell of the temporary tier that the sweep gives back
+    unsigned int *const piece_index = ((index != NULL) && !plan.whole)
+                                          ? (unsigned int *)rank_cell(piece_most * count, sizeof(unsigned int), 1)
+                                          : NULL;
+    if ((index != NULL) && !plan.whole && (piece_index == NULL))
+    {
+        return 0;
+    }
     unsigned int *device_in[ENGINE_RECORD_MEMBERS_MAX] = {NULL, NULL, NULL};
     size_t in_room[ENGINE_RECORD_MEMBERS_MAX] = {0u, 0u, 0u};
     unsigned int *device_index = NULL;
     size_t index_room = 0u;
     unsigned int *device_out = NULL;
     size_t out_room = 0u;
-    // A piece's index where every record does not fit at once, a cell of the temporary tier that the sweep gives back.
-    // A piece passes RANK_SWEEP_BYTES only where it is one lane, and a lane takes lane_bytes of it, which holds the
-    // lane's index, and so a piece holds RANK_SWEEP_BYTES / lane_bytes + 1 lanes at max
-    const unsigned long long piece_room = ((index != NULL) && !whole) ? ((RANK_SWEEP_BYTES / lane_bytes) + 1ULL) : 0ULL;
-    unsigned int *const piece_index =
-        (piece_room != 0ULL)
-            ? (unsigned int *)rank_cell(((piece_room < lanes) ? piece_room : lanes) * count, sizeof(unsigned int), 1)
-            : NULL;
-    if ((piece_room != 0ULL) && (piece_index == NULL))
+    int ok = 1;
+    for (unsigned int member = 0u; ok && (member < count); member += 1u)
     {
-        return 0;
+        ok = (plan.same[member] != member) ||
+             rank_device_taken((void **)&device_in[member], &in_room[member], (size_t)in_most[member] + 4u);
     }
+    ok = ok && ((index == NULL) || rank_device_taken((void **)&device_index, &index_room,
+                                                     (size_t)(index_most * count) * sizeof(unsigned int)));
+    ok = ok &&
+         rank_device_taken((void **)&device_out, &out_room, (size_t)(piece_most * out_limbs) * sizeof(unsigned int));
     EngineError error;
     EMBED_CALL(memor.set, MemoriaCfg, .dst = &error, .bytes = sizeof(error), .val = 0);
     const unsigned long long started = engine_clock_microseconds();
-    int ok = 1;
-    unsigned long long start = 0ULL;
-    while (ok && (start < lanes))
+    for (unsigned long long start = 0ULL; ok && (start < lanes); start += piece.lanes)
     {
-        unsigned long long least[ENGINE_RECORD_MEMBERS_MAX] = {~0ULL, ~0ULL, ~0ULL};
-        unsigned long long max[ENGINE_RECORD_MEMBERS_MAX] = {0ULL, 0ULL, 0ULL};
-        unsigned long long piece = 0ULL;
-        if ((index == NULL) || whole)
-        {
-            piece = (index == NULL) ? (lanes - start) : lanes;
-            piece = ((index == NULL) && (own_lanes < piece)) ? ((own_lanes == 0ULL) ? 1ULL : own_lanes) : piece;
-            for (unsigned int member = 0u; member < count; member += 1u)
-            {
-                const int own = (index == NULL) && (bodies[member] != 1ULL);
-                least[member] = own ? start : 0ULL;
-                max[member] = own ? (start + piece - 1ULL) : (bodies[member] - 1ULL);
-            }
-        }
-        while ((index != NULL) && !whole && ((start + piece) < lanes))
-        {
-            unsigned long long low[ENGINE_RECORD_MEMBERS_MAX] = {least[0], least[1], least[2]};
-            unsigned long long high[ENGINE_RECORD_MEMBERS_MAX] = {max[0], max[1], max[2]};
-            for (unsigned int member = 0u; member < count; member += 1u)
-            {
-                const unsigned long long record = index[((start + piece) * count) + member];
-                const unsigned int same_member = same[member];
-                low[same_member] = (record < low[same_member]) ? record : low[same_member];
-                high[same_member] = (record > high[same_member]) ? record : high[same_member];
-            }
-            unsigned long long bytes = (piece + 1ULL) * lane_bytes;
-            for (unsigned int member = 0u; member < count; member += 1u)
-            {
-                bytes += (same[member] == member)
-                             ? ((high[member] - low[member] + 1ULL) * machine->limbs[member] * sizeof(unsigned int))
-                             : 0ULL;
-            }
-            if ((piece != 0ULL) && (bytes > RANK_SWEEP_BYTES))
-            {
-                break;
-            }
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = least, .src = low, .bytes = sizeof(least));
-            EMBED_CALL(memor.cpy, MemoriaCfg, .dst = max, .src = high, .bytes = sizeof(max));
-            piece += 1ULL;
-        }
+        rank_sweep_piece(&plan, start, &piece);
         const unsigned int *run_in[ENGINE_RECORD_MEMBERS_MAX] = {NULL, NULL, NULL};
         unsigned long long piece_bodies[ENGINE_RECORD_MEMBERS_MAX] = {0ULL, 0ULL, 0ULL};
         for (unsigned int member = 0u; ok && (member < count); member += 1u)
         {
-            const unsigned int same_member = same[member];
-            piece_bodies[member] = max[same_member] - least[same_member] + 1ULL;
+            const unsigned int same_member = plan.same[member];
+            piece_bodies[member] = piece.max[same_member] - piece.least[same_member] + 1ULL;
             if (same_member == member)
             {
-                const size_t bytes = (size_t)(piece_bodies[member] * machine->limbs[member]) * sizeof(unsigned int);
-                ok = rank_device_room((void **)&device_in[member], &in_room[member], bytes + 4u) &&
-                     (platform_device_crossed_into(device_in[member],
-                                                   members[member] + (least[member] * machine->limbs[member]), bytes));
+                ok = platform_device_crossed_into(device_in[member],
+                                                  members[member] + (piece.least[member] * machine->limbs[member]),
+                                                  rank_piece_member_bytes(&plan, &piece, member));
             }
             run_in[member] = device_in[same_member];
         }
-        if (ok && whole)
+        if (ok && plan.whole)
         {
-            const size_t bytes = (size_t)(lanes * count) * sizeof(unsigned int);
-            ok = rank_device_room((void **)&device_index, &index_room, bytes) &&
-                 (platform_device_crossed_into(device_index, index, bytes));
+            ok = platform_device_crossed_into(device_index, index, (lanes * count) * sizeof(unsigned int));
         }
-        if (ok && (index != NULL) && !whole)
+        if (ok && (piece_index != NULL))
         {
-            for (unsigned long long lane = 0ULL; lane < piece; lane += 1ULL)
+            for (unsigned long long lane = 0ULL; lane < piece.lanes; lane += 1ULL)
             {
                 for (unsigned int member = 0u; member < count; member += 1u)
                 {
                     piece_index[(lane * count) + member] =
-                        (unsigned int)(index[((start + lane) * count) + member] - least[same[member]]);
+                        (unsigned int)(index[((start + lane) * count) + member] - piece.least[plan.same[member]]);
                 }
             }
-            const size_t bytes = (size_t)(piece * count) * sizeof(unsigned int);
-            ok = rank_device_room((void **)&device_index, &index_room, bytes) &&
-                 (platform_device_crossed_into(device_index, piece_index, bytes));
+            ok = platform_device_crossed_into(device_index, piece_index, (piece.lanes * count) * sizeof(unsigned int));
         }
-        const size_t out_bytes = (size_t)(piece * out_limbs) * sizeof(unsigned int);
-        ok = ok && rank_device_room((void **)&device_out, &out_room, out_bytes);
+        const unsigned long long out_bytes = (piece.lanes * out_limbs) * sizeof(unsigned int);
         if (ok)
         {
             const CycleRecordRunRequest run = {machine->record,
                                                {run_in[0], run_in[1], run_in[2]},
                                                {piece_bodies[0], piece_bodies[1], piece_bodies[2]},
                                                device_index,
-                                               piece,
+                                               piece.lanes,
                                                device_out,
                                                &error};
             ok = cycle_record_run(&run) != CYCLE_ERROR;
@@ -269,22 +337,21 @@ int rank_sweep(SimResults *results, const char *name, const RankMachine *machine
             }
         }
         ok = ok && (platform_device_crossed_out(out + (start * out_limbs), device_out, out_bytes));
-        start += piece;
     }
     *microseconds += engine_clock_microseconds() - started;
-    for (unsigned int member = 0u; member < ENGINE_RECORD_MEMBERS_MAX; member += 1u)
-    {
-        platform_device_given(device_in[member], platform_place_g_program_owner);
-    }
-    platform_device_given(device_index, platform_place_g_program_owner);
     platform_device_given(device_out, platform_place_g_program_owner);
+    platform_device_given(device_index, platform_place_g_program_owner);
+    for (unsigned int member = ENGINE_RECORD_MEMBERS_MAX; member > 0u; member -= 1u)
+    {
+        platform_device_given(device_in[member - 1u], platform_place_g_program_owner);
+    }
     rank_cell_released(piece_index);
     return ok;
 }
 
 void rank_field_read(const unsigned int *record, RankField field, OriorExactInteger *value)
 {
-    // the field's bits as a magnitude, then two's complement where its top bit is set
+    // the field's bits as a magnitude, then two's complement where its top bit is 1
     orior_exact_zero(value);
     OriorExactInteger raw;
     orior_exact_zero(&raw);
